@@ -1,6 +1,6 @@
 # Fretbuzz — Plan & Milestones
 
-Status: **agreed plan** (2026-11-15). Nothing is implemented yet.
+Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) done on branch `m0-spikes`, waiting for review; the S6 acoustic measurements need a hardware session.
 
 ## 1. Decisions so far
 
@@ -10,13 +10,14 @@ Status: **agreed plan** (2026-11-15). Nothing is implemented yet.
 | Output | Separate wired or wireless speaker (user's own setup: radio link) | We can only control latency up to the output device. Wireless output latency is measured and compensated in gameplay, not in the amp path |
 | Platforms | Linux, Windows, macOS | Three audio backends behind one abstraction |
 | Runtime | .NET 10, **CoreCLR (JIT + ReadyToRun)**, not full NativeAOT | Needed so C# effect plugins can load at runtime. The DSP core may still become native/AOT if spike S1 says so |
-| DSP placement | Decided by **spike S1** | See §3 |
+| DSP placement | **Isolated NativeAOT engine library** (option B), decided by S1 | [ADR 0001](adr/0001-isolated-nativeaot-audio-engine.md). The same engine source also runs in-process for development |
 | UI / rendering | Custom: Silk.NET or SDL3 + own renderer | Dear ImGui (ImGui.NET, MIT) for early/dev UI; the real game UI comes later |
 | Effect API | C# plugins (AssemblyLoadContext, hot reload) | Plugins run on the audio thread, so the SDK must make zero allocation easy and detectable |
 | Songs | Import Rocksmith CDLC (PSARC), Guitar Pro / MusicXML, RB3 Pro Guitar MIDI | Everything normalizes into one in-memory song model; an on-disk native format is deferred |
 | Instruments | 6-string, 7/8-string, bass 4/5-string, left-handed views | String count and tuning are data, never constants. Pitch detection must go down to ~31 Hz (low B on bass) |
 | License | MIT, only permissive deps (MIT/BSD/Apache/zlib/MPL) | GPL projects (Guitarix, RocksmithToolkitLib, Rubber Band, aubio) are used as **reference only** |
 | Latency target | ≤ 10 ms round trip, excluding the output device's own latency | 64–128 frame buffers at 48 kHz |
+| Linux backend | **Native PipeWire `pw_filter`**, JACK API as fallback, decided by S2 | [ADR 0002](adr/0002-linux-backend-pipewire.md) |
 | Workflow | One branch per milestone, merged after the user verifies it | Commits on the milestone branch |
 | Hosting | GitHub + Codeberg (the user adds the remotes when needed) | CI can come later: GitHub Actions for Win/macOS runners, Forgejo Actions on Codeberg |
 | macOS | No test hardware | CoreAudio backend is stubbed (compiles, not verified) until hardware or CI is available |
@@ -66,6 +67,8 @@ A CoreCLR GC suspends **every thread running managed code**, including an audio 
 - **C. Native C++ core** behind a C ABI. Most robust, but means a second language, and C# plugins carry the same caveat as in B.
 
 S1 measures A under deliberate GC stress before we commit.
+
+**Outcome (S1):** A fails. A 10 MB/s game-like allocation rate already causes about 7 xruns a minute, and GC tuning makes it worse. B had 0 xruns at 128 and 64 frames with the host GC paused 37 % of the time. → **B**, see [ADR 0001](adr/0001-isolated-nativeaot-audio-engine.md) and [the S1 report](spikes/S1-gc-stress.md).
 
 ## 4. Technology shortlist (all permissive)
 

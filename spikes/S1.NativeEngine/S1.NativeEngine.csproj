@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Option B: the engine as an isolated NativeAOT shared library with its own runtime and GC. -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <AssemblyName>fretbuzz_s1_engine</AssemblyName>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <!-- No clang on the dev box; gcc works as the NativeAOT linker driver. -->
+    <CppCompilerAndLinker>gcc</CppCompilerAndLinker>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The SDK default (10.0.13 on Fedora) has advisory GHSA-p3jp-9v83-76w9; use the patched compiler pack. -->
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
+    <ProjectReference Include="../S1.Engine/S1.Engine.csproj" />
+  </ItemGroup>
+</Project>
