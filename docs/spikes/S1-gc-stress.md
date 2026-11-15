@@ -46,7 +46,17 @@ Engine-runtime GC count in all B runs: **0** (the isolated runtime never collect
 
 ### 30-minute exit runs (option B, full stress)
 
-EXIT_RESULTS_PLACEHOLDER
+| Run | Cycles | Host GCs (0/1/2) | Host GC pause | Late | Lost | JACK xruns | End offset p99.9 / max (µs) | Entry delay max (µs) | Engine GCs |
+|---|---|---|---|---|---|---|---|---|---|
+| 128 frames, 30 min | 669,407 | 241,239 / 232,580 / 7,833 | **642.6 s (36 %)** | **0** | **0** | 3 | 770 / 1062 | 924 | **0** |
+| 64 frames, 30 min | – | – | – | – | – | – | – | – | – |
+| Control: 128 frames, no stress, 30 min | – | – | – | – | – | – | – | – | – |
+
+- **The engine never missed a deadline in 30 minutes:** worst return 1062 µs into a 2667 µs cycle, and no gap between callbacks above 1.5 periods.
+- **The 3 JACK xruns are not the engine's.** PipeWire's per-node `ERR` counter (`pw-top`) stayed at **0 for our client**, while the ATR2100x's ALSA input node went 12106 → 12108 during the same period. The xrun callback reports graph-wide xruns, including the USB device's own. Under heavy load across all cores the device's driver path occasionally slipped. It isn't known yet whether it also does this without stress (that's what the control run is for).
+- Strictly, the exit criterion said "zero xruns". On the engine's side it is met; on the device's side it is not, and that needs the control run.
+- The 64-frame run and the control were **stopped early** to free the device for the S6 hardware session. Rerun with `spikes/S1.GcStress/bin/Release/net10.0/S1.GcStress --engine native --full-stress --mute --frames 64 --duration 1800 --label EXIT-B-full-stress-64-30min` and `... --engine native --mute --duration 1800 --label CONTROL-B-no-stress-128-30min`. The 60 s 64-frame run (B3) had 0 xruns.
+- Separately (S2 session): at 64 frames the ATR2100x's playback follower logged 4 `resync` messages in PipeWire's journal, and the JACK xrun callback did **not** report them. **For M1:** read xruns from PipeWire's per-node error counters and the clock's xrun-recover flag, not just the JACK-style callback.
 
 ## Analysis
 
