@@ -1,6 +1,6 @@
 # Fretbuzz — Plan & Milestones
 
-Status: **draft for review** (2026-11-15). Nothing is implemented yet.
+Status: **agreed plan** (2026-11-15). Nothing is implemented yet.
 
 ## 1. Decisions so far
 
@@ -18,6 +18,10 @@ Status: **draft for review** (2026-11-15). Nothing is implemented yet.
 | License | MIT, only permissive deps (MIT/BSD/Apache/zlib/MPL) | GPL projects (Guitarix, RocksmithToolkitLib, Rubber Band, aubio) are used as **reference only** |
 | Latency target | ≤ 10 ms round trip, excluding the output device's own latency | 64–128 frame buffers at 48 kHz |
 | Workflow | One branch per milestone, merged after the user verifies it | Commits on the milestone branch |
+| Hosting | GitHub + Codeberg (the user adds the remotes when needed) | CI can come later: GitHub Actions for Win/macOS runners, Forgejo Actions on Codeberg |
+| macOS | No test hardware | CoreAudio backend is stubbed (compiles, not verified) until hardware or CI is available |
+| Rocksmith keys | **Users provide them** (key file / settings) | No decryption keys in the repo |
+| Native plugins | CLAP + VST3 hosting wanted, after the C# plugin API | Milestone M6b |
 
 ## 2. Findings from this machine
 
@@ -89,7 +93,7 @@ S1 measures A under deliberate GC stress before we commit.
 
 ## 5. Song content: legal note
 - We ship **no** copyrighted songs. Users import files they own.
-- Rocksmith PSARC/SNG decryption uses keys that are public, and MIT tools already embed them. Shipping them is a DMCA §1201 gray area. **Decision needed:** embed them in the repo, or require the user to provide them (a "key file" setting)? Embedding is what the community does; user-provided is safer.
+- Rocksmith PSARC/SNG decryption uses keys that are public, and MIT tools already embed them. **Decision:** we do not ship them. The user provides a key file in settings, and the importer explains what is missing if it's absent.
 - Guitar Pro files have no audio. Options: synthesize backing (SoundFont, later), or a "sync to my audio file" tool (tempo-map alignment with beat tracking). Deferred to the song milestones.
 
 ## 6. Note & technique detection (highest-risk area)
@@ -118,7 +122,7 @@ Detection latency budget: up to about 60 ms, compensated by the scoring window. 
 | **S3** | Can NAM WaveNet "standard" models run in C# with Vector256 at 48 kHz/64 frames using ≤ 15 % of one core? Is FFT convolution with a 64-sample head fast enough? | Benchmark (BenchmarkDotNet) + bit-exactness against NAM reference output | Port to C#, or bind native NAM |
 | **S4** | Score-informed detection feasibility | Offline notebook-style console tool: feed audio + expected notes → per-note hit/miss/pitch error; evaluate on GuitarSet | ≥ 95 % single-note, ≥ 85 % chord verification. String ID accuracy measured (informational) |
 | **S5** | Silk.NET vs SDL3 for windowing + GPU + ImGui + text, on all 3 OSes | Window drawing a scrolling 3D highway + ImGui + text at monitor refresh with zero GC allocations per frame | Pick the rendering stack |
-| **S6** | Latency measurement method | Round-trip probe: emit a click on the output, capture it on the input via a loopback cable or the mic, and cross-correlate | A trustworthy number for every milestone from M1 on |
+| **S6** | Latency measurement method (no loopback cable available) | (a) **Acoustic differential:** the ATR2100x mic hears both the unamplified pluck of the strings and the amplified sound from the speaker, in one recording on one clock. The gap is the guitar→speaker latency (minus ~3 ms per metre of mic–speaker distance), with no mic latency involved. (b) Software report: buffer sizes + backend-reported latencies (PipeWire node latency, WASAPI/ASIO reported latency), logged in-app | The two methods agree within ~2 ms. A trustworthy number for every milestone from M1 on |
 
 S1, S2 and S6 block M1. S3 blocks M5, S4 blocks the gameplay milestones, and S5 blocks the renderer. S4 can run in parallel with M1–M5.
 
@@ -131,10 +135,11 @@ Phase 1 — **guitarist's audio stack**
 | M0 | Repo & spikes | Solution layout, CI (build + tests on 3 OSes via GitHub Actions if hosted), S1/S2/S6 | Spike reports with numbers |
 | M1 | Pass-through | Audio engine core, backend abstraction, Linux backend, device/buffer selection, input gain, meters, xrun counter, minimal ImGui window, settings persistence | Plug in the Real Tone Cable, hear the clean guitar, measured round trip ≤ 10 ms (wired) |
 | M2 | Tuner | MPM/YIN tuner on the analysis thread, strobe + needle views, tuning presets (standard, drop, open, half-step down, 7/8-string, bass 4/5) + custom tunings, reference A=440 adjustable | Tune by ear with Fretbuzz, cross-check with another tuner (±1 cent) |
-| M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio (macOS), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows (and macOS if hardware is available); no drift glitches over 1 h |
+| M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h |
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting |
+| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
 
@@ -163,9 +168,9 @@ fretbuzz/
   tests/
 ```
 
-## 10. Open questions for you
-1. **Rocksmith keys:** embed them in the repo, or require users to provide them? (§5)
-2. **Hosting:** GitHub (enables CI on Windows/macOS runners)? Public from the start?
-3. **macOS hardware:** do you have a Mac for testing, or do we rely on CI plus someone else?
-4. **Latency measurement:** can you do a loopback (output → guitar input via cable/attenuator)? Otherwise S6 uses the ATR2100x mic next to a wired speaker.
-5. Is **CLAP/VST3 hosting** desirable later as a second plugin path? Both SDKs are MIT now. It doesn't affect M1–M6.
+## 10. Resolved questions
+1. Rocksmith keys: the user provides them.
+2. Hosting: GitHub + Codeberg; the user adds the remotes when needed.
+3. macOS: no hardware, so the backend is a stub for now.
+4. Loopback: not available, so S6 uses the acoustic differential method.
+5. CLAP/VST3 hosting: yes, as M6b.
