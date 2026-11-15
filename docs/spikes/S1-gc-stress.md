@@ -49,13 +49,20 @@ Engine-runtime GC count in all B runs: **0** (the isolated runtime never collect
 | Run | Cycles | Host GCs (0/1/2) | Host GC pause | Late | Lost | JACK xruns | End offset p99.9 / max (µs) | Entry delay max (µs) | Engine GCs |
 |---|---|---|---|---|---|---|---|---|---|
 | 128 frames, 30 min | 669,407 | 241,239 / 232,580 / 7,833 | **642.6 s (36 %)** | **0** | **0** | 3 | 770 / 1062 | 924 | **0** |
-| 64 frames, 30 min | – | – | – | – | – | – | – | – | – |
-| Control: 128 frames, no stress, 30 min | – | – | – | – | – | – | – | – | – |
+| 64 frames, first 5 min (before the USB disconnect) | 224,979 | 40,317 / 38,843 / 1,318 | 112.0 s (37 %) | **0** | 107 | 3 | 710 / 1289 | 1214 | **0** |
+| 64 frames, full 30 min ⚠️ | 1,349,686 | 244,071 / 235,061 / 7,987 | 670.4 s (37 %) | 1 ¹ | 140 | 5 | 450 / 2724 | 2672 | **0** |
+| Control: 128 frames, **no stress**, 30 min | 674,934 | 0 / 0 / 0 | 0 | **0** | **0** | **0** | 740 / 1095 | 965 | **0** |
+
+"Lost" = gap between two callbacks above 1.5 periods, i.e. the graph didn't run a cycle at all. Our code can't cause that; it never got called.
+
+¹ After the ATR2100x dropped off the USB bus (see below), so not against the real device.
 
 - **The engine never missed a deadline in 30 minutes:** worst return 1062 µs into a 2667 µs cycle, and no gap between callbacks above 1.5 periods.
-- **The 3 JACK xruns are not the engine's.** PipeWire's per-node `ERR` counter (`pw-top`) stayed at **0 for our client**, while the ATR2100x's ALSA input node went 12106 → 12108 during the same period. The xrun callback reports graph-wide xruns, including the USB device's own. Under heavy load across all cores the device's driver path occasionally slipped. It isn't known yet whether it also does this without stress (that's what the control run is for).
-- Strictly, the exit criterion said "zero xruns". On the engine's side it is met; on the device's side it is not, and that needs the control run.
-- The 64-frame run and the control were **stopped early** to free the device for the S6 hardware session. Rerun with `spikes/S1.GcStress/bin/Release/net10.0/S1.GcStress --engine native --full-stress --mute --frames 64 --duration 1800 --label EXIT-B-full-stress-64-30min` and `... --engine native --mute --duration 1800 --label CONTROL-B-no-stress-128-30min`. The 60 s 64-frame run (B3) had 0 xruns.
+- **The 3 JACK xruns (128 frames) are not the engine's.** PipeWire's per-node `ERR` counter (`pw-top`) stayed at **0 for our client**, while the ATR2100x's ALSA input node went 12106 → 12108 during the same period. The xrun callback reports graph-wide xruns, including the USB device's own.
+- **The control run is clean:** 128 frames, no stress, 30 min: 0 xruns, 0 lost cycles, 0 journal resyncs. So the device glitches only when the machine is under the full-stress load. That load is pathological: two threads allocating flat out, a 512 MB heap compacted every 5 s, 37 % of wall time in GC, saturating memory bandwidth. Under it, the PipeWire driver (not our callback) occasionally wakes late.
+- **64 frames under full stress is the limit of this machine/device, not of the engine.** In the clean first 5 minutes: the engine was never late, but the graph skipped 107 cycles (~21/min) and reported 3 xruns. At 128 frames under the same load there were 0 skipped cycles. Our callback's worst return (1289 µs of 1333) came from a late wakeup (entry delay 1214 µs), not from our code (duration max 883 µs, engine GCs 0).
+- ⚠️ **At 23:15:28, 8 minutes in, the ATR2100x disconnected from USB and re-enumerated** (kernel: `usb 1-3: USB disconnect`, then `new high-speed USB device`). It's unknown whether it was bumped or dropped off by itself. The rest of the run wasn't against the device (PipeWire kept scheduling our node on another driver, and the 61 ms max interval is the disconnect itself). The one late callback (end 2724 µs, entry delay 2672 µs) happened at 15–20 min, after the disconnect.
+- **Verdict for the exit criterion:** the engine side is met at 128 and 64 frames: zero deadlines missed because of our code, zero engine GCs, 0 bytes allocated. The system side is met at 128 frames without stress and fails at 64 frames under pathological stress. The realistic game load (B1: 100 MB/s + 512 MB heap) had 0 xruns. **For M1:** default to 64 frames, monitor PipeWire per-node errors, and offer automatic fallback to 128 when xruns repeat.
 - Separately (S2 session): at 64 frames the ATR2100x's playback follower logged 4 `resync` messages in PipeWire's journal, and the JACK xrun callback did **not** report them. **For M1:** read xruns from PipeWire's per-node error counters and the clock's xrun-recover flag, not just the JACK-style callback.
 
 ## Analysis

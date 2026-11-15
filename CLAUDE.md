@@ -20,6 +20,7 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 ## Current status
 M0 done on branch `m0-spikes` (2026-11-15), waiting for the user's review:
 - S1 → isolated NativeAOT engine (ADR 0001). S2 → native PipeWire `pw_filter`, JACK fallback (ADR 0002).
-- S6 tools are done; the acoustic measurements need a hardware session (procedure in `docs/spikes/S6-latency-measurement.md`).
+- S6: click-loopback method validated on hardware (≈7 ms at 64 frames, wired). Guitar→HDMI pluck result inconclusive (see S6 doc).
+- S1 30-min runs: 128 frames clean; 64 frames under pathological stress shows device-side xruns (engine never at fault). M1 needs per-node xrun monitoring + 64→128 fallback.
 - NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13.
 Next: M1 (pass-through) on branch `m1-passthrough` after the merge.
