@@ -18,9 +18,8 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
 ## Current status
-M0 done on branch `m0-spikes` (2026-11-15), waiting for the user's review:
-- S1 → isolated NativeAOT engine (ADR 0001). S2 → native PipeWire `pw_filter`, JACK fallback (ADR 0002).
-- S6: click-loopback method validated on hardware (≈7 ms at 64 frames, wired). Guitar→HDMI pluck result inconclusive (see S6 doc).
-- S1 30-min runs: 128 frames clean; 64 frames under pathological stress shows device-side xruns (engine never at fault). M1 needs per-node xrun monitoring + 64→128 fallback.
+M0 merged into `main` (2026-11-16). M1 (pass-through) in progress on `m1-passthrough`, see `docs/M1-passthrough.md`:
+- Engine core + PipeWire backend (registry linking, relink on device return, latency from port params) + JACK fallback, NativeAOT engine library (`scripts/publish-engine.sh`), ImGui window (ADR 0003, provisional until S5), settings.
+- Waiting for the user's verification with the Real Tone Cable.
 - NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13.
-Next: M1 (pass-through) on branch `m1-passthrough` after the merge.
+- S1 lesson: the ATR2100x dropped off USB once under heavy load; M1's relinking covers that.
