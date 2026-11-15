@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shipping engine (ADR 0001): a NativeAOT shared library with its own runtime and GC.
+       Publish with scripts/publish-engine.sh (RID-specific); a plain build only compiles it. -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <AssemblyName>fretbuzz_engine</AssemblyName>
+    <CppCompilerAndLinker Condition="$([MSBuild]::IsOSPlatform('Linux'))">gcc</CppCompilerAndLinker>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Fedora's SDK default (10.0.13) has advisory GHSA-p3jp-9v83-76w9; use the patched compiler pack. -->
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+  </ItemGroup>
+</Project>

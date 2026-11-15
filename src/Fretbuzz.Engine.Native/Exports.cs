@@ -1,0 +1,75 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Fretbuzz.Audio;
+
+namespace Fretbuzz.Engine.Native;
+
+/// <summary>
+/// The engine's C ABI. Every export catches everything: no exception may cross the boundary.
+/// Keep in sync with <see cref="NativeEngine"/>; bump <see cref="EngineAbi.Version"/> on any change.
+/// </summary>
+public static unsafe class Exports
+{
+    [UnmanagedCallersOnly(EntryPoint = "fb_api_version")]
+    public static int ApiVersion() => EngineApi.ApiVersion();
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_is_backend_available")]
+    public static int IsBackendAvailable(int backend)
+    {
+        try { return EngineApi.IsBackendAvailable((BackendKind)backend) ? 1 : 0; }
+        catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_list_devices")]
+    public static int ListDevices(int backend, DeviceInfo* buffer, int capacity)
+    {
+        try { return EngineApi.ListDevices((BackendKind)backend, new Span<DeviceInfo>(buffer, capacity)); }
+        catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_start")]
+    public static int Start(EngineConfig* config)
+    {
+        try { return EngineApi.Start(*config); }
+        catch (Exception e) { _error = e.Message; return -1; }
+    }
+
+    private static string? _error;
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_stop")]
+    public static void Stop()
+    {
+        try { EngineApi.Stop(); } catch { /* nothing may cross the boundary */ }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_set_param")]
+    public static void SetParam(int id, float value) => EngineApi.SetParam((ParamId)id, value);
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_reset_stats")]
+    public static void ResetStats() => EngineApi.ResetStats();
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_get_status")]
+    public static void GetStatus(EngineStatus* status)
+    {
+        try { EngineApi.GetStatus(out *status); }
+        catch { *status = default; }
+    }
+
+    /// <summary>Writes the last error as UTF-8 (not terminated); returns the byte count.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "fb_last_error")]
+    public static int LastError(byte* buffer, int capacity)
+    {
+        var message = _error ?? EngineApi.LastError;
+        _error = null;
+        var bytes = Encoding.UTF8.GetBytes(message);
+        var n = Math.Min(bytes.Length, capacity);
+        bytes.AsSpan(0, n).CopyTo(new Span<byte>(buffer, capacity));
+        return n;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
+    public static void Shutdown()
+    {
+        try { EngineApi.Shutdown(); } catch { /* nothing may cross the boundary */ }
+    }
+}

@@ -1,0 +1,84 @@
+using Fretbuzz.Audio;
+using Fretbuzz.Audio.Jack;
+using Fretbuzz.Audio.PipeWire;
+
+namespace Fretbuzz.Engine;
+
+/// <summary>
+/// The engine's whole API, in blittable types only. The NativeAOT library exports exactly these
+/// functions over the C ABI (<c>fb_*</c>); <see cref="InProcessEngine"/> calls them directly.
+/// Control-thread only; not thread-safe against itself (the app calls it from one thread).
+/// </summary>
+public static class EngineApi
+{
+    private static readonly Dictionary<BackendKind, IAudioBackend> Backends = new();
+    private static IAudioBackend? _active;
+    private static string _lastError = "";
+
+    private static IAudioBackend Backend(BackendKind kind)
+    {
+        if (!Backends.TryGetValue(kind, out var backend))
+            Backends[kind] = backend = kind switch
+            {
+                BackendKind.PipeWire => new PipeWireBackend(),
+                BackendKind.Jack => new JackBackend(),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+            };
+        return backend;
+    }
+
+    public static int ApiVersion() => EngineAbi.Version;
+
+    public static bool IsBackendAvailable(BackendKind kind) => OperatingSystem.IsLinux() && Backend(kind).IsAvailable;
+
+    /// <summary>Copies up to <c>buffer.Length</c> devices; returns the total count.</summary>
+    public static int ListDevices(BackendKind kind, Span<DeviceInfo> buffer)
+    {
+        if (!IsBackendAvailable(kind)) return 0;
+        var devices = Backend(kind).ListDevices();
+        for (var i = 0; i < Math.Min(devices.Count, buffer.Length); i++) buffer[i] = devices[i];
+        return devices.Count;
+    }
+
+    /// <summary>Returns 0 on success; otherwise see <see cref="LastError"/>.</summary>
+    public static int Start(in EngineConfig config)
+    {
+        Stop();
+        var kind = (BackendKind)config.Backend;
+        if (!IsBackendAvailable(kind)) { _lastError = $"{kind} is not available on this system."; return -1; }
+        var backend = Backend(kind);
+        var error = backend.Start(config);
+        _active = backend;
+        if (error is null) { _lastError = ""; return 0; }
+        _lastError = error;
+        return -1;
+    }
+
+    public static void Stop()
+    {
+        _active?.Stop();
+        _active = null;
+    }
+
+    public static void SetParam(ParamId id, float value) => EngineCore.SetParam(id, value);
+
+    public static void ResetStats() => EngineCore.RequestReset();
+
+    public static void GetStatus(out EngineStatus status)
+    {
+        status = default;
+        status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
+        if (_active is null) return;
+        EngineCore.FillStatus(ref status);
+        _active.FillStatus(ref status);
+    }
+
+    public static string LastError => _lastError;
+
+    public static void Shutdown()
+    {
+        Stop();
+        foreach (var b in Backends.Values) b.Dispose();
+        Backends.Clear();
+    }
+}
