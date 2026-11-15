@@ -4,3 +4,7 @@ obj/
 .idea/
 *.user
 artifacts/
+*.wav
+spikes/**/results/
+spikes/native/build/
+spikes/native/third_party/

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
+  </Folder>
+</Solution>
