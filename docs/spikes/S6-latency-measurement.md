@@ -1,6 +1,8 @@
 # S6 — Latency measurement without a loopback cable
 
-**Status:** tools done and validated on synthetic data. The software method has numbers. **The acoustic measurements need a session with the user** (hardware, plus a speaker in front of the mic). The procedure is below.
+**Status (2026-11-15 hardware session):** the **measurement principle is validated** on a wired analog path (the click loopback passes both checks below). **The guitar pluck analyzer is not validated:** on HDMI it showed +1.4 ms instead of the expected +3.0 ms going from 64 to 128 frames. We couldn't tell whether HDMI or the analyzer is responsible, and that's left open. See "Results" at the end.
+
+The numbers here describe one example setup (the developer's hardware). They are **not** constants or correction factors for the app. The app reports per-setup latency from the backend, and the part only a person can hear (wireless links, speaker DSP) is handled by per-user calibration in the gameplay milestones.
 
 Code: `spikes/S6.Latency` (`report`, `analyze`, `synth`, `selftest`) and `spikes/S2.Backends --loopback`.
 
@@ -59,3 +61,42 @@ Method (b) can't see converter and device latency, so (a) and (b) won't be equal
 ## Expected numbers
 
 At 64 frames: software 4.67 ms + Real Tone Cable ADC/USB (≈ 1–1.5 ms) + output DAC (≈ 0.5–1.5 ms) ≈ **6–8 ms guitar → wired speaker**, inside the ≤ 10 ms target. At 128 frames it's about 3 ms more.
+
+## Results — hardware session 2026-11-15
+
+### Click loopback, wired analog: method validated ✅
+
+Onboard analog headphone output (Starship/Matisse HDA) → earcup held on the ATR2100x grille → ATR2100x input. Two devices, two clocks, PipeWire `pw_filter` backend, 30 s per run, click amplitude 0.1.
+
+| | 64 frames | 128 frames | Δ |
+|---|---|---|---|
+| Software round trip (`S6.Latency report`) | 3.67 ms (ATR capture 112 + analog playback 64 frames) | 6.67 ms (192 + 128) | +3.00 ms |
+| Acoustic round trip, median (61 clicks each, 0 misses) | **7.04 ms** (p10 6.65, p90 7.13) | **9.77 ms** (p10 9.35, p90 10.90) | **+2.73 ms** ✅ |
+| Hidden part (acoustic − software) | 3.37 ms | 3.10 ms | stable ✅ |
+
+- Δ test: the acoustic change is within 0.3 ms of the software change (criterion ±1 ms).
+- Hidden latency: about **3.1–3.4 ms** of ADC + USB + DAC + ~0.1 ms detector bias that PipeWire doesn't report. It's stable across quanta.
+- **Consequence for M1:** the expected guitar → wired output latency on this hardware is ≈ 3.7 + 3.3 ≈ **7 ms at 64 frames** (target met) and ≈ 10 ms at 128 frames (at the limit). **Default to 64 frames.**
+- 0 xruns in every run.
+
+### Guitar → HDMI monitor speakers: inconclusive ⚠️
+
+Rocksmith Real Tone Cable → `pw_filter` pass-through → HDMI (GA106) → monitor speakers. ATR mic ~50 cm from the strings and ~25 cm from the speaker (air-time correction +0.73 ms). Single plucks about every 1.6 s, 40 s per run.
+
+| | 64 frames | 128 frames | Δ |
+|---|---|---|---|
+| Software (Rocksmith capture + HDMI playback) | 3.67 ms | 6.67 ms | +3.00 ms |
+| Acoustic, all pairs (median, corrected) | 15.44 ms (24 pairs) | 15.75 ms (26 pairs) | +0.3 ms |
+| Acoustic, main cluster only (dropping 28 ms echo pairs at 64; 2–5 ms mis-pairings at 128) | 15.06 ms (21) | 16.48 ms (18) | +1.4 ms ❌ |
+
+- The Δ is outside ±1 ms, so this result is **not** used.
+- The guitar → HDMI speaker latency is ~15 ms, of which ~11–12 ms is outside Fretbuzz (cable ADC, GPU HDMI audio, the monitor's audio path). That's typical for HDMI sinks and falls in the "output device latency" that the target excludes.
+- Open question, not resolved:
+  1. HDMI absorbs part of the buffer change (less likely: the onboard analog sink reports the same 1024-frame ALSA period and behaved correctly), or
+  2. the pluck analyzer misreads real recordings. Seen: 9/26 mis-paired events at 128 frames (pick click and note onset taken as two events), a 12.3–15.9 ms spread at 64 frames, and the string sound only 4–10 dB above the room at 50 cm.
+- **Next step when it matters** (the gameplay A/V calibration milestone at the latest): the click loopback through the HDMI speakers at 64/128 tells 1 and 2 apart in a minute. If it's 2, rework the analyzer (e.g. pair by cross-correlating the DI signal with the mic recording instead of using onset heuristics).
+
+### Other observations
+
+- The ATR2100x's own headphone jack gave no sound in this session (software confirmed the signal reached the device; the cause is likely the hardware monitor or volume control). It wasn't needed.
+- A first, unusable 128-frame guitar recording (typing noise instead of plucks) was discarded. The analyzer reported an implausible 9 ms for it. That's another reason it needs sanity checks (minimum pair count, cluster spread) before it reports a number.
