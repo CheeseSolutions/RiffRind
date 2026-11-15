@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Spikes.Jack/Spikes.Jack.csproj" />
+    <ProjectReference Include="../Spikes.PipeWire/Spikes.PipeWire.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+  </ItemGroup>
+</Project>
