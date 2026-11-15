@@ -33,6 +33,8 @@ internal static unsafe class ProbeDsp
     private const int BurstLength = 96;       // 2 ms
     private const double BurstHz = 2000;
     private static readonly float[] Burst = MakeBurst();
+    private const int ScratchFrames = 8192;
+    private static readonly float* Scratch = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(ScratchFrames * sizeof(float));
     private static long _frame;
     private static long _emittedAt = -1;
     private static long _nextClick = 48000;
@@ -55,6 +57,9 @@ internal static unsafe class ProbeDsp
     public static void Process(float* input, float* outL, float* outR, int frames, long cycleStartUs, double periodUs)
     {
         var entry = Stopwatch.GetTimestamp();
+        // Unlinked PipeWire ports have no buffer; process into scratch memory instead.
+        if (outL == null) outL = Scratch;
+        if (frames > ScratchFrames) frames = ScratchFrames;
         if (Loopback) RunLoopback(input, outL, frames);
         else
         {

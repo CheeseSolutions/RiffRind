@@ -117,11 +117,17 @@ static int CurrentQuantum(JsonDocument dump, JsonElement node)
     if (props.TryGetProperty("clock.quantum", out var cq) && cq.TryGetInt32(out var v)) return v;
     var top = Run("pw-top", "-b -n 2");
     var name = props.GetProperty("node.name").GetString()!;
-    var line = top.Split('\n').LastOrDefault(l => l.Contains(name));
-    if (line is not null)
+    // Use the last snapshot. Followers are printed as "+ name" under their driver and show quantum 0;
+    // the graph quantum is on the driver's line.
+    var lines = top.Split('\n');
+    var lastHeader = Array.FindLastIndex(lines, l => l.TrimStart().StartsWith("S ") && l.Contains("QUANT"));
+    var driverQuantum = 0;
+    foreach (var l in lines.Skip(lastHeader + 1))
     {
-        var cols = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (cols.Length > 4 && int.TryParse(cols[3], out var quant) && quant > 0) return quant;
+        var cols = l.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (cols.Length < 3 || !int.TryParse(cols[2], out var quant)) continue;
+        if (!l.Contains(" + ")) driverQuantum = quant; // a driver line
+        if (l.Contains(name) && driverQuantum > 0) return driverQuantum;
     }
     return 1024;
 }

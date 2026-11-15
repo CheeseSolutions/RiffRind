@@ -18,4 +18,8 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
 ## Current status
-Plan agreed (2026-11-15). Next: M0 on branch `m0-spikes` — repo layout, S1 (managed callback under GC stress), S2 (Linux backend choice), S6 (latency measurement).
+M0 done on branch `m0-spikes` (2026-11-15), waiting for the user's review:
+- S1 → isolated NativeAOT engine (ADR 0001). S2 → native PipeWire `pw_filter`, JACK fallback (ADR 0002).
+- S6 tools are done; the acoustic measurements need a hardware session (procedure in `docs/spikes/S6-latency-measurement.md`).
+- NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13.
+Next: M1 (pass-through) on branch `m1-passthrough` after the merge.

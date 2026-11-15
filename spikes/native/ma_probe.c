@@ -28,8 +28,9 @@ static int find_device(ma_device_info* infos, ma_uint32 count, const char* sub, 
 {
     *id = NULL;
     if (sub == NULL || sub[0] == 0) return 0;
+    /* Skip PulseAudio "Monitor of ..." sources: they are the sink's output, not the device input. */
     for (ma_uint32 i = 0; i < count; i++)
-        if (strstr(infos[i].name, sub) != NULL) { *id = &infos[i].id; return 0; }
+        if (strstr(infos[i].name, sub) != NULL && strncmp(infos[i].name, "Monitor of", 10) != 0) { *id = &infos[i].id; return 0; }
     fprintf(stderr, "fbma: no device matches '%s'\n", sub);
     return -1;
 }
@@ -67,7 +68,8 @@ int fbma_start(int backend, unsigned int frames, unsigned int periods, const cha
     cfg.dataCallback = data_callback;
     cfg.alsa.noMMap = MA_FALSE;
     g_cb = cb;
-    if (ma_device_init(&g_ctx, &cfg, &g_dev) != MA_SUCCESS) return -5;
+    ma_result r = ma_device_init(&g_ctx, &cfg, &g_dev);
+    if (r != MA_SUCCESS) { fprintf(stderr, "fbma: ma_device_init: %s\n", ma_result_description(r)); return -5; }
     if (ma_device_start(&g_dev) != MA_SUCCESS) return -6;
     g_started = 1;
     return 0;
