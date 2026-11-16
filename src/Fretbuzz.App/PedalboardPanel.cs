@@ -2,6 +2,7 @@ using System.Numerics;
 using Fretbuzz.Audio;
 using Fretbuzz.Dsp;
 using Fretbuzz.Engine;
+using Fretbuzz.Plugins;
 using ImGuiNET;
 
 namespace Fretbuzz.App;
@@ -24,14 +25,19 @@ internal sealed class PedalboardPanel
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly Dictionary<string, string> _pathEdits = [];
     private float _loadDisplay, _peakDisplay;
+    private readonly PluginHost _plugins;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
 
     /// <summary>Where amp models and IRs are looked for (scanned recursively).</summary>
     public static string LibraryFolder(ResourceKind kind) => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!,
         kind == ResourceKind.NamModel ? "models" : "irs");
 
-    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status)
+    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status, PluginHost plugins)
     {
         _engine = engine;
+        _plugins = plugins;
+        // A plugin assembly appeared or changed: blocks that were waiting for it can be built now.
+        plugins.Library.Reloaded += _ => ApplyAll();
         _settings = settings;
         _change = change;
         _status = status;
@@ -48,8 +54,32 @@ internal sealed class PedalboardPanel
 
     private void Apply(int input, ChainSpec chain)
     {
-        var error = _engine.SetChain(input, chain.ToJson());
-        if (error is not null) _message = error;
+        // Plugin blocks get their bridge to a host instance; missing plugins are left out of the engine's chain.
+        var errors = new List<string>();
+        var engineChain = _plugins.Prepare(input, chain, errors);
+        if (_engine.SetChain(input, engineChain.ToJson()) is { } error) errors.Add(error);
+        _plugins.Release();
+        if (errors.Count > 0) _message = string.Join("; ", errors);
+    }
+
+    /// <summary>A block's description: built in, or a loaded plugin's (null: unknown or not installed).</summary>
+    private EffectInfo? InfoOf(BlockSpec block)
+    {
+        if (block.Type != HostBlock.TypeId) return EffectCatalog.Find(block.Type);
+        if (block.Plugin is null || _plugins.Library.Find(block.Plugin) is not { } type) return null;
+        return _pluginInfos.GetValue(type, static t => new EffectInfo(HostBlock.TypeId, t.Info.Name, t.Info.Category,
+            [.. t.Info.Params.Select(p => new ParamInfo(p.Id, p.Name, p.Min, p.Max, p.Default, p.Unit, (ParamCurve)(int)p.Curve, p.Choices))],
+            t.Info.MakesStereo));
+    }
+
+    /// <summary>Whether the engine's chain contains this block (built-in types, plugins that are running).</summary>
+    private bool InEngine(BlockSpec block) =>
+        block.Type == HostBlock.TypeId ? _plugins.Find(_input, block.Id) is not null : EffectCatalog.Find(block.Type) is not null;
+
+    private void SetParam(BlockSpec block, int engineIndex, int param, float value)
+    {
+        if (block.Type == HostBlock.TypeId) _plugins.Find(_input, block.Id)?.SetParam(param, value);
+        else _engine.SetBlockParam(_input, engineIndex, param, value);
     }
 
     /// <summary>Stores a structurally changed chain and rebuilds it in the engine.</summary>
@@ -68,9 +98,8 @@ internal sealed class PedalboardPanel
         Blocks = [.. chain.Blocks.Select(b => b with { Params = new Dictionary<string, float>(b.Params) })],
     };
 
-    /// <summary>The block's index in the engine's chain, which skips unknown types.</summary>
-    private static int EngineIndex(ChainSpec chain, int index) =>
-        chain.Blocks.Take(index).Count(b => EffectCatalog.Find(b.Type) is not null);
+    /// <summary>The block's index in the engine's chain, which skips unknown types and missing plugins.</summary>
+    private int EngineIndex(ChainSpec chain, int index) => chain.Blocks.Take(index).Count(InEngine);
 
     private static string NewId(ChainSpec chain, string type)
     {
@@ -125,18 +154,37 @@ internal sealed class PedalboardPanel
                         Replace(next);
                     }
             }
+            var plugins = _plugins.Library.Types.ToList();
+            ImGui.SeparatorText("Plugins");
+            if (plugins.Count == 0) ImGui.TextDisabled("None installed (see Open plugins folder)");
+            foreach (var type in plugins)
+                if (ImGui.Selectable($"{type.Info.Name}  ({type.Assembly})"))
+                {
+                    var next = Clone(chain);
+                    next.Blocks.Add(new BlockSpec { Id = NewId(chain, type.Info.Id), Type = HostBlock.TypeId, Plugin = type.Key });
+                    Replace(next);
+                }
             ImGui.EndCombo();
         }
+        ImGui.SameLine();
+        if (ImGui.Button("Open plugins folder")) _message = Shell.OpenFolder(_plugins.Library.Folder);
+        foreach (var (file, error) in _plugins.Library.Errors)
+            ImGui.TextColored(new Vector4(1, 0.5f, 0.3f, 1), $"{Path.GetFileName(file)}: {error}");
+        foreach (var error in _plugins.ReloadErrors) ImGui.TextColored(new Vector4(1, 0.5f, 0.3f, 1), error);
+        if (_plugins.Instances.Any(i => i.Mode == BridgeMode.Isolated) && _plugins.RealtimeNote is { } note)
+            ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), $"The plugin thread runs without real-time priority ({note}): isolated plugins may be late more often.");
     }
 
     /// <summary>Returns true when the chain was changed structurally.</summary>
     private bool DrawBlock(ChainSpec chain, int index)
     {
         var block = chain.Blocks[index];
-        var info = EffectCatalog.Find(block.Type);
+        var info = InfoOf(block);
         if (info is null)
         {
-            ImGui.TextDisabled($"Unknown effect \"{block.Type}\" (ignored)");
+            ImGui.TextDisabled(block.Type == HostBlock.TypeId
+                ? $"Plugin \"{block.Plugin}\" isn't installed (the block is skipped)"
+                : $"Unknown effect \"{block.Type}\" (ignored)");
             ImGui.SameLine();
             if (ImGui.SmallButton("Remove")) { var n = Clone(chain); n.Blocks.RemoveAt(index); Replace(n); return true; }
             return false;
@@ -163,13 +211,14 @@ internal sealed class PedalboardPanel
 
         ImGui.Indent();
         if (info.Resource != ResourceKind.None && DrawResource(chain, index, info.Resource)) { ImGui.Unindent(); return true; }
+        if (block.Type == HostBlock.TypeId) DrawPluginStatus(chain, index);
         if (!enabled) ImGui.BeginDisabled();
         for (var p = 0; p < info.Params.Length; p++)
         {
             var param = info.Params[p];
             var value = block.Params.TryGetValue(param.Id, out var v) ? param.Clamp(v) : param.Default;
             if (!DrawParam(param, ref value)) continue;
-            _engine.SetBlockParam(_input, EngineIndex(chain, index), p, value);
+            SetParam(block, EngineIndex(chain, index), p, value);
             var next = Clone(chain);
             next.Blocks[index].Params[param.Id] = value;
             Store(next);
@@ -179,7 +228,7 @@ internal sealed class PedalboardPanel
         {
             var next = Clone(chain);
             next.Blocks[index].Params.Clear();
-            for (var p = 0; p < info.Params.Length; p++) _engine.SetBlockParam(_input, EngineIndex(chain, index), p, info.Params[p].Default);
+            for (var p = 0; p < info.Params.Length; p++) SetParam(block, EngineIndex(chain, index), p, info.Params[p].Default);
             Store(next);
         }
         ImGui.Unindent();
@@ -359,5 +408,37 @@ internal sealed class PedalboardPanel
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { files = []; }
         _library[kind] = (now, files);
         return files;
+    }
+
+    private static readonly string[] ModeNames = ["Isolated (+1 buffer, safe)", "Inline (no added latency)"];
+
+    /// <summary>A plugin block's mode switch, health and fault.</summary>
+    private void DrawPluginStatus(ChainSpec chain, int index)
+    {
+        var block = chain.Blocks[index];
+        if (_plugins.Find(_input, block.Id) is not { } instance) return;
+        ImGui.SetNextItemWidth(260);
+        var mode = (int)instance.Mode;
+        if (ImGui.Combo("Runs", ref mode, ModeNames, ModeNames.Length))
+        {
+            instance.Mode = (BridgeMode)mode; // the engine follows at its next block
+            var next = Clone(chain);
+            next.Blocks[index] = next.Blocks[index] with { Inline = mode == (int)BridgeMode.Inline ? true : null };
+            Store(next);
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Isolated: the plugin runs on its own thread, one buffer later; the app's garbage collection can't glitch the audio.\n" +
+                             "Inline: no added latency, but a garbage collection in the app can cause a click.");
+        var s = _status();
+        var latency = instance.LatencyFrames > 0 && s.SampleRate > 0 ? $"+{instance.LatencyFrames * 1000.0 / s.SampleRate:F2} ms · " : "";
+        ImGui.TextDisabled($"{latency}{instance.AverageMicros:F0} µs avg, {instance.MaxMicros:F0} µs max per block · {instance.Misses} late");
+        if (instance.AllocatedBytes > 0)
+            ImGui.TextColored(new Vector4(1, 0.6f, 0.2f, 1), $"Allocated {instance.AllocatedBytes:N0} bytes while processing (should be 0: it can cause glitches).");
+        if (instance.Fault is { } fault)
+        {
+            ImGui.TextColored(new Vector4(1, 0.4f, 0.3f, 1), $"Stopped: {fault}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Restart")) _message = _plugins.Restart(instance);
+        }
     }
 }
