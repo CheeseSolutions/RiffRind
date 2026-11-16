@@ -1,0 +1,97 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Fretbuzz.Audio;
+
+namespace Fretbuzz.Engine;
+
+/// <summary>
+/// Host side of the isolated engine (ADR 0001): loads <c>libfretbuzz_engine</c> (NativeAOT, its own
+/// runtime and GC) and calls its C ABI. The host's GC can't suspend the engine's audio thread.
+/// </summary>
+public sealed unsafe class NativeEngine : IEngine
+{
+    public const string LibraryName = "fretbuzz_engine";
+
+    private readonly nint _lib;
+    private readonly delegate* unmanaged<int, int> _isBackendAvailable;
+    private readonly delegate* unmanaged<int, DeviceInfo*, int, int> _listDevices;
+    private readonly delegate* unmanaged<EngineConfig*, int> _start;
+    private readonly delegate* unmanaged<void> _stop;
+    private readonly delegate* unmanaged<int, float, void> _setParam;
+    private readonly delegate* unmanaged<void> _resetStats;
+    private readonly delegate* unmanaged<EngineStatus*, void> _getStatus;
+    private readonly delegate* unmanaged<byte*, int, int> _lastError;
+    private readonly delegate* unmanaged<void> _shutdown;
+
+    private NativeEngine(nint lib)
+    {
+        _lib = lib;
+        nint F(string name) => NativeLibrary.GetExport(lib, name);
+        var version = ((delegate* unmanaged<int>)F("fb_api_version"))();
+        if (version != EngineAbi.Version)
+            throw new InvalidOperationException($"Engine library ABI {version}, expected {EngineAbi.Version}.");
+        _isBackendAvailable = (delegate* unmanaged<int, int>)F("fb_is_backend_available");
+        _listDevices = (delegate* unmanaged<int, DeviceInfo*, int, int>)F("fb_list_devices");
+        _start = (delegate* unmanaged<EngineConfig*, int>)F("fb_start");
+        _stop = (delegate* unmanaged<void>)F("fb_stop");
+        _setParam = (delegate* unmanaged<int, float, void>)F("fb_set_param");
+        _resetStats = (delegate* unmanaged<void>)F("fb_reset_stats");
+        _getStatus = (delegate* unmanaged<EngineStatus*, void>)F("fb_get_status");
+        _lastError = (delegate* unmanaged<byte*, int, int>)F("fb_last_error");
+        _shutdown = (delegate* unmanaged<void>)F("fb_shutdown");
+    }
+
+    /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
+    public static NativeEngine? TryLoad(out string? error)
+    {
+        error = null;
+        var file = OperatingSystem.IsWindows() ? $"{LibraryName}.dll"
+            : OperatingSystem.IsMacOS() ? $"{LibraryName}.dylib" : $"{LibraryName}.so";
+        var path = Path.Combine(AppContext.BaseDirectory, file);
+        if (!File.Exists(path)) { error = $"{file} not found next to the app (run scripts/publish-engine.sh)."; return null; }
+        try
+        {
+            return new NativeEngine(NativeLibrary.Load(path));
+        }
+        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or InvalidOperationException)
+        {
+            error = e.Message;
+            return null;
+        }
+    }
+
+    public string Mode => "native";
+
+    public bool IsBackendAvailable(BackendKind kind) => _isBackendAvailable((int)kind) != 0;
+
+    public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind)
+    {
+        var buffer = new DeviceInfo[128];
+        int n;
+        fixed (DeviceInfo* p = buffer) n = _listDevices((int)kind, p, buffer.Length);
+        return buffer.AsSpan(0, Math.Min(n, buffer.Length)).ToArray();
+    }
+
+    public string? Start(in EngineConfig config)
+    {
+        var copy = config;
+        if (_start(&copy) == 0) return null;
+        var buffer = stackalloc byte[1024];
+        var n = _lastError(buffer, 1024);
+        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 1024));
+    }
+
+    public void Stop() => _stop();
+    public void SetParam(ParamId id, float value) => _setParam((int)id, value);
+    public void ResetStats() => _resetStats();
+
+    public EngineStatus GetStatus()
+    {
+        EngineStatus s;
+        _getStatus(&s);
+        return s;
+    }
+
+    // The library stays loaded: NativeAOT libraries can't be unloaded.
+    public void Dispose() => _shutdown();
+}

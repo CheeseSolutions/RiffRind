@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
+  </ItemGroup>
+</Project>

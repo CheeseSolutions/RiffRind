@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>fretbuzz</AssemblyName>
+    <RootNamespace>Fretbuzz.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Dev UI (ADR 0003): Silk.NET windowing/input/OpenGL + Dear ImGui. MIT; GLFW is zlib. -->
+    <PackageReference Include="Silk.NET.Windowing" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.Input" Version="2.22.0" />
+    <PackageReference Include="Silk.NET.OpenGL.Extensions.ImGui" Version="2.22.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.App.Tests" />
+  </ItemGroup>
+  <!-- The isolated engine (scripts/publish-engine.sh). Without it the app runs the engine in-process. -->
+  <PropertyGroup>
+    <EngineArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</EngineArch>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(EngineArch)</EngineRid>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(EngineArch)</EngineRid>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(EngineArch)</EngineRid>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../artifacts/engine/$(EngineRid)/fretbuzz_engine.*" Exclude="../../artifacts/engine/**/*.dbg;../../artifacts/engine/**/*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+  </ItemGroup>
+</Project>

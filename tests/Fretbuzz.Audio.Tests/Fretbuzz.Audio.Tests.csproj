@@ -10,5 +10,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
   </ItemGroup>
 </Project>
