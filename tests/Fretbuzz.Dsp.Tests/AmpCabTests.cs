@@ -61,7 +61,7 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         {
             if (o == 9600) Assert.Null(amp.LoadResource(Model("wavenet"), 48000, live: true));
             if (o == 9664) allocated = GC.GetAllocatedBytesForCurrentThread();
-            if (o == 30000) Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated);
+            if (o == 64 * 468) Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated); // 29952: on the block grid
         });
         Assert.All(x, v => Assert.True(float.IsFinite(v)));
         // Around the swap the output dips to silence and back: no step larger than the playing itself makes.
