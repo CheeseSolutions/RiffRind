@@ -104,6 +104,36 @@ public static unsafe class Exports
         try { EngineApi.SetBlockEnabled(input, block, enabled != 0); } catch { /* nothing may cross the boundary */ }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "fb_bridge_create")]
+    public static int CreateBridge()
+    {
+        try { return EngineApi.CreateBridge(); } catch { return -1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_bridge_get")]
+    public static nint GetBridge(int id)
+    {
+        try { return EngineApi.GetBridge(id); } catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_bridge_destroy")]
+    public static void DestroyBridge(int id)
+    {
+        try { EngineApi.DestroyBridge(id); } catch { /* nothing may cross the boundary */ }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_bridge_signal")]
+    public static nint BridgeSignal()
+    {
+        try { return EngineApi.BridgeSignal(); } catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_plugin_callback")]
+    public static void SetPluginCallback(nint callback)
+    {
+        try { EngineApi.SetPluginCallback(callback); } catch { /* nothing may cross the boundary */ }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
     public static void Shutdown()
     {

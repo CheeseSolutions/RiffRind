@@ -27,6 +27,11 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<int, byte*, int, int> _setChain;
     private readonly delegate* unmanaged<int, int, int, float, void> _setBlockParam;
     private readonly delegate* unmanaged<int, int, int, void> _setBlockEnabled;
+    private readonly delegate* unmanaged<int> _createBridge;
+    private readonly delegate* unmanaged<int, nint> _getBridge;
+    private readonly delegate* unmanaged<int, void> _destroyBridge;
+    private readonly delegate* unmanaged<nint> _bridgeSignal;
+    private readonly delegate* unmanaged<nint, void> _pluginCallback;
 
     private NativeEngine(nint lib)
     {
@@ -49,6 +54,11 @@ public sealed unsafe class NativeEngine : IEngine
         _setChain = (delegate* unmanaged<int, byte*, int, int>)F("fb_chain_set");
         _setBlockParam = (delegate* unmanaged<int, int, int, float, void>)F("fb_block_param");
         _setBlockEnabled = (delegate* unmanaged<int, int, int, void>)F("fb_block_enable");
+        _createBridge = (delegate* unmanaged<int>)F("fb_bridge_create");
+        _getBridge = (delegate* unmanaged<int, nint>)F("fb_bridge_get");
+        _destroyBridge = (delegate* unmanaged<int, void>)F("fb_bridge_destroy");
+        _bridgeSignal = (delegate* unmanaged<nint>)F("fb_bridge_signal");
+        _pluginCallback = (delegate* unmanaged<nint, void>)F("fb_plugin_callback");
     }
 
     /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
@@ -130,6 +140,12 @@ public sealed unsafe class NativeEngine : IEngine
 
     public void SetBlockParam(int input, int block, int param, float value) => _setBlockParam(input, block, param, value);
     public void SetBlockEnabled(int input, int block, bool enabled) => _setBlockEnabled(input, block, enabled ? 1 : 0);
+
+    public int CreateBridge() => _createBridge();
+    public PluginBridge GetBridge(int id) => new(_getBridge(id));
+    public void DestroyBridge(int id) => _destroyBridge(id);
+    public nint BridgeSignal => _bridgeSignal();
+    public void SetPluginCallback(nint callback) => _pluginCallback(callback);
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.
     public void Dispose() => _shutdown();
