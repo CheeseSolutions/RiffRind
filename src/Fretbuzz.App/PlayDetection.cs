@@ -36,9 +36,9 @@ internal sealed class PlayDetection : IDisposable
 
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
-    public int Judged { get; private set; }
-    public int Hits { get; private set; }
-    public int Streak { get; private set; }
+    public int Judged => Results?.Judged ?? 0;
+    public int Hits => Results?.Hits ?? 0;
+    public int Streak => Results?.Streak ?? 0;
     /// <summary>Mean timing error of recent hits (seconds; positive = late), NaN when none.</summary>
     public double MeanTiming { get; private set; } = double.NaN;
     private double _timingSum;
@@ -96,28 +96,19 @@ internal sealed class PlayDetection : IDisposable
 
     private void Apply(ChartData chart, in Verdict v)
     {
-        if (Results is null || v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
+        if (Results is not { } results || v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
         var g = chart.Groups[v.GroupId];
+        var at = _session.ViewTime;
         for (var i = g.First; i < g.First + g.Count; i++)
+            if (chart.GroupOfNote[i] == v.GroupId && chart.Track.Pitch(chart.Notes[i]) == v.Midi) results.Set(i, v.Hit, v.TimingError, at);
+        results.Count(v.Hit, v.TimingError, at);
+        if (v.Hit && !double.IsNaN(v.TimingError))
         {
-            if (chart.GroupOfNote[i] != v.GroupId || chart.Track.Pitch(chart.Notes[i]) != v.Midi) continue;
-            Results.State[i] = v.Hit ? NoteState.Hit : NoteState.Miss;
-            Results.Timing[i] = (float)v.TimingError;
+            // A running mean over about the last 20 hits.
+            if (_timingCount < 20) _timingCount++;
+            _timingSum += (v.TimingError - _timingSum) / _timingCount;
+            MeanTiming = _timingSum;
         }
-        Judged++;
-        if (v.Hit)
-        {
-            Hits++;
-            Streak++;
-            if (!double.IsNaN(v.TimingError))
-            {
-                // A running mean over about the last 20 hits.
-                if (_timingCount < 20) _timingCount++;
-                _timingSum += (v.TimingError - _timingSum) / _timingCount;
-                MeanTiming = _timingSum;
-            }
-        }
-        else Streak = 0;
     }
 
     private void Restart(ChartData chart, double chartTime, bool resetScore)
@@ -133,7 +124,7 @@ internal sealed class PlayDetection : IDisposable
 
     public void ResetScore()
     {
-        Judged = Hits = Streak = 0;
+        Results?.ResetScore();
         _timingSum = 0;
         _timingCount = 0;
         MeanTiming = double.NaN;

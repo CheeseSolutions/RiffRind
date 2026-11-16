@@ -80,18 +80,31 @@ public class NoteVerifierTests
     }
 
     [Fact]
-    public void Decides_after_the_timing_window_and_finds_the_onset()
+    public void Decides_soon_after_an_on_time_attack_and_finds_the_onset()
     {
         var audio = new float[Rate];
         Pluck(audio, 0.25, 50);
         var verifier = new NoteVerifier(Rate);   // 100 ms timing window
         verifier.Expect(At(1, 0.25, 50));
         var verdicts = new List<Verdict>();
+        var at = 0;
+        while (verdicts.Count == 0 && at < audio.Length) { verifier.Push(audio.AsSpan(at, 240), verdicts); at += 240; }
+        Assert.Single(verdicts);
+        Assert.InRange((at - 0.25 * Rate) / Rate, 0.06, 0.16);
+        Assert.InRange(verdicts[0].TimingError, -0.015, 0.015);
+    }
+
+    [Fact]
+    public void Without_an_attack_it_waits_out_the_timing_window()
+    {
+        var audio = new float[Rate];
+        var verifier = new NoteVerifier(Rate);
+        verifier.Expect(At(1, 0.25, 50));
+        var verdicts = new List<Verdict>();
         verifier.Push(audio.AsSpan(0, (int)(0.47 * Rate)), verdicts);
         Assert.Empty(verdicts);
         verifier.Push(audio.AsSpan((int)(0.47 * Rate), (int)(0.02 * Rate)), verdicts);
-        Assert.Single(verdicts);
-        Assert.InRange(verdicts[0].TimingError, -0.015, 0.015);
+        Assert.False(Assert.Single(verdicts).Hit);
     }
 
     [Theory]
@@ -120,6 +133,23 @@ public class NoteVerifierTests
         var v = Run(audio, At(1, 0.5, 52) with { Cents = -50 }, At(2, 0.5, 51) with { Cents = -50 }, At(3, 0.5, 53) with { Cents = -50 });
         Assert.True(v.Single(x => x.GroupId == 1).Hit, $"{v.Single(x => x.GroupId == 1).Features}");
         Assert.All(v.Where(x => x.GroupId != 1), x => Assert.False(x.Hit, $"{x.Midi}: {x.Features}"));
+    }
+
+    [Theory]
+    [InlineData(0.0)]      // digital silence
+    [InlineData(0.002)]    // pickup hum and hiss, about -54 dBFS
+    public void Nothing_played_is_never_a_hit_even_when_lenient(double noise)
+    {
+        var random = new Random(3);
+        var audio = new float[Rate * 3];
+        for (var i = 0; i < audio.Length; i++) audio[i] = (float)(noise * (random.NextDouble() * 2 - 1) * 1.7 + noise * Math.Sin(2 * Math.PI * 60 * i / Rate));
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient };
+        int[] notes = [40, 45, 50, 55, 59, 64, 52, 57];
+        for (var k = 0; k < notes.Length; k++) verifier.Expect(At(k, 1.0 + k * 0.2, notes[k]));
+        var verdicts = new List<Verdict>();
+        verifier.Push(audio, verdicts);
+        Assert.Equal(notes.Length, verdicts.Count);
+        Assert.All(verdicts, v => Assert.False(v.Hit, $"{v.Midi}: {v.Features}"));
     }
 
     [Fact]

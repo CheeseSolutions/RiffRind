@@ -36,6 +36,12 @@ foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single n
     foreach (var style in new[] { "comp", "solo" }) Report($"test {style}", test.Where(f => filter(f) && f.Style == style).ToArray(), best);
 }
 ChordLevel(test, Tune(dev.Where(f => f.GroupSize >= 3).ToArray()));
+if (streaming)
+    foreach (var (label, from) in new[] { ("all", 0.0), ("after 5 s", 5.0), ("after 10 s", 10.0) })
+    {
+        var l = LevelStats.Levels.Where(x => x.Time >= from).Select(x => x.Level).ToArray();
+        Console.WriteLine($"\n== level gate, {label}: {l.Length} played notes; under 0 dB {100.0 * l.Count(x => x < 0) / l.Length:0.00} %, 3 dB {100.0 * l.Count(x => x < 3) / l.Length:0.00} %, 6 dB {100.0 * l.Count(x => x < 6) / l.Length:0.00} %, 10 dB {100.0 * l.Count(x => x < 10) / l.Length:0.00} %");
+    }
 Console.WriteLine("\n== library presets (Fretbuzz.Analysis.Detection) on players 03-05");
 foreach (var preset in new[] { Strictness.Lenient, Strictness.Normal, Strictness.Strict })
     foreach (var (label, filter, size) in new (string, Func<Feature, bool>, int)[] { ("single notes", f => f.GroupSize == 1, 1), ("dyads", f => f.GroupSize == 2, 2), ("chord notes", f => f.GroupSize >= 3, 3) })
@@ -117,6 +123,7 @@ static IEnumerable<Feature> StreamExtract(Take take)
         var (kind, delta, midi, size, time) = meaning[v.GroupId];
         if (kind == Kind.WrongPitch && v.Midi != midi) continue;   // only the substituted note is the negative
         var f = v.Features;
+        if (kind == Kind.Positive) lock (LevelStats.Levels) LevelStats.Levels.Add((time, f.Level));
         yield return new Feature(take.Name, take.Player, take.Style, time, kind, delta, size, v.Midi, -1, f.Onset, f.Salience, f.Neighbor, f.Before, double.NaN, f.Strike);
     }
 }
@@ -419,3 +426,8 @@ public sealed record Feature(string Take, string Player, string Style, double Ti
 public sealed record Thresholds(double Early, double Late, double Absolute, double Margin, double Rise, double MinRise, double Strike = 99, double MinStrike = -99);
 
 public sealed record View(double[] After, double Floor, double[] Before, double BeforeFloor, Spectra Spectra, int Start, int Length);
+
+static class LevelStats
+{
+    public static readonly List<(double Time, double Level)> Levels = [];
+}

@@ -33,9 +33,11 @@ public sealed class HighwayView : IDisposable
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
-    private static readonly Vector4 HitColor = new(0.45f, 1f, 0.55f, 1), MissColor = new(0.35f, 0.33f, 0.36f, 1);
-    /// <summary>How long a passed note stays: long enough for the verdict (~0.25 s) and its flash.</summary>
-    private const double Linger = 0.5;
+    private static readonly Vector4 HitColor = new(0.45f, 1f, 0.55f, 1), MissColor = new(0.55f, 0.16f, 0.15f, 1), MissFlash = new(1f, 0.15f, 0.1f, 1);
+    /// <summary>How long a hit or miss effect lasts, from its verdict.</summary>
+    private const double Effect = 0.45;
+    /// <summary>How long a pending gem waits at the now line for its verdict.</summary>
+    private const double Wait = 0.35;
 
     public HighwayView(GL gl, Font font)
     {
@@ -249,9 +251,16 @@ public sealed class HighwayView : IDisposable
             ref readonly var note = ref chart.Notes[i];
             if (note.Time > time + Ahead) break;
             var end = note.Time + note.Sustain;
-            var state = Results is { } r && ReferenceEquals(r.Chart, chart) && chart.GroupOfNote[i] >= 0 ? r.State[i] : (NoteState?)null;
+            var results = Results is { } r && ReferenceEquals(r.Chart, chart) && chart.GroupOfNote[i] >= 0 ? r : null;
+            var state = results?.State[i];
             var age = time - note.Time;
-            var keep = state is null ? 0.12 : Linger;
+            var judgedAge = results is null ? double.NaN : time - results.JudgedAt[i];
+            var keep = state switch
+            {
+                null => 0.12,
+                NoteState.Pending => Wait,
+                _ => judgedAge < Effect ? double.MaxValue : 0,
+            };
             if (age > keep && (note.Sustain < 0.05 || end < time)) continue;
             var dense = note.Chord >= 0 && note.Chord < chart.Chords.Length && (chart.Chords[note.Chord].Style & ChordStyle.HighDensity) != 0;
             var color = note.Has(Technique.Mute) ? new Vector4(0.55f, 0.55f, 0.6f, 1) : StringColor(note.String, strings);
@@ -273,20 +282,9 @@ public sealed class HighwayView : IDisposable
             }
 
             if (note.Sustain >= 0.05 && end > time) DrawTail(note, x, y, color, time);
-            if (state == NoteState.Hit)
+            if (state is NoteState.Hit or NoteState.Miss && age >= 0)
             {
-                // A burst at the now line instead of the gem.
-                if (age >= 0 && age < Linger)
-                {
-                    var k = (float)(age / Linger);
-                    _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1 + k * 0.6f), 0.1f + k * 0.12f, 0.1f), HitColor with { W = 0.9f * (1 - k) }, glow: 1);
-                }
-                if (age >= 0) continue;
-            }
-            if (state == NoteState.Miss && age >= 0)
-            {
-                // Missed: the grey gem keeps sliding past the now line.
-                if (age < Linger) _opaque.Add(new Vector3(x, y, Z(note.Time, time)), new Vector3(halfX, 0.06f, 0.12f), MissColor);
+                if (judgedAge is >= 0 and < Effect) JudgedEffect(state == NoteState.Hit, x, y, halfX, color, (float)(judgedAge / Effect), age);
                 continue;
             }
             if (dense || age > keep) continue;
@@ -299,6 +297,33 @@ public sealed class HighwayView : IDisposable
             if (note.Fret > 0) // a dark plate under the gem ties it to its fret on the floor
                 _translucent.Add(new Vector3(x, -0.01f, z), new Vector3(halfX, 0.004f, 0.09f), color with { W = 0.35f });
             if (note.Time > time) Labels(note, x, y, z, time);
+        }
+    }
+
+    /// <summary>
+    /// The verdict's effect at the now line (<paramref name="k"/>: 0 → 1 over <see cref="Effect"/>). A hit: the gem
+    /// flares white in its string colour and a green burst grows from its fret, the string lights up. A miss: a red
+    /// flash and the gem, dimmed, slides on past the line.
+    /// </summary>
+    private void JudgedEffect(bool hit, float x, float y, float halfX, Vector4 color, float k, double age)
+    {
+        var fade = (1 - k) * (1 - k);
+        if (hit)
+        {
+            if (k < 0.35f)
+            {
+                var g = k / 0.35f;
+                _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1);
+            }
+            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), HitColor with { W = 0.85f * fade }, glow: 1);
+            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * (1.2f + 0.6f * k), 0.006f, 0.3f + 0.4f * k), HitColor with { W = 0.6f * fade }, glow: 1);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX + FretWidth * 0.1f, 0.03f, 0.03f), Vector4.Lerp(HitColor, color, k), glow: 1 - k);
+        }
+        else
+        {
+            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), MissFlash with { W = 0.9f * fade }, glow: 1);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX + FretWidth * 0.1f, 0.03f, 0.03f), MissFlash, glow: 1 - k);
+            _opaque.Add(new Vector3(x, y - 0.4f * k * k, (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), MissColor);
         }
     }
 
@@ -432,9 +457,38 @@ public sealed class HighwayView : IDisposable
             _text.Add(_buffer.AsSpan(0, m), _width - w - 16 * s, 14 * s, 16 * s, dim);
         }
         _text.Add(chart.Track.Name, 16 * s, 14 * s, 16 * s, dim, face: 1);
+        if (Results is { } results && ReferenceEquals(results.Chart, chart)) DrawScore(chart, results, time);
         var firstNote = chart.Notes.Length > 0 ? chart.Notes[0].Time : 0;
         if (time < firstNote - 0.5 && _buffer.AsSpan().TryWrite($"first note in {firstNote - time:0.0}s", out var k))
             _text.AddCentered(_buffer.AsSpan(0, k), _width / 2f, _height * 0.42f, 22 * s, new Vector4(1, 1, 1, 0.8f));
+    }
+
+    /// <summary>Streak and accuracy at the top left; the latest verdict's word above the now line.</summary>
+    private void DrawScore(ChartData chart, NoteResults r, double time)
+    {
+        var s = _textScale;
+        if (r.Judged > 0)
+        {
+            var green = new Vector4(0.55f, 1f, 0.6f, 1);
+            if (_buffer.AsSpan().TryWrite($"{r.Streak}", out var n))
+                _text.Add(_buffer.AsSpan(0, n), 16 * s, 40 * s, 48 * s, r.Streak > 0 ? green : new Vector4(0.7f, 0.7f, 0.78f, 1), face: 1);
+            var w = _text.Font.Width(_buffer.AsSpan(0, n), 48 * s, 1);
+            if (_buffer.AsSpan().TryWrite($"streak   {100.0 * r.Hits / r.Judged:0}% of {r.Judged}", out var m))
+                _text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, new Vector4(0.75f, 0.75f, 0.82f, 1));
+        }
+        var ago = time - r.LastAt;
+        if (!(ago is >= 0 and < 0.6)) return;
+        var top = StringY(Settings.LowStringOnTop ? 0 : chart.Strings - 1, chart.Strings);
+        if (!Project(new Vector3(_camX, top + 0.55f, 0), out var p, out _)) return;
+        var alpha = (float)Math.Clamp((0.6 - ago) / 0.25, 0, 1);
+        var rise = (float)ago * 40 * s;
+        if (!r.LastHit)
+            _text.AddCentered("MISS", p.X, p.Y - rise, 30 * s, MissFlash with { W = alpha }, face: 1);
+        else if (Math.Abs(r.LastTiming) >= 0.035)
+        {
+            if (_buffer.AsSpan().TryWrite($"{(r.LastTiming < 0 ? "early" : "late")} {Math.Abs(r.LastTiming) * 1000:0} ms", out var n))
+                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y - rise, 24 * s, new Vector4(1f, 0.85f, 0.35f, alpha), face: 1);
+        }
     }
 
     public void Dispose()

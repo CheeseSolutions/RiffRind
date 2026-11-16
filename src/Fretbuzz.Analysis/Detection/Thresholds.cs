@@ -6,18 +6,23 @@ namespace Fretbuzz.Analysis.Detection;
 /// <param name="Neighbor">The strongest unexpected pitch within ±2 semitones.</param>
 /// <param name="Before">The expected pitch's salience just before the onset.</param>
 /// <param name="Strike">The biggest jump of the pitch's partial energy around the onset.</param>
-public readonly record struct NoteFeatures(double Onset, double Salience, double Neighbor, double Before, double Strike);
+/// <param name="Level">dB of the signal after the onset over the input's noise floor (+∞ when not measured).</param>
+public readonly record struct NoteFeatures(double Onset, double Salience, double Neighbor, double Before, double Strike, double Level = double.PositiveInfinity);
 
 /// <summary>
 /// Accept a note when it was struck now (an onset within [-Early, Late], or its salience rose by Rise, or its
 /// partials jumped by Strike; and at least MinRise / MinStrike) and its pitch is there (salience ≥ Absolute and
-/// beating unexpected neighbours by Margin).
+/// beating unexpected neighbours by Margin), and something is playing at all: <see cref="MinLevel"/> dB over the
+/// input's noise floor (S4's data had no "nothing played" case; without it silence passes the lenient rules).
 /// </summary>
 public sealed record Thresholds(double Early, double Late, double Absolute, double Margin, double Rise, double MinRise, double Strike, double MinStrike)
 {
     public bool Accept(in NoteFeatures f) =>
         (f.Onset >= -Early && f.Onset <= Late || f.Salience - f.Before >= Rise || f.Strike >= Strike)
-        && f.Strike >= MinStrike && f.Salience - f.Before >= MinRise && f.Salience >= Absolute && f.Salience - f.Neighbor >= Margin;
+        && f.Strike >= MinStrike && f.Salience - f.Before >= MinRise && f.Salience >= Absolute && f.Salience - f.Neighbor >= Margin
+        && f.Level >= MinLevel;
+
+    public const double MinLevel = 6;
 }
 
 public enum Strictness { Lenient, Normal, Strict }

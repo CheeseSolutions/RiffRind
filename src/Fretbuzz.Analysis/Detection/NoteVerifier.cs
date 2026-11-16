@@ -37,6 +37,13 @@ public sealed class NoteVerifier
     private readonly double[] _energies = new double[512];
     private readonly Action<long> _addOnset;
     private long _position;
+    // The input's noise floor: RMS of 10 ms blocks over the last 30 s, their 1st percentile (playing rarely stops
+    // for long, so a short window measures the quiet ends of notes instead).
+    private readonly double[] _blockRms = new double[3000], _sortedRms = new double[3000];
+    private int _blockHead, _blockCount, _blockFill, _blockSize;
+    private double _blockSum;
+    /// <summary>Below this RMS (−80 dBFS) the floor is taken as this, so digital silence doesn't make everything "loud".</summary>
+    private const double MinNoise = 1e-4;
 
     public NoteVerifier(int sampleRate, double historySeconds = 4)
     {
@@ -49,6 +56,7 @@ public sealed class NoteVerifier
         _spectrum = new HarmonicSpectrum(sampleRate);
         _onsetTracker = new OnsetTracker(sampleRate);
         _addOnset = AddOnset;
+        _blockSize = Math.Max(1, sampleRate / 100);
     }
 
     public DetectionPreset Preset { get; set; } = DetectionPreset.Lenient;
@@ -63,6 +71,8 @@ public sealed class NoteVerifier
     public long Position => _position;
     public int SampleRate => _rate;
     public int Pending => _queue.Count;
+    /// <summary>A measured noise floor (RMS, from the calibration); 0 estimates it from the stream.</summary>
+    public double KnownNoiseFloor { get; set; }
 
     /// <summary>Queues a group to verify (any order; groups whose window already passed the history are dropped).</summary>
     public void Expect(ExpectedGroup group)
@@ -79,16 +89,63 @@ public sealed class NoteVerifier
     public void Push(ReadOnlySpan<float> samples, List<Verdict> verdicts)
     {
         _onsetTracker.Push(samples, _addOnset);
-        for (var i = 0; i < samples.Length; i++) _history[(_position + i) % _history.Length] = samples[i];
-        _position += samples.Length;
-        // Onsets are reported ~46 ms late, and the attack may be up to TimingWindow late: wait for both.
-        var delay = (long)((DecisionDelay + TimingWindow + (TimingWindow > 0 ? 0.05 : 0)) * _rate);
-        while (_queue.Count > 0 && _queue[0].Last + delay <= _position)
+        for (var i = 0; i < samples.Length; i++)
         {
-            var group = _queue[0];
-            _queue.RemoveAt(0);
+            var x = samples[i];
+            _history[(_position + i) % _history.Length] = x;
+            _blockSum += x * x;
+            if (++_blockFill < _blockSize) continue;
+            _blockRms[(_blockHead + _blockCount) % _blockRms.Length] = Math.Sqrt(_blockSum / _blockSize);
+            if (_blockCount < _blockRms.Length) _blockCount++; else _blockHead = (_blockHead + 1) % _blockRms.Length;
+            _blockFill = 0;
+            _blockSum = 0;
+        }
+        _position += samples.Length;
+        // Onsets are reported ~46 ms late, and the attack may be up to TimingWindow late: wait for both, unless an
+        // attack close to the expected time is already known (on time: judged ~130 ms after the note, not ~230 ms).
+        var delay = (long)((DecisionDelay + TimingWindow + (TimingWindow > 0 ? 0.05 : 0)) * _rate);
+        var early = (long)(DecisionDelay * _rate);
+        var close = (long)(0.03 * _rate);
+        for (var q = 0; q < _queue.Count;)
+        {
+            var group = _queue[q];
+            var ready = group.Last + delay <= _position;
+            if (!ready && TimingWindow > 0 && NearestOnset(group.Start, close) is { } d) ready = group.Last + d + early <= _position;
+            if (!ready)
+            {
+                // Sorted by Last: nothing after this can be due by the full delay; the close-attack check still can.
+                q++;
+                if (group.Last - close > _position) break;
+                continue;
+            }
+            _queue.RemoveAt(q);
             if (_position - group.Start + (long)(0.1 * _rate) > _history.Length) continue; // too old to judge
             Judge(group, verdicts);
+        }
+    }
+
+    /// <summary>The offset (samples) of the detected onset nearest <paramref name="start"/> within ±<paramref name="window"/>, if any.</summary>
+    private long? NearestOnset(long start, long window)
+    {
+        long? best = null;
+        for (var k = 0; k < _onsetCount; k++)
+        {
+            var d = _onsets[(_onsetHead + k) % _onsets.Length] - start;
+            if (Math.Abs(d) <= window && (best is null || Math.Abs(d) < Math.Abs(best.Value))) best = d;
+        }
+        return best;
+    }
+
+    /// <summary>The input's noise floor (RMS): the 1st percentile of the last 30 s of 10 ms blocks, or <see cref="KnownNoiseFloor"/>.</summary>
+    public double NoiseFloor
+    {
+        get
+        {
+            if (KnownNoiseFloor > 0) return Math.Max(MinNoise, KnownNoiseFloor);
+            if (_blockCount == 0) return MinNoise;
+            Array.Copy(_blockRms, _sortedRms, _blockRms.Length);
+            Array.Sort(_sortedRms, 0, _blockCount);
+            return Math.Max(MinNoise, _sortedRms[_blockCount / 100]);
         }
     }
 
@@ -116,20 +173,10 @@ public sealed class NoteVerifier
         // Anchor on the player's attack: the detected onset nearest the expected time, within the timing window.
         var shift = 0L;
         var timing = double.NaN;
-        if (TimingWindow > 0)
+        if (TimingWindow > 0 && NearestOnset(expected.Start, (long)(TimingWindow * _rate)) is { } best)
         {
-            var window = (long)(TimingWindow * _rate);
-            var best = long.MaxValue;
-            for (var k = 0; k < _onsetCount; k++)
-            {
-                var d = _onsets[(_onsetHead + k) % _onsets.Length] - expected.Start;
-                if (Math.Abs(d) <= window && Math.Abs(d) < Math.Abs(best)) best = d;
-            }
-            if (best != long.MaxValue)
-            {
-                shift = best;
-                timing = best / (double)_rate;
-            }
+            shift = best;
+            timing = best / (double)_rate;
         }
         var g = shift == 0 ? expected : expected with { Start = expected.Start + shift, Last = expected.Last + shift, Next = expected.Next == long.MaxValue ? long.MaxValue : expected.Next + shift };
         var set = g.Midis;
@@ -138,7 +185,11 @@ public sealed class NoteVerifier
         var start = g.Last + (long)(0.015 * _rate);
         var end = Math.Min(start + _window, g.Next - (long)(0.005 * _rate));
         var length = (int)Math.Max(_minWindow, end - start);
-        _spectrum.Transform(Segment(start, length), _after);
+        var afterSamples = Segment(start, length);
+        double sumSq = 0;
+        foreach (var x in afterSamples) sumSq += x * x;
+        var level = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sumSq / length)) / NoiseFloor);
+        _spectrum.Transform(afterSamples, _after);
         var floor = _spectrum.Floor(_after);
         _spectrum.Transform(Segment(g.Start - (long)(0.005 * _rate) - length, length), _before);
         // Short frames from 50 ms before the onset to 50 ms after the last string, for the strike.
@@ -174,7 +225,7 @@ public sealed class NoteVerifier
                 _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set, cents: cents);
                 if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
             }
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike);
+            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level);
             verdicts.Add(new Verdict(g.Id, midi, thresholds.Accept(features), features, set.Length, timing));
         }
     }

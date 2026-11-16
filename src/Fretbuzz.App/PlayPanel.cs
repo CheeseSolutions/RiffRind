@@ -77,6 +77,7 @@ internal sealed class PlayPanel : IDisposable
         _highway.Settings = view;
         _tab.Settings = view;
         _highway.Results = _detection.Results;
+        _tab.Results = _detection.Results;
 
         // The view fills the rest of the tab.
         var size = ImGui.GetContentRegionAvail();

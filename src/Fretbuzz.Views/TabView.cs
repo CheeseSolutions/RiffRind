@@ -31,6 +31,9 @@ public sealed class TabView : IDisposable
     private bool _technical;
 
     public ViewSettings Settings { get; set; } = new();
+    /// <summary>Detection results: hit numbers turn green, missed ones red; null shows the chart only.</summary>
+    public NoteResults? Results { get; set; }
+    private static readonly Vector4 HitText = new(0.5f, 1f, 0.55f, 1), MissText = new(1f, 0.35f, 0.3f, 1);
 
     public TabView(GL gl, Font font)
     {
@@ -272,8 +275,18 @@ public sealed class TabView : IDisposable
 
         // The number, on a patch of background that cuts the string line.
         if (x + half < _left) return;
-        _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, _bg);
-        _text.AddCentered(label, x, y, _fretPx, Fade(note.Has(Technique.Ghost) ? color with { W = 0.75f } : color, past), face: 1);
+        var patch = _bg;
+        var labelColor = Fade(note.Has(Technique.Ghost) ? color with { W = 0.75f } : color, past);
+        if (Results is { } r && ReferenceEquals(r.Chart, chart) && r.State[i] is NoteState.Hit or NoteState.Miss)
+        {
+            var hit = r.State[i] == NoteState.Hit;
+            labelColor = hit ? HitText : MissText;
+            // A highlight behind the number as the verdict arrives.
+            var ago = (float)(_now - r.JudgedAt[i]);
+            if (ago is >= 0 and < 0.4f) patch = Vector4.Lerp((labelColor * 0.45f) with { W = 1 }, _bg, ago / 0.4f);
+        }
+        _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, patch);
+        _text.AddCentered(label, x, y, _fretPx, labelColor, face: 1);
         if (_technical && Settings.ShowFingers && note.Finger >= 0)
         {
             Span<char> f = [note.Finger == 0 ? 'T' : (char)('0' + note.Finger)];
