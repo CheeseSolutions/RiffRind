@@ -11,4 +11,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

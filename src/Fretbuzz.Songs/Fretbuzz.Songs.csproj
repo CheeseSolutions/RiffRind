@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The song model and importers (M7). Runs in the host runtime, never on the audio thread. -->
   <ItemGroup>
+    <!-- Vorbis decoding (MIT). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- ww2ogg's codebook library (BSD 3-clause) for Rocksmith audio. -->
+    <EmbeddedResource Include="../../third_party/ww2ogg/packed_codebooks_aoTuV_603.bin" LogicalName="Fretbuzz.Songs.packed_codebooks_aoTuV_603.bin" />
     <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
   </ItemGroup>
