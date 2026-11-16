@@ -88,9 +88,10 @@ S1 measures A under deliberate GC stress before we commit.
 | Windowing/GPU | Silk.NET or SDL3 bindings (ppy/SDL3-CS) | MIT / zlib | S5 decides |
 | Text | FontStashSharp / StbTrueTypeSharp | zlib / public domain | |
 | Dev UI | ImGui.NET | MIT | |
-| PSARC / SNG / Rocksmith XML | Rocksmith2014.NET (iminashi) | MIT | F#, reference or dependency. Audio is Wwise `.wem` (Vorbis), so the decode path needs research (ww2ogg/revorb licensing) |
-| Guitar Pro 3–7, MusicXML | alphaTab | MPL-2.0 | Check whether the .NET build is still published; if not, port the importer |
-| RB3 Pro Guitar MIDI | Own MIDI parser + C3/YARG documentation | — | Check the YARG.Core license before reusing code |
+| PSARC / SNG / Rocksmith XML | Own reader; Rocksmith2014.NET (iminashi, MIT) as reference | — | Decided in M7 (ADR 0009) |
+| Wwise `.wem` audio | Own C# port of ww2ogg + its codebook library; NVorbis for decoding | BSD-3 / MIT | No revorb needed: the port writes granules |
+| Guitar Pro 3–7, MusicXML | alphaTab 1.9 (NuGet, unmodified) | MPL-2.0 | .NET build is published (M7) |
+| RB3 Pro Guitar MIDI | Own MIDI parser + C3 documentation | — | YARG.Core not used |
 | Source separation (remove guitar from backing) | Demucs / HT-Demucs via ONNX | MIT | Offline processing, late milestone |
 | Evaluation data | GuitarSet (hexaphonic, per-string annotations) | CC BY 4.0 | Ground truth for detection, including string ID |
 
@@ -127,6 +128,8 @@ Detection latency budget: up to about 60 ms, compensated by the scoring window. 
 | **S5** | Silk.NET vs SDL3 for windowing + GPU + ImGui + text, on all 3 OSes | Window drawing a scrolling 3D highway + ImGui + text at monitor refresh with zero GC allocations per frame | Pick the rendering stack |
 | **S6** | Latency measurement method (no loopback cable available) | (a) **Acoustic differential:** the ATR2100x mic hears both the unamplified pluck of the strings and the amplified sound from the speaker, in one recording on one clock. The gap is the guitar→speaker latency (minus ~3 ms per metre of mic–speaker distance), with no mic latency involved. (b) Software report: buffer sizes + backend-reported latencies (PipeWire node latency, WASAPI/ASIO reported latency), logged in-app | The two methods agree within ~2 ms. A trustworthy number for every milestone from M1 on |
 
+S5 must also check smooth interactive resizing on Wayland (KDE). Silk.NET's GLFW blocks in a vsynced swap while KWin resizes the window, so the dev UI turns vsync off on Wayland and paces frames by sleeping (found 2026-11-16). Forcing GLFW onto XWayland crashed.
+
 S1, S2 and S6 block M1. S3 blocks M5, S4 blocks the gameplay milestones, and S5 blocks the renderer. S4 can run in parallel with M1–M5.
 
 ## 8. Milestones
@@ -143,13 +146,13 @@ Phase 1 — **guitarist's audio stack**
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
 | M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
-| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset *Built 2026-11-16 on `m6b-native-plugins`: in-engine, no added latency, see ADR 0008 and `docs/M6b-native-plugins.md`* |
+| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset. *Merged 2026-11-16, verified by the user with real plugins: in-engine, no added latency, see ADR 0008 and `docs/M6b-native-plugins.md`* |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
 
 | M | Name | Scope |
 |---|---|---|
-| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner |
+| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
 | M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty) |
@@ -168,8 +171,9 @@ fretbuzz/
     Fretbuzz.Analysis/  pitch, onset, detection
     Fretbuzz.Sdk/       public plugin API (+ .Sdk.Analyzers: FB0001)
     Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
-  third_party/          CLAP and VST3 C API headers (for the C test plugins)
+    Fretbuzz.Songs/     song model, importers, library (ADR 0009)
     Fretbuzz.App/       app + UI
+  third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh
   templates/            dotnet new fretbuzz-plugin
   spikes/               throwaway code, kept for the record
@@ -198,6 +202,7 @@ fretbuzz/
 
 - **M6 plugins on Windows**: the isolated worker's MMCSS priority and the `WaitOnAddress` wake are unverified, along with the M3 items above.
 - **M6b on Windows**: Win32 editor windows, VST3 on Windows (COM byte order, `x86_64-win` bundles) and the Windows plugin folders are unverified. macOS has no editors and no VST3 bundle entry yet.
+- **M7**: real RB3 customs and MusicXML from other programs are untested. `songs.psarc` (several songs per archive) imports without audio.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

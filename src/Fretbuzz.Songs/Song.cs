@@ -1,0 +1,180 @@
+using Fretbuzz.Analysis;
+
+namespace Fretbuzz.Songs;
+
+/// <summary>
+/// A song in Fretbuzz's own terms: every importer (Rocksmith, Guitar Pro, MusicXML, RB3 MIDI) produces this.
+/// Times are seconds from the start of the song's audio (or of the chart when there is no audio).
+/// </summary>
+public sealed class Song
+{
+    public SongInfo Info { get; set; } = new();
+    /// <summary>Beats with their bar positions; the grid every view draws.</summary>
+    public List<Beat> Beats { get; set; } = [];
+    public List<TempoChange> Tempos { get; set; } = [];
+    public List<TimeSignature> TimeSignatures { get; set; } = [];
+    public List<Section> Sections { get; set; } = [];
+    public List<Track> Tracks { get; set; } = [];
+    /// <summary>Where the backing audio comes from, if the source has any.</summary>
+    public SongAudio? Audio { get; set; }
+
+    /// <summary>The end of the last note, beat or section, or the declared length.</summary>
+    public double Length => Math.Max(Info.Length, Math.Max(
+        Beats.Count > 0 ? Beats[^1].Time : 0,
+        Tracks.Count > 0 ? Tracks.Max(t => t.End) : 0));
+}
+
+public sealed record SongInfo
+{
+    public string Title { get; init; } = "";
+    public string Artist { get; init; } = "";
+    public string Album { get; init; } = "";
+    public int Year { get; init; }
+    /// <summary>Seconds, as the source declares it (0: unknown).</summary>
+    public double Length { get; init; }
+    /// <summary>Where the song was imported from ("rocksmith", "guitarpro", "musicxml", "rb3").</summary>
+    public string Format { get; init; } = "";
+    /// <summary>The file it was imported from.</summary>
+    public string SourcePath { get; init; } = "";
+    /// <summary>Who charted it (CDLC author, Guitar Pro tab author).</summary>
+    public string Charter { get; init; } = "";
+}
+
+/// <summary>A beat. <see cref="Measure"/> is the bar number on the first beat of a bar (from 1), otherwise -1.</summary>
+public readonly record struct Beat(double Time, int Measure)
+{
+    public bool IsDownbeat => Measure >= 0;
+}
+
+public readonly record struct TempoChange(double Time, double Bpm);
+
+public readonly record struct TimeSignature(double Time, int Numerator, int Denominator);
+
+/// <summary>A named part of the song ("Verse", "Chorus", "Solo").</summary>
+public sealed record Section(string Name, double Start, double End);
+
+public enum TrackRole { Lead, Rhythm, Bass, Combo, Other }
+
+/// <summary>One playable part for a fretted instrument.</summary>
+public sealed class Track
+{
+    public string Name { get; set; } = "";
+    public TrackRole Role { get; set; }
+    public Instrument Instrument { get; set; }
+    /// <summary>Open string pitches (MIDI note numbers), lowest string first. The string count comes from here.</summary>
+    public int[] Tuning { get; set; } = [];
+    /// <summary>Pitch offset of the whole track in cents from A=440 (Rocksmith's cent offset; 0 for most songs).</summary>
+    public double CentOffset { get; set; }
+    /// <summary>Capo fret (0: none). Fret numbers in notes are absolute (a capo at 2 makes open strings fret 2).</summary>
+    public int Capo { get; set; }
+    /// <summary>A secondary part (alternate/bonus arrangement).</summary>
+    public bool IsAlternate { get; set; }
+
+    /// <summary>Every note at full difficulty, single notes and chord notes alike, sorted by time then string.</summary>
+    public List<Note> Notes { get; set; } = [];
+    /// <summary>Chords: notes played together that belong to a chord shape (their notes are in <see cref="Notes"/> too).</summary>
+    public List<Chord> Chords { get; set; } = [];
+    public List<ChordShape> Shapes { get; set; } = [];
+    /// <summary>Where the fretting hand sits (Rocksmith anchors); empty when the source has none.</summary>
+    public List<HandPosition> HandPositions { get; set; } = [];
+    /// <summary>Held chord shapes and arpeggios over time (Rocksmith handshapes).</summary>
+    public List<ShapeSpan> ShapeSpans { get; set; } = [];
+    /// <summary>Tone changes (Rocksmith tone names) over time.</summary>
+    public List<ToneChange> Tones { get; set; } = [];
+    /// <summary>Practice/difficulty phrases; dynamic difficulty works per phrase. Empty when the source has no levels.</summary>
+    public List<Phrase> Phrases { get; set; } = [];
+    /// <summary>Notes per difficulty level (Rocksmith); empty when the source has only the full chart.</summary>
+    public List<List<Note>> Levels { get; set; } = [];
+
+    public int StringCount => Tuning.Length;
+    public double End => Notes.Count > 0 ? Notes.Max(n => n.Time + n.Sustain) : 0;
+
+    /// <summary>The note's pitch as a MIDI note number (ignoring <see cref="CentOffset"/>).</summary>
+    public int Pitch(in Note note) => Tuning[note.String] + note.Fret;
+}
+
+[Flags]
+public enum Technique : uint
+{
+    None = 0,
+    HammerOn = 1 << 0,
+    PullOff = 1 << 1,
+    PalmMute = 1 << 2,
+    /// <summary>Fret-hand mute: a dead note.</summary>
+    Mute = 1 << 3,
+    Harmonic = 1 << 4,
+    PinchHarmonic = 1 << 5,
+    Tremolo = 1 << 6,
+    Vibrato = 1 << 7,
+    Accent = 1 << 8,
+    Tap = 1 << 9,
+    Slap = 1 << 10,
+    Pop = 1 << 11,
+    /// <summary>Tied into the next note on the same string (no new attack).</summary>
+    LinkNext = 1 << 12,
+    /// <summary>Not scored (Rocksmith "ignore").</summary>
+    Ignore = 1 << 13,
+    LetRing = 1 << 14,
+    Ghost = 1 << 15,
+    Staccato = 1 << 16,
+    /// <summary>Part of a chord.</summary>
+    ChordNote = 1 << 17,
+    /// <summary>Played as part of an arpeggio shape.</summary>
+    Arpeggio = 1 << 18,
+    /// <summary>A repeated chord drawn without frets (Rocksmith high density).</summary>
+    HighDensity = 1 << 19,
+}
+
+/// <summary>A point of a bend: <see cref="Time"/> in seconds from the song start, <see cref="Semitones"/> above the fretted pitch.</summary>
+public readonly record struct BendPoint(double Time, double Semitones);
+
+/// <summary>One note on one string. <see cref="String"/> 0 is the lowest-pitched string.</summary>
+public readonly record struct Note(double Time, int String, int Fret)
+{
+    public double Sustain { get; init; }
+    public Technique Techniques { get; init; }
+    /// <summary>Fret a pitched slide ends on (-1: no slide).</summary>
+    public int SlideTo { get; init; } = -1;
+    /// <summary>Fret an unpitched slide ends on (-1: none).</summary>
+    public int UnpitchedSlideTo { get; init; } = -1;
+    /// <summary>The largest bend in semitones (0: none); the curve is in <see cref="Bend"/>.</summary>
+    public double MaxBend { get; init; }
+    public BendPoint[]? Bend { get; init; }
+    /// <summary>Fretting finger 1–4 (index–pinky), 0 thumb, -1 unknown.</summary>
+    public int Finger { get; init; } = -1;
+    /// <summary>Index into <see cref="Track.Chords"/> when this note belongs to a chord, else -1.</summary>
+    public int Chord { get; init; } = -1;
+
+    public bool Has(Technique t) => (Techniques & t) != 0;
+}
+
+/// <summary>A chord shape: fret (-1 not played) and finger per string, lowest string first.</summary>
+public sealed record ChordShape(string Name, int[] Frets, int[] Fingers, bool IsArpeggio = false);
+
+[Flags]
+public enum ChordStyle { None = 0, StrumUp = 1, StrumDown = 2, Arpeggio = 4, HighDensity = 8, PalmMute = 16, Mute = 32, Accent = 64, LinkNext = 128, Ignore = 256 }
+
+/// <summary>Notes struck together as <see cref="Shape"/> (index into <see cref="Track.Shapes"/>).</summary>
+public readonly record struct Chord(double Time, int Shape, ChordStyle Style, double Sustain);
+
+/// <summary>The fretting hand covers <see cref="Width"/> frets starting at <see cref="Fret"/>, from <see cref="Time"/>.</summary>
+public readonly record struct HandPosition(double Time, int Fret, int Width);
+
+public readonly record struct ShapeSpan(double Start, double End, int Shape, bool IsArpeggio);
+
+public readonly record struct ToneChange(double Time, string Name);
+
+/// <summary>A phrase occurrence: dynamic difficulty raises or lowers <see cref="MaxLevel"/> phrase by phrase.</summary>
+public sealed record Phrase(string Name, double Start, double End, int MaxLevel, bool IsSolo = false);
+
+/// <summary>The song's backing audio: a file, or a stream inside an archive (opened on demand).</summary>
+public sealed class SongAudio
+{
+    /// <summary>What the stream contains ("ogg", "wem", "wav", "mp3").</summary>
+    public required string Format { get; init; }
+    /// <summary>A description for messages (file or archive entry).</summary>
+    public required string Name { get; init; }
+    public required Func<Stream> Open { get; init; }
+    /// <summary>Seconds to add to chart times to get audio times (0 for Rocksmith, which times charts to the audio).</summary>
+    public double Offset { get; init; }
+}

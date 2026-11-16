@@ -55,6 +55,10 @@ public sealed record Settings
         }
     }
 
+    // Songs (M7)
+    /// <summary>Extra song folders besides ~/Music/Fretbuzz/Songs and a Rocksmith 2014 install.</summary>
+    public IReadOnlyList<string> SongFolders { get; set; } = [];
+
     // Version 1 fields, read for migration only (never written).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InputChannel { get; set; }
@@ -114,6 +118,7 @@ public sealed record Settings
             OutputDevice = OutputDevice ?? "",
             RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
             RecordFolder = RecordFolder ?? "",
+            SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,
