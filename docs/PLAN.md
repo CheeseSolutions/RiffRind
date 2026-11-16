@@ -184,12 +184,13 @@ fretbuzz/
 
 - **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
 
-- **Faint HDMI crackles** (found 2026-11-16 while verifying M4, also present in M3):
-  - the engine's output is clean and it reports 0 glitches;
-  - in this setup the Rocksmith capture drives the PipeWire graph;
-  - LocalFM (1440-frame buffers) was playing into the same graph.
-
-  To isolate: retest without LocalFM, then with another output device or 128 frames. See `docs/M4-effects.md`.
+- **64 frames crackles when a USB full-speed input drives the graph** (found 2026-11-16, also in M3; the user chose 128 frames for now):
+  - **Cause:** PipeWire makes the Rocksmith capture the graph driver (priority.driver 2100; HDMI has 696). Its audio arrives in 1 ms USB packets, so at a 1.33 ms quantum the cycle timing jitters by up to about 1 ms (the engine's end offset reaches 886 µs while the work takes 5 µs). Any output that follows it (HDMI, or the Arctis) occasionally underruns its approximately 112-frame headroom and resyncs.
+  - **What sees it:** PipeWire counts these xruns (the `pw-top` ERR column, plus "follower ... resync" in the journal). Our engine doesn't, so its Glitches count stays at 0.
+  - **To do:**
+    1. Read PipeWire profiler xruns for the nodes we use and count them in Glitches, so the existing "switch to 128 frames" hint fires on its own.
+    2. Test whether making the output the driver, or adding output-only `api.alsa.headroom` (about +1.3 ms instead of +2.7 ms), keeps 64 frames clean. Both need a WirePlumber rule, so ask the user first.
+  - **Cost of 128 frames:** about +2.7 ms round trip, about 9.7 ms in total by S6. That is within the 10 ms target, but only just.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.
