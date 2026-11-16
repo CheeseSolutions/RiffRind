@@ -190,6 +190,7 @@ internal static class RocksmithConvert
         if (name.StartsWith("pre", StringComparison.Ordinal) && name.Length > 3 && name != "prechorus") name = "pre-" + name[3..];
         if (name == "prechorus") name = "pre-chorus";
         if (name == "noguitar") name = "no guitar";
+        name = name.Replace("brdg", "bridge", StringComparison.Ordinal); // "prebrdg"
         return char.ToUpperInvariant(name[0]) + name[1..];
     }
 }

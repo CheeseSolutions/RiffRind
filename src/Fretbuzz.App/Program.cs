@@ -41,7 +41,8 @@ var options = WindowOptions.Default with
 {
     Size = new Vector2D<int>(760, 720),
     Title = "Fretbuzz",
-    VSync = true,
+    // FRETBUZZ_VSYNC=0: no vsync (diagnosing slow window resizing; spins the CPU).
+    VSync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0",
 };
 using var window = Window.Create(options);
 GL? gl = null;
@@ -56,13 +57,29 @@ window.Load += () =>
     ui.Initialize();
 };
 window.FramebufferResize += size => gl?.Viewport(size);
+// FRETBUZZ_FRAME_STATS=1: prints UI draw and frame times every 120 frames.
+var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
+var frameClock = System.Diagnostics.Stopwatch.StartNew();
+double drawMax = 0, drawSum = 0, frameMax = 0;
+var frames = 0;
 window.Render += dt =>
 {
     imgui!.Update((float)dt);
     gl!.ClearColor(0.08f, 0.08f, 0.09f, 1f);
     gl.Clear(ClearBufferMask.ColorBufferBit);
+    var drawStart = frameClock.Elapsed.TotalMilliseconds;
     ui.Draw(window.FramebufferSize);
     imgui.Render();
+    if (!frameStats) return;
+    var draw = frameClock.Elapsed.TotalMilliseconds - drawStart;
+    drawMax = Math.Max(drawMax, draw);
+    drawSum += draw;
+    frameMax = Math.Max(frameMax, dt * 1000);
+    if (++frames % 120 == 0)
+    {
+        Console.WriteLine($"frames: draw avg {drawSum / 120:0.00} ms max {drawMax:0.00} ms, frame max {frameMax:0.0} ms");
+        drawMax = drawSum = frameMax = 0;
+    }
 };
 window.Closing += () =>
 {
