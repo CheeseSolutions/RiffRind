@@ -1,6 +1,6 @@
 # Fretbuzz — Plan & Milestones
 
-Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) on `m1-passthrough`, see [M1-passthrough.md](M1-passthrough.md).
+Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) merged 2026-11-16, see [M1-passthrough.md](M1-passthrough.md). M2 (tuner) on `m2-tuner`.
 
 ## 1. Decisions so far
 

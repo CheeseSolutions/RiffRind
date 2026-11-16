@@ -63,3 +63,7 @@ dotnet run --project tools/Fretbuzz.Probe -- --native --in <input id> --out <out
    `dotnet run --project spikes/S2.Backends -c Release -- --backend pipewire --frames 64 --loopback --duration 20 --click 0.05 --in 'Rocksmith' --out '<wired output>'`
    with the headphone output plugged into the cable's guitar plug (output volume low first).
 6. Close and reopen the app: devices, buffer and levels are restored, and it starts on its own.
+
+## Verified (2026-11-16, by the user)
+
+Real Tone Cable → Fretbuzz (native engine, PipeWire, 64 frames) → wired output: clean guitar, glitch counter stayed at 0, settings restored on relaunch. Round trip estimated at ≈ 7 ms (step 5).
