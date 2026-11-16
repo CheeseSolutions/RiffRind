@@ -21,6 +21,12 @@ public interface IEngine : IDisposable
     /// </summary>
     NativeFloatRing CreateTap(in TapSpec spec);
     void DestroyTap(NativeFloatRing tap);
+
+    /// <summary>Installs an input's effect chain (ChainSpec JSON). Null on success, otherwise the error.</summary>
+    string? SetChain(int input, string json);
+    /// <summary>Changes a parameter of block <paramref name="block"/> (index in the chain) without rebuilding it.</summary>
+    void SetBlockParam(int input, int block, int param, float value);
+    void SetBlockEnabled(int input, int block, bool enabled);
 }
 
 public sealed class InProcessEngine : IEngine
@@ -48,6 +54,9 @@ public sealed class InProcessEngine : IEngine
 
     public NativeFloatRing CreateTap(in TapSpec spec) => new(EngineApi.CreateTap(spec));
     public void DestroyTap(NativeFloatRing tap) => EngineApi.DestroyTap(tap.Pointer);
+    public string? SetChain(int input, string json) => EngineApi.SetChain(input, System.Text.Encoding.UTF8.GetBytes(json));
+    public void SetBlockParam(int input, int block, int param, float value) => EngineApi.SetBlockParam(input, block, param, value);
+    public void SetBlockEnabled(int input, int block, bool enabled) => EngineApi.SetBlockEnabled(input, block, enabled);
 
     public void Dispose() => EngineApi.Shutdown();
 }

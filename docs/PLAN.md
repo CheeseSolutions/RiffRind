@@ -139,7 +139,7 @@ Phase 1 — **guitarist's audio stack**
 | M1 | Pass-through | Audio engine core, backend abstraction, Linux backend, device/buffer selection, input gain, meters, xrun counter, minimal ImGui window, settings persistence | Plug in the Real Tone Cable, hear the clean guitar, measured round trip ≤ 10 ms (wired) |
 | M2 | Tuner | MPM/YIN tuner on the analysis thread, strobe + needle views, tuning presets (standard, drop, open, half-step down, 7/8-string, bass 4/5) + custom tunings, reference A=440 adjustable | Tune by ear with Fretbuzz, cross-check with another tuner (±1 cent) |
 | M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h. *Merged 2026-11-16 with the Linux parts verified; Windows verification postponed (see §9c)* |
-| M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking |
+| M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking. *Merged 2026-11-16, verified by the user* |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
 | M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting |
@@ -183,6 +183,14 @@ fretbuzz/
 ## 9c. Open verification (postponed by the user)
 
 - **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
+
+- **64 frames crackles when a USB full-speed input drives the graph** (found 2026-11-16, also in M3; the user chose 128 frames for now):
+  - **Cause:** PipeWire makes the Rocksmith capture the graph driver (priority.driver 2100; HDMI has 696). Its audio arrives in 1 ms USB packets, so at a 1.33 ms quantum the cycle timing jitters by up to about 1 ms (the engine's end offset reaches 886 µs while the work takes 5 µs). Any output that follows it (HDMI, or the Arctis) occasionally underruns its approximately 112-frame headroom and resyncs.
+  - **What sees it:** PipeWire counts these xruns (the `pw-top` ERR column, plus "follower ... resync" in the journal). Our engine doesn't, so its Glitches count stays at 0.
+  - **To do:**
+    1. Read PipeWire profiler xruns for the nodes we use and count them in Glitches, so the existing "switch to 128 frames" hint fires on its own.
+    2. Test whether making the output the driver, or adding output-only `api.alsa.headroom` (about +1.3 ms instead of +2.7 ms), keeps 64 frames clean. Both need a WirePlumber rule, so ask the user first.
+  - **Cost of 128 frames:** about +2.7 ms round trip, about 9.7 ms in total by S6. That is within the 10 ms target, but only just.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

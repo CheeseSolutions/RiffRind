@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built-in effects and the chain that runs them. Used inside the engine (NativeAOT) and by the app for metadata. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Dsp.Tests" />
+  </ItemGroup>
+</Project>

@@ -9,7 +9,8 @@ namespace Fretbuzz.Audio;
 
 public static class EngineAbi
 {
-    public const int Version = 3;
+    /// <summary>4: effect chains (fb_chain_set, fb_block_param, fb_block_enable), stereo chain output tap.</summary>
+    public const int Version = 4;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
     public const int NameBytes = 256;
@@ -56,8 +57,10 @@ public static class TapSource
     /// <summary>Raw samples of input <paramref name="index"/> (before gain): the DI signal.</summary>
     public static int Input(int index) => index;
 
-    /// <summary>The chain's output, before the master volume and mute: what gets recorded as "processed".</summary>
+    /// <summary>The mixed chains' output (left), before the master volume and mute: what gets recorded as "processed".</summary>
     public const int ChainOutput = 16;
+    /// <summary>The mixed chain output (right; equals left while every chain is mono).</summary>
+    public const int ChainOutputRight = 17;
 }
 
 [StructLayout(LayoutKind.Sequential)]

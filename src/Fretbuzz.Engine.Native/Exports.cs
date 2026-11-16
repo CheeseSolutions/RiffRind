@@ -80,6 +80,30 @@ public static unsafe class Exports
         try { EngineApi.DestroyTap(ring); } catch { /* nothing may cross the boundary */ }
     }
 
+    /// <summary>Returns 0 on success; otherwise the reason is in fb_last_error (unknown blocks are skipped, the rest installed).</summary>
+    [UnmanagedCallersOnly(EntryPoint = "fb_chain_set")]
+    public static int SetChain(int input, byte* json, int length)
+    {
+        try
+        {
+            _error = EngineApi.SetChain(input, new ReadOnlySpan<byte>(json, length));
+            return _error is null ? 0 : -1;
+        }
+        catch (Exception e) { _error = e.Message; return -1; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_block_param")]
+    public static void SetBlockParam(int input, int block, int param, float value)
+    {
+        try { EngineApi.SetBlockParam(input, block, param, value); } catch { /* nothing may cross the boundary */ }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_block_enable")]
+    public static void SetBlockEnabled(int input, int block, int enabled)
+    {
+        try { EngineApi.SetBlockEnabled(input, block, enabled != 0); } catch { /* nothing may cross the boundary */ }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
     public static void Shutdown()
     {

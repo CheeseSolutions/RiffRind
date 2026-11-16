@@ -24,6 +24,9 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<void> _shutdown;
     private readonly delegate* unmanaged<TapSpec*, nint> _createTap;
     private readonly delegate* unmanaged<nint, void> _destroyTap;
+    private readonly delegate* unmanaged<int, byte*, int, int> _setChain;
+    private readonly delegate* unmanaged<int, int, int, float, void> _setBlockParam;
+    private readonly delegate* unmanaged<int, int, int, void> _setBlockEnabled;
 
     private NativeEngine(nint lib)
     {
@@ -43,6 +46,9 @@ public sealed unsafe class NativeEngine : IEngine
         _shutdown = (delegate* unmanaged<void>)F("fb_shutdown");
         _createTap = (delegate* unmanaged<TapSpec*, nint>)F("fb_tap_create");
         _destroyTap = (delegate* unmanaged<nint, void>)F("fb_tap_destroy");
+        _setChain = (delegate* unmanaged<int, byte*, int, int>)F("fb_chain_set");
+        _setBlockParam = (delegate* unmanaged<int, int, int, float, void>)F("fb_block_param");
+        _setBlockEnabled = (delegate* unmanaged<int, int, int, void>)F("fb_block_enable");
     }
 
     /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
@@ -103,6 +109,20 @@ public sealed unsafe class NativeEngine : IEngine
     }
 
     public void DestroyTap(NativeFloatRing tap) => _destroyTap(tap.Pointer);
+
+    public string? SetChain(int input, string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        int result;
+        fixed (byte* p = bytes) result = _setChain(input, p, bytes.Length);
+        if (result == 0) return null;
+        var buffer = stackalloc byte[1024];
+        var n = _lastError(buffer, 1024);
+        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 1024));
+    }
+
+    public void SetBlockParam(int input, int block, int param, float value) => _setBlockParam(input, block, param, value);
+    public void SetBlockEnabled(int input, int block, bool enabled) => _setBlockEnabled(input, block, enabled ? 1 : 0);
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.
     public void Dispose() => _shutdown();

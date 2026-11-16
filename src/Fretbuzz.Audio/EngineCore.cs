@@ -1,8 +1,11 @@
+using System.Runtime.InteropServices;
+using Fretbuzz.Dsp;
+
 namespace Fretbuzz.Audio;
 
 /// <summary>
-/// The real-time kernel: N inputs with their own gain, mixed into the chain (pass-through for now), master
-/// volume and mute, meters, health counters and taps. <see cref="Process"/> runs on the backend's audio
+/// The real-time kernel: N inputs, each with its gain and effect chain, mixed in stereo; master volume and mute,
+/// meters, health counters and taps. <see cref="Process"/> runs on the backend's audio
 /// thread and never allocates, locks, logs or does I/O. Everything else is called from control threads.
 /// One engine per process (static state), which is what the C ABI exposes.
 /// </summary>
@@ -26,7 +29,13 @@ public static unsafe class EngineCore
     private static float _outRmsSmoothed;
     private static int _resetRequested;
     private static long _warmupEndNs;
-    private static readonly float* Chain = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(MaxFrames * sizeof(float));
+    // Audio-thread scratch: the chain being processed (L/R), the mix (L/R), the effects' dry copies (L/R).
+    private static readonly float* ChainL = Alloc(), ChainR = Alloc(), MixL = Alloc(), MixR = Alloc(), DryL = Alloc(), DryR = Alloc();
+    private static float* Alloc() => (float*)NativeMemory.AllocZeroed(MaxFrames * sizeof(float));
+
+    /// <summary>One chain per input, published by reference (see <see cref="SetChain"/>).</summary>
+    private static readonly Chain[] Chains = [Chain.Empty, Chain.Empty, Chain.Empty, Chain.Empty];
+    private static readonly Lock ChainLock = new(); // control threads only
     private static readonly float* TapScratch = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(MaxFrames * EngineAbi.MaxTapChannels * sizeof(float));
 
     /// <summary>Health counters ignore the first half second: the graph reconfigures (quantum, links) while we join it.</summary>
@@ -97,7 +106,7 @@ public static unsafe class EngineCore
         for (var c = 0; c < spec.ChannelCount; c++)
         {
             var source = spec.Sources[c];
-            if (source != TapSource.ChainOutput && source is < 0 or >= MaxInputs) throw new ArgumentOutOfRangeException(nameof(spec), $"bad source {source}");
+            if (source is not (TapSource.ChainOutput or TapSource.ChainOutputRight) && source is < 0 or >= MaxInputs) throw new ArgumentOutOfRangeException(nameof(spec), $"bad source {source}");
         }
         lock (TapLock)
         {
@@ -122,14 +131,60 @@ public static unsafe class EngineCore
             var slot = Array.IndexOf(TapRings, ring.Pointer);
             if (slot < 0) return;
             Volatile.Write(ref TapRings[slot], 0);
-            // A callback that started before the unpublish may still hold the pointer: wait for it to end.
-            var generation = Volatile.Read(ref _callbackGeneration);
-            var deadline = Environment.TickCount64 + 500;
-            while ((generation & 1) == 1 && Volatile.Read(ref _callbackGeneration) == generation && Environment.TickCount64 < deadline)
-                Thread.Sleep(0);
+            WaitForCallbackBoundary(); // a callback that started before the unpublish may still hold the pointer
             ring.Free();
         }
     }
+
+    /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
+    private static void WaitForCallbackBoundary()
+    {
+        var generation = Volatile.Read(ref _callbackGeneration);
+        var deadline = Environment.TickCount64 + 500;
+        while ((generation & 1) == 1 && Volatile.Read(ref _callbackGeneration) == generation && Environment.TickCount64 < deadline)
+            Thread.Sleep(0);
+    }
+
+    // ---------------- effect chains ----------------
+
+    /// <summary>
+    /// Installs a chain for one input, keeping the instances (and tails) of blocks whose id and type are unchanged.
+    /// Returns null on success or an error (unknown types are skipped, the rest is installed). Control thread.
+    /// </summary>
+    public static string? SetChain(int input, ChainSpec spec)
+    {
+        if (input is < 0 or >= MaxInputs) return $"input {input} out of range";
+        lock (ChainLock)
+        {
+            var current = Volatile.Read(ref Chains[input]);
+            var chain = Chain.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors);
+            Volatile.Write(ref Chains[input], chain);
+            if (dropped.Count > 0)
+            {
+                WaitForCallbackBoundary(); // the audio thread may still be running the old chain
+                foreach (var effect in dropped) effect.Dispose();
+            }
+            return errors.Count == 0 ? null : string.Join("; ", errors);
+        }
+    }
+
+    /// <summary>Lock-free parameter change on a block of the current chain. Control thread.</summary>
+    public static void SetBlockParam(int input, int block, int param, float value)
+    {
+        if (input is < 0 or >= MaxInputs) return;
+        var blocks = Volatile.Read(ref Chains[input]).Blocks;
+        if ((uint)block < (uint)blocks.Count) blocks[block].SetParam(param, value);
+    }
+
+    public static void SetBlockEnabled(int input, int block, bool enabled)
+    {
+        if (input is < 0 or >= MaxInputs) return;
+        var blocks = Volatile.Read(ref Chains[input]).Blocks;
+        if ((uint)block < (uint)blocks.Count) blocks[block].Enabled = enabled;
+    }
+
+    /// <summary>The current chain of an input (tests, diagnostics).</summary>
+    public static Chain ChainOf(int input) => Volatile.Read(ref Chains[input]);
 
     // ---------------- audio thread ----------------
 
@@ -168,8 +223,10 @@ public static unsafe class EngineCore
         _sampleRate = sampleRate;
         var rmsCoefficient = MathF.Min(1f, frames / (0.3f * (sampleRate > 0 ? sampleRate : 48000)));
 
-        // Inputs × gain (ramped over the block to avoid zipper noise) → chain buffer.
-        new Span<float>(Chain, frames).Clear();
+        // Per input: × gain (ramped over the block against zipper noise) → its chain → the stereo mix.
+        new Span<float>(MixL, frames).Clear();
+        new Span<float>(MixR, frames).Clear();
+        var rate = sampleRate > 0 ? sampleRate : 48000;
         for (var k = 0; k < inputCount; k++)
         {
             var input = inputs[k];
@@ -188,16 +245,24 @@ public static unsafe class EngineCore
                     if (ax > peak) peak = ax;
                     if (ax >= 1f) clipped = true;
                     sumSq += x * x;
-                    Chain[i] += x;
+                    ChainL[i] = x;
                 }
             }
+            else new Span<float>(ChainL, frames).Clear();
             CurrentInGains[k] = target;
             if (clipped) InClips[k]++;
             if (peak > Volatile.Read(ref InPeaks[k])) Volatile.Write(ref InPeaks[k], peak);
             InRmsSmoothed[k] += rmsCoefficient * (sumSq / frames - InRmsSmoothed[k]);
-        }
 
-        // (M4: the effect chain runs here, on Chain.)
+            var chain = Volatile.Read(ref Chains[k]);
+            var stereo = chain.Process(ChainL, ChainR, frames, rate, DryL, DryR);
+            var right = stereo ? ChainR : ChainL;
+            for (var i = 0; i < frames; i++)
+            {
+                MixL[i] += ChainL[i];
+                MixR[i] += right[i];
+            }
+        }
 
         WriteTaps(inputs, inputCount, frames);
 
@@ -209,12 +274,13 @@ public static unsafe class EngineCore
         for (var i = 0; i < frames; i++)
         {
             outGain += outStep;
-            var y = Chain[i] * outGain;
-            var ay = MathF.Abs(y);
+            var yl = MixL[i] * outGain;
+            var yr = MixR[i] * outGain;
+            var ay = MathF.Max(MathF.Abs(yl), MathF.Abs(yr));
             if (ay > outPeak) outPeak = ay;
-            outSq += y * y;
-            if (outL != null) outL[i] = y;
-            if (outR != null) outR[i] = y;
+            outSq += 0.5f * (yl * yl + yr * yr);
+            if (outL != null) outL[i] = yl;
+            if (outR != null) outR[i] = yr;
         }
         _currentOutGain = targetOut;
         if (outPeak > Volatile.Read(ref _outPeak)) Volatile.Write(ref _outPeak, outPeak);
@@ -247,7 +313,12 @@ public static unsafe class EngineCore
             for (var c = 0; c < channels; c++)
             {
                 var source = spec.Sources[c];
-                var src = source == TapSource.ChainOutput ? Chain : source < inputCount ? inputs[source] : null;
+                var src = source switch
+                {
+                    TapSource.ChainOutput => MixL,
+                    TapSource.ChainOutputRight => MixR,
+                    _ => source < inputCount ? inputs[source] : null,
+                };
                 var dst = TapScratch + c;
                 if (src == null)
                     for (var i = 0; i < frames; i++) dst[i * channels] = 0f;
