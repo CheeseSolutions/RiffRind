@@ -138,7 +138,7 @@ Phase 1 — **guitarist's audio stack**
 | M0 | Repo & spikes | Solution layout, CI (build + tests on 3 OSes via GitHub Actions if hosted), S1/S2/S6 | Spike reports with numbers |
 | M1 | Pass-through | Audio engine core, backend abstraction, Linux backend, device/buffer selection, input gain, meters, xrun counter, minimal ImGui window, settings persistence | Plug in the Real Tone Cable, hear the clean guitar, measured round trip ≤ 10 ms (wired) |
 | M2 | Tuner | MPM/YIN tuner on the analysis thread, strobe + needle views, tuning presets (standard, drop, open, half-step down, 7/8-string, bass 4/5) + custom tunings, reference A=440 adjustable | Tune by ear with Fretbuzz, cross-check with another tuner (±1 cent) |
-| M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h. *Built 2026-11-16, awaiting Windows verification: `docs/M3-cross-platform.md`, ADR 0004* |
+| M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h. *Merged 2026-11-16 with the Linux parts verified; Windows verification postponed (see §9c)* |
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
@@ -179,6 +179,10 @@ fretbuzz/
   - A tap can carry **several signals frame-aligned** (e.g. dry + wet interleaved), written in the same callback, so recorded tracks line up exactly.
   - Recording needs taps that **never drop**: larger rings (seconds), a dedicated writer thread, and a dropped-sample counter surfaced in the UI.
   - The DI recording should be the exact engine input (before gain), so re-amping reproduces the take.
+
+## 9c. Open verification (postponed by the user)
+
+- **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.
