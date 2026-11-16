@@ -40,6 +40,8 @@ internal sealed class PassThroughUi : IDisposable
     private readonly RecordBar _record;
     private readonly Fretbuzz.Plugins.PluginLibrary _pluginLibrary;
     private readonly Fretbuzz.Plugins.PluginHost _plugins;
+    private readonly NativePluginCatalog _nativeCatalog;
+    private volatile bool _rescanDone;
     private double _lastFrame = Now;
 
     private string? _selectTab;
@@ -54,7 +56,10 @@ internal sealed class PassThroughUi : IDisposable
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
         _pluginLibrary = new Fretbuzz.Plugins.PluginLibrary(Fretbuzz.Plugins.PluginLibrary.DefaultFolder);
         _plugins = new Fretbuzz.Plugins.PluginHost(engine, _pluginLibrary);
-        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins);
+        _nativeCatalog = new NativePluginCatalog(NativePluginCatalog.DefaultCachePath);
+        _nativeCatalog.Rescan(); // new and changed files only; the cache makes this quick
+        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
+        _nativeCatalog.Scanned += () => _rescanDone = true;
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
     }
 
@@ -116,6 +121,12 @@ internal sealed class PassThroughUi : IDisposable
         if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
         _status = _engine.GetStatus();
         _plugins.Update(_status.SampleRate); // hot reload, rate changes
+        _pedalboard.Native.Update(_status.SampleRate); // native plugins' main-thread work, state saving
+        if (_rescanDone)
+        {
+            _rescanDone = false;
+            _pedalboard.ApplyAll(); // blocks waiting for a plugin the scan just found
+        }
         if (_settingsDirty && Now >= _saveAt) SaveSettings();
 
         ImGui.SetNextWindowPos(Vector2.Zero);
@@ -437,8 +448,10 @@ internal sealed class PassThroughUi : IDisposable
     {
         _record.Dispose();
         _tuner.Dispose();
+        _pedalboard.Native.FlushStates();
         if (_settingsDirty) SaveSettings();
         _engine.Stop();
+        _pedalboard.Native.Dispose();
         _plugins.Dispose();
         _pluginLibrary.Dispose();
         _engine.Dispose();
