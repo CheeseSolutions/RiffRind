@@ -1,6 +1,6 @@
 # Fretbuzz — Plan & Milestones
 
-Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) merged 2026-11-16, see [M1-passthrough.md](M1-passthrough.md). M2 (tuner) on `m2-tuner`.
+Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) and M2 (tuner) merged 2026-11-16, see [M1-passthrough.md](M1-passthrough.md) and [M2-tuner.md](M2-tuner.md).
 
 ## 1. Decisions so far
 
@@ -141,6 +141,7 @@ Phase 1 — **guitarist's audio stack**
 | M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h |
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
+| M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
 | M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting |
 | M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset |
 
@@ -170,6 +171,14 @@ fretbuzz/
   spikes/               throwaway code, kept for the record
   tests/
 ```
+
+## 9b. Requested features (not yet scheduled in detail)
+
+- **Recording** (requested 2026-11-16), scheduled as M5b. Impact on the architecture is small but shapes the engine API from M3 on:
+  - Engine taps become **per consumer** (each reader gets its own SPSC ring) instead of one shared input tap, because the tuner, note detection and the recorder will read the same signal at the same time.
+  - A tap can carry **several signals frame-aligned** (e.g. dry + wet interleaved), written in the same callback, so recorded tracks line up exactly.
+  - Recording needs taps that **never drop**: larger rings (seconds), a dedicated writer thread, and a dropped-sample counter surfaced in the UI.
+  - The DI recording should be the exact engine input (before gain), so re-amping reproduces the take.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

@@ -18,6 +18,6 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
 ## Current status
-M0 and M1 (pass-through, verified with the Real Tone Cable) merged into `main` (2026-11-16). M2 (tuner) in progress on `m2-tuner`, see `docs/M2-tuner.md`; waiting for the user's cross-check against another tuner.
+M0, M1 (pass-through) and M2 (tuner) merged into `main` (2026-11-16), all verified by the user. Requested for later: recording dry/wet/both (PLAN §9b, M5b), which needs per-consumer, frame-aligned engine taps.
 - Engine: isolated NativeAOT library (ADR 0001), PipeWire backend + JACK fallback (ADR 0002), ImGui dev window (ADR 0003, provisional until S5). See `docs/M1-passthrough.md`.
 - NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13.

@@ -33,3 +33,7 @@ End to end (test tone → virtual PipeWire source → native engine → input ta
 2. Tune all strings with Fretbuzz (needle, then strobe for the last fraction of a cent).
 3. Cross-check each string with another tuner (clip-on or phone app). Target: within ±1 cent. If they disagree, try plucking softly at the 12th fret position too; clip-ons and apps differ in how they treat the attack and the partials.
 4. Try a preset change (e.g. Drop D), the chromatic mode, A4 = 432, and a custom tuning; restart the app and check they're remembered.
+
+## Verified (2026-11-16, by the user)
+
+Tuned with Fretbuzz and cross-checked by ear and against another tuner: in tune.
