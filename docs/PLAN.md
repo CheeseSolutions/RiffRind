@@ -85,7 +85,7 @@ S1 measures A under deliberate GC stress before we commit.
 | Time-stretch (slow-down practice) | Signalsmith Stretch | MIT | Rubber Band is GPL and SoundTouch is LGPL, so we avoid both |
 | Monophonic pitch (tuner) | MPM (McLeod) / YIN, own impl | — | Strobe-accurate (±0.1 cent) display |
 | Polyphonic / notes | Score-informed matching (CQT/chroma + harmonic templates), onset detection (SuperFlux), optional Spotify Basic Pitch via ONNX Runtime | Apache-2.0 / MIT | See §6 |
-| Windowing/GPU | Silk.NET or SDL3 bindings (ppy/SDL3-CS) | MIT / zlib | S5 decides |
+| Windowing/GPU | SDL3 via ppy.SDL3-CS; OpenGL 3.3 core via Silk.NET.OpenGL bindings | MIT / zlib | Decided by S5 (ADR 0010) |
 | Text | FontStashSharp / StbTrueTypeSharp | zlib / public domain | |
 | Dev UI | ImGui.NET | MIT | |
 | PSARC / SNG / Rocksmith XML | Own reader; Rocksmith2014.NET (iminashi, MIT) as reference | — | Decided in M7 (ADR 0009) |
@@ -125,10 +125,10 @@ Detection latency budget: up to about 60 ms, compensated by the scoring window. 
 | **S2** | PipeWire native vs JACK API vs miniaudio on Linux: latency, drift handling with Real Tone Cable + separate output | Tiny probe for each | Pick the Linux backend |
 | **S3** | Can NAM WaveNet "standard" models run in C# with Vector256 at 48 kHz/64 frames using ≤ 15 % of one core? Is FFT convolution with a 64-sample head fast enough? | Benchmark (BenchmarkDotNet) + bit-exactness against NAM reference output | Port to C#, or bind native NAM. *Done 2026-11-16: port to C#. NAM standard uses 6.1 % of one core and matches the reference to −118 dB; a 200 ms IR uses 0.28 %. The engine needs x86-64-v3 (ADR 0006). See `docs/spikes/S3-nam-cpu.md`* |
 | **S4** | Score-informed detection feasibility | Offline notebook-style console tool: feed audio + expected notes → per-note hit/miss/pitch error; evaluate on GuitarSet | ≥ 95 % single-note, ≥ 85 % chord verification. String ID accuracy measured (informational) |
-| **S5** | Silk.NET vs SDL3 for windowing + GPU + ImGui + text, on all 3 OSes | Window drawing a scrolling 3D highway + ImGui + text at monitor refresh with zero GC allocations per frame | Pick the rendering stack |
+| **S5** | Silk.NET vs SDL3 for windowing + GPU + ImGui + text, on all 3 OSes | Window drawing a scrolling 3D highway + ImGui + text at monitor refresh with zero GC allocations per frame | Pick the rendering stack *Done 2026-11-16: SDL3 + OpenGL 3.3, see `docs/spikes/S5-rendering.md` and ADR 0010* |
 | **S6** | Latency measurement method (no loopback cable available) | (a) **Acoustic differential:** the ATR2100x mic hears both the unamplified pluck of the strings and the amplified sound from the speaker, in one recording on one clock. The gap is the guitar→speaker latency (minus ~3 ms per metre of mic–speaker distance), with no mic latency involved. (b) Software report: buffer sizes + backend-reported latencies (PipeWire node latency, WASAPI/ASIO reported latency), logged in-app | The two methods agree within ~2 ms. A trustworthy number for every milestone from M1 on |
 
-S5 must also check smooth interactive resizing on Wayland (KDE). Silk.NET's GLFW blocks in a vsynced swap while KWin resizes the window, so the dev UI turns vsync off on Wayland and paces frames by sleeping (found 2026-11-16). Forcing GLFW onto XWayland crashed.
+S5 must also check smooth interactive resizing on Wayland (KDE). Silk.NET's GLFW blocks in a vsynced swap while KWin resizes the window, so the dev UI turns vsync off on Wayland and paces frames by sleeping (found 2026-11-16). Forcing GLFW onto XWayland crashed. (S5: resizing was smooth with vsync on both backends in the spike's own loop.)
 
 S1, S2 and S6 block M1. S3 blocks M5, S4 blocks the gameplay milestones, and S5 blocks the renderer. S4 can run in parallel with M1–M5.
 
