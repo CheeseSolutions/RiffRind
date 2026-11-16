@@ -41,10 +41,26 @@ var options = WindowOptions.Default with
 {
     Size = new Vector2D<int>(760, 720),
     Title = "Fretbuzz",
-    // FRETBUZZ_VSYNC=0: no vsync (diagnosing slow window resizing; spins the CPU).
-    VSync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0",
+    VSync = UseVSync(),
 };
 using var window = Window.Create(options);
+// Without vsync, frames are paced by sleeping to the display's rate (Silk.NET's own limiter busy-waits).
+var frameInterval = 0.0;
+var nextFrame = 0.0;
+if (!options.VSync)
+{
+    var hz = window.Monitor?.VideoMode.RefreshRate is > 0 and var r ? r : 60;
+    frameInterval = 1000.0 / hz;
+}
+
+// Wayland: a vsynced swap blocks while the compositor resizes the window, which makes resizing crawl (seen on KDE).
+// The compositor never tears, so there we pace frames by timer instead. FRETBUZZ_VSYNC=0/1 overrides.
+static bool UseVSync() => Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") switch
+{
+    "0" => false,
+    "1" => true,
+    _ => !(OperatingSystem.IsLinux() && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))),
+};
 GL? gl = null;
 IInputContext? input = null;
 ImGuiController? imgui = null;
@@ -70,8 +86,14 @@ window.Render += dt =>
     var drawStart = frameClock.Elapsed.TotalMilliseconds;
     ui.Draw(window.FramebufferSize);
     imgui.Render();
-    if (!frameStats) return;
     var draw = frameClock.Elapsed.TotalMilliseconds - drawStart;
+    if (frameInterval > 0)
+    {
+        var now = frameClock.Elapsed.TotalMilliseconds;
+        nextFrame = Math.Max(nextFrame + frameInterval, now);
+        if (nextFrame - now >= 1) Thread.Sleep(TimeSpan.FromMilliseconds(nextFrame - now));
+    }
+    if (!frameStats) return;
     drawMax = Math.Max(drawMax, draw);
     drawSum += draw;
     frameMax = Math.Max(frameMax, dt * 1000);
