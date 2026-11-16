@@ -1,5 +1,7 @@
 # M5b: recording
 
+**Status:** verified by the user on 2026-11-16: takes record, stop without crashing, and the files sound right. Merged into `main`.
+
 Branch `m5b-recording`. PLAN §9b. The engine side (per-consumer taps, frame-aligned multi-signal taps, drop counter) already exists since M3 (ABI v3).
 
 ## What's there
