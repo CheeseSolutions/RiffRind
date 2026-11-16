@@ -128,6 +128,8 @@ Detection latency budget: up to about 60 ms, compensated by the scoring window. 
 | **S5** | Silk.NET vs SDL3 for windowing + GPU + ImGui + text, on all 3 OSes | Window drawing a scrolling 3D highway + ImGui + text at monitor refresh with zero GC allocations per frame | Pick the rendering stack |
 | **S6** | Latency measurement method (no loopback cable available) | (a) **Acoustic differential:** the ATR2100x mic hears both the unamplified pluck of the strings and the amplified sound from the speaker, in one recording on one clock. The gap is the guitar→speaker latency (minus ~3 ms per metre of mic–speaker distance), with no mic latency involved. (b) Software report: buffer sizes + backend-reported latencies (PipeWire node latency, WASAPI/ASIO reported latency), logged in-app | The two methods agree within ~2 ms. A trustworthy number for every milestone from M1 on |
 
+S5 must also check smooth interactive resizing on Wayland (KDE). Silk.NET's GLFW blocks in a vsynced swap while KWin resizes the window, so the dev UI turns vsync off on Wayland and paces frames by sleeping (found 2026-11-16). Forcing GLFW onto XWayland crashed.
+
 S1, S2 and S6 block M1. S3 blocks M5, S4 blocks the gameplay milestones, and S5 blocks the renderer. S4 can run in parallel with M1–M5.
 
 ## 8. Milestones
