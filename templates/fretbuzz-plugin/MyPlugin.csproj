@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Allocating on the audio thread is an error (the analyzer comes with the SDK package). -->
+    <WarningsAsErrors>FB0001</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Fretbuzz provides the SDK at run time: compile against it, don't ship it. -->
+    <PackageReference Include="Fretbuzz.Sdk" Version="0.1.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

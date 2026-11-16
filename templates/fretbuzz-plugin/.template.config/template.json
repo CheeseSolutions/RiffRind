@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Fretbuzz",
+  "classifications": ["Audio", "Plugin"],
+  "identity": "Fretbuzz.Plugin.Template",
+  "name": "Fretbuzz effect plugin",
+  "shortName": "fretbuzz-plugin",
+  "sourceName": "MyPlugin",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

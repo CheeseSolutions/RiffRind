@@ -142,7 +142,7 @@ Phase 1 — **guitarist's audio stack**
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking. *Merged 2026-11-16, verified by the user* |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
-| M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting |
+| M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Built 2026-11-16 on `m6-plugins`: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
 | M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
@@ -166,8 +166,11 @@ fretbuzz/
     Fretbuzz.Audio.PipeWire/ .Wasapi/ .Asio/ .CoreAudio/
     Fretbuzz.Dsp/       effects, filters, FFT, convolution, NAM
     Fretbuzz.Analysis/  pitch, onset, detection
-    Fretbuzz.Sdk/       public plugin API
+    Fretbuzz.Sdk/       public plugin API (+ .Sdk.Analyzers: FB0001)
+    Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
     Fretbuzz.App/       app + UI
+  samples/              sample plugins, install-plugin.sh
+  templates/            dotnet new fretbuzz-plugin
   spikes/               throwaway code, kept for the record
   tests/
 ```
@@ -191,6 +194,8 @@ fretbuzz/
     1. Read PipeWire profiler xruns for the nodes we use and count them in Glitches, so the existing "switch to 128 frames" hint fires on its own.
     2. Test whether making the output the driver, or adding output-only `api.alsa.headroom` (about +1.3 ms instead of +2.7 ms), keeps 64 frames clean. Both need a WirePlumber rule, so ask the user first.
   - **Cost of 128 frames:** about +2.7 ms round trip, about 9.7 ms in total by S6. That is within the 10 ms target, but only just.
+
+- **M6 plugins on Windows**: the isolated worker's MMCSS priority and the `WaitOnAddress` wake are unverified, along with the M3 items above.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

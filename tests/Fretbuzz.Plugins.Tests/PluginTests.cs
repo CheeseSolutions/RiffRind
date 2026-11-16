@@ -220,6 +220,27 @@ public sealed unsafe class PluginTests : IDisposable
         Assert.Equal(1, Unloaded(library));
     }
 
+    [Fact]
+    public void The_watcher_picks_up_a_copied_then_renamed_build()
+    {
+        Write(Source(2));
+        using var library = new PluginLibrary(_folder, watch: true);
+        var reloads = 0;
+        library.Reloaded += _ => reloads++;
+        // What install-plugin.sh does: write a temporary file, rename it over the plugin.
+        var path = Path.Combine(_folder, "TestFx.dll");
+        File.Copy(path, path + ".tmp");
+        File.SetLastWriteTimeUtc(path + ".tmp", DateTime.UtcNow.AddSeconds(5));
+        File.Move(path + ".tmp", path, overwrite: true);
+        var deadline = Environment.TickCount64 + 3000;
+        while (reloads == 0 && Environment.TickCount64 < deadline)
+        {
+            Thread.Sleep(50);
+            library.Update();
+        }
+        Assert.Equal(1, reloads);
+    }
+
     /// <summary>Collects until the pending unloads finish; returns how many finished.</summary>
     private static int Unloaded(PluginLibrary library)
     {
@@ -247,6 +268,44 @@ public sealed unsafe class PluginTests : IDisposable
         Assert.True(_engine.GetBridge(id).IsNull);
         Assert.Contains("isn't installed", Install(host, Chain("Nope/nothing")));
         Assert.Empty(EngineCore.ChainOf(0).Blocks);
+    }
+
+    [Fact]
+    public void Sample_plugins_modulate_and_pan_without_allocating()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Fretbuzz.slnx"))) root = Path.GetDirectoryName(root)!;
+        var build = Path.Combine(root, "samples", "Fretbuzz.SamplePlugins", "bin");
+        var dll = Directory.EnumerateFiles(build, "Fretbuzz.SamplePlugins.dll", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).First();
+        var target = Directory.CreateDirectory(Path.Combine(_folder, "Fretbuzz.SamplePlugins")).FullName;
+        File.Copy(dll, Path.Combine(target, "Fretbuzz.SamplePlugins.dll"));
+
+        using var library = new PluginLibrary(_folder, watch: false);
+        Assert.Empty(library.Errors);
+        using var host = new PluginHost(_engine, library);
+        Assert.Null(Install(host, new ChainSpec
+        {
+            Blocks =
+            [
+                new BlockSpec { Id = "trem", Type = "plugin", Plugin = "Fretbuzz.SamplePlugins/tremolo", Inline = true, Params = new() { ["rate"] = 10, ["depth"] = 100 } },
+                new BlockSpec { Id = "pan", Type = "plugin", Plugin = "Fretbuzz.SamplePlugins/autopan", Inline = true, Params = new() { ["rate"] = 2, ["width"] = 100 } },
+            ],
+        }));
+        float minL = 1, maxL = 0, maxDiff = 0;
+        for (var c = 0; c < 750; c++) // 1 s
+        {
+            var l = Cycle(0.5f);
+            for (var i = 0; i < N; i++)
+            {
+                minL = Math.Min(minL, Math.Abs(l[i]));
+                maxL = Math.Max(maxL, Math.Abs(l[i]));
+                maxDiff = Math.Max(maxDiff, Math.Abs(l[i] - _r[i]));
+            }
+        }
+        Assert.True(minL < 0.05f && maxL > 0.4f, $"left between {minL} and {maxL}"); // tremolo and pan both reach the extremes
+        Assert.True(maxDiff > 0.3f, "auto-pan made left and right differ");
+        Assert.All(host.Instances, i => Assert.Null(i.Fault));
+        Assert.All(host.Instances, i => Assert.Equal(0, i.AllocatedBytes));
     }
 
     private static void Output(string line) => Console.WriteLine(line);
