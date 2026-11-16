@@ -152,7 +152,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 
 | M | Name | Scope |
 |---|---|---|
-| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Built 2026-11-16 on `m7-songs`, see ADR 0009 and `docs/M7-songs.md`* |
+| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
 | M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty) |
@@ -202,7 +202,7 @@ fretbuzz/
 
 - **M6 plugins on Windows**: the isolated worker's MMCSS priority and the `WaitOnAddress` wake are unverified, along with the M3 items above.
 - **M6b on Windows**: Win32 editor windows, VST3 on Windows (COM byte order, `x86_64-win` bundles) and the Windows plugin folders are unverified. macOS has no editors and no VST3 bundle entry yet.
-- **M7 with real Rocksmith files**: the PSARC/SNG reader and the `.wem` conversion are tested with files built to the documented layout, not yet with real archives (needs the user's keys). `songs.psarc` imports without audio.
+- **M7**: real RB3 customs and MusicXML from other programs are untested. `songs.psarc` (several songs per archive) imports without audio.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

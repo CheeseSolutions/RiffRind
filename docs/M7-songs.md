@@ -61,8 +61,14 @@ Everything Fretbuzz can play turns into one `Song` (see [ADR 0009](adr/0009-song
 - **RB3:** a MIDI file with tempo changes, sections, techniques, chords and hand positions, plus song.ini tuning.
 - **Library:** every format in one folder tree, key-less archives retried once keys arrive, cache, changed and deleted files.
 
+## Verified
+
+By the user, 2026-11-16:
+
+- **A real CDLC** (`_p.psarc`): four arrangements, 26 difficulty levels, techniques, sections; its `.wem` audio decoded in full (4:26, 1.2 s).
+- **A Guitar Pro 4 file:** six tracks, sections, tempo changes.
+
 ## Not verified yet
 
-- **Real Rocksmith files** (SNG layout against real data, `.wem` with the shipped codebooks): waiting for the user's keys and files.
-- Real Guitar Pro 3–6 files (the tests use GP7 written by alphaTab) and real RB3 customs.
+- Real RB3 customs; MusicXML exported by other programs.
 - `songs.psarc` audio (several songs per archive): not implemented.
