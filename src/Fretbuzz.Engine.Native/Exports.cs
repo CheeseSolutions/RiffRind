@@ -67,6 +67,9 @@ public static unsafe class Exports
         return n;
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "fb_input_tap")]
+    public static nint InputTap() => EngineApi.InputTap();
+
     [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
     public static void Shutdown()
     {

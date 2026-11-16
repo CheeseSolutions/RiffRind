@@ -22,6 +22,7 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<EngineStatus*, void> _getStatus;
     private readonly delegate* unmanaged<byte*, int, int> _lastError;
     private readonly delegate* unmanaged<void> _shutdown;
+    private readonly delegate* unmanaged<nint> _inputTap;
 
     private NativeEngine(nint lib)
     {
@@ -39,6 +40,7 @@ public sealed unsafe class NativeEngine : IEngine
         _getStatus = (delegate* unmanaged<EngineStatus*, void>)F("fb_get_status");
         _lastError = (delegate* unmanaged<byte*, int, int>)F("fb_last_error");
         _shutdown = (delegate* unmanaged<void>)F("fb_shutdown");
+        _inputTap = (delegate* unmanaged<nint>)F("fb_input_tap");
     }
 
     /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
@@ -91,6 +93,8 @@ public sealed unsafe class NativeEngine : IEngine
         _getStatus(&s);
         return s;
     }
+
+    public NativeFloatRing InputTap => new(_inputTap());
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.
     public void Dispose() => _shutdown();

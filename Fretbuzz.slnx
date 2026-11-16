@@ -8,6 +8,7 @@
     <Project Path="spikes/Spikes.PipeWire/Spikes.PipeWire.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <Project Path="src/Fretbuzz.App/Fretbuzz.App.csproj" />
     <Project Path="src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <Project Path="src/Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
@@ -19,6 +20,7 @@
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
     <Project Path="tests/Fretbuzz.App.Tests/Fretbuzz.App.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
   </Folder>

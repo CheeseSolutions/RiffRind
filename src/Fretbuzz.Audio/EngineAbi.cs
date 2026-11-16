@@ -8,7 +8,7 @@ namespace Fretbuzz.Audio;
 
 public static class EngineAbi
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const int NameBytes = 256;
     public const int ChannelBytes = 128;
 
