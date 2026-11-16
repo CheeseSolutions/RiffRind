@@ -7,7 +7,7 @@ public class NoteVerifierTests
     private const int Rate = 48000;
 
     /// <summary>A plucked string: a pick click and 14 decaying, slightly inharmonic partials.</summary>
-    private static void Pluck(float[] x, double time, int midi, double amplitude = 0.3, double cents = 0)
+    internal static void Pluck(float[] x, double time, int midi, double amplitude = 0.3, double cents = 0)
     {
         var f0 = HarmonicSpectrum.Hz(midi + cents / 100);
         var start = (int)(time * Rate);

@@ -28,6 +28,14 @@ public sealed class LiveDetector : IDisposable
 
     public bool Running => _thread is not null;
 
+    private long _noiseFloorBits;
+    /// <summary>The input's measured noise floor (RMS; 0 estimates it from the stream). Any thread.</summary>
+    public double NoiseFloor
+    {
+        get => BitConverter.Int64BitsToDouble(Interlocked.Read(ref _noiseFloorBits));
+        set => Interlocked.Exchange(ref _noiseFloorBits, BitConverter.DoubleToInt64Bits(value));
+    }
+
     /// <summary>
     /// Starts on <paramref name="tap"/> (one channel, single consumer). <paramref name="inputDelayNs"/>: how long after
     /// it was played a sample reaches the engine (one block plus the capture latency; the calibration's convention).
@@ -93,6 +101,7 @@ public sealed class LiveDetector : IDisposable
             }
             while (_expected.TryDequeue(out var g)) verifier.Expect(g);
             verifier.Preset = DetectionPreset.Of(_strictness);
+            verifier.KnownNoiseFloor = NoiseFloor;
             var n = _tap.Read(_chunk);
             if (n == 0)
             {

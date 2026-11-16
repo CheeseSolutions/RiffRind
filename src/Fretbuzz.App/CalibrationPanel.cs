@@ -40,6 +40,7 @@ internal sealed class CalibrationPanel : IDisposable
     private double _lastTapAgo = double.MaxValue;
     private long _lastTapNs;
     private string? _message;
+    private readonly GuitarCalibration _guitar;
 
     public CalibrationPanel(IEngine engine, SongSession session, KeyTimes keys, Func<EngineStatus> status, Func<Settings> settings, Action<Settings> change)
     {
@@ -49,6 +50,7 @@ internal sealed class CalibrationPanel : IDisposable
         _status = status;
         _settings = settings;
         _change = change;
+        _guitar = new GuitarCalibration(engine, status, settings, change);
     }
 
     private bool EngineRunning => _status() is { State: (int)EngineState.Running, SampleRate: > 0 };
@@ -75,7 +77,7 @@ internal sealed class CalibrationPanel : IDisposable
             }
             ImGui.Spacing();
             if (!EngineRunning) ImGui.TextColored(Yellow, "Start the audio on the Audio tab first.");
-            ImGui.BeginDisabled(!EngineRunning);
+            ImGui.BeginDisabled(!EngineRunning || _guitar.Active);
             if (ImGui.Button("1. Audio test", new Vector2(150, 0))) Start(Phase.Audio);
             ImGui.SameLine();
             ImGui.TextDisabled("Clicks play; strum (or press Space) exactly on each click.");
@@ -117,6 +119,10 @@ internal sealed class CalibrationPanel : IDisposable
             Poll();
             if (_phase != Phase.Idle) DrawLane();   // Poll may have finished the test
         }
+
+        ImGui.Spacing();
+        ImGui.Spacing();
+        if (_phase == Phase.Idle) _guitar.Draw(EngineRunning);
     }
 
     // ---------------- tests ----------------
@@ -266,5 +272,9 @@ internal sealed class CalibrationPanel : IDisposable
         }
     }
 
-    public void Dispose() => Stop(null);
+    public void Dispose()
+    {
+        Stop(null);
+        _guitar.Dispose();
+    }
 }

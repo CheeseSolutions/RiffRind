@@ -25,6 +25,7 @@ internal sealed class PlayDetection : IDisposable
     private int _nextGroup;
     private double _lastChartTime = double.NaN;
     private bool _wasPlaying;
+    private double _tuningOffset;
 
     public PlayDetection(IEngine engine, SongSession session, Func<EngineStatus> status, Func<Settings> settings)
     {
@@ -56,6 +57,11 @@ internal sealed class PlayDetection : IDisposable
         var rate = (int)status.SampleRate;
         if (!_detector.Running || input != _tapInput || rate != _rate) Listen(input, rate, status);
         _detector.Strictness = s.Strictness;
+        // The calibrated guitar: its noise floor (when measured on this input) and how far it sits from the tuning.
+        var guitar = s.Guitar;
+        var calibrated = guitar is not null && guitar.Input == input;
+        _detector.NoiseFloor = calibrated ? guitar!.NoiseRms : 0;
+        _tuningOffset = calibrated ? guitar!.TuningOffsetCents : 0;
         if (!ReferenceEquals(chart, _chart))
         {
             _chart = chart;
@@ -85,7 +91,7 @@ internal sealed class PlayDetection : IDisposable
             if (start is null) break;
             long next = long.MaxValue;
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
-            if (g.Time >= chartTime - 0.05) _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, chart.Track.CentOffset));
+            if (g.Time >= chartTime - 0.05) _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, chart.Track.CentOffset + _tuningOffset));
             _nextGroup++;
         }
     }
