@@ -1,0 +1,116 @@
+using Silk.NET.OpenGL;
+using StbTrueTypeSharp;
+
+namespace Fretbuzz.Render;
+
+/// <summary>
+/// Fonts packed into one texture atlas at startup (stb_truetype, 2×2 oversampling, mipmapped): ASCII, Latin-1
+/// and a few symbols the views use. Faces: 0 regular, 1 bold. Lookup never allocates.
+/// </summary>
+public sealed unsafe class Font : IDisposable
+{
+    public const int AtlasSize = 2048;
+    /// <summary>Pixel size the glyphs are rendered at; drawing scales from it.</summary>
+    public const float BakedPx = 56;
+    private static readonly (int First, int Count)[] Ranges = [(32, 95), (160, 96), (0x2022, 1), (0x2190, 4), (0x266D, 3), (0x2013, 2)];
+
+    private readonly GL _gl;
+    private readonly StbTrueType.stbtt_packedchar[][] _glyphs; // [face * Ranges + range][index]
+    private readonly float[] _ascent;
+    public uint Texture { get; }
+    public int Faces { get; }
+
+    public static string DefaultFolder => Path.Combine(AppContext.BaseDirectory, "fonts");
+
+    public Font(GL gl, params string[] files)
+    {
+        _gl = gl;
+        if (files.Length == 0) files = [Path.Combine(DefaultFolder, "NotoSans-Regular.ttf"), Path.Combine(DefaultFolder, "NotoSans-Bold.ttf")];
+        Faces = files.Length;
+        _glyphs = new StbTrueType.stbtt_packedchar[Faces * Ranges.Length][];
+        _ascent = new float[Faces];
+        var pixels = new byte[AtlasSize * AtlasSize];
+        var context = new StbTrueType.stbtt_pack_context();
+        fixed (byte* px = pixels)
+        {
+            StbTrueType.stbtt_PackBegin(context, px, AtlasSize, AtlasSize, 0, 2, null);
+            StbTrueType.stbtt_PackSetOversampling(context, 2, 2);
+            for (var f = 0; f < Faces; f++)
+            {
+                var ttf = File.ReadAllBytes(files[f]);
+                fixed (byte* data = ttf)
+                {
+                    var info = new StbTrueType.stbtt_fontinfo();
+                    StbTrueType.stbtt_InitFont(info, data, 0);
+                    int ascent, descent, gap;
+                    StbTrueType.stbtt_GetFontVMetrics(info, &ascent, &descent, &gap);
+                    _ascent[f] = ascent * StbTrueType.stbtt_ScaleForPixelHeight(info, BakedPx);
+                    for (var r = 0; r < Ranges.Length; r++)
+                    {
+                        var glyphs = new StbTrueType.stbtt_packedchar[Ranges[r].Count];
+                        fixed (StbTrueType.stbtt_packedchar* g = glyphs)
+                            StbTrueType.stbtt_PackFontRange(context, data, 0, BakedPx, Ranges[r].First, Ranges[r].Count, g);
+                        _glyphs[f * Ranges.Length + r] = glyphs;
+                    }
+                }
+            }
+            StbTrueType.stbtt_PackEnd(context);
+
+            Texture = gl.GenTexture();
+            gl.BindTexture(TextureTarget.Texture2D, Texture);
+            gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
+            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, AtlasSize, AtlasSize, 0, PixelFormat.Red, PixelType.UnsignedByte, px);
+        }
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+        gl.GenerateMipmap(TextureTarget.Texture2D);
+    }
+
+    /// <summary>Distance from the top of a line to the baseline, at <paramref name="px"/> pixels.</summary>
+    public float Ascent(int face, float px) => _ascent[face] * px / BakedPx;
+
+    private bool Find(int face, int codepoint, out StbTrueType.stbtt_packedchar* glyph)
+    {
+        for (var r = 0; r < Ranges.Length; r++)
+        {
+            var index = codepoint - Ranges[r].First;
+            if ((uint)index < (uint)Ranges[r].Count)
+            {
+                fixed (StbTrueType.stbtt_packedchar* g = _glyphs[face * Ranges.Length + r]) glyph = g + index;
+                return true;
+            }
+        }
+        glyph = null;
+        return false;
+    }
+
+    /// <summary>Glyph quad (pixels at <see cref="BakedPx"/>, relative to the pen on the baseline) and its advance.</summary>
+    public bool Quad(int face, int codepoint, ref float penX, out StbTrueType.stbtt_aligned_quad quad)
+    {
+        quad = default;
+        if (!Find(face, codepoint, out _)) return false;
+        for (var r = 0; r < Ranges.Length; r++)
+        {
+            var index = codepoint - Ranges[r].First;
+            if ((uint)index >= (uint)Ranges[r].Count) continue;
+            float x = penX, y = 0;
+            fixed (StbTrueType.stbtt_packedchar* g = _glyphs[face * Ranges.Length + r])
+            fixed (StbTrueType.stbtt_aligned_quad* q = &quad)
+                StbTrueType.stbtt_GetPackedQuad(g, AtlasSize, AtlasSize, index, &x, &y, q, 0);
+            penX = x;
+            return true;
+        }
+        return false;
+    }
+
+    public float Width(ReadOnlySpan<char> text, float px, int face = 0)
+    {
+        float pen = 0;
+        foreach (var c in text) Quad(face, c, ref pen, out _);
+        return pen * px / BakedPx;
+    }
+
+    public void Dispose() => _gl.DeleteTexture(Texture);
+}

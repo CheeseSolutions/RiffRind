@@ -15,7 +15,7 @@ namespace Fretbuzz.App;
 /// The song library (M7): folders, scan, the list, and a detail view of an imported song (tracks, tunings, sections,
 /// audio check). Playing songs comes with M8.
 /// </summary>
-internal sealed class SongsPanel : IDisposable
+internal sealed class SongsPanel
 {
     private readonly Func<Settings> _settings;
     private readonly Action<Settings> _change;
@@ -28,11 +28,8 @@ internal sealed class SongsPanel : IDisposable
     private Song? _song;
     private string? _songError;
     private volatile bool _scanned;
-    private readonly IEngine _engine;
-    private readonly Func<EngineStatus> _status;
-    private SongStream _stream;
-    private SongPlayer? _player;
-    private Song? _playerSong;
+    private readonly SongSession _session;
+    private readonly Action _openPlayTab;
 
     public static string DefaultFolder => Path.Combine(Settings.DefaultRecordFolder, "Songs");
 
@@ -46,10 +43,10 @@ internal sealed class SongsPanel : IDisposable
         return steam.Select(s => Path.Combine(s, "steamapps", "common", "Rocksmith2014", "dlc")).Where(Directory.Exists).Distinct();
     }
 
-    public SongsPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status)
+    public SongsPanel(SongSession session, Func<Settings> settings, Action<Settings> change, Action openPlayTab)
     {
-        _engine = engine;
-        _status = status;
+        _session = session;
+        _openPlayTab = openPlayTab;
         _settings = settings;
         _change = change;
         _library = new SongLibrary(Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "library.json"), Folders);
@@ -223,75 +220,71 @@ internal sealed class SongsPanel : IDisposable
         ImGui.EndChild();
     }
 
-    /// <summary>Play/pause, position and volume for the selected song's audio (mixed in the engine, M8).</summary>
+    /// <summary>Play/pause, position and volume for the selected song (its audio is mixed in the engine, M8).</summary>
     private void DrawTransport(Song song)
     {
-        if (song.Audio is not { } audio) { ImGui.TextDisabled("No audio"); return; }
-        if (!ReferenceEquals(_playerSong, song) && _player is not null) StopPlayer();
-        var status = _status();
-        var running = status.State == (int)EngineState.Running && status.SampleRate > 0;
-        var player = _player;
-        var playing = player?.IsPlaying ?? false;
+        var current = ReferenceEquals(_session.Song, song);
+        var playing = current && _session.Clock!.IsPlaying;
         if (ImGui.Button(playing ? "Pause" : "Play", new Vector2(60, 0)))
         {
-            if (playing) player!.Pause();
+            if (playing) _session.Clock!.Pause();
             else
             {
-                player ??= StartPlayer(song, audio);
-                player?.Play();
+                _session.Open(_selected!, song);
+                _session.Clock!.Play();
             }
         }
-        if (player is null) { ImGui.SameLine(); ImGui.TextDisabled(running ? "" : "Start the audio (Audio tab) to hear it."); return; }
-
-        // Where the listener is now: the engine's clock minus its output latency.
-        var latencyFrames = status.PlaybackLatencyFrames >= 0 ? status.PlaybackLatencyFrames : status.Frames;
-        var latency = status.SampleRate > 0 ? latencyFrames / status.SampleRate : 0;
-        var position = (float)player.Position(Monotonic.NowNs(), latency);
-        var duration = (float)Math.Max(player.Duration, song.Length);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(Math.Max(120, ImGui.GetContentRegionAvail().X - 260));
-        var seek = position;
-        if (ImGui.SliderFloat("##position", ref seek, 0, Math.Max(duration, 1), $"{Time(position, true)} / {Time(duration, true)}")
-            && ImGui.IsItemActive())
-            player.Seek(seek);
-        ImGui.SameLine();
-        var volume = _settings().SongVolumeDb;
-        ImGui.SetNextItemWidth(140);
-        if (ImGui.SliderFloat("##songvolume", ref volume, -40, 6, "song %.0f dB"))
+        if (ImGui.Button("Open in Play tab"))
         {
-            _change(_settings() with { SongVolumeDb = volume });
-            player.Volume = Fretbuzz.Audio.EngineCore.DbToGain(volume);
+            _session.Open(_selected!, song);
+            _change(_settings() with { PlaySong = _selected!.Key });
+            _openPlayTab();
         }
-        if (player.Error is { } error) ImGui.TextColored(new Vector4(1, 0.4f, 0.3f, 1), $"Audio failed: {error}");
-        else if (!running) ImGui.TextDisabled("The audio isn't running (Audio tab).");
-        else if (player.Underruns > 0) ImGui.TextColored(new Vector4(1, 0.7f, 0.3f, 1), $"{player.Underruns} frames of song audio arrived late");
+        if (song.Audio is null) { ImGui.SameLine(); ImGui.TextDisabled("No audio: the chart runs on a timer."); }
+        if (!current) return;
+        DrawPosition(_session, _settings, _change);
     }
 
-    private SongPlayer? StartPlayer(Song song, SongAudio audio)
+    /// <summary>Seek bar, song volume and audio warnings for the current session (shared with the Play tab).</summary>
+    internal static void DrawPosition(SongSession session, Func<Settings> settings, Action<Settings> change)
     {
-        if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
-        if (_stream.IsNull) return null;
-        _player = new SongPlayer(_stream, () => AudioReader.Open(audio), song.Length)
+        var clock = session.Clock!;
+        var position = (float)session.AudioTime;
+        var duration = (float)session.Duration;
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(Math.Max(120, ImGui.GetContentRegionAvail().X - (session.HasAudio ? 150 : 0)));
+        var seek = position;
+        if (ImGui.SliderFloat("##position", ref seek, 0, Math.Max(duration, 1), $"{Time(position, true)} / {Time(duration, true)}") && ImGui.IsItemActive())
+            clock.Seek(seek);
+        if (session.HasAudio)
         {
-            Volume = Fretbuzz.Audio.EngineCore.DbToGain(_settings().SongVolumeDb),
-        };
-        _playerSong = song;
-        return _player;
+            ImGui.SameLine();
+            var volume = settings().SongVolumeDb;
+            ImGui.SetNextItemWidth(140);
+            if (ImGui.SliderFloat("##songvolume", ref volume, -40, 6, "song %.0f dB"))
+            {
+                change(settings() with { SongVolumeDb = volume });
+                session.VolumeDb = volume;
+            }
+            if (session.Error is { } error) ImGui.TextColored(new Vector4(1, 0.4f, 0.3f, 1), $"Audio failed: {error}");
+            else if (!session.EngineRunning) ImGui.TextDisabled("The audio isn't running (Audio tab), so the song is silent and doesn't move.");
+            else if (session.Underruns > 0) ImGui.TextColored(new Vector4(1, 0.7f, 0.3f, 1), $"{session.Underruns} frames of song audio arrived late");
+        }
     }
 
-    private void StopPlayer()
+    /// <summary>Loads a library entry in the background (the Play tab restores the last song with it).</summary>
+    internal Task<(Song? Song, string? Error)> Load(LibraryEntry entry)
     {
-        _player?.Dispose();
-        _player = null;
-        _playerSong = null;
+        var keys = Keys().Keys;
+        return Task.Run<(Song?, string?)>(() =>
+        {
+            try { return (SongLibrary.Open(entry, keys), null); }
+            catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
+        });
     }
 
-    public void Dispose()
-    {
-        StopPlayer();
-        if (!_stream.IsNull) _engine.DestroySongStream(_stream);
-        _stream = default;
-    }
+    internal IReadOnlyList<LibraryEntry> Songs => _library.Songs;
 
     private void DrawErrors()
     {
@@ -303,7 +296,7 @@ internal sealed class SongsPanel : IDisposable
         ImGui.TreePop();
     }
 
-    private static string Time(double seconds, bool zero = false) => seconds <= 0 && !zero ? "" : $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    internal static string Time(double seconds, bool zero = false) => seconds <= 0 && !zero ? "" : $"{(int)seconds / 60}:{(int)seconds % 60:00}";
 
     /// <summary>"Drop D", "Eb standard"... from the presets, else the notes.</summary>
     internal static string TuningName(Instrument instrument, int[] tuning)

@@ -60,6 +60,11 @@ public sealed record Settings
     public IReadOnlyList<string> SongFolders { get; set; } = [];
     /// <summary>Song backing audio level relative to the guitar (mixed in the engine before the master volume).</summary>
     public float SongVolumeDb { get; set; } = -6f;
+    /// <summary>The library key of the song in the Play tab (restored at start).</summary>
+    public string PlaySong { get; set; } = "";
+    /// <summary>The track name chosen in the Play tab.</summary>
+    public string PlayTrack { get; set; } = "";
+    public Fretbuzz.Views.ViewSettings View { get; set; } = new();
 
     // Version 1 fields, read for migration only (never written).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }
@@ -121,6 +126,9 @@ public sealed record Settings
             RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
             RecordFolder = RecordFolder ?? "",
             SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],
+            PlaySong = PlaySong ?? "",
+            PlayTrack = PlayTrack ?? "",
+            View = View ?? new(),
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,

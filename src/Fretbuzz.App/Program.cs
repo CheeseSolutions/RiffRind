@@ -14,7 +14,7 @@ if (args.Length >= 2 && args[0] == "--scan-plugin")
     Environment.Exit(0); // no plugin teardown: a scan only needs the answer
 }
 
-// fretbuzz [--in-process] [--settings <path>] [--tab audio|pedalboard|songs|tuner]
+// fretbuzz [--in-process] [--settings <path>] [--tab audio|pedalboard|songs|play|tuner] [--seek <seconds>]
 var inProcess = args.Contains("--in-process");
 var settingsIndex = Array.IndexOf(args, "--settings");
 var settingsPath = settingsIndex >= 0 && settingsIndex + 1 < args.Length ? args[settingsIndex + 1] : Settings.DefaultPath;
@@ -40,7 +40,9 @@ using var ui = new PassThroughUi(engine, settingsPath, engineNote, startTab);
 using var window = new GameWindow("Fretbuzz", 760, 720, vsync: Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0");
 using var imgui = new ImGuiBackend(window.Gl);
 var gl = window.Gl;
-ui.Initialize();
+var seekIndex = Array.IndexOf(args, "--seek");
+double? seek = seekIndex >= 0 && seekIndex + 1 < args.Length && double.TryParse(args[seekIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : null;
+ui.Initialize(gl, seek);
 
 var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
 var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null; // PPM after 2.5 s, then quit
@@ -89,3 +91,4 @@ while (window.Pump(imgui))
         drawMax = drawSum = frameMax = 0;
     }
 }
+ui.ReleaseGraphics(); // before the window (and its GL context) goes away

@@ -8,7 +8,7 @@ namespace Fretbuzz.Songs.Playback;
 /// the engine's <see cref="SongStream"/> about <see cref="AheadSeconds"/> ahead; the engine mixes it on its own
 /// clock. <see cref="Position"/> turns that clock into "what you hear now". Control methods: any thread.
 /// </summary>
-public sealed class SongPlayer : IDisposable
+public sealed class SongPlayer : IPlaybackClock
 {
     public const double AheadSeconds = 0.4;
     private readonly SongStream _stream;

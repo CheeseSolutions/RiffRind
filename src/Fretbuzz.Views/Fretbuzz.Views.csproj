@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Song views (M8): the 3D highway, tab views. Draw with Fretbuzz.Render; read Fretbuzz.Songs. -->
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.Views.Tests" />
+  </ItemGroup>
+</Project>
