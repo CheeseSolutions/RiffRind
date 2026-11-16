@@ -19,6 +19,7 @@
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
   </Folder>
   <Folder Name="/tests/">
