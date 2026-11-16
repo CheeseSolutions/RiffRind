@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Host side of C# plugins (ADR 0007): loading, hot reload, instances, the isolated worker. Runs in the app's
+       CoreCLR runtime, never in the NativeAOT engine. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Plugins.Tests" />
+    <ProjectReference Include="../Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+  </ItemGroup>
+</Project>

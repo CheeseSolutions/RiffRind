@@ -19,6 +19,9 @@ public sealed record BlockSpec
     /// <summary>Host plugins (type "plugin"): which plugin effect, as "assembly/effect id". Stored in presets.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Plugin { get; set; }
+    /// <summary>Host plugins: run on the audio thread (no added latency, exposed to the app's GC) instead of isolated.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Inline { get; set; }
     /// <summary>Host plugins, engine side only: the bridge the host set up for this block.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Bridge { get; set; }
