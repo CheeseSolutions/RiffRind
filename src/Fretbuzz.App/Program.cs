@@ -17,7 +17,7 @@ if (args.Length >= 2 && args[0] == "--scan-plugin")
     Environment.Exit(0); // no plugin teardown: a scan only needs the answer
 }
 
-// fretbuzz [--in-process] [--settings <path>] [--tab audio|tuner]
+// fretbuzz [--in-process] [--settings <path>] [--tab audio|pedalboard|songs|tuner]
 var inProcess = args.Contains("--in-process");
 var settingsIndex = Array.IndexOf(args, "--settings");
 var settingsPath = settingsIndex >= 0 && settingsIndex + 1 < args.Length ? args[settingsIndex + 1] : Settings.DefaultPath;

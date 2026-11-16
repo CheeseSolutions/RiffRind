@@ -14,6 +14,7 @@
     <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
     <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <ProjectReference Include="../Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.App.Tests" />
   </ItemGroup>
   <!-- The isolated engine (scripts/publish-engine.sh). Without it the app runs the engine in-process. -->

@@ -9,6 +9,8 @@ public sealed class RocksmithTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("fretbuzz-songs").FullName;
     private readonly RocksmithKeys _keys = TestFiles.RandomKeys();
+    /// <summary>Where <see cref="Dlc"/> writes (another test's folder).</summary>
+    internal string? Folder { get; set; }
 
     private static (Sng Sng, RsArrangementInfo Info, SongInfo Song) FromXml(string xml) => RocksmithXml.Read(XDocument.Parse(xml).Root!);
 
@@ -95,7 +97,7 @@ public sealed class RocksmithTests : IDisposable
         Assert.Contains("key", e.Message);
     }
 
-    private string Dlc(RocksmithKeys keys, bool withBass = true, int blockSize = 65536)
+    internal string Dlc(RocksmithKeys keys, bool withBass = true, int blockSize = 65536)
     {
         var (sng, _, _) = FromXml(Charts.DropDLead);
         var manifest = """
@@ -120,7 +122,7 @@ public sealed class RocksmithTests : IDisposable
             files.Add(("manifests/songs_dlc_packedsong/packedsong_bass.json", Encoding.UTF8.GetBytes(bassManifest)));
             files.Add(("songs/bin/generic/packedsong_bass.sng", Sng.Pack(TestFiles.SngData(sng), keys.SngPc!, new byte[16])));
         }
-        var path = Path.Combine(_dir, $"packed_{Guid.NewGuid():N}_p.psarc");
+        var path = Path.Combine(Folder ?? _dir, $"packed_{Guid.NewGuid():N}_p.psarc");
         File.WriteAllBytes(path, TestFiles.Psarc(files, keys.Psarc, blockSize));
         return path;
     }

@@ -1,0 +1,88 @@
+using Fretbuzz.Songs.Library;
+using Fretbuzz.Songs.Rocksmith;
+
+namespace Fretbuzz.Songs.Tests;
+
+public sealed class LibraryTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("fretbuzz-library").FullName;
+    private readonly string _songs;
+    private readonly RocksmithKeys _keys = TestFiles.RandomKeys();
+
+    public LibraryTests()
+    {
+        _songs = Directory.CreateDirectory(Path.Combine(_dir, "songs")).FullName;
+        File.WriteAllText(Path.Combine(_songs, "tex.atex"), "\\title \"Tex\" \\artist \"B Band\" . \\track \"Gtr\" \\staff {tabs} :4 0.6 1.6 2.6 3.6");
+        var cdlc = Directory.CreateDirectory(Path.Combine(_songs, "cdlc", "Test Song")).FullName;
+        File.WriteAllText(Path.Combine(cdlc, "test_lead.xml"), Charts.DropDLead);
+        File.WriteAllText(Path.Combine(cdlc, "test_rhythm.xml"), Charts.DropDLead.Replace("<arrangement>Lead</arrangement>", "<arrangement>Rhythm</arrangement>")
+            .Replace("pathLead=\"1\" pathRhythm=\"0\"", "pathLead=\"0\" pathRhythm=\"1\""));
+        File.WriteAllText(Path.Combine(cdlc, "test_vocals.xml"), "<vocals count=\"0\" />");
+        File.WriteAllBytes(Path.Combine(_songs, "broken.gp5"), [1, 2, 3]);
+        File.WriteAllText(Path.Combine(_songs, "readme.txt"), "not a song");
+        new RocksmithTests { Folder = _songs }.Dlc(_keys, withBass: false);
+    }
+
+    private SongLibrary Library() => new(Path.Combine(_dir, "library.json"), () => [_songs, Path.Combine(_dir, "missing")]);
+
+    [Fact]
+    public void Scan_lists_every_format_and_explains_failures()
+    {
+        var library = Library();
+        library.Rescan(() => (null, "no keys file"));
+        library.Wait();
+        Assert.Equal(["B Band", "Test Artist"], library.Songs.Select(s => s.Artist));
+        var cdlc = library.Songs[1];
+        Assert.Equal(("rocksmith-xml", 2), (cdlc.Format, cdlc.Tracks.Count));
+        Assert.Equal(["Lead", "Rhythm"], cdlc.Tracks.Select(t => t.Name));
+
+        Assert.Equal(2, library.Errors.Count);
+        var psarc = library.Errors.Single(e => e.Path.EndsWith(".psarc"));
+        Assert.True(psarc.NeedsKeys);
+        Assert.Equal("no keys file", psarc.Message);
+        Assert.False(library.Errors.Single(e => e.Path.EndsWith(".gp5")).NeedsKeys);
+
+        // Keys arrive: the archive is imported on the next (incremental) scan.
+        library.Rescan(() => (_keys, null));
+        library.Wait();
+        Assert.Contains(library.Songs, s => s.Title == "Packed Song" && s.HasAudio && s.Format == "rocksmith");
+        Assert.Single(library.Errors);
+    }
+
+    [Fact]
+    public void Cache_lists_songs_before_scanning_and_opens_them()
+    {
+        var first = Library();
+        first.Rescan(() => (_keys, null));
+        first.Wait();
+        var second = Library();
+        Assert.Equal(first.Songs.Select(s => s.Key), second.Songs.Select(s => s.Key));
+        Assert.Equal(TrackRole.Lead, second.Songs.Single(s => s.Title == "Test Song").Tracks[0].Role);
+
+        var song = SongLibrary.Open(second.Songs.Single(s => s.Title == "Packed Song"), _keys);
+        Assert.Single(song.Tracks);
+    }
+
+    [Fact]
+    public void Changed_files_are_imported_again()
+    {
+        var library = Library();
+        library.Rescan(() => (null, null));
+        library.Wait();
+        var tex = Path.Combine(_songs, "tex.atex");
+        File.WriteAllText(tex, "\\title \"Tex 2\" \\artist \"B Band\" . \\track \"Gtr\" \\staff {tabs} :4 0.6");
+        File.SetLastWriteTimeUtc(tex, DateTime.UtcNow.AddMinutes(1));
+        library.Rescan(() => (null, null));
+        library.Wait();
+        Assert.Contains(library.Songs, s => s.Title == "Tex 2");
+        File.Delete(tex);
+        library.Rescan(() => (null, null));
+        library.Wait();
+        Assert.DoesNotContain(library.Songs, s => s.Artist == "B Band");
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+}

@@ -41,6 +41,7 @@ internal sealed class PassThroughUi : IDisposable
     private readonly Fretbuzz.Plugins.PluginLibrary _pluginLibrary;
     private readonly Fretbuzz.Plugins.PluginHost _plugins;
     private readonly NativePluginCatalog _nativeCatalog;
+    private readonly SongsPanel _songs;
     private volatile bool _rescanDone;
     private double _lastFrame = Now;
 
@@ -61,6 +62,7 @@ internal sealed class PassThroughUi : IDisposable
         _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
         _nativeCatalog.Scanned += () => _rescanDone = true;
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
+        _songs = new SongsPanel(() => _settings, next => Change(next, restart: false));
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -152,6 +154,11 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Pedalboard", Select("pedalboard")))
             {
                 _pedalboard.Draw();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Songs", Select("songs")))
+            {
+                _songs.Draw();
                 ImGui.EndTabItem();
             }
             if (BeginTab("Tuner", Select("tuner")))
