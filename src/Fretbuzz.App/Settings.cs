@@ -58,6 +58,8 @@ public sealed record Settings
     // Songs (M7)
     /// <summary>Extra song folders besides ~/Music/Fretbuzz/Songs and a Rocksmith 2014 install.</summary>
     public IReadOnlyList<string> SongFolders { get; set; } = [];
+    /// <summary>Song backing audio level relative to the guitar (mixed in the engine before the master volume).</summary>
+    public float SongVolumeDb { get; set; } = -6f;
 
     // Version 1 fields, read for migration only (never written).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }

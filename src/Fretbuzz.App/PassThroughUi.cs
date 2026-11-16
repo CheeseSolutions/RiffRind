@@ -61,7 +61,7 @@ internal sealed class PassThroughUi : IDisposable
         _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
         _nativeCatalog.Scanned += () => _rescanDone = true;
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
-        _songs = new SongsPanel(() => _settings, next => Change(next, restart: false));
+        _songs = new SongsPanel(engine, () => _settings, next => Change(next, restart: false), () => _status);
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -457,6 +457,7 @@ internal sealed class PassThroughUi : IDisposable
 
     public void Dispose()
     {
+        _songs.Dispose();
         _record.Dispose();
         _tuner.Dispose();
         _pedalboard.Native.FlushStates();

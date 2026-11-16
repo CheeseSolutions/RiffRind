@@ -38,6 +38,18 @@ public readonly unsafe struct NativeFloatRing
 
     public void Free() => NativeMemory.AlignedFree(_p);
 
+    /// <summary>Bytes a ring of <paramref name="capacity"/> (a power of two) samples takes.</summary>
+    public static int SizeOf(int capacity) => DataOffset + capacity * sizeof(float);
+
+    /// <summary>Sets up an empty ring in memory the caller owns (64-byte aligned, <see cref="SizeOf"/> bytes).</summary>
+    public static NativeFloatRing InitAt(byte* memory, int capacity)
+    {
+        if (!BitOperations.IsPow2(capacity)) throw new ArgumentOutOfRangeException(nameof(capacity), "power of two");
+        new Span<byte>(memory, DataOffset).Clear();
+        *(int*)(memory + CapacityOffset) = capacity;
+        return new NativeFloatRing((nint)memory);
+    }
+
     private ref long WriteIndex => ref *(long*)(_p + WriteOffset);
     private ref long ReadIndex => ref *(long*)(_p + ReadOffset);
     private float* Data => (float*)(_p + DataOffset);
