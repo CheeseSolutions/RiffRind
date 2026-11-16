@@ -1,0 +1,86 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+namespace Fretbuzz.Audio;
+
+/// <summary>
+/// Lock-free SPSC ring of floats in <b>native memory</b>, so producer and consumer can live in different
+/// runtimes (the NativeAOT engine writes, the host app reads; ADR 0001). The layout is part of the C ABI:
+/// <code>
+///   0   int64 write index      (own cache line)
+///   64  int64 read index       (own cache line)
+///   128 int32 capacity (power of two), int32 reserved, int64 dropped samples
+///   192 float data[capacity]
+/// </code>
+/// Indices grow forever; position = index &amp; (capacity - 1). The writer drops what doesn't fit
+/// (and counts it) instead of overwriting, so the reader never sees torn data.
+/// </summary>
+public readonly unsafe struct NativeFloatRing
+{
+    private const int WriteOffset = 0, ReadOffset = 64, CapacityOffset = 128, DroppedOffset = 136, DataOffset = 192;
+
+    private readonly byte* _p;
+
+    public NativeFloatRing(nint pointer) => _p = (byte*)pointer;
+
+    public nint Pointer => (nint)_p;
+    public bool IsNull => _p == null;
+
+    /// <summary>Allocates a ring; free it with <see cref="Free"/>. Not for the audio thread.</summary>
+    public static NativeFloatRing Allocate(int minimumCapacity)
+    {
+        var capacity = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(minimumCapacity, 2));
+        var p = (byte*)NativeMemory.AlignedAlloc((nuint)(DataOffset + capacity * sizeof(float)), 64);
+        new Span<byte>(p, DataOffset).Clear();
+        *(int*)(p + CapacityOffset) = capacity;
+        return new NativeFloatRing((nint)p);
+    }
+
+    public void Free() => NativeMemory.AlignedFree(_p);
+
+    private ref long WriteIndex => ref *(long*)(_p + WriteOffset);
+    private ref long ReadIndex => ref *(long*)(_p + ReadOffset);
+    private float* Data => (float*)(_p + DataOffset);
+
+    public int Capacity => *(int*)(_p + CapacityOffset);
+    public long Dropped => Volatile.Read(ref *(long*)(_p + DroppedOffset));
+    public int Count => (int)(Volatile.Read(ref WriteIndex) - Volatile.Read(ref ReadIndex));
+
+    /// <summary>Producer. Never blocks or allocates. Returns how many samples were written.</summary>
+    public int Write(ReadOnlySpan<float> samples)
+    {
+        var capacity = Capacity;
+        var write = WriteIndex;
+        var n = Math.Min(samples.Length, capacity - (int)(write - Volatile.Read(ref ReadIndex)));
+        if (n < samples.Length) *(long*)(_p + DroppedOffset) += samples.Length - Math.Max(n, 0);
+        if (n <= 0) return 0;
+        var start = (int)(write & (capacity - 1));
+        var first = Math.Min(n, capacity - start);
+        samples[..first].CopyTo(new Span<float>(Data + start, first));
+        samples[first..n].CopyTo(new Span<float>(Data, n - first));
+        Volatile.Write(ref WriteIndex, write + n);
+        return n;
+    }
+
+    /// <summary>Consumer. Reads up to <c>destination.Length</c> samples; returns how many.</summary>
+    public int Read(Span<float> destination)
+    {
+        var capacity = Capacity;
+        var read = ReadIndex;
+        var n = Math.Min(destination.Length, (int)(Volatile.Read(ref WriteIndex) - read));
+        if (n <= 0) return 0;
+        var start = (int)(read & (capacity - 1));
+        var first = Math.Min(n, capacity - start);
+        new ReadOnlySpan<float>(Data + start, first).CopyTo(destination);
+        new ReadOnlySpan<float>(Data, n - first).CopyTo(destination[first..]);
+        Volatile.Write(ref ReadIndex, read + n);
+        return n;
+    }
+
+    /// <summary>Consumer. Discards samples so that at most <paramref name="keep"/> remain (catch up after a stall).</summary>
+    public void SkipTo(int keep)
+    {
+        var excess = Count - keep;
+        if (excess > 0) Volatile.Write(ref ReadIndex, ReadIndex + excess);
+    }
+}

@@ -75,6 +75,9 @@ public static class EngineApi
 
     public static string LastError => _lastError;
 
+    /// <summary>The raw-input ring (<see cref="NativeFloatRing"/> layout), valid for the process lifetime.</summary>
+    public static nint InputTap() => EngineCore.InputTap.Pointer;
+
     public static void Shutdown()
     {
         Stop();

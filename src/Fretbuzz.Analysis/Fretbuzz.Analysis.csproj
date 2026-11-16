@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Off-audio-thread analysis (tuner, later note detection). Runs in the host runtime (ADR 0001 §4). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.Analysis.Tests" />
+  </ItemGroup>
+</Project>

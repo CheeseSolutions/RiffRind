@@ -19,7 +19,7 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(1, EngineAbi.Version);
+        Assert.Equal(2, EngineAbi.Version);
         Assert.Equal(12 + 2 * EngineAbi.NameBytes, Unsafe.SizeOf<EngineConfig>());
         Assert.Equal(8 + 2 * EngineAbi.NameBytes + EngineAbi.ChannelBytes, Unsafe.SizeOf<DeviceInfo>());
         Assert.Equal(120, Unsafe.SizeOf<EngineStatus>());

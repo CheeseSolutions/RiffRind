@@ -34,13 +34,19 @@ internal sealed class PassThroughUi : IDisposable
     private double _clipUntil;
     private long _lastClips;
     private readonly Queue<(double Time, long Glitches)> _glitchHistory = new();
+    private readonly TunerPanel _tuner;
+    private double _lastFrame = Now;
 
-    public PassThroughUi(IEngine engine, string settingsPath, string? engineNote)
+    private string? _selectTab;
+
+    public PassThroughUi(IEngine engine, string settingsPath, string? engineNote, string? startTab = null)
     {
+        _selectTab = startTab;
         _engine = engine;
         _settingsPath = settingsPath;
         _engineNote = engineNote;
         _settings = Settings.Load(settingsPath);
+        _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -101,13 +107,41 @@ internal sealed class PassThroughUi : IDisposable
         ImGui.SetNextWindowSize(new Vector2(size.X, size.Y));
         ImGui.Begin("Fretbuzz", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
 
-        DrawAudioSection();
-        ImGui.Separator();
-        DrawLevelsSection();
-        ImGui.Separator();
-        DrawHealthSection();
+        var now = Now;
+        var dt = now - _lastFrame;
+        _lastFrame = now;
+        var tunerVisible = false;
+        if (ImGui.BeginTabBar("tabs"))
+        {
+            ImGuiTabItemFlags Select(string name) => string.Equals(_selectTab, name, StringComparison.OrdinalIgnoreCase) ? ImGuiTabItemFlags.SetSelected : 0;
+            if (BeginTab("Audio", Select("audio")))
+            {
+                DrawAudioSection();
+                ImGui.Separator();
+                DrawLevelsSection();
+                ImGui.Separator();
+                DrawHealthSection();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Tuner", Select("tuner")))
+            {
+                tunerVisible = true;
+                _tuner.Draw(_running && _status.State == (int)EngineState.Running, dt);
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
+            _selectTab = null;
+        }
+        _tuner.SetVisible(tunerVisible, _status.SampleRate);
 
         ImGui.End();
+    }
+
+    /// <summary>BeginTabItem with flags but without a close button (ImGui.NET only offers that overload with p_open).</summary>
+    private static unsafe bool BeginTab(string label, ImGuiTabItemFlags flags)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(label + "\0");
+        fixed (byte* p = bytes) return ImGuiNative.igBeginTabItem(p, null, flags) != 0;
     }
 
     private void DrawAudioSection()
@@ -335,6 +369,7 @@ internal sealed class PassThroughUi : IDisposable
 
     public void Dispose()
     {
+        _tuner.Dispose();
         if (_settingsDirty) SaveSettings();
         _engine.Stop();
         _engine.Dispose();

@@ -26,6 +26,13 @@ public static unsafe class EngineCore
     private static float _inPeak, _outPeak;
     private static long _cycles, _late, _skipped, _backendXruns, _clips, _allocated;
     private static int _frames, _sampleRate;
+    /// <summary>
+    /// Raw input (before gain) for analysis in the host: tuner, later note detection (ADR 0001 §4).
+    /// About 1.4 s at 48 kHz. Allocated once and never freed: the host may hold the pointer for the
+    /// lifetime of the process.
+    /// </summary>
+    public static readonly NativeFloatRing InputTap = NativeFloatRing.Allocate(65536);
+
     private static readonly TimingHistogram CallbackUs = new(bucketMicros: 5, bucketCount: 4000);
     private static readonly TimingHistogram EndOffsetUs = new(bucketMicros: 10, bucketCount: 4000);
 
@@ -92,6 +99,8 @@ public static unsafe class EngineCore
         }
         _frames = frames;
         _sampleRate = sampleRate;
+
+        if (input != null) InputTap.Write(new ReadOnlySpan<float>(input, frames));
 
         // Linear ramps over the block avoid zipper noise when a gain changes.
         var targetIn = Volatile.Read(ref _inputGain);

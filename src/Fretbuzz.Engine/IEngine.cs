@@ -15,6 +15,8 @@ public interface IEngine : IDisposable
     void SetParam(ParamId id, float value);
     void ResetStats();
     EngineStatus GetStatus();
+    /// <summary>Raw input samples (before gain) for analysis; read on one host thread only.</summary>
+    NativeFloatRing InputTap { get; }
 }
 
 public sealed class InProcessEngine : IEngine
@@ -39,6 +41,8 @@ public sealed class InProcessEngine : IEngine
         EngineApi.GetStatus(out var s);
         return s;
     }
+
+    public NativeFloatRing InputTap => new(EngineApi.InputTap());
 
     public void Dispose() => EngineApi.Shutdown();
 }
