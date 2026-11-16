@@ -7,9 +7,9 @@ public class NoteVerifierTests
     private const int Rate = 48000;
 
     /// <summary>A plucked string: a pick click and 14 decaying, slightly inharmonic partials.</summary>
-    private static void Pluck(float[] x, double time, int midi, double amplitude = 0.3)
+    private static void Pluck(float[] x, double time, int midi, double amplitude = 0.3, double cents = 0)
     {
-        var f0 = HarmonicSpectrum.Hz(midi);
+        var f0 = HarmonicSpectrum.Hz(midi + cents / 100);
         var start = (int)(time * Rate);
         var random = new Random(midi);
         for (var i = 0; start + i < x.Length && i < Rate * 1.5; i++)
@@ -80,18 +80,46 @@ public class NoteVerifierTests
     }
 
     [Fact]
-    public void Decides_about_80_ms_after_the_last_string_and_finds_the_onset()
+    public void Decides_after_the_timing_window_and_finds_the_onset()
     {
         var audio = new float[Rate];
         Pluck(audio, 0.25, 50);
-        var verifier = new NoteVerifier(Rate);
+        var verifier = new NoteVerifier(Rate);   // 100 ms timing window
         verifier.Expect(At(1, 0.25, 50));
         var verdicts = new List<Verdict>();
-        verifier.Push(audio.AsSpan(0, (int)(0.32 * Rate)), verdicts);
+        verifier.Push(audio.AsSpan(0, (int)(0.47 * Rate)), verdicts);
         Assert.Empty(verdicts);
-        verifier.Push(audio.AsSpan((int)(0.32 * Rate), (int)(0.02 * Rate)), verdicts);
+        verifier.Push(audio.AsSpan((int)(0.47 * Rate), (int)(0.02 * Rate)), verdicts);
         Assert.Single(verdicts);
-        Assert.InRange(verdicts[0].Features.Onset, -0.015, 0.015);
+        Assert.InRange(verdicts[0].TimingError, -0.015, 0.015);
+    }
+
+    [Theory]
+    [InlineData(0.06)]
+    [InlineData(-0.05)]
+    public void A_late_or_early_note_is_judged_at_the_attack_and_its_timing_reported(double offBy)
+    {
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.5 + offBy, 52);
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Strict };
+        verifier.Expect(At(1, 0.5, 52));
+        verifier.Expect(At(2, 0.5, 53));
+        var verdicts = new List<Verdict>();
+        verifier.Push(audio, verdicts);
+        var hit = verdicts.Single(v => v.GroupId == 1);
+        Assert.True(hit.Hit, $"{hit.Features}");
+        Assert.InRange(hit.TimingError, offBy - 0.015, offBy + 0.015);
+        Assert.False(verdicts.Single(v => v.GroupId == 2).Hit);
+    }
+
+    [Fact]
+    public void A_track_tuned_a_quarter_tone_down_is_verified_with_its_cent_offset()
+    {
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.5, 52, cents: -50);
+        var v = Run(audio, At(1, 0.5, 52) with { Cents = -50 }, At(2, 0.5, 51) with { Cents = -50 }, At(3, 0.5, 53) with { Cents = -50 });
+        Assert.True(v.Single(x => x.GroupId == 1).Hit, $"{v.Single(x => x.GroupId == 1).Features}");
+        Assert.All(v.Where(x => x.GroupId != 1), x => Assert.False(x.Hit, $"{x.Midi}: {x.Features}"));
     }
 
     [Fact]

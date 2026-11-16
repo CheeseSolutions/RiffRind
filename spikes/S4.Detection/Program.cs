@@ -81,7 +81,8 @@ static IEnumerable<Feature> StreamExtract(Take take)
         i = j;
     }
     var starts = groups.Select(g => g[0].Time).ToArray();
-    var verifier = new NoteVerifier(rate, historySeconds: 6);
+    // S4's evaluation judges at the annotated times; TIMING_WINDOW=0.1 checks the game's anchored mode.
+    var verifier = new NoteVerifier(rate, historySeconds: 6) { TimingWindow = double.TryParse(Environment.GetEnvironmentVariable("TIMING_WINDOW"), System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0 };
     // What each queued group is for: (kind, delta, the note it checks, group size).
     var meaning = new Dictionary<long, (Kind Kind, int Delta, int Midi, int Size, double Time)>();
     long id = 0;

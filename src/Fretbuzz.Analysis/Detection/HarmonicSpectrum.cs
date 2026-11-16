@@ -48,13 +48,13 @@ public sealed class HarmonicSpectrum
     }
 
     /// <summary>Whether partial <paramref name="h"/> of <paramref name="midi"/> lies within 45 cents of a partial of another expected note.</summary>
-    private static bool Shared(double midi, int h, ReadOnlySpan<int> others, int maxHarmonics)
+    private static bool Shared(double midi, int h, ReadOnlySpan<int> others, int maxHarmonics, double cents)
     {
-        var f = h * Hz(midi);
+        var f = h * Hz(midi + cents / 100);
         foreach (var o in others)
         {
-            if (o == (int)midi) continue;
-            var fo = Hz(o);
+            if (o == (int)Math.Round(midi)) continue;
+            var fo = Hz(o + cents / 100);
             for (var k = 1; k <= maxHarmonics; k++)
                 if (Math.Abs(1200 * Math.Log2(f / (k * fo))) < 45) return true;
         }
@@ -65,16 +65,16 @@ public sealed class HarmonicSpectrum
     /// Harmonic salience of <paramref name="midi"/>: for each partial, the strongest true peak whose interpolated
     /// frequency is within ±50 cents of it (a semitone-off pitch finds no peak where it needs one), log-compressed
     /// against <paramref name="floor"/> and weighted 1/√h. Partials another expected note (<paramref name="others"/>)
-    /// shares are skipped, unless fewer than two would remain.
+    /// shares are skipped, unless fewer than two would remain. <paramref name="cents"/>: the whole track's detuning from A440.
     /// </summary>
-    public double Salience(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 12)
+    public double Salience(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 12, double cents = 0)
     {
-        var f0 = Hz(midi);
+        var f0 = Hz(midi + cents / 100);
         Span<bool> shared = stackalloc bool[maxHarmonics + 1];
         var unique = 0;
         for (var h = 1; h <= maxHarmonics; h++)
         {
-            shared[h] = Shared(midi, h, others, maxHarmonics);
+            shared[h] = Shared(midi, h, others, maxHarmonics, cents);
             if (!shared[h] && h * f0 <= MaxPartialHz) unique++;
         }
         var skipShared = unique >= 2;
@@ -106,15 +106,15 @@ public sealed class HarmonicSpectrum
     /// Energy at <paramref name="midi"/>'s unshared partials (strongest bin within ±50 cents, at least ±1 bin), for
     /// timing changes rather than telling pitches apart, so a short window's smear is fine.
     /// </summary>
-    public double Energy(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 10)
+    public double Energy(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 10, double cents = 0)
     {
-        var f0 = Hz(midi);
+        var f0 = Hz(midi + cents / 100);
         double sum = 0;
         for (var h = 1; h <= maxHarmonics; h++)
         {
             var f = h * f0;
             if (f > MaxPartialHz) break;
-            if (Shared(midi, h, others, maxHarmonics)) continue;
+            if (Shared(midi, h, others, maxHarmonics, cents)) continue;
             var c = f / BinHz;
             var lo = (int)Math.Min(c - 1, f * Math.Pow(2, -50 / 1200.0) / BinHz);
             var hi = (int)Math.Max(c + 1, f * Math.Pow(2, 50 / 1200.0) / BinHz);

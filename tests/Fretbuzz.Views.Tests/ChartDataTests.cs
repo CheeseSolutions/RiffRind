@@ -41,6 +41,25 @@ public class ChartDataTests
     }
 
     [Fact]
+    public void Groups_notes_struck_together_for_detection_and_leaves_out_mutes()
+    {
+        var (song, track) = Chart();
+        track.Notes.Add(new Note(4.0, 0, 3) { Techniques = Technique.Mute });
+        var c = new ChartData(song, track);
+        Assert.Equal([1.0, 2.0, 3.0], c.Groups.Select(g => g.Time));
+        Assert.Equal([45], c.Groups[0].Midis);             // string 0 fret 5
+        Assert.Equal([45, 52], c.Groups[1].Midis);         // the A5 chord
+        Assert.Equal([64], c.Groups[2].Midis);
+        Assert.Equal([0, 1, 1, 2, -1], c.GroupOfNote);
+        var results = new NoteResults(c);
+        results.State[1] = NoteState.Hit;
+        results.State[3] = NoteState.Miss;
+        results.ResetFrom(2.5);
+        Assert.Equal(NoteState.Hit, results[1]);
+        Assert.Equal(NoteState.Pending, results[3]);
+    }
+
+    [Fact]
     public void Finds_what_is_visible_and_where_the_hand_is()
     {
         var (song, track) = Chart();

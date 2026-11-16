@@ -65,6 +65,9 @@ public sealed record Settings
     /// <summary>The track name chosen in the Play tab.</summary>
     public string PlayTrack { get; set; } = "";
     public Fretbuzz.Views.ViewSettings View { get; set; } = new();
+    /// <summary>Verify what's played against the chart in the Play tab (M9).</summary>
+    public bool Detection { get; set; } = true;
+    public Fretbuzz.Analysis.Detection.Strictness Strictness { get; set; } = Fretbuzz.Analysis.Detection.Strictness.Lenient;
     /// <summary>A/V latency offsets measured per output (<see cref="OutputKey"/>): a wireless speaker and a wired one differ.</summary>
     public Dictionary<string, AvOffsets> AvOffsets { get; set; } = new();
     /// <summary>Calibrate by strumming the guitar (exact timing) rather than pressing Space.</summary>

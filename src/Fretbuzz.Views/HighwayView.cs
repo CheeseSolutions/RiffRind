@@ -30,6 +30,12 @@ public sealed class HighwayView : IDisposable
     private float _textScale;
 
     public ViewSettings Settings { get; set; } = new();
+    /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
+    public NoteResults? Results { get; set; }
+
+    private static readonly Vector4 HitColor = new(0.45f, 1f, 0.55f, 1), MissColor = new(0.35f, 0.33f, 0.36f, 1);
+    /// <summary>How long a passed note stays: long enough for the verdict (~0.25 s) and its flash.</summary>
+    private const double Linger = 0.5;
 
     public HighwayView(GL gl, Font font)
     {
@@ -243,10 +249,13 @@ public sealed class HighwayView : IDisposable
             ref readonly var note = ref chart.Notes[i];
             if (note.Time > time + Ahead) break;
             var end = note.Time + note.Sustain;
-            var hit = note.Time <= time;
-            if (hit && (note.Sustain < 0.05 || end < time) && note.Time < time - 0.12) continue;
+            var state = Results is { } r && ReferenceEquals(r.Chart, chart) && chart.GroupOfNote[i] >= 0 ? r.State[i] : (NoteState?)null;
+            var age = time - note.Time;
+            var keep = state is null ? 0.12 : Linger;
+            if (age > keep && (note.Sustain < 0.05 || end < time)) continue;
             var dense = note.Chord >= 0 && note.Chord < chart.Chords.Length && (chart.Chords[note.Chord].Style & ChordStyle.HighDensity) != 0;
             var color = note.Has(Technique.Mute) ? new Vector4(0.55f, 0.55f, 0.6f, 1) : StringColor(note.String, strings);
+            if (state == NoteState.Miss) color = MissColor;
             var y = StringY(note.String, strings);
             float x, halfX;
             if (note.Fret == 0)
@@ -264,7 +273,23 @@ public sealed class HighwayView : IDisposable
             }
 
             if (note.Sustain >= 0.05 && end > time) DrawTail(note, x, y, color, time);
-            if (dense || note.Time < time - 0.12) continue;
+            if (state == NoteState.Hit)
+            {
+                // A burst at the now line instead of the gem.
+                if (age >= 0 && age < Linger)
+                {
+                    var k = (float)(age / Linger);
+                    _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1 + k * 0.6f), 0.1f + k * 0.12f, 0.1f), HitColor with { W = 0.9f * (1 - k) }, glow: 1);
+                }
+                if (age >= 0) continue;
+            }
+            if (state == NoteState.Miss && age >= 0)
+            {
+                // Missed: the grey gem keeps sliding past the now line.
+                if (age < Linger) _opaque.Add(new Vector3(x, y, Z(note.Time, time)), new Vector3(halfX, 0.06f, 0.12f), MissColor);
+                continue;
+            }
+            if (dense || age > keep) continue;
 
             var z = Z(Math.Max(note.Time, time), time);
             var glow = MathF.Max(0, 1 - MathF.Abs((float)(note.Time - time)) / 0.12f);

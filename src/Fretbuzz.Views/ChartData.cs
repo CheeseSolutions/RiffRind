@@ -27,6 +27,10 @@ public sealed class ChartData
     public Onset[] Onsets { get; }
     /// <summary>Per note: the next note on the same string, or -1 (slides, hammer-ons and pull-offs connect to it).</summary>
     public int[] NextOnString { get; }
+    /// <summary>Notes struck together that detection can verify by pitch (M9), in time order.</summary>
+    public NoteGroup[] Groups { get; }
+    /// <summary>Per note: its group in <see cref="Groups"/>, or -1 when it isn't verified (dead notes, harmonics, ignored).</summary>
+    public int[] GroupOfNote { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -42,6 +46,7 @@ public sealed class ChartData
         LongestSustain = Notes.Length == 0 ? 0 : Notes.Max(n => n.Sustain);
         Onsets = Rhythm.Build(Notes, Beats, song.TimeSignatures);
         NextOnString = Rhythm.NextOnString(Notes);
+        (Groups, GroupOfNote) = BuildGroups(Notes, track);
         ChordFrames = new (int, int, int, int)[Chords.Length];
         ChordRepeats = new bool[Chords.Length];
         for (var c = 0; c < Chords.Length; c++)
@@ -62,6 +67,33 @@ public sealed class ChartData
             ChordFrames[c] = (maxF < 0 ? -1 : minF, maxF, minS == int.MaxValue ? 0 : minS, Math.Max(0, maxS));
             ChordRepeats[c] = c > 0 && Chords[c - 1].Shape == Chords[c].Shape && Chords[c].Time - Chords[c - 1].Time < 2.5;
         }
+    }
+
+    /// <summary>Whether detection checks this note's pitch now (stage 4 adds the techniques left out here).</summary>
+    public static bool Verifiable(in Note n) =>
+        !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
+
+    private static (NoteGroup[], int[]) BuildGroups(Note[] notes, Track track)
+    {
+        var groups = new List<NoteGroup>();
+        var of = new int[notes.Length];
+        Array.Fill(of, -1);
+        for (var i = 0; i < notes.Length;)
+        {
+            var j = i + 1;
+            while (j < notes.Length && notes[j].Time - notes[i].Time < 0.002) j++;
+            var midis = new List<int>();
+            for (var k = i; k < j; k++)
+            {
+                if (!Verifiable(notes[k]) || notes[k].String >= track.Tuning.Length) continue;
+                var midi = track.Pitch(notes[k]);
+                if (!midis.Contains(midi)) midis.Add(midi);
+                of[k] = groups.Count;
+            }
+            if (midis.Count > 0) groups.Add(new NoteGroup(notes[i].Time, i, j - i, [.. midis]));
+            i = j;
+        }
+        return ([.. groups], of);
     }
 
     public string ShapeName(int chord) => Chords[chord].Shape >= 0 && Chords[chord].Shape < Track.Shapes.Count ? Track.Shapes[Chords[chord].Shape].Name : "";
@@ -96,3 +128,6 @@ public sealed class ChartData
         return lo;
     }
 }
+
+/// <summary>Notes struck together: <see cref="Count"/> notes from <see cref="First"/> in <see cref="ChartData.Notes"/>, the distinct pitches to verify.</summary>
+public sealed record NoteGroup(double Time, int First, int Count, int[] Midis);

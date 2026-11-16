@@ -23,9 +23,12 @@ internal sealed class PlayPanel : IDisposable
     private LibraryEntry? _restoringEntry;
     private string? _restoreError;
     private double? _seekOnOpen;
+    private readonly PlayDetection _detection;
+    private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
-    public PlayPanel(GL gl, Font font, SongSession session, SongsPanel songs, Func<Settings> settings, Action<Settings> change, double? seek)
+    public PlayPanel(GL gl, Font font, SongSession session, SongsPanel songs, PlayDetection detection, Func<Settings> settings, Action<Settings> change, double? seek)
     {
+        _detection = detection;
         _session = session;
         _songs = songs;
         _settings = settings;
@@ -42,6 +45,7 @@ internal sealed class PlayPanel : IDisposable
         Restore();
         if (_session.Song is not { } song || _session.Clock is not { } clock)
         {
+            _detection.Hide();
             ImGui.Spacing();
             ImGui.TextDisabled(_restoring is not null ? "Loading the last song..." : _restoreError ?? "Pick a song in the Songs tab and press \"Open in Play tab\".");
             return;
@@ -68,9 +72,11 @@ internal sealed class PlayPanel : IDisposable
         SongsPanel.DrawPosition(_session, _settings, _change);
 
         DrawViewSettings();
+        DrawDetection();
         var view = _settings().View;
         _highway.Settings = view;
         _tab.Settings = view;
+        _highway.Results = _detection.Results;
 
         // The view fills the rest of the tab.
         var size = ImGui.GetContentRegionAvail();
@@ -158,6 +164,40 @@ internal sealed class PlayPanel : IDisposable
             Set(view with { Mode = (ViewMode)(((int)view.Mode + 1) % ModeNames.Length) });
     }
 
+    /// <summary>Note detection (M9): on/off, strictness and the running score.</summary>
+    private void DrawDetection()
+    {
+        var s = _settings();
+        _detection.Update();
+        var on = s.Detection;
+        if (ImGui.Checkbox("detect notes", ref on)) _change(s with { Detection = on });
+        if (!on) return;
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(100);
+        var strictness = (int)s.Strictness;
+        if (ImGui.Combo("##strictness", ref strictness, StrictnessNames, StrictnessNames.Length))
+            _change(s with { Strictness = (Fretbuzz.Analysis.Detection.Strictness)strictness });
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Lenient: accepts ~97 %% of correct notes, catches most wrong frets.\nNormal: ~95 %%, also catches more notes that weren't struck again.\nStrict: ~85-90 %%, wrong notes and missed re-strikes are nearly always caught.");
+        ImGui.SameLine();
+        if (!_detection.Listening)
+        {
+            ImGui.TextDisabled(_session.EngineRunning ? "(no chart or input)" : "(start the engine to detect notes)");
+            return;
+        }
+        var judged = _detection.Judged;
+        var percent = judged > 0 ? 100.0 * _detection.Hits / judged : 0;
+        var timing = double.IsNaN(_detection.MeanTiming) ? "" : $"   timing {_detection.MeanTiming * 1000:+0;-0} ms";
+        ImGui.Text($"{_detection.Hits} / {judged} notes ({percent:0}%%)   streak {_detection.Streak}{timing}");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("reset")) _detection.ResetScore();
+        ImGui.SameLine();
+        ImGui.TextDisabled($"(input {s.TunerInput + 1}, as in the tuner)");
+    }
+
+    /// <summary>The Play tab isn't showing: stop listening.</summary>
+    public void Hide() => _detection.Hide();
+
     private void Toggle()
     {
         if (_session.Clock is not { } clock) return;
@@ -189,6 +229,7 @@ internal sealed class PlayPanel : IDisposable
 
     public void Dispose()
     {
+        _detection.Dispose();
         _highway.Dispose();
         _tab.Dispose();
         _target.Dispose();

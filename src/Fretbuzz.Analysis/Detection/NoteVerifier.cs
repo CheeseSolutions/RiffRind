@@ -3,12 +3,16 @@ namespace Fretbuzz.Analysis.Detection;
 /// <summary>
 /// Notes expected together, in input-stream samples: <see cref="Start"/> is the first string's expected onset,
 /// <see cref="Last"/> the last one's (a strum spreads out; equal for a single note), <see cref="Next"/> the next
-/// group's onset (the analysis window stops before it; <see cref="long.MaxValue"/> if none).
+/// group's onset (the analysis window stops before it; <see cref="long.MaxValue"/> if none), <see cref="Cents"/> the
+/// track's detuning from A440 (Rocksmith's cent offset).
 /// </summary>
-public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis);
+public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis, double Cents = 0);
 
-/// <summary>The verdict on one expected note.</summary>
-public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize);
+/// <summary>
+/// The verdict on one expected note. <see cref="TimingError"/>: seconds from the expected onset to the player's
+/// attack the analysis anchored on (positive: late), NaN when no attack was found in the timing window.
+/// </summary>
+public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError);
 
 /// <summary>
 /// Score-informed note verification on a stream (M9, from S4). Push the input as it arrives and <see cref="Expect"/>
@@ -48,8 +52,13 @@ public sealed class NoteVerifier
     }
 
     public DetectionPreset Preset { get; set; } = DetectionPreset.Lenient;
-    /// <summary>How long after a group's last string it's judged (the analysis window must have arrived).</summary>
+    /// <summary>How long after a group's (anchored) last string it's judged (the analysis window must have arrived).</summary>
     public double DecisionDelay { get; init; } = 0.08;
+    /// <summary>
+    /// How far (seconds) from the expected time to look for the player's attack; the analysis then anchors on it.
+    /// 0 judges at the expected time (S4's evaluation).
+    /// </summary>
+    public double TimingWindow { get; set; } = 0.1;
     /// <summary>Samples pushed so far: the index of the next sample.</summary>
     public long Position => _position;
     public int SampleRate => _rate;
@@ -72,7 +81,8 @@ public sealed class NoteVerifier
         _onsetTracker.Push(samples, _addOnset);
         for (var i = 0; i < samples.Length; i++) _history[(_position + i) % _history.Length] = samples[i];
         _position += samples.Length;
-        var delay = (long)(DecisionDelay * _rate);
+        // Onsets are reported ~46 ms late, and the attack may be up to TimingWindow late: wait for both.
+        var delay = (long)((DecisionDelay + TimingWindow + (TimingWindow > 0 ? 0.05 : 0)) * _rate);
         while (_queue.Count > 0 && _queue[0].Last + delay <= _position)
         {
             var group = _queue[0];
@@ -101,8 +111,27 @@ public sealed class NoteVerifier
         return span;
     }
 
-    private void Judge(ExpectedGroup g, List<Verdict> verdicts)
+    private void Judge(ExpectedGroup expected, List<Verdict> verdicts)
     {
+        // Anchor on the player's attack: the detected onset nearest the expected time, within the timing window.
+        var shift = 0L;
+        var timing = double.NaN;
+        if (TimingWindow > 0)
+        {
+            var window = (long)(TimingWindow * _rate);
+            var best = long.MaxValue;
+            for (var k = 0; k < _onsetCount; k++)
+            {
+                var d = _onsets[(_onsetHead + k) % _onsets.Length] - expected.Start;
+                if (Math.Abs(d) <= window && Math.Abs(d) < Math.Abs(best)) best = d;
+            }
+            if (best != long.MaxValue)
+            {
+                shift = best;
+                timing = best / (double)_rate;
+            }
+        }
+        var g = shift == 0 ? expected : expected with { Start = expected.Start + shift, Last = expected.Last + shift, Next = expected.Next == long.MaxValue ? long.MaxValue : expected.Next + shift };
         var set = g.Midis;
         var thresholds = Preset.For(set.Length);
         // After the attack (until the next expected onset), and the same length just before the onset.
@@ -132,20 +161,21 @@ public sealed class NoteVerifier
 
         foreach (var midi in set)
         {
-            var salience = _spectrum.Salience(_after, midi, floor, set);
+            var cents = g.Cents;
+            var salience = _spectrum.Salience(_after, midi, floor, set, cents: cents);
             double neighbor = 0;
             for (var d = -2; d <= 2; d++)
                 if (d != 0 && Array.IndexOf(set, midi + d) < 0)
-                    neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set));
-            var before = _spectrum.Salience(_before, midi, floor, set);
+                    neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set, cents: cents));
+            var before = _spectrum.Salience(_before, midi, floor, set, cents: cents);
             double strike = 0;
             for (var i = 0; i < frames; i++)
             {
-                _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set);
+                _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set, cents: cents);
                 if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
             }
             var features = new NoteFeatures(onset, salience, neighbor, before, strike);
-            verdicts.Add(new Verdict(g.Id, midi, thresholds.Accept(features), features, set.Length));
+            verdicts.Add(new Verdict(g.Id, midi, thresholds.Accept(features), features, set.Length, timing));
         }
     }
 }
