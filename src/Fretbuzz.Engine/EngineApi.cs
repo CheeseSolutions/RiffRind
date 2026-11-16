@@ -1,6 +1,8 @@
 using Fretbuzz.Audio;
+using Fretbuzz.Audio.CoreAudio;
 using Fretbuzz.Audio.Jack;
 using Fretbuzz.Audio.PipeWire;
+using Fretbuzz.Audio.Windows;
 
 namespace Fretbuzz.Engine;
 
@@ -22,6 +24,9 @@ public static class EngineApi
             {
                 BackendKind.PipeWire => new PipeWireBackend(),
                 BackendKind.Jack => new JackBackend(),
+                BackendKind.Wasapi => new WasapiBackend(),
+                BackendKind.Asio => new AsioBackend(),
+                BackendKind.CoreAudio => new CoreAudioBackend(),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
         return backend;
@@ -29,7 +34,9 @@ public static class EngineApi
 
     public static int ApiVersion() => EngineAbi.Version;
 
-    public static bool IsBackendAvailable(BackendKind kind) => OperatingSystem.IsLinux() && Backend(kind).IsAvailable;
+    /// <summary>Linux backends are only probed on Linux; the others check their own OS.</summary>
+    public static bool IsBackendAvailable(BackendKind kind) =>
+        Enum.IsDefined(kind) && (kind is not (BackendKind.PipeWire or BackendKind.Jack) || OperatingSystem.IsLinux()) && Backend(kind).IsAvailable;
 
     /// <summary>Copies up to <c>buffer.Length</c> devices; returns the total count.</summary>
     public static int ListDevices(BackendKind kind, Span<DeviceInfo> buffer)

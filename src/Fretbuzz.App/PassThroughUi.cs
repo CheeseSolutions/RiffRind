@@ -168,6 +168,14 @@ internal sealed class PassThroughUi : IDisposable
 
         DeviceCombo("Output", DeviceDirection.Output, _settings.OutputDevice, id => _settings with { OutputDevice = id });
 
+        if (backend == BackendKind.Wasapi)
+        {
+            var shared = _settings.AllowSharedMode;
+            if (ImGui.Checkbox("Allow shared mode", ref shared)) Change(_settings with { AllowSharedMode = shared }, restart: true);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Exclusive mode gives the lowest latency. Shared mode is a fallback for devices that refuse it\n(in use by another app, or exclusive control disabled); it adds about 10-20 ms.");
+        }
+
         if (ImGui.BeginCombo("Buffer", BufferLabel(_settings.Frames)))
         {
             foreach (var frames in BufferSizes)

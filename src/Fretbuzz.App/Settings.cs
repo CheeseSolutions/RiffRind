@@ -22,6 +22,8 @@ public sealed record Settings
     public int Frames { get; set; } = 64;
     public float OutputVolumeDb { get; set; } = -12f;
     public bool Mute { get; set; }
+    /// <summary>WASAPI: use shared mode (higher latency) when a device refuses exclusive mode.</summary>
+    public bool AllowSharedMode { get; set; }
     /// <summary>Start the engine on launch when devices are configured.</summary>
     public bool AutoStart { get; set; } = true;
 
@@ -108,6 +110,7 @@ public sealed record Settings
             Backend = (int)Backend,
             Frames = Frames,
             InputCount = Math.Min(Inputs.Count, EngineAbi.MaxInputs),
+            Flags = AllowSharedMode ? EngineFlags.AllowSharedMode : EngineFlags.None,
             OutputDevice = OutputDevice,
         };
         for (var k = 0; k < config.InputCount; k++)

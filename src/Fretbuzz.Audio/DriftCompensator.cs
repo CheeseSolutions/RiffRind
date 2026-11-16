@@ -30,9 +30,15 @@ public sealed unsafe class DriftCompensator : IDisposable
     private readonly double _nominalRatio;          // input rate / output rate
 
     // Control loop (consumer thread).
-    private readonly double _kp, _ki, _smoothing;
+    // Loop design. The fill error e (frames) moves at de/dt = -rate × correction, so with
+    // correction = kp·e + ki·∫e dt this is a second-order loop with ω² = rate·ki and 2ζω = rate·kp.
+    // It starts fast (ω = 2 rad/s) to acquire the drift before the buffer drains, then slows to
+    // ω = 0.25 rad/s within ~10 s, where the jitter-driven pitch modulation is negligible. The fill
+    // smoother scales with it (τ = 0.125 s / ω), so the damping ζ = 0.9 holds throughout.
+    private const double OmegaFast = 2.0, OmegaSlow = 0.25, Zeta = 0.9, AcquireSeconds = 4;
     private readonly int _outputRate;
-    private double _smoothedFill, _integral, _ratio;
+    private double _smoothedFill, _integral, _ratio, _lockedSeconds;
+    private double _calmIntegral;                    // the integral when the fill was last near target
     private bool _primed;
 
     // Producer stamp, published with a seqlock: total samples accepted and when the last block arrived.
@@ -57,26 +63,26 @@ public sealed unsafe class DriftCompensator : IDisposable
         _buffer = new float[(int)Math.Ceiling(maxPullFrames * _nominalRatio * (1 + MaxCorrection)) + Taps + 8];
         _table = BuildTable(Math.Min(1.0, 1.0 / _nominalRatio));
 
-        // Loop design. The fill error e (frames) moves at d e/dt = -rate × correction, so with
-        // correction = kp·e + ki·∫e dt this is a second-order loop with ω² = rate·ki and 2ζω = rate·kp.
-        // ω = 0.25 rad/s (settles in ~15 s, slow enough to be inaudible) and ζ = 0.9 (no ringing).
-        // The fill is smoothed over 0.5 s (the loop's phase margin stays fine at ω = 0.25 rad/s).
-        // Gains are applied per pull; the pull rate assumes 64-frame blocks, and other sizes only scale
-        // the integral's time base slightly (the smoother and gains are per second below).
-        const double omega = 0.25, zeta = 0.9;
-        _kp = 2 * zeta * omega / outputRate;
-        _ki = omega * omega / outputRate;            // per second; scaled by the pull interval in Pull
-        _smoothing = 0.5;                            // seconds (time constant)
         _outputRate = outputRate;
     }
 
     public int TargetFill { get; }
+
+    /// <summary>
+    /// The smallest safe target: right before a push the buffer holds the target minus one input period
+    /// (the accrued part is counted but not delivered yet), and a pull needs an output block plus the
+    /// filter's look-ahead, plus <paramref name="jitterMs"/> of delivery jitter.
+    /// </summary>
+    public static int RecommendedTargetFill(int inputPeriod, int outputFrames, int inputRate, double jitterMs = 1.0) =>
+        inputPeriod + outputFrames + HalfTaps + 2 + (int)Math.Ceiling(jitterMs * inputRate / 1000);
 
     /// <summary>Current ratio relative to nominal, in ppm (includes the proportional reaction to jitter).</summary>
     public double CorrectionPpm => (Volatile.Read(ref _ratio) / _nominalRatio - 1) * 1e6;
     /// <summary>Estimated clock drift of the input relative to the output, in ppm (the integral term).</summary>
     public double DriftPpm => Volatile.Read(ref _integral) * 1e6;
     public double SmoothedFill => Volatile.Read(ref _smoothedFill);
+    /// <summary>Total input samples accepted (diagnostics).</summary>
+    public long Pushed => Volatile.Read(ref _stampPushed);
     public long Underruns => Volatile.Read(ref _underruns);
     public long Resyncs => Volatile.Read(ref _resyncs);
     /// <summary>Input samples dropped because the buffer was full (consumer stalled).</summary>
@@ -126,16 +132,38 @@ public sealed unsafe class DriftCompensator : IDisposable
                 _read += _ring.Read(_buffer.AsSpan(0, Math.Min(excess, _buffer.Length)));
             _primed = true;
             _smoothedFill = MeasureFill(nowNs);
-            _integral = 0;
+            _lockedSeconds = 0;                      // re-acquire fast; the drift estimate (integral) is kept
         }
         var fill = MeasureFill(nowNs);
 
         // PI control on the smoothed fill: too full → consume faster (ratio up).
         var dt = (double)n / _outputRate;
-        _smoothedFill += Math.Min(1, dt / _smoothing) * (fill - _smoothedFill);
+        _lockedSeconds += dt;
+        var omega = OmegaSlow + (OmegaFast - OmegaSlow) * Math.Exp(-_lockedSeconds / AcquireSeconds);
+        _smoothedFill += Math.Min(1, dt * omega / 0.125) * (fill - _smoothedFill);
         var error = _smoothedFill - TargetFill;
-        _integral = Math.Clamp(_integral + _ki * error * dt, -MaxCorrection, MaxCorrection);
-        var correction = Math.Clamp(_kp * error + _integral, -MaxCorrection, MaxCorrection);
+        if (error > TargetFill / 4.0 + 32)
+        {
+            // Far too full (a burst or backlog, not drift): the slow loop's proportional term already saturates
+            // at ~100 frames of error, and slewing at ≤1000 ppm drains only 48 frames/s while bending the pitch
+            // by 1.7 cents. Drop the excess once instead. Counted as a resync: an audible discontinuity, if a rare one.
+            // Detected on the smoothed fill (immune to spikes), sized by the raw one (the smoother lags a burst).
+            var dropped = _ring.Discard((int)(fill - TargetFill));
+            _read += dropped;
+            _smoothedFill = fill - dropped;
+            error = _smoothedFill - TargetFill;
+            _integral = _calmIntegral;               // the burst wasn't drift: forget what it wound up
+            Interlocked.Increment(ref _resyncs);
+        }
+        if (Math.Abs(error) < TargetFill / 4.0) _calmIntegral = _integral;
+        // Anti-windup (conditional integration): while the output is saturated, don't integrate further in the
+        // saturating direction. A large error (startup bursts) would otherwise wind the drift estimate to the
+        // ±1000 ppm limit within milliseconds and take many seconds to unwind.
+        var proportional = 2 * Zeta * omega / _outputRate * error;
+        var integrated = _integral + omega * omega / _outputRate * error * dt;
+        var unclamped = proportional + integrated;
+        if (Math.Abs(unclamped) <= MaxCorrection || Math.Sign(unclamped) != Math.Sign(error)) _integral = Math.Clamp(integrated, -MaxCorrection, MaxCorrection);
+        var correction = Math.Clamp(proportional + _integral, -MaxCorrection, MaxCorrection);
         var ratio = _nominalRatio * (1 + correction);
         Volatile.Write(ref _ratio, ratio);
 

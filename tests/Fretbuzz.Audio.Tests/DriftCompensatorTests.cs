@@ -81,9 +81,11 @@ public class DriftCompensatorTests(ITestOutputHelper output)
     [InlineData(-300, 64, 64)]
     [InlineData(250, 480, 64)]      // WASAPI-style 10 ms input packets into a 64-frame master
     [InlineData(-120, 32, 128)]
+    [InlineData(900, 64, 64)]       // near the ±1000 ppm range limit
+    [InlineData(-900, 128, 64)]
     public void Locks_to_the_drift_without_glitches(double ppm, int inBlock, int outBlock)
     {
-        var target = Math.Max(256, 2 * inBlock);
+        var target = DriftCompensator.RecommendedTargetFill(inBlock, outBlock, 48000, jitterMs: 0.3 + 0.2);
         var (c, errorDb, maxDev) = Simulate(ppm, inBlock, outBlock, seconds: 90, targetFill: target);
         output.WriteLine($"ppm {ppm}: drift {c.DriftPpm:F1} ppm (ratio {c.CorrectionPpm:F1}), fill {c.SmoothedFill:F1}/{target} (max dev {maxDev:F1}), error {errorDb:F1} dB, underruns {c.Underruns}, resyncs {c.Resyncs}, overruns {c.Overruns}");
         Assert.Equal(0, c.Underruns);
@@ -91,6 +93,7 @@ public class DriftCompensatorTests(ITestOutputHelper output)
         Assert.Equal(0, c.Overruns);
         Assert.InRange(c.DriftPpm, ppm - 5, ppm + 5);          // measured drift
         Assert.InRange(maxDev, 0, 8);                           // fill stays at the target once settled
+        Assert.InRange(c.TargetFill, 0, inBlock + outBlock + 40); // and that target is tight
         Assert.True(errorDb < -60, $"output error {errorDb:F1} dB vs an ideal sine");
         c.Dispose();
     }
@@ -105,6 +108,51 @@ public class DriftCompensatorTests(ITestOutputHelper output)
             Assert.True(errorDb < -70, $"{f} Hz: {errorDb:F1} dB");
             c.Dispose();
         }
+    }
+
+    [Fact]
+    public void Drops_a_backlog_burst_instead_of_slewing_for_minutes()
+    {
+        const int target = 162;
+        using var c = new DriftCompensator(48000, 48000, target);
+        var block = new float[64];
+        var outBuf = new float[64];
+        long t = 0;
+        const long period = 1_333_333;
+        for (var i = 0; i < 1000; i++, t += period) { c.Push(block, t); c.Pull(outBuf, t); }
+        c.Push(new float[3 * target], t);                   // a backlog arrives at once
+        for (var i = 0; i < 750; i++, t += period) { c.Push(block, t); c.Pull(outBuf, t); }  // 1 s
+        Assert.InRange(c.SmoothedFill, target - 8, target + 8);
+        Assert.Equal(1, c.Resyncs);                          // one discontinuity, reported
+        Assert.InRange(c.DriftPpm, -50, 50);                 // and the drift estimate wasn't wound up
+        Assert.Equal(0, c.Underruns);
+    }
+
+    [Fact]
+    public void A_large_fill_error_does_not_wind_up_the_drift_estimate()
+    {
+        // Input arrives in late bursts at first (as Wine does), then steadily; no real drift.
+        const int target = 600;
+        using var c = new DriftCompensator(48000, 48000, target);
+        var block = new float[480];
+        var outBuf = new float[480];
+        long t = 0;
+        const long period = 10_000_000;
+        for (var i = 0; i < 3; i++) c.Push(block, t);       // prime
+        for (var i = 0; i < 20; i++, t += period)            // 200 ms of a starving input: 1 block per 2 periods
+        {
+            if (i % 2 == 0) c.Push(block, t);
+            c.Pull(outBuf, t);
+        }
+        var maxDrift = 0.0;
+        for (var i = 0; i < 1000; i++, t += period)          // then steady for 10 s
+        {
+            c.Push(block, t);
+            c.Pull(outBuf, t);
+            if (i > 300) maxDrift = Math.Max(maxDrift, Math.Abs(c.DriftPpm));
+        }
+        Assert.InRange(maxDrift, 0, 20);                     // locked within 3 s, not pinned at ±1000 ppm
+        Assert.InRange(c.SmoothedFill, target - 10, target + 10);
     }
 
     [Fact]

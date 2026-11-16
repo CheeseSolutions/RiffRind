@@ -95,4 +95,12 @@ public readonly unsafe struct NativeFloatRing
         var excess = Count - keep;
         if (excess > 0) Volatile.Write(ref ReadIndex, ReadIndex + excess);
     }
+
+    /// <summary>Consumer: drops up to <paramref name="count"/> of the oldest samples; returns how many were dropped.</summary>
+    public int Discard(int count)
+    {
+        var n = Math.Clamp(count, 0, Count);
+        if (n > 0) Volatile.Write(ref ReadIndex, ReadIndex + n);
+        return n;
+    }
 }

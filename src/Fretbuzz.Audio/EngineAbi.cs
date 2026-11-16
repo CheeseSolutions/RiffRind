@@ -38,6 +38,14 @@ public enum BackendKind { PipeWire = 0, Jack = 1, Wasapi = 2, Asio = 3, CoreAudi
 /// <summary>Parameters; <see cref="InputGainDb"/> takes the input index, the others ignore it.</summary>
 public enum ParamId { InputGainDb = 0, OutputVolumeDb = 1, Mute = 2 }
 
+[Flags]
+public enum EngineFlags
+{
+    None = 0,
+    /// <summary>WASAPI: fall back to shared mode (higher latency) when exclusive mode is refused or busy.</summary>
+    AllowSharedMode = 1,
+}
+
 public enum EngineState { Stopped = 0, Running = 1, Error = 2 }
 
 public enum DeviceDirection { Input = 0, Output = 1 }
@@ -78,7 +86,7 @@ public unsafe struct EngineConfig
     public int Frames;
     /// <summary>Number of used entries in <see cref="Inputs"/> (1..<see cref="EngineAbi.MaxInputs"/>).</summary>
     public int InputCount;
-    private int _reserved;
+    public EngineFlags Flags;
     /// <summary>Inputs, e.g. one per player. All are mixed into the output for now (a chain per input comes with M4).</summary>
     public InputConfigArray Inputs;
     private fixed byte _outputDevice[EngineAbi.NameBytes];

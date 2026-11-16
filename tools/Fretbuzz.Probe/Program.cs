@@ -1,6 +1,7 @@
 using Fretbuzz.Audio;
 using Fretbuzz.Engine;
 
+// Backend: --jack, or --backend pipewire|jack|wasapi|asio|coreaudio (default: PipeWire on Linux, WASAPI on Windows).
 // fbprobe [--native] [--jack] list
 // fbprobe [--native] [--jack] run --in <device>[@channel] [--in <device2>[@channel] ...] --out <device> [--frames N] [--seconds S] [--gain dB] [--vol dB] [--mute]
 var a = args.ToList();
@@ -8,7 +9,9 @@ bool Flag(string f) => a.Remove(f);
 string? Opt(string o) { var i = a.IndexOf(o); if (i < 0 || i + 1 >= a.Count) return null; var v = a[i + 1]; a.RemoveRange(i, 2); return v; }
 
 var native = Flag("--native");
-var backend = Flag("--jack") ? BackendKind.Jack : BackendKind.PipeWire;
+var backend = Opt("--backend") is { } name ? Enum.Parse<BackendKind>(name, ignoreCase: true)
+    : Flag("--jack") ? BackendKind.Jack
+    : OperatingSystem.IsWindows() ? BackendKind.Wasapi : BackendKind.PipeWire;
 IEngine engine;
 if (native)
 {
@@ -17,7 +20,8 @@ if (native)
 else engine = new InProcessEngine();
 Console.WriteLine($"engine: {engine.Mode}, backend {backend}, available={engine.IsBackendAvailable(backend)}");
 
-var command = a.Count > 0 ? a[^1] : "list";
+var command = a.FirstOrDefault(x => x is "list" or "run" or "tune") ?? "list";
+a.Remove(command);
 if (command == "list")
 {
     foreach (var d in engine.ListDevices(backend))
@@ -30,6 +34,7 @@ var config = new EngineConfig
 {
     Backend = (int)backend,
     Frames = int.Parse(Opt("--frames") ?? "64"),
+    Flags = Flag("--shared") ? EngineFlags.AllowSharedMode : EngineFlags.None,
     OutputDevice = Opt("--out") ?? "",
 };
 for (string? input; (input = Opt("--in")) is not null && config.InputCount < EngineAbi.MaxInputs; config.InputCount++)

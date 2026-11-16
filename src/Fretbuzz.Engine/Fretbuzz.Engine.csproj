@@ -6,5 +6,7 @@
     <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <ProjectReference Include="../Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
     <ProjectReference Include="../Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Windows/Fretbuzz.Audio.Windows.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.CoreAudio/Fretbuzz.Audio.CoreAudio.csproj" />
   </ItemGroup>
 </Project>
