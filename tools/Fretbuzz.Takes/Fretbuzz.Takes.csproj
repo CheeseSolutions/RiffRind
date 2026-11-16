@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Replays takes recorded in the Play tab through note detection and reports per technique (M9 stage 4). Development tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Views/Fretbuzz.Views.csproj" />
+  </ItemGroup>
+</Project>

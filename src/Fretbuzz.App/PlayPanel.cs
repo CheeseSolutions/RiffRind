@@ -189,9 +189,25 @@ internal sealed class PlayPanel : IDisposable
         var judged = _detection.Judged;
         var percent = judged > 0 ? 100.0 * _detection.Hits / judged : 0;
         var timing = double.IsNaN(_detection.MeanTiming) ? "" : $"   timing {_detection.MeanTiming * 1000:+0;-0} ms";
-        ImGui.Text($"{_detection.Hits} / {judged} notes ({percent:0}%%)   streak {_detection.Streak}{timing}");
+        var results = _detection.Results;
+        var techniques = results is { TechniquesJudged: > 0 } ? $"   techniques {results.TechniquesHit} / {results.TechniquesJudged}" : "";
+        ImGui.Text($"{_detection.Hits} / {judged} notes ({percent:0}%%)   streak {_detection.Streak}{timing}{techniques}");
         ImGui.SameLine();
         if (ImGui.SmallButton("reset")) _detection.ResetScore();
+        ImGui.SameLine();
+        if (_detection.RecordingTake)
+        {
+            if (ImGui.SmallButton("stop take")) _detection.StopTake();
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(1, 0.35f, 0.3f, 1), "recording");
+        }
+        else if (ImGui.SmallButton("record take")) _detection.StartTake();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Records your DI with the chart alignment, to tune detection on real playing (Takes folder).");
+        if (_detection.RecordingTake is false && _detection.LastTake is { } take)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled($"saved {Path.GetFileName(take)}");
+        }
         ImGui.SameLine();
         ImGui.TextDisabled($"(input {s.TunerInput + 1}, as in the tuner)");
     }

@@ -4,15 +4,30 @@ namespace Fretbuzz.Analysis.Detection;
 /// Notes expected together, in input-stream samples: <see cref="Start"/> is the first string's expected onset,
 /// <see cref="Last"/> the last one's (a strum spreads out; equal for a single note), <see cref="Next"/> the next
 /// group's onset (the analysis window stops before it; <see cref="long.MaxValue"/> if none), <see cref="Cents"/> the
-/// track's detuning from A440 (Rocksmith's cent offset).
+/// track's detuning from A440 (Rocksmith's cent offset). <see cref="Kind"/> <see cref="GroupKind.Onset"/>: unpitched
+/// (dead notes, pinch harmonics): any attack counts, <see cref="Midis"/> is ignored.
 /// </summary>
-public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis, double Cents = 0);
+public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis, double Cents = 0, GroupKind Kind = GroupKind.Pitch);
+
+public enum GroupKind { Pitch, Onset }
+
+/// <summary>
+/// A pitch that must sound at sample <see cref="At"/> (M9 stage 4): late in a sustain, at a bend's target, at a slide's
+/// end fret, a note tied in without a new attack. <see cref="Midi"/> may be fractional (a half-step bend lands on a
+/// semitone, a quarter-tone on half of one). <see cref="GroupId"/>: the attack it follows (−1: none); the check moves
+/// with that attack's measured timing. <see cref="Others"/>: pitches sounding with it (a chord), whose partials are skipped.
+/// </summary>
+public sealed record ExpectedHold(long Id, long GroupId, long At, double Midi, int[] Others, double Cents = 0);
+
+public enum VerdictKind { Attack, Hold }
 
 /// <summary>
 /// The verdict on one expected note. <see cref="TimingError"/>: seconds from the expected onset to the player's
 /// attack the analysis anchored on (positive: late), NaN when no attack was found in the timing window.
 /// </summary>
-public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError);
+/// <see cref="Kind"/> <see cref="VerdictKind.Hold"/>: <see cref="GroupId"/> is the hold's id; an onset-only group
+/// gives one verdict with <see cref="Midi"/> −1.
+public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError, VerdictKind Kind = VerdictKind.Attack);
 
 /// <summary>
 /// Score-informed note verification on a stream (M9, from S4). Push the input as it arrives and <see cref="Expect"/>
@@ -30,6 +45,11 @@ public sealed class NoteVerifier
     private readonly long[] _onsets = new long[256];
     private int _onsetHead, _onsetCount;
     private readonly List<ExpectedGroup> _queue = [];
+    private readonly List<ExpectedHold> _holds = [];
+    // Each judged group's shift to the player's attack (for its holds), oldest first.
+    private readonly Dictionary<long, long> _shifts = [];
+    private readonly Queue<long> _shiftOrder = new();
+    private readonly double[] _hold = new double[HarmonicSpectrum.Padded / 2];
     private readonly double[] _after = new double[HarmonicSpectrum.Padded / 2], _before = new double[HarmonicSpectrum.Padded / 2];
     private readonly List<double[]> _frames = [];
     private readonly List<double> _frameFloors = [];
@@ -82,8 +102,22 @@ public sealed class NoteVerifier
         _queue.Insert(i, group);
     }
 
-    /// <summary>Forgets every queued group (seek, stop).</summary>
-    public void Clear() => _queue.Clear();
+    /// <summary>Queues a hold check.</summary>
+    public void Expect(ExpectedHold hold)
+    {
+        var i = _holds.Count;
+        while (i > 0 && _holds[i - 1].At > hold.At) i--;
+        _holds.Insert(i, hold);
+    }
+
+    /// <summary>Forgets every queued group and hold (seek, stop).</summary>
+    public void Clear()
+    {
+        _queue.Clear();
+        _holds.Clear();
+    }
+
+    public int PendingHolds => _holds.Count;
 
     /// <summary>Appends the next input samples; judges every group that became complete, adding to <paramref name="verdicts"/>.</summary>
     public void Push(ReadOnlySpan<float> samples, List<Verdict> verdicts)
@@ -119,9 +153,73 @@ public sealed class NoteVerifier
                 continue;
             }
             _queue.RemoveAt(q);
-            if (_position - group.Start + (long)(0.1 * _rate) > _history.Length) continue; // too old to judge
+            if (_position - group.Start + (long)(0.1 * _rate) > _history.Length) { Remember(group.Id, 0); continue; } // too old to judge
             Judge(group, verdicts);
         }
+        JudgeHolds(verdicts);
+    }
+
+    private void Remember(long groupId, long shift)
+    {
+        _shifts[groupId] = shift;
+        _shiftOrder.Enqueue(groupId);
+        while (_shiftOrder.Count > 1024) _shifts.Remove(_shiftOrder.Dequeue());
+    }
+
+    private bool Queued(long groupId)
+    {
+        foreach (var g in _queue)
+            if (g.Id == groupId) return true;
+        return false;
+    }
+
+    /// <summary>Judges every hold whose window (moved with its attack's timing) has arrived.</summary>
+    /// <summary>
+    /// A hold's analysis window: about ten periods of its pitch (46–120 ms). A held pitch is stable, and a decayed
+    /// low note has few partials left, so it needs the finer resolution to tell semitones apart.
+    /// </summary>
+    private int HoldWindow(double midi) => (int)(Math.Clamp(10 / HarmonicSpectrum.Hz(midi), WindowSeconds, 0.12) * _rate);
+
+    private void JudgeHolds(List<Verdict> verdicts)
+    {
+        for (var i = 0; i < _holds.Count;)
+        {
+            var h = _holds[i];
+            if (h.At - (long)(TimingWindow * _rate) > _position) break;   // sorted: nothing later can be due
+            long shift = 0;
+            if (h.GroupId >= 0)
+            {
+                if (Queued(h.GroupId)) { i++; continue; }   // its attack isn't judged yet
+                _shifts.TryGetValue(h.GroupId, out shift);
+            }
+            var at = h.At + shift;
+            var half = HoldWindow(h.Midi) / 2;
+            if (at + half + (long)(0.01 * _rate) > _position) { i++; continue; }
+            _holds.RemoveAt(i);
+            if (_position - at + half > _history.Length) continue;
+            JudgeHold(h, at, verdicts);
+        }
+    }
+
+    private void JudgeHold(ExpectedHold h, long at, List<Verdict> verdicts)
+    {
+        var length = HoldWindow(h.Midi);
+        var samples = Segment(at - length / 2, length);
+        double sumSq = 0;
+        foreach (var x in samples) sumSq += x * x;
+        var level = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sumSq / length)) / NoiseFloor);
+        _spectrum.Transform(samples, _hold);
+        var floor = _spectrum.Floor(_hold);
+        var salience = _spectrum.Salience(_hold, h.Midi, floor, h.Others, cents: h.Cents);
+        double neighbor = 0;
+        foreach (var d in (ReadOnlySpan<double>)[-2, -1, 1, 2])
+        {
+            var m = h.Midi + d;
+            if (Array.IndexOf(h.Others, (int)Math.Round(m)) >= 0 && Math.Abs(m - Math.Round(m)) < 0.01) continue;
+            neighbor = Math.Max(neighbor, _spectrum.Salience(_hold, m, floor, h.Others, cents: h.Cents));
+        }
+        var features = new NoteFeatures(double.NaN, salience, neighbor, 0, 0, level);
+        verdicts.Add(new Verdict(h.Id, (int)Math.Round(h.Midi), Preset.Hold.Accept(features), features, h.Others.Length + 1, double.NaN, VerdictKind.Hold));
     }
 
     /// <summary>The offset (samples) of the detected onset nearest <paramref name="start"/> within ±<paramref name="window"/>, if any.</summary>
@@ -178,7 +276,20 @@ public sealed class NoteVerifier
             shift = best;
             timing = best / (double)_rate;
         }
+        Remember(expected.Id, shift);
         var g = shift == 0 ? expected : expected with { Start = expected.Start + shift, Last = expected.Last + shift, Next = expected.Next == long.MaxValue ? long.MaxValue : expected.Next + shift };
+        if (g.Kind == GroupKind.Onset)
+        {
+            // Unpitched: an attack near the expected time, loud enough to be played.
+            var found = TimingWindow > 0 ? !double.IsNaN(timing) : NearestOnset(expected.Start, (long)(0.06 * _rate)) is not null;
+            var window = Segment(g.Last, _minWindow);
+            double sq = 0;
+            foreach (var x in window) sq += x * x;
+            var lvl = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sq / window.Length)) / NoiseFloor);
+            var f = new NoteFeatures(double.IsNaN(timing) ? double.MaxValue : timing, 0, 0, 0, 0, lvl);
+            verdicts.Add(new Verdict(g.Id, -1, found && lvl >= Thresholds.MinLevel, f, g.Midis.Length, timing));
+            return;
+        }
         var set = g.Midis;
         var thresholds = Preset.For(set.Length);
         // After the attack (until the next expected onset), and the same length just before the onset.

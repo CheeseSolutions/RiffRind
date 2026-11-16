@@ -17,6 +17,45 @@ public sealed class NoteResults
         JudgedAt = new double[chart.Notes.Length];
         Array.Fill(Timing, float.NaN);
         Array.Fill(JudgedAt, double.NaN);
+        HoldState = new NoteState[chart.Holds.Length];
+        Technique = new NoteState[chart.Notes.Length];
+        _holdsPassed = new int[chart.Notes.Length];
+    }
+
+    /// <summary>Per hold in <see cref="ChartData.Holds"/>.</summary>
+    public NoteState[] HoldState { get; }
+    /// <summary>Per note: its holds (sustain, bend, slide): Hit once all passed, Miss as soon as one failed; Pending otherwise or without holds.</summary>
+    public NoteState[] Technique { get; }
+    private readonly int[] _holdsPassed;
+    public int TechniquesJudged { get; private set; }
+    public int TechniquesHit { get; private set; }
+
+    /// <summary>
+    /// Records a hold's verdict. A tied note's hold is its only check, so it sets the note's state and counts in the
+    /// score like an attack; the others count as techniques.
+    /// </summary>
+    public void SetHold(int hold, bool hit, double at)
+    {
+        var h = Chart.Holds[hold];
+        HoldState[hold] = hit ? NoteState.Hit : NoteState.Miss;
+        if (h.Kind == HoldKind.Tie)
+        {
+            Set(h.Note, hit, double.NaN, at);
+            Count(hit, double.NaN, at);
+            return;
+        }
+        TechniquesJudged++;
+        if (hit) TechniquesHit++;
+        if (!hit) Technique[h.Note] = NoteState.Miss;
+        else if (Technique[h.Note] != NoteState.Miss && ++_holdsPassed[h.Note] >= Chart.HoldCount[h.Note] - CountTies(h.Note)) Technique[h.Note] = NoteState.Hit;
+    }
+
+    private int CountTies(int note)
+    {
+        var n = 0;
+        foreach (var h in Chart.Holds)
+            if (h.Note == note && h.Kind == HoldKind.Tie) n++;
+        return n;
     }
 
     public ChartData Chart { get; }
@@ -58,7 +97,7 @@ public sealed class NoteResults
 
     public void ResetScore()
     {
-        Judged = Hits = Streak = BestStreak = 0;
+        Judged = Hits = Streak = BestStreak = TechniquesJudged = TechniquesHit = 0;
         LastAt = double.NaN;
     }
 
@@ -66,7 +105,16 @@ public sealed class NoteResults
     public void ResetFrom(double time)
     {
         for (var i = 0; i < State.Length; i++)
-            if (Chart.Notes[i].Time >= time - 0.001) { State[i] = NoteState.Pending; Timing[i] = float.NaN; JudgedAt[i] = double.NaN; }
+            if (Chart.Notes[i].Time >= time - 0.001)
+            {
+                State[i] = NoteState.Pending;
+                Timing[i] = float.NaN;
+                JudgedAt[i] = double.NaN;
+                Technique[i] = NoteState.Pending;
+                _holdsPassed[i] = 0;
+            }
+        for (var h = 0; h < HoldState.Length; h++)
+            if (Chart.Holds[h].Time >= time - 0.001) HoldState[h] = NoteState.Pending;
         LastAt = double.NaN;
     }
 }

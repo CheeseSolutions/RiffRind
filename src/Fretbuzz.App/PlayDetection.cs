@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Audio;
 using Fretbuzz.Engine;
@@ -22,9 +23,16 @@ internal sealed class PlayDetection : IDisposable
     private NativeFloatRing _tap;
     private int _tapInput = -1, _rate;
     private ChartData? _chart;
-    private int _nextGroup;
+    private int _nextGroup, _nextHold;
     private double _lastChartTime = double.NaN;
     private bool _wasPlaying;
+    // A take being recorded (M9 stage 4: tuning on real playing): anchors map chart time to verifier samples.
+    private string? _takePath;
+    private readonly List<(double Chart, long Sample)> _anchors = [];
+    private readonly List<Verdict> _takeVerdicts = [];
+    private long _lastAnchorNs;
+    private Fretbuzz.Songs.Library.LibraryEntry? _takeEntry;
+    private string _takeTrack = "";
     private double _tuningOffset;
 
     public PlayDetection(IEngine engine, SongSession session, Func<EngineStatus> status, Func<Settings> settings)
@@ -70,7 +78,11 @@ internal sealed class PlayDetection : IDisposable
         }
 
         // Verdicts first (they belong to groups queued earlier).
-        while (_detector.TryTake(out var v)) Apply(chart, v);
+        while (_detector.TryTake(out var v))
+        {
+            Apply(chart, v);
+            if (_takePath is not null) _takeVerdicts.Add(v);
+        }
 
         var clock = _session.Clock;
         var playing = clock is { IsPlaying: true } && !(clock is Fretbuzz.Songs.Playback.SongPlayer { IsSeeking: true });
@@ -82,7 +94,21 @@ internal sealed class PlayDetection : IDisposable
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
         if (!playing) return;
+        if (_takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _detector.SampleAt(now) is { } anchor)
+        {
+            _anchors.Add((chartTime, anchor));
+            _lastAnchorNs = now;
+        }
 
+        var holds = chart.Holds;
+        var cents = chart.Track.CentOffset + _tuningOffset;
+        while (_nextHold < holds.Length && holds[_nextHold].Time < chartTime + Lookahead)
+        {
+            var h = holds[_nextHold];
+            if (SampleAt(now, chartTime, h.Time) is not { } at) break;
+            if (h.Time >= chartTime - 0.05) _detector.Expect(new ExpectedHold(_nextHold, h.Group, at, h.Midi, h.Others, cents));
+            _nextHold++;
+        }
         var groups = chart.Groups;
         while (_nextGroup < groups.Length && groups[_nextGroup].Time < chartTime + Lookahead)
         {
@@ -91,7 +117,7 @@ internal sealed class PlayDetection : IDisposable
             if (start is null) break;
             long next = long.MaxValue;
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
-            if (g.Time >= chartTime - 0.05) _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, chart.Track.CentOffset + _tuningOffset));
+            if (g.Time >= chartTime - 0.05) _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
             _nextGroup++;
         }
     }
@@ -102,11 +128,17 @@ internal sealed class PlayDetection : IDisposable
 
     private void Apply(ChartData chart, in Verdict v)
     {
-        if (Results is not { } results || v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
-        var g = chart.Groups[v.GroupId];
+        if (Results is not { } results) return;
         var at = _session.ViewTime;
+        if (v.Kind == VerdictKind.Hold)
+        {
+            if (v.GroupId >= 0 && v.GroupId < chart.Holds.Length) results.SetHold((int)v.GroupId, v.Hit, at);
+            return;
+        }
+        if (v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
+        var g = chart.Groups[v.GroupId];
         for (var i = g.First; i < g.First + g.Count; i++)
-            if (chart.GroupOfNote[i] == v.GroupId && chart.Track.Pitch(chart.Notes[i]) == v.Midi) results.Set(i, v.Hit, v.TimingError, at);
+            if (chart.GroupOfNote[i] == v.GroupId && (v.Midi < 0 || DetectionPlan.AttackPitch(chart.Notes[i], chart.Track) == v.Midi)) results.Set(i, v.Hit, v.TimingError, at);
         results.Count(v.Hit, v.TimingError, at);
         if (v.Hit && !double.IsNaN(v.TimingError))
         {
@@ -124,6 +156,9 @@ internal sealed class PlayDetection : IDisposable
         var i = 0;
         while (i < chart.Groups.Length && chart.Groups[i].Time < chartTime) i++;
         _nextGroup = i;
+        i = 0;
+        while (i < chart.Holds.Length && chart.Holds[i].Time < chartTime) i++;
+        _nextHold = i;
         _lastChartTime = double.NaN;
         if (resetScore) ResetScore();
     }
@@ -138,6 +173,7 @@ internal sealed class PlayDetection : IDisposable
 
     private void Listen(int input, int rate, EngineStatus status)
     {
+        StopTake();
         StopListening();
         _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(input)));
         if (_tap.IsNull) return;
@@ -157,12 +193,84 @@ internal sealed class PlayDetection : IDisposable
         _tapInput = -1;
     }
 
+    public bool RecordingTake => _takePath is not null;
+    public string? LastTake { get; private set; }
+
+    /// <summary>Starts recording what detection hears, with the chart alignment, into the takes folder.</summary>
+    public void StartTake()
+    {
+        if (!_detector.Running || _session.Entry is not { } entry || _session.TrackIndex < 0 || _session.Song is not { } song) return;
+        var folder = Path.Combine(_settings().RecordingFolder, "Takes");
+        Directory.CreateDirectory(folder);
+        var name = string.Concat($"{DateTime.Now:yyyy-MM-dd_HH-mm-ss} {entry.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        _takePath = Path.Combine(folder, name + ".wav");
+        _takeEntry = entry;
+        _takeTrack = song.Tracks[_session.TrackIndex].Name;
+        _anchors.Clear();
+        _takeVerdicts.Clear();
+        _lastAnchorNs = 0;
+        _detector.StartRecording(_takePath);
+    }
+
+    /// <summary>Stops the take and writes its sidecar (song, track, alignment, live verdicts) next to the WAV.</summary>
+    public void StopTake()
+    {
+        if (_takePath is not { } path) return;
+        var recordingBase = _detector.RecordingBase;
+        _detector.StopRecording();
+        _takePath = null;
+        if (recordingBase < 0 || _takeEntry is null) return;
+        var s = _settings();
+        using (var file = File.Create(Path.ChangeExtension(path, ".json")))
+        using (var w = new Utf8JsonWriter(file, new JsonWriterOptions { Indented = true }))
+        {
+            w.WriteStartObject();
+            w.WriteString("songPath", _takeEntry.Path);
+            w.WriteNumber("songIndex", _takeEntry.Index);
+            w.WriteString("songFormat", _takeEntry.Format);
+            w.WriteString("title", _takeEntry.Title);
+            w.WriteString("track", _takeTrack);
+            w.WriteNumber("sampleRate", _rate);
+            w.WriteString("strictness", s.Strictness.ToString());
+            w.WriteNumber("tuningOffsetCents", _tuningOffset);
+            w.WriteNumber("noiseRms", _detector.NoiseFloor);
+            w.WriteString("note", "anchors: [chart seconds, sample in this WAV]; verdicts: what the game judged live");
+            w.WriteStartArray("anchors");
+            foreach (var (chart, sample) in _anchors)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(chart);
+                w.WriteNumberValue(sample - recordingBase);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("verdicts");
+            foreach (var v in _takeVerdicts)
+            {
+                w.WriteStartObject();
+                w.WriteString("kind", v.Kind.ToString());
+                w.WriteNumber("id", v.GroupId);
+                w.WriteNumber("midi", v.Midi);
+                w.WriteBoolean("hit", v.Hit);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        LastTake = path;
+    }
+
     public void Hide()
     {
+        StopTake();
         if (_detector.Running) StopListening();
         _wasPlaying = false;
         _lastChartTime = double.NaN;
     }
 
-    public void Dispose() => StopListening();
+    public void Dispose()
+    {
+        StopTake();
+        StopListening();
+    }
 }

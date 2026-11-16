@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Audio;
 
 namespace Fretbuzz.Analysis.Detection;
@@ -10,6 +11,7 @@ namespace Fretbuzz.Analysis.Detection;
 public sealed class LiveDetector : IDisposable
 {
     private readonly ConcurrentQueue<ExpectedGroup> _expected = new();
+    private readonly ConcurrentQueue<ExpectedHold> _expectedHolds = new();
     private readonly ConcurrentQueue<Verdict> _verdicts = new();
     private readonly float[] _chunk = new float[512];
     private NoteVerifier? _verifier;
@@ -27,6 +29,27 @@ public sealed class LiveDetector : IDisposable
     }
 
     public bool Running => _thread is not null;
+
+    private volatile string? _recordPath;
+    private volatile bool _recordStop;
+    private long _recordBase = -1;
+    /// <summary>
+    /// Starts writing what the detector hears to a mono float WAV at <paramref name="path"/> (on the detection
+    /// thread, which may do I/O). <see cref="RecordingBase"/> becomes the verifier sample of the file's first sample.
+    /// </summary>
+    public void StartRecording(string path)
+    {
+        Interlocked.Exchange(ref _recordBase, -1);
+        _recordStop = false;
+        _recordPath = path;
+    }
+
+    public void StopRecording() => _recordStop = true;
+
+    /// <summary>The verifier sample index of the recording's first sample; −1 until it started.</summary>
+    public long RecordingBase => Interlocked.Read(ref _recordBase);
+    public bool Recording => _recordPath is not null || RecordingBase >= 0;
+    public string? RecordingError { get; private set; }
 
     private long _noiseFloorBits;
     /// <summary>The input's measured noise floor (RMS; 0 estimates it from the stream). Any thread.</summary>
@@ -59,6 +82,7 @@ public sealed class LiveDetector : IDisposable
         _thread.Join();
         _thread = null;
         _expected.Clear();
+        _expectedHolds.Clear();
         _verdicts.Clear();
     }
 
@@ -79,6 +103,7 @@ public sealed class LiveDetector : IDisposable
     public int SampleRate => _verifier?.SampleRate ?? 0;
 
     public void Expect(ExpectedGroup group) => _expected.Enqueue(group);
+    public void Expect(ExpectedHold hold) => _expectedHolds.Enqueue(hold);
 
     /// <summary>Drops every expectation not judged yet (seek, pause, track change).</summary>
     public void Clear() => _clear = true;
@@ -89,6 +114,7 @@ public sealed class LiveDetector : IDisposable
     {
         var verifier = _verifier!;
         var verdicts = new List<Verdict>();
+        WavWriter? wav = null;
         _tap.SkipTo(0);
         Interlocked.Exchange(ref _base, _tap.ReadPosition);
         while (!_stop)
@@ -98,8 +124,10 @@ public sealed class LiveDetector : IDisposable
                 _clear = false;
                 verifier.Clear();
                 _expected.Clear();
+                _expectedHolds.Clear();
             }
             while (_expected.TryDequeue(out var g)) verifier.Expect(g);
+            while (_expectedHolds.TryDequeue(out var h)) verifier.Expect(h);
             verifier.Preset = DetectionPreset.Of(_strictness);
             verifier.KnownNoiseFloor = NoiseFloor;
             var n = _tap.Read(_chunk);
@@ -108,10 +136,31 @@ public sealed class LiveDetector : IDisposable
                 Thread.Sleep(2);
                 continue;
             }
+            if (_recordPath is { } path)
+            {
+                _recordPath = null;
+                wav?.Dispose();
+                try
+                {
+                    wav = new WavWriter(path, 1, verifier.SampleRate);
+                    Interlocked.Exchange(ref _recordBase, verifier.Position);
+                    RecordingError = null;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RecordingError = e.Message; wav = null; }
+            }
+            if (_recordStop && wav is not null)
+            {
+                wav.Dispose();
+                wav = null;
+                Interlocked.Exchange(ref _recordBase, -1);
+            }
+            if (wav is not null && !wav.IsFull) wav.Write(_chunk.AsSpan(0, n));
             verifier.Push(_chunk.AsSpan(0, n), verdicts);
             foreach (var v in verdicts) _verdicts.Enqueue(v);
             verdicts.Clear();
         }
+        wav?.Dispose();
+        Interlocked.Exchange(ref _recordBase, -1);
     }
 
     public void Dispose() => Stop();

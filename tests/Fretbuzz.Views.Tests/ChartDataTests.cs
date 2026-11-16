@@ -41,16 +41,17 @@ public class ChartDataTests
     }
 
     [Fact]
-    public void Groups_notes_struck_together_for_detection_and_leaves_out_mutes()
+    public void Groups_notes_struck_together_for_detection_and_dead_notes_need_only_an_attack()
     {
         var (song, track) = Chart();
         track.Notes.Add(new Note(4.0, 0, 3) { Techniques = Technique.Mute });
         var c = new ChartData(song, track);
-        Assert.Equal([1.0, 2.0, 3.0], c.Groups.Select(g => g.Time));
+        Assert.Equal([1.0, 2.0, 3.0, 4.0], c.Groups.Select(g => g.Time));
+        Assert.True(c.Groups[3].Unpitched);
         Assert.Equal([45], c.Groups[0].Midis);             // string 0 fret 5
         Assert.Equal([45, 52], c.Groups[1].Midis);         // the A5 chord
         Assert.Equal([64], c.Groups[2].Midis);
-        Assert.Equal([0, 1, 1, 2, -1], c.GroupOfNote);
+        Assert.Equal([0, 1, 1, 2, 3], c.GroupOfNote);
         var results = new NoteResults(c);
         results.State[1] = NoteState.Hit;
         results.State[3] = NoteState.Miss;
@@ -134,5 +135,59 @@ public class RhythmTests
         Assert.Equal(ViewColors.String(3, 6), ViewColors.String(3, 4));  // G
         Assert.Equal(ViewColors.String(5, 6), ViewColors.String(6, 7));  // high e on a 7-string
         Assert.NotEqual(ViewColors.String(0, 7), ViewColors.String(1, 7));
+    }
+}
+
+public class DetectionPlanTests
+{
+    private static ChartData Chart(params Note[] notes)
+    {
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        return new ChartData(new Song { Tracks = [track] }, track);
+    }
+
+    [Fact]
+    public void Harmonics_sound_at_their_node_and_dead_notes_only_need_an_attack()
+    {
+        var c = Chart(
+            new Note(1.0, 5, 12) { Techniques = Technique.Harmonic },     // high e, 12th: E5 (76)
+            new Note(1.5, 3, 7) { Techniques = Technique.Harmonic },      // G, 7th: D5 (74)
+            new Note(2.0, 0, 3) { Techniques = Technique.Mute },
+            new Note(2.0, 1, 3) { Techniques = Technique.Mute },
+            new Note(2.5, 2, 2) { Techniques = Technique.PinchHarmonic });
+        Assert.Equal([76], c.Groups[0].Midis);
+        Assert.Equal([74], c.Groups[1].Midis);
+        Assert.True(c.Groups[2].Unpitched);
+        Assert.Equal([2, 2], c.GroupOfNote[2..4]);
+        Assert.True(c.Groups[3].Unpitched);
+    }
+
+    [Fact]
+    public void Sustains_bends_and_slides_become_holds_and_tied_notes_follow_their_attack()
+    {
+        // Tuning E A D G B E = 40 45 50 55 59 64.
+        var c = Chart(
+            new Note(1.0, 2, 5) { Sustain = 1.0 },                                                                   // D 5th: 55
+            new Note(3.0, 3, 7) { Sustain = 0.8, MaxBend = 2, Bend = [new(3.0, 0), new(3.2, 2), new(3.8, 2)] },     // G 7th: 62 → 64
+            new Note(5.0, 1, 5) { Sustain = 0.4, SlideTo = 7, Techniques = Technique.LinkNext },                    // A 5th: 50 → 52
+            new Note(5.4, 1, 7) { Sustain = 0.5 },                                                                   // tied: 52
+            new Note(7.0, 0, 3) { Sustain = 0.2 });                                                                  // too short to hold
+        Assert.Equal([1.0, 3.0, 5.0, 7.0], c.Groups.Select(g => g.Time));   // the tied note has no attack
+        Assert.Equal(-1, c.GroupOfNote[3]);
+        Assert.Equal(
+            [(0, 1.75, 55.0, 0, HoldKind.Sustain), (1, 3.23, 64.0, 1, HoldKind.Bend), (2, 5.37, 52.0, 2, HoldKind.Slide), (3, 5.46, 52.0, 2, HoldKind.Tie), (3, 5.775, 52.0, 2, HoldKind.Sustain)],
+            c.Holds.Select(h => (h.Note, Math.Round(h.Time, 3), h.Midi, h.Group, h.Kind)));
+        Assert.Equal([1, 1, 1, 2, 0], c.HoldCount);
+
+        var r = new NoteResults(c);
+        r.SetHold(3, true, 5.5);   // the tie: the tied note counts as a hit note
+        Assert.Equal(NoteState.Hit, r[3]);
+        Assert.Equal(1, r.Hits);
+        Assert.Equal(NoteState.Pending, r.Technique[3]);
+        r.SetHold(4, true, 5.9);
+        Assert.Equal(NoteState.Hit, r.Technique[3]);
+        r.SetHold(1, false, 3.3);
+        Assert.Equal(NoteState.Miss, r.Technique[1]);
+        Assert.Equal((2, 1), (r.TechniquesJudged, r.TechniquesHit));
     }
 }

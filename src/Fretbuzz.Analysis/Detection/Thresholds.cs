@@ -17,8 +17,11 @@ public readonly record struct NoteFeatures(double Onset, double Salience, double
 /// </summary>
 public sealed record Thresholds(double Early, double Late, double Absolute, double Margin, double Rise, double MinRise, double Strike, double MinStrike)
 {
+    /// <summary>No attack to test (holds): only the pitch and level rules apply.</summary>
+    public bool Untimed { get; init; }
+
     public bool Accept(in NoteFeatures f) =>
-        (f.Onset >= -Early && f.Onset <= Late || f.Salience - f.Before >= Rise || f.Strike >= Strike)
+        (Untimed || f.Onset >= -Early && f.Onset <= Late || f.Salience - f.Before >= Rise || f.Strike >= Strike)
         && f.Strike >= MinStrike && f.Salience - f.Before >= MinRise && f.Salience >= Absolute && f.Salience - f.Neighbor >= Margin
         && f.Level >= MinLevel;
 
@@ -31,7 +34,7 @@ public enum Strictness { Lenient, Normal, Strict }
 /// Thresholds per group size, from S4 on GuitarSet (tuned on players 00–02, checked on 03–05; see
 /// docs/spikes/S4-detection.md): lenient accepts ≥ 97 % of correct notes, normal ≥ 95 %, strict is the balanced one.
 /// </summary>
-public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresholds Chord)
+public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresholds Chord, Thresholds Hold)
 {
     public Thresholds For(int notes) => notes <= 1 ? Single : notes == 2 ? Dyad : Chord;
 
@@ -44,18 +47,25 @@ public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresho
 
     private const double Off = 99, Any = -99;
 
+    // Holds (sustains, bends, slide ends, tied notes; stage 4): only salience and the margin over ±1–2 semitones count.
+    // Provisional: set by hand on synthetic plucks until the user's recorded takes tune them.
+    private static Thresholds HoldOf(double absolute, double margin) => new(Off, Off, absolute, margin, Any, Any, Any, Any) { Untimed = true };
+
     public static readonly DetectionPreset Lenient = new(
         new Thresholds(0.06, 0.09, -0.2, -1.7, -0.3, Any, 0.5, Any),
         new Thresholds(0.04, 0.04, 0, -1.6, -0.3, Any, 1, 0.25),
-        new Thresholds(0.04, 0.06, 0, -1.6, -0.25, Any, Off, Any));
+        new Thresholds(0.04, 0.06, 0, -1.6, -0.25, Any, Off, Any),
+        HoldOf(0.3, -0.15));
 
     public static readonly DetectionPreset Normal = new(
         new Thresholds(0.06, 0.09, 0.9, -1.55, -0.2, Any, 1.25, 0.25),
         new Thresholds(0.04, 0.09, 0.3, -1.15, 0, Any, 1.25, 0.25),
-        new Thresholds(0.06, 0.09, 0, -0.9, -0.2, Any, Off, Any));
+        new Thresholds(0.06, 0.09, 0, -0.9, -0.2, Any, Off, Any),
+        HoldOf(0.5, 0));
 
     public static readonly DetectionPreset Strict = new(
         new Thresholds(0.02, 0.02, 1.95, 0.2, 0.55, Any, 5.25, Any),
         new Thresholds(0.03, 0.04, 1.5, 0.125, Off, Any, 2.25, 0.25),
-        new Thresholds(0.04, 0.02, 0.6, 0.075, Off, Any, Off, Any));
+        new Thresholds(0.04, 0.02, 0.6, 0.075, Off, Any, Off, Any),
+        HoldOf(0.8, 0.15));
 }

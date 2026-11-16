@@ -281,7 +281,17 @@ public sealed class HighwayView : IDisposable
                 halfX = FretWidth * 0.4f;
             }
 
-            if (note.Sustain >= 0.05 && end > time) DrawTail(note, x, y, color, time);
+            if (note.Sustain >= 0.05 && end > time)
+            {
+                var technique = results?.Technique[i] ?? NoteState.Pending;
+                var tail = technique switch
+                {
+                    NoteState.Miss => MissColor,
+                    NoteState.Hit => Vector4.Lerp(color, HitColor, 0.6f),
+                    _ => color,
+                };
+                DrawTail(note, x, y, tail, time);
+            }
             if (state is NoteState.Hit or NoteState.Miss && age >= 0)
             {
                 if (judgedAge is >= 0 and < Effect) JudgedEffect(state == NoteState.Hit, x, y, halfX, color, (float)(judgedAge / Effect), age);
