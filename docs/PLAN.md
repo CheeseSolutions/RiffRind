@@ -153,7 +153,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M | Name | Scope |
 |---|---|---|
 | M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
-| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16)* |
+| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16). Merged 2026-11-16, verified by the user, see `docs/M8-renderer.md`* |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty) |
 | M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking |
