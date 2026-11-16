@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- S4: score-informed note verification, evaluated offline on GuitarSet. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+  </ItemGroup>
+</Project>
