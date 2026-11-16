@@ -18,6 +18,9 @@ public static unsafe class NativePlugins
     public static bool IsMainThread => Environment.CurrentManagedThreadId == Volatile.Read(ref _mainThread);
     public static bool IsAudioThread => AudioThread;
 
+    /// <summary>Tests: xUnit may run test classes on different threads; each class makes its own thread the main one.</summary>
+    internal static void RebindMainThreadForTests() => Volatile.Write(ref _mainThread, Environment.CurrentManagedThreadId);
+
     /// <summary>Fixes the main thread (the first control-thread call does it).</summary>
     public static void BindMainThread()
     {

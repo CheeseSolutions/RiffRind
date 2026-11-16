@@ -20,6 +20,7 @@ public sealed unsafe class ClapHostTests : IDisposable
 
     public ClapHostTests()
     {
+        NativePlugins.RebindMainThreadForTests();
         EngineCore.WarmupNs = 0;
         EngineCore.SetParam(ParamId.InputGainDb, 0, 0);
         EngineCore.SetParam(ParamId.OutputVolumeDb, 0, 0);

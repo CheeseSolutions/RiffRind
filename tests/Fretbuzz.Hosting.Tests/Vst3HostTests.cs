@@ -19,6 +19,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
 
     public Vst3HostTests()
     {
+        NativePlugins.RebindMainThreadForTests();
         EngineCore.WarmupNs = 0;
         EngineCore.SetParam(ParamId.InputGainDb, 0, 0);
         EngineCore.SetParam(ParamId.OutputVolumeDb, 0, 0);

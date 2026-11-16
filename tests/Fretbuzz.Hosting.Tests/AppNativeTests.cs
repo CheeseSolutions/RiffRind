@@ -17,6 +17,7 @@ public sealed class AppNativeTests : IDisposable
 
     public AppNativeTests()
     {
+        NativePlugins.RebindMainThreadForTests();
         _plugins = Directory.CreateDirectory(Path.Combine(_dir, "plugins", "sub")).FullName;
         _cache = Path.Combine(_dir, "native-plugins.json");
         File.Copy(Path.Combine(Built, "test-gain.clap"), Path.Combine(_plugins, "test-gain.clap"));
