@@ -40,6 +40,11 @@ Branch `m5b-recording`. PLAN §9b. The engine side (per-consumer taps, frame-ali
 2. **Open folder**: there are two files, `… DI.wav` and `… Processed.wav`.
 3. Load both into a DAW (Audacity, Reaper, Ardour…) at the start of two tracks. The pick attacks line up exactly, and the processed track sounds like what you heard.
 
+## Known limits
+
+- **The processed track can go above 0 dBFS.** It's taken before the master volume: the user's first take peaked at +8 dBFS. Float WAV keeps the excess without clipping, but a plain media player will distort. Lower the track in a DAW.
+  - The user chose to keep this rather than record after the master volume, which would record silence while muted. It's easy to change later, and the DI is always there to process again.
+
 ## Later
 
 - **Re-amping:** play a DI file through the current chain instead of the live input. The DI is recorded for exactly this.
