@@ -40,6 +40,8 @@ Engine ABI v6 adds:
 
 ## Measured
 
+- Verified by the user (2026-11-16) with real CLAP and VST3 plugins: scanning, parameters, editors, preset save and restore.
+
 - Both test plugins in the NativeAOT engine, live on PipeWire at 128 frames / 48 kHz, output muted: 0 late callbacks, 0 xruns, callback p99 15 µs with both in the chain.
 - The editor window's X11 event handling was checked against a real XWayland window (`FRETBUZZ_GUI_TESTS=1`).
 
@@ -56,6 +58,5 @@ Engine ABI v6 adds:
 
 ## Not verified yet
 
-- **Real plugins with editors.** The test plugins have no editors. Waiting for the user's test with installed plugins.
 - Windows: Win32 editor windows, VST3 on Windows (COM byte order), CLAP/VST3 folders. Unverified, like the rest of the Windows path (PLAN §9c).
 - macOS: no editors, no VST3 bundle entry (stub).
