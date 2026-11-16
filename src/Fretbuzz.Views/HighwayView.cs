@@ -14,16 +14,9 @@ namespace Fretbuzz.Views;
 public sealed class HighwayView : IDisposable
 {
     private const float FretWidth = 1f, StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
-    private static readonly Vector3 Background = new(0.045f, 0.045f, 0.06f);
+    private static readonly Vector3 Background = ViewColors.Background;
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
-    /// <summary>String colors from the highest string down, so a 7- or 8-string keeps the usual six on top.</summary>
-    private static readonly Vector4[] Palette =
-    [
-        new(0.72f, 0.42f, 0.95f, 1), new(0.30f, 0.82f, 0.45f, 1), new(0.98f, 0.58f, 0.18f, 1),
-        new(0.28f, 0.58f, 0.98f, 1), new(0.98f, 0.82f, 0.22f, 1), new(0.92f, 0.26f, 0.30f, 1),
-        new(0.20f, 0.82f, 0.82f, 1), new(0.95f, 0.45f, 0.75f, 1),
-    ];
 
     private readonly GL _gl;
     private readonly BoxBatch _opaque, _translucent;
@@ -54,7 +47,7 @@ public sealed class HighwayView : IDisposable
     private double Ahead => Length / Speed;
 
     private float StringY(int s, int strings) => BaseY + (Settings.LowStringOnTop ? strings - 1 - s : s) * StringGap;
-    private static Vector4 StringColor(int s, int strings) => Palette[Math.Clamp(strings - 1 - s, 0, Palette.Length - 1)];
+    private static Vector4 StringColor(int s, int strings) => ViewColors.String(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time)

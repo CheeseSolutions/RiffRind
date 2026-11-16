@@ -72,3 +72,48 @@ public class ChartDataTests
         Assert.Equal(at, clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0));
     }
 }
+
+public class RhythmTests
+{
+    [Theory]
+    [InlineData(0.25, 0.25, false)]
+    [InlineData(0.375, 0.25, true)]
+    [InlineData(0.13, 0.125, false)]
+    [InlineData(0.0625, 0.0625, false)]
+    [InlineData(1.0, 1.0, false)]
+    [InlineData(0.75, 0.5, true)]
+    public void Quantizes_to_written_values(double whole, double value, bool dotted) =>
+        Assert.Equal((value, dotted), Rhythm.Quantize(whole));
+
+    [Fact]
+    public void Builds_onsets_with_values_rests_and_beat_groups()
+    {
+        // 4/4 at 120 BPM: beats every 0.5 s, bars every 2 s. Bar 1: rest a quarter, then 8th 8th, quarter, quarter.
+        // Bar 2 is empty (a whole rest). Bar 3: a chord (two notes) held to the end of the bar.
+        var beats = Enumerable.Range(0, 16).Select(i => new Beat(i * 0.5, i % 4 == 0 ? i / 4 + 1 : -1)).ToArray();
+        Note[] notes = [new(0.5, 0, 3), new(0.75, 0, 5), new(1.0, 1, 2), new(1.5, 1, 4), new(4.0, 0, 0) { Sustain = 1.9 }, new(4.0, 1, 2) { Sustain = 1.9 }];
+        var onsets = Rhythm.Build(notes, beats, [new TimeSignature(0, 4, 4)]);
+        Assert.Equal(
+            [(true, 0.25, false), (false, 0.125, false), (false, 0.125, false), (false, 0.25, false), (false, 0.25, false), (true, 1.0, false), (false, 1.0, false)],
+            onsets.Select(o => (o.IsRest, o.Value, o.Dotted)));
+        Assert.Equal(onsets[1].Beat, onsets[2].Beat);        // the two 8ths share a beat (one beam)
+        Assert.Equal(1, onsets[1].Beams);
+        Assert.Equal(2, onsets[^1].Count);
+    }
+
+    [Fact]
+    public void Links_notes_on_the_same_string()
+    {
+        Note[] notes = [new(0, 0, 3), new(0, 1, 5), new(1, 0, 5), new(2, 1, 7)];
+        Assert.Equal([2, 3, -1, -1], Rhythm.NextOnString(notes));
+    }
+
+    [Fact]
+    public void Bass_strings_share_the_guitar_colors()
+    {
+        Assert.Equal(ViewColors.String(0, 6), ViewColors.String(0, 4));  // low E
+        Assert.Equal(ViewColors.String(3, 6), ViewColors.String(3, 4));  // G
+        Assert.Equal(ViewColors.String(5, 6), ViewColors.String(6, 7));  // high e on a 7-string
+        Assert.NotEqual(ViewColors.String(0, 7), ViewColors.String(1, 7));
+    }
+}

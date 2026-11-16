@@ -15,8 +15,10 @@ internal sealed class PlayPanel : IDisposable
     private readonly SongsPanel _songs;
     private readonly Func<Settings> _settings;
     private readonly Action<Settings> _change;
-    private readonly RenderTarget _target;
+    private readonly RenderTarget _target, _tabTarget;
     private readonly HighwayView _highway;
+    private readonly TabView _tab;
+    private static readonly string[] ModeNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
     private Task<(Song? Song, string? Error)>? _restoring;
     private LibraryEntry? _restoringEntry;
     private string? _restoreError;
@@ -30,7 +32,9 @@ internal sealed class PlayPanel : IDisposable
         _change = change;
         _seekOnOpen = seek;
         _target = new RenderTarget(gl, samples: 4);
+        _tabTarget = new RenderTarget(gl, samples: 4);
         _highway = new HighwayView(gl, font);
+        _tab = new TabView(gl, font);
     }
 
     public void Draw()
@@ -63,30 +67,29 @@ internal sealed class PlayPanel : IDisposable
         }
         SongsPanel.DrawPosition(_session, _settings, _change);
 
-        // View settings.
+        DrawViewSettings();
         var view = _settings().View;
-        var speed = view.NoteSpeed;
-        ImGui.SetNextItemWidth(160);
-        if (ImGui.SliderFloat("note speed", ref speed, 4, 20, "%.1f")) _change(_settings() with { View = view with { NoteSpeed = speed } });
-        ImGui.SameLine();
-        var left = view.LeftHanded;
-        if (ImGui.Checkbox("left-handed", ref left)) _change(_settings() with { View = view with { LeftHanded = left } });
-        ImGui.SameLine();
-        var lowTop = view.LowStringOnTop;
-        if (ImGui.Checkbox("low string on top", ref lowTop)) _change(_settings() with { View = view with { LowStringOnTop = lowTop } });
-        ImGui.SameLine();
-        var numbers = view.ShowFretNumbersOnNotes;
-        if (ImGui.Checkbox("fret numbers", ref numbers)) _change(_settings() with { View = view with { ShowFretNumbersOnNotes = numbers } });
-        ImGui.SameLine();
-        ImGui.TextDisabled("Space: play/pause, arrows: ±5 s");
-        _highway.Settings = _settings().View;
+        _highway.Settings = view;
+        _tab.Settings = view;
 
         // The view fills the rest of the tab.
         var size = ImGui.GetContentRegionAvail();
         if (size.X < 16 || size.Y < 16 || _session.Chart is not { } chart) return;
-        var scale = ImGui.GetIO().DisplayFramebufferScale;
-        _highway.Draw(_target, (int)(size.X * scale.X), (int)(size.Y * scale.Y), chart, _session.ChartTime);
-        ImGui.Image((nint)_target.Texture, size, new Vector2(0, 1), new Vector2(1, 0));
+        var time = _session.ChartTime;
+        switch (view.Mode)
+        {
+            case ViewMode.Tab or ViewMode.TechnicalTab:
+                Show(_tabTarget, size, (t, w, h) => _tab.Draw(t, w, h, chart, time, view.Mode == ViewMode.TechnicalTab));
+                break;
+            case ViewMode.HighwayAndTab:
+                var tabHeight = MathF.Round(Math.Clamp(size.Y * 0.36f, 120, 420));
+                Show(_target, size with { Y = size.Y - tabHeight }, (t, w, h) => _highway.Draw(t, w, h, chart, time));
+                Show(_tabTarget, size with { Y = tabHeight }, (t, w, h) => _tab.Draw(t, w, h, chart, time, technical: false));
+                break;
+            default:
+                Show(_target, size, (t, w, h) => _highway.Draw(t, w, h, chart, time));
+                break;
+        }
 
         if (!ImGui.GetIO().WantTextInput && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
         {
@@ -94,6 +97,65 @@ internal sealed class PlayPanel : IDisposable
             if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow)) clock.Seek(Math.Max(0, _session.AudioTime - 5));
             if (ImGui.IsKeyPressed(ImGuiKey.RightArrow)) clock.Seek(_session.AudioTime + 5);
         }
+    }
+
+    /// <summary>Renders a view at the panel's pixel size and shows it as an image. (The lambdas allocate a little per
+    /// frame in this dev panel; the views themselves don't.)</summary>
+    private static void Show(RenderTarget target, Vector2 size, Action<RenderTarget, int, int> draw)
+    {
+        var scale = ImGui.GetIO().DisplayFramebufferScale;
+        draw(target, (int)(size.X * scale.X), (int)(size.Y * scale.Y));
+        ImGui.Image((nint)target.Texture, size, new Vector2(0, 1), new Vector2(1, 0));
+    }
+
+    private void DrawViewSettings()
+    {
+        var view = _settings().View;
+        void Set(ViewSettings next) => _change(_settings() with { View = next });
+        ImGui.SetNextItemWidth(150);
+        var mode = (int)view.Mode;
+        if (ImGui.Combo("##mode", ref mode, ModeNames, ModeNames.Length)) Set(view with { Mode = (ViewMode)mode });
+        var highway = view.Mode is ViewMode.Highway or ViewMode.HighwayAndTab;
+        var tab = view.Mode != ViewMode.Highway;
+        if (highway)
+        {
+            ImGui.SameLine();
+            var speed = view.NoteSpeed;
+            ImGui.SetNextItemWidth(120);
+            if (ImGui.SliderFloat("note speed", ref speed, 4, 20, "%.1f")) Set(view with { NoteSpeed = speed });
+        }
+        if (tab)
+        {
+            ImGui.SameLine();
+            var speed = view.TabSpeed;
+            ImGui.SetNextItemWidth(120);
+            if (ImGui.SliderFloat("tab speed", ref speed, 80, 600, "%.0f")) Set(view with { TabSpeed = speed });
+        }
+        if (highway)
+        {
+            ImGui.SameLine();
+            var left = view.LeftHanded;
+            if (ImGui.Checkbox("left-handed", ref left)) Set(view with { LeftHanded = left });
+        }
+        ImGui.SameLine();
+        var lowTop = view.LowStringOnTop;
+        if (ImGui.Checkbox("low string on top", ref lowTop)) Set(view with { LowStringOnTop = lowTop });
+        if (highway)
+        {
+            ImGui.SameLine();
+            var numbers = view.ShowFretNumbersOnNotes;
+            if (ImGui.Checkbox("fret numbers", ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
+        }
+        if (view.Mode == ViewMode.TechnicalTab)
+        {
+            ImGui.SameLine();
+            var fingers = view.ShowFingers;
+            if (ImGui.Checkbox("fingers", ref fingers)) Set(view with { ShowFingers = fingers });
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("Space: play/pause, arrows: ±5 s, V: next view");
+        if (!ImGui.GetIO().WantTextInput && ImGui.IsKeyPressed(ImGuiKey.V, false))
+            Set(view with { Mode = (ViewMode)(((int)view.Mode + 1) % ModeNames.Length) });
     }
 
     private void Toggle()
@@ -128,6 +190,8 @@ internal sealed class PlayPanel : IDisposable
     public void Dispose()
     {
         _highway.Dispose();
+        _tab.Dispose();
         _target.Dispose();
+        _tabTarget.Dispose();
     }
 }

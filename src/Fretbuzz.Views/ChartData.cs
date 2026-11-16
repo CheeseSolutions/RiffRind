@@ -23,6 +23,10 @@ public sealed class ChartData
     public (int MinFret, int MaxFret, int MinString, int MaxString)[] ChordFrames { get; }
     /// <summary>Per chord: whether it repeats the previous chord's shape (drawn without its name).</summary>
     public bool[] ChordRepeats { get; }
+    /// <summary>Notes struck together and rests, with written values (empty when the song has no beat grid).</summary>
+    public Onset[] Onsets { get; }
+    /// <summary>Per note: the next note on the same string, or -1 (slides, hammer-ons and pull-offs connect to it).</summary>
+    public int[] NextOnString { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -36,6 +40,8 @@ public sealed class ChartData
         Strings = Math.Max(1, track.StringCount);
         MaxFret = Math.Max(12, Notes.Length == 0 ? 0 : Notes.Max(n => Math.Max(n.Fret, Math.Max(n.SlideTo, n.UnpitchedSlideTo))));
         LongestSustain = Notes.Length == 0 ? 0 : Notes.Max(n => n.Sustain);
+        Onsets = Rhythm.Build(Notes, Beats, song.TimeSignatures);
+        NextOnString = Rhythm.NextOnString(Notes);
         ChordFrames = new (int, int, int, int)[Chords.Length];
         ChordRepeats = new bool[Chords.Length];
         for (var c = 0; c < Chords.Length; c++)
@@ -63,6 +69,7 @@ public sealed class ChartData
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>
     public int FirstNote(double time) => LowerBound(Notes, time - LongestSustain - 0.25, static n => n.Time);
     public int FirstChord(double time) => LowerBound(Chords, time - LongestSustain - 0.25, static c => c.Time);
+    public int FirstOnset(double time) => LowerBound(Onsets, time, static o => o.Time);
     public int FirstBeat(double time) => LowerBound(Beats, time - 0.5, static b => b.Time);
 
     /// <summary>The hand position in effect at <paramref name="time"/>, or null.</summary>
