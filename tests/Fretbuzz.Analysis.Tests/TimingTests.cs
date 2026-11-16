@@ -52,6 +52,7 @@ public class TimingTests
         double[] errors = [0.030, 0.035, 0.025, 0.040, 0.032, -0.150];   // one bad tap
         for (var k = 0; k < errors.Length; k++) Assert.True(a.Add(2.0 + k * 0.5 + errors[k]));
         Assert.False(a.Add(5.25));                 // halfway between pulses
+        Assert.False(a.Add(2.0 + 5 * 0.5 + 0.03)); // a second tap on the same pulse
         Assert.Equal(0.031, a.Offset, 3);
         Assert.InRange(a.Spread, 0.002, 0.01);
     }

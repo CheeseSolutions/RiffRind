@@ -115,7 +115,7 @@ internal sealed class CalibrationPanel : IDisposable
         if (_phase != Phase.Idle)
         {
             Poll();
-            DrawLane();
+            if (_phase != Phase.Idle) DrawLane();   // Poll may have finished the test
         }
     }
 
@@ -133,7 +133,8 @@ internal sealed class CalibrationPanel : IDisposable
         if (settings.CalibrateWithGuitar)
         {
             _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(Math.Clamp(settings.TunerInput, 0, settings.Inputs.Count - 1))));
-            _detector = new OnsetDetector((int)_status().SampleRate);
+            // One strum, one onset: pulses are 0.6 s apart, so a long refractory costs nothing.
+            _detector = new OnsetDetector((int)_status().SampleRate) { Refractory = 0.3 };
         }
         if (phase is Phase.Audio or Phase.Check)
         {
