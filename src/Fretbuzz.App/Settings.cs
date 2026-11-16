@@ -136,7 +136,7 @@ public sealed record Settings
 public sealed record InputSettings(string Device = "", int Channel = 0, float GainDb = 0, ChainSpec? Chain = null)
 {
     /// <summary>The chain (never null). Treat it as immutable: edits build a new one.</summary>
-    public ChainSpec Effects => Chain ?? new ChainSpec();
+    [JsonIgnore] public ChainSpec Effects => Chain ?? new ChainSpec();
 }
 
 /// <summary>A named chain, stored as JSON in the presets directory (or built in).</summary>

@@ -78,6 +78,21 @@ Effect behaviour:
 - **Effects are a first cut**, tuned by ear only through tests. They are not modelled on specific circuits. Amps and cabs are M5.
 - **Effect order is serial.** There are no parallel paths yet; the chain model allows them later.
 
+## Found during verification
+
+- **Gate presets chattered.** The Crunch and Lead presets had the gate at −65/−60 dB, inside the Rocksmith cable's noise:
+  - 5 ms RMS of the noise is −66 to −54 dBFS, and the peaks reach about −50 dBFS;
+  - the gate flipped open and shut between notes, 20 gain jumps of more than 12 dB in 15 s;
+  - the overdrive after it amplified each flip, which sounded like random clicks.
+
+  Fixed: the presets now use −48 dB and the gate's default is −50 dB.
+- **Faint, rare crackles on HDMI output, also present in M3 (not M4).** The evidence so far:
+  - the engine's chain output, recorded through a tap, is clean;
+  - PipeWire's monitor of the HDMI sink is clean;
+  - the engine reports 0 glitches.
+
+  In this setup the Rocksmith capture drives the PipeWire graph and the HDMI sink follows on its own clock. PipeWire's error counters rose on both nodes (`pw-top`, ERR column). Open: compare with another output device and 128 frames, and consider making the output the graph driver. LocalFM (1440-frame buffers) was playing into the same graph; retest without it first (see PLAN §9c).
+
 ## How to verify (user)
 
 1. Run `scripts/publish-engine.sh`, then the app. Open the **Pedalboard** tab.

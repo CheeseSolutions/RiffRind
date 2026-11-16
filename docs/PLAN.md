@@ -184,6 +184,13 @@ fretbuzz/
 
 - **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
 
+- **Faint HDMI crackles** (found 2026-11-16 while verifying M4, also present in M3):
+  - the engine's output is clean and it reports 0 glitches;
+  - in this setup the Rocksmith capture drives the PipeWire graph;
+  - LocalFM (1440-frame buffers) was playing into the same graph.
+
+  To isolate: retest without LocalFM, then with another output device or 128 frames. See `docs/M4-effects.md`.
+
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.
 2. Hosting: GitHub + Codeberg; the user adds the remotes when needed.

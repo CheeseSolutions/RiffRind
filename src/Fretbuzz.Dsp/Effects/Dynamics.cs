@@ -5,7 +5,7 @@ public sealed unsafe class Gate : Effect
 {
     public static readonly EffectInfo Type = new("gate", "Noise gate", "Dynamics",
     [
-        new("threshold", "Threshold", -90, 0, -60, "dB"),
+        new("threshold", "Threshold", -90, 0, -50, "dB"), // the Rocksmith cable's noise peaks around −50 dBFS
         new("hold", "Hold", 0, 500, 50, "ms"),
         new("release", "Release", 5, 1000, 100, "ms", ParamCurve.Log),
         new("range", "Range", -90, 0, -90, "dB"),

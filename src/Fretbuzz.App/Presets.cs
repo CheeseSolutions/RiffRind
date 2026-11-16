@@ -14,9 +14,9 @@ internal sealed class PresetStore(string directory)
     [
         new("Clean", Chain(("comp", "compressor", [("threshold", -24), ("ratio", 3), ("makeup", 4)]),
             ("eq", "eq", [("lowcut", 70), ("highgain", 2)]), ("reverb", "reverb", [("mix", 15), ("decay", 1.5f)]))),
-        new("Crunch", Chain(("gate", "gate", [("threshold", -65)]), ("od", "overdrive", [("drive", 22), ("tone", 55)]),
+        new("Crunch", Chain(("gate", "gate", [("threshold", -48)]), ("od", "overdrive", [("drive", 22), ("tone", 55)]),
             ("eq", "eq", [("lowcut", 80), ("midgain", 3), ("midfreq", 900)]), ("reverb", "reverb", [("mix", 12)]))),
-        new("Lead", Chain(("gate", "gate", [("threshold", -60)]), ("comp", "compressor", [("threshold", -30), ("ratio", 4)]),
+        new("Lead", Chain(("gate", "gate", [("threshold", -48)]), ("comp", "compressor", [("threshold", -30), ("ratio", 4)]),
             ("dist", "distortion", [("drive", 36), ("tone", 60)]), ("delay", "delay", [("time", 380), ("feedback", 30), ("mix", 25)]),
             ("reverb", "reverb", [("mix", 18)]))),
         new("Fuzz", Chain(("fuzz", "fuzz", [("drive", 40), ("tone", 45)]), ("eq", "eq", [("midgain", 4), ("midfreq", 700)]))),
