@@ -82,8 +82,8 @@ By the user, 2026-11-16:
 - **Stage 2:** song audio through the engine.
 - **Stage 3:** the highway with a real CDLC and a Guitar Pro 4 file.
 - **Stage 4:** tab and technical tab views, all in sync.
+- **Stage 5:** calibrated by strumming; a song afterwards "feels spot on".
 
 ## Not verified yet
 
-- Stage 5: the calibration tests with real strums and the user's wireless speaker.
 - Windows (WASAPI/ASIO song playback, Win32 window): postponed like M3.
