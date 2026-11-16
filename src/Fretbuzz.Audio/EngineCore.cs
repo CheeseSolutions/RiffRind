@@ -136,6 +136,8 @@ public static unsafe class EngineCore
         }
     }
 
+    private static Effect? ExternalBlock(BlockSpec spec) => PluginBridges.CreateBlock(spec) ?? Hosting.NativePlugins.CreateBlock(spec);
+
     /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
     internal static void WaitForCallbackBoundary()
     {
@@ -157,7 +159,7 @@ public static unsafe class EngineCore
         lock (ChainLock)
         {
             var current = Volatile.Read(ref Chains[input]);
-            var chain = Chain.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors, PluginBridges.CreateBlock);
+            var chain = Chain.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors, ExternalBlock);
             Volatile.Write(ref Chains[input], chain);
             if (dropped.Count > 0)
             {

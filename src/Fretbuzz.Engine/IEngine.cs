@@ -39,6 +39,15 @@ public interface IEngine : IDisposable
     nint BridgeSignal { get; }
     /// <summary>Installs the inline-plugin function (<c>int (int bridge, float* left, float* right, int frames)</c>); 0 clears it.</summary>
     void SetPluginCallback(nint callback);
+
+    // Native CLAP/VST3 plugins (ADR 0008). Main thread: always the same (UI) thread.
+    /// <summary>A control request (JSON in, JSON out; see <c>NativeRequests</c>).</summary>
+    string NativeRequest(string json);
+    /// <summary>Plugin timers, callbacks and editor windows; call every UI frame.</summary>
+    void NativeIdle();
+    double NativeParam(int instance, int index);
+    void SetNativeParam(int instance, int index, double value);
+    string NativeParamText(int instance, int index, double value);
 }
 
 public sealed class InProcessEngine : IEngine
@@ -58,6 +67,11 @@ public sealed class InProcessEngine : IEngine
     public void DestroyBridge(int id) => EngineApi.DestroyBridge(id);
     public nint BridgeSignal => EngineApi.BridgeSignal();
     public void SetPluginCallback(nint callback) => EngineApi.SetPluginCallback(callback);
+    public string NativeRequest(string json) => EngineApi.NativeRequest(json);
+    public void NativeIdle() => EngineApi.NativeIdle();
+    public double NativeParam(int instance, int index) => EngineApi.NativeParam(instance, index);
+    public void SetNativeParam(int instance, int index, double value) => EngineApi.SetNativeParam(instance, index, value);
+    public string NativeParamText(int instance, int index, double value) => EngineApi.NativeParamText(instance, index, value);
 
     public string? Start(in EngineConfig config) => EngineApi.Start(config) == 0 ? null : EngineApi.LastError;
     public void Stop() => EngineApi.Stop();

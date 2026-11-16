@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The C test plugins (tests/plugins), built with gcc next to the tests. Linux only for now. -->
+  <Target Name="BuildTestPlugins" AfterTargets="Build" Condition="'$(OS)' != 'Windows_NT'"
+          Inputs="../plugins/clap_test.c;../plugins/vst3_test.c;../plugins/build.sh" Outputs="$(OutDir)plugins/test-gain.clap">
+    <Exec Command="bash ../plugins/build.sh &quot;$(OutDir)plugins&quot;" />
+  </Target>
+</Project>
