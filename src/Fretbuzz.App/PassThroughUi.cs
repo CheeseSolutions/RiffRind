@@ -38,6 +38,8 @@ internal sealed class PassThroughUi : IDisposable
     private readonly TunerPanel _tuner;
     private readonly PedalboardPanel _pedalboard;
     private readonly RecordBar _record;
+    private readonly Fretbuzz.Plugins.PluginLibrary _pluginLibrary;
+    private readonly Fretbuzz.Plugins.PluginHost _plugins;
     private double _lastFrame = Now;
 
     private string? _selectTab;
@@ -50,7 +52,9 @@ internal sealed class PassThroughUi : IDisposable
         _engineNote = engineNote;
         _settings = Settings.Load(settingsPath);
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
-        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status);
+        _pluginLibrary = new Fretbuzz.Plugins.PluginLibrary(Fretbuzz.Plugins.PluginLibrary.DefaultFolder);
+        _plugins = new Fretbuzz.Plugins.PluginHost(engine, _pluginLibrary);
+        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins);
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
     }
 
@@ -111,6 +115,7 @@ internal sealed class PassThroughUi : IDisposable
     {
         if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
         _status = _engine.GetStatus();
+        _plugins.Update(_status.SampleRate); // hot reload, rate changes
         if (_settingsDirty && Now >= _saveAt) SaveSettings();
 
         ImGui.SetNextWindowPos(Vector2.Zero);
@@ -434,6 +439,8 @@ internal sealed class PassThroughUi : IDisposable
         _tuner.Dispose();
         if (_settingsDirty) SaveSettings();
         _engine.Stop();
+        _plugins.Dispose();
+        _pluginLibrary.Dispose();
         _engine.Dispose();
     }
 }

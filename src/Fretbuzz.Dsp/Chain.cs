@@ -16,6 +16,18 @@ public sealed record BlockSpec
     /// <summary>The file the block uses (amp model, IR), for types with a <see cref="ResourceKind"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Resource { get; set; }
+    /// <summary>Host plugins (type "plugin"): which plugin effect, as "assembly/effect id". Stored in presets.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Plugin { get; set; }
+    /// <summary>Host plugins: run on the audio thread (no added latency, exposed to the app's GC) instead of isolated.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Inline { get; set; }
+    /// <summary>Host plugins, engine side only: the bridge the host set up for this block.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Bridge { get; set; }
+    /// <summary>Host plugins, engine side only: the plugin's output is stereo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Stereo { get; set; }
 }
 
 /// <summary>A serial effect chain (one per input).</summary>
@@ -89,7 +101,8 @@ public sealed unsafe class Chain
     /// <paramref name="dropped"/> receives the instances no longer used: dispose them only once the audio thread
     /// can't be running <paramref name="current"/> anymore. Unknown types are skipped and reported in <paramref name="errors"/>.
     /// </summary>
-    public static Chain Build(ChainSpec spec, Chain? current, float sampleRate, out List<Effect> dropped, out List<string> errors)
+    public static Chain Build(ChainSpec spec, Chain? current, float sampleRate, out List<Effect> dropped, out List<string> errors,
+        Func<BlockSpec, Effect?>? external = null)
     {
         var reusable = new Dictionary<string, Effect>();
         var ids = new List<string>();
@@ -102,10 +115,22 @@ public sealed unsafe class Chain
         {
             if (block?.Type is null) { errors.Add("block without a type"); continue; }
             var info = EffectCatalog.Find(block.Type);
-            if (info is null) { errors.Add($"unknown effect type \"{block.Type}\""); continue; }
-            var fresh = false;
             var id = block.Id ?? "";
-            if (!reusable.Remove(id, out var effect) || effect.Info.Type != block.Type)
+            Effect? effect;
+            var fresh = false;
+            if (info is null)
+            {
+                // Not built in: maybe a block the engine's host provides (plugins).
+                if (reusable.Remove(id, out effect) && !effect.CanReuseFor(block)) { reusable[id + "\0replaced"] = effect; effect = null; }
+                if (effect is null)
+                {
+                    effect = external?.Invoke(block);
+                    if (effect is null) { errors.Add($"unknown effect type \"{block.Type}\""); continue; }
+                    fresh = true;
+                }
+                info = effect.Info;
+            }
+            else if (!reusable.Remove(id, out effect) || !effect.CanReuseFor(block))
             {
                 if (effect is not null) reusable[id + "\0replaced"] = effect;
                 effect = EffectCatalog.Create(block.Type)!;

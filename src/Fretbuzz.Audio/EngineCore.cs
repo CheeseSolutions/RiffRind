@@ -137,7 +137,7 @@ public static unsafe class EngineCore
     }
 
     /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
-    private static void WaitForCallbackBoundary()
+    internal static void WaitForCallbackBoundary()
     {
         var generation = Volatile.Read(ref _callbackGeneration);
         var deadline = Environment.TickCount64 + 500;
@@ -157,7 +157,7 @@ public static unsafe class EngineCore
         lock (ChainLock)
         {
             var current = Volatile.Read(ref Chains[input]);
-            var chain = Chain.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors);
+            var chain = Chain.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors, PluginBridges.CreateBlock);
             Volatile.Write(ref Chains[input], chain);
             if (dropped.Count > 0)
             {

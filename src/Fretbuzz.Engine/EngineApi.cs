@@ -101,6 +101,16 @@ public static class EngineApi
 
     public static void SetBlockEnabled(int input, int block, bool enabled) => EngineCore.SetBlockEnabled(input, block, enabled);
 
+    /// <summary>A new plugin bridge's id, or -1 when all are in use.</summary>
+    public static int CreateBridge() => PluginBridges.Create();
+    /// <summary>The bridge's shared memory (<see cref="PluginBridge"/> layout), 0 if the id isn't in use.</summary>
+    public static nint GetBridge(int id) => PluginBridges.Get(id).Pointer;
+    public static void DestroyBridge(int id) => PluginBridges.Destroy(id);
+    /// <summary>The worker's wake word (<see cref="BridgeSignal"/>).</summary>
+    public static unsafe nint BridgeSignal() => (nint)PluginBridges.Signal;
+    /// <summary>The host's inline-plugin function (see <see cref="PluginBridges.SetCallback"/>); 0 clears it.</summary>
+    public static void SetPluginCallback(nint callback) => PluginBridges.SetCallback(callback);
+
     public static void Shutdown()
     {
         Stop();

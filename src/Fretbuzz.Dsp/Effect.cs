@@ -52,6 +52,9 @@ public abstract unsafe class Effect : IDisposable
 
     public EffectInfo Info { get; }
 
+    /// <summary>Whether this instance can stay in a rebuilt chain for <paramref name="spec"/> (same id assumed).</summary>
+    public virtual bool CanReuseFor(BlockSpec spec) => Info.Type == spec.Type;
+
     /// <summary>The file this block was loaded from (null: none). Control thread.</summary>
     public string? ResourcePath { get; private set; }
 

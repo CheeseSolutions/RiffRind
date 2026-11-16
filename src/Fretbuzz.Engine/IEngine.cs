@@ -27,6 +27,18 @@ public interface IEngine : IDisposable
     /// <summary>Changes a parameter of block <paramref name="block"/> (index in the chain) without rebuilding it.</summary>
     void SetBlockParam(int input, int block, int param, float value);
     void SetBlockEnabled(int input, int block, bool enabled);
+
+    // Host plugins (ADR 0007).
+    /// <summary>A new plugin bridge's id, or -1 when all are in use.</summary>
+    int CreateBridge();
+    /// <summary>The bridge's shared memory; null if the id isn't in use.</summary>
+    PluginBridge GetBridge(int id);
+    /// <summary>Frees a bridge; remove its block from every chain first.</summary>
+    void DestroyBridge(int id);
+    /// <summary>The isolated worker's wake word.</summary>
+    nint BridgeSignal { get; }
+    /// <summary>Installs the inline-plugin function (<c>int (int bridge, float* left, float* right, int frames)</c>); 0 clears it.</summary>
+    void SetPluginCallback(nint callback);
 }
 
 public sealed class InProcessEngine : IEngine
@@ -40,6 +52,12 @@ public sealed class InProcessEngine : IEngine
         var n = EngineApi.ListDevices(kind, buffer);
         return buffer.AsSpan(0, Math.Min(n, buffer.Length)).ToArray();
     }
+
+    public int CreateBridge() => EngineApi.CreateBridge();
+    public PluginBridge GetBridge(int id) => new(EngineApi.GetBridge(id));
+    public void DestroyBridge(int id) => EngineApi.DestroyBridge(id);
+    public nint BridgeSignal => EngineApi.BridgeSignal();
+    public void SetPluginCallback(nint callback) => EngineApi.SetPluginCallback(callback);
 
     public string? Start(in EngineConfig config) => EngineApi.Start(config) == 0 ? null : EngineApi.LastError;
     public void Stop() => EngineApi.Stop();
