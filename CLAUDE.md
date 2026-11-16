@@ -18,10 +18,11 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
 ## Current status
-M0, M1 (pass-through) and M2 (tuner) merged into `main` (2026-11-16), all verified by the user. Requested for later: recording dry/wet/both (PLAN §9b, M5b).
+M0, M1 (pass-through) and M2 (tuner) merged into `main` (2026-11-16), all verified by the user.
 M3 merged into `main` (2026-11-16): engine ABI v3 (up to 4 inputs, per-consumer frame-aligned taps), `DriftCompensator`, WASAPI exclusive (+ opt-in shared) and ASIO backends, CoreAudio stub. Linux parts verified; WASAPI also ran under Wine (shared only). **Windows verification postponed by the user**: the backends are unverified on real Windows (PLAN §9c, `docs/M3-cross-platform.md`). Remind the user when a Windows-related milestone comes up.
 M4 merged into `main` (2026-11-16), verified by the user: `Fretbuzz.Dsp` (13 effects, oversampled drives), per-input chains swapped by reference (ADR 0005), ABI v4, Pedalboard tab, presets. See `docs/M4-effects.md`. The user runs 128 frames: 64 crackles when the USB input drives the PipeWire graph (PLAN §9c).
 M5 merged into `main` (2026-11-16), verified by the user with TONE3000 captures + IRs: S3 (C# NAM port; engine is x86-64-v3, ADR 0006), NAM A1 + A2 + SlimmableContainer (TONE3000's current format), amp/cab blocks, IR convolver, model/IR library folders (`~/.config/fretbuzz/models`, `irs`), DSP meter. See `docs/M5-amp-cab.md`.
+M5b (recording) in progress on `m5b-recording`: record bar (DI / processed / both, sample-aligned float WAVs, `~/Music/Fretbuzz`), `TakeRecorder` in `Fretbuzz.Analysis.Recording`, probe `--record <folder>`. See `docs/M5b-recording.md`. Waiting for the user to verify in a DAW.
 - Engine: isolated NativeAOT library (ADR 0001), PipeWire backend + JACK fallback (ADR 0002), ImGui dev window (ADR 0003, provisional until S5), Windows clock handling (ADR 0004). See `docs/M1-passthrough.md`.
 - Windows code can be smoke-tested here under Wine 11: `dotnet publish tools/Fretbuzz.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared` (Wine refuses exclusive mode).
 - NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13.

@@ -37,6 +37,7 @@ internal sealed class PassThroughUi : IDisposable
     private readonly Queue<(double Time, long Glitches)> _glitchHistory = new();
     private readonly TunerPanel _tuner;
     private readonly PedalboardPanel _pedalboard;
+    private readonly RecordBar _record;
     private double _lastFrame = Now;
 
     private string? _selectTab;
@@ -50,6 +51,7 @@ internal sealed class PassThroughUi : IDisposable
         _settings = Settings.Load(settingsPath);
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
         _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status);
+        _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -80,6 +82,7 @@ internal sealed class PassThroughUi : IDisposable
 
     private void Start()
     {
+        _record.StopTake("the audio settings changed");
         _error = _engine.Start(_settings.ToEngineConfig());
         _running = _error is null;
         _glitchHistory.Clear();
@@ -87,6 +90,7 @@ internal sealed class PassThroughUi : IDisposable
 
     private void Stop()
     {
+        _record.StopTake(null);
         _engine.Stop();
         _running = false;
     }
@@ -117,6 +121,7 @@ internal sealed class PassThroughUi : IDisposable
         var dt = now - _lastFrame;
         _lastFrame = now;
         var tunerVisible = false;
+        _record.Draw(_status);
         if (ImGui.BeginTabBar("tabs"))
         {
             ImGuiTabItemFlags Select(string name) => string.Equals(_selectTab, name, StringComparison.OrdinalIgnoreCase) ? ImGuiTabItemFlags.SetSelected : 0;
@@ -425,6 +430,7 @@ internal sealed class PassThroughUi : IDisposable
 
     public void Dispose()
     {
+        _record.Dispose();
         _tuner.Dispose();
         if (_settingsDirty) SaveSettings();
         _engine.Stop();

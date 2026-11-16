@@ -85,27 +85,18 @@ if (tune)
 }
 if (error is not null) Console.WriteLine($"start: {error}");
 static string Db(float x) => x <= 0 ? " -inf" : $"{20 * MathF.Log10(x),5:F1}";
-// --record <file>: raw float32, 3 interleaved channels (input 1 DI, chain L, chain R), read off the audio thread.
-Thread? recorder = null;
+// --record <folder>: a take (DI of every input + processed stereo) as WAV files, written off the audio thread.
+Fretbuzz.Analysis.Recording.TakeRecorder? recorder = null;
+NativeFloatRing recTap = default;
 var recording = Opt("--record");
-var recordStop = false;
 if (recording is not null && error is null)
 {
-    var recTap = engine.CreateTap(TapSpec.Of(1 << 18, TapSource.Input(0), TapSource.ChainOutput, TapSource.ChainOutputRight));
-    recorder = new Thread(() =>
-    {
-        using var file = File.Create(recording);
-        var buffer = new float[1 << 15];
-        while (!Volatile.Read(ref recordStop))
-        {
-            Thread.Sleep(10);
-            int n;
-            while ((n = recTap.Read(buffer)) > 0) file.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(buffer.AsSpan(0, n)));
-        }
-        Console.WriteLine($"recorded {file.Length / 12} frames, tap dropped {recTap.Dropped}");
-        engine.DestroyTap(recTap);
-    });
-    recorder.Start();
+    var status0 = engine.GetStatus();
+    for (var wait = 0; status0.SampleRate <= 0 && wait < 200; wait++) { Thread.Sleep(10); status0 = engine.GetStatus(); } // the rate is known once the stream runs
+    var plan = Fretbuzz.Analysis.Recording.TakePlan.Create(Path.GetFullPath(recording), Fretbuzz.Analysis.Recording.RecordMode.Both,
+        config.InputCount, status0.SampleRate, DateTime.Now);
+    recTap = engine.CreateTap(plan.Tap);
+    recorder = new Fretbuzz.Analysis.Recording.TakeRecorder(recTap, plan.TapChannels, plan.Files, status0.SampleRate);
 }
 
 // --swap: rebuild the chain 20×/s, alternating two chains (stress test for preset switching).
@@ -128,7 +119,13 @@ for (var t = 1; t <= seconds; t++)
         $"xrun {s.BackendXruns} | cb p99 {s.CallbackP99Us}us max {s.CallbackMaxUs}us end max {s.EndOffsetMaxUs}us | " +
         $"lat cap {s.CaptureLatencyFrames} play {s.PlaybackLatencyFrames} = {rt} | gc {s.EngineGcCount} alloc {s.BytesAllocatedInCallback}");
 }
-if (recorder is not null) { Volatile.Write(ref recordStop, true); recorder.Join(); }
+if (recorder is not null)
+{
+    var take = recorder.Stop();
+    engine.DestroyTap(recTap);
+    Console.WriteLine($"recorded {take.Seconds:F2} s ({take.Frames} frames), dropped {take.DroppedFrames}{(take.Error is null ? "" : ", error: " + take.Error)}");
+    foreach (var f in take.Files) Console.WriteLine($"  {f}");
+}
 if (swapper is not null) Console.WriteLine($"chain rebuilds: {swaps}");
 engine.Stop();
 engine.Dispose();

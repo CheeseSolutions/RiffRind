@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using Fretbuzz.Audio;
 using Fretbuzz.Dsp;
@@ -328,19 +327,7 @@ internal sealed class PedalboardPanel
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Open folder"))
-        {
-            try
-            {
-                Directory.CreateDirectory(folder);
-                var opener = OperatingSystem.IsWindows() ? "explorer" : OperatingSystem.IsMacOS() ? "open" : "xdg-open";
-                Process.Start(new ProcessStartInfo(opener, $"\"{folder}\"") { UseShellExecute = false })?.Dispose();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-            {
-                _message = $"Could not open {folder}: {e.Message}";
-            }
-        }
+        if (ImGui.SmallButton("Open folder")) _message = Shell.OpenFolder(folder);
 
         // Any other path: type or paste it, Enter to load.
         var key = block.Id + "#" + index;
