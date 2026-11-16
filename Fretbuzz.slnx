@@ -6,6 +6,7 @@
     <Project Path="spikes/S1.Engine/S1.Engine.csproj" />
     <Project Path="spikes/S1.GcStress/S1.GcStress.csproj" />
     <Project Path="spikes/S2.Backends/S2.Backends.csproj" />
+    <Project Path="spikes/S5.Rendering/S5.Rendering.csproj" />
     <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
     <Project Path="spikes/Spikes.Jack/Spikes.Jack.csproj" />
     <Project Path="spikes/Spikes.PipeWire/Spikes.PipeWire.csproj" />
