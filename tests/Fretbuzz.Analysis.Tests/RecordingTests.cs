@@ -122,6 +122,24 @@ public sealed class RecordingTests : IDisposable
     }
 
     [Fact]
+    public void A_stopped_recorder_no_longer_reads_the_tap()
+    {
+        // The app destroys the tap right after Stop and may still ask for the counters in the same UI frame.
+        var plan = TakePlan.Create(_dir, RecordMode.DI, 1, 48000, DateTime.Now);
+        var ring = NativeFloatRing.Allocate(1024);
+        var recorder = new TakeRecorder(ring, 1, plan.Files, 48000);
+        var tooMuch = ring.Capacity + 1;
+        Assert.False(ring.TryWriteAll(new float[tooMuch]));
+        var result = recorder.Stop();
+        ring.Free();
+        Assert.Equal(tooMuch, result.DroppedFrames);
+        Assert.Equal(result.DroppedFrames, recorder.DroppedFrames); // from the result, not the freed ring
+        Assert.Equal(0, recorder.Frames);
+        Assert.Same(result, recorder.Stop());
+        recorder.Dispose();
+    }
+
+    [Fact]
     public void Unwritable_folder_fails_at_start()
     {
         var file = Path.Combine(_dir, "not-a-folder");

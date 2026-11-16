@@ -92,7 +92,8 @@ public sealed class TakeRecorder : IDisposable
 
     public long Frames => Interlocked.Read(ref _frames);
     public double Seconds => _sampleRate > 0 ? (double)Frames / _sampleRate : 0;
-    public long DroppedFrames => _tap.Dropped / _channels;
+    /// <summary>Frames the tap dropped. After <see cref="Stop"/> the value is final and the tap is no longer read (it may be freed).</summary>
+    public long DroppedFrames => Volatile.Read(ref _result)?.DroppedFrames ?? _tap.Dropped / _channels;
     public string? Error => Volatile.Read(ref _error);
 
     private void Run()
@@ -137,7 +138,10 @@ public sealed class TakeRecorder : IDisposable
         }
     }
 
-    /// <summary>Writes what the tap holds, closes the files and returns the result. The caller then destroys the tap.</summary>
+    /// <summary>
+    /// Writes what the tap holds, closes the files and returns the result. The caller then destroys the tap; nothing
+    /// here reads it afterwards.
+    /// </summary>
     public TakeResult Stop()
     {
         if (_result is not null) return _result;
@@ -149,7 +153,9 @@ public sealed class TakeRecorder : IDisposable
             try { w.Dispose(); }
             catch (IOException e) { error ??= e.Message; }
         }
-        return _result = new TakeResult([.. _files.Select(f => f.Path)], Frames, _sampleRate, DroppedFrames, error);
+        var result = new TakeResult([.. _files.Select(f => f.Path)], Frames, _sampleRate, _tap.Dropped / _channels, error);
+        Volatile.Write(ref _result, result);
+        return result;
     }
 
     public void Dispose() => Stop();

@@ -42,8 +42,14 @@ internal sealed class RecordBar : IDisposable
             var r = _recorder!;
             ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.75f, 0.15f, 0.15f, 1));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.9f, 0.2f, 0.2f, 1));
-            if (ImGui.Button("  Stop  ")) StopTake(null);
+            var stop = ImGui.Button("  Stop  ");
             ImGui.PopStyleColor(2);
+            if (stop)
+            {
+                StopTake(null); // the tap is gone now: draw the stopped state next frame
+                ImGui.Separator();
+                return;
+            }
             ImGui.SameLine();
             var blink = Environment.TickCount64 / 500 % 2 == 0;
             ImGui.TextColored(new Vector4(1, 0.3f, 0.3f, blink ? 1 : 0.4f), "REC");
