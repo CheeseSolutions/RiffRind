@@ -7,8 +7,9 @@ namespace Fretbuzz.Audio.Hosting;
 public enum PluginFormat { Clap, Vst3 }
 
 /// <summary>A parameter as the host shows it. Values are plain (CLAP) or normalized 0..1 (VST3).</summary>
+/// <remarks><see cref="Steps"/> &gt; 0: the value takes <c>Steps + 1</c> evenly spaced values from Min to Max (a list).</remarks>
 public sealed record NativeParam(uint Id, string Name, string Module, double Min, double Max, double Default,
-    bool Stepped, bool Hidden, bool ReadOnly, bool Bypass, int Steps = 0);
+    bool Stepped, bool Hidden, bool ReadOnly, bool Bypass, int Steps = 0, string Unit = "");
 
 /// <summary>
 /// A native (CLAP/VST3) plugin instance hosted in the engine (ADR 0008). Its "main thread" is the control thread
@@ -87,13 +88,33 @@ public abstract unsafe class NativePlugin : IDisposable
     {
         var ps = Params;
         if ((uint)index >= (uint)ps.Length || ps[index].ReadOnly) return;
-        value = Math.Clamp(value, ps[index].Min, ps[index].Max);
-        if (ps[index].Stepped) value = Math.Round(value);
+        var q = ps[index];
+        value = Math.Clamp(value, q.Min, q.Max);
+        if (q.Stepped) value = Math.Round(value);
+        else if (q.Steps > 0 && q.Max > q.Min) value = q.Min + Math.Round((value - q.Min) / (q.Max - q.Min) * q.Steps) / q.Steps * (q.Max - q.Min);
         Volatile.Write(ref Values[index], value);
         OnControlParam(index, value);
+        Enqueue(q.Id, value);
+    }
+
+    /// <summary>
+    /// The plugin's editor changed a parameter on the main thread (VST3 performEdit): record it and pass it to the
+    /// audio side.
+    /// </summary>
+    protected void EditFromPlugin(uint id, double value)
+    {
+        if (!IndexById.TryGetValue(id, out var index)) return;
+        var values = Values;
+        if ((uint)index < (uint)values.Length) Volatile.Write(ref values[index], value);
+        Enqueue(id, value);
+    }
+
+    /// <summary>Main thread (the queue's only producer).</summary>
+    private void Enqueue(uint id, double value)
+    {
         var w = _queueWrite;
         if (w - Volatile.Read(ref _queueRead) >= QueueSize) return; // full: the audio thread is far behind
-        _queue[w % QueueSize] = new ParamChange(ps[index].Id, value);
+        _queue[w % QueueSize] = new ParamChange(id, value);
         Volatile.Write(ref _queueWrite, w + 1);
         MarkDirty();
     }

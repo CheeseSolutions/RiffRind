@@ -112,7 +112,7 @@ public static class NativeRequests
             ps.Add((JsonNode)new JsonObject
             {
                 ["id"] = q.Id, ["name"] = q.Name, ["module"] = q.Module, ["min"] = q.Min, ["max"] = q.Max, ["default"] = q.Default,
-                ["stepped"] = q.Stepped, ["steps"] = q.Steps, ["hidden"] = q.Hidden, ["readOnly"] = q.ReadOnly, ["bypass"] = q.Bypass,
+                ["stepped"] = q.Stepped, ["steps"] = q.Steps, ["unit"] = q.Unit, ["hidden"] = q.Hidden, ["readOnly"] = q.ReadOnly, ["bypass"] = q.Bypass,
             });
         }
         return new JsonObject
