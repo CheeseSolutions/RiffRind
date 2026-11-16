@@ -84,6 +84,17 @@ public unsafe class PipeWireTests
     }
 
     [Fact]
+    public void Virtual_source_capture_ports_count_even_though_flagged_as_monitors()
+    {
+        var g = Graph();
+        g.AddNode(50, new Dictionary<string, string> { ["node.name"] = "virt", ["media.class"] = "Audio/Source/Virtual" });
+        g.AddPort(51, new Dictionary<string, string> { ["node.id"] = "50", ["port.direction"] = "in", ["port.name"] = "input_MONO" });
+        g.AddPort(52, new Dictionary<string, string> { ["node.id"] = "50", ["port.direction"] = "out", ["port.name"] = "capture_MONO", ["port.monitor"] = "true" });
+        Assert.Contains((52u, 31u), g.DesiredLinks(30, "virt", 0, "speakers"));
+        Assert.Equal(1, g.Devices(30).Single(d => d.Id == "virt").ChannelCount);
+    }
+
+    [Fact]
     public void No_links_before_our_node_exists_or_for_an_out_of_range_channel()
     {
         Assert.Empty(Graph().DesiredLinks(Pw.IdInvalid, "cable", 0, "speakers"));

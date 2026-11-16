@@ -39,7 +39,27 @@ engine.SetParam(ParamId.InputGainDb, float.Parse(Opt("--gain") ?? "0"));
 engine.SetParam(ParamId.OutputVolumeDb, float.Parse(Opt("--vol") ?? "0"));
 engine.SetParam(ParamId.Mute, Flag("--mute") ? 1 : 0);
 
+var tune = command == "tune";
 var error = engine.Start(config);
+if (tune)
+{
+    // fbprobe [--native] tune --in <device> --seconds S: prints tuner readings from the engine's input tap.
+    using var analyzer = new Fretbuzz.Analysis.TunerAnalyzer();
+    analyzer.Start(engine.InputTap, () => engine.GetStatus().SampleRate is > 0 and var r ? r : 48000);
+    for (var i = 0; i < seconds * 4; i++)
+    {
+        Thread.Sleep(250);
+        var t = analyzer.Latest;
+        var midi = t.HasPitch ? Fretbuzz.Analysis.Notes.Midi(t.Frequency) : 0;
+        var note = (int)Math.Round(midi);
+        Console.WriteLine(t.HasPitch
+            ? $"{t.Frequency,9:F3} Hz  {Fretbuzz.Analysis.Notes.Name(note),-4} {100 * (midi - note),+7:+0.00;-0.00} cents  clarity {t.Clarity:F3}  {(t.Refined ? "refined" : "coarse")}{(t.Held ? " held" : "")}"
+            : $"   (no pitch, rms {t.Rms:F4})");
+    }
+    engine.Stop();
+    engine.Dispose();
+    return;
+}
 if (error is not null) Console.WriteLine($"start: {error}");
 static string Db(float x) => x <= 0 ? " -inf" : $"{20 * MathF.Log10(x),5:F1}";
 for (var t = 1; t <= seconds; t++)

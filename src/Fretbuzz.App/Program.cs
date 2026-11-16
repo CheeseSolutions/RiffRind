@@ -6,7 +6,7 @@ using Silk.NET.OpenGL;
 using Silk.NET.OpenGL.Extensions.ImGui;
 using Silk.NET.Windowing;
 
-// fretbuzz [--in-process] [--settings <path>]
+// fretbuzz [--in-process] [--settings <path>] [--tab audio|tuner]
 var inProcess = args.Contains("--in-process");
 var settingsIndex = Array.IndexOf(args, "--settings");
 var settingsPath = settingsIndex >= 0 && settingsIndex + 1 < args.Length ? args[settingsIndex + 1] : Settings.DefaultPath;
@@ -22,7 +22,9 @@ else
     engineNote = inProcess ? "in-process (requested)" : $"in-process fallback: {loadError}";
 }
 
-using var ui = new PassThroughUi(engine, settingsPath, engineNote);
+var tabIndex = Array.IndexOf(args, "--tab");
+var startTab = tabIndex >= 0 && tabIndex + 1 < args.Length ? args[tabIndex + 1] : null;
+using var ui = new PassThroughUi(engine, settingsPath, engineNote, startTab);
 
 var options = WindowOptions.Default with
 {

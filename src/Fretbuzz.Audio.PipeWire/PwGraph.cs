@@ -42,10 +42,17 @@ internal sealed class PwGraph
     private static bool IsSource(Node n) => n.MediaClass.StartsWith("Audio/Source", StringComparison.Ordinal) || n.MediaClass == "Audio/Duplex";
     private static bool IsSink(Node n) => n.MediaClass.StartsWith("Audio/Sink", StringComparison.Ordinal) || n.MediaClass == "Audio/Duplex";
 
-    /// <summary>Audio ports of a node in channel order, skipping monitor ports.</summary>
-    public List<Port> PortsOf(uint nodeId, bool output) =>
-        _ports.Values.Where(p => p.NodeId == nodeId && p.IsOutput == output && !p.IsMonitor)
+    /// <summary>
+    /// Audio ports of a node in channel order. Monitor ports are skipped, except on pure sources: a sink's
+    /// monitors echo its playback, but a virtual source (null-audio-sink as Audio/Source/Virtual,
+    /// pw-loopback) flags its real capture ports as monitors.
+    /// </summary>
+    public List<Port> PortsOf(uint nodeId, bool output)
+    {
+        var keepMonitors = output && _nodes.TryGetValue(nodeId, out var node) && IsSource(node) && !IsSink(node);
+        return _ports.Values.Where(p => p.NodeId == nodeId && p.IsOutput == output && (keepMonitors || !p.IsMonitor))
             .OrderBy(p => p.Index).ThenBy(p => p.Id).ToList();
+    }
 
     public Node? FindNode(string name) => _nodes.Values.FirstOrDefault(n => n.Name == name);
 
