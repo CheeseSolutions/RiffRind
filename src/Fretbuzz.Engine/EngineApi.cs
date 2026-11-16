@@ -88,6 +88,19 @@ public static class EngineApi
 
     public static void DestroyTap(nint ring) => EngineCore.DestroyTap(new NativeFloatRing(ring));
 
+    /// <summary>Installs an input's chain from <see cref="Fretbuzz.Dsp.ChainSpec"/> JSON (UTF-8). Null on success, else the error.</summary>
+    public static string? SetChain(int input, ReadOnlySpan<byte> json)
+    {
+        Fretbuzz.Dsp.ChainSpec spec;
+        try { spec = Fretbuzz.Dsp.ChainSpec.FromJson(json); }
+        catch (System.Text.Json.JsonException e) { return $"bad chain JSON: {e.Message}"; }
+        return EngineCore.SetChain(input, spec);
+    }
+
+    public static void SetBlockParam(int input, int block, int param, float value) => EngineCore.SetBlockParam(input, block, param, value);
+
+    public static void SetBlockEnabled(int input, int block, bool enabled) => EngineCore.SetBlockEnabled(input, block, enabled);
+
     public static void Shutdown()
     {
         Stop();

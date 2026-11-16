@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fretbuzz.Analysis;
 using Fretbuzz.Audio;
+using Fretbuzz.Dsp;
 
 namespace Fretbuzz.App;
 
@@ -81,7 +82,7 @@ public sealed record Settings
     {
         var defaults = new Settings();
         var inputs = Inputs?.Where(i => i is not null).Take(EngineAbi.MaxInputs)
-            .Select(i => i with { Device = i.Device ?? "", Channel = Math.Max(0, i.Channel) }).ToList() ?? [];
+            .Select(i => i with { Device = i.Device ?? "", Channel = Math.Max(0, i.Channel), Chain = Sanitize(i.Chain) }).ToList() ?? [];
         if (Version < 2 && InputDevice is not null) inputs = [new InputSettings(InputDevice, Math.Max(0, InputChannel), InputGainDb)];
         if (inputs.Count == 0) inputs = [new InputSettings()];
         return this with
@@ -99,6 +100,12 @@ public sealed record Settings
             CustomTunings = CustomTunings?.Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name)).ToList() ?? [],
         };
     }
+
+    private static ChainSpec? Sanitize(ChainSpec? chain) => chain is null ? null : new ChainSpec
+    {
+        Blocks = [.. (chain.Blocks ?? []).Where(b => b is not null && b.Type is not null)
+            .Select(b => b with { Id = b.Id ?? "", Params = b.Params ?? [] })],
+    };
 
     /// <summary>True when every input and the output have a device: enough to start on launch.</summary>
     public bool IsConfigured => OutputDevice.Length > 0 && Inputs.Count > 0 && Inputs.All(i => i.Device.Length > 0);
@@ -125,8 +132,15 @@ public sealed record Settings
         this with { Inputs = [.. Inputs.Select((x, i) => i == index ? input : x)] };
 }
 
-/// <summary>One input (player): device, channel of that device, gain.</summary>
-public sealed record InputSettings(string Device = "", int Channel = 0, float GainDb = 0);
+/// <summary>One input (player): device, channel of that device, gain, effect chain.</summary>
+public sealed record InputSettings(string Device = "", int Channel = 0, float GainDb = 0, ChainSpec? Chain = null)
+{
+    /// <summary>The chain (never null). Treat it as immutable: edits build a new one.</summary>
+    public ChainSpec Effects => Chain ?? new ChainSpec();
+}
+
+/// <summary>A named chain, stored as JSON in the presets directory (or built in).</summary>
+public sealed record Preset(string Name, ChainSpec Chain);
 
 /// <summary>A user-defined tuning as stored in settings: notes low to high, e.g. "D2 A2 D3 G3 B3 E4".</summary>
 public sealed record CustomTuningData(string Name, Instrument Instrument, string Notes)
@@ -142,4 +156,5 @@ public sealed record CustomTuningData(string Name, Instrument Instrument, string
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Settings))]
 [JsonSerializable(typeof(InputSettings))]
+[JsonSerializable(typeof(Preset))]
 internal sealed partial class SettingsJson : JsonSerializerContext;

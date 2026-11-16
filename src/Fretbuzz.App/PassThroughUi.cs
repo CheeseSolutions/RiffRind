@@ -36,6 +36,7 @@ internal sealed class PassThroughUi : IDisposable
     private float _outPeakDisplay;
     private readonly Queue<(double Time, long Glitches)> _glitchHistory = new();
     private readonly TunerPanel _tuner;
+    private readonly PedalboardPanel _pedalboard;
     private double _lastFrame = Now;
 
     private string? _selectTab;
@@ -48,6 +49,7 @@ internal sealed class PassThroughUi : IDisposable
         _engineNote = engineNote;
         _settings = Settings.Load(settingsPath);
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
+        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false));
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -58,6 +60,7 @@ internal sealed class PassThroughUi : IDisposable
         style.WindowRounding = 0;
         style.FrameRounding = 3;
         ApplyParams();
+        _pedalboard.ApplyAll();
         RefreshDevices();
         if (_settings.AutoStart && _settings.IsConfigured) Start();
     }
@@ -92,7 +95,9 @@ internal sealed class PassThroughUi : IDisposable
     private void Change(Settings next, bool restart)
     {
         if (next == _settings) return;
+        var inputsChanged = next.Inputs.Count != _settings.Inputs.Count;
         _settings = next;
+        if (inputsChanged) _pedalboard.ApplyAll(); // a new input starts with its own (empty) chain
         _settingsDirty = true;
         _saveAt = Now + 0.5;
         if (restart && _running) Start();
@@ -121,6 +126,11 @@ internal sealed class PassThroughUi : IDisposable
                 DrawInputsSection();
                 DrawOutputSection();
                 DrawHealthSection();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Pedalboard", Select("pedalboard")))
+            {
+                _pedalboard.Draw();
                 ImGui.EndTabItem();
             }
             if (BeginTab("Tuner", Select("tuner")))

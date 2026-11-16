@@ -1,4 +1,5 @@
 using Fretbuzz.Audio;
+using Fretbuzz.Dsp;
 
 namespace Fretbuzz.Audio.Tests;
 
@@ -15,7 +16,13 @@ public unsafe class EngineCoreTests
         EngineCore.SetParam(ParamId.OutputVolumeDb, 0, 0);
         EngineCore.SetParam(ParamId.Mute, 0, 0);
         EngineCore.OnStart(1);
+        for (var k = 0; k < EngineAbi.MaxInputs; k++) EngineCore.SetChain(k, new ChainSpec());
     }
+
+    private static ChainSpec Spec(params (string Id, string Type, (string, float)[] Params)[] blocks) => new()
+    {
+        Blocks = [.. blocks.Select(b => new BlockSpec { Id = b.Id, Type = b.Type, Params = b.Params.ToDictionary(p => p.Item1, p => p.Item2) })],
+    };
 
     private void Run(long position = -1, bool xrun = false, long cycleStartNs = 0, long periodNs = 1_333_333, int inputs = 1)
     {
@@ -186,5 +193,102 @@ public unsafe class EngineCoreTests
             Volatile.Write(ref stop, true);
             audio.Join();
         }
+    }
+
+    [Fact]
+    public void Chain_processes_the_input_and_a_stereo_effect_splits_the_output()
+    {
+        Assert.Null(EngineCore.SetChain(0, Spec(("v", "volume", [("volume", -6.0206f)]))));
+        for (var i = 0; i < N; i++) _in[i] = 0.5f;
+        for (var k = 0; k < 40; k++) Run(); // let the 20 ms smoothing settle (snapped at build, so already there)
+        Assert.All(_l, v => Assert.Equal(0.25f, v, 3));
+        Assert.Equal(_l, _r);
+
+        Assert.Null(EngineCore.SetChain(0, Spec(("v", "volume", [("volume", -6.0206f)]), ("c", "chorus", [("mix", 100)]))));
+        var rng = new Random(1);
+        var differs = false;
+        for (var k = 0; k < 200; k++)
+        {
+            for (var i = 0; i < N; i++) _in[i] = (float)(rng.NextDouble() - 0.5);
+            Run();
+            for (var i = 0; i < N; i++) differs |= Math.Abs(_l[i] - _r[i]) > 1e-3;
+        }
+        Assert.True(differs, "chorus output should be stereo");
+    }
+
+    [Fact]
+    public void Rebuilding_a_chain_keeps_instances_by_id_and_reports_unknown_types()
+    {
+        EngineCore.SetChain(0, Spec(("a", "delay", []), ("b", "reverb", [])));
+        var delay = EngineCore.ChainOf(0).Blocks[0];
+        var reverb = EngineCore.ChainOf(0).Blocks[1];
+        var error = EngineCore.SetChain(0, Spec(("b", "reverb", [("mix", 50)]), ("x", "nonsense", []), ("a", "delay", [])));
+        Assert.Contains("nonsense", error);
+        var blocks = EngineCore.ChainOf(0).Blocks;
+        Assert.Equal(2, blocks.Count);
+        Assert.Same(reverb, blocks[0]);
+        Assert.Same(delay, blocks[1]);
+        Assert.Equal(50, blocks[0].GetParam(blocks[0].Info.IndexOf("mix")));
+        // Duplicate ids and junk from raw JSON don't throw or leak.
+        Assert.Null(EngineCore.SetChain(0, ChainSpec.FromJson("""{"Blocks":[{"Id":"d","Type":"delay","Params":null},{"Id":"d","Type":"delay"}]}""")));
+        Assert.Contains("type", EngineCore.SetChain(0, ChainSpec.FromJson("""{"Blocks":[null,{"Id":null,"Type":null}]}""")));
+        EngineCore.SetChain(0, Spec(("b", "reverb", [])));
+        reverb = EngineCore.ChainOf(0).Blocks[0];
+        // Same id, different type: a new instance.
+        EngineCore.SetChain(0, Spec(("b", "chorus", [])));
+        Assert.NotSame(reverb, EngineCore.ChainOf(0).Blocks[0]);
+    }
+
+    [Fact]
+    public void Process_with_a_full_chain_does_not_allocate()
+    {
+        EngineCore.SetChain(0, Spec([.. EffectCatalog.All.Select(i => (i.Type, i.Type, Array.Empty<(string, float)>()))]));
+        for (var i = 0; i < N; i++) _in[i] = MathF.Sin(i * 0.2f) * 0.3f;
+        for (var k = 0; k < 20; k++) Run();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var k = 0; k < 500; k++)
+        {
+            if (k == 100) EngineCore.SetBlockParam(0, 3, 0, 40);
+            if (k == 200) EngineCore.SetBlockEnabled(0, 5, false);
+            Run();
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.All(_l, v => Assert.True(float.IsFinite(v)));
+    }
+
+    [Fact]
+    public void Chains_can_be_swapped_while_the_audio_thread_runs()
+    {
+        EngineCore.OnStart(1);
+        using var stop = new CancellationTokenSource();
+        var callbacks = 0;
+        var audio = new Thread(() =>
+        {
+            var input = new float[N];
+            var l = new float[N];
+            var r = new float[N];
+            for (var i = 0; i < N; i++) input[i] = MathF.Sin(i * 0.3f) * 0.3f;
+            fixed (float* pi = input, pl = l, pr = r)
+            {
+                var ptrs = stackalloc float*[] { pi };
+                while (!stop.IsCancellationRequested)
+                {
+                    EngineCore.Process(ptrs, 1, pl, pr, N, 48000, 0, 1_333_333, -1, false);
+                    for (var i = 0; i < N; i++) if (!float.IsFinite(pl[i]) || !float.IsFinite(pr[i])) throw new InvalidOperationException("non-finite output");
+                    callbacks++;
+                }
+            }
+        });
+        audio.Start();
+        var types = EffectCatalog.All.Select(i => i.Type).ToArray();
+        var rng = new Random(5);
+        for (var k = 0; k < 200; k++)
+        {
+            var blocks = Enumerable.Range(0, rng.Next(0, 6)).Select(j => { var t = types[rng.Next(types.Length)]; return ($"{t}{rng.Next(3)}", t, Array.Empty<(string, float)>()); }).DistinctBy(b => b.Item1).ToArray();
+            EngineCore.SetChain(0, Spec(blocks));
+        }
+        stop.Cancel();
+        audio.Join();
+        Assert.True(callbacks > 100, $"{callbacks} callbacks");
     }
 }

@@ -48,6 +48,16 @@ var gainDb = float.Parse(Opt("--gain") ?? "0");
 for (var k = 0; k < EngineAbi.MaxInputs; k++) engine.SetParam(ParamId.InputGainDb, k, gainDb);
 engine.SetParam(ParamId.OutputVolumeDb, 0, float.Parse(Opt("--vol") ?? "0"));
 engine.SetParam(ParamId.Mute, 0, Flag("--mute") ? 1 : 0);
+if (Opt("--chain") is { } chainArg)
+{
+    // A ChainSpec as JSON, inline or in a file; "all" = every effect in the catalog (worst-case load).
+    var json = chainArg == "all"
+        ? new Fretbuzz.Dsp.ChainSpec { Blocks = [.. Fretbuzz.Dsp.EffectCatalog.All.Select(i => new Fretbuzz.Dsp.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson()
+        : File.Exists(chainArg) ? File.ReadAllText(chainArg) : chainArg;
+    for (var k = 0; k < Math.Max(1, config.InputCount); k++)
+        if (engine.SetChain(k, json) is { } chainError) { Console.Error.WriteLine($"chain: {chainError}"); engine.Dispose(); return; }
+    Console.WriteLine($"chain: {json}");
+}
 
 var tune = command == "tune";
 var error = engine.Start(config);
@@ -75,6 +85,14 @@ if (tune)
 }
 if (error is not null) Console.WriteLine($"start: {error}");
 static string Db(float x) => x <= 0 ? " -inf" : $"{20 * MathF.Log10(x),5:F1}";
+// --swap: rebuild the chain 20×/s, alternating two chains (stress test for preset switching).
+var swapJson = new[]
+{
+    new Fretbuzz.Dsp.ChainSpec { Blocks = [.. Fretbuzz.Dsp.EffectCatalog.All.Select(i => new Fretbuzz.Dsp.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson(),
+    new Fretbuzz.Dsp.ChainSpec { Blocks = [new() { Id = "od", Type = "overdrive" }, new() { Id = "x", Type = "reverb" }] }.ToJson(),
+};
+var swaps = 0;
+using var swapper = Flag("--swap") ? new Timer(_ => engine.SetChain(0, swapJson[swaps++ & 1]), null, 0, 50) : null;
 for (var t = 1; t <= seconds; t++)
 {
     Thread.Sleep(1000);
@@ -87,5 +105,6 @@ for (var t = 1; t <= seconds; t++)
         $"xrun {s.BackendXruns} | cb p99 {s.CallbackP99Us}us max {s.CallbackMaxUs}us end max {s.EndOffsetMaxUs}us | " +
         $"lat cap {s.CaptureLatencyFrames} play {s.PlaybackLatencyFrames} = {rt} | gc {s.EngineGcCount} alloc {s.BytesAllocatedInCallback}");
 }
+if (swapper is not null) Console.WriteLine($"chain rebuilds: {swaps}");
 engine.Stop();
 engine.Dispose();

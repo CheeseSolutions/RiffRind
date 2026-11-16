@@ -22,8 +22,10 @@
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
     <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
     <Project Path="tests/Fretbuzz.App.Tests/Fretbuzz.App.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
   </Folder>
 </Solution>
