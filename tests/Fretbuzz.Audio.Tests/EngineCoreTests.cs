@@ -140,6 +140,28 @@ public unsafe class EngineCoreTests
     }
 
     [Fact]
+    public void Tap_publishes_the_cycle_time_of_each_block()
+    {
+        EngineCore.OnStart(1);
+        var tap = EngineCore.CreateTap(TapSpec.Of(1024, TapSource.Input(0), TapSource.ChainOutput));
+        try
+        {
+            Assert.Equal(0, tap.ReadTime().Rate);
+            Run(cycleStartNs: 5_000_000_000);
+            Run(cycleStartNs: 5_000_000_000 + 1_333_333);
+            var time = tap.ReadTime();
+            Assert.Equal(48000, time.Rate);
+            Assert.Equal(5_000_000_000 + 1_333_333, time.CycleNs);
+            Assert.Equal(N * 2, time.SampleIndex);                       // the second block starts after the first
+            Assert.Equal(0, tap.ReadPosition);
+            // Frame 0 of the first block (sample 0) is one block earlier; frame 10 of the second, 10 frames later.
+            Assert.Equal(5_000_000_000 + 1_333_333 - (long)Math.Round(N / 48000.0 * 1e9), time.TimeOf(0, channels: 2));
+            Assert.Equal(5_000_000_000 + 1_333_333 + (long)Math.Round(10 / 48000.0 * 1e9), time.TimeOf(N * 2 + 20, channels: 2));
+        }
+        finally { EngineCore.DestroyTap(tap); }
+    }
+
+    [Fact]
     public void Full_tap_drops_whole_blocks_and_other_taps_are_unaffected()
     {
         var small = EngineCore.CreateTap(TapSpec.Of(1, TapSource.Input(0)));   // rounded up to one max block

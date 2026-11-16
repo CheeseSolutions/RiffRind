@@ -65,6 +65,15 @@ public sealed record Settings
     /// <summary>The track name chosen in the Play tab.</summary>
     public string PlayTrack { get; set; } = "";
     public Fretbuzz.Views.ViewSettings View { get; set; } = new();
+    /// <summary>A/V latency offsets measured per output (<see cref="OutputKey"/>): a wireless speaker and a wired one differ.</summary>
+    public Dictionary<string, AvOffsets> AvOffsets { get; set; } = new();
+    /// <summary>Calibrate by strumming the guitar (exact timing) rather than pressing Space.</summary>
+    public bool CalibrateWithGuitar { get; set; } = true;
+
+    [JsonIgnore] public string OutputKey => $"{Backend}/{OutputDevice}";
+    [JsonIgnore] public AvOffsets CurrentAv => AvOffsets.TryGetValue(OutputKey, out var av) ? av : new();
+
+    public Settings WithAv(AvOffsets av) => this with { AvOffsets = new Dictionary<string, AvOffsets>(AvOffsets) { [OutputKey] = av } };
 
     // Version 1 fields, read for migration only (never written).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }
@@ -129,6 +138,7 @@ public sealed record Settings
             PlaySong = PlaySong ?? "",
             PlayTrack = PlayTrack ?? "",
             View = View ?? new(),
+            AvOffsets = AvOffsets ?? new(),
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,
@@ -186,6 +196,19 @@ public sealed record CustomTuningData(string Name, Instrument Instrument, string
         try { return Tuning.Parse(Name, Instrument, Notes, isCustom: true); }
         catch (FormatException) { return null; }
     }
+}
+
+/// <summary>
+/// Measured A/V offsets for one output. <see cref="AudioMs"/>: how much later the song is heard than the backend
+/// reports (added to its output latency). <see cref="VideoMs"/>: how much later a frame is seen than drawn (views
+/// draw that far ahead). Settable properties: the source generator would zero missing init-only ones.
+/// </summary>
+public sealed record AvOffsets
+{
+    public float AudioMs { get; set; }
+    public float VideoMs { get; set; }
+    /// <summary>How they were measured ("guitar", "keyboard", "manual").</summary>
+    public string Input { get; set; } = "";
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]

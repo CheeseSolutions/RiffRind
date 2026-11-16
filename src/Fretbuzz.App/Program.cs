@@ -1,3 +1,4 @@
+using Fretbuzz.Audio;
 using Fretbuzz.App;
 using Fretbuzz.Engine;
 using Fretbuzz.Render;
@@ -42,14 +43,15 @@ using var imgui = new ImGuiBackend(window.Gl);
 var gl = window.Gl;
 var seekIndex = Array.IndexOf(args, "--seek");
 double? seek = seekIndex >= 0 && seekIndex + 1 < args.Length && double.TryParse(args[seekIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : null;
-ui.Initialize(gl, seek);
+var events = new KeyTimes(imgui, Monotonic.NowNs);
+ui.Initialize(gl, events, seek);
 
 var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
 var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null; // PPM after 2.5 s, then quit
 var clock = System.Diagnostics.Stopwatch.StartNew();
 double last = 0, nextFrame = 0, drawMax = 0, drawSum = 0, frameMax = 0;
 var frames = 0;
-while (window.Pump(imgui))
+while (window.Pump(events))
 {
     var now = clock.Elapsed.TotalMilliseconds;
     var dt = now - last;

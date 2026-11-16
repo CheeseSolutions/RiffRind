@@ -75,7 +75,7 @@ internal sealed class PlayPanel : IDisposable
         // The view fills the rest of the tab.
         var size = ImGui.GetContentRegionAvail();
         if (size.X < 16 || size.Y < 16 || _session.Chart is not { } chart) return;
-        var time = _session.ChartTime;
+        var time = _session.ViewTime;
         switch (view.Mode)
         {
             case ViewMode.Tab or ViewMode.TechnicalTab:

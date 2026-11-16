@@ -43,6 +43,7 @@ internal sealed class PassThroughUi : IDisposable
     private readonly SongsPanel _songs;
     private readonly SongSession _session;
     private PlayPanel? _play;
+    private CalibrationPanel? _calibration;
     private Fretbuzz.Render.Font? _font;
     private volatile bool _rescanDone;
     private double _lastFrame = Now;
@@ -72,8 +73,9 @@ internal sealed class PassThroughUi : IDisposable
 
     /// <param name="gl">The window's GL context (the Play tab draws with it).</param>
     /// <param name="seek">--seek: where the Play tab starts (seconds).</param>
-    public void Initialize(Silk.NET.OpenGL.GL gl, double? seek = null)
+    public void Initialize(Silk.NET.OpenGL.GL gl, Fretbuzz.Render.KeyTimes keys, double? seek = null)
     {
+        _calibration = new CalibrationPanel(_engine, _session, keys, () => _status, () => _settings, next => Change(next, restart: false));
         _font = new Fretbuzz.Render.Font(gl);
         _play = new PlayPanel(gl, _font, _session, _songs, () => _settings, next => Change(next, restart: false), seek);
         var style = ImGui.GetStyle();
@@ -176,6 +178,11 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Play", Select("play")))
             {
                 _play?.Draw();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Calibration", Select("calibration")))
+            {
+                _calibration?.Draw();
                 ImGui.EndTabItem();
             }
             if (BeginTab("Tuner", Select("tuner")))
@@ -480,6 +487,7 @@ internal sealed class PassThroughUi : IDisposable
     public void Dispose()
     {
         ReleaseGraphics();
+        _calibration?.Dispose();
         _session.Dispose();
         _record.Dispose();
         _tuner.Dispose();

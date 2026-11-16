@@ -74,8 +74,8 @@ internal sealed class SongSession : IDisposable
         set { if (Clock is SongPlayer p) p.Volume = EngineCore.DbToGain(value); }
     }
 
-    /// <summary>Output latency the listener hears the engine with (seconds).</summary>
-    public double OutputLatency
+    /// <summary>The output latency the backend reports (seconds).</summary>
+    public double ReportedLatency
     {
         get
         {
@@ -84,6 +84,12 @@ internal sealed class SongSession : IDisposable
             return s.SampleRate > 0 ? frames / s.SampleRate : 0;
         }
     }
+
+    /// <summary>Output latency the listener hears the engine with (seconds): reported plus the calibrated offset.</summary>
+    public double OutputLatency => ReportedLatency + _settings().CurrentAv.AudioMs / 1000.0;
+
+    /// <summary>How far ahead of the heard audio the views draw, for the display's own lag (seconds).</summary>
+    public double VideoLatency => _settings().CurrentAv.VideoMs / 1000.0;
 
     public bool EngineRunning
     {
@@ -100,7 +106,36 @@ internal sealed class SongSession : IDisposable
     /// <summary>The chart time being heard now (audio time minus the source's offset).</summary>
     public double ChartTime => AudioTime - (Song?.Audio?.Offset ?? 0);
 
+    /// <summary>The chart time to draw now: what will be heard when this frame reaches the screen.</summary>
+    public double ViewTime => ChartTime + VideoLatency;
+
     public double Duration => Math.Max(Clock?.Duration ?? 0, Song?.Length ?? 0);
+
+    private (LibraryEntry Entry, Song Song, int Track, double Position)? _resume;
+
+    /// <summary>
+    /// Plays a click track through the engine instead of the song (calibration). The song is remembered and
+    /// reopened, paused at the same place, by <see cref="EndClicks"/>.
+    /// </summary>
+    public SongPlayer? StartClicks(Func<ClickTrack> clicks, double seconds)
+    {
+        if (Song is not null && Entry is not null) _resume = (Entry, Song, TrackIndex, AudioTime);
+        Close();
+        if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
+        if (_stream.IsNull) return null;
+        var player = new SongPlayer(_stream, clicks, seconds) { Volume = EngineCore.DbToGain(_settings().SongVolumeDb) };
+        Clock = player;
+        return player;
+    }
+
+    public void EndClicks()
+    {
+        if (Song is null) Close();
+        if (_resume is not { } r) return;
+        _resume = null;
+        Open(r.Entry, r.Song, r.Track);
+        Clock?.Seek(r.Position);
+    }
 
     public void Close()
     {

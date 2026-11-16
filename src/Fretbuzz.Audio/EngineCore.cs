@@ -300,7 +300,7 @@ public static unsafe class EngineCore
             }
         }
 
-        WriteTaps(inputs, inputCount, frames);
+        WriteTaps(inputs, inputCount, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
 
         // The song after the taps (recordings stay guitar-only), before the master volume.
         var song = Volatile.Read(ref _song);
@@ -342,7 +342,7 @@ public static unsafe class EngineCore
         Interlocked.Increment(ref _callbackGeneration); // even: outside
     }
 
-    private static void WriteTaps(float** inputs, int inputCount, int frames)
+    private static void WriteTaps(float** inputs, int inputCount, int frames, int rate, long cycleNs)
     {
         for (var slot = 0; slot < MaxTaps; slot++)
         {
@@ -365,7 +365,9 @@ public static unsafe class EngineCore
                 else
                     for (var i = 0; i < frames; i++) dst[i * channels] = src[i];
             }
-            new NativeFloatRing(pointer).TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
+            var ring = new NativeFloatRing(pointer);
+            ring.PublishTime(cycleNs, rate);
+            ring.TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
         }
     }
 
