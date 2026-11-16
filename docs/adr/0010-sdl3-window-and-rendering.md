@@ -15,7 +15,7 @@
 
 ## Consequences
 
-- The dev app moves from Silk.NET windowing to SDL3 at the start of M8. Its Wayland "no vsync" workaround goes away with it, if the resize stays smooth.
+- The dev app moved from Silk.NET windowing to SDL3 in M8 stage 1 (`src/Fretbuzz.Render`); its Wayland "no vsync" workaround is gone. ImGui.NET went from 1.90 to 1.91 with it.
 - About 4 MB more native library per platform.
 - ppy bundles SDL from main (3.5.x). The zlib `SDL3-CS` package tracks stable releases if we need to pin one.
 - Windows and macOS behaviour is unverified until there's hardware (PLAN §9c).

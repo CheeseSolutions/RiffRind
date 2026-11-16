@@ -20,7 +20,8 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(6, EngineAbi.Version);
+        Assert.Equal(8, EngineAbi.Version);
+        Assert.Equal(0x31534246, SongStream.Magic); // "FBS1": bump it (and the version) when the SongStream layout changes
         Assert.Equal(64, Unsafe.SizeOf<BridgeHeader>());   // PluginBridge's slot offset depends on it
         Assert.Equal(32, Unsafe.SizeOf<BridgeSlot>());
         Assert.Equal(8, Unsafe.SizeOf<BridgeSignal>());

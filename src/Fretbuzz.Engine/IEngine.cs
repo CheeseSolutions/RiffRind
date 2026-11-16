@@ -22,6 +22,13 @@ public interface IEngine : IDisposable
     NativeFloatRing CreateTap(in TapSpec spec);
     void DestroyTap(NativeFloatRing tap);
 
+    /// <summary>
+    /// The song stream (M8): stereo song audio the app writes at the device rate, mixed into the output on the
+    /// engine's clock. Null if one exists already; destroy it when done.
+    /// </summary>
+    SongStream CreateSongStream(int frames);
+    void DestroySongStream(SongStream stream);
+
     /// <summary>Installs an input's effect chain (ChainSpec JSON). Null on success, otherwise the error.</summary>
     string? SetChain(int input, string json);
     /// <summary>Changes a parameter of block <paramref name="block"/> (index in the chain) without rebuilding it.</summary>
@@ -86,6 +93,8 @@ public sealed class InProcessEngine : IEngine
 
     public NativeFloatRing CreateTap(in TapSpec spec) => new(EngineApi.CreateTap(spec));
     public void DestroyTap(NativeFloatRing tap) => EngineApi.DestroyTap(tap.Pointer);
+    public SongStream CreateSongStream(int frames) => new(EngineApi.CreateSongStream(frames));
+    public void DestroySongStream(SongStream stream) => EngineApi.DestroySongStream(stream.Pointer);
     public string? SetChain(int input, string json) => EngineApi.SetChain(input, System.Text.Encoding.UTF8.GetBytes(json));
     public void SetBlockParam(int input, int block, int param, float value) => EngineApi.SetBlockParam(input, block, param, value);
     public void SetBlockEnabled(int input, int block, bool enabled) => EngineApi.SetBlockEnabled(input, block, enabled);

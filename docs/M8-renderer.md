@@ -1,0 +1,89 @@
+# M8: Renderer and views
+
+Songs play inside the app now. The engine mixes the song's audio with the guitar (one clock), and the Play tab draws the chart in sync: a 3D highway, a tab, a technical tab, or the highway with a tab underneath. A Calibration tab measures how late you hear the audio and see a frame on your own setup. Built on S5's choice: SDL3 + OpenGL 3.3 + our own renderer ([ADR 0010](adr/0010-sdl3-window-and-rendering.md)).
+
+## Using it
+
+- **Songs tab:** select a song, then **Play** (audio only) or **Open in Play tab**. Songs without audio (Guitar Pro, MusicXML) run on a silent timer.
+- **Play tab:**
+  - track picker, play/pause, seek bar and song volume (shared with the Songs tab);
+  - view: Highway, Tab, Technical tab, Highway + tab (**V** cycles);
+  - note speed, tab speed, left-handed, low string on top, fret numbers on notes, fingers. All settings are saved;
+  - **Space** plays/pauses, **←/→** seek 5 s. The last song and track reopen at start.
+- **Calibration tab** (once per output device; the offsets are stored per backend + output):
+  1. **Audio test:** clicks play; strum the guitar (or press Space) on each click. 16 strums after 4 warm-up clicks.
+  2. **Video test:** silent; strum when a falling block hits the line.
+  3. **Check:** clicks and blocks together, using both offsets: they should land at the same moment.
+  - Both tests should use the same input. A key's own delay then cancels out of the views' sync. Your guitar is muted during the tests, so you don't line up its sound with the click.
+  - Both offsets can be fine-tuned by hand.
+- **App flags:** `--tab play|calibration|...`, `--seek <seconds>`.
+- **Environment switches:** `FRETBUZZ_VSYNC=0`, `FRETBUZZ_FRAME_STATS=1`, `FRETBUZZ_SCREENSHOT=file.ppm` (saves after 2.5 s, then quits).
+
+## How sync works
+
+- **Song audio** goes through the engine's song stream (ABI v7). This is shared memory with a stereo ring, fed by `SongPlayer` through `StereoResampler`. It is mixed after the taps (recordings stay guitar-only) and before the master volume.
+- **The song clock:** each audio cycle publishes its cycle time and frame count (seqlock). The audio heard now is:
+  `frames before the cycle + (now − cycle time − output latency) × rate`
+  where output latency = the backend's reported latency + the calibrated **audio offset**.
+- **The views** draw at the chart time heard now + the calibrated **video offset**: what will be heard when the frame reaches the screen.
+- **Input timing (ABI v8):** taps publish each block's cycle time and start index, so any input sample has a CLOCK_MONOTONIC time. The calibration times strums with it; scoring (M9/M10) will use the same mapping.
+- **Key presses** are timed from SDL's event timestamps (`KeyTimes`), not from the frame that saw them.
+
+## Pieces
+
+- **Fretbuzz.Render:**
+  - `GameWindow` (SDL3 + GL 3.3), `ImGuiBackend`;
+  - `Font` (stb_truetype atlas, Noto Sans under the OFL in `third_party/fonts`), `TextBatch`;
+  - `BoxBatch` (instanced lit boxes with fog), `ShapeBatch` (2D);
+  - `RenderTarget` (MSAA FBO), `KeyTimes`.
+- **Fretbuzz.Views:**
+  - `ChartData`, built once per track: sorted notes, chord frames, hand positions, rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
+  - `HighwayView`, `TabView` (plain and technical), `ViewColors`, `ViewSettings`.
+  - Nothing allocates per frame; draw time is about 1 ms.
+- **Fretbuzz.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.
+- **Fretbuzz.Analysis.Timing:** `OnsetDetector` (strums, jump over the recent level, works over ringing chords), `TapAligner` (median offset and spread).
+- **App:** `SongSession` (current song, clock, track, offsets), `PlayPanel`, `CalibrationPanel`.
+
+## Highway
+
+- **Neck:** frets, inlay lanes, strings at the now line, the hand-position zone, beat and bar lines with bar numbers.
+- **Notes:** gems, open-string bars, chord frames with names (repeats unnamed), high-density chords.
+- **Tails:**
+  - sustains;
+  - slides, which angle across to the target fret;
+  - bends, which lift the tail by the bend;
+  - vibrato, which wiggles it;
+  - tremolo, which dashes it.
+- **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
+- **HUD:** section, next section, time, track. The camera follows the hand position.
+
+## Tab views
+
+- **Tab:** fret numbers spaced by time past a playhead, in string colors. Sustains, chord names, sections, bar numbers, P.M./let-ring spans, bends, h/p arcs, slides and short marks.
+- **Technical tab:** adds:
+  - rhythm: stems, beams per beat, flags, dots and rests;
+  - fingerings;
+  - h/p labels, vibrato and tremolo marks, time-signature changes.
+  - Triplets show as the nearest straight value.
+- **String colors** start from the lowest string, so a bass matches the guitar and a 7/8-string adds colors below. Left-handed mirrors the highway only; tab reads the same for left-handed players.
+
+## Tests
+
+- **Engine:** song stream (mixing, fades, clock, flush), tap timing, ABI v8.
+- **Playback:** resampler accuracy (sines at three rate pairs < 1e-5), player play/pause/seek/position/end, silent clock.
+- **Views:** chart data (sorting, bounds, chord frames, hand look-up), rhythm quantization, onsets and rests, string links, string colors.
+- **Timing:** onset detection on synthetic strums (within 1 ms, including re-strums over a ringing chord, no false onsets on noise), tap alignment (median, warm-up and stray taps ignored).
+
+## Verified
+
+By the user, 2026-11-16:
+
+- **Stage 1:** the dev app on SDL3.
+- **Stage 2:** song audio through the engine.
+- **Stage 3:** the highway with a real CDLC and a Guitar Pro 4 file.
+- **Stage 4:** tab and technical tab views, all in sync.
+- **Stage 5:** calibrated by strumming; a song afterwards "feels spot on".
+
+## Not verified yet
+
+- Windows (WASAPI/ASIO song playback, Win32 window): postponed like M3.

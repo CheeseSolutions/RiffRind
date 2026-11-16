@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Window, input and rendering (ADR 0010): SDL3 via ppy.SDL3-CS (MIT; SDL is zlib), OpenGL 3.3 core via
+       Silk.NET.OpenGL's bindings (MIT), Dear ImGui via ImGui.NET (MIT), text via StbTrueTypeSharp (MIT/Unlicense). -->
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <PackageReference Include="Silk.NET.OpenGL" Version="2.22.0" />
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Noto Sans (SIL OFL 1.1, unmodified; fonts may be OFL, see PLAN §1). -->
+    <None Include="../../third_party/fonts/NotoSans-*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../third_party/fonts/OFL.txt" Link="fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

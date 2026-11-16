@@ -88,6 +88,11 @@ public static class EngineApi
 
     public static void DestroyTap(nint ring) => EngineCore.DestroyTap(new NativeFloatRing(ring));
 
+    /// <summary>Creates the song stream (<see cref="SongStream"/> layout); 0 if one exists already.</summary>
+    public static nint CreateSongStream(int frames) => EngineCore.CreateSongStream(frames).Pointer;
+
+    public static void DestroySongStream(nint stream) => EngineCore.DestroySongStream(new SongStream(stream));
+
     /// <summary>Installs an input's chain from <see cref="Fretbuzz.Dsp.ChainSpec"/> JSON (UTF-8). Null on success, else the error.</summary>
     public static string? SetChain(int input, ReadOnlySpan<byte> json)
     {

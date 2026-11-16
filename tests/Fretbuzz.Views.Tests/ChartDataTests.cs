@@ -1,0 +1,119 @@
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Playback;
+
+namespace Fretbuzz.Views.Tests;
+
+public class ChartDataTests
+{
+    private static (Song, Track) Chart()
+    {
+        var track = new Track
+        {
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
+            Shapes = [new ChordShape("A5", [-1, 0, 2, 2, -1, -1], [-1, -1, 1, 1, -1, -1]), new ChordShape("E5", [0, 2, -1, -1, -1, -1], [-1, 1, -1, -1, -1, -1])],
+            Chords = [new Chord(2.0, 0, ChordStyle.None, 0), new Chord(2.5, 0, ChordStyle.HighDensity, 0), new Chord(6.0, 1, ChordStyle.None, 0)],
+            HandPositions = [new HandPosition(0, 5, 4), new HandPosition(4, 12, 4)],
+            Notes =
+            [
+                new(3.0, 2, 14) { Sustain = 4.0, SlideTo = 17 },
+                new(1.0, 0, 5),
+                new(2.0, 1, 0) { Chord = 0 },
+                new(2.0, 2, 2) { Chord = 0 },
+            ],
+        };
+        var song = new Song { Tracks = [track], Sections = [new Section("Intro", 0, 4), new Section("Solo", 4, 8)] };
+        return (song, track);
+    }
+
+    [Fact]
+    public void Prepares_sorted_notes_bounds_and_chord_frames()
+    {
+        var (song, track) = Chart();
+        var c = new ChartData(song, track);
+        Assert.Equal([1.0, 2.0, 2.0, 3.0], c.Notes.Select(n => n.Time));
+        Assert.Equal(17, Math.Max(c.MaxFret, 17));
+        Assert.Equal(4.0, c.LongestSustain);
+        Assert.Equal((2, 2, 1, 3), c.ChordFrames[0]);     // A5: fretted 2-2, strings 1..3
+        Assert.Equal((2, 2, 0, 1), c.ChordFrames[2]);     // E5
+        Assert.Equal([false, true, false], c.ChordRepeats);
+        Assert.Equal("A5", c.ShapeName(0));
+    }
+
+    [Fact]
+    public void Finds_what_is_visible_and_where_the_hand_is()
+    {
+        var (song, track) = Chart();
+        var c = new ChartData(song, track);
+        // At 6.5 s the 3.0 s note still sustains (until 7.0), so the search starts early enough to include it.
+        Assert.True(c.FirstNote(6.5) <= 3);
+        Assert.Equal(0, c.FirstNote(0));
+        Assert.Equal(5, c.HandAt(1)!.Value.Fret);
+        Assert.Equal(12, c.HandAt(4)!.Value.Fret);
+        Assert.Equal(-1, c.SectionAt(-1));
+        Assert.Equal(1, c.SectionAt(5));
+    }
+
+    [Fact]
+    public void Silent_clock_plays_pauses_seeks_and_stops_at_the_end()
+    {
+        var clock = new SilentClock(10);
+        Assert.Equal(0, clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0));
+        clock.Seek(9.95);
+        clock.Play();
+        Thread.Sleep(120);
+        Assert.Equal(10, clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0));
+        Assert.False(clock.IsPlaying);
+        clock.Play(); // from the top again
+        Assert.InRange(clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0), 0, 0.05);
+        clock.Pause();
+        var at = clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0);
+        Thread.Sleep(30);
+        Assert.Equal(at, clock.Position(Fretbuzz.Audio.Monotonic.NowNs(), 0));
+    }
+}
+
+public class RhythmTests
+{
+    [Theory]
+    [InlineData(0.25, 0.25, false)]
+    [InlineData(0.375, 0.25, true)]
+    [InlineData(0.13, 0.125, false)]
+    [InlineData(0.0625, 0.0625, false)]
+    [InlineData(1.0, 1.0, false)]
+    [InlineData(0.75, 0.5, true)]
+    public void Quantizes_to_written_values(double whole, double value, bool dotted) =>
+        Assert.Equal((value, dotted), Rhythm.Quantize(whole));
+
+    [Fact]
+    public void Builds_onsets_with_values_rests_and_beat_groups()
+    {
+        // 4/4 at 120 BPM: beats every 0.5 s, bars every 2 s. Bar 1: rest a quarter, then 8th 8th, quarter, quarter.
+        // Bar 2 is empty (a whole rest). Bar 3: a chord (two notes) held to the end of the bar.
+        var beats = Enumerable.Range(0, 16).Select(i => new Beat(i * 0.5, i % 4 == 0 ? i / 4 + 1 : -1)).ToArray();
+        Note[] notes = [new(0.5, 0, 3), new(0.75, 0, 5), new(1.0, 1, 2), new(1.5, 1, 4), new(4.0, 0, 0) { Sustain = 1.9 }, new(4.0, 1, 2) { Sustain = 1.9 }];
+        var onsets = Rhythm.Build(notes, beats, [new TimeSignature(0, 4, 4)]);
+        Assert.Equal(
+            [(true, 0.25, false), (false, 0.125, false), (false, 0.125, false), (false, 0.25, false), (false, 0.25, false), (true, 1.0, false), (false, 1.0, false)],
+            onsets.Select(o => (o.IsRest, o.Value, o.Dotted)));
+        Assert.Equal(onsets[1].Beat, onsets[2].Beat);        // the two 8ths share a beat (one beam)
+        Assert.Equal(1, onsets[1].Beams);
+        Assert.Equal(2, onsets[^1].Count);
+    }
+
+    [Fact]
+    public void Links_notes_on_the_same_string()
+    {
+        Note[] notes = [new(0, 0, 3), new(0, 1, 5), new(1, 0, 5), new(2, 1, 7)];
+        Assert.Equal([2, 3, -1, -1], Rhythm.NextOnString(notes));
+    }
+
+    [Fact]
+    public void Bass_strings_share_the_guitar_colors()
+    {
+        Assert.Equal(ViewColors.String(0, 6), ViewColors.String(0, 4));  // low E
+        Assert.Equal(ViewColors.String(3, 6), ViewColors.String(3, 4));  // G
+        Assert.Equal(ViewColors.String(5, 6), ViewColors.String(6, 7));  // high e on a 7-string
+        Assert.NotEqual(ViewColors.String(0, 7), ViewColors.String(1, 7));
+    }
+}

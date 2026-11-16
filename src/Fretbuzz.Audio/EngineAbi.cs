@@ -14,8 +14,10 @@ public static class EngineAbi
     /// 5: host plugin bridges (fb_bridge_create, fb_bridge_get, fb_bridge_destroy, fb_bridge_signal, fb_plugin_callback).
     /// 6: native CLAP/VST3 plugins (fb_native_request, fb_native_response, fb_native_idle, fb_native_param_get,
     ///    fb_native_param_set, fb_native_param_text); chain blocks of type "native".
+    /// 7: the song stream (fb_song_create, fb_song_destroy; <see cref="SongStream"/> layout).
+    /// 8: taps carry the timing of their last block (<see cref="NativeFloatRing.ReadTime"/>), for input timestamps.
     /// </summary>
-    public const int Version = 6;
+    public const int Version = 8;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
     public const int NameBytes = 256;

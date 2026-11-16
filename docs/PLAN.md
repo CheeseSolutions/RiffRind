@@ -15,7 +15,7 @@ Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11
 | Effect API | C# plugins (AssemblyLoadContext, hot reload) | Plugins run on the audio thread, so the SDK must make zero allocation easy and detectable |
 | Songs | Import Rocksmith CDLC (PSARC), Guitar Pro / MusicXML, RB3 Pro Guitar MIDI | Everything normalizes into one in-memory song model; an on-disk native format is deferred |
 | Instruments | 6-string, 7/8-string, bass 4/5-string, left-handed views | String count and tuning are data, never constants. Pitch detection must go down to ~31 Hz (low B on bass) |
-| License | MIT, only permissive deps (MIT/BSD/Apache/zlib/MPL) | GPL projects (Guitarix, RocksmithToolkitLib, Rubber Band, aubio) are used as **reference only** |
+| License | MIT, only permissive deps (MIT/BSD/Apache/zlib/MPL); fonts may be SIL OFL (decided 2026-11-16) | GPL projects (Guitarix, RocksmithToolkitLib, Rubber Band, aubio) are used as **reference only** |
 | Latency target | ≤ 10 ms round trip, excluding the output device's own latency | 64–128 frame buffers at 48 kHz |
 | Linux backend | **Native PipeWire `pw_filter`**, JACK API as fallback, decided by S2 | [ADR 0002](adr/0002-linux-backend-pipewire.md) |
 | Workflow | One branch per milestone, merged after the user verifies it | Commits on the milestone branch |
@@ -153,7 +153,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M | Name | Scope |
 |---|---|---|
 | M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
-| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration |
+| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16)* |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty) |
 | M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking |

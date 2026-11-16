@@ -54,6 +54,10 @@ public static unsafe class EngineCore
     private static readonly nint[] TapRings = new nint[MaxTaps];
     private static readonly TapSpec[] TapSpecs = new TapSpec[MaxTaps];
     private static readonly Lock TapLock = new(); // control threads only
+    // The song's backing audio (M8): one stream, published by pointer like a tap.
+    private static nint _song;
+    private static readonly Lock SongLock = new(); // control threads only
+
     /// <summary>Odd while a callback is running; lets <see cref="DestroyTap"/> wait until no callback still uses a ring.</summary>
     private static long _callbackGeneration;
 
@@ -133,6 +137,36 @@ public static unsafe class EngineCore
             Volatile.Write(ref TapRings[slot], 0);
             WaitForCallbackBoundary(); // a callback that started before the unpublish may still hold the pointer
             ring.Free();
+        }
+    }
+
+    // ---------------- song stream ----------------
+
+    /// <summary>
+    /// Creates the song stream (at least <paramref name="frames"/> stereo frames of buffer) and starts mixing it
+    /// into the output. Returns a null stream if one already exists. Control thread.
+    /// </summary>
+    public static SongStream CreateSongStream(int frames)
+    {
+        lock (SongLock)
+        {
+            if (_song != 0) return default;
+            var stream = SongStream.Allocate(Math.Clamp(frames, 1024, 1 << 22));
+            Volatile.Write(ref _song, stream.Pointer);
+            return stream;
+        }
+    }
+
+    /// <summary>Stops mixing the song stream and frees it once no callback can still be using it. Control thread.</summary>
+    public static void DestroySongStream(SongStream stream)
+    {
+        if (stream.IsNull) return;
+        lock (SongLock)
+        {
+            if (_song != stream.Pointer) return;
+            Volatile.Write(ref _song, 0);
+            WaitForCallbackBoundary();
+            stream.Free();
         }
     }
 
@@ -266,7 +300,11 @@ public static unsafe class EngineCore
             }
         }
 
-        WriteTaps(inputs, inputCount, frames);
+        WriteTaps(inputs, inputCount, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
+
+        // The song after the taps (recordings stay guitar-only), before the master volume.
+        var song = Volatile.Read(ref _song);
+        if (song != 0) new SongStream(song).Mix(MixL, MixR, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
 
         // Master volume and mute → outputs.
         var targetOut = TargetOutGain;
@@ -304,7 +342,7 @@ public static unsafe class EngineCore
         Interlocked.Increment(ref _callbackGeneration); // even: outside
     }
 
-    private static void WriteTaps(float** inputs, int inputCount, int frames)
+    private static void WriteTaps(float** inputs, int inputCount, int frames, int rate, long cycleNs)
     {
         for (var slot = 0; slot < MaxTaps; slot++)
         {
@@ -327,7 +365,9 @@ public static unsafe class EngineCore
                 else
                     for (var i = 0; i < frames; i++) dst[i * channels] = src[i];
             }
-            new NativeFloatRing(pointer).TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
+            var ring = new NativeFloatRing(pointer);
+            ring.PublishTime(cycleNs, rate);
+            ring.TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
         }
     }
 

@@ -8,6 +8,8 @@
     <!-- ww2ogg's codebook library (BSD 3-clause) for Rocksmith audio. -->
     <EmbeddedResource Include="../../third_party/ww2ogg/packed_codebooks_aoTuV_603.bin" LogicalName="Fretbuzz.Songs.packed_codebooks_aoTuV_603.bin" />
     <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <!-- SongStream (the engine's shared song buffer, M8). -->
+    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
   </ItemGroup>
 </Project>

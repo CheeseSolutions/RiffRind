@@ -140,6 +140,28 @@ public unsafe class EngineCoreTests
     }
 
     [Fact]
+    public void Tap_publishes_the_cycle_time_of_each_block()
+    {
+        EngineCore.OnStart(1);
+        var tap = EngineCore.CreateTap(TapSpec.Of(1024, TapSource.Input(0), TapSource.ChainOutput));
+        try
+        {
+            Assert.Equal(0, tap.ReadTime().Rate);
+            Run(cycleStartNs: 5_000_000_000);
+            Run(cycleStartNs: 5_000_000_000 + 1_333_333);
+            var time = tap.ReadTime();
+            Assert.Equal(48000, time.Rate);
+            Assert.Equal(5_000_000_000 + 1_333_333, time.CycleNs);
+            Assert.Equal(N * 2, time.SampleIndex);                       // the second block starts after the first
+            Assert.Equal(0, tap.ReadPosition);
+            // Frame 0 of the first block (sample 0) is one block earlier; frame 10 of the second, 10 frames later.
+            Assert.Equal(5_000_000_000 + 1_333_333 - (long)Math.Round(N / 48000.0 * 1e9), time.TimeOf(0, channels: 2));
+            Assert.Equal(5_000_000_000 + 1_333_333 + (long)Math.Round(10 / 48000.0 * 1e9), time.TimeOf(N * 2 + 20, channels: 2));
+        }
+        finally { EngineCore.DestroyTap(tap); }
+    }
+
+    [Fact]
     public void Full_tap_drops_whole_blocks_and_other_taps_are_unaffected()
     {
         var small = EngineCore.CreateTap(TapSpec.Of(1, TapSource.Input(0)));   // rounded up to one max block
@@ -290,5 +312,122 @@ public unsafe class EngineCoreTests
         stop.Cancel();
         audio.Join();
         Assert.True(callbacks > 100, $"{callbacks} callbacks");
+    }
+
+    // ---------------- song stream ----------------
+
+    /// <summary>Writes stereo frames: left = value, right = -value.</summary>
+    private static void Feed(SongStream song, float value, int frames)
+    {
+        var samples = new float[frames * 2];
+        for (var i = 0; i < frames; i++) { samples[2 * i] = value; samples[2 * i + 1] = -value; }
+        Assert.True(song.Ring.TryWriteAll(samples));
+    }
+
+    [Fact]
+    public void Song_is_mixed_after_the_guitar_and_publishes_its_clock()
+    {
+        var song = EngineCore.CreateSongStream(4096);
+        try
+        {
+            Assert.True(EngineCore.CreateSongStream(4096).IsNull); // one at a time
+            Feed(song, 0.25f, 4 * N);
+            Array.Fill(_in, 0.5f);
+            song.Playing = true;
+            Run(cycleStartNs: 1_000_000); // fades in over this block
+            Assert.Equal(0.5f, _l[0], 2);
+            Assert.Equal(0.75f, _l[N - 1], 3);
+            Run(cycleStartNs: 2_333_333);
+            Assert.All(_l, v => Assert.Equal(0.75f, v, 5));
+            Assert.All(_r, v => Assert.Equal(0.25f, v, 5));
+            var clock = song.ReadClock();
+            Assert.Equal(new SongClock(2_333_333, N, N, 48000, true, 0), clock);
+
+            // A tap of the chain output doesn't contain the song.
+            var tap = EngineCore.CreateTap(TapSpec.Of(1024, TapSource.ChainOutput));
+            Run();
+            var buffer = new float[N];
+            Assert.Equal(N, tap.Read(buffer));
+            Assert.All(buffer, v => Assert.Equal(0.5f, v, 5));
+            EngineCore.DestroyTap(tap);
+        }
+        finally { EngineCore.DestroySongStream(song); }
+    }
+
+    [Fact]
+    public void Song_pause_fades_out_keeps_the_rest_and_freezes_the_clock()
+    {
+        var song = EngineCore.CreateSongStream(4096);
+        try
+        {
+            Feed(song, 0.5f, 6 * N);
+            song.Playing = true;
+            Run();
+            Run();
+            song.Playing = false;
+            Run(cycleStartNs: 5_000_000); // the fade-out block
+            Assert.True(_l[0] > 0.45f && MathF.Abs(_l[N - 1]) < 0.01f, $"{_l[0]} → {_l[N - 1]}");
+            var paused = song.ReadClock();
+            Assert.False(paused.Active);
+            Assert.Equal(3 * N, paused.FramesAfter);
+            Run(cycleStartNs: 9_000_000);
+            Assert.All(_l, v => Assert.Equal(0f, v));
+            Assert.Equal(3 * N, song.ReadClock().FramesAfter);
+            Assert.Equal(3 * N * 2, song.Ring.Count); // nothing more was consumed
+            song.Playing = true;
+            Run();
+            Assert.Equal(4 * N, song.ReadClock().FramesAfter);
+            Assert.Equal(0.5f, _l[N - 1], 3);
+        }
+        finally { EngineCore.DestroySongStream(song); }
+    }
+
+    [Fact]
+    public void Song_underrun_is_counted_and_flush_restarts_the_count()
+    {
+        var song = EngineCore.CreateSongStream(4096);
+        try
+        {
+            Feed(song, 0.5f, N + N / 2);
+            song.Playing = true;
+            Run();
+            Run(); // half a block of song, then silence
+            var clock = song.ReadClock();
+            Assert.Equal(N / 2, clock.BlockFrames);
+            Assert.Equal(N / 2, clock.Underruns);
+            Assert.Equal(0f, _l[N - 1]);
+
+            Feed(song, 0.3f, 2 * N);
+            song.Playing = false;
+            song.Flush();
+            Assert.Equal(0, song.Ring.Count);
+            Assert.Equal(0, song.ReadClock().FramesAfter);
+            Feed(song, 0.2f, 2 * N);
+            song.Playing = true;
+            Run();
+            Run();
+            Assert.Equal(0.2f, _l[N - 1], 4);
+            Assert.Equal(2 * N, song.ReadClock().FramesAfter);
+            Assert.Equal(0, Status().BytesAllocatedInCallback);
+        }
+        finally { EngineCore.DestroySongStream(song); }
+    }
+
+    [Fact]
+    public void Song_gain_and_master_volume_apply()
+    {
+        var song = EngineCore.CreateSongStream(4096);
+        try
+        {
+            Feed(song, 0.5f, 4 * N);
+            song.Gain = 0.5f;
+            song.Playing = true;
+            Run();
+            EngineCore.SetParam(ParamId.OutputVolumeDb, 0, -6.0206f);
+            Run();
+            Run();
+            Assert.Equal(0.125f, _l[N - 1], 4);
+        }
+        finally { EngineCore.DestroySongStream(song); }
     }
 }

@@ -1,0 +1,98 @@
+using Silk.NET.OpenGL;
+
+namespace Fretbuzz.Render;
+
+/// <summary>
+/// An off-screen multisampled framebuffer (color + depth) resolved into a texture, e.g. a view drawn inside an
+/// ImGui panel. Resizes lazily.
+/// </summary>
+public sealed class RenderTarget : IDisposable
+{
+    private readonly GL _gl;
+    private readonly int _samples;
+    private uint _msFbo, _msColor, _msDepth, _fbo, _texture;
+
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    public uint Texture => _texture;
+
+    public RenderTarget(GL gl, int samples = 4)
+    {
+        _gl = gl;
+        _gl.GetInteger((GLEnum)0x8D57, out var max); // GL_MAX_SAMPLES
+        _samples = Math.Clamp(samples, 1, Math.Max(1, max));
+    }
+
+    /// <summary>Makes the target <paramref name="width"/>×<paramref name="height"/>, binds it and sets the viewport.</summary>
+    public void Begin(int width, int height)
+    {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        if (width != Width || height != Height) Create(width, height);
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _msFbo);
+        _gl.Viewport(0, 0, (uint)width, (uint)height);
+    }
+
+    /// <summary>Resolves the samples into <see cref="Texture"/> and binds the window's framebuffer again.</summary>
+    public void End()
+    {
+        _gl.BindFramebuffer(FramebufferTarget.ReadFramebuffer, _msFbo);
+        _gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, _fbo);
+        _gl.BlitFramebuffer(0, 0, Width, Height, 0, 0, Width, Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+    }
+
+    private void Create(int width, int height)
+    {
+        Release();
+        Width = width;
+        Height = height;
+        _msFbo = _gl.GenFramebuffer();
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _msFbo);
+        _msColor = _gl.GenRenderbuffer();
+        _gl.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _msColor);
+        _gl.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, (uint)_samples, InternalFormat.Rgba8, (uint)width, (uint)height);
+        _gl.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, RenderbufferTarget.Renderbuffer, _msColor);
+        _msDepth = _gl.GenRenderbuffer();
+        _gl.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _msDepth);
+        _gl.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, (uint)_samples, InternalFormat.DepthComponent24, (uint)width, (uint)height);
+        _gl.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, RenderbufferTarget.Renderbuffer, _msDepth);
+
+        _texture = _gl.GenTexture();
+        _gl.BindTexture(TextureTarget.Texture2D, _texture);
+        unsafe { _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null); }
+        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+        _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+        _fbo = _gl.GenFramebuffer();
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
+        _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, _texture, 0);
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+    }
+
+    private void Release()
+    {
+        if (_msFbo == 0) return;
+        _gl.DeleteFramebuffer(_msFbo);
+        _gl.DeleteRenderbuffer(_msColor);
+        _gl.DeleteRenderbuffer(_msDepth);
+        _gl.DeleteFramebuffer(_fbo);
+        _gl.DeleteTexture(_texture);
+        _msFbo = _fbo = _texture = 0;
+    }
+
+    /// <summary>Reads the resolved texture as RGB rows, top row first (screenshots, tests).</summary>
+    public byte[] ReadPixels()
+    {
+        var pixels = new byte[Width * Height * 3];
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
+        _gl.PixelStore(PixelStoreParameter.PackAlignment, 1);
+        unsafe { fixed (byte* p = pixels) _gl.ReadPixels(0, 0, (uint)Width, (uint)Height, PixelFormat.Rgb, PixelType.UnsignedByte, p); }
+        _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        var flipped = new byte[pixels.Length];
+        var row = Width * 3;
+        for (var y = 0; y < Height; y++) System.Buffer.BlockCopy(pixels, (Height - 1 - y) * row, flipped, y * row, row);
+        return flipped;
+    }
+
+    public void Dispose() => Release();
+}

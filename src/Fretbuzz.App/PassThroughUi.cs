@@ -2,7 +2,6 @@ using System.Numerics;
 using Fretbuzz.Audio;
 using Fretbuzz.Engine;
 using ImGuiNET;
-using Silk.NET.Maths;
 
 namespace Fretbuzz.App;
 
@@ -42,6 +41,10 @@ internal sealed class PassThroughUi : IDisposable
     private readonly Fretbuzz.Plugins.PluginHost _plugins;
     private readonly NativePluginCatalog _nativeCatalog;
     private readonly SongsPanel _songs;
+    private readonly SongSession _session;
+    private PlayPanel? _play;
+    private CalibrationPanel? _calibration;
+    private Fretbuzz.Render.Font? _font;
     private volatile bool _rescanDone;
     private double _lastFrame = Now;
 
@@ -62,13 +65,19 @@ internal sealed class PassThroughUi : IDisposable
         _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
         _nativeCatalog.Scanned += () => _rescanDone = true;
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
-        _songs = new SongsPanel(() => _settings, next => Change(next, restart: false));
+        _session = new SongSession(engine, () => _status, () => _settings);
+        _songs = new SongsPanel(_session, () => _settings, next => Change(next, restart: false), () => _selectTab = "play");
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
 
-    public void Initialize()
+    /// <param name="gl">The window's GL context (the Play tab draws with it).</param>
+    /// <param name="seek">--seek: where the Play tab starts (seconds).</param>
+    public void Initialize(Silk.NET.OpenGL.GL gl, Fretbuzz.Render.KeyTimes keys, double? seek = null)
     {
+        _calibration = new CalibrationPanel(_engine, _session, keys, () => _status, () => _settings, next => Change(next, restart: false));
+        _font = new Fretbuzz.Render.Font(gl);
+        _play = new PlayPanel(gl, _font, _session, _songs, () => _settings, next => Change(next, restart: false), seek);
         var style = ImGui.GetStyle();
         style.WindowRounding = 0;
         style.FrameRounding = 3;
@@ -118,7 +127,8 @@ internal sealed class PassThroughUi : IDisposable
         if (restart && _running) Start();
     }
 
-    public void Draw(Vector2D<int> size)
+    /// <summary>The per-frame work that doesn't draw (also runs while the window is minimized).</summary>
+    public void Idle()
     {
         if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
         _status = _engine.GetStatus();
@@ -130,9 +140,13 @@ internal sealed class PassThroughUi : IDisposable
             _pedalboard.ApplyAll(); // blocks waiting for a plugin the scan just found
         }
         if (_settingsDirty && Now >= _saveAt) SaveSettings();
+    }
 
+    public void Draw(Vector2 size)
+    {
+        Idle();
         ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(new Vector2(size.X, size.Y));
+        ImGui.SetNextWindowSize(size);
         ImGui.Begin("Fretbuzz", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
 
         var now = Now;
@@ -159,6 +173,16 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Songs", Select("songs")))
             {
                 _songs.Draw();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Play", Select("play")))
+            {
+                _play?.Draw();
+                ImGui.EndTabItem();
+            }
+            if (BeginTab("Calibration", Select("calibration")))
+            {
+                _calibration?.Draw();
                 ImGui.EndTabItem();
             }
             if (BeginTab("Tuner", Select("tuner")))
@@ -451,8 +475,20 @@ internal sealed class PassThroughUi : IDisposable
         }
     }
 
+    /// <summary>Frees the GL objects; call while the window's context still exists (Dispose runs after it's gone).</summary>
+    public void ReleaseGraphics()
+    {
+        _play?.Dispose();
+        _play = null;
+        _font?.Dispose();
+        _font = null;
+    }
+
     public void Dispose()
     {
+        ReleaseGraphics();
+        _calibration?.Dispose();
+        _session.Dispose();
         _record.Dispose();
         _tuner.Dispose();
         _pedalboard.Native.FlushStates();
