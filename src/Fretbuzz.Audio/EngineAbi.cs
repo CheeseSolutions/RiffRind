@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -8,7 +9,9 @@ namespace Fretbuzz.Audio;
 
 public static class EngineAbi
 {
-    public const int Version = 2;
+    public const int Version = 3;
+    public const int MaxInputs = 4;
+    public const int MaxTapChannels = 8;
     public const int NameBytes = 256;
     public const int ChannelBytes = 128;
 
@@ -30,13 +33,50 @@ public static class EngineAbi
     }
 }
 
-public enum BackendKind { PipeWire = 0, Jack = 1 }
+public enum BackendKind { PipeWire = 0, Jack = 1, Wasapi = 2, Asio = 3, CoreAudio = 4 }
 
+/// <summary>Parameters; <see cref="InputGainDb"/> takes the input index, the others ignore it.</summary>
 public enum ParamId { InputGainDb = 0, OutputVolumeDb = 1, Mute = 2 }
+
+[Flags]
+public enum EngineFlags
+{
+    None = 0,
+    /// <summary>WASAPI: fall back to shared mode (higher latency) when exclusive mode is refused or busy.</summary>
+    AllowSharedMode = 1,
+}
 
 public enum EngineState { Stopped = 0, Running = 1, Error = 2 }
 
 public enum DeviceDirection { Input = 0, Output = 1 }
+
+/// <summary>What a tap channel carries.</summary>
+public static class TapSource
+{
+    /// <summary>Raw samples of input <paramref name="index"/> (before gain): the DI signal.</summary>
+    public static int Input(int index) => index;
+
+    /// <summary>The chain's output, before the master volume and mute: what gets recorded as "processed".</summary>
+    public const int ChainOutput = 16;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct InputConfig
+{
+    /// <summary>Index into the device's channels.</summary>
+    public int Channel;
+    private int _reserved;
+    private fixed byte _device[EngineAbi.NameBytes];
+
+    public string Device
+    {
+        readonly get { fixed (byte* p = _device) return EngineAbi.Read(p, EngineAbi.NameBytes); }
+        set { fixed (byte* p = _device) EngineAbi.Write(p, EngineAbi.NameBytes, value); }
+    }
+}
+
+[InlineArray(EngineAbi.MaxInputs)]
+public struct InputConfigArray { private InputConfig _element; }
 
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct EngineConfig
@@ -44,21 +84,34 @@ public unsafe struct EngineConfig
     public int Backend;
     /// <summary>Buffer size (graph quantum) in frames.</summary>
     public int Frames;
-    /// <summary>Index into the input device's channels.</summary>
-    public int InputChannel;
-    private fixed byte _inputDevice[EngineAbi.NameBytes];
+    /// <summary>Number of used entries in <see cref="Inputs"/> (1..<see cref="EngineAbi.MaxInputs"/>).</summary>
+    public int InputCount;
+    public EngineFlags Flags;
+    /// <summary>Inputs, e.g. one per player. All are mixed into the output for now (a chain per input comes with M4).</summary>
+    public InputConfigArray Inputs;
     private fixed byte _outputDevice[EngineAbi.NameBytes];
-
-    public string InputDevice
-    {
-        readonly get { fixed (byte* p = _inputDevice) return EngineAbi.Read(p, EngineAbi.NameBytes); }
-        set { fixed (byte* p = _inputDevice) EngineAbi.Write(p, EngineAbi.NameBytes, value); }
-    }
 
     public string OutputDevice
     {
         readonly get { fixed (byte* p = _outputDevice) return EngineAbi.Read(p, EngineAbi.NameBytes); }
         set { fixed (byte* p = _outputDevice) EngineAbi.Write(p, EngineAbi.NameBytes, value); }
+    }
+
+    /// <summary>The used inputs as (device, channel), clamped to <see cref="EngineAbi.MaxInputs"/>. Control thread.</summary>
+    public readonly List<(string Device, int Channel)> InputList()
+    {
+        var list = new List<(string, int)>();
+        for (var k = 0; k < Math.Clamp(InputCount, 0, EngineAbi.MaxInputs); k++) list.Add((Inputs[k].Device, Inputs[k].Channel));
+        return list;
+    }
+
+    /// <summary>Convenience for the common single-input setup.</summary>
+    public static EngineConfig Single(BackendKind backend, int frames, string inputDevice, int inputChannel, string outputDevice)
+    {
+        var c = new EngineConfig { Backend = (int)backend, Frames = frames, InputCount = 1, OutputDevice = outputDevice };
+        c.Inputs[0].Device = inputDevice;
+        c.Inputs[0].Channel = inputChannel;
+        return c;
     }
 }
 
@@ -71,7 +124,7 @@ public unsafe struct DeviceInfo
     private fixed byte _description[EngineAbi.NameBytes];
     private fixed byte _channels[EngineAbi.ChannelBytes];
 
-    /// <summary>Stable identifier used in settings (PipeWire node.name, JACK client name).</summary>
+    /// <summary>Stable identifier used in settings (PipeWire node.name, JACK client name, WASAPI endpoint id).</summary>
     public string Id
     {
         readonly get { fixed (byte* p = _id) return EngineAbi.Read(p, EngineAbi.NameBytes); }
@@ -92,6 +145,19 @@ public unsafe struct DeviceInfo
     }
 }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct InputStatus
+{
+    /// <summary>Peak since the previous snapshot and smoothed RMS, after the input gain.</summary>
+    public float Peak, Rms;
+    public long Clips;
+    public int Connected;
+    private int _reserved;
+}
+
+[InlineArray(EngineAbi.MaxInputs)]
+public struct InputStatusArray { private InputStatus _element; }
+
 /// <summary>Snapshot of the engine. Peaks are "since the previous snapshot".</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct EngineStatus
@@ -102,25 +168,48 @@ public struct EngineStatus
     public int Frames;
     public int SampleRate;
 
-    public float InputPeak, InputRms, OutputPeak, OutputRms;
+    public float OutputPeak, OutputRms;
+    public int InputCount;
+    public int OutputConnected;
 
     public long Cycles;
     /// <summary>Our callback returned after its deadline (end of the cycle).</summary>
     public long LateCallbacks;
     /// <summary>The graph skipped cycles: the stream position jumped. Not caused by our callback.</summary>
     public long SkippedCycles;
-    /// <summary>Xruns reported by the backend (PipeWire xrun-recover flag, JACK xrun callback).</summary>
+    /// <summary>Xruns reported by the backend (PipeWire xrun-recover flag, JACK xrun callback, WASAPI glitches).</summary>
     public long BackendXruns;
-    public long InputClips;
 
     public int CallbackP99Us, CallbackMaxUs, EndOffsetP999Us, EndOffsetMaxUs;
 
     /// <summary>Software latency reported by the backend, in frames; -1 when unknown.</summary>
     public float CaptureLatencyFrames, PlaybackLatencyFrames;
 
-    public int InputConnected, OutputConnected;
-
     /// <summary>GCs of the runtime the engine runs in. In the NativeAOT library this should stay 0.</summary>
     public long EngineGcCount;
     public long BytesAllocatedInCallback;
+
+    public InputStatusArray Inputs;
+}
+
+[InlineArray(EngineAbi.MaxTapChannels)]
+public struct TapSourceArray { private int _element; }
+
+/// <summary>A tap: <see cref="ChannelCount"/> signals written frame-interleaved into one ring, so they stay sample-aligned.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct TapSpec
+{
+    public int ChannelCount;
+    /// <summary>Ring size in frames; a block that doesn't fit is dropped whole (and counted).</summary>
+    public int CapacityFrames;
+    /// <summary><see cref="TapSource"/> values, one per channel.</summary>
+    public TapSourceArray Sources;
+
+    public static TapSpec Of(int capacityFrames, params ReadOnlySpan<int> sources)
+    {
+        if (sources.Length is < 1 or > EngineAbi.MaxTapChannels) throw new ArgumentOutOfRangeException(nameof(sources));
+        var spec = new TapSpec { ChannelCount = sources.Length, CapacityFrames = capacityFrames };
+        for (var i = 0; i < sources.Length; i++) spec.Sources[i] = sources[i];
+        return spec;
+    }
 }

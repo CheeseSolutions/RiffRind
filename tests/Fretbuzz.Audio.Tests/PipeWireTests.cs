@@ -47,7 +47,7 @@ public unsafe class PipeWireTests
         g.AddPort(22, new Dictionary<string, string> { ["node.id"] = "20", ["port.direction"] = "in", ["port.id"] = "1", ["port.name"] = "playback_FR", ["audio.channel"] = "FR" });
         g.AddPort(21, new Dictionary<string, string> { ["node.id"] = "20", ["port.direction"] = "in", ["port.id"] = "0", ["port.name"] = "playback_FL", ["audio.channel"] = "FL" });
         g.AddNode(30, new Dictionary<string, string> { ["node.name"] = "fretbuzz", ["media.class"] = "Audio/Filter" });
-        g.AddPort(31, new Dictionary<string, string> { ["node.id"] = "30", ["port.direction"] = "in", ["port.name"] = "in" });
+        g.AddPort(31, new Dictionary<string, string> { ["node.id"] = "30", ["port.direction"] = "in", ["port.name"] = "in_1" });
         g.AddPort(32, new Dictionary<string, string> { ["node.id"] = "30", ["port.direction"] = "out", ["port.name"] = "out_l" });
         g.AddPort(33, new Dictionary<string, string> { ["node.id"] = "30", ["port.direction"] = "out", ["port.name"] = "out_r" });
         return g;
@@ -65,7 +65,7 @@ public unsafe class PipeWireTests
     [Fact]
     public void Plans_links_in_channel_order()
     {
-        var links = Graph().DesiredLinks(30, "cable", 0, "speakers");
+        var links = Graph().DesiredLinks(30, [("cable", 0)], "speakers");
         Assert.Equal([(11u, 31u), (32u, 21u), (33u, 22u)], links);
     }
 
@@ -75,12 +75,27 @@ public unsafe class PipeWireTests
         var g = Graph();
         g.Remove(10);
         g.Remove(11);
-        Assert.Equal([(32u, 21u), (33u, 22u)], g.DesiredLinks(30, "cable", 0, "speakers"));
+        Assert.Equal([(32u, 21u), (33u, 22u)], g.DesiredLinks(30, [("cable", 0)], "speakers"));
 
         // USB re-enumeration: same node.name, new ids.
         g.AddNode(40, new Dictionary<string, string> { ["node.name"] = "cable", ["media.class"] = "Audio/Source" });
         g.AddPort(41, new Dictionary<string, string> { ["node.id"] = "40", ["port.direction"] = "out", ["port.name"] = "capture_MONO" });
-        Assert.Contains((41u, 31u), g.DesiredLinks(30, "cable", 0, "speakers"));
+        Assert.Contains((41u, 31u), g.DesiredLinks(30, [("cable", 0)], "speakers"));
+    }
+
+    [Fact]
+    public void Plans_one_link_per_input_into_its_own_port()
+    {
+        var g = Graph();
+        g.AddPort(34, new Dictionary<string, string> { ["node.id"] = "30", ["port.direction"] = "in", ["port.name"] = "in_2" });
+        g.AddNode(60, new Dictionary<string, string> { ["node.name"] = "mic", ["media.class"] = "Audio/Source" });
+        g.AddPort(61, new Dictionary<string, string> { ["node.id"] = "60", ["port.direction"] = "out", ["port.id"] = "0", ["port.name"] = "capture_FL" });
+        g.AddPort(62, new Dictionary<string, string> { ["node.id"] = "60", ["port.direction"] = "out", ["port.id"] = "1", ["port.name"] = "capture_FR" });
+        var links = g.DesiredLinks(30, [("cable", 0), ("mic", 1)], "speakers");
+        Assert.Contains((11u, 31u), links);
+        Assert.Contains((62u, 34u), links);
+        // The same device may feed two inputs (two channels of one interface).
+        Assert.Contains((61u, 34u), g.DesiredLinks(30, [("mic", 1), ("mic", 0)], "speakers"));
     }
 
     [Fact]
@@ -90,14 +105,14 @@ public unsafe class PipeWireTests
         g.AddNode(50, new Dictionary<string, string> { ["node.name"] = "virt", ["media.class"] = "Audio/Source/Virtual" });
         g.AddPort(51, new Dictionary<string, string> { ["node.id"] = "50", ["port.direction"] = "in", ["port.name"] = "input_MONO" });
         g.AddPort(52, new Dictionary<string, string> { ["node.id"] = "50", ["port.direction"] = "out", ["port.name"] = "capture_MONO", ["port.monitor"] = "true" });
-        Assert.Contains((52u, 31u), g.DesiredLinks(30, "virt", 0, "speakers"));
+        Assert.Contains((52u, 31u), g.DesiredLinks(30, [("virt", 0)], "speakers"));
         Assert.Equal(1, g.Devices(30).Single(d => d.Id == "virt").ChannelCount);
     }
 
     [Fact]
     public void No_links_before_our_node_exists_or_for_an_out_of_range_channel()
     {
-        Assert.Empty(Graph().DesiredLinks(Pw.IdInvalid, "cable", 0, "speakers"));
-        Assert.DoesNotContain(Graph().DesiredLinks(30, "cable", 1, "speakers"), l => l.InputPort == 31);
+        Assert.Empty(Graph().DesiredLinks(Pw.IdInvalid, [("cable", 0)], "speakers"));
+        Assert.DoesNotContain(Graph().DesiredLinks(30, [("cable", 1)], "speakers"), l => l.InputPort == 31);
     }
 }

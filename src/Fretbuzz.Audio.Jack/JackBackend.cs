@@ -8,7 +8,9 @@ namespace Fretbuzz.Audio.Jack;
 /// </summary>
 public sealed unsafe class JackBackend : IAudioBackend
 {
-    private static nint _client, _in, _outL, _outR;
+    private static nint _client, _outL, _outR;
+    private static readonly nint[] InPorts = new nint[EngineAbi.MaxInputs];
+    private static int _inputCount;
     private static int _xrunPending;
     private EngineConfig _config;
     private string? _lastError;
@@ -75,24 +77,31 @@ public sealed unsafe class JackBackend : IAudioBackend
         Stop();
         _config = config;
         _lastError = null;
-        EngineCore.OnStart();
+        var inputs = config.InputList();
+        EngineCore.OnStart(inputs.Count);
 
         _client = JackApi.ClientOpen("fretbuzz", JackApi.NoStartServer, out var status);
         if (_client == 0) return _lastError = $"jack_client_open failed (status 0x{status:x})";
         JackApi.SetBufferSize(_client, (uint)Math.Clamp(config.Frames, 16, 8192));
         JackApi.SetProcessCallback(_client, &OnProcess, 0);
         JackApi.SetXrunCallback(_client, &OnXrun, 0);
-        _in = JackApi.PortRegister(_client, "in", JackApi.DefaultAudioType, JackApi.PortFlags.IsInput, 0);
+        for (var k = 0; k < inputs.Count; k++)
+            InPorts[k] = JackApi.PortRegister(_client, $"in_{k + 1}", JackApi.DefaultAudioType, JackApi.PortFlags.IsInput, 0);
+        _inputCount = inputs.Count;
         _outL = JackApi.PortRegister(_client, "out_l", JackApi.DefaultAudioType, JackApi.PortFlags.IsOutput, 0);
         _outR = JackApi.PortRegister(_client, "out_r", JackApi.DefaultAudioType, JackApi.PortFlags.IsOutput, 0);
         if (JackApi.Activate(_client) != 0) { Stop(); return _lastError = "jack_activate failed"; }
 
-        var capture = JackApi.GetPorts(_client, null, JackApi.DefaultAudioType, JackApi.PortFlags.IsPhysical | JackApi.PortFlags.IsOutput)
-            .Where(p => ClientOf(p) == _config.InputDevice).ToList();
+        var physicalOut = JackApi.GetPorts(_client, null, JackApi.DefaultAudioType, JackApi.PortFlags.IsPhysical | JackApi.PortFlags.IsOutput);
+        for (var k = 0; k < inputs.Count; k++)
+        {
+            var (device, channel) = inputs[k];
+            var capture = physicalOut.Where(p => ClientOf(p) == device).ToList();
+            if (channel >= 0 && channel < capture.Count) JackApi.Connect(_client, capture[channel], JackApi.PortName(InPorts[k]));
+        }
+        var outputDevice = config.OutputDevice;
         var playback = JackApi.GetPorts(_client, null, JackApi.DefaultAudioType, JackApi.PortFlags.IsPhysical | JackApi.PortFlags.IsInput)
-            .Where(p => ClientOf(p) == _config.OutputDevice).ToList();
-        if (config.InputChannel >= 0 && config.InputChannel < capture.Count)
-            JackApi.Connect(_client, capture[config.InputChannel], JackApi.PortName(_in));
+            .Where(p => ClientOf(p) == outputDevice).ToList();
         if (playback.Count >= 1) JackApi.Connect(_client, JackApi.PortName(_outL), playback[0]);
         if (playback.Count >= 2) JackApi.Connect(_client, JackApi.PortName(_outR), playback[1]);
         return null;
@@ -103,7 +112,9 @@ public sealed unsafe class JackBackend : IAudioBackend
         if (_client == 0) return;
         JackApi.Deactivate(_client);
         JackApi.ClientClose(_client);
-        _client = _in = _outL = _outR = 0;
+        _client = _outL = _outR = 0;
+        _inputCount = 0;
+        Array.Clear(InPorts);
     }
 
     public void FillStatus(ref EngineStatus status)
@@ -112,11 +123,14 @@ public sealed unsafe class JackBackend : IAudioBackend
         status.State = (int)(_client != 0 ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
         status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         if (_client == 0) return;
-        JackApi.PortGetLatencyRange(_in, JackApi.LatencyMode.Capture, out var c);
+        for (var k = 0; k < _inputCount; k++)
+        {
+            JackApi.PortGetLatencyRange(InPorts[k], JackApi.LatencyMode.Capture, out var c);
+            status.Inputs[k].Connected = c.Max > 0 ? 1 : 0;
+            if (k == 0) status.CaptureLatencyFrames = c.Max;
+        }
         JackApi.PortGetLatencyRange(_outL, JackApi.LatencyMode.Playback, out var p);
-        status.CaptureLatencyFrames = c.Max;
         status.PlaybackLatencyFrames = p.Max;
-        status.InputConnected = c.Max > 0 ? 1 : 0;
         status.OutputConnected = p.Max > 0 ? 1 : 0;
     }
 
@@ -134,7 +148,9 @@ public sealed unsafe class JackBackend : IAudioBackend
     {
         JackApi.GetCycleTimes(_client, out var currentFrames, out var currentUsecs, out _, out var periodUsecs);
         var xrun = Interlocked.Exchange(ref _xrunPending, 0) != 0;
-        EngineCore.Process(JackApi.PortGetBuffer(_in, frames), JackApi.PortGetBuffer(_outL, frames), JackApi.PortGetBuffer(_outR, frames),
+        var inputs = stackalloc float*[EngineAbi.MaxInputs];
+        for (var k = 0; k < _inputCount; k++) inputs[k] = JackApi.PortGetBuffer(InPorts[k], frames);
+        EngineCore.Process(inputs, _inputCount, JackApi.PortGetBuffer(_outL, frames), JackApi.PortGetBuffer(_outR, frames),
             (int)frames, (int)JackApi.GetSampleRate(_client), (long)currentUsecs * 1000, (long)(periodUsecs * 1000), currentFrames, xrun);
         return 0;
     }

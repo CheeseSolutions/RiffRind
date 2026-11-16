@@ -30,9 +30,10 @@ internal sealed class PassThroughUi : IDisposable
     private EngineStatus _status;
 
     // Meter ballistics (UI side): peak hold with decay, clip indicator hold.
-    private float _inPeakDisplay, _outPeakDisplay;
-    private double _clipUntil;
-    private long _lastClips;
+    private readonly float[] _inPeakDisplay = new float[EngineAbi.MaxInputs];
+    private readonly double[] _clipUntil = new double[EngineAbi.MaxInputs];
+    private readonly long[] _lastClips = new long[EngineAbi.MaxInputs];
+    private float _outPeakDisplay;
     private readonly Queue<(double Time, long Glitches)> _glitchHistory = new();
     private readonly TunerPanel _tuner;
     private double _lastFrame = Now;
@@ -58,14 +59,14 @@ internal sealed class PassThroughUi : IDisposable
         style.FrameRounding = 3;
         ApplyParams();
         RefreshDevices();
-        if (_settings.AutoStart && _settings.InputDevice.Length > 0 && _settings.OutputDevice.Length > 0) Start();
+        if (_settings.AutoStart && _settings.IsConfigured) Start();
     }
 
     private void ApplyParams()
     {
-        _engine.SetParam(ParamId.InputGainDb, _settings.InputGainDb);
-        _engine.SetParam(ParamId.OutputVolumeDb, _settings.OutputVolumeDb);
-        _engine.SetParam(ParamId.Mute, _settings.Mute ? 1 : 0);
+        for (var k = 0; k < _settings.Inputs.Count; k++) _engine.SetParam(ParamId.InputGainDb, k, _settings.Inputs[k].GainDb);
+        _engine.SetParam(ParamId.OutputVolumeDb, 0, _settings.OutputVolumeDb);
+        _engine.SetParam(ParamId.Mute, 0, _settings.Mute ? 1 : 0);
     }
 
     private void RefreshDevices()
@@ -117,9 +118,8 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Audio", Select("audio")))
             {
                 DrawAudioSection();
-                ImGui.Separator();
-                DrawLevelsSection();
-                ImGui.Separator();
+                DrawInputsSection();
+                DrawOutputSection();
                 DrawHealthSection();
                 ImGui.EndTabItem();
             }
@@ -155,9 +155,10 @@ internal sealed class PassThroughUi : IDisposable
             foreach (var kind in Enum.GetValues<BackendKind>())
             {
                 var available = _engine.IsBackendAvailable(kind);
+                if (!available && !IsRelevantOnThisOs(kind)) continue;
                 if (ImGui.Selectable(BackendLabel(kind) + (available ? "" : " (not available)"), kind == backend, available ? 0 : ImGuiSelectableFlags.Disabled))
                 {
-                    Change(_settings with { Backend = kind, InputDevice = "", OutputDevice = "", InputChannel = 0 }, restart: false);
+                    Change(_settings with { Backend = kind, Inputs = [new InputSettings()], OutputDevice = "" }, restart: false);
                     Stop();
                     RefreshDevices();
                 }
@@ -165,22 +166,15 @@ internal sealed class PassThroughUi : IDisposable
             ImGui.EndCombo();
         }
 
-        DeviceCombo("Input", DeviceDirection.Input, _settings.InputDevice, id => _settings with { InputDevice = id, InputChannel = 0 });
-
-        var input = Find(_settings.InputDevice, DeviceDirection.Input);
-        var channels = input?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        if (channels.Length > 1)
-        {
-            var label = _settings.InputChannel < channels.Length ? channels[_settings.InputChannel] : "?";
-            if (ImGui.BeginCombo("Input channel", label))
-            {
-                for (var i = 0; i < channels.Length; i++)
-                    if (ImGui.Selectable(channels[i], i == _settings.InputChannel)) Change(_settings with { InputChannel = i }, restart: true);
-                ImGui.EndCombo();
-            }
-        }
-
         DeviceCombo("Output", DeviceDirection.Output, _settings.OutputDevice, id => _settings with { OutputDevice = id });
+
+        if (backend == BackendKind.Wasapi)
+        {
+            var shared = _settings.AllowSharedMode;
+            if (ImGui.Checkbox("Allow shared mode", ref shared)) Change(_settings with { AllowSharedMode = shared }, restart: true);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Exclusive mode gives the lowest latency. Shared mode is a fallback for devices that refuse it\n(in use by another app, or exclusive control disabled); it adds about 10-20 ms.");
+        }
 
         if (ImGui.BeginCombo("Buffer", BufferLabel(_settings.Frames)))
         {
@@ -201,12 +195,17 @@ internal sealed class PassThroughUi : IDisposable
         if (ImGui.Checkbox("Start on launch", ref autoStart)) Change(_settings with { AutoStart = autoStart }, restart: false);
 
         if (_error is not null) ImGui.TextColored(new Vector4(1, 0.4f, 0.4f, 1), _error);
-        if (_running && _status.State == (int)EngineState.Running)
-        {
-            if (_status.InputConnected == 0) ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Input device not connected (unplugged?). It will be reconnected when it comes back.");
-            if (_status.OutputConnected == 0) ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Output device not connected.");
-        }
+        if (_running && _status.State == (int)EngineState.Running && _status.OutputConnected == 0)
+            ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Output device not connected.");
     }
+
+    private static bool IsRelevantOnThisOs(BackendKind kind) => kind switch
+    {
+        BackendKind.PipeWire or BackendKind.Jack => OperatingSystem.IsLinux(),
+        BackendKind.Wasapi or BackendKind.Asio => OperatingSystem.IsWindows(),
+        BackendKind.CoreAudio => OperatingSystem.IsMacOS(),
+        _ => false,
+    };
 
     private void DeviceCombo(string label, DeviceDirection direction, string selected, Func<string, Settings> change)
     {
@@ -232,37 +231,81 @@ internal sealed class PassThroughUi : IDisposable
         return null;
     }
 
-    private void DrawLevelsSection()
+    /// <summary>One row per input (player): device, channel, gain, meter. All inputs are mixed for now.</summary>
+    private void DrawInputsSection()
     {
-        ImGui.SeparatorText("Levels");
-        var gain = _settings.InputGainDb;
-        if (ImGui.SliderFloat("Input gain", ref gain, -24f, 36f, "%.1f dB"))
+        ImGui.SeparatorText("Inputs");
+        var running = _running && _status.State == (int)EngineState.Running;
+        for (var k = 0; k < _settings.Inputs.Count; k++)
         {
-            _engine.SetParam(ParamId.InputGainDb, gain);
-            Change(_settings with { InputGainDb = gain }, restart: false);
+            var index = k;
+            var input = _settings.Inputs[k];
+            ImGui.PushID(k);
+            ImGui.Text($"Input {k + 1}");
+            if (_settings.Inputs.Count > 1)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Remove"))
+                {
+                    var inputs = _settings.Inputs.Where((_, i) => i != index).ToList();
+                    Change(_settings with { Inputs = inputs, TunerInput = Math.Min(_settings.TunerInput, inputs.Count - 1) }, restart: true);
+                    ApplyParams();
+                    ImGui.PopID();
+                    break;
+                }
+            }
+            DeviceCombo("Device", DeviceDirection.Input, input.Device, id => _settings.WithInput(index, input with { Device = id, Channel = 0 }));
+
+            var channels = Find(input.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+            if (channels.Length > 1)
+            {
+                var label = input.Channel < channels.Length ? channels[input.Channel] : "?";
+                if (ImGui.BeginCombo("Channel", label))
+                {
+                    for (var c = 0; c < channels.Length; c++)
+                        if (ImGui.Selectable(channels[c], c == input.Channel)) Change(_settings.WithInput(index, input with { Channel = c }), restart: true);
+                    ImGui.EndCombo();
+                }
+            }
+
+            var gain = input.GainDb;
+            if (ImGui.SliderFloat("Gain", ref gain, -24f, 36f, "%.1f dB"))
+            {
+                _engine.SetParam(ParamId.InputGainDb, k, gain);
+                Change(_settings.WithInput(k, input with { GainDb = gain }), restart: false);
+            }
+
+            ref readonly var st = ref _status.Inputs[k];
+            if (st.Clips > _lastClips[k]) _clipUntil[k] = Now + 2;
+            _lastClips[k] = st.Clips;
+            _inPeakDisplay[k] = Math.Max(st.Peak, _inPeakDisplay[k] * 0.92f);
+            Meter("Level", _inPeakDisplay[k], st.Rms, Now < _clipUntil[k]);
+            if (running && st.Connected == 0)
+                ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Not connected (unplugged?). It will be reconnected when it comes back.");
+            ImGui.PopID();
+            ImGui.Spacing();
         }
+        if (_settings.Inputs.Count < EngineAbi.MaxInputs && ImGui.Button("Add input"))
+            Change(_settings with { Inputs = [.. _settings.Inputs, new InputSettings()] }, restart: false);
+    }
+
+    private void DrawOutputSection()
+    {
+        ImGui.SeparatorText("Output");
         var volume = _settings.OutputVolumeDb;
-        if (ImGui.SliderFloat("Output volume", ref volume, -60f, 12f, "%.1f dB"))
+        if (ImGui.SliderFloat("Volume", ref volume, -60f, 12f, "%.1f dB"))
         {
-            _engine.SetParam(ParamId.OutputVolumeDb, volume);
+            _engine.SetParam(ParamId.OutputVolumeDb, 0, volume);
             Change(_settings with { OutputVolumeDb = volume }, restart: false);
         }
         var mute = _settings.Mute;
-        if (ImGui.Checkbox("Mute output", ref mute))
+        if (ImGui.Checkbox("Mute", ref mute))
         {
-            _engine.SetParam(ParamId.Mute, mute ? 1 : 0);
+            _engine.SetParam(ParamId.Mute, 0, mute ? 1 : 0);
             Change(_settings with { Mute = mute }, restart: false);
         }
-
-        if (_status.InputClips != _lastClips)
-        {
-            if (_status.InputClips > _lastClips) _clipUntil = Now + 2;
-            _lastClips = _status.InputClips;
-        }
-        _inPeakDisplay = Math.Max(_status.InputPeak, _inPeakDisplay * 0.92f);
         _outPeakDisplay = Math.Max(_status.OutputPeak, _outPeakDisplay * 0.92f);
-        Meter("Input", _inPeakDisplay, _status.InputRms, Now < _clipUntil);
-        Meter("Output", _outPeakDisplay, _status.OutputRms, clip: false);
+        Meter("Level", _outPeakDisplay, _status.OutputRms, clip: false);
     }
 
     private static float ToDb(float linear) => linear <= 1e-6f ? -120f : 20f * MathF.Log10(linear);
@@ -328,7 +371,7 @@ internal sealed class PassThroughUi : IDisposable
             $"Glitches: {glitches}  (late callbacks {s.LateCallbacks}, skipped cycles {s.SkippedCycles}, backend xruns {s.BackendXruns})");
         ImGui.SameLine();
         if (ImGui.SmallButton("Reset")) _engine.ResetStats();
-        ImGui.TextDisabled($"Cycles {s.Cycles:N0}   input clips {s.InputClips}   engine GCs {s.EngineGcCount}   bytes allocated in callback {s.BytesAllocatedInCallback}");
+        ImGui.TextDisabled($"Cycles {s.Cycles:N0}   input clips {Enumerable.Range(0, s.InputCount).Sum(k => s.Inputs[k].Clips)}   engine GCs {s.EngineGcCount}   bytes allocated in callback {s.BytesAllocatedInCallback}");
 
         // Repeated glitches at a small buffer: suggest the next size up (S1: the device can glitch under load at 64).
         var now = Now;
@@ -348,6 +391,9 @@ internal sealed class PassThroughUi : IDisposable
     {
         BackendKind.PipeWire => "PipeWire",
         BackendKind.Jack => "JACK (fallback)",
+        BackendKind.Wasapi => "WASAPI exclusive",
+        BackendKind.Asio => "ASIO",
+        BackendKind.CoreAudio => "CoreAudio",
         _ => kind.ToString(),
     };
 

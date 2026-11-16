@@ -12,11 +12,15 @@ public interface IEngine : IDisposable
     /// <summary>Returns null on success, otherwise an error message.</summary>
     string? Start(in EngineConfig config);
     void Stop();
-    void SetParam(ParamId id, float value);
+    void SetParam(ParamId id, int index, float value);
     void ResetStats();
     EngineStatus GetStatus();
-    /// <summary>Raw input samples (before gain) for analysis; read on one host thread only.</summary>
-    NativeFloatRing InputTap { get; }
+    /// <summary>
+    /// A private ring with the requested signals, frame-interleaved (e.g. raw input for the tuner, or
+    /// DI + chain output for recording). Read it on one thread; destroy it when done.
+    /// </summary>
+    NativeFloatRing CreateTap(in TapSpec spec);
+    void DestroyTap(NativeFloatRing tap);
 }
 
 public sealed class InProcessEngine : IEngine
@@ -33,7 +37,7 @@ public sealed class InProcessEngine : IEngine
 
     public string? Start(in EngineConfig config) => EngineApi.Start(config) == 0 ? null : EngineApi.LastError;
     public void Stop() => EngineApi.Stop();
-    public void SetParam(ParamId id, float value) => EngineApi.SetParam(id, value);
+    public void SetParam(ParamId id, int index, float value) => EngineApi.SetParam(id, index, value);
     public void ResetStats() => EngineApi.ResetStats();
 
     public EngineStatus GetStatus()
@@ -42,7 +46,8 @@ public sealed class InProcessEngine : IEngine
         return s;
     }
 
-    public NativeFloatRing InputTap => new(EngineApi.InputTap());
+    public NativeFloatRing CreateTap(in TapSpec spec) => new(EngineApi.CreateTap(spec));
+    public void DestroyTap(NativeFloatRing tap) => EngineApi.DestroyTap(tap.Pointer);
 
     public void Dispose() => EngineApi.Shutdown();
 }

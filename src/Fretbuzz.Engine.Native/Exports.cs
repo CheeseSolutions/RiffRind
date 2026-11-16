@@ -43,7 +43,7 @@ public static unsafe class Exports
     }
 
     [UnmanagedCallersOnly(EntryPoint = "fb_set_param")]
-    public static void SetParam(int id, float value) => EngineApi.SetParam((ParamId)id, value);
+    public static void SetParam(int id, int index, float value) => EngineApi.SetParam((ParamId)id, index, value);
 
     [UnmanagedCallersOnly(EntryPoint = "fb_reset_stats")]
     public static void ResetStats() => EngineApi.ResetStats();
@@ -67,8 +67,18 @@ public static unsafe class Exports
         return n;
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "fb_input_tap")]
-    public static nint InputTap() => EngineApi.InputTap();
+    [UnmanagedCallersOnly(EntryPoint = "fb_tap_create")]
+    public static nint CreateTap(TapSpec* spec)
+    {
+        try { return EngineApi.CreateTap(*spec); }
+        catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_tap_destroy")]
+    public static void DestroyTap(nint ring)
+    {
+        try { EngineApi.DestroyTap(ring); } catch { /* nothing may cross the boundary */ }
+    }
 
     [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
     public static void Shutdown()

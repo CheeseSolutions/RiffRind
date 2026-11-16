@@ -17,12 +17,13 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<int, DeviceInfo*, int, int> _listDevices;
     private readonly delegate* unmanaged<EngineConfig*, int> _start;
     private readonly delegate* unmanaged<void> _stop;
-    private readonly delegate* unmanaged<int, float, void> _setParam;
+    private readonly delegate* unmanaged<int, int, float, void> _setParam;
     private readonly delegate* unmanaged<void> _resetStats;
     private readonly delegate* unmanaged<EngineStatus*, void> _getStatus;
     private readonly delegate* unmanaged<byte*, int, int> _lastError;
     private readonly delegate* unmanaged<void> _shutdown;
-    private readonly delegate* unmanaged<nint> _inputTap;
+    private readonly delegate* unmanaged<TapSpec*, nint> _createTap;
+    private readonly delegate* unmanaged<nint, void> _destroyTap;
 
     private NativeEngine(nint lib)
     {
@@ -35,12 +36,13 @@ public sealed unsafe class NativeEngine : IEngine
         _listDevices = (delegate* unmanaged<int, DeviceInfo*, int, int>)F("fb_list_devices");
         _start = (delegate* unmanaged<EngineConfig*, int>)F("fb_start");
         _stop = (delegate* unmanaged<void>)F("fb_stop");
-        _setParam = (delegate* unmanaged<int, float, void>)F("fb_set_param");
+        _setParam = (delegate* unmanaged<int, int, float, void>)F("fb_set_param");
         _resetStats = (delegate* unmanaged<void>)F("fb_reset_stats");
         _getStatus = (delegate* unmanaged<EngineStatus*, void>)F("fb_get_status");
         _lastError = (delegate* unmanaged<byte*, int, int>)F("fb_last_error");
         _shutdown = (delegate* unmanaged<void>)F("fb_shutdown");
-        _inputTap = (delegate* unmanaged<nint>)F("fb_input_tap");
+        _createTap = (delegate* unmanaged<TapSpec*, nint>)F("fb_tap_create");
+        _destroyTap = (delegate* unmanaged<nint, void>)F("fb_tap_destroy");
     }
 
     /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
@@ -84,7 +86,7 @@ public sealed unsafe class NativeEngine : IEngine
     }
 
     public void Stop() => _stop();
-    public void SetParam(ParamId id, float value) => _setParam((int)id, value);
+    public void SetParam(ParamId id, int index, float value) => _setParam((int)id, index, value);
     public void ResetStats() => _resetStats();
 
     public EngineStatus GetStatus()
@@ -94,7 +96,13 @@ public sealed unsafe class NativeEngine : IEngine
         return s;
     }
 
-    public NativeFloatRing InputTap => new(_inputTap());
+    public NativeFloatRing CreateTap(in TapSpec spec)
+    {
+        var copy = spec;
+        return new NativeFloatRing(_createTap(&copy));
+    }
+
+    public void DestroyTap(NativeFloatRing tap) => _destroyTap(tap.Pointer);
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.
     public void Dispose() => _shutdown();

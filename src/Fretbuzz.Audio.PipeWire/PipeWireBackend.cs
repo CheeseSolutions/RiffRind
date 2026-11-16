@@ -29,16 +29,19 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
     private bool _syncDone;
 
     // Accessed by the RT thread: port data pointers, written before connect and cleared after disconnect.
-    private static void* _inPort, _outL, _outR;
+    private static readonly void*[] InPorts = new void*[EngineAbi.MaxInputs];
+    private static int _inputCount;
+    private static void* _outL, _outR;
 
     private readonly PwGraph _graph = new();
     private readonly Dictionary<(uint Out, uint In), nint> _links = new();
     private EngineConfig _config;
+    private List<(string Device, int Channel)> _inputs = [];
     private bool _running;
     private uint _ourNodeId = Pw.IdInvalid;
     private LatencyParam? _captureLatency, _playbackLatency;
     private Pw.PortEvents* _portEvents;
-    private readonly (nint Proxy, nint Hook)[] _portProxies = new (nint, nint)[2]; // [0] our "in", [1] our "out_l"
+    private readonly (nint Proxy, nint Hook)[] _portProxies = new (nint, nint)[2]; // [0] our "in_1", [1] our "out_l"
 
     private bool? _available;
 
@@ -127,9 +130,10 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         if (!IsAvailable) return LastError ?? "PipeWire is not available.";
         if (_running) Stop();
         _config = config;
+        _inputs = config.InputList();
         _captureLatency = _playbackLatency = null;
         LastError = null;
-        EngineCore.OnStart();
+        EngineCore.OnStart(_inputs.Count);
 
         var frames = Math.Clamp(config.Frames, 16, 8192);
         Pw.ThreadLoopLock(_loop);
@@ -148,7 +152,8 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
             _filterHook = NativeMemory.AllocZeroed(Pw.Layout.HookSize);
             Pw.FilterAddListener(_filter, _filterHook, _filterEvents, 0);
 
-            _inPort = AddPort(Pw.DirectionInput, "in");
+            for (var k = 0; k < _inputs.Count; k++) InPorts[k] = AddPort(Pw.DirectionInput, PwGraph.InputPortName(k));
+            Volatile.Write(ref _inputCount, _inputs.Count);
             _outL = AddPort(Pw.DirectionOutput, "out_l");
             _outR = AddPort(Pw.DirectionOutput, "out_r");
             var rc = Pw.FilterConnect(_filter, Pw.FilterFlagRtProcess, null, 0);
@@ -194,7 +199,9 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         Pw.FilterDisconnect(_filter);
         Pw.FilterDestroy(_filter); // also removes our listener hook
         _filter = 0;
-        _inPort = _outL = _outR = null;
+        Volatile.Write(ref _inputCount, 0);
+        Array.Clear(InPorts);
+        _outL = _outR = null;
         _ourNodeId = Pw.IdInvalid;
         NativeMemory.Free(_filterEvents); _filterEvents = null;
         NativeMemory.Free(_filterHook); _filterHook = null;
@@ -210,10 +217,15 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         {
             status.State = (int)(_running ? EngineState.Running : LastError is null ? EngineState.Stopped : EngineState.Error);
             if (!_running) return;
-            var desired = _graph.DesiredLinks(_ourNodeId, _config.InputDevice, _config.InputChannel, _config.OutputDevice);
-            var ourIn = _graph.Ports.Values.FirstOrDefault(p => p.NodeId == _ourNodeId && p.Name == "in")?.Id;
-            status.InputConnected = desired.Any(l => l.InputPort == ourIn && _links.ContainsKey(l)) ? 1 : 0;
-            status.OutputConnected = desired.Any(l => l.InputPort != ourIn && _links.ContainsKey(l)) ? 1 : 0;
+            var desired = _graph.DesiredLinks(_ourNodeId, _inputs, _config.OutputDevice);
+            var ours = _graph.Ports.Values.Where(p => p.NodeId == _ourNodeId).ToList();
+            for (var k = 0; k < _inputs.Count; k++)
+            {
+                var portId = ours.FirstOrDefault(p => !p.IsOutput && p.Name == PwGraph.InputPortName(k))?.Id;
+                status.Inputs[k].Connected = desired.Any(l => l.InputPort == portId && _links.ContainsKey(l)) ? 1 : 0;
+            }
+            var outIds = ours.Where(p => p.IsOutput).Select(p => p.Id).ToHashSet();
+            status.OutputConnected = desired.Any(l => outIds.Contains(l.OutputPort) && _links.ContainsKey(l)) ? 1 : 0;
             var quantum = status.Frames > 0 ? status.Frames : _config.Frames;
             var rate = status.SampleRate > 0 ? status.SampleRate : 48000;
             if (_captureLatency is { } c) status.CaptureLatencyFrames = (float)c.Frames(quantum, rate);
@@ -229,7 +241,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
     private void Reconcile()
     {
         if (!_running || _ourNodeId == Pw.IdInvalid) return;
-        var desired = _graph.DesiredLinks(_ourNodeId, _config.InputDevice, _config.InputChannel, _config.OutputDevice);
+        var desired = _graph.DesiredLinks(_ourNodeId, _inputs, _config.OutputDevice);
         foreach (var key in _links.Keys.Where(k => !desired.Contains(k)).ToList())
         {
             Pw.ProxyDestroy(_links[key]);
@@ -237,7 +249,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         }
         foreach (var link in desired)
             if (!_links.ContainsKey(link)) _links[link] = CreateLink(link.OutputPort, link.InputPort);
-        WatchPortLatency(0, "in");
+        WatchPortLatency(0, PwGraph.InputPortName(0));
         WatchPortLatency(1, "out_l");
     }
 
@@ -389,11 +401,12 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         if (n == 0) return;
         var rate = pos->RateDenom == 0 ? 48000 : (int)(pos->RateDenom / Math.Max(1, pos->RateNum));
         var periodNs = (long)(n * 1_000_000_000UL / (ulong)rate);
-        EngineCore.Process(
-            _inPort == null ? null : Pw.FilterGetDspBuffer(_inPort, n),
+        var inputCount = Volatile.Read(ref _inputCount);
+        var inputs = stackalloc float*[EngineAbi.MaxInputs];
+        for (var k = 0; k < inputCount; k++) inputs[k] = InPorts[k] == null ? null : Pw.FilterGetDspBuffer(InPorts[k], n);
+        EngineCore.Process(inputs, inputCount,
             _outL == null ? null : Pw.FilterGetDspBuffer(_outL, n),
             _outR == null ? null : Pw.FilterGetDspBuffer(_outR, n),
             (int)n, rate, (long)pos->Nsec, periodNs, (long)pos->Position,
-            (pos->ClockFlags & Pw.SpaIoPosition.ClockFlagXrunRecover) != 0);
-    }
+            (pos->ClockFlags & Pw.SpaIoPosition.ClockFlagXrunRecover) != 0);    }
 }

@@ -19,7 +19,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Round_trips_through_json()
     {
-        var s = new Settings { Backend = BackendKind.Jack, InputDevice = "cable", InputChannel = 1, OutputDevice = "speakers", Frames = 128, InputGainDb = 6.5f, Mute = true };
+        var s = new Settings { Backend = BackendKind.Jack, Inputs = [new("cable", 1, 6.5f), new("mic", 0, -3f)], OutputDevice = "speakers", Frames = 128, Mute = true, TunerInput = 1 };
         s.Save(PathIn);
         Assert.Equal(s, Settings.Load(PathIn));
         Assert.Contains("\"Jack\"", File.ReadAllText(PathIn)); // enums as names: readable and stable
@@ -46,9 +46,13 @@ public sealed class SettingsTests : IDisposable
     public void M1_era_file_without_tuner_fields_gets_tuner_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathIn)!);
-        File.WriteAllText(PathIn, """{ "Version": 1, "Backend": "PipeWire", "InputDevice": "cable", "OutputDevice": "out", "Frames": 64, "AutoStart": true }""");
+        File.WriteAllText(PathIn, """{ "Version": 1, "Backend": "PipeWire", "InputDevice": "cable", "InputChannel": 1, "InputGainDb": 4.5, "OutputDevice": "out", "Frames": 64, "AutoStart": true }""");
         var s = Settings.Load(PathIn);
-        Assert.Equal("cable", s.InputDevice);
+        Assert.Equal([new InputSettings("cable", 1, 4.5f)], s.Inputs);
+        Assert.Null(s.InputDevice);
+        Assert.Equal(2, s.Version);
+        s.Save(PathIn);
+        Assert.DoesNotContain("InputDevice", File.ReadAllText(PathIn)); // migrated for good
         Assert.NotNull(s.CustomTunings);
         Assert.Empty(s.CustomTunings);
         Assert.Equal(new Settings().TuningId, s.TuningId);
@@ -60,7 +64,7 @@ public sealed class SettingsTests : IDisposable
     public void Nulls_and_out_of_range_values_are_repaired()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathIn)!);
-        File.WriteAllText(PathIn, """{ "InputDevice": null, "CustomTunings": null, "TuningId": null, "ReferenceA": 0, "Frames": 1 }""");
+        File.WriteAllText(PathIn, """{ "Version": 2, "Inputs": null, "CustomTunings": null, "TuningId": null, "ReferenceA": 0, "Frames": 1 }""");
         var s = Settings.Load(PathIn);
         Assert.Equal(new Settings(), s);
     }
@@ -76,8 +80,13 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Converts_to_engine_config()
     {
-        var c = new Settings { InputDevice = "cable", OutputDevice = "speakers", Frames = 128, InputChannel = 1 }.ToEngineConfig();
-        Assert.Equal(("cable", "speakers", 128, 1, (int)BackendKind.PipeWire), (c.InputDevice, c.OutputDevice, c.Frames, c.InputChannel, c.Backend));
+        var c = new Settings { Inputs = [new("cable", 0), new("mic", 1)], OutputDevice = "speakers", Frames = 128 }.ToEngineConfig();
+        Assert.Equal(("speakers", 128, (int)BackendKind.PipeWire), (c.OutputDevice, c.Frames, c.Backend));
+        Assert.Equal([("cable", 0), ("mic", 1)], c.InputList());
+        Assert.Equal(EngineFlags.None, c.Flags);
+        Assert.Equal(EngineFlags.AllowSharedMode, new Settings { AllowSharedMode = true }.ToEngineConfig().Flags);
+        Assert.False(new Settings().IsConfigured);
+        Assert.True(new Settings { Inputs = [new("cable")], OutputDevice = "out" }.IsConfigured);
     }
 
     public void Dispose()

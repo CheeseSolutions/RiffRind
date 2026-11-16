@@ -1,6 +1,8 @@
 using Fretbuzz.Audio;
+using Fretbuzz.Audio.CoreAudio;
 using Fretbuzz.Audio.Jack;
 using Fretbuzz.Audio.PipeWire;
+using Fretbuzz.Audio.Windows;
 
 namespace Fretbuzz.Engine;
 
@@ -22,6 +24,9 @@ public static class EngineApi
             {
                 BackendKind.PipeWire => new PipeWireBackend(),
                 BackendKind.Jack => new JackBackend(),
+                BackendKind.Wasapi => new WasapiBackend(),
+                BackendKind.Asio => new AsioBackend(),
+                BackendKind.CoreAudio => new CoreAudioBackend(),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
         return backend;
@@ -29,7 +34,9 @@ public static class EngineApi
 
     public static int ApiVersion() => EngineAbi.Version;
 
-    public static bool IsBackendAvailable(BackendKind kind) => OperatingSystem.IsLinux() && Backend(kind).IsAvailable;
+    /// <summary>Linux backends are only probed on Linux; the others check their own OS.</summary>
+    public static bool IsBackendAvailable(BackendKind kind) =>
+        Enum.IsDefined(kind) && (kind is not (BackendKind.PipeWire or BackendKind.Jack) || OperatingSystem.IsLinux()) && Backend(kind).IsAvailable;
 
     /// <summary>Copies up to <c>buffer.Length</c> devices; returns the total count.</summary>
     public static int ListDevices(BackendKind kind, Span<DeviceInfo> buffer)
@@ -46,6 +53,7 @@ public static class EngineApi
         Stop();
         var kind = (BackendKind)config.Backend;
         if (!IsBackendAvailable(kind)) { _lastError = $"{kind} is not available on this system."; return -1; }
+        if (config.InputCount is < 0 or > EngineAbi.MaxInputs) { _lastError = $"1..{EngineAbi.MaxInputs} inputs."; return -1; }
         var backend = Backend(kind);
         var error = backend.Start(config);
         _active = backend;
@@ -60,7 +68,7 @@ public static class EngineApi
         _active = null;
     }
 
-    public static void SetParam(ParamId id, float value) => EngineCore.SetParam(id, value);
+    public static void SetParam(ParamId id, int index, float value) => EngineCore.SetParam(id, index, value);
 
     public static void ResetStats() => EngineCore.RequestReset();
 
@@ -75,8 +83,10 @@ public static class EngineApi
 
     public static string LastError => _lastError;
 
-    /// <summary>The raw-input ring (<see cref="NativeFloatRing"/> layout), valid for the process lifetime.</summary>
-    public static nint InputTap() => EngineCore.InputTap.Pointer;
+    /// <summary>Creates a tap; returns its ring (<see cref="NativeFloatRing"/> layout) or 0 when all slots are used.</summary>
+    public static nint CreateTap(in TapSpec spec) => EngineCore.CreateTap(spec).Pointer;
+
+    public static void DestroyTap(nint ring) => EngineCore.DestroyTap(new NativeFloatRing(ring));
 
     public static void Shutdown()
     {
