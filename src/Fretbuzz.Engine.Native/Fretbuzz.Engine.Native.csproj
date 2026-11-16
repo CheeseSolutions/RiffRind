@@ -6,6 +6,9 @@
     <NativeLib>Shared</NativeLib>
     <AssemblyName>fretbuzz_engine</AssemblyName>
     <CppCompilerAndLinker Condition="$([MSBuild]::IsOSPlatform('Linux'))">gcc</CppCompilerAndLinker>
+    <!-- ADR 0006: AVX2 + FMA, so Vector256 is hardware-accelerated (NAM: 6 % of a core instead of 368 %).
+         The app checks the CPU before loading this library and falls back to the in-process engine. -->
+    <IlcInstructionSet Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'osx-x64'">x86-64-v3</IlcInstructionSet>
   </PropertyGroup>
   <ItemGroup>
     <!-- Fedora's SDK default (10.0.13) has advisory GHSA-p3jp-9v83-76w9; use the patched compiler pack. -->

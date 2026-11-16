@@ -31,8 +31,12 @@ public sealed record ParamInfo(string Id, string Name, float Min, float Max, flo
     public static ParamInfo Toggle(string id, string name, bool on = false) => new(id, name, 0, 1, on ? 1 : 0, "", ParamCurve.Toggle, null, 0);
 }
 
+/// <summary>The file a block needs, if any.</summary>
+public enum ResourceKind { None, NamModel, ImpulseResponse }
+
 /// <summary>An effect type: its id in presets, display name, category and parameters.</summary>
-public sealed record EffectInfo(string Type, string Name, string Category, ParamInfo[] Params, bool MakesStereo = false)
+public sealed record EffectInfo(string Type, string Name, string Category, ParamInfo[] Params, bool MakesStereo = false,
+    ResourceKind Resource = ResourceKind.None)
 {
     public int IndexOf(string paramId) => Array.FindIndex(Params, p => p.Id == paramId);
 }

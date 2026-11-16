@@ -13,6 +13,9 @@ public sealed record BlockSpec
     public bool Enabled { get; set; } = true;
     /// <summary>Parameter values by id; missing ones take their defaults.</summary>
     public Dictionary<string, float> Params { get; set; } = [];
+    /// <summary>The file the block uses (amp model, IR), for types with a <see cref="ResourceKind"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Resource { get; set; }
 }
 
 /// <summary>A serial effect chain (one per input).</summary>
@@ -37,7 +40,7 @@ public static class EffectCatalog
     public static readonly IReadOnlyList<EffectInfo> All =
     [
         Gate.Type, Compressor.Type, Wah.Type, Drive.OverdriveType, Drive.DistortionType, Drive.FuzzType,
-        Equalizer.Type, Chorus.Type, Flanger.Type, Phaser.Type, Delay.Type, Reverb.Type, Volume.Type,
+        Amp.Type, Cab.Type, Equalizer.Type, Chorus.Type, Flanger.Type, Phaser.Type, Delay.Type, Reverb.Type, Volume.Type,
     ];
 
     public static EffectInfo? Find(string type) => All.FirstOrDefault(i => i.Type == type);
@@ -50,6 +53,8 @@ public static class EffectCatalog
         "overdrive" => new Drive(DriveKind.Overdrive),
         "distortion" => new Drive(DriveKind.Distortion),
         "fuzz" => new Drive(DriveKind.Fuzz),
+        "amp" => new Amp(),
+        "cab" => new Cab(),
         "eq" => new Equalizer(),
         "chorus" => new Chorus(),
         "flanger" => new Flanger(),
@@ -114,6 +119,10 @@ public sealed unsafe class Chain
                 effect.SnapParams();
                 if (sampleRate > 0) effect.SetSampleRate(sampleRate);
             }
+            // Files: loaded here (control thread). A running block swaps behind a short output dip.
+            var resource = info.Resource == ResourceKind.None || string.IsNullOrWhiteSpace(block.Resource) ? null : block.Resource;
+            if (fresh ? resource is not null : resource != effect.ResourcePath)
+                if (effect.LoadResource(resource, sampleRate, live: !fresh) is { } loadError) errors.Add($"{id}: {loadError}");
             blocks.Add(effect);
             ids.Add(id);
         }

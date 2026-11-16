@@ -19,6 +19,9 @@ internal sealed class PresetStore(string directory)
         new("Lead", Chain(("gate", "gate", [("threshold", -48)]), ("comp", "compressor", [("threshold", -30), ("ratio", 4)]),
             ("dist", "distortion", [("drive", 36), ("tone", 60)]), ("delay", "delay", [("time", 380), ("feedback", 30), ("mix", 25)]),
             ("reverb", "reverb", [("mix", 18)]))),
+        // Pick a model and an IR in the amp and cab blocks (files aren't shipped: TONE3000 captures have their own licenses).
+        new("Amp + cab", Chain(("gate", "gate", [("threshold", -48)]), ("amp", "amp", []), ("cab", "cab", []),
+            ("eq", "eq", []), ("reverb", "reverb", [("mix", 12)]))),
         new("Fuzz", Chain(("fuzz", "fuzz", [("drive", 40), ("tone", 45)]), ("eq", "eq", [("midgain", 4), ("midfreq", 700)]))),
         new("Ambient", Chain(("chorus", "chorus", [("mix", 40)]), ("delay", "delay", [("time", 600), ("feedback", 55), ("mix", 35), ("pingpong", 1)]),
             ("reverb", "reverb", [("decay", 6), ("mix", 45), ("predelay", 30)]))),

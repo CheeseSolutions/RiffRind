@@ -26,6 +26,13 @@ public abstract unsafe class Effect : IDisposable
     private bool _pendingDiscrete;
     private readonly List<nint> _native = [];
 
+    // Resources (amp models, IRs): built on a control thread, handed to the audio thread, retired back.
+    private IDisposable? _resource;                    // audio thread's current one
+    private IDisposable? _pendingResource;             // control → audio
+    private readonly IDisposable?[] _retired = new IDisposable?[4]; // audio → control (disposed there)
+    private Smoother _swapGain;                        // output dip while swapping a resource
+    private const float SwapFadeMs = 5;
+
     protected Effect(EffectInfo info)
     {
         Info = info;
@@ -40,9 +47,67 @@ public abstract unsafe class Effect : IDisposable
             _params[i].Snap(ps[i].Default);
         }
         _wet.Snap(1);
+        _swapGain.Snap(1);
     }
 
     public EffectInfo Info { get; }
+
+    /// <summary>The file this block was loaded from (null: none). Control thread.</summary>
+    public string? ResourcePath { get; private set; }
+
+    /// <summary>
+    /// Loads <paramref name="path"/> (null unloads) and hands it to the block. Control thread; may take a while.
+    /// <paramref name="live"/>: the block may be running on the audio thread, which then swaps it in behind a short
+    /// output dip; otherwise it's installed directly. Returns null or an error (the previous resource is kept).
+    /// </summary>
+    public string? LoadResource(string? path, float sampleRate, bool live)
+    {
+        CollectRetired();
+        IDisposable? created = null;
+        if (path is not null)
+        {
+            try { created = CreateResource(path, sampleRate > 0 ? sampleRate : 48000); }
+            catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {
+                return $"{Path.GetFileName(path)}: {e.Message}";
+            }
+        }
+        ResourcePath = path;
+        if (!live)
+        {
+            _resource?.Dispose();
+            _resource = created;
+            OnResourceChanged();
+            return null;
+        }
+        Interlocked.Exchange(ref _pendingResource, created ?? NoResource.Instance)?.Dispose(); // an unconsumed one never reached audio
+        return null;
+    }
+
+    /// <summary>Builds the object behind a resource file. Control thread. Override in blocks with a <see cref="ResourceKind"/>.</summary>
+    protected virtual IDisposable CreateResource(string path, float sampleRate) =>
+        throw new NotSupportedException($"{Info.Name} doesn't take a file.");
+
+    /// <summary>The current resource (audio thread), or null.</summary>
+    protected T? Resource<T>() where T : class, IDisposable => _resource as T;
+
+    /// <summary>The resource changed (audio thread, or control thread before publishing).</summary>
+    protected virtual void OnResourceChanged() { }
+
+    private void CollectRetired()
+    {
+        for (var i = 0; i < _retired.Length; i++) Interlocked.Exchange(ref _retired[i], null)?.Dispose();
+    }
+
+    /// <summary>Marks "unload" in the pending slot (null there means nothing pending).</summary>
+    private sealed class NoResource : IDisposable
+    {
+        public static readonly NoResource Instance = new();
+        public void Dispose() { }
+    }
+
+    /// <summary>Frames per <see cref="Process"/> call; blocks that need the host block whole override it.</summary>
+    protected virtual int MaxProcessFrames => SubBlock;
     public float SampleRate { get; private set; }
 
     // ---------------- control thread ----------------
@@ -80,6 +145,7 @@ public abstract unsafe class Effect : IDisposable
         var ps = Info.Params;
         for (var i = 0; i < ps.Length; i++) _params[i].Configure(rate, ps[i].SmoothingMs);
         _wet.Configure(rate, FadeMs);
+        _swapGain.Configure(rate, SwapFadeMs);
         OnSampleRate();
         Reset();
     }
@@ -118,11 +184,13 @@ public abstract unsafe class Effect : IDisposable
             if (right != null) Buffer.MemoryCopy(right, dryR, frames * sizeof(float), frames * sizeof(float));
         }
 
-        for (var offset = 0; offset < frames; offset += SubBlock)
+        var step = MaxProcessFrames;
+        for (var offset = 0; offset < frames; offset += step)
         {
-            var n = Math.Min(SubBlock, frames - offset);
+            var n = Math.Min(step, frames - offset);
             Process(left + offset, right == null ? null : right + offset, n);
         }
+        SwapResource(left, right, frames);
 
         if (fading)
         {
@@ -141,6 +209,31 @@ public abstract unsafe class Effect : IDisposable
     }
 
     private bool _resumeAfterDip;
+
+    /// <summary>A pending resource: dip the output to silence, swap at the bottom, come back.</summary>
+    private void SwapResource(float* left, float* right, int frames)
+    {
+        var pending = Volatile.Read(ref _pendingResource) is not null;
+        if (!pending && _swapGain.Value == 1 && !_swapGain.IsRamping) return;
+        _swapGain.SetTarget(pending ? 0 : 1);
+        for (var i = 0; i < frames; i++)
+        {
+            var g = _swapGain.Next();
+            left[i] *= g;
+            if (right != null) right[i] *= g;
+        }
+        if (!pending || _swapGain.Value != 0) return;
+        var next = Interlocked.Exchange(ref _pendingResource, null);
+        if (next is null) return;
+        var old = _resource;
+        _resource = next is NoResource ? null : next;
+        if (old is not null)
+            for (var i = 0; i < _retired.Length; i++)
+                if (Interlocked.CompareExchange(ref _retired[i], old, null) is null) { old = null; break; }
+        // (If all retired slots are full, the old resource is leaked rather than freed on the audio thread.)
+        OnResourceChanged();
+        Reset();
+    }
 
     private void ApplyDiscrete()
     {
@@ -180,6 +273,10 @@ public abstract unsafe class Effect : IDisposable
 
     public void Dispose()
     {
+        _resource?.Dispose();
+        _resource = null;
+        Interlocked.Exchange(ref _pendingResource, null)?.Dispose();
+        CollectRetired();
         foreach (var p in _native) NativeMemory.AlignedFree((void*)p);
         _native.Clear();
         GC.SuppressFinalize(this);

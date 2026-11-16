@@ -55,6 +55,13 @@ public sealed unsafe class NativeEngine : IEngine
     public static NativeEngine? TryLoad(out string? error)
     {
         error = null;
+        // ADR 0006: the x64 library is compiled for x86-64-v3 and would refuse to start on an older CPU.
+        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64 &&
+            !(System.Runtime.Intrinsics.X86.Avx2.IsSupported && System.Runtime.Intrinsics.X86.Fma.IsSupported))
+        {
+            error = "this CPU lacks AVX2/FMA, which the native engine needs (ADR 0006)";
+            return null;
+        }
         var file = OperatingSystem.IsWindows() ? $"{LibraryName}.dll"
             : OperatingSystem.IsMacOS() ? $"{LibraryName}.dylib" : $"{LibraryName}.so";
         var path = Path.Combine(AppContext.BaseDirectory, file);

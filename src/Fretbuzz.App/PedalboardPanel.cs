@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Numerics;
+using Fretbuzz.Audio;
 using Fretbuzz.Dsp;
 using Fretbuzz.Engine;
 using ImGuiNET;
@@ -19,12 +21,21 @@ internal sealed class PedalboardPanel
     private int _input;
     private string _presetName = "";
     private string? _message;
+    private readonly Func<EngineStatus> _status;
+    private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
+    private readonly Dictionary<string, string> _pathEdits = [];
+    private float _loadDisplay, _peakDisplay;
 
-    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change)
+    /// <summary>Where amp models and IRs are looked for (scanned recursively).</summary>
+    public static string LibraryFolder(ResourceKind kind) => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!,
+        kind == ResourceKind.NamModel ? "models" : "irs");
+
+    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status)
     {
         _engine = engine;
         _settings = settings;
         _change = change;
+        _status = status;
         _message = _presets.Refresh();
     }
 
@@ -53,7 +64,7 @@ internal sealed class PedalboardPanel
     /// <summary>Stores a changed value without rebuilding (the engine got it directly).</summary>
     private void Store(ChainSpec chain) => _change(S.WithInput(_input, S.Inputs[_input] with { Chain = chain }));
 
-    private static ChainSpec Clone(ChainSpec chain) => new()
+    internal static ChainSpec Clone(ChainSpec chain) => new()
     {
         Blocks = [.. chain.Blocks.Select(b => b with { Params = new Dictionary<string, float>(b.Params) })],
     };
@@ -86,6 +97,7 @@ internal sealed class PedalboardPanel
         }
 
         var chain = S.Inputs[_input].Effects;
+        DrawLoad(chain);
         DrawPresets(chain);
         if (_message is not null) ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), _message);
 
@@ -151,6 +163,7 @@ internal sealed class PedalboardPanel
         if (!open) return false;
 
         ImGui.Indent();
+        if (info.Resource != ResourceKind.None && DrawResource(chain, index, info.Resource)) { ImGui.Unindent(); return true; }
         if (!enabled) ImGui.BeginDisabled();
         for (var p = 0; p < info.Params.Length; p++)
         {
@@ -269,5 +282,95 @@ internal sealed class PedalboardPanel
         _presetName = preset.Name;
         Replace(Clone(preset.Chain));
         _message = $"Loaded \"{preset.Name}\".";
+    }
+
+    /// <summary>DSP load: callback time against the cycle, smoothed for display.</summary>
+    private void DrawLoad(ChainSpec chain)
+    {
+        var s = _status();
+        if (s.State != (int)EngineState.Running || s.Frames <= 0 || s.SampleRate <= 0)
+        {
+            ImGui.TextDisabled("DSP load: engine stopped");
+            return;
+        }
+        var periodUs = s.Frames * 1e6f / s.SampleRate;
+        var load = s.CallbackP99Us / periodUs;
+        var peak = s.CallbackMaxUs / periodUs;
+        _loadDisplay += 0.1f * (load - _loadDisplay);
+        _peakDisplay = Math.Max(peak, _peakDisplay * 0.995f);
+        var color = _peakDisplay > 0.7f ? new Vector4(1, 0.4f, 0.3f, 1) : _peakDisplay > 0.5f ? new Vector4(1, 0.75f, 0.3f, 1) : new Vector4(0.45f, 0.8f, 0.5f, 1);
+        ImGui.PushStyleColor(ImGuiCol.PlotHistogram, color);
+        ImGui.ProgressBar(Math.Clamp(_loadDisplay, 0, 1), new Vector2(220, 0), $"DSP {_loadDisplay * 100:F0} %");
+        ImGui.PopStyleColor();
+        ImGui.SameLine();
+        ImGui.TextDisabled($"peak {_peakDisplay * 100:F0} % of a {periodUs / 1000:F2} ms cycle");
+        if (s.SampleRate != 48000 && chain.Blocks.Any(b => b.Type == "amp"))
+            ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), $"The device runs at {s.SampleRate} Hz; amp models are trained at 48 kHz and will sound slightly off.");
+    }
+
+    /// <summary>The file picker of an amp/cab block. Returns true when the chain changed.</summary>
+    private bool DrawResource(ChainSpec chain, int index, ResourceKind kind)
+    {
+        var block = chain.Blocks[index];
+        var extension = kind == ResourceKind.NamModel ? ".nam" : ".wav";
+        var folder = LibraryFolder(kind);
+        var current = block.Resource;
+        string? chosen = null;
+
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.BeginCombo(kind == ResourceKind.NamModel ? "Model" : "IR", current is null ? "(none)" : Path.GetFileNameWithoutExtension(current)))
+        {
+            var files = Library(kind, folder, extension);
+            if (files.Length == 0) ImGui.TextDisabled($"No {extension} files in {folder}");
+            foreach (var file in files)
+                if (ImGui.Selectable(Path.GetRelativePath(folder, file), file == current)) chosen = file;
+            if (current is not null && ImGui.Selectable("(none)")) chosen = "";
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Open folder"))
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var opener = OperatingSystem.IsWindows() ? "explorer" : OperatingSystem.IsMacOS() ? "open" : "xdg-open";
+                Process.Start(new ProcessStartInfo(opener, $"\"{folder}\"") { UseShellExecute = false })?.Dispose();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                _message = $"Could not open {folder}: {e.Message}";
+            }
+        }
+
+        // Any other path: type or paste it, Enter to load.
+        var key = block.Id + "#" + index;
+        var edit = _pathEdits.TryGetValue(key, out var e2) ? e2 : current ?? "";
+        ImGui.SetNextItemWidth(420);
+        if (ImGui.InputTextWithHint("##path", $"or a path to a {extension} file", ref edit, 1024, ImGuiInputTextFlags.EnterReturnsTrue))
+            chosen = edit.Trim().Trim('"');
+        _pathEdits[key] = edit;
+
+        if (chosen is null || chosen == (current ?? "")) return false;
+        _pathEdits.Remove(key);
+        var next = Clone(chain);
+        next.Blocks[index] = next.Blocks[index] with { Resource = chosen.Length == 0 ? null : Path.GetFullPath(chosen) };
+        Replace(next);
+        return true;
+    }
+
+    private string[] Library(ResourceKind kind, string folder, string extension)
+    {
+        var now = Environment.TickCount64 / 1000.0;
+        if (_library.TryGetValue(kind, out var cached) && now - cached.At < 2) return cached.Files;
+        string[] files;
+        try
+        {
+            files = Directory.Exists(folder)
+                ? [.. Directory.EnumerateFiles(folder, "*" + extension, SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase)]
+                : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { files = []; }
+        _library[kind] = (now, files);
+        return files;
     }
 }

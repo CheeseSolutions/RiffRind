@@ -49,7 +49,7 @@ internal sealed class PassThroughUi : IDisposable
         _engineNote = engineNote;
         _settings = Settings.Load(settingsPath);
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
-        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false));
+        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status);
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
