@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fretbuzz.Analysis;
+using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Audio;
 using Fretbuzz.Dsp;
 
@@ -36,6 +37,23 @@ public sealed record Settings
     public IReadOnlyList<CustomTuningData> CustomTunings { get; set; } = [];
     /// <summary>Which input the tuner listens to.</summary>
     public int TunerInput { get; set; }
+
+    // Recording (M5b)
+    public RecordMode RecordMode { get; set; } = RecordMode.Both;
+    /// <summary>Where takes go; empty means <see cref="DefaultRecordFolder"/>.</summary>
+    public string RecordFolder { get; set; } = "";
+    [JsonIgnore] public string RecordingFolder => string.IsNullOrWhiteSpace(RecordFolder) ? DefaultRecordFolder : RecordFolder;
+
+    /// <summary>~/Music/Fretbuzz (the XDG music folder on Linux).</summary>
+    public static string DefaultRecordFolder
+    {
+        get
+        {
+            var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+            if (string.IsNullOrEmpty(music)) music = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Music");
+            return Path.Combine(music, "Fretbuzz");
+        }
+    }
 
     // Version 1 fields, read for migration only (never written).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }
@@ -94,6 +112,8 @@ public sealed record Settings
             InputGainDb = 0,
             TunerInput = Math.Clamp(TunerInput, 0, inputs.Count - 1),
             OutputDevice = OutputDevice ?? "",
+            RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
+            RecordFolder = RecordFolder ?? "",
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,
