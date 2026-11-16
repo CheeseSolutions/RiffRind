@@ -1,6 +1,6 @@
 # ADR 0003 — Dev UI: Silk.NET + Dear ImGui (provisional until S5)
 
-- Status: **proposed** (pending the user's review of M1)
+- Status: accepted for M1–M7; the windowing part is superseded by [ADR 0010](0010-sdl3-window-and-rendering.md) (S5 chose SDL3)
 - Date: 2026-11-16
 
 ## Context
