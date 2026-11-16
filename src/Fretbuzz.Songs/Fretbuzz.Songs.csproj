@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The song model and importers (M7). Runs in the host runtime, never on the audio thread. -->
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+  </ItemGroup>
+</Project>
