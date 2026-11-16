@@ -259,7 +259,7 @@ internal sealed class PedalboardPanel
         }
         ImGui.SameLine();
         open = ImGui.CollapsingHeader($"{index + 1}. {title}###header", ImGuiTreeNodeFlags.DefaultOpen | ImGuiTreeNodeFlags.AllowOverlap);
-        var right = ImGui.GetWindowContentRegionMax().X;
+        var right = ImGui.GetCursorScreenPos().X - ImGui.GetWindowPos().X + ImGui.GetContentRegionAvail().X; // the content region's right edge (window-local)
         ImGui.SameLine(right - 90);
         if (ImGui.ArrowButton("up", ImGuiDir.Up) && index > 0) { Move(chain, index, index - 1); return true; }
         ImGui.SameLine();
@@ -386,7 +386,7 @@ internal sealed class PedalboardPanel
         ImGui.ProgressBar(Math.Clamp(_loadDisplay, 0, 1), new Vector2(220, 0), $"DSP {_loadDisplay * 100:F0} %");
         ImGui.PopStyleColor();
         ImGui.SameLine();
-        ImGui.TextDisabled($"peak {_peakDisplay * 100:F0} % of a {periodUs / 1000:F2} ms cycle");
+        ImGui.TextDisabled($"peak {_peakDisplay * 100:F0} %% of a {periodUs / 1000:F2} ms cycle"); // printf-formatted: %% is a literal %
         if (s.SampleRate != 48000 && chain.Blocks.Any(b => b.Type == "amp"))
             ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), $"The device runs at {s.SampleRate} Hz; amp models are trained at 48 kHz and will sound slightly off.");
     }

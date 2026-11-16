@@ -2,7 +2,6 @@ using System.Numerics;
 using Fretbuzz.Audio;
 using Fretbuzz.Engine;
 using ImGuiNET;
-using Silk.NET.Maths;
 
 namespace Fretbuzz.App;
 
@@ -118,7 +117,8 @@ internal sealed class PassThroughUi : IDisposable
         if (restart && _running) Start();
     }
 
-    public void Draw(Vector2D<int> size)
+    /// <summary>The per-frame work that doesn't draw (also runs while the window is minimized).</summary>
+    public void Idle()
     {
         if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
         _status = _engine.GetStatus();
@@ -130,9 +130,13 @@ internal sealed class PassThroughUi : IDisposable
             _pedalboard.ApplyAll(); // blocks waiting for a plugin the scan just found
         }
         if (_settingsDirty && Now >= _saveAt) SaveSettings();
+    }
 
+    public void Draw(Vector2 size)
+    {
+        Idle();
         ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(new Vector2(size.X, size.Y));
+        ImGui.SetNextWindowSize(size);
         ImGui.Begin("Fretbuzz", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
 
         var now = Now;

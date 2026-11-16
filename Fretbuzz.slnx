@@ -22,6 +22,7 @@
     <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
     <Project Path="src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
+    <Project Path="src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <Project Path="src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
     <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
     <Project Path="src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
