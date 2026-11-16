@@ -62,6 +62,18 @@ public readonly unsafe struct NativeFloatRing
         return n;
     }
 
+    /// <summary>Producer. Writes all of <paramref name="samples"/> or nothing (keeps interleaved frames whole).</summary>
+    public bool TryWriteAll(ReadOnlySpan<float> samples)
+    {
+        if (Capacity - (int)(WriteIndex - Volatile.Read(ref ReadIndex)) < samples.Length)
+        {
+            *(long*)(_p + DroppedOffset) += samples.Length;
+            return false;
+        }
+        Write(samples);
+        return true;
+    }
+
     /// <summary>Consumer. Reads up to <c>destination.Length</c> samples; returns how many.</summary>
     public int Read(Span<float> destination)
     {

@@ -22,6 +22,8 @@ internal sealed class TunerPanel : IDisposable
     private readonly TunerAnalyzer _analyzer = new();
     private volatile int _sampleRate = 48000;
     private bool _active;
+    private NativeFloatRing _tap;
+    private int _tapInput = -1;
 
     private int? _lockedString;          // null: pick the nearest string automatically
     private double _strobePhase;
@@ -45,18 +47,24 @@ internal sealed class TunerPanel : IDisposable
     public void SetVisible(bool visible, int sampleRate)
     {
         if (sampleRate > 0) _sampleRate = sampleRate;
+        if (visible && _active && _tapInput != S.TunerInput) Listen(false); // input changed: re-tap
         if (visible == _active) return;
-        _active = visible;
-        if (visible)
-        {
-            _analyzer.Start(_engine.InputTap, () => _sampleRate);
-            if (S.TunerMutesOutput) _engine.SetParam(ParamId.Mute, 1);
-        }
-        else
-        {
-            _analyzer.Stop();
-            _engine.SetParam(ParamId.Mute, S.Mute ? 1 : 0);
-        }
+        Listen(visible);
+        _engine.SetParam(ParamId.Mute, 0, visible && S.TunerMutesOutput || S.Mute ? 1 : 0);
+    }
+
+    /// <summary>Starts or stops the analysis on a private tap of the selected input (raw, before gain).</summary>
+    private void Listen(bool on)
+    {
+        _active = on;
+        _analyzer.Stop();
+        _engine.DestroyTap(_tap);
+        _tap = default;
+        _tapInput = -1;
+        if (!on) return;
+        _tapInput = S.TunerInput;
+        _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
+        if (!_tap.IsNull) _analyzer.Start(_tap, () => _sampleRate);
     }
 
     public void Draw(bool engineRunning, double dt)
@@ -141,7 +149,18 @@ internal sealed class TunerPanel : IDisposable
         if (ImGui.Checkbox("Mute output while tuning", ref mute))
         {
             _change(S with { TunerMutesOutput = mute });
-            _engine.SetParam(ParamId.Mute, mute || S.Mute ? 1 : 0);
+            _engine.SetParam(ParamId.Mute, 0, mute || S.Mute ? 1 : 0);
+        }
+        if (S.Inputs.Count > 1)
+        {
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(110);
+            if (ImGui.BeginCombo("Input", $"Input {S.TunerInput + 1}"))
+            {
+                for (var k = 0; k < S.Inputs.Count; k++)
+                    if (ImGui.Selectable($"Input {k + 1}", k == S.TunerInput)) _change(S with { TunerInput = k });
+                ImGui.EndCombo();
+            }
         }
         ImGui.SameLine();
         ImGui.SetNextItemWidth(170);
@@ -263,7 +282,7 @@ internal sealed class TunerPanel : IDisposable
         }
     }
 
-    public void Dispose() => _analyzer.Dispose();
+    public void Dispose() => Listen(false);
 }
 
 /// <summary>Modal editor for a custom tuning (any instrument, 4–8 strings).</summary>

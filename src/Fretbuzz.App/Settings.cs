@@ -12,14 +12,14 @@ namespace Fretbuzz.App;
 /// </summary>
 public sealed record Settings
 {
-    public int Version { get; set; } = 1;
+    /// <summary>2: several inputs (M3). Version 1 files had a single InputDevice/InputChannel/InputGainDb.</summary>
+    public int Version { get; set; } = 2;
     public BackendKind Backend { get; set; } = BackendKind.PipeWire;
-    public string InputDevice { get; set; } = "";
-    public int InputChannel { get; set; }
+    /// <summary>One entry per input (player); at least one, at most <see cref="EngineAbi.MaxInputs"/>.</summary>
+    public IReadOnlyList<InputSettings> Inputs { get; set; } = [new InputSettings()];
     public string OutputDevice { get; set; } = "";
     /// <summary>64 frames by default: ≈ 7 ms guitar → wired output on the reference machine (S6).</summary>
     public int Frames { get; set; } = 64;
-    public float InputGainDb { get; set; }
     public float OutputVolumeDb { get; set; } = -12f;
     public bool Mute { get; set; }
     /// <summary>Start the engine on launch when devices are configured.</summary>
@@ -31,18 +31,18 @@ public sealed record Settings
     public bool Chromatic { get; set; }
     public bool TunerMutesOutput { get; set; } = true;
     public IReadOnlyList<CustomTuningData> CustomTunings { get; set; } = [];
+    /// <summary>Which input the tuner listens to.</summary>
+    public int TunerInput { get; set; }
 
-    // Records compare lists by reference; settings compare by content.
-    public bool Equals(Settings? other) =>
-        other is not null && EqualityContract == other.EqualityContract &&
-        Plain() == other.Plain() &&
-        CustomTunings.SequenceEqual(other.CustomTunings);
+    // Version 1 fields, read for migration only (never written).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InputDevice { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InputChannel { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float InputGainDb { get; set; }
 
-    public override int GetHashCode() => HashCode.Combine(Plain(), CustomTunings.Count);
-
-    private (int, BackendKind, string, int, string, int, float, float, bool, bool, string, float, bool, bool) Plain() =>
-        (Version, Backend, InputDevice, InputChannel, OutputDevice, Frames, InputGainDb, OutputVolumeDb, Mute, AutoStart,
-         TuningId, ReferenceA, Chromatic, TunerMutesOutput);
+    // Records compare lists by reference; settings compare by content (the serialized form).
+    public bool Equals(Settings? other) => other is not null && ToJson() == other.ToJson();
+    public override int GetHashCode() => ToJson().GetHashCode(StringComparison.Ordinal);
+    private string ToJson() => JsonSerializer.Serialize(this, SettingsJson.Default.Settings);
 
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fretbuzz", "settings.json");
@@ -68,7 +68,7 @@ public sealed record Settings
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(this, SettingsJson.Default.Settings));
+        File.WriteAllText(temp, ToJson());
         File.Move(temp, path, overwrite: true);
     }
 
@@ -78,9 +78,18 @@ public sealed record Settings
     private Settings Normalized()
     {
         var defaults = new Settings();
+        var inputs = Inputs?.Where(i => i is not null).Take(EngineAbi.MaxInputs)
+            .Select(i => i with { Device = i.Device ?? "", Channel = Math.Max(0, i.Channel) }).ToList() ?? [];
+        if (Version < 2 && InputDevice is not null) inputs = [new InputSettings(InputDevice, Math.Max(0, InputChannel), InputGainDb)];
+        if (inputs.Count == 0) inputs = [new InputSettings()];
         return this with
         {
-            InputDevice = InputDevice ?? "",
+            Version = defaults.Version,
+            Inputs = inputs,
+            InputDevice = null,
+            InputChannel = 0,
+            InputGainDb = 0,
+            TunerInput = Math.Clamp(TunerInput, 0, inputs.Count - 1),
             OutputDevice = OutputDevice ?? "",
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
@@ -89,15 +98,32 @@ public sealed record Settings
         };
     }
 
-    public EngineConfig ToEngineConfig() => new()
+    /// <summary>True when every input and the output have a device: enough to start on launch.</summary>
+    public bool IsConfigured => OutputDevice.Length > 0 && Inputs.Count > 0 && Inputs.All(i => i.Device.Length > 0);
+
+    public EngineConfig ToEngineConfig()
     {
-        Backend = (int)Backend,
-        Frames = Frames,
-        InputChannel = InputChannel,
-        InputDevice = InputDevice,
-        OutputDevice = OutputDevice,
-    };
+        var config = new EngineConfig
+        {
+            Backend = (int)Backend,
+            Frames = Frames,
+            InputCount = Math.Min(Inputs.Count, EngineAbi.MaxInputs),
+            OutputDevice = OutputDevice,
+        };
+        for (var k = 0; k < config.InputCount; k++)
+        {
+            config.Inputs[k].Device = Inputs[k].Device;
+            config.Inputs[k].Channel = Inputs[k].Channel;
+        }
+        return config;
+    }
+
+    public Settings WithInput(int index, InputSettings input) =>
+        this with { Inputs = [.. Inputs.Select((x, i) => i == index ? input : x)] };
 }
+
+/// <summary>One input (player): device, channel of that device, gain.</summary>
+public sealed record InputSettings(string Device = "", int Channel = 0, float GainDb = 0);
 
 /// <summary>A user-defined tuning as stored in settings: notes low to high, e.g. "D2 A2 D3 G3 B3 E4".</summary>
 public sealed record CustomTuningData(string Name, Instrument Instrument, string Notes)
@@ -112,4 +138,5 @@ public sealed record CustomTuningData(string Name, Instrument Instrument, string
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Settings))]
+[JsonSerializable(typeof(InputSettings))]
 internal sealed partial class SettingsJson : JsonSerializerContext;

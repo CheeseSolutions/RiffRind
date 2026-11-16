@@ -77,25 +77,28 @@ internal sealed class PwGraph
         Channels = string.Join(',', ports.Select(p => p.Channel.Length > 0 ? p.Channel : p.Name)),
     };
 
+    public static string InputPortName(int index) => $"in_{index + 1}";
+
     /// <summary>
-    /// The links our filter should have: the chosen input channel into our "in" port, our "out_l"/"out_r"
+    /// The links our filter should have: input k's chosen channel into our "in_{k+1}" port, our "out_l"/"out_r"
     /// into the first two playback channels (only "out_l" for a mono sink).
     /// </summary>
-    public List<(uint OutputPort, uint InputPort)> DesiredLinks(uint ourNodeId, string inputDevice, int inputChannel, string outputDevice)
+    public List<(uint OutputPort, uint InputPort)> DesiredLinks(uint ourNodeId, IReadOnlyList<(string Device, int Channel)> inputs, string outputDevice)
     {
         var links = new List<(uint, uint)>();
         if (ourNodeId == Pw.IdInvalid) return links;
         var ours = _ports.Values.Where(p => p.NodeId == ourNodeId).ToList();
-        var ourIn = ours.FirstOrDefault(p => !p.IsOutput && p.Name == "in");
-        var ourOutL = ours.FirstOrDefault(p => p.IsOutput && p.Name == "out_l");
-        var ourOutR = ours.FirstOrDefault(p => p.IsOutput && p.Name == "out_r");
-
-        if (ourIn is not null && FindNode(inputDevice) is { } source)
+        for (var k = 0; k < inputs.Count; k++)
         {
+            var ourIn = ours.FirstOrDefault(p => !p.IsOutput && p.Name == InputPortName(k));
+            if (ourIn is null || FindNode(inputs[k].Device) is not { } source) continue;
             var sourcePorts = PortsOf(source.Id, output: true);
-            if (inputChannel >= 0 && inputChannel < sourcePorts.Count) links.Add((sourcePorts[inputChannel].Id, ourIn.Id));
+            var channel = inputs[k].Channel;
+            if (channel >= 0 && channel < sourcePorts.Count) links.Add((sourcePorts[channel].Id, ourIn.Id));
         }
 
+        var ourOutL = ours.FirstOrDefault(p => p.IsOutput && p.Name == "out_l");
+        var ourOutR = ours.FirstOrDefault(p => p.IsOutput && p.Name == "out_r");
         if (FindNode(outputDevice) is { } sink)
         {
             var sinkPorts = PortsOf(sink.Id, output: false);
