@@ -5,7 +5,7 @@ using System.Runtime.Intrinsics;
 namespace Fretbuzz.Dsp.Nam;
 
 /// <summary>
-/// Real-time inference of a NAM WaveNet (A1), equivalent to NeuralAmpModelerCore's <c>nam::wavenet::WaveNet</c>.
+/// Real-time inference of a NAM WaveNet (A1 and A2), equivalent to NeuralAmpModelerCore's <c>nam::wavenet::WaveNet</c>.
 ///
 /// Layout: frame-major (each frame is a column of channels), channels padded to a multiple of 8 so a frame is one to
 /// four AVX vectors. Each layer processes the whole block before the next one (weights stay in L1). The history a
@@ -32,29 +32,40 @@ public sealed unsafe class WaveNet : IDisposable
 
     private sealed class Layer
     {
-        public int Dilation;
+        public int Dilation, Kernel;
+        public Activation Activation;
+        public float Slope;     // LeakyReLU
         public float* Conv;     // [K][Cin][P] (column vectors over the output rows)
         public float* ConvBias; // [P]
         public float* Mixin;    // [P] (condition size 1)
-        public float* Out1x1;   // [C][P]
+        public float* Out1x1;   // [C][P], null when the layer has no 1x1 (residual = input)
         public float* Out1x1Bias; // [P]
         public float* History;  // this layer's input, [capacity][P]
     }
 
     private sealed class Array
     {
-        public int Channels, Padded, InputSize, HeadSize, HeadPadded, Kernel;
-        public Activation Activation;
+        public int Channels, Padded, InputSize, HeadSize, HeadPadded, HeadKernel, HeadDilation;
         public float* Rechannel;   // [Cin][P]
         public Layer[] Layers = [];
-        public float* Head;        // [C][HeadP]
+        public float* Head;        // [K][C][HeadP]: a causal convolution (A1: K = 1)
         public float* HeadBias;    // [HeadP] or null
-        public float* HeadAcc;     // [MaxBlock][P]: Σ activations over the layers (+ the previous array's head)
+        public float* HeadAcc;     // history [capacity][P]: Σ activations over the layers (+ the previous array's head)
         public float* HeadOut;     // [MaxBlock][HeadP]
         public float* Output;      // [MaxBlock][P]: the last layer's residual output
     }
 
-    private enum Activation { Tanh, ReLU, Hardtanh, Sigmoid }
+    private enum Activation { Tanh, ReLU, Hardtanh, Sigmoid, LeakyReLU }
+
+    private static (Activation, float) ParseActivation(NamActivation a) => a.Type switch
+    {
+        "Tanh" => (Activation.Tanh, 0),
+        "ReLU" => (Activation.ReLU, 0),
+        "Hardtanh" => (Activation.Hardtanh, 0),
+        "Sigmoid" => (Activation.Sigmoid, 0),
+        "LeakyReLU" => (Activation.LeakyReLU, a.NegativeSlope),
+        _ => throw new NotSupportedException($"Activation \"{a.Type}\" is not supported yet."),
+    };
 
     public WaveNet(NamModel model)
     {
@@ -70,13 +81,13 @@ public sealed unsafe class WaveNet : IDisposable
             return w[at++];
         }
 
-        _maxLookback = specs.Max(s => (s.KernelSize - 1) * s.Dilations.Max());
+        _maxLookback = specs.Max(s => Math.Max(s.KernelSizes.Zip(s.Dilations, (k, d) => (k - 1) * d).Max(),
+            (s.HeadKernel - 1) * s.HeadDilation));
         _capacity = _maxLookback + 8 * MaxBlock;
         var receptive = 1;
         for (var a = 0; a < specs.Count; a++)
         {
             var s = specs[a];
-            if (s.Gated) throw new NotSupportedException("Gated WaveNet layers are not supported yet.");
             if (s.ConditionSize != 1) throw new NotSupportedException($"condition_size {s.ConditionSize} is not supported.");
             if (a > 0 && s.InputSize != specs[a - 1].Channels) throw new InvalidDataException("Layer array input size doesn't match the previous array's channels.");
             if (a > 0 && s.Channels != specs[a - 1].HeadSize) throw new InvalidDataException("Layer array channels don't match the previous array's head size.");
@@ -87,19 +98,12 @@ public sealed unsafe class WaveNet : IDisposable
             var arr = new Array
             {
                 Channels = s.Channels, Padded = p, InputSize = s.InputSize, HeadSize = s.HeadSize, HeadPadded = hp,
-                Kernel = s.KernelSize,
-                Activation = s.Activation switch
-                {
-                    "Tanh" => Activation.Tanh,
-                    "ReLU" => Activation.ReLU,
-                    "Hardtanh" => Activation.Hardtanh,
-                    "Sigmoid" => Activation.Sigmoid,
-                    _ => throw new NotSupportedException($"Activation \"{s.Activation}\" is not supported yet."),
-                },
+                HeadKernel = s.HeadKernel, HeadDilation = s.HeadDilation,
             };
 
             // Weight order (NeuralAmpModelerCore): rechannel (1x1, no bias), then per layer: dilated conv
-            // [out][in][k] + bias, input mixin [out][cond], 1x1 [out][in] + bias; then the head [out][in] (+ bias).
+            // [out][in][k] + bias, input mixin [out][cond], 1x1 [out][in] + bias (if active); then the head
+            // convolution [out][in][k] (+ bias).
             arr.Rechannel = Alloc(s.InputSize * p);
             for (var i = 0; i < s.Channels; i++)
                 for (var j = 0; j < s.InputSize; j++) arr.Rechannel[j * p + i] = Next();
@@ -107,8 +111,9 @@ public sealed unsafe class WaveNet : IDisposable
             arr.Layers = new Layer[s.Dilations.Length];
             for (var l = 0; l < s.Dilations.Length; l++)
             {
-                var layer = new Layer { Dilation = s.Dilations[l] };
-                var k = s.KernelSize;
+                var (activation, slope) = ParseActivation(s.Activations[l]);
+                var layer = new Layer { Dilation = s.Dilations[l], Kernel = s.KernelSizes[l], Activation = activation, Slope = slope };
+                var k = layer.Kernel;
                 layer.Conv = Alloc(k * s.Channels * p);
                 for (var i = 0; i < s.Channels; i++)
                     for (var j = 0; j < s.Channels; j++)
@@ -117,25 +122,31 @@ public sealed unsafe class WaveNet : IDisposable
                 for (var i = 0; i < s.Channels; i++) layer.ConvBias[i] = Next();
                 layer.Mixin = Alloc(p);
                 for (var i = 0; i < s.Channels; i++) layer.Mixin[i] = Next();
-                layer.Out1x1 = Alloc(s.Channels * p);
-                for (var i = 0; i < s.Channels; i++)
-                    for (var j = 0; j < s.Channels; j++) layer.Out1x1[j * p + i] = Next();
-                layer.Out1x1Bias = Alloc(p);
-                for (var i = 0; i < s.Channels; i++) layer.Out1x1Bias[i] = Next();
+                if (s.Layer1x1)
+                {
+                    layer.Out1x1 = Alloc(s.Channels * p);
+                    for (var i = 0; i < s.Channels; i++)
+                        for (var j = 0; j < s.Channels; j++) layer.Out1x1[j * p + i] = Next();
+                    layer.Out1x1Bias = Alloc(p);
+                    for (var i = 0; i < s.Channels; i++) layer.Out1x1Bias[i] = Next();
+                }
                 layer.History = Alloc(_capacity * p);
                 arr.Layers[l] = layer;
                 receptive += (k - 1) * layer.Dilation;
             }
 
-            arr.Head = Alloc(s.Channels * hp);
+            var hk = s.HeadKernel;
+            arr.Head = Alloc(hk * s.Channels * hp);
             for (var i = 0; i < s.HeadSize; i++)
-                for (var j = 0; j < s.Channels; j++) arr.Head[j * hp + i] = Next();
+                for (var j = 0; j < s.Channels; j++)
+                    for (var t = 0; t < hk; t++) arr.Head[(t * s.Channels + j) * hp + i] = Next();
+            receptive += (hk - 1) * s.HeadDilation;
             if (s.HeadBias)
             {
                 arr.HeadBias = Alloc(hp);
                 for (var i = 0; i < s.HeadSize; i++) arr.HeadBias[i] = Next();
             }
-            arr.HeadAcc = Alloc(MaxBlock * p);
+            arr.HeadAcc = Alloc(_capacity * p);
             arr.HeadOut = Alloc(MaxBlock * hp);
             arr.Output = Alloc(MaxBlock * p);
             _arrays[a] = arr;
@@ -164,7 +175,10 @@ public sealed unsafe class WaveNet : IDisposable
     public void Reset()
     {
         foreach (var arr in _arrays)
+        {
             foreach (var layer in arr.Layers) new Span<float>(layer.History, _capacity * arr.Padded).Clear();
+            new Span<float>(arr.HeadAcc, _capacity * arr.Padded).Clear();
+        }
         _pos = _maxLookback;
         var silence = stackalloc float[MaxBlock];
         var sink = stackalloc float[MaxBlock];
@@ -199,8 +213,9 @@ public sealed unsafe class WaveNet : IDisposable
                 for (var t = 0; t < n; t++)
                     MatVec(first + t * p, arr.Rechannel, prev.Output + t * prev.Padded, arr.InputSize, p, null);
             }
-            if (a == 0) new Span<float>(arr.HeadAcc, n * p).Clear();
-            else Buffer.MemoryCopy(_arrays[a - 1].HeadOut, arr.HeadAcc, n * p * sizeof(float), n * p * sizeof(float));
+            var headAcc = arr.HeadAcc + (long)_pos * p;
+            if (a == 0) new Span<float>(headAcc, n * p).Clear();
+            else Buffer.MemoryCopy(_arrays[a - 1].HeadOut, headAcc, n * p * sizeof(float), n * p * sizeof(float));
 
             for (var l = 0; l < arr.Layers.Length; l++)
             {
@@ -210,8 +225,15 @@ public sealed unsafe class WaveNet : IDisposable
                 RunLayer(arr, layer, n, next, needOutput);
             }
 
+            // Head: causal convolution over the accumulator's history (A1: a 1x1).
+            var hk = arr.HeadKernel;
             for (var t = 0; t < n; t++)
-                MatVec(arr.HeadOut + t * arr.HeadPadded, arr.Head, arr.HeadAcc + t * p, arr.Channels, arr.HeadPadded, arr.HeadBias);
+            {
+                var y = arr.HeadOut + t * arr.HeadPadded;
+                for (var tap = 0; tap < hk; tap++)
+                    MatVec(y, arr.Head + tap * arr.Channels * arr.HeadPadded, headAcc + (long)(t - (hk - 1 - tap) * arr.HeadDilation) * p,
+                        arr.Channels, arr.HeadPadded, arr.HeadBias, accumulate: tap > 0);
+            }
         }
 
         var last = _arrays[^1];
@@ -223,13 +245,17 @@ public sealed unsafe class WaveNet : IDisposable
     private void Rewind()
     {
         foreach (var arr in _arrays)
-            foreach (var layer in arr.Layers)
-            {
-                var keep = (arr.Kernel - 1) * layer.Dilation;
-                var bytes = (long)keep * arr.Padded * sizeof(float);
-                Buffer.MemoryCopy(layer.History + (long)(_pos - keep) * arr.Padded, layer.History + (long)(_maxLookback - keep) * arr.Padded, bytes, bytes);
-            }
+        {
+            foreach (var layer in arr.Layers) Keep(layer.History, (layer.Kernel - 1) * layer.Dilation, arr.Padded);
+            Keep(arr.HeadAcc, (arr.HeadKernel - 1) * arr.HeadDilation, arr.Padded);
+        }
         _pos = _maxLookback;
+
+        void Keep(float* history, int frames, int p)
+        {
+            var bytes = (long)frames * p * sizeof(float);
+            Buffer.MemoryCopy(history + (long)(_pos - frames) * p, history + (long)(_maxLookback - frames) * p, bytes, bytes);
+        }
     }
 
     /// <summary>
@@ -242,8 +268,10 @@ public sealed unsafe class WaveNet : IDisposable
         var p = arr.Padded;
         var nv = p / Lanes;
         var c = arr.Channels;
-        var k = arr.Kernel;
+        var k = layer.Kernel;
         var d = layer.Dilation;
+        var activation = layer.Activation;
+        var slope = Vector256.Create(layer.Slope);
         var hist = layer.History + (long)_pos * p;
         var z = _frame;
         for (var t = 0; t < n; t++)
@@ -274,21 +302,26 @@ public sealed unsafe class WaveNet : IDisposable
 
             // Activation (padded rows stay 0: their weights and biases are 0 and act(0) = 0 for these activations
             // except Sigmoid, which is masked below), accumulate into the head.
-            acc0 = Activate(acc0, arr.Activation);
-            acc1 = Activate(acc1, arr.Activation);
-            acc2 = Activate(acc2, arr.Activation);
-            acc3 = Activate(acc3, arr.Activation);
-            var head = arr.HeadAcc + t * p;
+            acc0 = Activate(acc0, activation, slope);
+            acc1 = Activate(acc1, activation, slope);
+            acc2 = Activate(acc2, activation, slope);
+            acc3 = Activate(acc3, activation, slope);
+            var head = arr.HeadAcc + (long)(_pos + t) * p;
             Vector256.Store(acc0, z);
             (Vector256.Load(head) + acc0).Store(head);
             if (nv > 1) { Vector256.Store(acc1, z + 8); (Vector256.Load(head + 8) + acc1).Store(head + 8); }
             if (nv > 2) { Vector256.Store(acc2, z + 16); (Vector256.Load(head + 16) + acc2).Store(head + 16); }
             if (nv > 3) { Vector256.Store(acc3, z + 24); (Vector256.Load(head + 24) + acc3).Store(head + 24); }
-            if (arr.Activation == Activation.Sigmoid) MaskPadding(head, z, c, p);
+            if (activation == Activation.Sigmoid) MaskPadding(head, z, c, p);
 
             if (!needOutput) continue;
-            // Residual output: x[t] + W1x1 · z + b.
+            // Residual output: x[t] + W1x1 · z + b (or just x[t] without a 1x1).
             var xt = hist + (long)t * p;
+            if (layer.Out1x1 == null)
+            {
+                Buffer.MemoryCopy(xt, next + (long)t * p, p * sizeof(float), p * sizeof(float));
+                continue;
+            }
             var o0 = Vector256.Load(xt) + Vector256.Load(layer.Out1x1Bias);
             var o1 = nv > 1 ? Vector256.Load(xt + 8) + Vector256.Load(layer.Out1x1Bias + 8) : default;
             var o2 = nv > 2 ? Vector256.Load(xt + 16) + Vector256.Load(layer.Out1x1Bias + 16) : default;
@@ -319,12 +352,12 @@ public sealed unsafe class WaveNet : IDisposable
         }
     }
 
-    /// <summary>y = W · x (+ bias), W stored as column vectors of <paramref name="rows"/> floats.</summary>
-    private static void MatVec(float* y, float* w, float* x, int columns, int rows, float* bias)
+    /// <summary>y = W · x (+ bias), or y += W · x; W stored as column vectors of <paramref name="rows"/> floats.</summary>
+    private static void MatVec(float* y, float* w, float* x, int columns, int rows, float* bias, bool accumulate = false)
     {
         for (var v = 0; v < rows; v += Lanes)
         {
-            var acc = bias != null ? Vector256.Load(bias + v) : Vector256<float>.Zero;
+            var acc = accumulate ? Vector256.Load(y + v) : bias != null ? Vector256.Load(bias + v) : Vector256<float>.Zero;
             for (var j = 0; j < columns; j++)
                 acc = Vector256.FusedMultiplyAdd(Vector256.Load(w + j * rows + v), Vector256.Create(x[j]), acc);
             acc.Store(y + v);
@@ -340,9 +373,10 @@ public sealed unsafe class WaveNet : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector256<float> Activate(Vector256<float> x, Activation activation) => activation switch
+    private static Vector256<float> Activate(Vector256<float> x, Activation activation, Vector256<float> slope) => activation switch
     {
         Activation.Tanh => Tanh(x),
+        Activation.LeakyReLU => Vector256.ConditionalSelect(Vector256.GreaterThan(x, Vector256<float>.Zero), x, x * slope),
         Activation.ReLU => Vector256.Max(x, Vector256<float>.Zero),
         Activation.Hardtanh => Vector256.Clamp(x, Vector256.Create(-1f), Vector256.Create(1f)),
         _ => Vector256.Create(1f) / (Vector256.Create(1f) + Vector256.Exp(-x)),

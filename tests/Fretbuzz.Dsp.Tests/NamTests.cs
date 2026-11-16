@@ -24,11 +24,32 @@ public unsafe class NamTests(ITestOutputHelper output)
     [InlineData("wavenet_a1_standard", 1)]
     [InlineData("wavenet_a1_standard", 200)]
     [InlineData("wavenet", 64)]
-    public void Matches_the_reference_implementation(string model, int block)
+    [InlineData("A2", 64)]   // SlimmableContainer of A2 WaveNets (TONE3000's current format)
+    [InlineData("A2", 1)]
+    [InlineData("A2", 200)]
+    public void Matches_the_reference_implementation(string model, int block) =>
+        Compare(model, Fixture(model + ".nam"), Raw(model + ".ref.f32"), block);
+
+    /// <summary>
+    /// Your own captures: set FRETBUZZ_NAM_REF_DIR to a folder of <c>x.nam</c> + <c>x.ref.f32</c> (NAM's
+    /// <c>tools/render</c> output for Fixtures/nam/input.f32, raw float32). Captures aren't committed: their own licenses.
+    /// </summary>
+    [Fact]
+    public void Matches_the_reference_for_local_captures()
     {
-        using var net = new WaveNet(NamModel.Load(Fixture(model + ".nam")));
+        var dir = Environment.GetEnvironmentVariable("FRETBUZZ_NAM_REF_DIR");
+        if (string.IsNullOrEmpty(dir)) { output.WriteLine("FRETBUZZ_NAM_REF_DIR not set: nothing to compare"); return; }
+        var files = Directory.GetFiles(dir, "*.nam");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+            Compare(Path.GetFileNameWithoutExtension(file), file,
+                MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(Path.ChangeExtension(file, ".ref.f32"))).ToArray(), 64);
+    }
+
+    private void Compare(string model, string path, float[] expected, int block)
+    {
+        using var net = new WaveNet(NamModel.Load(path));
         var input = Raw("input.f32");
-        var expected = Raw(model + ".ref.f32");
         var actual = Render(net, input, block);
         double maxErr = 0, sumSq = 0, refSq = 0;
         var worst = 0;

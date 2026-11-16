@@ -4,7 +4,10 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 
 ## What's there
 
-- **Amp (NAM) block.** It loads a `.nam` capture and runs it with our C# WaveNet: A1, matching NeuralAmpModelerCore to −118 dB.
+- **Amp (NAM) block.** It loads a `.nam` capture and runs it with our C# WaveNet, which matches NeuralAmpModelerCore to below −118 dB error energy.
+  - **A1** (.nam 0.5): the older standard captures.
+  - **A2** (.nam 0.6+): per-layer kernel sizes and activations (LeakyReLU), a 16-tap causal head convolution, and an optional layer 1×1.
+  - **SlimmableContainer**: TONE3000's current downloads. One file holds the same capture at several sizes (3 and 8 channels); we use the full size, as NAM does by default. Metadata such as loudness comes from the container.
   - Params: Input (dB), Output (dB), and Normalize, on by default. Normalize brings the model's reported `loudness` to −18 dB, as the NAM plugin does.
   - The amp is mono. A stereo signal is summed before it, so place stereo effects after the amp.
 - **Cabinet (IR) block.** It loads a `.wav` impulse response:
@@ -35,17 +38,24 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 - **WAV reader:** all supported formats.
 - **Resampler:** 1 kHz stays at 0.5 amplitude when converting 44.1 → 48 kHz.
 
+**A2** was added after the first user test, when every TONE3000 download failed with "SlimmableContainer isn't supported":
+- `A2.nam`, NAM's MIT example, is a test fixture: −121 dB error energy against the reference at blocks of 1, 64 and 200 frames.
+- One of the user's own captures (Marshall JVM 01) measured −119 dB against the reference. Captures aren't committed because of their licenses; set `FRETBUZZ_NAM_REF_DIR` to compare your own.
+- **CPU** (NativeAOT x86-64-v3, 64 frames): A2 full size uses 10.2 % of one core, A1 standard 6.4 %.
+
 **Live:** PipeWire, Rocksmith cable, 128 frames, chain gate → NAM A1 standard → cab (200 ms) → reverb.
 
 | Callback p99 | Callback max | Glitches | GC | Allocations |
 |---|---|---|---|---|
 | 280–290 µs (≈ 11 % of 2667 µs) | 431 µs | 0 | 0 | 0 |
 
+The same chain with an A2 capture (Marshall JVM 01) and a TF MARSH 4x12 IR: callback p99 450–465 µs (≈ 17 %), max 736 µs, 0 glitches, 0 GC, 0 allocations.
+
 ## Known limits
 
 - **Models only run at 48 kHz.** If the device runs at another rate, the amp still runs and the app warns. Resampling around the model is to do.
 - **IRs are resampled when loaded,** to the engine's rate at that time, or 48 kHz if the engine is stopped. The chain isn't rebuilt after a later rate change.
-- **Model scope:** A1 WaveNet only. LSTM, gated layers, A2 and slimmable models are rejected with a message. See S3.
+- **Model scope:** WaveNet A1 and A2 only. LSTM, gated or blended layers, FiLM, grouped convolutions, bottlenecks, head1x1, condition DSPs and slimmable layers are rejected with a message. A container always uses its full-size model; a size knob could come later.
 - **Input calibration** (`input_level_dbu`) isn't used yet. The Rocksmith cable's level in dBu is unknown, so use the Input knob.
 
 ## How to verify (user)
