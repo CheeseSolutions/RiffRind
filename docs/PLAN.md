@@ -143,7 +143,7 @@ Phase 1 — **guitarist's audio stack**
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
 | M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
-| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset |
+| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset *Built 2026-11-16 on `m6b-native-plugins`: in-engine, no added latency, see ADR 0008 and `docs/M6b-native-plugins.md`* |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
 
@@ -168,6 +168,7 @@ fretbuzz/
     Fretbuzz.Analysis/  pitch, onset, detection
     Fretbuzz.Sdk/       public plugin API (+ .Sdk.Analyzers: FB0001)
     Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
+  third_party/          CLAP and VST3 C API headers (for the C test plugins)
     Fretbuzz.App/       app + UI
   samples/              sample plugins, install-plugin.sh
   templates/            dotnet new fretbuzz-plugin
@@ -196,6 +197,7 @@ fretbuzz/
   - **Cost of 128 frames:** about +2.7 ms round trip, about 9.7 ms in total by S6. That is within the 10 ms target, but only just.
 
 - **M6 plugins on Windows**: the isolated worker's MMCSS priority and the `WaitOnAddress` wake are unverified, along with the M3 items above.
+- **M6b on Windows**: Win32 editor windows, VST3 on Windows (COM byte order, `x86_64-win` bundles) and the Windows plugin folders are unverified. macOS has no editors and no VST3 bundle entry yet.
 
 ## 10. Resolved questions
 1. Rocksmith keys: the user provides them.

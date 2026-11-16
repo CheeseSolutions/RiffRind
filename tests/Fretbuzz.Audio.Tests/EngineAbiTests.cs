@@ -20,7 +20,7 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(5, EngineAbi.Version);
+        Assert.Equal(6, EngineAbi.Version);
         Assert.Equal(64, Unsafe.SizeOf<BridgeHeader>());   // PluginBridge's slot offset depends on it
         Assert.Equal(32, Unsafe.SizeOf<BridgeSlot>());
         Assert.Equal(8, Unsafe.SizeOf<BridgeSignal>());

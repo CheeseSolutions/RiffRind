@@ -111,9 +111,18 @@ public static class EngineApi
     /// <summary>The host's inline-plugin function (see <see cref="PluginBridges.SetCallback"/>); 0 clears it.</summary>
     public static void SetPluginCallback(nint callback) => PluginBridges.SetCallback(callback);
 
+    /// <summary>A native plugin control request (JSON, see <see cref="Fretbuzz.Audio.Hosting.NativeRequests"/>). Main thread.</summary>
+    public static string NativeRequest(string json) => Fretbuzz.Audio.Hosting.NativeRequests.Handle(json);
+    /// <summary>Timers, fds, plugin callbacks and editor windows; call every UI frame. Main thread.</summary>
+    public static void NativeIdle() => Fretbuzz.Audio.Hosting.NativePlugins.Idle();
+    public static double NativeParam(int instance, int index) => Fretbuzz.Audio.Hosting.NativePlugins.Get(instance)?.GetParam(index) ?? double.NaN;
+    public static void SetNativeParam(int instance, int index, double value) => Fretbuzz.Audio.Hosting.NativePlugins.Get(instance)?.SetParam(index, value);
+    public static string NativeParamText(int instance, int index, double value) => Fretbuzz.Audio.Hosting.NativePlugins.Get(instance)?.ParamText(index, value) ?? "";
+
     public static void Shutdown()
     {
         Stop();
+        Fretbuzz.Audio.Hosting.NativePlugins.DestroyAll();
         foreach (var b in Backends.Values) b.Dispose();
         Backends.Clear();
     }

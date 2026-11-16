@@ -25,6 +25,12 @@ public sealed record BlockSpec
     /// <summary>Host plugins, engine side only: the bridge the host set up for this block.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Bridge { get; set; }
+    /// <summary>Native plugins (type "native"): plugin state saved by the plugin, base64. Stored in presets.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? State { get; set; }
+    /// <summary>Native plugins, engine side only: the engine instance the host created for this block.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Instance { get; set; }
     /// <summary>Host plugins, engine side only: the plugin's output is stereo.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Stereo { get; set; }

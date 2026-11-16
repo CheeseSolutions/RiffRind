@@ -32,6 +32,12 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<int, void> _destroyBridge;
     private readonly delegate* unmanaged<nint> _bridgeSignal;
     private readonly delegate* unmanaged<nint, void> _pluginCallback;
+    private readonly delegate* unmanaged<byte*, int, int> _nativeRequest;
+    private readonly delegate* unmanaged<byte*, int, int> _nativeResponse;
+    private readonly delegate* unmanaged<void> _nativeIdle;
+    private readonly delegate* unmanaged<int, int, double> _nativeParamGet;
+    private readonly delegate* unmanaged<int, int, double, void> _nativeParamSet;
+    private readonly delegate* unmanaged<int, int, double, byte*, int, int> _nativeParamText;
 
     private NativeEngine(nint lib)
     {
@@ -59,6 +65,12 @@ public sealed unsafe class NativeEngine : IEngine
         _destroyBridge = (delegate* unmanaged<int, void>)F("fb_bridge_destroy");
         _bridgeSignal = (delegate* unmanaged<nint>)F("fb_bridge_signal");
         _pluginCallback = (delegate* unmanaged<nint, void>)F("fb_plugin_callback");
+        _nativeRequest = (delegate* unmanaged<byte*, int, int>)F("fb_native_request");
+        _nativeResponse = (delegate* unmanaged<byte*, int, int>)F("fb_native_response");
+        _nativeIdle = (delegate* unmanaged<void>)F("fb_native_idle");
+        _nativeParamGet = (delegate* unmanaged<int, int, double>)F("fb_native_param_get");
+        _nativeParamSet = (delegate* unmanaged<int, int, double, void>)F("fb_native_param_set");
+        _nativeParamText = (delegate* unmanaged<int, int, double, byte*, int, int>)F("fb_native_param_text");
     }
 
     /// <summary>Loads the engine library from the app directory; null (with a reason) if it isn't there.</summary>
@@ -146,6 +158,27 @@ public sealed unsafe class NativeEngine : IEngine
     public void DestroyBridge(int id) => _destroyBridge(id);
     public nint BridgeSignal => _bridgeSignal();
     public void SetPluginCallback(nint callback) => _pluginCallback(callback);
+
+    public string NativeRequest(string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        int length;
+        fixed (byte* p = bytes) length = _nativeRequest(p, bytes.Length);
+        var answer = new byte[length];
+        fixed (byte* p = answer) _nativeResponse(p, length);
+        return Encoding.UTF8.GetString(answer);
+    }
+
+    public void NativeIdle() => _nativeIdle();
+    public double NativeParam(int instance, int index) => _nativeParamGet(instance, index);
+    public void SetNativeParam(int instance, int index, double value) => _nativeParamSet(instance, index, value);
+
+    public string NativeParamText(int instance, int index, double value)
+    {
+        var buffer = stackalloc byte[256];
+        var n = _nativeParamText(instance, index, value, buffer, 256);
+        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 256));
+    }
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.
     public void Dispose() => _shutdown();

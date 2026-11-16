@@ -6,6 +6,17 @@ using Silk.NET.OpenGL;
 using Silk.NET.OpenGL.Extensions.ImGui;
 using Silk.NET.Windowing;
 
+// fretbuzz --scan-plugin <file>: the plugin scanner's child process (see NativePluginCatalog). A plugin that crashes
+// while loading takes only this process down.
+if (args.Length >= 2 && args[0] == "--scan-plugin")
+{
+    IEngine scanner = NativeEngine.TryLoad(out _) is { } nativeScanner ? nativeScanner : new InProcessEngine();
+    var answer = scanner.NativeRequest(new System.Text.Json.Nodes.JsonObject { ["op"] = "scan", ["path"] = args[1] }.ToJsonString());
+    Console.Out.Write("\n" + NativePluginCatalog.ScanMarker + answer + "\n");
+    Console.Out.Flush();
+    Environment.Exit(0); // no plugin teardown: a scan only needs the answer
+}
+
 // fretbuzz [--in-process] [--settings <path>] [--tab audio|tuner]
 var inProcess = args.Contains("--in-process");
 var settingsIndex = Array.IndexOf(args, "--settings");

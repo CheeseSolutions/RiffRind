@@ -134,6 +134,58 @@ public static unsafe class Exports
         try { EngineApi.SetPluginCallback(callback); } catch { /* nothing may cross the boundary */ }
     }
 
+    private static byte[] _nativeResponse = [];
+
+    /// <summary>Runs a native plugin request (UTF-8 JSON); returns the answer's length, fetched with fb_native_response.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_request")]
+    public static int NativeRequest(byte* json, int length)
+    {
+        try { _nativeResponse = Encoding.UTF8.GetBytes(EngineApi.NativeRequest(Encoding.UTF8.GetString(json, length))); }
+        catch (Exception e) { _nativeResponse = Encoding.UTF8.GetBytes(new System.Text.Json.Nodes.JsonObject { ["error"] = e.Message }.ToJsonString()); }
+        return _nativeResponse.Length;
+    }
+
+    /// <summary>Copies the last answer; returns the byte count.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_response")]
+    public static int NativeResponse(byte* buffer, int capacity)
+    {
+        var n = Math.Min(_nativeResponse.Length, capacity);
+        _nativeResponse.AsSpan(0, n).CopyTo(new Span<byte>(buffer, capacity));
+        return n;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_idle")]
+    public static void NativeIdle()
+    {
+        try { EngineApi.NativeIdle(); } catch { /* nothing may cross the boundary */ }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_param_get")]
+    public static double NativeParam(int instance, int index)
+    {
+        try { return EngineApi.NativeParam(instance, index); } catch { return double.NaN; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_param_set")]
+    public static void SetNativeParam(int instance, int index, double value)
+    {
+        try { EngineApi.SetNativeParam(instance, index, value); } catch { /* nothing may cross the boundary */ }
+    }
+
+    /// <summary>The plugin's text for a value (UTF-8, not terminated); returns the byte count.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "fb_native_param_text")]
+    public static int NativeParamText(int instance, int index, double value, byte* buffer, int capacity)
+    {
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes(EngineApi.NativeParamText(instance, index, value));
+            var n = Math.Min(bytes.Length, capacity);
+            bytes.AsSpan(0, n).CopyTo(new Span<byte>(buffer, capacity));
+            return n;
+        }
+        catch { return 0; }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "fb_shutdown")]
     public static void Shutdown()
     {
