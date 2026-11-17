@@ -2,7 +2,7 @@
 
 **Result (2026-11-16): SDL3**, through the ppy.SDL3-CS bindings, with OpenGL 3.3 core, stb_truetype text and a Dear ImGui backend of our own. See [ADR 0010](../adr/0010-sdl3-window-and-rendering.md).
 
-Code: `spikes/S5.Rendering`.
+Code (removed after M9, see git history at `6b42e70`): `spikes/S5.Rendering`.
 
 - **One program, two window/input layers** (`SilkHost.cs`, `SdlHost.cs`). Everything above them is shared:
   - a scrolling 3D note highway: lanes, strings, gems and sustain tails as instanced boxes in one draw call, rebuilt and uploaded every frame;

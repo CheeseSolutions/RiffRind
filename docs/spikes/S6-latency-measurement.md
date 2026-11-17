@@ -4,7 +4,7 @@
 
 The numbers here describe one example setup (the developer's hardware). They are **not** constants or correction factors for the app. The app reports per-setup latency from the backend, and the part only a person can hear (wireless links, speaker DSP) is handled by per-user calibration in the gameplay milestones.
 
-Code: `spikes/S6.Latency` (`report`, `analyze`, `synth`, `selftest`) and `spikes/S2.Backends --loopback`.
+Code: `spikes/S6.Latency` (`report`, `analyze`, `synth`, `selftest`) and `spikes/S2.Backends --loopback` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `fbprobe` if needed).
 
 ## Method (b): software report
 
