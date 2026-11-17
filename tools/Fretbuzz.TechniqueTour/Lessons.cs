@@ -25,7 +25,7 @@ sealed record N(double Beat, int String, int Fret)
     public (double Beat, double Step)[]? Bend { get; init; }
 }
 
-/// <summary>A chord: a template from <see cref="Lessons.Chords"/>, strummed down.</summary>
+/// <summary>A chord: a template from <see cref="Lessons.Chords"/>, strummed down. Held (a tail to sustain) from 2 beats.</summary>
 sealed record C(double Beat, string Shape, double Len)
 {
     public bool PalmMute { get; init; }

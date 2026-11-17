@@ -83,6 +83,14 @@ public sealed class NoteVerifier
     /// <summary>How long after a group's (anchored) last string it's judged (the analysis window must have arrived).</summary>
     public double DecisionDelay { get; init; } = 0.08;
     /// <summary>
+    /// The attack window covers at least this many periods of the group's lowest note (46 ms otherwise): low chord
+    /// notes' partials, a few Hz from their neighbours', need it to be told apart. Their verdict waits for it (an E2
+    /// chord: ~155 ms after the attack instead of ~80 ms). 10 periods, from the user's technique-tour take: strict
+    /// chord notes accepted 64 % → 97 %, wrong ±1 rejected 93 % → 99 %; GuitarSet players 03–05 (streaming): every
+    /// preset equal or better, normal chord ±1 rejects 85.7 → 92.4 %. 0 keeps 46 ms.
+    /// </summary>
+    public double MinPeriods { get; set; } = 10;
+    /// <summary>
     /// How far (seconds) from the expected time to look for the player's attack; the analysis then anchors on it.
     /// 0 judges at the expected time (S4's evaluation).
     /// </summary>
@@ -143,8 +151,9 @@ public sealed class NoteVerifier
         for (var q = 0; q < _queue.Count;)
         {
             var group = _queue[q];
-            var ready = group.Last + delay <= _position;
-            if (!ready && TimingWindow > 0 && NearestOnset(group.Start, close) is { } d) ready = group.Last + d + early <= _position;
+            var wait = Math.Max(early, AttackWindow(group) + (long)(0.02 * _rate));
+            var ready = group.Last + Math.Max(delay, wait + (long)(TimingWindow * _rate)) <= _position;
+            if (!ready && TimingWindow > 0 && NearestOnset(group.Start, close) is { } d) ready = group.Last + d + wait <= _position;
             if (!ready)
             {
                 // Sorted by Last: nothing after this can be due by the full delay; the close-attack check still can.
@@ -157,6 +166,15 @@ public sealed class NoteVerifier
             Judge(group, verdicts);
         }
         JudgeHolds(verdicts);
+    }
+
+    /// <summary>The analysis window after a group's attack: 46 ms, or <see cref="MinPeriods"/> of its lowest note.</summary>
+    private int AttackWindow(ExpectedGroup g)
+    {
+        if (MinPeriods <= 0 || g.Midis.Length == 0 || g.Kind != GroupKind.Pitch) return _window;
+        var lowest = double.MaxValue;
+        foreach (var m in g.Midis) lowest = Math.Min(lowest, m);
+        return (int)Math.Clamp(MinPeriods / HarmonicSpectrum.Hz(lowest + g.Cents / 100) * _rate, _window, 0.12 * _rate);
     }
 
     private void Remember(long groupId, long shift)
@@ -294,7 +312,7 @@ public sealed class NoteVerifier
         var thresholds = Preset.For(set.Length);
         // After the attack (until the next expected onset), and the same length just before the onset.
         var start = g.Last + (long)(0.015 * _rate);
-        var end = Math.Min(start + _window, g.Next - (long)(0.005 * _rate));
+        var end = Math.Min(start + AttackWindow(g), g.Next - (long)(0.005 * _rate));
         var length = (int)Math.Max(_minWindow, end - start);
         var afterSamples = Segment(start, length);
         double sumSq = 0;

@@ -88,7 +88,7 @@ namespace Fretbuzz.TechniqueTour
                             var (frets, _) = Fretbuzz.TechniqueTour.Lessons.Chords[c.Shape];
                             for (var s = 0; s < 6; s++)
                                 if (frets[s] >= 0)
-                                    t.Notes.Add(new Placed(at, new N(0, s, frets[s]) { Len = c.Len >= 1 ? c.Len * t.Beat : 0, Mute = c.Mute, PalmMute = c.PalmMute, Accent = c.Accent }, listen, chord, c.Mute, c.PalmMute, c.Accent));
+                                    t.Notes.Add(new Placed(at, new N(0, s, frets[s]) { Len = c.Len >= 2 ? c.Len * t.Beat : 0, Mute = c.Mute, PalmMute = c.PalmMute, Accent = c.Accent }, listen, chord, c.Mute, c.PalmMute, c.Accent));
                         }
                     }
                     time += PartBars * bar;
