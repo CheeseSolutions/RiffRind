@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Music domain: notes, tunings and instruments (instruments are data: 4-8 strings, bass). No dependencies. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

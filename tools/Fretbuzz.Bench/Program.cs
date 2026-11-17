@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Intrinsics;
 using Fretbuzz.Dsp.Nam;
+using Fretbuzz.Formats.Nam;
 
 // fbbench nam <model.nam> [block=64] [seconds=2] [repeats=15]: CPU cost of a NAM model as % of one core in real time.
 // fbbench conv <ir ms> [block=64]: CPU cost of the partitioned convolver.
@@ -11,7 +12,7 @@ var seconds = args.Length > 3 ? double.Parse(args[3]) : 2;
 var repeats = args.Length > 4 ? int.Parse(args[4]) : 15;
 Console.WriteLine($"Vector256 accelerated: {Vector256.IsHardwareAccelerated}, AOT: {!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}");
 
-var model = NamModel.Load(args[1]);
+var model = NamFile.Load(args[1]);
 using var net = new WaveNet(model);
 var frames = (int)(model.SampleRate * seconds);
 var input = new float[frames];
@@ -48,7 +49,7 @@ static unsafe int BenchConv(double irMs, int block)
     var ir = new float[(int)(48 * irMs)];
     var rng = new Random(1);
     for (var i = 0; i < ir.Length; i++) ir[i] = (float)((rng.NextDouble() - 0.5) * Math.Exp(-i / 2000.0));
-    using var conv = new Fretbuzz.Dsp.Convolver(ir, block);
+    using var conv = new Fretbuzz.Dsp.Spectral.Convolver(ir, block);
     var x = new float[block];
     var blocks = 48000 * 2 / block;
     var times = new List<double>();

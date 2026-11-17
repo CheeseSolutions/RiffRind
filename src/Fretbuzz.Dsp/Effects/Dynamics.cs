@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Primitives;
+
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Noise gate with hysteresis and hold; stereo-linked.</summary>
@@ -116,7 +118,7 @@ public sealed unsafe class Compressor : Effect
             left[i] *= wet;
             if (right != null) right[i] *= wet;
         }
-        _reductionDb = Dsp.Flush(reduction);
+        _reductionDb = SampleMath.Flush(reduction);
     }
 }
 

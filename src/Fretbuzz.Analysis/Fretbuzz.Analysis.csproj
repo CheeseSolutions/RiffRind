@@ -1,10 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Off-audio-thread analysis (tuner, later note detection). Runs in the host runtime (ADR 0001 §4). -->
+  <!-- Off-audio-thread consumers of the engine's taps (ADR 0001 §4): pitch and tuner, note detection, timing calibration, take recording. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.Analysis.Tests" />
+    <ProjectReference Include="../Fretbuzz.Music/Fretbuzz.Music.csproj" />
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
   </ItemGroup>
 </Project>

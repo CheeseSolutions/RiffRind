@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Primitives;
+
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Guitar EQ: low cut, low shelf, parametric mid, high shelf, high cut.</summary>
@@ -125,6 +127,6 @@ public sealed unsafe class Wah : Effect
                 right[i] = 1.6f * bp + 0.2f * lp;
             }
         }
-        _env.Value = Dsp.Flush(_env.Value);
+        _env.Value = SampleMath.Flush(_env.Value);
     }
 }

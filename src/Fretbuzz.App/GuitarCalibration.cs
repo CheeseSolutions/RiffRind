@@ -1,9 +1,8 @@
 using System.Numerics;
-using Fretbuzz.Analysis;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Analysis.Timing;
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
+using Fretbuzz.Music;
 using ImGuiNET;
 
 namespace Fretbuzz.App;

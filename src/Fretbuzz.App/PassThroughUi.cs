@@ -1,6 +1,7 @@
 using System.Numerics;
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
+using Fretbuzz.Game;
+using Fretbuzz.Plugins.Native;
 using ImGuiNET;
 
 namespace Fretbuzz.App;
@@ -60,7 +61,7 @@ internal sealed class PassThroughUi : IDisposable
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
         _pluginLibrary = new Fretbuzz.Plugins.PluginLibrary(Fretbuzz.Plugins.PluginLibrary.DefaultFolder);
         _plugins = new Fretbuzz.Plugins.PluginHost(engine, _pluginLibrary);
-        _nativeCatalog = new NativePluginCatalog(NativePluginCatalog.DefaultCachePath);
+        _nativeCatalog = new NativePluginCatalog(Path.Combine(Settings.ConfigDirectory, "native-plugins.json"));
         _nativeCatalog.Rescan(); // new and changed files only; the cache makes this quick
         _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
         _nativeCatalog.Scanned += () => _rescanDone = true;

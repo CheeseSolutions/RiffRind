@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ogg Vorbis decoding (NVorbis) as an IAudioReader. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <!-- Vorbis decoding (MIT). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Neural Amp Modeler files (.nam JSON) into Fretbuzz.Dsp.Nam's model. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+  </ItemGroup>
+</Project>

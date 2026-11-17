@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine itself: the real-time kernel (EngineCore), chain building, plugin bridges and native blocks, backend selection (EngineApi). Runs inside the NativeAOT library, or in-process for development. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Hosting.Tests" />
+    <InternalsVisibleTo Include="Fretbuzz.Engine.Tests" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Windows/Fretbuzz.Audio.Windows.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.CoreAudio/Fretbuzz.Audio.CoreAudio.csproj" />
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../Fretbuzz.Hosting/Fretbuzz.Hosting.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
+  </ItemGroup>
+</Project>

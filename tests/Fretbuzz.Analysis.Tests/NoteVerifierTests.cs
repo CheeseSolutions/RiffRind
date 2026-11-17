@@ -155,7 +155,7 @@ public class NoteVerifierTests
     [Fact]
     public void Live_detector_times_notes_from_the_tap_clock_and_judges_them_on_its_thread()
     {
-        var ring = Fretbuzz.Audio.NativeFloatRing.Allocate(1 << 18);
+        var ring = Fretbuzz.Engine.NativeFloatRing.Allocate(1 << 18);
         using var live = new LiveDetector();
         try
         {

@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Primitives;
+
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>
@@ -66,7 +68,7 @@ public sealed unsafe partial class Delay : Effect
             var wetL = _dampFilter.Process(ref _damp[0], Tap(0, mod));
             if (right == null)
             {
-                _lines[0].Write(Dsp.Flush(left[i] + feedback * wetL));
+                _lines[0].Write(SampleMath.Flush(left[i] + feedback * wetL));
                 left[i] += mix * wetL;
                 AdvanceFade(fadeStep);
                 continue;
@@ -76,13 +78,13 @@ public sealed unsafe partial class Delay : Effect
             if (pingPong)
             {
                 // Mono input enters on the left; each repeat crosses to the other side.
-                _lines[0].Write(Dsp.Flush(0.5f * (inL + inR) + feedback * wetR));
-                _lines[1].Write(Dsp.Flush(feedback * wetL));
+                _lines[0].Write(SampleMath.Flush(0.5f * (inL + inR) + feedback * wetR));
+                _lines[1].Write(SampleMath.Flush(feedback * wetL));
             }
             else
             {
-                _lines[0].Write(Dsp.Flush(inL + feedback * wetL));
-                _lines[1].Write(Dsp.Flush(inR + feedback * wetR));
+                _lines[0].Write(SampleMath.Flush(inL + feedback * wetL));
+                _lines[1].Write(SampleMath.Flush(inR + feedback * wetR));
             }
             // Delay mix keeps the dry signal at full level (it's an add-on, unlike a chorus).
             left[i] = inL + mix * wetL;
@@ -188,7 +190,7 @@ public sealed unsafe class Reverb : Effect
             {
                 var delayed = _diffusers[d].ReadInt(Math.Max(1, (int)(DiffuserMs[d] * msToSamples)));
                 var w = x + DiffuserGain * delayed;
-                _diffusers[d].Write(Dsp.Flush(w));
+                _diffusers[d].Write(SampleMath.Flush(w));
                 x = delayed - DiffuserGain * w;
             }
 
@@ -206,7 +208,7 @@ public sealed unsafe class Reverb : Effect
             var outR = 0f;
             for (var k = 0; k < Lines; k++)
             {
-                _lines[k].Write(Dsp.Flush(_v[k] + ((k & 1) == 0 ? x : -x)));
+                _lines[k].Write(SampleMath.Flush(_v[k] + ((k & 1) == 0 ? x : -x)));
                 if ((k & 1) == 0) outL += _damp[k]; else outR += _damp[k];
             }
             outL *= 0.35f;
@@ -215,7 +217,7 @@ public sealed unsafe class Reverb : Effect
             left[i] = inL + mix * outL;
             if (right != null) right[i] = inR + mix * outR;
         }
-        for (var k = 0; k < Lines; k++) _damp[k] = Dsp.Flush(_damp[k]);
+        for (var k = 0; k < Lines; k++) _damp[k] = SampleMath.Flush(_damp[k]);
     }
 
     /// <summary>In-place fast Walsh–Hadamard transform, scaled to stay orthonormal (energy preserving).</summary>

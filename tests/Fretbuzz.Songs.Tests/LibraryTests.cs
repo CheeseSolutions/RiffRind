@@ -1,5 +1,7 @@
+using Fretbuzz.Formats.GuitarPro;
+using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Songs.Library;
-using Fretbuzz.Songs.Rocksmith;
 
 namespace Fretbuzz.Songs.Tests;
 
@@ -23,13 +25,18 @@ public sealed class LibraryTests : IDisposable
         new RocksmithTests { Folder = _songs }.Dlc(_keys, withBass: false);
     }
 
-    private SongLibrary Library() => new(Path.Combine(_dir, "library.json"), () => [_songs, Path.Combine(_dir, "missing")]);
+    /// <summary>What the Rocksmith format gets asked for keys (the user adds them while the app runs).</summary>
+    private (RocksmithKeys? Keys, string? Error) _available = (null, null);
+
+    private SongLibrary Library() => new(Path.Combine(_dir, "library.json"), () => [_songs, Path.Combine(_dir, "missing")],
+        [new RocksmithPsarcFormat(() => _available), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()]);
 
     [Fact]
     public void Scan_lists_every_format_and_explains_failures()
     {
         var library = Library();
-        library.Rescan(() => (null, "no keys file"));
+        _available = (null, "no keys file");
+        library.Rescan();
         library.Wait();
         Assert.Equal(["B Band", "Test Artist"], library.Songs.Select(s => s.Artist));
         var cdlc = library.Songs[1];
@@ -38,12 +45,13 @@ public sealed class LibraryTests : IDisposable
 
         Assert.Equal(2, library.Errors.Count);
         var psarc = library.Errors.Single(e => e.Path.EndsWith(".psarc"));
-        Assert.True(psarc.NeedsKeys);
+        Assert.True(psarc.Blocked);
         Assert.Equal("no keys file", psarc.Message);
-        Assert.False(library.Errors.Single(e => e.Path.EndsWith(".gp5")).NeedsKeys);
+        Assert.False(library.Errors.Single(e => e.Path.EndsWith(".gp5")).Blocked);
 
         // Keys arrive: the archive is imported on the next (incremental) scan.
-        library.Rescan(() => (_keys, null));
+        _available = (_keys, null);
+        library.Rescan();
         library.Wait();
         Assert.Contains(library.Songs, s => s.Title == "Packed Song" && s.HasAudio && s.Format == "rocksmith");
         Assert.Single(library.Errors);
@@ -56,7 +64,7 @@ public sealed class LibraryTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "tour_lead.xml"), Charts.DropDLead);
         File.WriteAllBytes(Path.Combine(folder, "tour_preview.wav"), [0]);
         File.WriteAllBytes(Path.Combine(folder, "tour.wav"), [1, 2, 3]);
-        var song = Assert.Single(SongImporter.Import(Path.Combine(folder, "tour_lead.xml"), null, []));
+        var song = Assert.Single(new RocksmithXmlFormat().Import(Path.Combine(folder, "tour_lead.xml"), []));
         Assert.NotNull(song.Audio);
         Assert.Equal(("wav", "tour.wav"), (song.Audio!.Format, song.Audio.Name));
         using var stream = song.Audio.Open();
@@ -67,13 +75,14 @@ public sealed class LibraryTests : IDisposable
     public void Cache_lists_songs_before_scanning_and_opens_them()
     {
         var first = Library();
-        first.Rescan(() => (_keys, null));
+        _available = (_keys, null);
+        first.Rescan();
         first.Wait();
         var second = Library();
         Assert.Equal(first.Songs.Select(s => s.Key), second.Songs.Select(s => s.Key));
         Assert.Equal(TrackRole.Lead, second.Songs.Single(s => s.Title == "Test Song").Tracks[0].Role);
 
-        var song = SongLibrary.Open(second.Songs.Single(s => s.Title == "Packed Song"), _keys);
+        var song = second.Open(second.Songs.Single(s => s.Title == "Packed Song"));
         Assert.Single(song.Tracks);
     }
 
@@ -81,16 +90,16 @@ public sealed class LibraryTests : IDisposable
     public void Changed_files_are_imported_again()
     {
         var library = Library();
-        library.Rescan(() => (null, null));
+        library.Rescan();
         library.Wait();
         var tex = Path.Combine(_songs, "tex.atex");
         File.WriteAllText(tex, "\\title \"Tex 2\" \\artist \"B Band\" . \\track \"Gtr\" \\staff {tabs} :4 0.6");
         File.SetLastWriteTimeUtc(tex, DateTime.UtcNow.AddMinutes(1));
-        library.Rescan(() => (null, null));
+        library.Rescan();
         library.Wait();
         Assert.Contains(library.Songs, s => s.Title == "Tex 2");
         File.Delete(tex);
-        library.Rescan(() => (null, null));
+        library.Rescan();
         library.Wait();
         Assert.DoesNotContain(library.Songs, s => s.Artist == "B Band");
     }

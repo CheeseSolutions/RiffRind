@@ -1,5 +1,5 @@
-using Fretbuzz.Analysis;
-using Fretbuzz.Songs.Import;
+using Fretbuzz.Formats.GuitarPro;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.Songs.Tests;
 

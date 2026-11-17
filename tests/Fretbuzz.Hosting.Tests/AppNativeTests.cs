@@ -1,9 +1,8 @@
 using System.Text.Json.Nodes;
-using Fretbuzz.App;
-using Fretbuzz.Audio;
-using Fretbuzz.Audio.Hosting;
-using Fretbuzz.Dsp;
 using Fretbuzz.Engine;
+using Fretbuzz.Engine.Core;
+using Fretbuzz.Engine.InProcess;
+using Fretbuzz.Plugins.Native;
 
 namespace Fretbuzz.Hosting.Tests;
 

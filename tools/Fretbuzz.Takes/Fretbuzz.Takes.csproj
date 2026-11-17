@@ -4,8 +4,9 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Views/Fretbuzz.Views.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
   </ItemGroup>
 </Project>

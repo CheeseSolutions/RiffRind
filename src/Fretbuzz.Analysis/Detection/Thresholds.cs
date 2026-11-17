@@ -1,3 +1,4 @@
+
 namespace Fretbuzz.Analysis.Detection;
 
 /// <summary>What verification measured for one expected note (S4's features).</summary>

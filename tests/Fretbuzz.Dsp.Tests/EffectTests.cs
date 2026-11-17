@@ -1,3 +1,4 @@
+using Fretbuzz.Dsp.Effects;
 using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;

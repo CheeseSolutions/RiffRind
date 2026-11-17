@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Spectral;
+
 namespace Fretbuzz.Analysis.Detection;
 
 /// <summary>
@@ -10,7 +12,7 @@ public sealed class HarmonicSpectrum
     public const int Padded = 8192;
     private const double MaxPartialHz = 5000;
     private readonly int _rate;
-    private readonly Fft _fft = new(Padded);
+    private readonly FftDouble _fft = new(Padded);
     private readonly double[] _re = new double[Padded], _im = new double[Padded];
     private readonly double[] _scratch = new double[Padded / 2];
 

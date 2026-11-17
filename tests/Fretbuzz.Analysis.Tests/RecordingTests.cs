@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Fretbuzz.Analysis.Recording;
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.Analysis.Tests;
 

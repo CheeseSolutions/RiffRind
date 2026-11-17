@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using Fretbuzz.Audio;
-using Fretbuzz.Dsp;
 using Fretbuzz.Engine;
 
 namespace Fretbuzz.Plugins;
@@ -13,7 +11,7 @@ namespace Fretbuzz.Plugins;
 public sealed unsafe class PluginHost : IDisposable
 {
     /// <summary>Instances by bridge id, read by the worker and the inline callback (one host per process).</summary>
-    private static readonly PluginInstance?[] ByBridge = new PluginInstance?[PluginBridges.MaxBridges];
+    private static readonly PluginInstance?[] ByBridge = new PluginInstance?[EngineAbi.MaxBridges];
 
     private readonly IEngine _engine;
     private readonly PluginLibrary _library;
@@ -56,7 +54,7 @@ public sealed unsafe class PluginHost : IDisposable
         var result = new ChainSpec();
         foreach (var block in chain.Blocks)
         {
-            if (block.Type != HostBlock.TypeId) { result.Blocks.Add(block); continue; }
+            if (block.Type != BlockTypes.Plugin) { result.Blocks.Add(block); continue; }
             var key = (input, block.Id ?? "");
             var type = block.Plugin is null ? null : _library.Find(block.Plugin);
             if (type is null) { errors.Add($"{block.Id}: plugin \"{block.Plugin}\" isn't installed"); continue; }
@@ -107,7 +105,7 @@ public sealed unsafe class PluginHost : IDisposable
     private PluginInstance? Create(PluginType type, List<string> errors, string blockId)
     {
         var id = _engine.CreateBridge();
-        if (id < 0) { errors.Add($"{blockId}: too many plugin blocks (at most {PluginBridges.MaxBridges})"); return null; }
+        if (id < 0) { errors.Add($"{blockId}: too many plugin blocks (at most {EngineAbi.MaxBridges})"); return null; }
         var effect = NewEffect(type, null, errors, blockId);
         if (effect is null) { _engine.DestroyBridge(id); return null; }
         var instance = new PluginInstance(type, id, _engine.GetBridge(id), effect) { PreparedRate = _rate };

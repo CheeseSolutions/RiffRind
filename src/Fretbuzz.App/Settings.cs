@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Fretbuzz.Analysis;
+using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Analysis.Recording;
-using Fretbuzz.Audio;
-using Fretbuzz.Dsp;
+using Fretbuzz.Engine;
+using Fretbuzz.Game;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.App;
 
@@ -12,7 +13,7 @@ namespace Fretbuzz.App;
 /// Treated as immutable (changed with <c>with</c>); the setters are public only because the JSON source
 /// generator would otherwise assign defaults to init-only members missing from an older file.
 /// </summary>
-public sealed record Settings
+public sealed record Settings : IPlaySettings
 {
     /// <summary>2: several inputs (M3). Version 1 files had a single InputDevice/InputChannel/InputGainDb.</summary>
     public int Version { get; set; } = 2;
@@ -67,14 +68,14 @@ public sealed record Settings
     public Fretbuzz.Views.ViewSettings View { get; set; } = new();
     /// <summary>Verify what's played against the chart in the Play tab (M9).</summary>
     public bool Detection { get; set; } = true;
-    public Fretbuzz.Analysis.Detection.Strictness Strictness { get; set; } = Fretbuzz.Analysis.Detection.Strictness.Lenient;
+    public Strictness Strictness { get; set; } = Strictness.Lenient;
     /// <summary>Guitars calibrated for note detection (M9 stage 3); the Play tab uses <see cref="ActiveGuitar"/>.</summary>
-    public List<Fretbuzz.Analysis.Detection.GuitarProfile> Guitars { get; set; } = [];
+    public List<GuitarProfile> Guitars { get; set; } = [];
     public string ActiveGuitar { get; set; } = "";
-    [JsonIgnore] public Fretbuzz.Analysis.Detection.GuitarProfile? Guitar => Guitars.FirstOrDefault(g => g.Name == ActiveGuitar) ?? Guitars.FirstOrDefault();
+    [JsonIgnore] public GuitarProfile? Guitar => Guitars.FirstOrDefault(g => g.Name == ActiveGuitar) ?? Guitars.FirstOrDefault();
 
     /// <summary>Adds or replaces the profile with <paramref name="guitar"/>'s name and makes it active.</summary>
-    public Settings WithGuitar(Fretbuzz.Analysis.Detection.GuitarProfile guitar) =>
+    public Settings WithGuitar(GuitarProfile guitar) =>
         this with { Guitars = [.. Guitars.Where(g => g.Name != guitar.Name), guitar], ActiveGuitar = guitar.Name };
     /// <summary>A/V latency offsets measured per output (<see cref="OutputKey"/>): a wireless speaker and a wired one differ.</summary>
     public Dictionary<string, AvOffsets> AvOffsets { get; set; } = new();
@@ -83,6 +84,10 @@ public sealed record Settings
 
     [JsonIgnore] public string OutputKey => $"{Backend}/{OutputDevice}";
     [JsonIgnore] public AvOffsets CurrentAv => AvOffsets.TryGetValue(OutputKey, out var av) ? av : new();
+
+    double IPlaySettings.AudioOffsetMs => CurrentAv.AudioMs;
+    double IPlaySettings.VideoOffsetMs => CurrentAv.VideoMs;
+    int IPlaySettings.DetectionInput => Inputs.Count == 0 ? -1 : Math.Clamp(TunerInput, 0, Inputs.Count - 1);
 
     public Settings WithAv(AvOffsets av) => this with { AvOffsets = new Dictionary<string, AvOffsets>(AvOffsets) { [OutputKey] = av } };
 
@@ -96,8 +101,10 @@ public sealed record Settings
     public override int GetHashCode() => ToJson().GetHashCode(StringComparison.Ordinal);
     private string ToJson() => JsonSerializer.Serialize(this, SettingsJson.Default.Settings);
 
-    public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fretbuzz", "settings.json");
+    /// <summary>The app's configuration folder (settings, caches, presets, model and IR libraries).</summary>
+    public static string ConfigDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fretbuzz");
+
+    public static string DefaultPath => Path.Combine(ConfigDirectory, "settings.json");
 
     /// <summary>Loads settings; returns defaults if the file is missing or unreadable.</summary>
     public static Settings Load(string path)
@@ -150,7 +157,7 @@ public sealed record Settings
             PlayTrack = PlayTrack ?? "",
             View = View ?? new(),
             AvOffsets = AvOffsets ?? new(),
-            Strictness = Enum.IsDefined(Strictness) ? Strictness : Fretbuzz.Analysis.Detection.Strictness.Lenient,
+            Strictness = Enum.IsDefined(Strictness) ? Strictness : Strictness.Lenient,
             Guitars = Guitars?.Where(g => g is not null && !string.IsNullOrWhiteSpace(g.Name))
                 .Select(g => g with { Tuning = g.Tuning ?? [], Plucks = g.Plucks?.Where(p => p is not null).Select(p => p with { Partials = p.Partials ?? [] }).ToList() ?? [] })
                 .ToList() ?? [],

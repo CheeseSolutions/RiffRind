@@ -1,5 +1,4 @@
-using Fretbuzz.App;
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.App.Tests;
 
@@ -31,7 +30,7 @@ public sealed class SettingsTests : IDisposable
         var s = new Settings
         {
             ReferenceA = 432f, Chromatic = true, TunerMutesOutput = false, TuningId = "custom6:Mine",
-            CustomTunings = [new CustomTuningData("Mine", Fretbuzz.Analysis.Instrument.Guitar, "C2 G2 D3 G3 B3 E4")],
+            CustomTunings = [new CustomTuningData("Mine", Fretbuzz.Music.Instrument.Guitar, "C2 G2 D3 G3 B3 E4")],
         };
         s.Save(PathIn);
         var loaded = Settings.Load(PathIn);
@@ -39,7 +38,7 @@ public sealed class SettingsTests : IDisposable
         Assert.NotEqual(s, loaded with { CustomTunings = [] });
         Assert.Equal("C2 G2 D3 G3 B3 E4", loaded.CustomTunings[0].ToTuning()!.Describe());
         Assert.Equal("custom6:Mine", loaded.CustomTunings[0].ToTuning()!.Id);
-        Assert.Null(new CustomTuningData("Bad", Fretbuzz.Analysis.Instrument.Bass, "X9 nope").ToTuning());
+        Assert.Null(new CustomTuningData("Bad", Fretbuzz.Music.Instrument.Bass, "X9 nope").ToTuning());
     }
 
     [Fact]

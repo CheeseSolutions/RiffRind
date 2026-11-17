@@ -1,0 +1,176 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Fretbuzz.Formats.Psarc;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Formats.Rocksmith;
+
+/// <summary>
+/// Imports Rocksmith 2014 PSARC archives (DLC, CDLC, the on-disc songs.psarc). Each song in the archive becomes a
+/// <see cref="Song"/> with one track per guitar/bass arrangement; vocals and show lights are skipped.
+/// </summary>
+public static class RocksmithImporter
+{
+    public static List<Song> Import(string path, RocksmithKeys keys, List<string> warnings)
+    {
+        using var archive = PsarcArchive.Open(path, keys.Psarc);
+        return Import(archive, path, keys, warnings, () => PsarcArchive.Open(path, keys.Psarc));
+    }
+
+    /// <param name="reopen">Opens the archive again for reading the audio later (the song outlives this call).</param>
+    internal static List<Song> Import(PsarcArchive archive, string path, RocksmithKeys keys, List<string> warnings, Func<PsarcArchive> reopen)
+    {
+        var manifests = archive.Entries
+            .Where(e => e.Name.StartsWith("manifests/", StringComparison.OrdinalIgnoreCase) && e.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(e => Stem(e.Name), e => e, StringComparer.OrdinalIgnoreCase);
+        var sngs = archive.Entries.Where(e => e.Name.EndsWith(".sng", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (sngs.Count == 0) throw new InvalidDataException("the archive has no arrangements (.sng)");
+
+        var songs = new Dictionary<string, (Song Song, List<(int Order, Track Track)> Tracks)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in sngs)
+        {
+            var stem = Stem(entry.Name);
+            if (stem.EndsWith("_vocals", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_jvocals", StringComparison.OrdinalIgnoreCase)
+                || stem.EndsWith("_showlights", StringComparison.OrdinalIgnoreCase)) continue;
+            var attributes = manifests.TryGetValue(stem, out var m) ? ReadAttributes(archive.Read(m)) : null;
+            var arrangement = (string?)attributes?["ArrangementName"] ?? Guess(stem);
+            if (arrangement is "Vocals" or "JVocals" or "ShowLights") continue;
+
+            var mac = entry.Name.Contains("/macos/", StringComparison.OrdinalIgnoreCase);
+            var key = mac ? keys.SngMac : keys.SngPc;
+            if (key is null)
+            {
+                warnings.Add($"{stem}: needs the \"{(mac ? "sngMac" : "sngPc")}\" key");
+                continue;
+            }
+            Sng sng;
+            try { sng = Sng.Parse(Sng.Unpack(archive.Read(entry), key)); }
+            catch (InvalidDataException e)
+            {
+                warnings.Add($"{stem}: {e.Message}");
+                continue;
+            }
+
+            var info = ArrangementInfo(attributes, arrangement, stem);
+            var track = RocksmithConvert.ToTrack(sng, info);
+            var songKey = (string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))];
+            if (!songs.TryGetValue(songKey, out var s))
+            {
+                var song = new Song
+                {
+                    Info = new SongInfo
+                    {
+                        Title = (string?)attributes?["SongName"] ?? songKey,
+                        Artist = (string?)attributes?["ArtistName"] ?? "",
+                        Album = (string?)attributes?["AlbumName"] ?? "",
+                        Year = (int?)Number(attributes?["SongYear"]) ?? 0,
+                        Length = Number(attributes?["SongLength"]) ?? sng.Metadata.SongLength,
+                        Format = "rocksmith",
+                        SourcePath = path,
+                    },
+                };
+                RocksmithConvert.FillGrid(song, sng);
+                s = (song, []);
+                songs[songKey] = s;
+            }
+            var order = info.Role switch { TrackRole.Lead => 0, TrackRole.Rhythm => 1, TrackRole.Combo => 2, TrackRole.Bass => 3, _ => 4 } + (info.IsAlternate ? 10 : 0);
+            s.Tracks.Add((order, track));
+        }
+
+        var result = new List<Song>();
+        foreach (var (song, tracks) in songs.Values)
+        {
+            song.Tracks = [.. tracks.OrderBy(t => t.Order).Select(t => t.Track)];
+            NameDuplicates(song.Tracks);
+            result.Add(song);
+        }
+        AttachAudio(archive, result, reopen, warnings);
+        return result;
+    }
+
+    /// <summary>
+    /// DLC archives hold one song: its audio is the larger .wem (the smaller one is the preview). Archives with several
+    /// songs (songs.psarc) would need the sound banks to pair them; not done yet.
+    /// </summary>
+    private static void AttachAudio(PsarcArchive archive, List<Song> songs, Func<PsarcArchive> reopen, List<string> warnings)
+    {
+        var wems = archive.Entries.Where(e => e.Name.EndsWith(".wem", StringComparison.OrdinalIgnoreCase)).ToList();
+        var windows = wems.Where(e => e.Name.Contains("/windows/", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (windows.Count > 0) wems = windows;
+        if (wems.Count == 0 || songs.Count == 0) return;
+        if (songs.Count > 1)
+        {
+            warnings.Add("archives with several songs are imported without audio for now");
+            return;
+        }
+        var name = wems.MaxBy(e => e.Length)!.Name;
+        songs[0].Audio = new SongAudio
+        {
+            Format = "wem",
+            Name = name,
+            Open = () =>
+            {
+                using var a = reopen();
+                return a.OpenRead(a.Find(name)!);
+            },
+        };
+    }
+
+    private static void NameDuplicates(List<Track> tracks)
+    {
+        foreach (var group in tracks.GroupBy(t => t.Name).Where(g => g.Count() > 1))
+        {
+            var n = 1;
+            foreach (var t in group.Skip(1)) t.Name = $"{t.Name} {++n}";
+        }
+    }
+
+    private static string Stem(string name) => Path.GetFileNameWithoutExtension(name);
+
+    private static string Guess(string stem)
+    {
+        var suffix = stem[(stem.LastIndexOf('_') + 1)..].ToLowerInvariant();
+        return suffix switch
+        {
+            "lead" => "Lead", "rhythm" => "Rhythm", "bass" => "Bass", "combo" => "Combo", "vocals" => "Vocals", "showlights" => "ShowLights",
+            _ => suffix.StartsWith("lead", StringComparison.Ordinal) ? "Lead" : suffix.StartsWith("rhythm", StringComparison.Ordinal) ? "Rhythm"
+               : suffix.StartsWith("bass", StringComparison.Ordinal) ? "Bass" : "Combo",
+        };
+    }
+
+    private static JsonObject? ReadAttributes(byte[] json)
+    {
+        try
+        {
+            var root = JsonNode.Parse(json) as JsonObject;
+            // { "Entries": { "<id>": { "Attributes": { ... } } } }
+            return (root?["Entries"] as JsonObject)?.Select(e => e.Value?["Attributes"] as JsonObject).FirstOrDefault(a => a is not null);
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static double? Number(JsonNode? node) => node is JsonValue v
+        ? v.TryGetValue<double>(out var d) ? d : v.TryGetValue<string>(out var s) && double.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var p) ? p : null
+        : null;
+
+    private static RsArrangementInfo ArrangementInfo(JsonObject? a, string arrangement, string stem)
+    {
+        var props = a?["ArrangementProperties"] as JsonObject;
+        bool Prop(string name) => Number(props?[name]) is > 0;
+        var isBass = Prop("pathBass") || arrangement.Equals("Bass", StringComparison.OrdinalIgnoreCase);
+        var role = arrangement.ToLowerInvariant() switch
+        {
+            "bass" => TrackRole.Bass,
+            "lead" => TrackRole.Lead,
+            "rhythm" => TrackRole.Rhythm,
+            "combo" => TrackRole.Combo,
+            _ => isBass ? TrackRole.Bass : Prop("pathLead") ? TrackRole.Lead : Prop("pathRhythm") ? TrackRole.Rhythm : TrackRole.Other,
+        };
+        var tuning = a?["Tuning"] as JsonObject;
+        var offsets = tuning is null ? [] : Enumerable.Range(0, 6).Select(i => (int)(Number(tuning[$"string{i}"]) ?? 0)).ToArray();
+        var tones = new[] { "Tone_A", "Tone_B", "Tone_C", "Tone_D" }.Select(t => (string?)a?[t] ?? "").ToArray();
+        var alternate = Number(props?["represent"]) is 0 || Prop("bonusArr");
+        return new RsArrangementInfo(arrangement, role, isBass, alternate, offsets, Number(a?["CentOffset"]) ?? 0,
+            (int)(Number(a?["CapoFret"]) ?? 0), tones);
+    }
+}

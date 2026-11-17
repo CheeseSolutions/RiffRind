@@ -1,7 +1,6 @@
-using System.Runtime.CompilerServices;
-using Fretbuzz.Audio;
-using Fretbuzz.Dsp;
 using Fretbuzz.Engine;
+using Fretbuzz.Engine.Core;
+using Fretbuzz.Engine.InProcess;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 

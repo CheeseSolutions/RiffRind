@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fretbuzz.Dsp.Spectral;
 
 namespace Fretbuzz.Analysis.Detection;
 
@@ -11,7 +12,7 @@ public sealed class OnsetTracker
 {
     private const int Context = 8;
     private readonly int _frame, _hop, _fftSize, _firstBin;
-    private readonly Fft _fft;
+    private readonly FftDouble _fft;
     private readonly double[] _re, _im, _previous, _window;
     private readonly float[] _pending;
     private readonly double[] _flux = new double[2 * Context + 1], _sorted = new double[2 * Context + 1];
@@ -29,7 +30,7 @@ public sealed class OnsetTracker
         _frame = (int)Math.Round(0.02322 * sampleRate);
         _hop = (int)Math.Round(0.005805 * sampleRate);
         _fftSize = (int)BitOperations.RoundUpToPowerOf2((uint)_frame);
-        _fft = new Fft(_fftSize);
+        _fft = new FftDouble(_fftSize);
         _re = new double[_fftSize];
         _im = new double[_fftSize];
         _previous = new double[_fftSize / 2];

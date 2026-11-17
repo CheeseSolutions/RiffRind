@@ -1,3 +1,4 @@
+
 namespace Fretbuzz.Sdk;
 
 /// <summary>How a parameter's knob behaves.</summary>

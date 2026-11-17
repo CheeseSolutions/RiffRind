@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Fretbuzz.Audio.Windows;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.Audio.Tests;
 
@@ -61,6 +62,19 @@ public class WindowsBackendTests
         Assert.False(new WasapiBackend().IsAvailable);
         Assert.False(new AsioBackend().IsAvailable);
         Assert.Empty(new WasapiBackend().ListDevices());
-        Assert.NotNull(new AsioBackend().Start(EngineConfig.Single(BackendKind.Asio, 64, "x", 0, "x")));
+        Assert.NotNull(new AsioBackend().Start(EngineConfig.Single(BackendKind.Asio, 64, "x", 0, "x"), new Silence()));
+    }
+}
+
+/// <summary>A callback that outputs silence (backends under test).</summary>
+internal sealed unsafe class Silence : IAudioCallback
+{
+    public void OnStart(int inputCount) { }
+
+    public void Process(float** inputs, int inputCount, float* outL, float* outR, int frames, int sampleRate,
+        long cycleStartNs, long periodNs, long position, bool backendXrun)
+    {
+        if (outL != null) new Span<float>(outL, frames).Clear();
+        if (outR != null) new Span<float>(outR, frames).Clear();
     }
 }

@@ -10,6 +10,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />

@@ -1,4 +1,6 @@
-using Fretbuzz.Songs.Audio;
+using Fretbuzz.Dsp;
+using Fretbuzz.Formats.Wem;
+using Fretbuzz.Game.Playback;
 using NVorbis;
 
 namespace Fretbuzz.Songs.Tests;
@@ -9,9 +11,9 @@ public sealed class AudioTests
 
     private static (float[] Samples, long Frames) Decode(byte[] ogg)
     {
-        using var reader = AudioReader.Open(new MemoryStream(ogg), "ogg");
+        using var reader = SongAudioDecoder.Open(new MemoryStream(ogg), "ogg");
         Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
-        return (AudioReader.ReadAll(reader), reader.Frames);
+        return (reader.ReadAll(), reader.Frames);
     }
 
     [Theory]
@@ -50,7 +52,7 @@ public sealed class AudioTests
     public void Wem_audio_reads_through_the_song_audio_api()
     {
         var wem = OggToWem.Convert(Ogg, modPackets: true, inlineCodebooks: false);
-        using var reader = AudioReader.Open(new MemoryStream(WemToOgg.Convert(wem.Wem, wem.Library)), "ogg");
+        using var reader = SongAudioDecoder.Open(new MemoryStream(WemToOgg.Convert(wem.Wem, wem.Library)), "ogg");
         Assert.Equal(66150, reader.Frames);
     }
 
@@ -78,8 +80,8 @@ public sealed class AudioTests
         w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(48000); w.Write(48000 * 4); w.Write((short)4); w.Write((short)16);
         w.Write("data"u8); w.Write(8); w.Write((short)16384); w.Write((short)-16384); w.Write((short)0); w.Write((short)32767);
         wav.Position = 0;
-        using var reader = AudioReader.Open(wav, "wav");
+        using var reader = SongAudioDecoder.Open(wav, "wav");
         Assert.Equal((2, 48000, 2L), (reader.Channels, reader.SampleRate, reader.Frames));
-        Assert.Equal([0.5f, -0.5f, 0f, 32767 / 32768f], AudioReader.ReadAll(reader));
+        Assert.Equal([0.5f, -0.5f, 0f, 32767 / 32768f], reader.ReadAll());
     }
 }

@@ -1,3 +1,4 @@
+
 namespace Fretbuzz.Sdk;
 
 /// <summary>A linear ramp towards a target, per sample: use it for parameters that would click when they jump.</summary>

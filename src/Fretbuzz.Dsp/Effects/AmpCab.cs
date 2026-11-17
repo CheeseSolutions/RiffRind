@@ -1,4 +1,7 @@
 using Fretbuzz.Dsp.Nam;
+using Fretbuzz.Dsp.Primitives;
+using Fretbuzz.Dsp.Resampling;
+using Fretbuzz.Dsp.Spectral;
 
 namespace Fretbuzz.Dsp.Effects;
 
@@ -29,9 +32,9 @@ public sealed unsafe class Amp : Effect
         public void Dispose() => Net.Dispose();
     }
 
-    protected override IDisposable CreateResource(string path, float sampleRate)
+    /// <summary>Builds the resource for a model (see <see cref="Effect.SetResource"/>). Control thread; takes a while.</summary>
+    public static IDisposable Prepare(NamModel model)
     {
-        var model = NamModel.Load(path);
         var normalize = model.Loudness is { } loudness ? TargetLoudnessDb - (float)loudness : 0;
         return new Model(new WaveNet(model), normalize, model.SampleRate);
     }
@@ -111,10 +114,14 @@ public sealed unsafe class Cab : Effect
         }
     }
 
-    protected override IDisposable CreateResource(string path, float sampleRate)
+    /// <summary>
+    /// Builds the resource for an impulse response (mono, at <paramref name="rate"/>) at the device's
+    /// <paramref name="sampleRate"/> (see <see cref="Effect.SetResource"/>). Control thread. Throws
+    /// <see cref="InvalidDataException"/> for an empty or silent IR.
+    /// </summary>
+    public static IDisposable Prepare(ReadOnlySpan<float> samples, double rate, float sampleRate)
     {
-        var (samples, rate) = Wav.ReadMono(path);
-        var ir = Wav.Resample(samples.AsSpan(0, Math.Min(samples.Length, (int)(rate * MaxSeconds))), rate, sampleRate);
+        var ir = SincResampler.Resample(samples[..Math.Min(samples.Length, (int)(rate * MaxSeconds))], rate, sampleRate);
         if (ir.Length == 0) throw new InvalidDataException("empty impulse response");
         double energy = 0;
         foreach (var v in ir) energy += v * (double)v;

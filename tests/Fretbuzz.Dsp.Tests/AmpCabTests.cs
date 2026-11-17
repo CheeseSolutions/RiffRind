@@ -1,5 +1,8 @@
 using Fretbuzz.Dsp.Effects;
 using Fretbuzz.Dsp.Nam;
+using Fretbuzz.Dsp.Resampling;
+using Fretbuzz.Formats.Nam;
+using Fretbuzz.Formats.Wav;
 using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;
@@ -36,8 +39,8 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         amp.SetParam(Amp.Type.IndexOf("normalize"), 0);
         amp.SnapParams();
         amp.SetSampleRate(48000);
-        Assert.Null(amp.LoadResource(Model("wavenet_a1_standard"), 48000, live: false));
-        using var reference = new WaveNet(NamModel.Load(Model("wavenet_a1_standard")));
+        amp.SetResource(Amp.Prepare(NamFile.Load(Model("wavenet_a1_standard"))), Model("wavenet_a1_standard"), live: false);
+        using var reference = new WaveNet(NamFile.Load(Model("wavenet_a1_standard")));
         var x = Plucks(9600);
         var expected = (float[])x.Clone();
         fixed (float* p = expected) reference.Process(p, p, expected.Length);
@@ -54,12 +57,12 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         using var amp = new Amp();
         amp.SnapParams();
         amp.SetSampleRate(48000);
-        amp.LoadResource(Model("wavenet_a1_standard"), 48000, live: false);
+        amp.SetResource(Amp.Prepare(NamFile.Load(Model("wavenet_a1_standard"))), Model("wavenet_a1_standard"), live: false);
         var x = Plucks(48000);
         long allocated = 0;
         Run(amp, x, 64, o =>
         {
-            if (o == 9600) Assert.Null(amp.LoadResource(Model("wavenet"), 48000, live: true));
+            if (o == 9600) amp.SetResource(Amp.Prepare(NamFile.Load(Model("wavenet"))), Model("wavenet"), live: true);
             if (o == 9664) allocated = GC.GetAllocatedBytesForCurrentThread();
             if (o == 64 * 468) Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated); // 29952: on the block grid
         });
@@ -70,22 +73,8 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         var minAround = x.Skip(9600).Take(1200).Min(Math.Abs);
         output.WriteLine($"steady max step {steady:F4}, around swap {swap:F4}, min |y| {minAround:E1}");
         Assert.True(swap <= steady * 1.5 + 0.005);
-        Assert.Equal("wavenet.nam", Path.GetFileName(amp.ResourcePath));
-        Assert.Null(amp.LoadResource(null, 48000, live: true)); // unload: collects the retired model too
-    }
-
-    [Fact]
-    public void Bad_files_report_errors_and_keep_the_block_usable()
-    {
-        using var amp = new Amp();
-        Assert.Contains("missing.nam", amp.LoadResource(Path.Combine(_dir, "missing.nam"), 48000, false));
-        var lstm = Path.Combine(_dir, "lstm.nam");
-        File.WriteAllText(lstm, """{"version":"0.5.4","architecture":"LSTM","config":{},"weights":[]}""");
-        Assert.Contains("LSTM", amp.LoadResource(lstm, 48000, false));
-        using var cab = new Cab();
-        var notWav = Path.Combine(_dir, "x.wav");
-        File.WriteAllText(notWav, "hello");
-        Assert.Contains("not a WAV", cab.LoadResource(notWav, 48000, false));
+        Assert.Equal("wavenet.nam", Path.GetFileName(amp.ResourceKey));
+        amp.SetResource(null, null, live: true); // unload: collects the retired model too
     }
 
     private string WriteWav(float[] samples, int rate, int bits, int channels = 1, bool extensible = false)
@@ -121,7 +110,7 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
     public void Wav_reader_reads_pcm_and_float(int bits, int channels, bool extensible)
     {
         var samples = new[] { 0.5f, -0.25f, 0.125f, 0f, -1f };
-        var (read, rate) = Wav.ReadMono(WriteWav(samples, 44100, bits, channels, extensible));
+        var (read, rate) = WavFile.ReadMono(WriteWav(samples, 44100, bits, channels, extensible));
         Assert.Equal(44100, rate);
         Assert.Equal(samples.Length, read.Length);
         for (var i = 0; i < samples.Length; i++) Assert.Equal(samples[i], read[i], bits == 16 ? 4 : 6);
@@ -131,7 +120,7 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
     public void Resampling_keeps_frequencies()
     {
         var x = Measure.Sine(1000, 44100, 44100, 0.5);
-        var y = Wav.Resample(x, 44100, 48000);
+        var y = SincResampler.Resample(x, 44100, 48000);
         Assert.Equal(48000, y.Length);
         var amplitude = Measure.Amplitude(y.AsSpan(4800, 38400), 1000, 48000);
         output.WriteLine($"1 kHz after 44.1→48 kHz: {amplitude:F4}");
@@ -151,7 +140,7 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         using var cab = new Cab();
         cab.SnapParams();
         cab.SetSampleRate(48000);
-        Assert.Null(cab.LoadResource(WriteWav(ir, 48000, 64), 48000, live: false));
+        cab.SetResource(Cab.Prepare(ir, 48000, 48000), "ir", live: false);
         var energy = Math.Sqrt(ir.Sum(v => (double)v * v));
         var x = Plucks(block * 100);
         var expected = new float[x.Length];

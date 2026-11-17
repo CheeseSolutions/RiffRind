@@ -1,6 +1,5 @@
 using System.Numerics;
 using Fretbuzz.Analysis.Recording;
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
 using ImGuiNET;
 

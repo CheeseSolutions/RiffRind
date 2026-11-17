@@ -1,3 +1,5 @@
+using Fretbuzz.Music;
+
 namespace Fretbuzz.Analysis.Tests;
 
 public class PitchDetectorTests

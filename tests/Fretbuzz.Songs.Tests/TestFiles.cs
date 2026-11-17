@@ -2,7 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-using Fretbuzz.Songs.Rocksmith;
+using Fretbuzz.Formats.Psarc;
+using Fretbuzz.Formats.Rocksmith;
 
 namespace Fretbuzz.Songs.Tests;
 
@@ -46,7 +47,7 @@ internal static class TestFiles
             WriteU40(e[25..], tocLength + entries[i].Offset);
         }
         for (var i = 0; i < blockSizes.Count; i++) BinaryPrimitives.WriteUInt16BigEndian(toc.AsSpan(all.Count * entrySize + i * 2), (ushort)blockSizes[i]);
-        if (key is not null) toc = RsCrypto.PsarcToc(toc, key, encrypt: true);
+        if (key is not null) toc = PsarcArchive.Toc(toc, key, encrypt: true);
 
         var file = new MemoryStream();
         var header = new byte[32];

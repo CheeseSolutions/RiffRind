@@ -6,8 +6,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
-    <ProjectReference Include="../../src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.App/Fretbuzz.App.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

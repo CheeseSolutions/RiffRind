@@ -1,6 +1,7 @@
-using Fretbuzz.Audio;
 using Fretbuzz.App;
 using Fretbuzz.Engine;
+using Fretbuzz.Engine.InProcess;
+using Fretbuzz.Plugins.Native;
 using Fretbuzz.Render;
 using Silk.NET.OpenGL;
 
