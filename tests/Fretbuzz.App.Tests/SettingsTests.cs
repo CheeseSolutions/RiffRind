@@ -43,6 +43,29 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Guitar_profiles_and_detection_settings_round_trip()
+    {
+        var guitar = new Fretbuzz.Analysis.Detection.GuitarProfile
+        {
+            Name = "Strat", Input = 0, Tuning = [40, 45, 50, 55, 59, 64], NoiseRms = 3e-4, Measured = new DateTime(2026, 11, 16, 20, 0, 0),
+            Plucks = [new() { String = 0, Fret = 0, Midi = 40, Cents = -4.5, LevelDb = -28, PeakDb = -9, Partials = [0, -3, -120] }],
+        };
+        var s = new Settings { Strictness = Fretbuzz.Analysis.Detection.Strictness.Normal, Detection = false }.WithGuitar(guitar);
+        s.Save(PathIn);
+        var loaded = Settings.Load(PathIn);
+        Assert.Equal(Fretbuzz.Analysis.Detection.Strictness.Normal, loaded.Strictness);
+        Assert.False(loaded.Detection);
+        Assert.Equal("Strat", loaded.ActiveGuitar);
+        var g = Assert.Single(loaded.Guitars);
+        Assert.Equal(3e-4, g.NoiseRms);
+        Assert.Equal([40, 45, 50, 55, 59, 64], g.Tuning);
+        Assert.Equal(-4.5, Assert.Single(g.Plucks).Cents);
+        Assert.Equal([0, -3, -120], g.Plucks[0].Partials);
+        Assert.Equal(-4.5, loaded.Guitar!.TuningOffsetCents);
+        Assert.DoesNotContain("TuningOffsetCents", File.ReadAllText(PathIn));
+    }
+
+    [Fact]
     public void M1_era_file_without_tuner_fields_gets_tuner_defaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(PathIn)!);

@@ -65,6 +65,17 @@ public sealed record Settings
     /// <summary>The track name chosen in the Play tab.</summary>
     public string PlayTrack { get; set; } = "";
     public Fretbuzz.Views.ViewSettings View { get; set; } = new();
+    /// <summary>Verify what's played against the chart in the Play tab (M9).</summary>
+    public bool Detection { get; set; } = true;
+    public Fretbuzz.Analysis.Detection.Strictness Strictness { get; set; } = Fretbuzz.Analysis.Detection.Strictness.Lenient;
+    /// <summary>Guitars calibrated for note detection (M9 stage 3); the Play tab uses <see cref="ActiveGuitar"/>.</summary>
+    public List<Fretbuzz.Analysis.Detection.GuitarProfile> Guitars { get; set; } = [];
+    public string ActiveGuitar { get; set; } = "";
+    [JsonIgnore] public Fretbuzz.Analysis.Detection.GuitarProfile? Guitar => Guitars.FirstOrDefault(g => g.Name == ActiveGuitar) ?? Guitars.FirstOrDefault();
+
+    /// <summary>Adds or replaces the profile with <paramref name="guitar"/>'s name and makes it active.</summary>
+    public Settings WithGuitar(Fretbuzz.Analysis.Detection.GuitarProfile guitar) =>
+        this with { Guitars = [.. Guitars.Where(g => g.Name != guitar.Name), guitar], ActiveGuitar = guitar.Name };
     /// <summary>A/V latency offsets measured per output (<see cref="OutputKey"/>): a wireless speaker and a wired one differ.</summary>
     public Dictionary<string, AvOffsets> AvOffsets { get; set; } = new();
     /// <summary>Calibrate by strumming the guitar (exact timing) rather than pressing Space.</summary>
@@ -139,6 +150,11 @@ public sealed record Settings
             PlayTrack = PlayTrack ?? "",
             View = View ?? new(),
             AvOffsets = AvOffsets ?? new(),
+            Strictness = Enum.IsDefined(Strictness) ? Strictness : Fretbuzz.Analysis.Detection.Strictness.Lenient,
+            Guitars = Guitars?.Where(g => g is not null && !string.IsNullOrWhiteSpace(g.Name))
+                .Select(g => g with { Tuning = g.Tuning ?? [], Plucks = g.Plucks?.Where(p => p is not null).Select(p => p with { Partials = p.Partials ?? [] }).ToList() ?? [] })
+                .ToList() ?? [],
+            ActiveGuitar = ActiveGuitar ?? "",
             TuningId = string.IsNullOrEmpty(TuningId) ? defaults.TuningId : TuningId,
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,

@@ -3,11 +3,14 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Fretbuzz.Analysis;
+using Fretbuzz.Analysis.Detection;
 using S4.Detection;
 
 const double GroupSpan = 0.06;
 const int MinWindow = 1024;
 var root = args.Length > 0 ? args[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/fretbuzz/datasets/guitarset");
+var streaming = args.Contains("--streaming");
+args = args.Where(a => a != "--streaming").ToArray();
 var max = args.Length > 1 ? int.Parse(args[1]) : int.MaxValue;
 var names = GuitarSet.Names(root).Take(max).ToArray();
 Console.WriteLine($"{names.Length} takes from {root}");
@@ -17,7 +20,7 @@ var profiles = new ConcurrentBag<Profile>();
 Parallel.ForEach(names, name =>
 {
     var take = GuitarSet.Load(root, name);
-    foreach (var f in Extract(take, profiles)) features.Add(f);
+    foreach (var f in streaming ? StreamExtract(take) : Extract(take, profiles)) features.Add(f);
 });
 Console.WriteLine($"{features.Count} checks in {sw.Elapsed.TotalSeconds:0.0} s");
 var all = features.ToArray();
@@ -33,6 +36,16 @@ foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single n
     foreach (var style in new[] { "comp", "solo" }) Report($"test {style}", test.Where(f => filter(f) && f.Style == style).ToArray(), best);
 }
 ChordLevel(test, Tune(dev.Where(f => f.GroupSize >= 3).ToArray()));
+if (streaming)
+    foreach (var (label, from) in new[] { ("all", 0.0), ("after 5 s", 5.0), ("after 10 s", 10.0) })
+    {
+        var l = LevelStats.Levels.Where(x => x.Time >= from).Select(x => x.Level).ToArray();
+        Console.WriteLine($"\n== level gate, {label}: {l.Length} played notes; under 0 dB {100.0 * l.Count(x => x < 0) / l.Length:0.00} %, 3 dB {100.0 * l.Count(x => x < 3) / l.Length:0.00} %, 6 dB {100.0 * l.Count(x => x < 6) / l.Length:0.00} %, 10 dB {100.0 * l.Count(x => x < 10) / l.Length:0.00} %");
+    }
+Console.WriteLine("\n== library presets (Fretbuzz.Analysis.Detection) on players 03-05");
+foreach (var preset in new[] { Strictness.Lenient, Strictness.Normal, Strictness.Strict })
+    foreach (var (label, filter, size) in new (string, Func<Feature, bool>, int)[] { ("single notes", f => f.GroupSize == 1, 1), ("dyads", f => f.GroupSize == 2, 2), ("chord notes", f => f.GroupSize >= 3, 3) })
+        Report($"{preset} {label}", test.Where(filter).ToArray(), FromLibrary(DetectionPreset.Of(preset).For(size)));
 Diagnose("test comp singles", test.Where(f => f.GroupSize == 1 && f.Style == "comp").ToArray(), Tune(dev.Where(f => f.GroupSize == 1).ToArray()));
 Diagnose("test chords", test.Where(f => f.GroupSize >= 3).ToArray(), Tune(dev.Where(f => f.GroupSize >= 3).ToArray()));
 MpmSingles(test);
@@ -47,15 +60,73 @@ foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("singles"
         $"margin p2 {margins[margins.Length / 50]:0.00}, p5 {margins[margins.Length / 20]:0.00}, p10 {margins[margins.Length / 10]:0.00}");
 }
 Console.WriteLine("\n== operating points (thresholds tuned on players 00-02 for a minimum hit rate; reported on 03-05)");
-foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single notes", f => f.GroupSize == 1), ("chord notes", f => f.GroupSize >= 3) })
-    foreach (var hitFloor in new[] { 0.95, 0.97, 0.98 })
+foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single notes", f => f.GroupSize == 1), ("dyads", f => f.GroupSize == 2), ("chord notes", f => f.GroupSize >= 3) })
+    foreach (var hitFloor in new[] { 0.95, 0.97 })
     {
         var th = Tune(dev.Where(filter).ToArray(), hitFloor);
         Report($"{label} hit≥{hitFloor:P0}", test.Where(filter).ToArray(), th);
+        Console.WriteLine($"    {th}");
     }
 return;
 
 // ---------------- features ----------------
+
+static Thresholds FromLibrary(Fretbuzz.Analysis.Detection.Thresholds t) => new(t.Early, t.Late, t.Absolute, t.Margin, t.Rise, t.MinRise, t.Strike, t.MinStrike);
+
+/// <summary>The same checks as <see cref="Extract"/>, run through the streaming NoteVerifier (what M9 ships).</summary>
+static IEnumerable<Feature> StreamExtract(Take take)
+{
+    var rate = take.Rate;
+    var notes = take.Notes.Where(n => n.Duration >= 0.03).ToArray();
+    var groups = new List<Expected[]>();
+    for (var i = 0; i < notes.Length;)
+    {
+        var j = i + 1;
+        while (j < notes.Length && notes[j].Time - notes[i].Time < GroupSpan) j++;
+        groups.Add(notes[i..j]);
+        i = j;
+    }
+    var starts = groups.Select(g => g[0].Time).ToArray();
+    // S4's evaluation judges at the annotated times; TIMING_WINDOW=0.1 checks the game's anchored mode.
+    var verifier = new NoteVerifier(rate, historySeconds: 6) { TimingWindow = double.TryParse(Environment.GetEnvironmentVariable("TIMING_WINDOW"), System.Globalization.CultureInfo.InvariantCulture, out var w) ? w : 0 };
+    // What each queued group is for: (kind, delta, the note it checks, group size).
+    var meaning = new Dictionary<long, (Kind Kind, int Delta, int Midi, int Size, double Time)>();
+    long id = 0;
+    long S(double t) => (long)Math.Round(t * rate);
+    for (var g = 0; g < groups.Count; g++)
+    {
+        var group = groups[g];
+        var t = group[0].Time;
+        var next = g + 1 < groups.Count ? S(starts[g + 1]) : long.MaxValue;
+        var set = group.Select(n => n.Midi).Distinct().ToArray();
+        verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set));
+        meaning[id++] = (Kind.Positive, 0, -1, set.Length, t);
+        foreach (var m in set)
+            foreach (var d in new[] { -2, -1, 1, 2 })
+            {
+                if (set.Contains(m + d)) continue;
+                verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set.Select(x => x == m ? x + d : x).ToArray()));
+                meaning[id++] = (Kind.WrongPitch, d, m + d, set.Length, t);
+            }
+        var later = t + 0.25;
+        if (later + 0.1 < take.Audio.Length / (double)rate && starts.All(x => Math.Abs(x - later) > 0.2))
+        {
+            verifier.Expect(new ExpectedGroup(id, S(later), S(later), starts.Where(x => x > later).Select(S).DefaultIfEmpty(long.MaxValue).First(), set));
+            meaning[id++] = (Kind.NotStruck, 0, -1, set.Length, later);
+        }
+    }
+    var verdicts = new List<Verdict>();
+    for (var i = 0; i < take.Audio.Length; i += 512) verifier.Push(take.Audio.AsSpan(i, Math.Min(512, take.Audio.Length - i)), verdicts);
+    verifier.Push(new float[rate / 2], verdicts); // let the last groups complete
+    foreach (var v in verdicts)
+    {
+        var (kind, delta, midi, size, time) = meaning[v.GroupId];
+        if (kind == Kind.WrongPitch && v.Midi != midi) continue;   // only the substituted note is the negative
+        var f = v.Features;
+        if (kind == Kind.Positive) lock (LevelStats.Levels) LevelStats.Levels.Add((time, f.Level));
+        yield return new Feature(take.Name, take.Player, take.Style, time, kind, delta, size, v.Midi, -1, f.Onset, f.Salience, f.Neighbor, f.Before, double.NaN, f.Strike);
+    }
+}
 
 static IEnumerable<Feature> Extract(Take take, ConcurrentBag<Profile> profiles)
 {
@@ -355,3 +426,8 @@ public sealed record Feature(string Take, string Player, string Style, double Ti
 public sealed record Thresholds(double Early, double Late, double Absolute, double Margin, double Rise, double MinRise, double Strike = 99, double MinStrike = -99);
 
 public sealed record View(double[] After, double Floor, double[] Before, double BeforeFloor, Spectra Spectra, int Start, int Length);
+
+static class LevelStats
+{
+    public static readonly List<(double Time, double Level)> Levels = [];
+}

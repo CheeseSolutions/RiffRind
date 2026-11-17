@@ -27,6 +27,14 @@ public sealed class ChartData
     public Onset[] Onsets { get; }
     /// <summary>Per note: the next note on the same string, or -1 (slides, hammer-ons and pull-offs connect to it).</summary>
     public int[] NextOnString { get; }
+    /// <summary>Notes struck together that detection can verify by pitch (M9), in time order.</summary>
+    public NoteGroup[] Groups { get; }
+    /// <summary>Per note: its attack group in <see cref="Groups"/>, or -1 when it has none (tied, ignored, unknown harmonic).</summary>
+    public int[] GroupOfNote { get; }
+    /// <summary>Pitches that must sound after an attack (sustains, bends, slide ends, tied notes), in time order.</summary>
+    public NoteHold[] Holds { get; }
+    /// <summary>Per note: how many of <see cref="Holds"/> are its.</summary>
+    public int[] HoldCount { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -42,6 +50,7 @@ public sealed class ChartData
         LongestSustain = Notes.Length == 0 ? 0 : Notes.Max(n => n.Sustain);
         Onsets = Rhythm.Build(Notes, Beats, song.TimeSignatures);
         NextOnString = Rhythm.NextOnString(Notes);
+        (Groups, GroupOfNote, Holds, HoldCount) = DetectionPlan.Build(Notes, track);
         ChordFrames = new (int, int, int, int)[Chords.Length];
         ChordRepeats = new bool[Chords.Length];
         for (var c = 0; c < Chords.Length; c++)
@@ -96,3 +105,10 @@ public sealed class ChartData
         return lo;
     }
 }
+
+/// <summary>
+/// Notes struck together: <see cref="Count"/> notes from <see cref="First"/> in <see cref="ChartData.Notes"/>, the distinct
+/// pitches to verify (harmonics at the pitch they sound). <see cref="Unpitched"/>: dead notes or pinch harmonics only,
+/// where any attack counts.
+/// </summary>
+public sealed record NoteGroup(double Time, int First, int Count, int[] Midis, bool Unpitched = false);

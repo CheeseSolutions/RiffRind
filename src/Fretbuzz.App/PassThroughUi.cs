@@ -77,7 +77,7 @@ internal sealed class PassThroughUi : IDisposable
     {
         _calibration = new CalibrationPanel(_engine, _session, keys, () => _status, () => _settings, next => Change(next, restart: false));
         _font = new Fretbuzz.Render.Font(gl);
-        _play = new PlayPanel(gl, _font, _session, _songs, () => _settings, next => Change(next, restart: false), seek);
+        _play = new PlayPanel(gl, _font, _session, _songs, new PlayDetection(_engine, _session, () => _status, () => _settings), () => _settings, next => Change(next, restart: false), seek);
         var style = ImGui.GetStyle();
         style.WindowRounding = 0;
         style.FrameRounding = 3;
@@ -153,6 +153,7 @@ internal sealed class PassThroughUi : IDisposable
         var dt = now - _lastFrame;
         _lastFrame = now;
         var tunerVisible = false;
+        var playVisible = false;
         _record.Draw(_status);
         if (ImGui.BeginTabBar("tabs"))
         {
@@ -177,6 +178,7 @@ internal sealed class PassThroughUi : IDisposable
             }
             if (BeginTab("Play", Select("play")))
             {
+                playVisible = true;
                 _play?.Draw();
                 ImGui.EndTabItem();
             }
@@ -195,6 +197,7 @@ internal sealed class PassThroughUi : IDisposable
             _selectTab = null;
         }
         _tuner.SetVisible(tunerVisible, _status.SampleRate);
+        if (!playVisible) _play?.Hide();
 
         ImGui.End();
     }
