@@ -7,7 +7,7 @@ Everything Fretbuzz can play turns into one `Song` (see [ADR 0009](adr/0009-song
 | Format | Files | Notes |
 |---|---|---|
 | Rocksmith 2014 | `.psarc` (DLC, CDLC, `songs.psarc`) | Needs the user's keys. Lead/rhythm/combo/bass arrangements; vocals and show lights are skipped. Audio: the `.wem`, converted to Ogg Vorbis |
-| Rocksmith XML | `*_lead.xml`, `*_bass.xml`... in a folder | The unencrypted CDLC source format (EOF, DLC Builder). No keys, no audio |
+| Rocksmith XML | `*_lead.xml`, `*_bass.xml`... in a folder | The unencrypted CDLC source format (EOF, DLC Builder). No keys. Audio: an `.ogg` or `.wav` in the same folder (M9 added it) |
 | Guitar Pro | `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` | Via alphaTab. Repeats and tempo changes played out. No audio |
 | MusicXML | `.musicxml`, `.mxl`, `.xml` | Via alphaTab. Needs tablature (string and fret per note) |
 | AlphaTex | `.atex`, `.alphatex` | alphaTab's text format, handy for writing test charts |

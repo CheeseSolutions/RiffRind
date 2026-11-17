@@ -50,6 +50,20 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void An_xml_chart_folder_plays_the_audio_next_to_it()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_dir, "with audio")).FullName;
+        File.WriteAllText(Path.Combine(folder, "tour_lead.xml"), Charts.DropDLead);
+        File.WriteAllBytes(Path.Combine(folder, "tour_preview.wav"), [0]);
+        File.WriteAllBytes(Path.Combine(folder, "tour.wav"), [1, 2, 3]);
+        var song = Assert.Single(SongImporter.Import(Path.Combine(folder, "tour_lead.xml"), null, []));
+        Assert.NotNull(song.Audio);
+        Assert.Equal(("wav", "tour.wav"), (song.Audio!.Format, song.Audio.Name));
+        using var stream = song.Audio.Open();
+        Assert.Equal(3, stream.Length);
+    }
+
+    [Fact]
     public void Cache_lists_songs_before_scanning_and_opens_them()
     {
         var first = Library();

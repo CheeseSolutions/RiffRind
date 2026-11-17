@@ -191,3 +191,18 @@ public class DetectionPlanTests
         Assert.Equal((2, 1), (r.TechniquesJudged, r.TechniquesHit));
     }
 }
+
+public class BendLabelTests
+{
+    [Theory]
+    [InlineData(0.5, "¼")]
+    [InlineData(1, "½")]
+    [InlineData(2, "full")]
+    [InlineData(3, "1½")]
+    [InlineData(4, "2")]
+    public void Bends_are_labelled_in_steps_from_semitones(double semitones, string label)
+    {
+        Assert.Equal(label, TabView.BendLabel(semitones));
+        Assert.Equal("↑" + label, HighwayView.BendLabel(semitones));
+    }
+}

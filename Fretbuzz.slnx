@@ -33,6 +33,7 @@
     <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
     <Project Path="tools/Fretbuzz.Takes/Fretbuzz.Takes.csproj" />
+    <Project Path="tools/Fretbuzz.TechniqueTour/Fretbuzz.TechniqueTour.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />

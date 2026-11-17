@@ -38,10 +38,25 @@ public static class RocksmithXml
             if (song is null) song = one;
             else song.Tracks.AddRange(one.Tracks);
         }
+        if (song is not null && song.Audio is null && paths.FirstOrDefault() is { } first)
+            song.Audio = FolderAudio(Path.GetDirectoryName(Path.GetFullPath(first))!);
         if (song is not null)
             song.Tracks = [.. song.Tracks.OrderBy(t => (t.IsAlternate ? 10 : 0) + t.Role switch
                 { TrackRole.Lead => 0, TrackRole.Rhythm => 1, TrackRole.Combo => 2, TrackRole.Bass => 3, _ => 4 })];
         return song;
+    }
+
+    /// <summary>
+    /// The audio for an XML chart folder: an .ogg or .wav next to the XML (not a preview), timed to the chart like
+    /// Rocksmith's. XML has no audio of its own; DLC Builder folders and generated songs (the technique tour) keep it here.
+    /// </summary>
+    private static SongAudio? FolderAudio(string folder)
+    {
+        var file = Directory.EnumerateFiles(folder)
+            .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".ogg" or ".wav" && !Path.GetFileNameWithoutExtension(f).Contains("preview", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => Path.GetExtension(f).Equals(".ogg", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+        return file is null ? null : new SongAudio { Format = Path.GetExtension(file).TrimStart('.').ToLowerInvariant(), Name = Path.GetFileName(file), Open = () => File.OpenRead(file) };
     }
 
     internal static (Sng Sng, RsArrangementInfo Info, SongInfo Song) Read(XElement root)

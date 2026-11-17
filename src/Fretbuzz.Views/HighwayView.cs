@@ -421,15 +421,16 @@ public sealed class HighwayView : IDisposable
         n.Has(Technique.PullOff) ? "p" : n.Has(Technique.Slap) ? "S" : n.Has(Technique.Pop) ? "P" :
         n.Has(Technique.Accent) ? ">" : n.SlideTo >= 0 || n.UnpitchedSlideTo >= 0 ? (n.SlideTo > n.Fret || n.UnpitchedSlideTo > n.Fret ? "/" : "\\") : "";
 
-    private static string BendLabel(double semitones) => semitones switch
+    /// <summary>A bend in the guitarist's words: semitones (the model's unit, Rocksmith's and Guitar Pro's) as steps, a full bend being 2.</summary>
+    internal static string BendLabel(double semitones) => semitones switch
     {
         <= 0 => "",
-        < 0.75 => "↑½",
-        < 1.25 => "↑full",
-        < 1.75 => "↑1½",
-        < 2.25 => "↑2",
-        < 2.75 => "↑2½",
-        _ => "↑3",
+        < 0.75 => "↑¼",
+        < 1.5 => "↑½",
+        < 2.5 => "↑full",
+        < 3.5 => "↑1½",
+        < 4.5 => "↑2",
+        _ => "↑2½",
     };
 
     // ---------------- 2D ----------------
