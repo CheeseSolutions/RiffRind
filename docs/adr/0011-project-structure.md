@@ -37,16 +37,16 @@
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
 | `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
-| `Engine` | Engine contract: ABI structs, `IEngine`, `NativeEngine`, `ChainSpec`/`BlockSpec`, plugin bridge shared memory, `SongStream`, `NativeFloatRing` | – |
+| `Engine` | Engine contract: ABI structs, `IEngine` (+ `EngineTap`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records, plugin bridge shared memory, `SongStream`, `NativeFloatRing` | – |
 | `Audio` | Device layer: `IAudioBackend`, `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine (ABI vocabulary) |
 | `Audio.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio |
-| `Hosting` | CLAP and VST3 hosting (no engine knowledge) | – |
-| `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
+| `Hosting` | CLAP and VST3 hosting (no engine knowledge, no JSON) | – |
+| `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
 | `Engine.InProcess` | `IEngine` over `Engine.Core` in the host process | Engine.Core |
 | `Engine.Native` | NativeAOT `fb_*` exports | Engine.Core |
 | `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
-| `Plugins` | C# plugin host (ALCs, hot reload, worker), native plugin catalog | Sdk, Engine |
+| `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
 | `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem |
 | `Render` | SDL3 window, OpenGL, ImGui backend, batches | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
 | `Views` | Highway and tab views | Render, Game |
@@ -60,6 +60,7 @@ Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.T
 - `Directory.Packages.props`: every NuGet version (central package management). The plugin template opts out (`templates/Directory.Packages.props`), because it is instantiated outside this repository.
 - `tests/Directory.Build.props`: xunit and the test settings, so test projects list only what they test.
 - `NuGet.Config`: nuget.org only, for reproducible restores.
+- `Directory.Build.targets`: the NativeAOT settings and the engine copy (see the amendment below).
 - `IsAotCompatible` on every library linked into the NativeAOT engine (`Engine`, `Audio*`, `Dsp`, `Hosting`, `Formats.Nam`, `Formats.Wav`, `Engine.Core`): trim/AOT problems fail the normal build, not just the engine publish.
 
 ## Consequences
@@ -76,3 +77,21 @@ Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.T
   - `RocksmithKeys.DefaultPath` stays in `Formats.Rocksmith`.
   - `Formats.GuitarPro` also reads MusicXML and alphaTex, through alphaTab.
   - `Audio` depends on `Engine` for the ABI vocabulary (`EngineConfig`, `BackendKind`, device info), so the backends and the C ABI share one set of structs.
+
+## Amendment (2026-11-18, branch `review-cleanup`)
+
+A review of the whole code base against this ADR. What it changed:
+
+- **The contract is typed end to end.**
+  - `IEngine.SetChain` takes a `ChainSpec`; `IEngine.NativeRequest` takes a `NativePluginRequest` and returns a `NativePluginResponse`. JSON exists only where the C ABI needs it (inside `NativeEngine`, `Exports` and `NativeControl`); ABI version 9.
+  - ABI structs hold their enums (`BackendKind`, `EngineState`, `DeviceDirection`) instead of `int`. The layout is the same.
+  - A tap has an owner: `IEngine.OpenTap` returns an `EngineTap` that removes the tap when disposed.
+- **Principle 3 is enforced by the build.** `Engine.InProcess` references `Engine.Core` privately, so a host that references `Engine.InProcess` can't name the core's types. Tests that drive the core reference it themselves.
+- **Composition at the edge has one place for chains.** `ChainHost` (in `Plugins`) turns a chain as presets store it into the engine's chain (plugin bridges, native instances) and installs it. The UI calls `Apply`; it no longer orders the hosts' `Prepare`/`Release` calls itself.
+- **Unsafe code is opt-in per project** (`AllowUnsafeBlocks` in the project file): the interop and audio-path projects have it; `Music`, `Songs`, `Game`, `Views`, `Analysis`, the formats and the SDK don't.
+- **`Directory.Build.targets`** holds what NativeAOT projects share (gcc as the linker on Linux, the patched ILCompiler pack) and the engine copy for programs that load it (`CopyNativeEngine`).
+
+Left as they are, on purpose:
+
+- The DSP internals stay pointer-based (`Effect.Process(float*, ...)`, `WaveNet`, `Convolver`, `Fft`): spans cost bounds checks in the stereo loops and give no 64-byte alignment.
+- Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`.
