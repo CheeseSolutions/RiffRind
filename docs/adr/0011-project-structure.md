@@ -1,6 +1,6 @@
 # ADR 0011: Project structure: domains, formats and the engine contract
 
-- Status: proposed (2026-11-17, branch `cleanup-structure`, awaiting the user's review)
+- Status: accepted (2026-11-18, merged into `main`)
 - Context: the cleanup before the real application. The first eight milestones grew projects by feature: `Fretbuzz.Dsp` read WAV and NAM files, `Fretbuzz.Songs` decoded audio and played songs, `Fretbuzz.Audio` held the engine core and the device backends, and `Fretbuzz.Views` held the game logic.
 
 ## Principles

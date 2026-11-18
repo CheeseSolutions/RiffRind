@@ -104,6 +104,27 @@ public sealed class LibraryTests : IDisposable
         Assert.DoesNotContain(library.Songs, s => s.Artist == "B Band");
     }
 
+    [Fact]
+    public void Archives_that_needed_keys_in_an_old_cache_are_retried()
+    {
+        var library = Library();
+        _available = (null, "no keys file");
+        library.Rescan();
+        library.Wait();
+        // The cache as written before "NeedsKeys" became "Blocked".
+        var cache = Path.Combine(_dir, "library.json");
+        var json = File.ReadAllText(cache);
+        Assert.Contains("\"Blocked\":true", json);
+        File.WriteAllText(cache, json.Replace("\"Blocked\":true", "\"Blocked\":false,\"NeedsKeys\":true"));
+        Assert.DoesNotContain("Retry", json);
+
+        _available = (_keys, null);
+        var reopened = Library();
+        reopened.Rescan();
+        reopened.Wait();
+        Assert.Contains(reopened.Songs, s => s.Title == "Packed Song");
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }

@@ -45,7 +45,13 @@ public sealed class SongLibrary
     private Task? _scan;
     private int _done, _total;
 
-    internal sealed record CachedFile(long Size, long Written, List<LibraryEntry> Songs, string? Error, bool Blocked);
+    internal sealed record CachedFile(long Size, long Written, List<LibraryEntry> Songs, string? Error, bool Blocked)
+    {
+        /// <summary>The name <see cref="Blocked"/> had before 2026-11-17, read for migration only (never written).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool NeedsKeys { get; init; }
+
+        [JsonIgnore] public bool Retry => Blocked || NeedsKeys;
+    }
 
     public SongLibrary(string cachePath, Func<IReadOnlyList<string>> folders, IReadOnlyList<ISongFormat> formats)
     {
@@ -123,7 +129,7 @@ public sealed class SongLibrary
             var path = candidate.Path;
             var (size, written) = Stamp(candidate.Files);
             var reuse = !full && current.TryGetValue(path, out var cached) && cached.Size == size && cached.Written == written
-                        && !cached.Blocked;
+                        && !cached.Retry;
             var file = next[path] = reuse ? current[path] : ImportFile(candidate, size, written);
             Interlocked.Increment(ref _done);
             lock (_lock) _files[path] = file; // songs appear while the scan runs; every reader takes the lock
