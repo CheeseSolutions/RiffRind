@@ -64,7 +64,7 @@ public sealed unsafe class JackBackend : IAudioBackend
         foreach (var group in ports.GroupBy(ClientOf))
             result.Add(new DeviceInfo
             {
-                Direction = (int)direction,
+                Direction = direction,
                 ChannelCount = group.Count(),
                 Id = group.Key,
                 Description = group.Key,
@@ -122,8 +122,8 @@ public sealed unsafe class JackBackend : IAudioBackend
 
     public void FillStatus(ref EngineStatus status)
     {
-        status.Backend = (int)BackendKind.Jack;
-        status.State = (int)(_client != 0 ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
+        status.Backend = BackendKind.Jack;
+        status.State = _client != 0 ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error;
         status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         if (_client == 0) return;
         for (var k = 0; k < _inputCount; k++)

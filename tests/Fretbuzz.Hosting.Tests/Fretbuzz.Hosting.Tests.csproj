@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
+    <!-- The tests drive the core directly (the audio callback, the plugin registry). -->
+    <ProjectReference Include="../../src/Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
   </ItemGroup>
   <ItemGroup>

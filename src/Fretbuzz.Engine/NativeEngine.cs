@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Text;
 
 namespace Fretbuzz.Engine;
@@ -81,8 +82,7 @@ public sealed unsafe class NativeEngine : IEngine
     {
         error = null;
         // ADR 0006: the x64 library is compiled for x86-64-v3 and would refuse to start on an older CPU.
-        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64 &&
-            !(System.Runtime.Intrinsics.X86.Avx2.IsSupported && System.Runtime.Intrinsics.X86.Fma.IsSupported))
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X64 && !(Avx2.IsSupported && Fma.IsSupported))
         {
             error = "this CPU lacks AVX2/FMA, which the native engine needs (ADR 0006)";
             return null;
@@ -108,19 +108,24 @@ public sealed unsafe class NativeEngine : IEngine
 
     public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind)
     {
-        var buffer = new DeviceInfo[128];
+        var buffer = new DeviceInfo[EngineAbi.MaxDevices];
         int n;
         fixed (DeviceInfo* p = buffer) n = _listDevices((int)kind, p, buffer.Length);
-        return buffer.AsSpan(0, Math.Min(n, buffer.Length)).ToArray();
+        return buffer.AsSpan(0, Math.Clamp(n, 0, buffer.Length)).ToArray();
     }
 
     public string? Start(in EngineConfig config)
     {
         var copy = config;
-        if (_start(&copy) == 0) return null;
-        var buffer = stackalloc byte[1024];
-        var n = _lastError(buffer, 1024);
-        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 1024));
+        return _start(&copy) == 0 ? null : LastError();
+    }
+
+    private string LastError()
+    {
+        Span<byte> buffer = stackalloc byte[1024];
+        int n;
+        fixed (byte* p = buffer) n = _lastError(p, buffer.Length);
+        return Encoding.UTF8.GetString(buffer[..Math.Clamp(n, 0, buffer.Length)]);
     }
 
     public void Stop() => _stop();
@@ -144,15 +149,12 @@ public sealed unsafe class NativeEngine : IEngine
     public SongStream CreateSongStream(int frames) => new(_createSong(frames));
     public void DestroySongStream(SongStream stream) => _destroySong(stream.Pointer);
 
-    public string? SetChain(int input, string json)
+    public string? SetChain(int input, ChainSpec chain)
     {
-        var bytes = Encoding.UTF8.GetBytes(json);
+        var bytes = chain.ToUtf8();
         int result;
         fixed (byte* p = bytes) result = _setChain(input, p, bytes.Length);
-        if (result == 0) return null;
-        var buffer = stackalloc byte[1024];
-        var n = _lastError(buffer, 1024);
-        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 1024));
+        return result == 0 ? null : LastError();
     }
 
     public void SetBlockParam(int input, int block, int param, float value) => _setBlockParam(input, block, param, value);
@@ -164,14 +166,14 @@ public sealed unsafe class NativeEngine : IEngine
     public nint BridgeSignal => _bridgeSignal();
     public void SetPluginCallback(nint callback) => _pluginCallback(callback);
 
-    public string NativeRequest(string json)
+    public NativePluginResponse NativeRequest(NativePluginRequest request)
     {
-        var bytes = Encoding.UTF8.GetBytes(json);
+        var bytes = request.ToUtf8();
         int length;
         fixed (byte* p = bytes) length = _nativeRequest(p, bytes.Length);
-        var answer = new byte[length];
-        fixed (byte* p = answer) _nativeResponse(p, length);
-        return Encoding.UTF8.GetString(answer);
+        var answer = new byte[Math.Max(length, 0)];
+        fixed (byte* p = answer) _nativeResponse(p, answer.Length);
+        return NativePluginResponse.FromJson(answer);
     }
 
     public void NativeIdle() => _nativeIdle();
@@ -180,9 +182,10 @@ public sealed unsafe class NativeEngine : IEngine
 
     public string NativeParamText(int instance, int index, double value)
     {
-        var buffer = stackalloc byte[256];
-        var n = _nativeParamText(instance, index, value, buffer, 256);
-        return Encoding.UTF8.GetString(buffer, Math.Clamp(n, 0, 256));
+        Span<byte> buffer = stackalloc byte[256];
+        int n;
+        fixed (byte* p = buffer) n = _nativeParamText(instance, index, value, p, buffer.Length);
+        return Encoding.UTF8.GetString(buffer[..Math.Clamp(n, 0, buffer.Length)]);
     }
 
     // The library stays loaded: NativeAOT libraries can't be unloaded.

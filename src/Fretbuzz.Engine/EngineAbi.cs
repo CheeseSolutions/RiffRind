@@ -5,7 +5,7 @@ using System.Text;
 namespace Fretbuzz.Engine;
 
 // Blittable types shared by the engine's C ABI (NativeAOT library) and the in-process engine.
-// Changing a layout means bumping EngineAbi.Version.
+// Changing a layout means bumping EngineAbi.Version. Enum fields are 32-bit integers in the C ABI.
 
 public static class EngineAbi
 {
@@ -16,10 +16,13 @@ public static class EngineAbi
     ///    fb_native_param_set, fb_native_param_text); chain blocks of type "native".
     /// 7: the song stream (fb_song_create, fb_song_destroy; <see cref="SongStream"/> layout).
     /// 8: taps carry the timing of their last block (<see cref="NativeFloatRing.ReadTime"/>), for input timestamps.
+    /// 9: fb_native_request speaks <see cref="NativePluginRequest"/> / <see cref="NativePluginResponse"/> (instance details under "info").
     /// </summary>
-    public const int Version = 8;
+    public const int Version = 9;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
+    /// <summary>Devices one <see cref="IEngine.ListDevices"/> call returns at most.</summary>
+    public const int MaxDevices = 128;
     /// <summary>Plugin bridges (ADR 0007) the engine can hold at once.</summary>
     public const int MaxBridges = 32;
     public const int NameBytes = 256;
@@ -93,7 +96,7 @@ public struct InputConfigArray { private InputConfig _element; }
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct EngineConfig
 {
-    public int Backend;
+    public BackendKind Backend;
     /// <summary>Buffer size (graph quantum) in frames.</summary>
     public int Frames;
     /// <summary>Number of used entries in <see cref="Inputs"/> (1..<see cref="EngineAbi.MaxInputs"/>).</summary>
@@ -120,7 +123,7 @@ public unsafe struct EngineConfig
     /// <summary>Convenience for the common single-input setup.</summary>
     public static EngineConfig Single(BackendKind backend, int frames, string inputDevice, int inputChannel, string outputDevice)
     {
-        var c = new EngineConfig { Backend = (int)backend, Frames = frames, InputCount = 1, OutputDevice = outputDevice };
+        var c = new EngineConfig { Backend = backend, Frames = frames, InputCount = 1, OutputDevice = outputDevice };
         c.Inputs[0].Device = inputDevice;
         c.Inputs[0].Channel = inputChannel;
         return c;
@@ -130,7 +133,7 @@ public unsafe struct EngineConfig
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct DeviceInfo
 {
-    public int Direction;
+    public DeviceDirection Direction;
     public int ChannelCount;
     private fixed byte _id[EngineAbi.NameBytes];
     private fixed byte _description[EngineAbi.NameBytes];
@@ -174,8 +177,8 @@ public struct InputStatusArray { private InputStatus _element; }
 [StructLayout(LayoutKind.Sequential)]
 public struct EngineStatus
 {
-    public int State;
-    public int Backend;
+    public EngineState State;
+    public BackendKind Backend;
     /// <summary>Frames per callback as actually delivered.</summary>
     public int Frames;
     public int SampleRate;

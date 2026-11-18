@@ -94,7 +94,7 @@ public sealed unsafe class WasapiBackend : IAudioBackend
                     var (channels, names) = Channels(device);
                     result.Add(new DeviceInfo
                     {
-                        Direction = (int)direction,
+                        Direction = direction,
                         ChannelCount = channels,
                         Id = DeviceId(device),
                         Description = FriendlyName(device),
@@ -160,15 +160,15 @@ public sealed unsafe class WasapiBackend : IAudioBackend
 
     public void FillStatus(ref EngineStatus status)
     {
-        status.Backend = (int)BackendKind.Wasapi;
+        status.Backend = BackendKind.Wasapi;
         status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         var render = _render;
         if (render is null)
         {
-            status.State = (int)(_lastError is null ? EngineState.Stopped : EngineState.Error);
+            status.State = _lastError is null ? EngineState.Stopped : EngineState.Error;
             return;
         }
-        status.State = (int)(render.Lost ? EngineState.Error : EngineState.Running);
+        status.State = render.Lost ? EngineState.Error : EngineState.Running;
         status.OutputConnected = render.Lost ? 0 : 1;
         status.PlaybackLatencyFrames = render.LatencyFrames;
         var capture = 0;

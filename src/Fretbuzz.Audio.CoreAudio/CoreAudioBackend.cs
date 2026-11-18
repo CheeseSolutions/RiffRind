@@ -18,8 +18,8 @@ public sealed class CoreAudioBackend : IAudioBackend
 
     public void FillStatus(ref EngineStatus status)
     {
-        status.Backend = (int)BackendKind.CoreAudio;
-        status.State = (int)EngineState.Stopped;
+        status.Backend = BackendKind.CoreAudio;
+        status.State = EngineState.Stopped;
     }
 
     public void Dispose() { }

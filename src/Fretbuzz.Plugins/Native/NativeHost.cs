@@ -1,12 +1,6 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Fretbuzz.Engine;
 
 namespace Fretbuzz.Plugins.Native;
-
-/// <summary>A parameter of a running native plugin (values plain for CLAP, normalized for VST3).</summary>
-public sealed record NativeParamInfo(int Index, string Name, string Module, double Min, double Max, double Default,
-    bool Stepped, int Steps, bool Hidden, bool ReadOnly, string Unit);
 
 /// <summary>A native plugin block's engine instance.</summary>
 public sealed class NativeInstance
@@ -33,8 +27,6 @@ public sealed class NativeInstance
 /// </summary>
 public sealed class NativeHost : IDisposable
 {
-    public const string TypeId = BlockTypes.Native;
-
     private readonly IEngine _engine;
     private readonly NativePluginCatalog _catalog;
     private readonly Action<int, string, string> _saveState;
@@ -53,16 +45,11 @@ public sealed class NativeHost : IDisposable
 
     public NativePluginCatalog Catalog => _catalog;
     public IEnumerable<NativeInstance> Instances => _instances.Values;
+    private const int MaxLogLines = 20;
+    /// <summary>The plugins' newest log lines.</summary>
     public List<string> Log { get; } = [];
 
     public NativeInstance? Find(int input, string? blockId) => _instances.GetValueOrDefault((input, blockId ?? ""));
-
-    private JsonObject Request(JsonObject request)
-    {
-        var answer = _engine.NativeRequest(request.ToJsonString());
-        try { return JsonNode.Parse(answer) as JsonObject ?? new JsonObject { ["error"] = "bad answer" }; }
-        catch (JsonException e) { return new JsonObject { ["error"] = e.Message }; }
-    }
 
     /// <summary>The engine's version of a chain: native blocks get their instance; ones that can't load are left out.</summary>
     public ChainSpec Prepare(int input, ChainSpec chain, List<string> errors)
@@ -72,7 +59,7 @@ public sealed class NativeHost : IDisposable
         var result = new ChainSpec();
         foreach (var block in chain.Blocks)
         {
-            if (block.Type != TypeId) { result.Blocks.Add(block); continue; }
+            if (block.Type != BlockTypes.Native) { result.Blocks.Add(block); continue; }
             var key = (input, block.Id ?? "");
             if (_instances.TryGetValue(key, out var existing) && existing.Key != block.Plugin)
             {
@@ -111,45 +98,38 @@ public sealed class NativeHost : IDisposable
             errors.Add($"{block.Id}: plugin \"{plugin}\" isn't installed");
             return null;
         }
-        var answer = Request(new JsonObject
+        var answer = _engine.NativeRequest(NativePluginRequest.Create(plugin[..colon], path, plugin[(colon + 1)..], _rate));
+        if (answer.Info is not { } info)
         {
-            ["op"] = "create", ["format"] = plugin[..colon], ["path"] = path, ["id"] = plugin[(colon + 1)..], ["rate"] = _rate,
-        });
-        if (answer["instance"] is null)
-        {
-            errors.Add($"{block.Id}: {(string?)answer["error"] ?? "couldn't load the plugin"}");
+            errors.Add($"{block.Id}: {answer.Error ?? "couldn't load the plugin"}");
             return null;
         }
-        var instance = new NativeInstance { Id = (int)answer["instance"]!, Key = plugin, Input = input, BlockId = block.Id ?? "" };
-        if ((string?)answer["error"] is { } activateError) errors.Add($"{block.Id}: {activateError}");
+        var instance = new NativeInstance { Id = info.Instance, Key = plugin, Input = input, BlockId = block.Id ?? "" };
+        if (answer.Error is { } activateError) errors.Add($"{block.Id}: {activateError}");
         if (block.State is { Length: > 0 } state)
         {
-            var loaded = Request(new JsonObject { ["op"] = "state.set", ["instance"] = instance.Id, ["state"] = state });
-            if ((string?)loaded["error"] is { } stateError) errors.Add($"{block.Id}: {stateError}");
-            answer = Request(new JsonObject { ["op"] = "info", ["instance"] = instance.Id });
+            if (_engine.NativeRequest(NativePluginRequest.SetState(instance.Id, state)).Error is { } stateError) errors.Add($"{block.Id}: {stateError}");
+            info = _engine.NativeRequest(NativePluginRequest.Info(instance.Id)).Info ?? info;
         }
-        Apply(instance, answer);
+        Apply(instance, info);
         instance.SavedGen = instance.StateGen; // the state it was just loaded from
         return instance;
     }
 
-    private static void Apply(NativeInstance instance, JsonObject info)
+    private static void Apply(NativeInstance instance, NativeInstanceInfo info)
     {
-        instance.Name = (string?)info["name"] ?? instance.Key;
-        instance.Vendor = (string?)info["vendor"] ?? "";
-        instance.HasGui = (bool?)info["hasGui"] ?? false;
-        instance.GuiOpen = (bool?)info["guiOpen"] ?? false;
-        instance.Latency = (int?)info["latency"] ?? 0;
-        instance.Fault = (string?)info["fault"];
-        instance.ParamsGen = (int?)info["paramsGen"] ?? 0;
-        instance.StateGen = (int?)info["stateGen"] ?? 0;
-        if (info["params"] is JsonArray ps)
-            instance.Params = [.. ps.Select((p, i) => new NativeParamInfo(i, (string?)p!["name"] ?? "", (string?)p["module"] ?? "",
-                (double?)p["min"] ?? 0, (double?)p["max"] ?? 1, (double?)p["default"] ?? 0, (bool?)p["stepped"] ?? false,
-                (int?)p["steps"] ?? 0, (bool?)p["hidden"] ?? false, (bool?)p["readOnly"] ?? false, (string?)p["unit"] ?? ""))];
+        instance.Name = info.Name.Length > 0 ? info.Name : instance.Key;
+        instance.Vendor = info.Vendor;
+        instance.HasGui = info.HasGui;
+        instance.GuiOpen = info.GuiOpen;
+        instance.Latency = info.Latency;
+        instance.Fault = info.Fault;
+        instance.ParamsGen = info.ParamsGen;
+        instance.StateGen = info.StateGen;
+        instance.Params = info.Params;
     }
 
-    private void Destroy(NativeInstance instance) => Request(new JsonObject { ["op"] = "destroy", ["instance"] = instance.Id });
+    private void Destroy(NativeInstance instance) => _engine.NativeRequest(NativePluginRequest.Destroy(instance.Id));
 
     public double GetParam(NativeInstance instance, int index) => _engine.NativeParam(instance.Id, index);
     public void SetParam(NativeInstance instance, int index, double value) => _engine.SetNativeParam(instance.Id, index, value);
@@ -157,14 +137,14 @@ public sealed class NativeHost : IDisposable
 
     public string? OpenEditor(NativeInstance instance)
     {
-        var error = (string?)Request(new JsonObject { ["op"] = "gui.open", ["instance"] = instance.Id })["error"];
+        var error = _engine.NativeRequest(NativePluginRequest.OpenGui(instance.Id)).Error;
         instance.GuiOpen = error is null;
         return error;
     }
 
     public void CloseEditor(NativeInstance instance)
     {
-        Request(new JsonObject { ["op"] = "gui.close", ["instance"] = instance.Id });
+        _engine.NativeRequest(NativePluginRequest.CloseGui(instance.Id));
         instance.GuiOpen = false;
     }
 
@@ -176,26 +156,28 @@ public sealed class NativeHost : IDisposable
         {
             _rate = sampleRate;
             foreach (var instance in _instances.Values)
-                if ((string?)Request(new JsonObject { ["op"] = "activate", ["instance"] = instance.Id, ["rate"] = _rate })["error"] is { } e)
-                    instance.Fault = e;
+                if (_engine.NativeRequest(NativePluginRequest.Activate(instance.Id, _rate)).Error is { } e) instance.Fault = e;
         }
         var now = Environment.TickCount64;
         if (now - _lastStatus < 250 || _instances.Count == 0) return;
         _lastStatus = now;
-        var status = Request(new JsonObject { ["op"] = "status" });
-        if (status["log"] is JsonArray log)
-            foreach (var line in log) if ((string?)line is { } l) { Log.Add(l); if (Log.Count > 20) Log.RemoveAt(0); }
-        if (status["instances"] is not JsonArray list) return;
+        var status = _engine.NativeRequest(NativePluginRequest.Status());
+        foreach (var line in status.Log ?? [])
+        {
+            Log.Add(line);
+            if (Log.Count > MaxLogLines) Log.RemoveAt(0);
+        }
+        if (status.Instances is not { } list) return;
         foreach (var instance in _instances.Values)
         {
-            var s = list.FirstOrDefault(i => (int?)i!["instance"] == instance.Id);
+            var s = list.Find(i => i.Instance == instance.Id);
             if (s is null) continue;
-            instance.Latency = (int?)s["latency"] ?? 0;
-            instance.GuiOpen = (bool?)s["guiOpen"] ?? false;
-            instance.Fault = (string?)s["fault"];
-            if ((int?)s["paramsGen"] is { } pg && pg != instance.ParamsGen)
-                Apply(instance, Request(new JsonObject { ["op"] = "info", ["instance"] = instance.Id }));
-            var gen = (int?)s["stateGen"] ?? 0;
+            instance.Latency = s.Latency;
+            instance.GuiOpen = s.GuiOpen;
+            instance.Fault = s.Fault;
+            if (s.ParamsGen != instance.ParamsGen && _engine.NativeRequest(NativePluginRequest.Info(instance.Id)).Info is { } info)
+                Apply(instance, info);
+            var gen = s.StateGen;
             if (gen != instance.StateGen) { instance.StateGen = gen; instance.ChangedAt = now; }
             // Save once the plugin has been quiet for a second (a knob being turned changes it every frame).
             if (instance.StateGen != instance.SavedGen && now - instance.ChangedAt > 1000) SaveState(instance);
@@ -205,8 +187,7 @@ public sealed class NativeHost : IDisposable
     private void SaveState(NativeInstance instance)
     {
         instance.SavedGen = instance.StateGen;
-        var answer = Request(new JsonObject { ["op"] = "state.get", ["instance"] = instance.Id });
-        if ((string?)answer["state"] is { } state) _saveState(instance.Input, instance.BlockId, state);
+        if (_engine.NativeRequest(NativePluginRequest.GetState(instance.Id)).State is { } state) _saveState(instance.Input, instance.BlockId, state);
     }
 
     /// <summary>Saves every changed state now (before presets are saved, on exit).</summary>
@@ -218,7 +199,7 @@ public sealed class NativeHost : IDisposable
 
     /// <summary>The current state of a block's plugin (for presets), or null.</summary>
     public string? CurrentState(int input, string blockId) =>
-        Find(input, blockId) is { } i ? (string?)Request(new JsonObject { ["op"] = "state.get", ["instance"] = i.Id })["state"] : null;
+        Find(input, blockId) is { } i ? _engine.NativeRequest(NativePluginRequest.GetState(i.Id)).State : null;
 
     public void Dispose()
     {

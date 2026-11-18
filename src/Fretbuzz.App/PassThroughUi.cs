@@ -39,7 +39,6 @@ internal sealed class PassThroughUi : IDisposable
     private readonly PedalboardPanel _pedalboard;
     private readonly RecordBar _record;
     private readonly Fretbuzz.Plugins.PluginLibrary _pluginLibrary;
-    private readonly Fretbuzz.Plugins.PluginHost _plugins;
     private readonly NativePluginCatalog _nativeCatalog;
     private readonly SongsPanel _songs;
     private readonly SongSession _session;
@@ -60,10 +59,9 @@ internal sealed class PassThroughUi : IDisposable
         _settings = Settings.Load(settingsPath);
         _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
         _pluginLibrary = new Fretbuzz.Plugins.PluginLibrary(Fretbuzz.Plugins.PluginLibrary.DefaultFolder);
-        _plugins = new Fretbuzz.Plugins.PluginHost(engine, _pluginLibrary);
         _nativeCatalog = new NativePluginCatalog(Path.Combine(Settings.ConfigDirectory, "native-plugins.json"));
         _nativeCatalog.Rescan(); // new and changed files only; the cache makes this quick
-        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _plugins, _nativeCatalog);
+        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _pluginLibrary, _nativeCatalog);
         _nativeCatalog.Scanned += () => _rescanDone = true;
         _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
         _session = new SongSession(engine, () => _status, () => _settings);
@@ -133,8 +131,7 @@ internal sealed class PassThroughUi : IDisposable
     {
         if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
         _status = _engine.GetStatus();
-        _plugins.Update(_status.SampleRate); // hot reload, rate changes
-        _pedalboard.Native.Update(_status.SampleRate); // native plugins' main-thread work, state saving
+        _pedalboard.Chains.Update(_status.SampleRate); // hot reload, rate changes, native plugins' main-thread work
         if (_rescanDone)
         {
             _rescanDone = false;
@@ -191,7 +188,7 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Tuner", Select("tuner")))
             {
                 tunerVisible = true;
-                _tuner.Draw(_running && _status.State == (int)EngineState.Running, dt);
+                _tuner.Draw(_running && _status.State == EngineState.Running, dt);
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();
@@ -261,7 +258,7 @@ internal sealed class PassThroughUi : IDisposable
         if (ImGui.Checkbox("Start on launch", ref autoStart)) Change(_settings with { AutoStart = autoStart }, restart: false);
 
         if (_error is not null) ImGui.TextColored(new Vector4(1, 0.4f, 0.4f, 1), _error);
-        if (_running && _status.State == (int)EngineState.Running && _status.OutputConnected == 0)
+        if (_running && _status.State == EngineState.Running && _status.OutputConnected == 0)
             ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Output device not connected.");
     }
 
@@ -280,7 +277,7 @@ internal sealed class PassThroughUi : IDisposable
         if (!ImGui.BeginCombo(label, preview)) return;
         foreach (var device in _devices)
         {
-            if (device.Direction != (int)direction) continue;
+            if (device.Direction != direction) continue;
             var id = device.Id;
             ImGui.PushID(id);
             if (ImGui.Selectable(device.Description, id == selected)) Change(change(id), restart: true);
@@ -293,7 +290,7 @@ internal sealed class PassThroughUi : IDisposable
     private DeviceInfo? Find(string id, DeviceDirection direction)
     {
         foreach (var d in _devices)
-            if (d.Id == id && d.Direction == (int)direction) return d;
+            if (d.Id == id && d.Direction == direction) return d;
         return null;
     }
 
@@ -301,7 +298,7 @@ internal sealed class PassThroughUi : IDisposable
     private void DrawInputsSection()
     {
         ImGui.SeparatorText("Inputs");
-        var running = _running && _status.State == (int)EngineState.Running;
+        var running = _running && _status.State == EngineState.Running;
         for (var k = 0; k < _settings.Inputs.Count; k++)
         {
             var index = k;
@@ -410,9 +407,9 @@ internal sealed class PassThroughUi : IDisposable
     {
         ImGui.SeparatorText("Engine");
         var s = _status;
-        if (s.State != (int)EngineState.Running)
+        if (s.State != EngineState.Running)
         {
-            ImGui.TextDisabled(s.State == (int)EngineState.Error ? "Error" : "Stopped");
+            ImGui.TextDisabled(s.State == EngineState.Error ? "Error" : "Stopped");
             return;
         }
 
@@ -495,11 +492,10 @@ internal sealed class PassThroughUi : IDisposable
         _session.Dispose();
         _record.Dispose();
         _tuner.Dispose();
-        _pedalboard.Native.FlushStates();
+        _pedalboard.Chains.Native.FlushStates();
         if (_settingsDirty) SaveSettings();
         _engine.Stop();
-        _pedalboard.Native.Dispose();
-        _plugins.Dispose();
+        _pedalboard.Chains.Dispose();
         _pluginLibrary.Dispose();
         _engine.Dispose();
     }

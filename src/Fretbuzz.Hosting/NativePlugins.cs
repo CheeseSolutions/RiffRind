@@ -26,6 +26,14 @@ public static unsafe class NativePlugins
         if (_mainThread == -1) _mainThread = Environment.CurrentManagedThreadId;
     }
 
+    /// <summary>The plugins in a .clap file or .vst3 bundle. Throws for a file that is neither or can't be loaded.</summary>
+    public static List<NativePluginDescription> Describe(string path)
+    {
+        if (path.EndsWith(".clap", StringComparison.OrdinalIgnoreCase)) return ClapModule.Load(path).Describe(path);
+        if (path.EndsWith(".vst3", StringComparison.OrdinalIgnoreCase)) return Vst3Hosting.Describe(path);
+        throw new ArgumentException($"{Path.GetFileName(path)} is neither a .clap nor a .vst3");
+    }
+
     public static int Create(PluginFormat format, string path, string pluginId, out string? error)
     {
         BindMainThread();

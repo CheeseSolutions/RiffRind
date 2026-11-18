@@ -100,7 +100,7 @@ public sealed unsafe class PluginTests : IDisposable
     {
         var errors = new List<string>();
         var engineChain = host.Prepare(0, chain, errors);
-        var error = _engine.SetChain(0, engineChain.ToJson());
+        var error = _engine.SetChain(0, engineChain);
         host.Release();
         if (error is not null) errors.Add(error);
         return errors.Count == 0 ? null : string.Join("; ", errors);

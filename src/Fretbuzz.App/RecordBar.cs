@@ -16,7 +16,7 @@ internal sealed class RecordBar : IDisposable
     private readonly Func<Settings> _settings;
     private readonly Action<Settings> _change;
     private TakeRecorder? _recorder;
-    private NativeFloatRing _tap;
+    private EngineTap? _tap;
     private TakeResult? _last;
     private string? _message;
     private string? _folderEdit;
@@ -33,7 +33,7 @@ internal sealed class RecordBar : IDisposable
 
     public void Draw(in EngineStatus status)
     {
-        var running = status.State == (int)EngineState.Running && status.SampleRate > 0;
+        var running = status.State == EngineState.Running && status.SampleRate > 0;
         if (IsRecording && !running) StopTake("the engine stopped");
 
         if (IsRecording)
@@ -106,16 +106,16 @@ internal sealed class RecordBar : IDisposable
         var plan = TakePlan.Create(Folder, s.RecordMode, Math.Min(s.Inputs.Count, EngineAbi.MaxInputs), status.SampleRate, DateTime.Now);
         _message = null;
         _last = null;
-        NativeFloatRing tap = default;
+        var tap = _engine.OpenTap(plan.Tap);
+        if (tap is null) { _message = "Could not start recording: too many taps are in use."; return; }
         try
         {
-            tap = _engine.CreateTap(plan.Tap);
-            _recorder = new TakeRecorder(tap, plan.TapChannels, plan.Files, status.SampleRate);
+            _recorder = new TakeRecorder(tap.Ring, plan.TapChannels, plan.Files, status.SampleRate);
             _tap = tap;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            if (!tap.IsNull) _engine.DestroyTap(tap);
+            tap.Dispose();
             _message = $"Could not start recording: {e.Message}";
         }
     }
@@ -126,8 +126,8 @@ internal sealed class RecordBar : IDisposable
         if (_recorder is null) return;
         _last = _recorder.Stop();
         _recorder = null;
-        _engine.DestroyTap(_tap);
-        _tap = default;
+        _tap?.Dispose();
+        _tap = null;
         if (_last.Error is not null) _message = $"Recording failed: {_last.Error}. The files hold what was written before.";
         else if (reason is not null) _message = $"Recording stopped: {reason}. Saved {Time(_last.Seconds)}.";
     }

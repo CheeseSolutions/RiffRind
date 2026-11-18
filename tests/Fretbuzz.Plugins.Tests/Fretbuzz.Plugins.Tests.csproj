@@ -3,6 +3,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <ProjectReference Include="../../src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
+    <!-- The tests drive the core's audio callback directly. -->
+    <ProjectReference Include="../../src/Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
     <!-- Built first; the test installs its output like install-plugin.sh does. -->
     <ProjectReference Include="../../samples/Fretbuzz.SamplePlugins/Fretbuzz.SamplePlugins.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

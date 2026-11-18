@@ -59,8 +59,8 @@ public unsafe class PipeWireTests
     {
         var devices = Graph().Devices(excludeNodeId: 30);
         Assert.Collection(devices,
-            d => { Assert.Equal("cable", d.Id); Assert.Equal((int)DeviceDirection.Input, d.Direction); Assert.Equal("MONO", d.Channels); Assert.Equal("Real Tone Cable", d.Description); },
-            d => { Assert.Equal("speakers", d.Id); Assert.Equal((int)DeviceDirection.Output, d.Direction); Assert.Equal("FL,FR", d.Channels); });
+            d => { Assert.Equal("cable", d.Id); Assert.Equal(DeviceDirection.Input, d.Direction); Assert.Equal("MONO", d.Channels); Assert.Equal("Real Tone Cable", d.Description); },
+            d => { Assert.Equal("speakers", d.Id); Assert.Equal(DeviceDirection.Output, d.Direction); Assert.Equal("FL,FR", d.Channels); });
     }
 
     [Fact]

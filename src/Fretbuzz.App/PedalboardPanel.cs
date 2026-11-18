@@ -1,7 +1,6 @@
 using System.Numerics;
 using Fretbuzz.Dsp.Effects;
 using Fretbuzz.Engine;
-using Fretbuzz.Engine.Core;
 using Fretbuzz.Plugins;
 using Fretbuzz.Plugins.Native;
 using ImGuiNET;
@@ -26,6 +25,7 @@ internal sealed class PedalboardPanel
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly Dictionary<string, string> _pathEdits = [];
     private float _loadDisplay, _peakDisplay;
+    private readonly ChainHost _chains;
     private readonly PluginHost _plugins;
     private readonly NativeHost _native;
     private readonly Dictionary<string, string> _paramFilters = [];
@@ -35,14 +35,15 @@ internal sealed class PedalboardPanel
     public static string LibraryFolder(ResourceKind kind) => Path.Combine(Settings.ConfigDirectory,
         kind == ResourceKind.NamModel ? "models" : "irs");
 
-    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status, PluginHost plugins,
+    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status, PluginLibrary library,
         NativePluginCatalog catalog)
     {
         _engine = engine;
-        _plugins = plugins;
-        _native = new NativeHost(engine, catalog, SaveNativeState);
+        _chains = new ChainHost(engine, library, catalog, SaveNativeState);
+        _plugins = _chains.Plugins;
+        _native = _chains.Native;
         // A plugin assembly appeared or changed: blocks that were waiting for it can be built now.
-        plugins.Library.Reloaded += _ => ApplyAll();
+        library.Reloaded += _ => ApplyAll();
         _settings = settings;
         _change = change;
         _status = status;
@@ -59,42 +60,35 @@ internal sealed class PedalboardPanel
 
     private void Apply(int input, ChainSpec chain)
     {
-        // Plugin blocks get their bridge to a host instance; missing plugins are left out of the engine's chain.
-        // Native (CLAP/VST3) blocks get their engine instance.
-        var errors = new List<string>();
-        var engineChain = _plugins.Prepare(input, _native.Prepare(input, chain, errors), errors);
-        if (_engine.SetChain(input, engineChain.ToJson()) is { } error) errors.Add(error);
-        _plugins.Release();
-        _native.Release();
+        // Plugins that aren't installed are left out of the engine's chain (and reported).
+        var errors = _chains.Apply(input, chain);
         if (errors.Count > 0) _message = string.Join("; ", errors);
     }
 
     /// <summary>A block's description: built in, or a loaded plugin's (null: unknown or not installed).</summary>
     private EffectInfo? InfoOf(BlockSpec block)
     {
-        if (block.Type != HostBlock.TypeId) return EffectCatalog.Find(block.Type);
+        if (block.Type != BlockTypes.Plugin) return EffectCatalog.Find(block.Type);
         if (block.Plugin is null || _plugins.Library.Find(block.Plugin) is not { } type) return null;
-        return _pluginInfos.GetValue(type, static t => new EffectInfo(HostBlock.TypeId, t.Info.Name, t.Info.Category,
+        return _pluginInfos.GetValue(type, static t => new EffectInfo(BlockTypes.Plugin, t.Info.Name, t.Info.Category,
             [.. t.Info.Params.Select(p => new ParamInfo(p.Id, p.Name, p.Min, p.Max, p.Default, p.Unit, (ParamCurve)(int)p.Curve, p.Choices))],
             t.Info.MakesStereo));
     }
 
     /// <summary>Whether the engine's chain contains this block (built-in types, plugins that are running).</summary>
-    private bool InEngine(BlockSpec block) => block.Type switch
-    {
-        HostBlock.TypeId => _plugins.Find(_input, block.Id) is not null,
-        NativeHost.TypeId => _native.Find(_input, block.Id) is not null,
-        _ => EffectCatalog.Find(block.Type) is not null,
-    };
+    private bool InEngine(BlockSpec block) => block.Type is BlockTypes.Plugin or BlockTypes.Native
+        ? _chains.IsRunning(_input, block)
+        : EffectCatalog.Find(block.Type) is not null;
 
-    public NativeHost Native => _native;
+    /// <summary>The plugin side of the chains; the owner updates it every frame and disposes it.</summary>
+    public ChainHost Chains => _chains;
 
     /// <summary>A native plugin's state changed: store it in its block (no rebuild).</summary>
     private void SaveNativeState(int input, string blockId, string state)
     {
         if (input >= S.Inputs.Count) return;
         var chain = Clone(S.Inputs[input].Effects);
-        var i = chain.Blocks.FindIndex(b => b.Id == blockId && b.Type == NativeHost.TypeId);
+        var i = chain.Blocks.FindIndex(b => b.Id == blockId && b.Type == BlockTypes.Native);
         if (i < 0 || chain.Blocks[i].State == state) return;
         chain.Blocks[i] = chain.Blocks[i] with { State = state };
         _change(S.WithInput(input, S.Inputs[input] with { Chain = chain }));
@@ -102,7 +96,7 @@ internal sealed class PedalboardPanel
 
     private void SetParam(BlockSpec block, int engineIndex, int param, float value)
     {
-        if (block.Type == HostBlock.TypeId) _plugins.Find(_input, block.Id)?.SetParam(param, value);
+        if (block.Type == BlockTypes.Plugin) _plugins.Find(_input, block.Id)?.SetParam(param, value);
         else _engine.SetBlockParam(_input, engineIndex, param, value);
     }
 
@@ -185,7 +179,7 @@ internal sealed class PedalboardPanel
                 if (ImGui.Selectable($"{type.Info.Name}  ({type.Assembly})"))
                 {
                     var next = Clone(chain);
-                    next.Blocks.Add(new BlockSpec { Id = NewId(chain, type.Info.Id), Type = HostBlock.TypeId, Plugin = type.Key });
+                    next.Blocks.Add(new BlockSpec { Id = NewId(chain, type.Info.Id), Type = BlockTypes.Plugin, Plugin = type.Key });
                     Replace(next);
                 }
             ImGui.EndCombo();
@@ -204,11 +198,11 @@ internal sealed class PedalboardPanel
     private bool DrawBlock(ChainSpec chain, int index)
     {
         var block = chain.Blocks[index];
-        if (block.Type == NativeHost.TypeId) return DrawNativeBlock(chain, index);
+        if (block.Type == BlockTypes.Native) return DrawNativeBlock(chain, index);
         var info = InfoOf(block);
         if (info is null)
         {
-            ImGui.TextDisabled(block.Type == HostBlock.TypeId
+            ImGui.TextDisabled(block.Type == BlockTypes.Plugin
                 ? $"Plugin \"{block.Plugin}\" isn't installed (the block is skipped)"
                 : $"Unknown effect \"{block.Type}\" (ignored)");
             ImGui.SameLine();
@@ -222,7 +216,7 @@ internal sealed class PedalboardPanel
 
         ImGui.Indent();
         if (info.Resource != ResourceKind.None && DrawResource(chain, index, info.Resource)) { ImGui.Unindent(); return true; }
-        if (block.Type == HostBlock.TypeId) DrawPluginStatus(chain, index);
+        if (block.Type == BlockTypes.Plugin) DrawPluginStatus(chain, index);
         if (!enabled) ImGui.BeginDisabled();
         for (var p = 0; p < info.Params.Length; p++)
         {
@@ -372,7 +366,7 @@ internal sealed class PedalboardPanel
     private void DrawLoad(ChainSpec chain)
     {
         var s = _status();
-        if (s.State != (int)EngineState.Running || s.Frames <= 0 || s.SampleRate <= 0)
+        if (s.State != EngineState.Running || s.Frames <= 0 || s.SampleRate <= 0)
         {
             ImGui.TextDisabled("DSP load: engine stopped");
             return;
@@ -500,7 +494,7 @@ internal sealed class PedalboardPanel
                     if (ImGui.Selectable($"{p.Name}  ({p.Vendor})##{p.Key}"))
                     {
                         var next = Clone(chain);
-                        next.Blocks.Add(new BlockSpec { Id = NewId(chain, "native"), Type = NativeHost.TypeId, Plugin = p.Key, Resource = p.Path });
+                        next.Blocks.Add(new BlockSpec { Id = NewId(chain, "native"), Type = BlockTypes.Native, Plugin = p.Key, Resource = p.Path });
                         Replace(next);
                     }
             }

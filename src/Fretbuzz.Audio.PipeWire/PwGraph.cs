@@ -72,7 +72,7 @@ internal sealed class PwGraph
 
     private static DeviceInfo Device(Node node, DeviceDirection direction, List<Port> ports) => new()
     {
-        Direction = (int)direction,
+        Direction = direction,
         ChannelCount = ports.Count,
         Id = node.Name,
         Description = node.Description,

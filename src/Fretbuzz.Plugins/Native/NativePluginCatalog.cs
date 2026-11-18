@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.Plugins.Native;
 
@@ -27,7 +27,7 @@ public sealed class NativePluginCatalog
 
     public sealed record CachedFile(long Written, List<NativeEntry> Plugins, string? Error);
 
-    /// <param name="scanOne">Scans one file and returns the engine's scan answer (JSON); default: a child process.</param>
+    /// <param name="scanOne">Scans one file and returns the engine's scan answer (<see cref="NativePluginResponse"/> JSON); default: a child process.</param>
     /// <param name="folders">Where to look; default: the platform's standard plugin folders.</param>
     public NativePluginCatalog(string cachePath, Func<string, string>? scanOne = null, Func<IEnumerable<string>>? folders = null)
     {
@@ -153,18 +153,10 @@ public sealed class NativePluginCatalog
         {
             return new CachedFile(written, [], e.Message);
         }
-        try
-        {
-            var json = JsonNode.Parse(answer) as JsonObject ?? throw new JsonException("not an object");
-            if ((string?)json["error"] is { } error) return new CachedFile(written, [], error);
-            var plugins = json["plugins"]!.AsArray().Select(p => new NativeEntry((string)p!["format"]!, path, (string)p["id"]!,
-                (string)p["name"]!, (string?)p["vendor"] ?? "", (string?)p["version"] ?? "", (bool?)p["effect"] ?? true)).ToList();
-            return new CachedFile(written, plugins, null);
-        }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or NullReferenceException or FormatException)
-        {
-            return new CachedFile(written, [], $"unreadable scan result: {e.Message}");
-        }
+        var scan = NativePluginResponse.FromJson(answer);
+        if (scan.Error is { } error) return new CachedFile(written, [], error);
+        if (scan.Plugins is not { } plugins) return new CachedFile(written, [], "unreadable scan result: no plugin list");
+        return new CachedFile(written, [.. plugins.Select(p => new NativeEntry(p.Format, path, p.Id, p.Name, p.Vendor, p.Version, p.Effect))], null);
     }
 
     /// <summary>The line the scanner prints its answer on (plugins may print their own text too).</summary>
