@@ -1,0 +1,48 @@
+using Fretbuzz.Engine;
+
+namespace Fretbuzz.AppCore.Tests;
+
+/// <summary>An engine that records what it was asked to do.</summary>
+internal sealed class FakeEngine : IEngine
+{
+    public readonly List<EngineConfig> Starts = [];
+    public readonly List<(ParamId Id, int Index, float Value)> Params = [];
+    public readonly Dictionary<int, ChainSpec> Chains = [];
+    public int Stops;
+    public string? StartError;
+    public EngineState State;
+
+    public string Mode => "fake";
+    public bool IsBackendAvailable(BackendKind kind) => true;
+    public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind) => [new DeviceInfo { Id = $"{kind}-out", Direction = DeviceDirection.Output }];
+
+    public string? Start(in EngineConfig config)
+    {
+        Starts.Add(config);
+        State = StartError is null ? EngineState.Running : EngineState.Error;
+        return StartError;
+    }
+
+    public void Stop() { Stops++; State = EngineState.Stopped; }
+    public void SetParam(ParamId id, int index, float value) => Params.Add((id, index, value));
+    public void ResetStats() { }
+    public EngineStatus GetStatus() => new() { State = State, SampleRate = 48000, Frames = 64 };
+    public NativeFloatRing CreateTap(in TapSpec spec) => default;
+    public void DestroyTap(NativeFloatRing tap) { }
+    public SongStream CreateSongStream(int frames) => default;
+    public void DestroySongStream(SongStream stream) { }
+    public string? SetChain(int input, ChainSpec chain) { Chains[input] = chain; return null; }
+    public void SetBlockParam(int input, int block, int param, float value) { }
+    public void SetBlockEnabled(int input, int block, bool enabled) { }
+    public int CreateBridge() => -1;
+    public PluginBridge GetBridge(int id) => default;
+    public void DestroyBridge(int id) { }
+    public nint BridgeSignal => 0;
+    public void SetPluginCallback(nint callback) { }
+    public NativePluginResponse NativeRequest(NativePluginRequest request) => new();
+    public void NativeIdle() { }
+    public double NativeParam(int instance, int index) => 0;
+    public void SetNativeParam(int instance, int index, double value) { }
+    public string NativeParamText(int instance, int index, double value) => "";
+    public void Dispose() { }
+}

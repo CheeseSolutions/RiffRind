@@ -1,4 +1,4 @@
-namespace Fretbuzz.Views;
+namespace Fretbuzz.Game;
 
 public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 

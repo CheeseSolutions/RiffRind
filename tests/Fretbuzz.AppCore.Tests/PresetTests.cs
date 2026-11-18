@@ -1,37 +1,10 @@
 using Fretbuzz.Dsp.Effects;
-using Fretbuzz.Engine;
 
-namespace Fretbuzz.App.Tests;
+namespace Fretbuzz.AppCore.Tests;
 
-public sealed class PedalboardTests : IDisposable
+public sealed class PresetTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "fretbuzz-tests-" + Guid.NewGuid().ToString("N"));
-
-    [Fact]
-    public void Chains_round_trip_in_settings_per_input()
-    {
-        var chain = new ChainSpec { Blocks = [new BlockSpec { Id = "od1", Type = "overdrive", Enabled = false, Params = { ["drive"] = 30 } }] };
-        var s = new Settings { Inputs = [new("cable", 0, 0, chain), new("mic")] };
-        var path = Path.Combine(_dir, "settings.json");
-        s.Save(path);
-        var loaded = Settings.Load(path);
-        Assert.Equal(s, loaded);
-        Assert.Equal(30, loaded.Inputs[0].Effects.Blocks[0].Params["drive"]);
-        Assert.False(loaded.Inputs[0].Effects.Blocks[0].Enabled);
-        Assert.Empty(loaded.Inputs[1].Effects.Blocks);
-    }
-
-    [Fact]
-    public void Hand_edited_nulls_in_a_chain_are_repaired()
-    {
-        var path = Path.Combine(_dir, "settings.json");
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(path, """{"Inputs":[{"Device":"x","Chain":{"Blocks":[null,{"Type":"delay","Id":null,"Params":null},{"Type":null}]}}]}""");
-        var block = Assert.Single(Settings.Load(path).Inputs[0].Effects.Blocks);
-        Assert.Equal("delay", block.Type);
-        Assert.Equal("", block.Id);
-        Assert.Empty(block.Params);
-    }
 
     [Fact]
     public void Factory_presets_use_known_effects_params_and_in_range_values()
@@ -65,6 +38,17 @@ public sealed class PedalboardTests : IDisposable
         Assert.Single(store.User);
         store.Delete("My_Tone");
         Assert.Empty(store.User);
+    }
+
+    [Fact]
+    public void A_cloned_chain_can_be_edited_without_touching_the_original()
+    {
+        var original = PresetStore.Factory[0].Chain;
+        var before = original.ToJson();
+        var copy = ToneService.Clone(original);
+        copy.Blocks[0].Params["threshold"] = -1;
+        copy.Blocks.RemoveAt(1);
+        Assert.Equal(before, original.ToJson());
     }
 
     public void Dispose()

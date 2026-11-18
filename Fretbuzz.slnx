@@ -9,6 +9,7 @@
   <Folder Name="/src/">
     <Project Path="src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <Project Path="src/Fretbuzz.App/Fretbuzz.App.csproj" />
+    <Project Path="src/Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
     <Project Path="src/Fretbuzz.Audio.CoreAudio/Fretbuzz.Audio.CoreAudio.csproj" />
     <Project Path="src/Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
     <Project Path="src/Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
@@ -45,7 +46,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.App.Tests/Fretbuzz.App.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.AppCore.Tests/Fretbuzz.AppCore.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Engine.Tests/Fretbuzz.Engine.Tests.csproj" />

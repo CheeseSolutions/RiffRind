@@ -13,6 +13,8 @@
     <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <ProjectReference Include="../Fretbuzz.Views/Fretbuzz.Views.csproj" />
     <ProjectReference Include="../Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <!-- The application without a screen: settings, engine session, tones, songs (ADR 0012). -->
+    <ProjectReference Include="../Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
     <!-- The engine through its contract only; the in-process engine is the development fallback (ADR 0001). -->
     <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
     <ProjectReference Include="../Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
@@ -25,6 +27,5 @@
     <ProjectReference Include="../Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
-    <InternalsVisibleTo Include="Fretbuzz.App.Tests" />
   </ItemGroup>
 </Project>

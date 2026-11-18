@@ -1,6 +1,7 @@
 using System.Numerics;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Analysis.Timing;
+using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Music;
 using ImGuiNET;
@@ -21,10 +22,10 @@ internal sealed class GuitarCalibration : IDisposable
     private const int Fretted = 5;
     private static readonly Vector4 Yellow = new(1, 0.8f, 0.3f, 1), Green = new(0.4f, 0.9f, 0.5f, 1), Red = new(1f, 0.4f, 0.35f, 1);
 
-    private readonly IEngine _engine;
-    private readonly Func<EngineStatus> _status;
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
+    private readonly AppHost _app;
+    private PlayerProfile P => _app.Settings.Player;
+    private IEngine Engine => _app.Engine.Engine;
+    private void Set(PlayerProfile next) => _app.Settings.Set(next);
     private readonly float[] _chunk = new float[4096];
     private readonly List<long> _onsets = [];
 
@@ -49,26 +50,23 @@ internal sealed class GuitarCalibration : IDisposable
     private string _name = "My guitar";
     private double _lastLevel;
 
-    public GuitarCalibration(IEngine engine, Func<EngineStatus> status, Func<Settings> settings, Action<Settings> change)
+    public GuitarCalibration(AppHost app)
     {
-        _engine = engine;
-        _status = status;
-        _settings = settings;
-        _change = change;
+        _app = app;
     }
 
     public bool Active => _step is Step.Silence or Step.Plucks;
 
     public void Draw(bool engineRunning)
     {
-        var s = _settings();
+        var s = P;
         ImGui.SeparatorText("Guitar for note detection");
         if (_step == Step.Idle)
         {
             ImGui.TextWrapped("About 30 seconds: mute the strings for two seconds, then pick each string open and at the 5th fret. " +
                               "Detection then knows your input's noise, how your guitar sits against its tuning, and how each string sounds.");
-            var tuning = CurrentTuning(s);
-            ImGui.TextDisabled($"Input {s.TunerInput + 1}, tuning {tuning.Name} ({tuning.Describe()}), as set in the Tuner tab. Tune first.");
+            var tuning = P.Tuning;
+            ImGui.TextDisabled($"Input {_app.Settings.ActivePlayer + 1}, tuning {tuning.Name} ({tuning.Describe()}), as set in the Tuner tab. Tune first.");
             if (!engineRunning) ImGui.TextColored(Yellow, "Start the audio on the Audio tab first.");
             ImGui.BeginDisabled(!engineRunning);
             if (ImGui.Button("Calibrate guitar", new Vector2(150, 0))) Start();
@@ -105,16 +103,14 @@ internal sealed class GuitarCalibration : IDisposable
 
     private string StringLabel(int s) => $"{_tuning.StringCount - s} ({Notes.Name(_tuning.Strings[s])})";
 
-    private static Tuning CurrentTuning(Settings s) => TunerPanel.AllTunings(s).FirstOrDefault(t => t.Id == s.TuningId) ?? TuningPresets.Default;
-
     private void Start()
     {
-        var s = _settings();
+        var s = P;
         Stop();
-        _rate = (int)_status().SampleRate;
-        _input = Math.Clamp(s.TunerInput, 0, s.Inputs.Count - 1);
-        _tuning = CurrentTuning(s);
-        _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_input)));
+        _rate = (int)_app.Engine.Status.SampleRate;
+        _input = _app.Settings.ActivePlayer;
+        _tuning = P.Tuning;
+        _tap = Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_input)));
         if (_tap is null) { _message = "Couldn't tap the input."; _messageColor = Red; return; }
         _tap.Ring.SkipTo(0);
         _targets = [.. Enumerable.Range(0, _tuning.StringCount).SelectMany(str => new[] { (str, 0), (str, Fretted) })];
@@ -284,7 +280,7 @@ internal sealed class GuitarCalibration : IDisposable
         if (ImGui.Button("Save"))
         {
             _profile.Name = _name.Trim();
-            _change(_settings().WithGuitar(_profile));
+            Set(P.WithGuitar(_profile));
             _message = $"Saved \"{_profile.Name}\"; the Play tab uses it.";
             _messageColor = Green;
             _step = Step.Idle;
@@ -294,7 +290,7 @@ internal sealed class GuitarCalibration : IDisposable
         if (ImGui.Button("Discard")) { _step = Step.Idle; _message = ""; }
     }
 
-    private void DrawProfiles(Settings s)
+    private void DrawProfiles(PlayerProfile s)
     {
         if (_message.Length > 0) ImGui.TextColored(_messageColor, _message);
         if (s.Guitars.Count == 0) { ImGui.TextDisabled("No guitar calibrated: detection estimates the noise floor and assumes the guitar is in tune."); return; }
@@ -303,14 +299,14 @@ internal sealed class GuitarCalibration : IDisposable
         if (ImGui.BeginCombo("active guitar", active?.Name ?? ""))
         {
             foreach (var g in s.Guitars)
-                if (ImGui.Selectable(g.Name, ReferenceEquals(g, active))) _change(s with { ActiveGuitar = g.Name });
+                if (ImGui.Selectable(g.Name, ReferenceEquals(g, active))) Set(s with { ActiveGuitar = g.Name });
             ImGui.EndCombo();
         }
         if (active is null) return;
         ImGui.SameLine();
-        if (ImGui.SmallButton("delete")) _change(s with { Guitars = [.. s.Guitars.Where(g => g.Name != active.Name)], ActiveGuitar = "" });
+        if (ImGui.SmallButton("delete")) Set(s with { Guitars = [.. s.Guitars.Where(g => g.Name != active.Name)], ActiveGuitar = "" });
         ImGui.TextDisabled($"Measured {active.Measured:yyyy-MM-dd HH:mm} on input {active.Input + 1}: {active.TuningOffsetCents:+0;-0} cents, noise {20 * Math.Log10(Math.Max(1e-9, active.NoiseRms)):0} dBFS, {active.Plucks.Count} plucks." +
-                           (active.Input != s.TunerInput ? " (Another input is selected: not used.)" : ""));
+                           (active.Input != _app.Settings.ActivePlayer ? " (Another input is selected: not used.)" : ""));
     }
 
     public void Dispose() => Stop();
