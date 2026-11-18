@@ -8,7 +8,7 @@ namespace Fretbuzz.Render;
 /// A box can be sheared along x over its depth (<c>skew</c>: x offset per unit z), which draws slides and
 /// lanes that move with the camera. Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
 /// </summary>
-public sealed unsafe class BoxBatch : IDisposable
+public sealed class BoxBatch : IDisposable
 {
     private const int Floats = 12; // center xyz, half xyz, rgba, skew, glow
     private readonly GL _gl;
@@ -70,20 +70,20 @@ public sealed unsafe class BoxBatch : IDisposable
         gl.BindVertexArray(_vao);
         _cube = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _cube);
-        fixed (float* p = cubeData) gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(cubeData.Length * 4), p, BufferUsageARB.StaticDraw);
+        gl.BufferData<float>(BufferTargetARB.ArrayBuffer, cubeData, BufferUsageARB.StaticDraw);
         gl.EnableVertexAttribArray(0);
-        gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 24, (void*)0);
+        gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 24, 0);
         gl.EnableVertexAttribArray(1);
-        gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 24, (void*)12);
+        gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 24, 12);
         _instances = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
-        gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_data.Length * 4), null, BufferUsageARB.StreamDraw);
+        gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _data, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
         uint[] sizes = [3, 3, 4, 2];
         var offset = 0;
         for (uint a = 0; a < 4; a++)
         {
             gl.EnableVertexAttribArray(2 + a);
-            gl.VertexAttribPointer(2 + a, (int)sizes[a], VertexAttribPointerType.Float, false, Floats * 4, (void*)(offset * 4));
+            gl.VertexAttribPointer(2 + a, (int)sizes[a], VertexAttribPointerType.Float, false, Floats * 4, offset * 4);
             gl.VertexAttribDivisor(2 + a, 1);
             offset += (int)sizes[a];
         }
@@ -120,12 +120,12 @@ public sealed unsafe class BoxBatch : IDisposable
         }
         else _gl.Disable(EnableCap.Blend);
         _gl.UseProgram(_program);
-        _gl.UniformMatrix4(_uViewProj, 1, false, (float*)&viewProj);
+        _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11); // the 16 floats, row-major, from the first one
         _gl.Uniform3(_uLight, light.X, light.Y, light.Z);
         _gl.Uniform2(_uFog, fogStart, fogEnd);
         _gl.Uniform3(_uFogColor, fogColor.X, fogColor.Y, fogColor.Z);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
-        fixed (float* p = _data) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_count * Floats * 4), p);
+        _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));
         _gl.BindVertexArray(_vao);
         _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, 36, (uint)_count);
         _gl.BindVertexArray(0);

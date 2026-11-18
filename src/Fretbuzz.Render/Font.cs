@@ -87,7 +87,7 @@ public sealed unsafe class Font : IDisposable
     }
 
     /// <summary>Glyph quad (pixels at <see cref="BakedPx"/>, relative to the pen on the baseline) and its advance.</summary>
-    public bool Quad(int face, int codepoint, ref float penX, out StbTrueType.stbtt_aligned_quad quad)
+    internal bool Quad(int face, int codepoint, ref float penX, out StbTrueType.stbtt_aligned_quad quad)
     {
         quad = default;
         if (!Find(face, codepoint, out _)) return false;

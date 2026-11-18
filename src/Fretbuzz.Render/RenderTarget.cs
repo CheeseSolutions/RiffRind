@@ -60,7 +60,7 @@ public sealed class RenderTarget : IDisposable
 
         _texture = _gl.GenTexture();
         _gl.BindTexture(TextureTarget.Texture2D, _texture);
-        unsafe { _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null); }
+        _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, ReadOnlySpan<byte>.Empty); // storage only
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         _fbo = _gl.GenFramebuffer();
@@ -86,7 +86,7 @@ public sealed class RenderTarget : IDisposable
         var pixels = new byte[Width * Height * 3];
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _fbo);
         _gl.PixelStore(PixelStoreParameter.PackAlignment, 1);
-        unsafe { fixed (byte* p = pixels) _gl.ReadPixels(0, 0, (uint)Width, (uint)Height, PixelFormat.Rgb, PixelType.UnsignedByte, p); }
+        _gl.ReadPixels<byte>(0, 0, (uint)Width, (uint)Height, PixelFormat.Rgb, PixelType.UnsignedByte, pixels);
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         var flipped = new byte[pixels.Length];
         var row = Width * 3;
