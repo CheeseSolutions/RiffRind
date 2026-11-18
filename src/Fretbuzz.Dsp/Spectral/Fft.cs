@@ -68,8 +68,12 @@ public sealed unsafe class Fft : IDisposable
         }
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         NativeMemory.Free(_cos);
         NativeMemory.Free(_sin);
         NativeMemory.Free(_bitReverse);

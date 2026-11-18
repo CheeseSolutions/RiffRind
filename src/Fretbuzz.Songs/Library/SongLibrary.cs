@@ -75,11 +75,11 @@ public sealed class SongLibrary
         }
     }
 
-    /// <summary>The format that reads <paramref name="path"/>, or null.</summary>
-    public ISongFormat? FormatOf(string path) => _formats.FirstOrDefault(f => f.Accepts(path));
+    /// <summary>A file a scan imports: the format that reads it and every file the song is made of.</summary>
+    public readonly record struct Candidate(string Path, ISongFormat Format, IReadOnlyList<string> Files);
 
     /// <summary>The files a scan looks at: song files, each song once (one Rocksmith XML per CDLC folder, notes.mid per RB3 folder).</summary>
-    public IEnumerable<string> Candidates(IEnumerable<string> folders)
+    public IEnumerable<Candidate> Candidates(IEnumerable<string> folders)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var folder in folders)
@@ -91,11 +91,12 @@ public sealed class SongLibrary
             foreach (var file in files)
             {
                 var full = System.IO.Path.GetFullPath(file);
-                if (seen.Contains(full) || FormatOf(full) is not { } format) continue;
+                if (seen.Contains(full) || _formats.FormatOf(full) is not { } format) continue;
                 // A song made of several files is offered once, by the first of them found.
-                foreach (var part in format.FilesOf(full)) seen.Add(System.IO.Path.GetFullPath(part));
+                var parts = format.FilesOf(full);
+                foreach (var part in parts) seen.Add(System.IO.Path.GetFullPath(part));
                 seen.Add(full);
-                yield return full;
+                yield return new Candidate(full, format, parts);
             }
         }
     }
@@ -117,14 +118,15 @@ public sealed class SongLibrary
         Volatile.Write(ref _total, candidates.Count);
         Volatile.Write(ref _done, 0);
         var next = new Dictionary<string, CachedFile>(StringComparer.Ordinal);
-        foreach (var path in candidates)
+        foreach (var candidate in candidates)
         {
-            var (size, written) = Stamp(path);
+            var path = candidate.Path;
+            var (size, written) = Stamp(candidate.Files);
             var reuse = !full && current.TryGetValue(path, out var cached) && cached.Size == size && cached.Written == written
                         && !cached.Blocked;
-            next[path] = reuse ? current[path] : ImportFile(path, size, written);
+            var file = next[path] = reuse ? current[path] : ImportFile(candidate, size, written);
             Interlocked.Increment(ref _done);
-            lock (_lock) _files = new Dictionary<string, CachedFile>(_files, StringComparer.Ordinal) { [path] = next[path] };
+            lock (_lock) _files[path] = file; // songs appear while the scan runs; every reader takes the lock
         }
         lock (_lock) _files = next;
         Save();
@@ -132,18 +134,19 @@ public sealed class SongLibrary
     }
 
     /// <summary>Size and last change of a song's files together.</summary>
-    private (long Size, long Written) Stamp(string path)
+    private static (long Size, long Written) Stamp(IReadOnlyList<string> files)
     {
-        var all = (FormatOf(path)?.FilesOf(path) ?? [path]).Select(f => new FileInfo(f)).Where(f => f.Exists).ToList();
+        var all = files.Select(f => new FileInfo(f)).Where(f => f.Exists).ToList();
         return all.Count == 0 ? (0, 0) : (all.Sum(f => f.Length), all.Max(f => f.LastWriteTimeUtc.Ticks));
     }
 
-    private CachedFile ImportFile(string path, long size, long written)
+    private static CachedFile ImportFile(Candidate candidate, long size, long written)
     {
+        var (path, format, _) = candidate;
         var warnings = new List<string>();
         try
         {
-            var songs = Import(path, warnings);
+            var songs = format.Import(path, warnings);
             if (songs.Count == 0) return new CachedFile(size, written, [], warnings.Count > 0 ? string.Join("; ", warnings) : "no playable parts", false);
             return new CachedFile(size, written, [.. songs.Select((s, i) => Summarize(path, i, s, warnings))], null, false);
         }
@@ -163,15 +166,11 @@ public sealed class SongLibrary
         Warnings = [.. warnings],
     };
 
-    /// <summary>Imports every song in a file with the format that accepts it.</summary>
-    public List<Song> Import(string path, List<string> warnings) =>
-        (FormatOf(path) ?? throw new NotSupportedException($"{System.IO.Path.GetFileName(path)} isn't a song file Fretbuzz knows")).Import(path, warnings);
-
     /// <summary>Imports an entry's song (for playing it).</summary>
     public Song Open(LibraryEntry entry)
     {
         var warnings = new List<string>();
-        var songs = Import(entry.Path, warnings);
+        var songs = _formats.Import(entry.Path, warnings);
         if (entry.Index >= songs.Count) throw new InvalidDataException("the file changed since the last scan; rescan");
         return songs[entry.Index];
     }

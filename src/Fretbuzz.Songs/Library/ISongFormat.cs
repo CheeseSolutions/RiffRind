@@ -23,6 +23,22 @@ public interface ISongFormat
     List<Song> Import(string path, List<string> warnings);
 }
 
+/// <summary>Picking the format for a file from the formats the app offers.</summary>
+public static class SongFormats
+{
+    /// <summary>The first format that accepts <paramref name="path"/>, or null.</summary>
+    public static ISongFormat? FormatOf(this IReadOnlyList<ISongFormat> formats, string path)
+    {
+        foreach (var format in formats)
+            if (format.Accepts(path)) return format;
+        return null;
+    }
+
+    /// <summary>Imports every song in <paramref name="path"/> with the format that accepts it (see <see cref="ISongFormat.Import"/>).</summary>
+    public static List<Song> Import(this IReadOnlyList<ISongFormat> formats, string path, List<string> warnings) =>
+        (formats.FormatOf(path) ?? throw new NotSupportedException($"{Path.GetFileName(path)} isn't a song file Fretbuzz knows")).Import(path, warnings);
+}
+
 /// <summary>A file can't be imported until the user sets something up (e.g. Rocksmith keys). Scans retry it.</summary>
 public sealed class SongImportBlockedException(string message) : Exception(message);
 

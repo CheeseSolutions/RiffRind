@@ -2,6 +2,7 @@
   <!-- WASAPI exclusive and ASIO backends. Hand-written COM vtable calls: no dependencies, AOT-safe.
        Builds on every OS; the backends report IsAvailable = false outside Windows. -->
   <PropertyGroup>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>

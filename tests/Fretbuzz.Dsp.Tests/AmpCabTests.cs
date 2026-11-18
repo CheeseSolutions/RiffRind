@@ -156,5 +156,19 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         Assert.True(err < 1e-5);
     }
 
+    [Fact]
+    public void Blocks_reject_resources_prepared_for_another_effect()
+    {
+        using var amp = new Amp();
+        using var cab = new Cab();
+        using var gate = new Gate();
+        using var ir = Cab.Prepare([1f, 0.5f], 48000, 48000);
+        Assert.Throws<ArgumentException>(() => amp.SetResource(ir, "ir", live: false));
+        Assert.Throws<ArgumentException>(() => gate.SetResource(ir, "ir", live: false));
+        cab.SetResource(ir, "ir", live: false);
+        Assert.Equal("ir", cab.ResourceKey);
+        cab.SetResource(null, null, live: false); // disposes ir; disposing it again (using) is harmless
+    }
+
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 }

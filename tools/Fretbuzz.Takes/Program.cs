@@ -131,7 +131,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
 
 static long Key(long group, int midi) => group * 256 + midi + 1;
 
-record Check(double Time, string Category, bool Positive, string Negative, string What)
+sealed record Check(double Time, string Category, bool Positive, string Negative, string What)
 {
     public double Midi { get; init; }
     public bool Hit { get; init; }
@@ -167,8 +167,7 @@ sealed class Take
         Song song;
         try
         {
-            var format = formats.FirstOrDefault(f => f.Accepts(sidecar.SongPath)) ?? throw new NotSupportedException("unknown song format");
-            var songs = format.Import(sidecar.SongPath, []);
+            var songs = formats.Import(sidecar.SongPath, []);
             song = sidecar.SongIndex < songs.Count ? songs[sidecar.SongIndex] : throw new InvalidDataException("the song file changed");
         }
         catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {sidecar.SongPath}: {e.Message}"); return null; }

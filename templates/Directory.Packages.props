@@ -1,0 +1,6 @@
+<Project>
+  <!-- The plugin template is instantiated outside this repository, so it keeps its own package versions. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

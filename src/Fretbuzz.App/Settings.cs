@@ -83,7 +83,22 @@ public sealed record Settings : IPlaySettings
     public bool CalibrateWithGuitar { get; set; } = true;
 
     [JsonIgnore] public string OutputKey => $"{Backend}/{OutputDevice}";
-    [JsonIgnore] public AvOffsets CurrentAv => AvOffsets.TryGetValue(OutputKey, out var av) ? av : new();
+    /// <summary>The offsets of the current output (none measured: zeros). Read every frame, so it doesn't allocate once looked up.</summary>
+    [JsonIgnore]
+    public AvOffsets CurrentAv
+    {
+        get
+        {
+            // Settings change through `with` (which copies this cache), so the lookup's inputs are checked by reference.
+            if (_av is { } c && c.Backend == Backend && ReferenceEquals(c.Output, OutputDevice) && ReferenceEquals(c.Map, AvOffsets)) return c.Av;
+            var av = AvOffsets.TryGetValue(OutputKey, out var found) ? found : NoAv;
+            _av = (Backend, OutputDevice, AvOffsets, av);
+            return av;
+        }
+    }
+
+    private (BackendKind Backend, string Output, Dictionary<string, AvOffsets> Map, AvOffsets Av)? _av;
+    private static readonly AvOffsets NoAv = new();
 
     double IPlaySettings.AudioOffsetMs => CurrentAv.AudioMs;
     double IPlaySettings.VideoOffsetMs => CurrentAv.VideoMs;

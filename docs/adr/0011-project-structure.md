@@ -54,12 +54,20 @@
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 
+## Build conventions
+
+- `Directory.Build.props`: shared settings (net10.0, nullable, warnings as errors).
+- `Directory.Packages.props`: every NuGet version (central package management). The plugin template opts out (`templates/Directory.Packages.props`), because it is instantiated outside this repository.
+- `tests/Directory.Build.props`: xunit and the test settings, so test projects list only what they test.
+- `NuGet.Config`: nuget.org only, for reproducible restores.
+- `IsAotCompatible` on every library linked into the NativeAOT engine (`Engine`, `Audio*`, `Dsp`, `Hosting`, `Formats.Nam`, `Formats.Wav`, `Engine.Core`): trim/AOT problems fail the normal build, not just the engine publish.
+
 ## Consequences
 
 - The NativeAOT engine links only `Engine`, `Audio*`, `Dsp`, `Hosting`, `Formats.Nam` and `Formats.Wav`. Song formats, alphaTab and NVorbis can't leak into it.
 - Effects no longer touch the file system:
-  - `ChainBuilder` loads files and calls `Amp.Prepare(NamModel)` / `Cab.Prepare(samples, rate, sampleRate)`;
-  - the block takes the result through `Effect.SetResource`. Its swap behaviour is unchanged: a dip on a live swap, and no allocation on the audio thread.
+  - `ChainBuilder` loads files and calls `Amp.Prepare(NamModel)` → `Amp.Model` / `Cab.Prepare(samples, rate, sampleRate)` → `Cab.Ir`;
+  - the block takes the result through `Effect.SetResource`, which rejects a resource prepared for another effect. Its swap behaviour is unchanged: a dip on a live swap, and no allocation on the audio thread.
 - Backends call an `IAudioCallback` instead of the static `EngineCore`. A test can drive a backend with its own callback.
 - A new song format is a new project with one `ISongFormat`, added to the list in `SongsPanel.Formats`. Nothing else changes.
 - Library errors carry a generic `Blocked` ("can be imported once the user does something": keys today) instead of `NeedsKeys`.

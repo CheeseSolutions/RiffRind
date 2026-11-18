@@ -64,6 +64,8 @@ public abstract unsafe class Effect : IDisposable
     /// </summary>
     public void SetResource(IDisposable? resource, string? key, bool live)
     {
+        if (resource is not null && ResourceType?.IsInstanceOfType(resource) != true)
+            throw new ArgumentException($"{Info.Name} doesn't take a {resource.GetType().Name}.", nameof(resource));
         CollectRetired();
         ResourceKey = key;
         if (!live)
@@ -75,6 +77,9 @@ public abstract unsafe class Effect : IDisposable
         }
         Interlocked.Exchange(ref _pendingResource, resource ?? NoResource.Instance)?.Dispose(); // an unconsumed one never reached audio
     }
+
+    /// <summary>What <see cref="SetResource"/> accepts (the effect's own prepared type); null: no resources.</summary>
+    protected virtual Type? ResourceType => null;
 
     /// <summary>The current resource (audio thread), or null.</summary>
     protected T? Resource<T>() where T : class, IDisposable => _resource as T;

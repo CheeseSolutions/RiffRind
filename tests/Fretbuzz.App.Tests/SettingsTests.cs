@@ -111,6 +111,21 @@ public sealed class SettingsTests : IDisposable
         Assert.True(new Settings { Inputs = [new("cable")], OutputDevice = "out" }.IsConfigured);
     }
 
+    [Fact]
+    public void Av_offsets_follow_the_output_and_reading_them_every_frame_does_not_allocate()
+    {
+        var s = new Settings { OutputDevice = "speakers" }.WithAv(new AvOffsets { AudioMs = 12, VideoMs = 30 });
+        Game.IPlaySettings play = s;
+        Assert.Equal(12, play.AudioOffsetMs);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) _ = play.AudioOffsetMs + play.VideoOffsetMs;
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        // Another output (a `with` copy carries the cache along): its own offsets, here none.
+        Game.IPlaySettings other = s with { OutputDevice = "headphones" };
+        Assert.Equal(0, other.AudioOffsetMs);
+        Assert.Equal(30, play.VideoOffsetMs);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);

@@ -6,6 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
     <!-- Vorbis decoding (MIT). -->
-    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="NVorbis" />
   </ItemGroup>
 </Project>

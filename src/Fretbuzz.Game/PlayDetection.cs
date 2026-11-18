@@ -66,10 +66,9 @@ public sealed class PlayDetection : IDisposable
         if (!_detector.Running || input != _tapInput || rate != _rate) Listen(input, rate, status);
         _detector.Strictness = s.Strictness;
         // The calibrated guitar: its noise floor (when measured on this input) and how far it sits from the tuning.
-        var guitar = s.Guitar;
-        var calibrated = guitar is not null && guitar.Input == input;
-        _detector.NoiseFloor = calibrated ? guitar!.NoiseRms : 0;
-        _tuningOffset = calibrated ? guitar!.TuningOffsetCents : 0;
+        var guitar = s.Guitar is { } profile && profile.Input == input ? profile : null;
+        _detector.NoiseFloor = guitar?.NoiseRms ?? 0;
+        _tuningOffset = guitar?.TuningOffsetCents ?? 0;
         if (!ReferenceEquals(chart, _chart))
         {
             _chart = chart;
