@@ -64,7 +64,7 @@ than 1280×720.
 
 1. Keyboard only: arrows and Tab reach every control (the three buttons, the settings, down into the scrolling
    part, across to the list); Enter/Space activate; Left/Right change sliders and choices; typing in "Player name"
-   after Enter, Enter or Esc to stop; Page Up/Down, Home, End in the list.
+   after Enter (Space does not start typing), Enter or Esc to stop; Page Up/Down, Home, End in the list.
 2. Mouse only: click every control, drag a slider, scroll both sides with the wheel and by the scrollbars, click a
    list row twice to open it, click "Back" in the hint bar.
 3. "UI scale" up to 200 % and resizing the window: the left column scrolls instead of overflowing.

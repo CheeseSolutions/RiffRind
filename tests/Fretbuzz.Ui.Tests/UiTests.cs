@@ -293,6 +293,25 @@ public class UiTests
     }
 
     [Fact]
+    public void Space_does_not_start_typing_so_its_late_character_is_not_text()
+    {
+        var text = new TextBuffer("ab");
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.TextField("Name", text);
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Space);
+        Screen();
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.Text, Char = new System.Text.Rune(' ') }); // a frame after its key
+        Screen();
+        Assert.False(_ui.WantsText);
+        Assert.Equal("ab", text.ToString());
+    }
+
+    [Fact]
     public void A_list_draws_only_the_rows_in_view()
     {
         var selected = 0;

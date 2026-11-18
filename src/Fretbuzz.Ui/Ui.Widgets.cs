@@ -135,7 +135,7 @@ public sealed partial class Ui
     }
 
     /// <summary>
-    /// A line of text to edit. Confirm or a click starts typing; Enter, Escape or leaving the field ends it. True
+    /// A line of text to edit. Enter or a click starts typing (Space doesn't: it is a character); Enter, Escape or leaving the field ends it. True
     /// when the text changed.
     /// </summary>
     public bool TextField(ReadOnlySpan<char> label, TextBuffer text)
@@ -157,9 +157,11 @@ public sealed partial class Ui
             if (Input.KeyPressed(Key.End)) text.Cursor = text.Length;
             if (Input.KeyPressed(Key.Enter) || Input.KeyPressed(Key.KeypadEnter) || Input.KeyPressed(Key.Escape)) _editing = 0;
         }
-        else if (i.Activated)
+        else if (i.Activated && (i.ByPointer || !Input.KeyPressed(Key.Space)))
         {
-            _editing = id; // what was typed in this frame (the key that started it) isn't text
+            // Enter or a click starts typing, Space doesn't: its character can arrive frames after the key (input
+            // methods deliver text on their own schedule) and would end up in the text.
+            _editing = id;
             text.Cursor = text.Length;
         }
         if (_editing == id) _editingSeen = true;
