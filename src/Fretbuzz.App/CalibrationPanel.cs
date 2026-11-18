@@ -22,6 +22,8 @@ internal sealed class CalibrationPanel : IDisposable
     private const double Period = 0.6, First = 1.0, Taps = 16;
     private static readonly Vector4 Yellow = new(1, 0.8f, 0.3f, 1), Green = new(0.4f, 0.9f, 0.5f, 1);
 
+    /// <summary>FRETBUZZ_TAP_LOG=1 prints every key press and what the audio test made of it.</summary>
+    private static readonly bool TapLog = Environment.GetEnvironmentVariable("FRETBUZZ_TAP_LOG") == "1";
     private readonly KeyTimes _keys;
     private readonly AppHost _app;
     private MachineSettings M => _app.Settings.Machine;
@@ -191,7 +193,10 @@ internal sealed class CalibrationPanel : IDisposable
             foreach (var t in times) Tap(t);
         }
         while (_keys.TryTake(out var key, out var ns))
+        {
+            if (TapLog) Console.WriteLine($"tap-log key {key} event age {(Monotonic.NowNs() - ns) / 1e6:0.0} ms, keyboard mode {!P.CalibrateWithGuitar}");
             if (!P.CalibrateWithGuitar && key is Key.Space or Key.Enter) Tap(ns);
+        }
         _lastTapAgo = (Monotonic.NowNs() - _lastTapNs) / 1e9;
 
         if (_aligner is { Count: >= (int)Taps } a && _phase != Phase.Check) Finish(a);
@@ -206,7 +211,14 @@ internal sealed class CalibrationPanel : IDisposable
         {
             case Phase.Audio:
                 // Where the song clock (with only the reported latency) says the listener is when you strummed.
-                _aligner.Add(_clicks!.Position(ns, _session.ReportedLatency));
+                var position = _clicks!.Position(ns, _session.ReportedLatency);
+                var counted = _aligner.Add(position);
+                if (TapLog)
+                {
+                    var pulse = Math.Round((position - First) / Period);
+                    Console.WriteLine($"tap-log   position {position:0.000} s (now {_clicks.Position(Monotonic.NowNs(), _session.ReportedLatency):0.000} s), pulse {pulse}, " +
+                        $"off by {(position - (First + pulse * Period)) * 1000:0} ms, {(counted ? "counted" : "ignored")} ({_aligner.Count} so far)");
+                }
                 break;
             case Phase.Video:
                 _aligner.Add((ns - _videoStartNs) / 1e9);
