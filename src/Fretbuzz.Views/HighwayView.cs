@@ -29,6 +29,8 @@ public sealed class HighwayView : IDisposable
     private float _textScale;
 
     public ViewSettings Settings { get; set; } = new();
+    /// <summary>The strings' colours (the theme's).</summary>
+    public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
@@ -53,7 +55,7 @@ public sealed class HighwayView : IDisposable
     private double Ahead => Length / Speed;
 
     private float StringY(int s, int strings) => BaseY + (Settings.LowStringOnTop ? strings - 1 - s : s) * StringGap;
-    private static Vector4 StringColor(int s, int strings) => ViewColors.String(s, strings);
+    private Vector4 StringColor(int s, int strings) => Palette.Color(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time)

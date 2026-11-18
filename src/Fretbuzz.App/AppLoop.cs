@@ -8,7 +8,8 @@ namespace Fretbuzz.App;
 /// The frame loop: events, one frame, present, until the window closes. Environment switches for development:
 /// FRETBUZZ_VSYNC=0 turns vsync off (frames are then paced by sleeping to the display's rate),
 /// FRETBUZZ_FRAME_STATS=1 prints draw and frame times every 120 frames, FRETBUZZ_SCREENSHOT=file.ppm saves one frame
-/// after 2.5 s and quits.
+/// after 2.5 s and quits, FRETBUZZ_KEYS=down,down,enter presses those keys (names of <see cref="Key"/>) one every
+/// 100 ms from 0.5 s on, to bring a screen into a state for a screenshot.
 /// </summary>
 internal static class AppLoop
 {
@@ -19,6 +20,9 @@ internal static class AppLoop
     {
         var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
         var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null;
+        Key[] keys = [.. (Environment.GetEnvironmentVariable("FRETBUZZ_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => Enum.Parse<Key>(name, ignoreCase: true))];
+        var pressed = 0;
         var clock = Stopwatch.StartNew();
         double last = 0, nextFrame = 0, drawMax = 0, drawSum = 0, frameMax = 0;
         var frames = 0;
@@ -27,6 +31,11 @@ internal static class AppLoop
             var now = clock.Elapsed.TotalMilliseconds;
             var dt = now - last;
             last = now;
+            if (pressed < keys.Length && now >= 500 + pressed * 100)
+            {
+                events.Handle(new InputEvent { Kind = InputKind.KeyDown, Key = keys[pressed] });
+                events.Handle(new InputEvent { Kind = InputKind.KeyUp, Key = keys[pressed++] });
+            }
             if (!window.BeginFrame(clear))
             {
                 idle();

@@ -16,6 +16,13 @@ if (args.Length >= 2 && args[0] == "--scan-plugin")
     Environment.Exit(0); // no plugin teardown: a scan only needs the answer
 }
 
+// fretbuzz --gallery: every widget of the app's own UI layer on one screen (no engine needed).
+if (args.Contains("--gallery"))
+{
+    UiGallery.Run();
+    return;
+}
+
 // fretbuzz [--in-process] [--config <folder>] [--tab audio|pedalboard|songs|play|tuner] [--seek <seconds>]
 // --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
 var inProcess = args.Contains("--in-process");

@@ -54,3 +54,17 @@ goes to the player who had the tuner; every player keeps their input's chain.
 - The dev panels take an `AppHost`. Their `Func<Settings>` / `Action<Settings>` pairs and the restart flag are gone.
 - Not moved yet: `RocksmithKeys.DefaultPath` (still its own path logic) and the calibration logic inside
   `CalibrationPanel` / `GuitarCalibration` (A5 moves it when the setup screen needs it).
+
+## The UI layer as built (A2)
+
+- `Fretbuzz.Render` is the only project that sees the window and graphics libraries: `Renderer` stands for the
+  graphics context, `InputEvent` for window events. `DrawList` (a recording of 2D drawing) is the seam between the
+  UI and the renderer; `DrawListRenderer` draws it in order with one shader.
+- `Fretbuzz.Ui`: layout in units (720 per window height × the UI scale); panels, rows, scroll areas; widget ids
+  hashed from labels; focus moved spatially by Up/Down/Left/Right and in order by Next/Previous; `NavInput` takes
+  keyboard and mouse events and pushed actions from other controllers.
+- No popup layer: a choice steps through its options in place, toasts are drawn last.
+- `StringPalette` lives in `Ui` (`Theme.Strings`); the views take it as a property, so `Views` references `Ui`.
+- Screens look texts up in `Strings`; `Theme` is a record, so a variant is `theme with { … }`.
+
+See [A2-render-ui.md](../A2-render-ui.md).
