@@ -8,6 +8,7 @@ namespace Fretbuzz.Render;
 public sealed class KeyTimes(IWindowEvents inner, Func<long> monotonicNowNs) : IWindowEvents
 {
     private readonly (Key Key, long Ns)[] _ring = new (Key, long)[64];
+    private const long MaxAgeNs = 50_000_000;
     private int _head, _count;
 
     public void Handle(in InputEvent e)
@@ -15,8 +16,11 @@ public sealed class KeyTimes(IWindowEvents inner, Func<long> monotonicNowNs) : I
         if (e.Kind == InputKind.KeyDown && !e.Repeat)
         {
             // Event timestamps count from the window library's own start; shift them onto CLOCK_MONOTONIC.
-            var offset = monotonicNowNs() - GameWindow.TicksNs;
-            var ns = e.TimeNs > 0 ? e.TimeNs + offset : monotonicNowNs();
+            var now = monotonicNowNs();
+            var ns = e.TimeNs + now - GameWindow.TicksNs;
+            // An event is handled within a frame of when it happened. A timestamp that says otherwise is not to be
+            // trusted (seen on Wayland with KWin: presses seconds apart carried the same, old time): use now.
+            if (e.TimeNs <= 0 || ns > now || now - ns > MaxAgeNs) ns = now;
             _ring[(_head + _count) % _ring.Length] = (e.Key, ns);
             if (_count < _ring.Length) _count++; else _head = (_head + 1) % _ring.Length;
         }
