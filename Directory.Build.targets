@@ -1,0 +1,23 @@
+<Project>
+  <!-- NativeAOT projects (the engine, the benchmark): link with gcc on Linux (clang isn't needed), and compile with the
+       patched ILCompiler pack: Fedora's SDK default (10.0.13) has advisory GHSA-p3jp-9v83-76w9. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(CppCompilerAndLinker)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">
+    <CppCompilerAndLinker>gcc</CppCompilerAndLinker>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
+  </ItemGroup>
+
+  <!-- CopyNativeEngine (the app, Probe): puts the isolated engine (ADR 0001) next to the program if
+       scripts/publish-engine.sh built it for this machine. Without it the engine runs in-process. -->
+  <PropertyGroup Condition="'$(CopyNativeEngine)' == 'true'">
+    <EngineArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</EngineArch>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(EngineArch)</EngineRid>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(EngineArch)</EngineRid>
+    <EngineRid Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(EngineArch)</EngineRid>
+    <EngineFolder>$(MSBuildThisFileDirectory)artifacts/engine/$(EngineRid)/</EngineFolder>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CopyNativeEngine)' == 'true'">
+    <None Include="$(EngineFolder)fretbuzz_engine.*" Exclude="$(EngineFolder)*.dbg;$(EngineFolder)*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+  </ItemGroup>
+</Project>

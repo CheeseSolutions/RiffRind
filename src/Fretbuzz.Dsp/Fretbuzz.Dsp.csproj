@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Built-in effects and the chain that runs them. Used inside the engine (NativeAOT) and by the app for metadata. -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Window, input and rendering (ADR 0010): SDL3 via ppy.SDL3-CS (MIT; SDL is zlib), OpenGL 3.3 core via
        Silk.NET.OpenGL's bindings (MIT), Dear ImGui via ImGui.NET (MIT), text via StbTrueTypeSharp (MIT/Unlicense). -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" />
     <PackageReference Include="Silk.NET.OpenGL" />

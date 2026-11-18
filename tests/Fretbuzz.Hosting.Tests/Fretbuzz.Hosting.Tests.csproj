@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
     <!-- The tests drive the core directly (the audio callback, the plugin registry). -->
