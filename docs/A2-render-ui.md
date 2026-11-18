@@ -74,6 +74,13 @@ than 1280×720.
 
 ## Found on the way
 
+- **Key timestamps can be stale.** On this machine (Wayland, KWin) key presses seconds apart arrived with the same old
+  event time, so keyboard taps in the Calibration tab landed far from their clicks and were ignored (found by the
+  user; the same code was on `main`, where calibration had been done with strums). `KeyTimes` now uses the time it
+  received a key when the event's own time is more than 50 ms old or in the future: at most about a frame late.
+- **Space doesn't start typing in a text field**: its character can arrive frames after the key and ended up in the
+  text. Enter or a click starts typing.
+
 - **The bundled font has no arrows or ♭ ♯.** Noto Sans lacks U+2190–2193 and U+266D–266F, so they draw as an empty
   box. This is already visible on the highway: bend labels ("↑½") start with a box. The UI layer uses words and
   `<` `>` for now. A fix is a second font file for symbols (e.g. Noto Sans Symbols 2, OFL) or drawn arrows; not
