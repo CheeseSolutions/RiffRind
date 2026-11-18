@@ -14,23 +14,29 @@ public sealed class RenderTarget : IDisposable
 
     public int Width { get; private set; }
     public int Height { get; private set; }
-    public uint Texture => _texture;
+    /// <summary>The resolved image, bottom row first. It changes when the target is resized.</summary>
+    public TextureHandle Texture => new(_texture);
 
-    public RenderTarget(GL gl, int samples = 4)
+    public RenderTarget(Renderer renderer, int samples = 4)
     {
-        _gl = gl;
+        _gl = renderer.Gl;
         _gl.GetInteger((GLEnum)0x8D57, out var max); // GL_MAX_SAMPLES
         _samples = Math.Clamp(samples, 1, Math.Max(1, max));
     }
 
-    /// <summary>Makes the target <paramref name="width"/>×<paramref name="height"/>, binds it and sets the viewport.</summary>
-    public void Begin(int width, int height)
+    /// <summary>
+    /// Makes the target <paramref name="width"/>×<paramref name="height"/> pixels and starts drawing into all of
+    /// it, cleared to <paramref name="clear"/> (colour and depth).
+    /// </summary>
+    public void Begin(int width, int height, System.Numerics.Vector3 clear)
     {
         width = Math.Max(1, width);
         height = Math.Max(1, height);
         if (width != Width || height != Height) Create(width, height);
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _msFbo);
         _gl.Viewport(0, 0, (uint)width, (uint)height);
+        _gl.ClearColor(clear.X, clear.Y, clear.Z, 1);
+        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
     }
 
     /// <summary>Resolves the samples into <see cref="Texture"/> and binds the window's framebuffer again.</summary>

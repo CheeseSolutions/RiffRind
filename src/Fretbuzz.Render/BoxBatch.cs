@@ -18,9 +18,9 @@ public sealed class BoxBatch : IDisposable
     private readonly int _max;
     private int _count;
 
-    public BoxBatch(GL gl, int maxBoxes = 32768)
+    public BoxBatch(Renderer renderer, int maxBoxes = 32768)
     {
-        _gl = gl;
+        var gl = _gl = renderer.Gl;
         _max = maxBoxes;
         _data = new float[maxBoxes * Floats];
         _program = Shaders.Program(gl, """

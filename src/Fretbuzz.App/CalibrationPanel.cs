@@ -6,7 +6,6 @@ using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using ImGuiNET;
-using SDL;
 
 namespace Fretbuzz.App;
 
@@ -192,7 +191,7 @@ internal sealed class CalibrationPanel : IDisposable
             foreach (var t in times) Tap(t);
         }
         while (_keys.TryTake(out var key, out var ns))
-            if (!P.CalibrateWithGuitar && key is SDL_Keycode.SDLK_SPACE or SDL_Keycode.SDLK_RETURN) Tap(ns);
+            if (!P.CalibrateWithGuitar && key is Key.Space or Key.Enter) Tap(ns);
         _lastTapAgo = (Monotonic.NowNs() - _lastTapNs) / 1e9;
 
         if (_aligner is { Count: >= (int)Taps } a && _phase != Phase.Check) Finish(a);

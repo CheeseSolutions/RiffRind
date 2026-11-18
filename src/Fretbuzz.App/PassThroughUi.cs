@@ -51,13 +51,13 @@ internal sealed class PassThroughUi : IDisposable
     private IEngine Engine => _app.Engine.Engine;
     private void Set(MachineSettings next) => _app.Settings.Set(next);
 
-    /// <param name="gl">The window's GL context (the Play tab draws with it).</param>
+    /// <param name="renderer">The window's graphics context (the Play tab draws with it).</param>
     /// <param name="seek">--seek: where the Play tab starts (seconds).</param>
-    public void Initialize(Silk.NET.OpenGL.GL gl, Fretbuzz.Render.KeyTimes keys, double? seek = null)
+    public void Initialize(Fretbuzz.Render.Renderer renderer, Fretbuzz.Render.KeyTimes keys, double? seek = null)
     {
         _calibration = new CalibrationPanel(_app, keys);
-        _font = new Fretbuzz.Render.Font(gl);
-        _play = new PlayPanel(gl, _font, _app, _songs, new PlayDetection(Engine, _app.Session, () => _app.Engine.Status, () => _app.Settings.Play), seek);
+        _font = new Fretbuzz.Render.Font();
+        _play = new PlayPanel(renderer, _font, _app, _songs, new PlayDetection(Engine, _app.Session, () => _app.Engine.Status, () => _app.Settings.Play), seek);
         var style = ImGui.GetStyle();
         style.WindowRounding = 0;
         style.FrameRounding = 3;

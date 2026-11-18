@@ -4,12 +4,6 @@ using static SDL.SDL3;
 
 namespace Fretbuzz.Render;
 
-/// <summary>Receives the window's events (ImGui, later the game's own input).</summary>
-public interface IWindowEvents
-{
-    void Handle(in SDL_Event e);
-}
-
 /// <summary>
 /// An SDL3 window with an OpenGL 3.3 core context (ADR 0010). The caller owns the loop:
 /// <see cref="Pump"/>, draw, <see cref="Swap"/>. Main thread only.
@@ -20,8 +14,13 @@ public sealed unsafe class GameWindow : IDisposable
     private readonly SDL_GLContextState* _context;
     private bool _vsync;
 
-    public GL Gl { get; }
+    /// <summary>The graphics context of this window.</summary>
+    public Renderer Renderer { get; }
     public string Driver { get; }
+    private GL Gl => Renderer.Gl;
+
+    /// <summary>The clock <see cref="InputEvent.TimeNs"/> counts on (nanoseconds since the window library started).</summary>
+    public static long TicksNs => (long)SDL_GetTicksNS();
 
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
     public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0)
@@ -45,7 +44,7 @@ public sealed unsafe class GameWindow : IDisposable
         SDL_GL_MakeCurrent(_window, _context);
         VSync = vsync;
         SDL_StartTextInput(_window);
-        Gl = GL.GetApi(name => SDL_GL_GetProcAddress(name));
+        Renderer = new Renderer(GL.GetApi(name => SDL_GL_GetProcAddress(name)));
         Driver = SDL_GetCurrentVideoDriver() ?? "";
     }
 
@@ -59,9 +58,100 @@ public sealed unsafe class GameWindow : IDisposable
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_QUIT or SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED) CloseRequested = true;
-            handler?.Handle(e);
+            if (handler is not null) Translate(e, handler);
         }
         return !CloseRequested;
+    }
+
+    private static void Translate(in SDL_Event e, IWindowEvents handler)
+    {
+        switch ((SDL_EventType)e.type)
+        {
+            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
+                handler.Handle(new InputEvent { Kind = InputKind.PointerMove, X = e.motion.x, Y = e.motion.y, TimeNs = (long)e.motion.timestamp });
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
+                PointerButton? button = e.button.button switch
+                {
+                    1 => PointerButton.Left, 3 => PointerButton.Right, 2 => PointerButton.Middle, 4 => PointerButton.X1, 5 => PointerButton.X2, _ => null,
+                };
+                if (button is { } b)
+                    handler.Handle(new InputEvent
+                    {
+                        Kind = e.button.down ? InputKind.PointerDown : InputKind.PointerUp, Button = b, X = e.button.x, Y = e.button.y,
+                        TimeNs = (long)e.button.timestamp,
+                    });
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
+                handler.Handle(new InputEvent { Kind = InputKind.Wheel, X = e.wheel.x, Y = e.wheel.y, TimeNs = (long)e.wheel.timestamp });
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE:
+                handler.Handle(new InputEvent { Kind = InputKind.PointerLeave });
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED:
+                handler.Handle(new InputEvent { Kind = InputKind.FocusGained });
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:
+                handler.Handle(new InputEvent { Kind = InputKind.FocusLost });
+                break;
+            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                // UTF-8, zero-terminated; one event per character.
+                var text = System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpanFromNullTerminated(e.text.text);
+                while (text.Length > 0 && System.Text.Rune.DecodeFromUtf8(text, out var rune, out var used) == System.Buffers.OperationStatus.Done)
+                {
+                    handler.Handle(new InputEvent { Kind = InputKind.Text, Char = rune, TimeNs = (long)e.text.timestamp });
+                    text = text[used..];
+                }
+                break;
+            case SDL_EventType.SDL_EVENT_KEY_DOWN:
+            case SDL_EventType.SDL_EVENT_KEY_UP:
+                var mod = e.key.mod;
+                var mods = ((mod & SDL_Keymod.SDL_KMOD_CTRL) != 0 ? KeyMods.Ctrl : 0) | ((mod & SDL_Keymod.SDL_KMOD_SHIFT) != 0 ? KeyMods.Shift : 0)
+                    | ((mod & SDL_Keymod.SDL_KMOD_ALT) != 0 ? KeyMods.Alt : 0) | ((mod & SDL_Keymod.SDL_KMOD_GUI) != 0 ? KeyMods.Super : 0);
+                handler.Handle(new InputEvent
+                {
+                    Kind = e.key.down ? InputKind.KeyDown : InputKind.KeyUp, Key = Map(e.key.key), Mods = mods, Repeat = e.key.repeat,
+                    TimeNs = (long)e.key.timestamp,
+                });
+                break;
+        }
+    }
+
+    private static Key Map(SDL_Keycode k)
+    {
+        if (k >= SDL_Keycode.SDLK_A && k <= SDL_Keycode.SDLK_Z) return Key.A + (int)(k - SDL_Keycode.SDLK_A);
+        if (k >= SDL_Keycode.SDLK_0 && k <= SDL_Keycode.SDLK_9) return Key.D0 + (int)(k - SDL_Keycode.SDLK_0);
+        if (k >= SDL_Keycode.SDLK_F1 && k <= SDL_Keycode.SDLK_F12) return Key.F1 + (int)(k - SDL_Keycode.SDLK_F1);
+        return k switch
+        {
+            SDL_Keycode.SDLK_TAB => Key.Tab, SDL_Keycode.SDLK_LEFT => Key.Left, SDL_Keycode.SDLK_RIGHT => Key.Right,
+            SDL_Keycode.SDLK_UP => Key.Up, SDL_Keycode.SDLK_DOWN => Key.Down, SDL_Keycode.SDLK_PAGEUP => Key.PageUp,
+            SDL_Keycode.SDLK_PAGEDOWN => Key.PageDown, SDL_Keycode.SDLK_HOME => Key.Home, SDL_Keycode.SDLK_END => Key.End,
+            SDL_Keycode.SDLK_INSERT => Key.Insert, SDL_Keycode.SDLK_DELETE => Key.Delete, SDL_Keycode.SDLK_BACKSPACE => Key.Backspace,
+            SDL_Keycode.SDLK_SPACE => Key.Space, SDL_Keycode.SDLK_RETURN => Key.Enter, SDL_Keycode.SDLK_KP_ENTER => Key.KeypadEnter,
+            SDL_Keycode.SDLK_ESCAPE => Key.Escape, SDL_Keycode.SDLK_LCTRL => Key.LeftCtrl, SDL_Keycode.SDLK_RCTRL => Key.RightCtrl,
+            SDL_Keycode.SDLK_LSHIFT => Key.LeftShift, SDL_Keycode.SDLK_RSHIFT => Key.RightShift, SDL_Keycode.SDLK_LALT => Key.LeftAlt,
+            SDL_Keycode.SDLK_RALT => Key.RightAlt, SDL_Keycode.SDLK_LGUI => Key.LeftSuper, SDL_Keycode.SDLK_RGUI => Key.RightSuper,
+            SDL_Keycode.SDLK_MINUS => Key.Minus, SDL_Keycode.SDLK_EQUALS => Key.Equals, SDL_Keycode.SDLK_PERIOD => Key.Period,
+            SDL_Keycode.SDLK_COMMA => Key.Comma, SDL_Keycode.SDLK_SLASH => Key.Slash, SDL_Keycode.SDLK_SEMICOLON => Key.Semicolon,
+            _ => Key.None,
+        };
+    }
+
+    /// <summary>
+    /// Starts a frame on the window: the whole framebuffer, cleared to <paramref name="clear"/>. False while there
+    /// is nothing to draw on (minimized).
+    /// </summary>
+    public bool BeginFrame(System.Numerics.Vector3 clear)
+    {
+        var (w, h) = FramebufferSize;
+        if (Minimized || w <= 0 || h <= 0) return false;
+        Gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        Gl.Viewport(0, 0, (uint)w, (uint)h);
+        Gl.ClearColor(clear.X, clear.Y, clear.Z, 1f);
+        Gl.Clear(ClearBufferMask.ColorBufferBit);
+        return true;
     }
 
     public void Swap() => SDL_GL_SwapWindow(_window);

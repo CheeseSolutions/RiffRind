@@ -2,7 +2,6 @@ using System.Numerics;
 using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
-using Silk.NET.OpenGL;
 
 namespace Fretbuzz.Views;
 
@@ -19,7 +18,6 @@ public sealed class TabView : IDisposable
         Line = new(0.42f, 0.42f, 0.5f, 1), Mark = new(1f, 0.85f, 0.4f, 1), BendColor = new(0.6f, 0.88f, 1f, 1),
         Playhead = new(1f, 1f, 1f, 0.8f);
 
-    private readonly GL _gl;
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[64];
@@ -36,19 +34,16 @@ public sealed class TabView : IDisposable
     public NoteResults? Results { get; set; }
     private static readonly Vector4 HitText = new(0.5f, 1f, 0.55f, 1), MissText = new(1f, 0.35f, 0.3f, 1);
 
-    public TabView(GL gl, Font font)
+    public TabView(Renderer renderer, Font font)
     {
-        _gl = gl;
-        _shapes = new ShapeBatch(gl);
-        _text = new TextBatch(gl, font);
+        _shapes = new ShapeBatch(renderer);
+        _text = new TextBatch(renderer, font);
     }
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time, bool technical)
     {
-        target.Begin(width, height);
-        _gl.ClearColor(_bg.X, _bg.Y, _bg.Z, 1);
-        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        target.Begin(width, height, ViewColors.Background);
         Layout(width, height, chart, time, technical);
 
         DrawGrid(chart);

@@ -8,7 +8,7 @@ public sealed class TextBatch : IDisposable
 {
     private const int FloatsPerVertex = 8, VerticesPerQuad = 6;
     private readonly GL _gl;
-    private readonly uint _program, _vao, _vbo;
+    private readonly uint _program, _vao, _vbo, _atlas;
     private readonly int _uScreen;
     private readonly float[] _verts;
     private readonly int _maxQuads;
@@ -16,9 +16,10 @@ public sealed class TextBatch : IDisposable
 
     public Font Font { get; }
 
-    public TextBatch(GL gl, Font font, int maxQuads = 16384)
+    public TextBatch(Renderer renderer, Font font, int maxQuads = 16384)
     {
-        _gl = gl;
+        var gl = _gl = renderer.Gl;
+        _atlas = font.Upload(gl);
         Font = font;
         _maxQuads = maxQuads;
         _verts = new float[maxQuads * VerticesPerQuad * FloatsPerVertex];
@@ -89,7 +90,7 @@ public sealed class TextBatch : IDisposable
         _gl.UseProgram(_program);
         _gl.Uniform2(_uScreen, (float)width, height);
         _gl.ActiveTexture(TextureUnit.Texture0);
-        _gl.BindTexture(TextureTarget.Texture2D, Font.Texture);
+        _gl.BindTexture(TextureTarget.Texture2D, _atlas);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _verts.AsSpan(0, _quads * VerticesPerQuad * FloatsPerVertex));
         _gl.BindVertexArray(_vao);

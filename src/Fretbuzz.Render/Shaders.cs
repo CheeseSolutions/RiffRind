@@ -2,7 +2,7 @@ using Silk.NET.OpenGL;
 
 namespace Fretbuzz.Render;
 
-public static class Shaders
+internal static class Shaders
 {
     /// <summary>Compiles and links a vertex + fragment shader pair.</summary>
     public static uint Program(GL gl, string vertex, string fragment)

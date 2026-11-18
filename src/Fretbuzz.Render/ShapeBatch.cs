@@ -17,9 +17,9 @@ public sealed class ShapeBatch : IDisposable
     private readonly int _max;
     private int _quads;
 
-    public ShapeBatch(GL gl, int maxQuads = 32768)
+    public ShapeBatch(Renderer renderer, int maxQuads = 32768)
     {
-        _gl = gl;
+        var gl = _gl = renderer.Gl;
         _max = maxQuads;
         _verts = new float[maxQuads * VerticesPerQuad * FloatsPerVertex];
         _program = Shaders.Program(gl, """
