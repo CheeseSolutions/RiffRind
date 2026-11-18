@@ -26,24 +26,15 @@ public sealed class TapAligner(double firstPulse, double period, int skipPulses 
         return true;
     }
 
-    public double Offset => Median(_errors);
+    public double Offset => Statistics.Median(_errors);
 
     /// <summary>Median absolute deviation from <see cref="Offset"/> (seconds).</summary>
     public double Spread
     {
         get
         {
-            if (_errors.Count == 0) return 0;
             var offset = Offset;
-            return Median(_errors.Select(e => Math.Abs(e - offset)).ToList());
+            return Statistics.Median(_errors.Select(e => Math.Abs(e - offset)));
         }
-    }
-
-    private static double Median(IReadOnlyList<double> values)
-    {
-        if (values.Count == 0) return 0;
-        var sorted = values.Order().ToArray();
-        var mid = sorted.Length / 2;
-        return sorted.Length % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 }

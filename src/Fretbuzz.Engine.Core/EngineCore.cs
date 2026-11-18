@@ -27,6 +27,7 @@ public static unsafe class EngineCore
             long cycleStartNs, long periodNs, long position, bool backendXrun) =>
             EngineCore.Process(inputs, inputCount, outL, outR, frames, sampleRate, cycleStartNs, periodNs, position, backendXrun);
     }
+
     private const int MaxInputs = EngineAbi.MaxInputs;
     private const int MaxTaps = 16;
 
@@ -50,7 +51,7 @@ public static unsafe class EngineCore
     /// <summary>One chain per input, published by reference (see <see cref="SetChain"/>).</summary>
     private static readonly Chain[] Chains = [Chain.Empty, Chain.Empty, Chain.Empty, Chain.Empty];
     private static readonly Lock ChainLock = new(); // control threads only
-    private static readonly float* TapScratch = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(MaxFrames * EngineAbi.MaxTapChannels * sizeof(float));
+    private static readonly float* TapScratch = (float*)NativeMemory.AllocZeroed(MaxFrames * EngineAbi.MaxTapChannels * sizeof(float));
 
     /// <summary>Health counters ignore the first half second: the graph reconfigures (quantum, links) while we join it.</summary>
     public static long WarmupNs { get; set; } = 500_000_000;
@@ -261,12 +262,13 @@ public static unsafe class EngineCore
         }
         _frames = frames;
         _sampleRate = sampleRate;
-        var rmsCoefficient = MathF.Min(1f, frames / (0.3f * (sampleRate > 0 ? sampleRate : 48000)));
+        var rate = sampleRate > 0 ? sampleRate : 48000;
+        var cycleNs = cycleStartNs > 0 ? cycleStartNs : entryNs;
+        var rmsCoefficient = MathF.Min(1f, frames / (0.3f * rate));
 
         // Per input: × gain (ramped over the block against zipper noise) → its chain → the stereo mix.
         new Span<float>(MixL, frames).Clear();
         new Span<float>(MixR, frames).Clear();
-        var rate = sampleRate > 0 ? sampleRate : 48000;
         for (var k = 0; k < inputCount; k++)
         {
             var input = inputs[k];
@@ -304,11 +306,11 @@ public static unsafe class EngineCore
             }
         }
 
-        WriteTaps(inputs, inputCount, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
+        WriteTaps(inputs, inputCount, frames, rate, cycleNs);
 
         // The song after the taps (recordings stay guitar-only), before the master volume.
         var song = Volatile.Read(ref _song);
-        if (song != 0) new SongStream(song).Mix(MixL, MixR, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
+        if (song != 0) new SongStream(song).Mix(MixL, MixR, frames, rate, cycleNs);
 
         // Master volume and mute → outputs.
         var targetOut = TargetOutGain;

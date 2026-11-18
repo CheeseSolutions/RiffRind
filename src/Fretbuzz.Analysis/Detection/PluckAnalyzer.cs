@@ -39,7 +39,7 @@ public sealed class PluckAnalyzer(int sampleRate)
         // Pitch: past the attack, over the refine window.
         var body = samples.Slice((int)(0.05 * sampleRate), _pitch.RefineWindow);
         var coarse = _pitch.Detect(body[..Math.Min(body.Length, _pitch.Window * 2)][^_pitch.Window..], sampleRate);
-        var expectedHz = HarmonicSpectrum.Hz(expectedMidi);
+        var expectedHz = Notes.Frequency(expectedMidi);
         double heardHz;
         if (coarse.IsValid && Math.Abs(Notes.Midi(coarse.Frequency) - expectedMidi) < 0.7) heardHz = _pitch.RefineFundamental(body, sampleRate, coarse.Frequency);
         else if (coarse.IsValid && IsOctaveOf(Notes.Midi(coarse.Frequency), expectedMidi))

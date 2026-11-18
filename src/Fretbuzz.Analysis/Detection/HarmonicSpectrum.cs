@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp.Spectral;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.Analysis.Detection;
 
@@ -20,8 +21,6 @@ public sealed class HarmonicSpectrum
 
     public int Rate => _rate;
     public double BinHz => (double)_rate / Padded;
-
-    public static double Hz(double midi) => 440 * Math.Pow(2, (midi - 69) / 12.0);
 
     /// <summary>
     /// The magnitudes of <paramref name="samples"/> under a Hann window of their length into <paramref name="magnitudes"/>
@@ -52,11 +51,11 @@ public sealed class HarmonicSpectrum
     /// <summary>Whether partial <paramref name="h"/> of <paramref name="midi"/> lies within 45 cents of a partial of another expected note.</summary>
     private static bool Shared(double midi, int h, ReadOnlySpan<int> others, int maxHarmonics, double cents)
     {
-        var f = h * Hz(midi + cents / 100);
+        var f = h * Notes.Frequency(midi + cents / 100);
         foreach (var o in others)
         {
             if (o == (int)Math.Round(midi)) continue;
-            var fo = Hz(o + cents / 100);
+            var fo = Notes.Frequency(o + cents / 100);
             for (var k = 1; k <= maxHarmonics; k++)
                 if (Math.Abs(1200 * Math.Log2(f / (k * fo))) < 45) return true;
         }
@@ -71,7 +70,7 @@ public sealed class HarmonicSpectrum
     /// </summary>
     public double Salience(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 12, double cents = 0)
     {
-        var f0 = Hz(midi + cents / 100);
+        var f0 = Notes.Frequency(midi + cents / 100);
         Span<bool> shared = stackalloc bool[maxHarmonics + 1];
         var unique = 0;
         for (var h = 1; h <= maxHarmonics; h++)
@@ -110,7 +109,7 @@ public sealed class HarmonicSpectrum
     /// </summary>
     public double Energy(ReadOnlySpan<double> m, double midi, double floor, ReadOnlySpan<int> others = default, int maxHarmonics = 10, double cents = 0)
     {
-        var f0 = Hz(midi + cents / 100);
+        var f0 = Notes.Frequency(midi + cents / 100);
         double sum = 0;
         for (var h = 1; h <= maxHarmonics; h++)
         {
