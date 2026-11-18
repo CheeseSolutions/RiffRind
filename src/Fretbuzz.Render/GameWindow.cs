@@ -106,7 +106,7 @@ public sealed unsafe class GameWindow : IDisposable
         var (w, h) = FramebufferSize;
         var pixels = new byte[w * h * 3];
         Gl.PixelStore(PixelStoreParameter.PackAlignment, 1);
-        fixed (byte* p = pixels) Gl.ReadPixels(0, 0, (uint)w, (uint)h, PixelFormat.Rgb, PixelType.UnsignedByte, p);
+        Gl.ReadPixels<byte>(0, 0, (uint)w, (uint)h, PixelFormat.Rgb, PixelType.UnsignedByte, pixels);
         using var file = File.Create(path);
         file.Write(System.Text.Encoding.ASCII.GetBytes($"P6 {w} {h} 255\n"));
         for (var y = h - 1; y >= 0; y--) file.Write(pixels, y * w * 3, w * 3);

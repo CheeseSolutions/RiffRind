@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The engine itself: the real-time kernel (EngineCore), chain building, plugin bridges and native blocks, backend selection (EngineApi). Runs inside the NativeAOT library, or in-process for development. -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

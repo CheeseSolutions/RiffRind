@@ -1,4 +1,6 @@
 
+using Fretbuzz.Music;
+
 namespace Fretbuzz.Analysis.Detection;
 
 /// <summary>
@@ -175,7 +177,7 @@ public sealed class NoteVerifier
         if (MinPeriods <= 0 || g.Midis.Length == 0 || g.Kind != GroupKind.Pitch) return _window;
         var lowest = double.MaxValue;
         foreach (var m in g.Midis) lowest = Math.Min(lowest, m);
-        return (int)Math.Clamp(MinPeriods / HarmonicSpectrum.Hz(lowest + g.Cents / 100) * _rate, _window, 0.12 * _rate);
+        return (int)Math.Clamp(MinPeriods / Notes.Frequency(lowest + g.Cents / 100) * _rate, _window, 0.12 * _rate);
     }
 
     private void Remember(long groupId, long shift)
@@ -197,7 +199,7 @@ public sealed class NoteVerifier
     /// A hold's analysis window: about ten periods of its pitch (46–120 ms). A held pitch is stable, and a decayed
     /// low note has few partials left, so it needs the finer resolution to tell semitones apart.
     /// </summary>
-    private int HoldWindow(double midi) => (int)(Math.Clamp(10 / HarmonicSpectrum.Hz(midi), WindowSeconds, 0.12) * _rate);
+    private int HoldWindow(double midi) => (int)(Math.Clamp(10 / Notes.Frequency(midi), WindowSeconds, 0.12) * _rate);
 
     private void JudgeHolds(List<Verdict> verdicts)
     {

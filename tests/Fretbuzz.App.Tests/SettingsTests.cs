@@ -103,7 +103,7 @@ public sealed class SettingsTests : IDisposable
     public void Converts_to_engine_config()
     {
         var c = new Settings { Inputs = [new("cable", 0), new("mic", 1)], OutputDevice = "speakers", Frames = 128 }.ToEngineConfig();
-        Assert.Equal(("speakers", 128, (int)BackendKind.PipeWire), (c.OutputDevice, c.Frames, c.Backend));
+        Assert.Equal(("speakers", 128, BackendKind.PipeWire), (c.OutputDevice, c.Frames, c.Backend));
         Assert.Equal([("cable", 0), ("mic", 1)], c.InputList());
         Assert.Equal(EngineFlags.None, c.Flags);
         Assert.Equal(EngineFlags.AllowSharedMode, new Settings { AllowSharedMode = true }.ToEngineConfig().Flags);

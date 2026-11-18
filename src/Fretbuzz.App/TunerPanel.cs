@@ -22,7 +22,7 @@ internal sealed class TunerPanel : IDisposable
     private readonly TunerAnalyzer _analyzer = new();
     private volatile int _sampleRate = 48000;
     private bool _active;
-    private NativeFloatRing _tap;
+    private EngineTap? _tap;
     private int _tapInput = -1;
 
     private int? _lockedString;          // null: pick the nearest string automatically
@@ -58,13 +58,13 @@ internal sealed class TunerPanel : IDisposable
     {
         _active = on;
         _analyzer.Stop();
-        _engine.DestroyTap(_tap);
-        _tap = default;
+        _tap?.Dispose();
+        _tap = null;
         _tapInput = -1;
         if (!on) return;
         _tapInput = S.TunerInput;
-        _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
-        if (!_tap.IsNull) _analyzer.Start(_tap, () => _sampleRate);
+        _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
+        if (_tap is not null) _analyzer.Start(_tap.Ring, () => _sampleRate);
     }
 
     public void Draw(bool engineRunning, double dt)

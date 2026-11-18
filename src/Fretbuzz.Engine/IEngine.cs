@@ -16,7 +16,8 @@ public interface IEngine : IDisposable
     EngineStatus GetStatus();
     /// <summary>
     /// A private ring with the requested signals, frame-interleaved (e.g. raw input for the tuner, or
-    /// DI + chain output for recording). Read it on one thread; destroy it when done.
+    /// DI + chain output for recording). Read it on one thread; destroy it when done. A null ring when every tap
+    /// slot is in use. Prefer <see cref="EngineExtensions.OpenTap"/>, which owns the ring.
     /// </summary>
     NativeFloatRing CreateTap(in TapSpec spec);
     void DestroyTap(NativeFloatRing tap);
@@ -28,8 +29,11 @@ public interface IEngine : IDisposable
     SongStream CreateSongStream(int frames);
     void DestroySongStream(SongStream stream);
 
-    /// <summary>Installs an input's effect chain (ChainSpec JSON). Null on success, otherwise the error.</summary>
-    string? SetChain(int input, string json);
+    /// <summary>
+    /// Installs an input's effect chain, keeping the running instances of unchanged blocks. Null on success, otherwise
+    /// the error (blocks the engine doesn't know are skipped, the rest is installed).
+    /// </summary>
+    string? SetChain(int input, ChainSpec chain);
     /// <summary>Changes a parameter of block <paramref name="block"/> (index in the chain) without rebuilding it.</summary>
     void SetBlockParam(int input, int block, int param, float value);
     void SetBlockEnabled(int input, int block, bool enabled);
@@ -47,11 +51,40 @@ public interface IEngine : IDisposable
     void SetPluginCallback(nint callback);
 
     // Native CLAP/VST3 plugins (ADR 0008). Main thread: always the same (UI) thread.
-    /// <summary>A control request (JSON in, JSON out; see <c>NativeRequests</c>).</summary>
-    string NativeRequest(string json);
+    /// <summary>A control request: scanning, instances, state, editors (see <see cref="NativePluginRequest"/>'s factories).</summary>
+    NativePluginResponse NativeRequest(NativePluginRequest request);
     /// <summary>Plugin timers, callbacks and editor windows; call every UI frame.</summary>
     void NativeIdle();
     double NativeParam(int instance, int index);
     void SetNativeParam(int instance, int index, double value);
     string NativeParamText(int instance, int index, double value);
+}
+
+/// <summary>A tap and its ring: disposing it removes the tap from the engine. Stop whatever reads <see cref="Ring"/> first.</summary>
+public sealed class EngineTap : IDisposable
+{
+    private readonly IEngine _engine;
+    private NativeFloatRing _ring;
+
+    internal EngineTap(IEngine engine, NativeFloatRing ring) => (_engine, _ring) = (engine, ring);
+
+    /// <summary>The tap's samples (single consumer). A null ring once disposed.</summary>
+    public NativeFloatRing Ring => _ring;
+
+    public void Dispose()
+    {
+        var ring = _ring;
+        _ring = default;
+        if (!ring.IsNull) _engine.DestroyTap(ring);
+    }
+}
+
+public static class EngineExtensions
+{
+    /// <summary>Creates a tap (see <see cref="IEngine.CreateTap"/>) that is removed when disposed; null when every tap slot is in use.</summary>
+    public static EngineTap? OpenTap(this IEngine engine, in TapSpec spec)
+    {
+        var ring = engine.CreateTap(spec);
+        return ring.IsNull ? null : new EngineTap(engine, ring);
+    }
 }

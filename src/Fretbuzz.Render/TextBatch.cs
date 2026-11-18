@@ -4,7 +4,7 @@ using Silk.NET.OpenGL;
 namespace Fretbuzz.Render;
 
 /// <summary>Screen-space text: glyph quads collected into a preallocated buffer and drawn in one call.</summary>
-public sealed unsafe class TextBatch : IDisposable
+public sealed class TextBatch : IDisposable
 {
     private const int FloatsPerVertex = 8, VerticesPerQuad = 6;
     private readonly GL _gl;
@@ -37,13 +37,13 @@ public sealed unsafe class TextBatch : IDisposable
         gl.BindVertexArray(_vao);
         _vbo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_verts.Length * 4), null, BufferUsageARB.StreamDraw);
+        gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _verts, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
         gl.EnableVertexAttribArray(0);
-        gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 32, (void*)0);
+        gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 32, 0);
         gl.EnableVertexAttribArray(1);
-        gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, 32, (void*)8);
+        gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, 32, 8);
         gl.EnableVertexAttribArray(2);
-        gl.VertexAttribPointer(2, 4, VertexAttribPointerType.Float, false, 32, (void*)16);
+        gl.VertexAttribPointer(2, 4, VertexAttribPointerType.Float, false, 32, 16);
         gl.BindVertexArray(0);
     }
 
@@ -91,7 +91,7 @@ public sealed unsafe class TextBatch : IDisposable
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindTexture(TextureTarget.Texture2D, Font.Texture);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        fixed (float* p = _verts) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_quads * VerticesPerQuad * FloatsPerVertex * 4), p);
+        _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _verts.AsSpan(0, _quads * VerticesPerQuad * FloatsPerVertex));
         _gl.BindVertexArray(_vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)(_quads * VerticesPerQuad));
         _gl.BindVertexArray(0);

@@ -9,7 +9,7 @@ public class NoteVerifierTests
     /// <summary>A plucked string: a pick click and 14 decaying, slightly inharmonic partials.</summary>
     internal static void Pluck(float[] x, double time, int midi, double amplitude = 0.3, double cents = 0)
     {
-        var f0 = HarmonicSpectrum.Hz(midi + cents / 100);
+        var f0 = Fretbuzz.Music.Notes.Frequency(midi + cents / 100);
         var start = (int)(time * Rate);
         var random = new Random(midi);
         for (var i = 0; start + i < x.Length && i < Rate * 1.5; i++)

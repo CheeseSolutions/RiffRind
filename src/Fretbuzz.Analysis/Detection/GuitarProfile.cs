@@ -37,14 +37,7 @@ public sealed record GuitarProfile
 
     /// <summary>The whole guitar's offset from the tuning (cents): the median over the open strings, 0 if none.</summary>
     [JsonIgnore]
-    public double TuningOffsetCents
-    {
-        get
-        {
-            var c = Plucks.Where(p => p.Fret == 0).Select(p => p.Cents).Order().ToArray();
-            return c.Length == 0 ? 0 : c.Length % 2 == 1 ? c[c.Length / 2] : (c[c.Length / 2 - 1] + c[c.Length / 2]) / 2;
-        }
-    }
+    public double TuningOffsetCents => Statistics.Median(Plucks.Where(p => p.Fret == 0).Select(p => p.Cents));
 
     /// <summary>How far above the noise floor a typical pluck is (dB; median), NaN without both.</summary>
     [JsonIgnore]

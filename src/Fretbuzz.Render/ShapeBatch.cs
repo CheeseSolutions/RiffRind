@@ -7,7 +7,7 @@ namespace Fretbuzz.Render;
 /// Flat 2D shapes in pixels (y down): rectangles and thick lines, colored per shape, drawn in one call with
 /// alpha blending. Fill per frame, then <see cref="Flush"/>; buffers are preallocated.
 /// </summary>
-public sealed unsafe class ShapeBatch : IDisposable
+public sealed class ShapeBatch : IDisposable
 {
     private const int FloatsPerVertex = 6, VerticesPerQuad = 6;
     private readonly GL _gl;
@@ -43,11 +43,11 @@ public sealed unsafe class ShapeBatch : IDisposable
         gl.BindVertexArray(_vao);
         _vbo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(_verts.Length * 4), null, BufferUsageARB.StreamDraw);
+        gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _verts, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
         gl.EnableVertexAttribArray(0);
-        gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, FloatsPerVertex * 4, (void*)0);
+        gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, FloatsPerVertex * 4, 0);
         gl.EnableVertexAttribArray(1);
-        gl.VertexAttribPointer(1, 4, VertexAttribPointerType.Float, false, FloatsPerVertex * 4, (void*)8);
+        gl.VertexAttribPointer(1, 4, VertexAttribPointerType.Float, false, FloatsPerVertex * 4, 8);
         gl.BindVertexArray(0);
     }
 
@@ -115,7 +115,7 @@ public sealed unsafe class ShapeBatch : IDisposable
         _gl.UseProgram(_program);
         _gl.Uniform2(_uScreen, (float)width, height);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
-        fixed (float* p = _verts) _gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_quads * VerticesPerQuad * FloatsPerVertex * 4), p);
+        _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _verts.AsSpan(0, _quads * VerticesPerQuad * FloatsPerVertex));
         _gl.BindVertexArray(_vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, (uint)(_quads * VerticesPerQuad));
         _gl.BindVertexArray(0);

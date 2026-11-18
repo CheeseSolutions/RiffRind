@@ -29,7 +29,7 @@ internal sealed class GuitarCalibration : IDisposable
     private readonly List<long> _onsets = [];
 
     private Step _step;
-    private NativeFloatRing _tap;
+    private EngineTap? _tap;
     private int _rate, _input;
     private Tuning _tuning = TuningPresets.Default;
     private (int String, int Fret)[] _targets = [];
@@ -114,13 +114,13 @@ internal sealed class GuitarCalibration : IDisposable
         _rate = (int)_status().SampleRate;
         _input = Math.Clamp(s.TunerInput, 0, s.Inputs.Count - 1);
         _tuning = CurrentTuning(s);
-        _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(_input)));
-        if (_tap.IsNull) { _message = "Couldn't tap the input."; _messageColor = Red; return; }
-        _tap.SkipTo(0);
+        _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_input)));
+        if (_tap is null) { _message = "Couldn't tap the input."; _messageColor = Red; return; }
+        _tap.Ring.SkipTo(0);
         _targets = [.. Enumerable.Range(0, _tuning.StringCount).SelectMany(str => new[] { (str, 0), (str, Fretted) })];
         _target = 0;
         _stream = new float[_rate * 3];
-        _base = _tap.ReadPosition;
+        _base = _tap.Ring.ReadPosition;
         _written = 0;
         _blocks.Clear();
         _blockSum = 0;
@@ -133,8 +133,8 @@ internal sealed class GuitarCalibration : IDisposable
 
     private void Stop()
     {
-        if (!_tap.IsNull) _engine.DestroyTap(_tap);
-        _tap = default;
+        _tap?.Dispose();
+        _tap = null;
         _detector = null;
     }
 
@@ -143,11 +143,11 @@ internal sealed class GuitarCalibration : IDisposable
     /// <summary>Reads what arrived this frame and advances the steps.</summary>
     private void Poll()
     {
-        if (_tap.IsNull) return;
+        if (_tap?.Ring is not { } tap) return;
         while (true)
         {
-            var first = _tap.ReadPosition;
-            var n = _tap.Read(_chunk);
+            var first = tap.ReadPosition;
+            var n = tap.Read(_chunk);
             if (n == 0) break;
             var chunk = _chunk.AsSpan(0, n);
             double peak = 0;

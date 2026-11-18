@@ -35,7 +35,7 @@ internal sealed class CalibrationPanel : IDisposable
     private TapAligner? _aligner;
     private SongPlayer? _clicks;
     private long _videoStartNs;
-    private NativeFloatRing _tap;
+    private EngineTap? _tap;
     private OnsetDetector? _detector;
     private double _lastTapAgo = double.MaxValue;
     private long _lastTapNs;
@@ -53,7 +53,7 @@ internal sealed class CalibrationPanel : IDisposable
         _guitar = new GuitarCalibration(engine, status, settings, change);
     }
 
-    private bool EngineRunning => _status() is { State: (int)EngineState.Running, SampleRate: > 0 };
+    private bool EngineRunning => _status() is { State: EngineState.Running, SampleRate: > 0 };
 
     public void Draw()
     {
@@ -138,7 +138,7 @@ internal sealed class CalibrationPanel : IDisposable
         for (var k = 0; k < settings.Inputs.Count; k++) _engine.SetParam(ParamId.InputGainDb, k, -150);
         if (settings.CalibrateWithGuitar)
         {
-            _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(Math.Clamp(settings.TunerInput, 0, settings.Inputs.Count - 1))));
+            _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Math.Clamp(settings.TunerInput, 0, settings.Inputs.Count - 1))));
             // One strum, one onset: pulses are 0.6 s apart, so a long refractory costs nothing.
             _detector = new OnsetDetector((int)_status().SampleRate) { Refractory = 0.3 };
         }
@@ -158,8 +158,8 @@ internal sealed class CalibrationPanel : IDisposable
     {
         var settings = _settings();
         for (var k = 0; k < settings.Inputs.Count; k++) _engine.SetParam(ParamId.InputGainDb, k, settings.Inputs[k].GainDb);
-        if (!_tap.IsNull) _engine.DestroyTap(_tap);
-        _tap = default;
+        _tap?.Dispose();
+        _tap = null;
         _detector = null;
         if (_clicks is not null) _session.EndClicks();
         _clicks = null;
@@ -172,7 +172,7 @@ internal sealed class CalibrationPanel : IDisposable
     private void Poll()
     {
         _onsets.Clear();
-        if (!_tap.IsNull && _detector is not null)
+        if (_tap?.Ring is { } tap && _detector is not null)
         {
             var status = _status();
             // An input frame reaches the engine one block plus the capture latency after it was played.
@@ -181,12 +181,12 @@ internal sealed class CalibrationPanel : IDisposable
             times.Clear();
             while (true)
             {
-                var first = _tap.ReadPosition;
-                var n = _tap.Read(_buffer);
+                var first = tap.ReadPosition;
+                var n = tap.Read(_buffer);
                 if (n == 0) break;
                 var found = _onsets.Count;
                 _detector.Process(_buffer.AsSpan(0, n), first, _onsets);
-                var time = _tap.ReadTime();
+                var time = tap.ReadTime();
                 for (var i = found; i < _onsets.Count; i++) times.Add(time.TimeOf(_onsets[i]) - inputDelayNs);
             }
             _onsets.Clear();

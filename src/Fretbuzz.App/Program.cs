@@ -10,7 +10,7 @@ using Silk.NET.OpenGL;
 if (args.Length >= 2 && args[0] == "--scan-plugin")
 {
     IEngine scanner = NativeEngine.TryLoad(out _) is { } nativeScanner ? nativeScanner : new InProcessEngine();
-    var answer = scanner.NativeRequest(new System.Text.Json.Nodes.JsonObject { ["op"] = "scan", ["path"] = args[1] }.ToJsonString());
+    var answer = scanner.NativeRequest(NativePluginRequest.Scan(args[1])).ToJson();
     Console.Out.Write("\n" + NativePluginCatalog.ScanMarker + answer + "\n");
     Console.Out.Flush();
     Environment.Exit(0); // no plugin teardown: a scan only needs the answer

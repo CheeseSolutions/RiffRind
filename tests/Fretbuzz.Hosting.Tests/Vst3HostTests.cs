@@ -26,19 +26,19 @@ public sealed unsafe class Vst3HostTests : IDisposable
         EngineCore.SetChain(0, new ChainSpec());
     }
 
-    private static JsonObject Request(string json) => (JsonObject)JsonNode.Parse(EngineApi.NativeRequest(json))!;
+    private static JsonObject Request(string json) => (JsonObject)JsonNode.Parse(EngineApi.NativeRequest(System.Text.Encoding.UTF8.GetBytes(json)))!;
     private static string Str(string s) => JsonValue.Create(s).ToJsonString();
 
     private int Create(double rate = 48000)
     {
         var answer = Request($$"""{"op":"create","format":"vst3","path":{{Str(Bundle)}},"id":"{{GainCid}}","rate":{{rate}}}""");
         Assert.Null((string?)answer["error"]);
-        var id = (int)answer["instance"]!;
+        var id = (int)answer["info"]!["instance"]!;
         _created.Add(id);
         return id;
     }
 
-    private static JsonObject Info(int id) => Request($$"""{"op":"info","instance":{{id}}}""");
+    private static JsonObject Info(int id) => Request($$"""{"op":"info","instance":{{id}}}""")["info"]!.AsObject();
 
     private static void Install(int id) => Assert.Null(EngineCore.SetChain(0, new ChainSpec
     {

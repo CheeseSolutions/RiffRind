@@ -123,7 +123,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
             var info = new Asio.ChannelInfo { Channel = c, IsInput = direction == DeviceDirection.Input ? 1 : 0 };
             names.Add(Asio.GetChannelInfo(driver, &info) == Asio.Ok ? Asio.Name(info) : $"{c + 1}");
         }
-        return new DeviceInfo { Direction = (int)direction, ChannelCount = count, Id = name, Description = name, Channels = string.Join(',', names) };
+        return new DeviceInfo { Direction = direction, ChannelCount = count, Id = name, Description = name, Channels = string.Join(',', names) };
     }
 
     public string? Start(in EngineConfig config, IAudioCallback callback)
@@ -248,8 +248,8 @@ public sealed unsafe class AsioBackend : IAudioBackend
             _deviceCache.Remove(_config.OutputDevice);
             if (_callback is not null) Start(_config, _callback);
         }
-        status.Backend = (int)BackendKind.Asio;
-        status.State = (int)(_running ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
+        status.Backend = BackendKind.Asio;
+        status.State = _running ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error;
         status.CaptureLatencyFrames = _running ? _inputLatency : -1;
         status.PlaybackLatencyFrames = _running ? _outputLatency : -1;
         status.OutputConnected = _running ? 1 : 0;

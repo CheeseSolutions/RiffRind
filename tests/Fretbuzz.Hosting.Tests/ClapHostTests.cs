@@ -30,14 +30,17 @@ public sealed unsafe class ClapHostTests : IDisposable
     private static JsonObject Request(object request)
     {
         var json = request is string s ? s : System.Text.Json.JsonSerializer.Serialize(request, request.GetType(), new System.Text.Json.JsonSerializerOptions());
-        return (JsonObject)JsonNode.Parse(EngineApi.NativeRequest(json))!;
+        return (JsonObject)JsonNode.Parse(EngineApi.NativeRequest(System.Text.Encoding.UTF8.GetBytes(json)))!;
     }
+
+    /// <summary>The instance's details (the "info" object of an info answer).</summary>
+    private static JsonObject Info(int id) => Request(new { op = "info", instance = id })["info"]!.AsObject();
 
     private int Create(double rate = 48000)
     {
         var answer = Request($$"""{"op":"create","format":"clap","path":{{JsonValue.Create(PluginPath).ToJsonString()}},"id":"org.fretbuzz.test-gain","rate":{{rate}}}""");
         Assert.Null((string?)answer["error"]);
-        var id = (int)answer["instance"]!;
+        var id = (int)answer["info"]!["instance"]!;
         _created.Add(id);
         return id;
     }
@@ -89,7 +92,7 @@ public sealed unsafe class ClapHostTests : IDisposable
     public void Create_reports_parameters_ports_and_latency()
     {
         var id = Create();
-        var info = Request(new { op = "info", instance = id });
+        var info = Info(id);
         Assert.Equal("Test Gain", (string?)info["name"]);
         Assert.Equal(2, (int)info["outChannels"]!);
         Assert.Equal(32, (int)info["latency"]!);
@@ -128,10 +131,10 @@ public sealed unsafe class ClapHostTests : IDisposable
         Install(id);
         Cycle(0.1f);
         Poke(id, 1); // as if its editor moved the gain to 3
-        var before = (int)Request(new { op = "info", instance = id })["stateGen"]!;
+        var before = (int)Info(id)["stateGen"]!;
         Cycle(0.1f);
         Assert.Equal(3, EngineApi.NativeParam(id, 0));
-        Assert.True((int)Request(new { op = "info", instance = id })["stateGen"]! > before);
+        Assert.True((int)Info(id)["stateGen"]! > before);
         Assert.All(_l, v => Assert.Equal(0.3f, v, 5));
     }
 
@@ -181,7 +184,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         }
         Assert.True(PluginInfo(id, 1) >= 3, "the 10 ms timer fired");
         Assert.Equal(1, PluginInfo(id, 2)); // on_main_thread, once
-        Assert.Equal(64, (int)Request(new { op = "info", instance = id })["latency"]!);
+        Assert.Equal(64, (int)Info(id)["latency"]!);
         Assert.Equal(0, PluginInfo(id, 0));
     }
 
@@ -193,7 +196,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         EngineApi.SetNativeParam(id, 0, 2);
         Cycle(0.1f);
         Assert.Null((string?)Request(new { op = "activate", instance = id, rate = 44100 })["error"]);
-        Assert.Equal(44100, (double)Request(new { op = "info", instance = id })["rate"]!);
+        Assert.Equal(44100, (double)Info(id)["rate"]!);
         Cycle(0.1f);
         Assert.All(_l, v => Assert.Equal(0.2f, v, 5));
         Assert.Equal(1, PluginInfo(id, 4));

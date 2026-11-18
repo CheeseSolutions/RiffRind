@@ -211,13 +211,13 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
 
     public void FillStatus(ref EngineStatus status)
     {
-        status.Backend = (int)BackendKind.PipeWire;
+        status.Backend = BackendKind.PipeWire;
         status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         if (_loop == 0) return;
         Pw.ThreadLoopLock(_loop);
         try
         {
-            status.State = (int)(_running ? EngineState.Running : LastError is null ? EngineState.Stopped : EngineState.Error);
+            status.State = _running ? EngineState.Running : LastError is null ? EngineState.Stopped : EngineState.Error;
             if (!_running) return;
             var desired = _graph.DesiredLinks(_ourNodeId, _inputs, _config.OutputDevice);
             var ours = _graph.Ports.Values.Where(p => p.NodeId == _ourNodeId).ToList();

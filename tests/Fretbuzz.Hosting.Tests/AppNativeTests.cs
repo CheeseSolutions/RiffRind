@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Fretbuzz.Engine;
 using Fretbuzz.Engine.Core;
 using Fretbuzz.Engine.InProcess;
@@ -37,7 +36,7 @@ public sealed class AppNativeTests : IDisposable
     private string ScanHere(string path)
     {
         _scans++;
-        return EngineApi.NativeRequest(new JsonObject { ["op"] = "scan", ["path"] = path }.ToJsonString());
+        return System.Text.Encoding.UTF8.GetString(EngineApi.NativeRequest(NativePluginRequest.Scan(path).ToUtf8()));
     }
 
     private NativePluginCatalog Catalog(Func<string, string>? scan = null)

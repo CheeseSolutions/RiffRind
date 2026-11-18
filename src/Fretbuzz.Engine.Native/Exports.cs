@@ -153,8 +153,8 @@ public static unsafe class Exports
     [UnmanagedCallersOnly(EntryPoint = "fb_native_request")]
     public static int NativeRequest(byte* json, int length)
     {
-        try { _nativeResponse = Encoding.UTF8.GetBytes(EngineApi.NativeRequest(Encoding.UTF8.GetString(json, length))); }
-        catch (Exception e) { _nativeResponse = Encoding.UTF8.GetBytes(new System.Text.Json.Nodes.JsonObject { ["error"] = e.Message }.ToJsonString()); }
+        try { _nativeResponse = EngineApi.NativeRequest(new ReadOnlySpan<byte>(json, length)); }
+        catch (Exception e) { _nativeResponse = NativePluginResponse.Failed(e.Message).ToUtf8(); }
         return _nativeResponse.Length;
     }
 

@@ -21,14 +21,15 @@ Files that fail to scan are listed under "N plugin file(s) couldn't be loaded". 
 
 | Where | What |
 |---|---|
-| `src/Fretbuzz.Audio/Hosting/NativePlugin.cs` | Format-independent instance: parameter queue, audio try-lock, activation handshake, flushes |
-| `src/Fretbuzz.Audio/Hosting/NativePlugins.cs` | Instance registry, main loop (timers, fds), chain block factory |
-| `src/Fretbuzz.Audio/Hosting/Clap.cs` | CLAP host: entry/factory, params, audio ports, state, latency, gui, timers, fds, thread check, log |
-| `src/Fretbuzz.Audio/Hosting/Vst3.cs` | VST3 host: COM objects (host app, component handler, parameter changes, streams, frame, run loop, messages), bundles, state |
-| `src/Fretbuzz.Audio/Hosting/PluginWindow.cs` | Editor windows: X11, Win32 |
-| `src/Fretbuzz.Audio/Hosting/NativeRequests.cs` | The JSON control API (`fb_native_request`) |
-| `src/Fretbuzz.App/NativePluginCatalog.cs` | Folder scan in child processes, cache `~/.config/fretbuzz/native-plugins.json` |
-| `src/Fretbuzz.App/NativeHost.cs` | Blocks ↔ instances, activation at the device rate, state saving |
+| `src/Fretbuzz.Hosting/NativePlugin.cs` | Format-independent instance: parameter queue, audio try-lock, activation handshake, flushes |
+| `src/Fretbuzz.Hosting/NativePlugins.cs` | Instance registry, main loop (timers, fds), `Describe` (what a file offers) |
+| `src/Fretbuzz.Hosting/Clap.cs` | CLAP host: entry/factory, params, audio ports, state, latency, gui, timers, fds, thread check, log |
+| `src/Fretbuzz.Hosting/Vst3.cs` | VST3 host: COM objects (host app, component handler, parameter changes, streams, frame, run loop, messages), bundles, state |
+| `src/Fretbuzz.Hosting/PluginWindow.cs` | Editor windows: X11, Win32 |
+| `src/Fretbuzz.Engine/NativePluginControl.cs` | The control API's types: `NativePluginRequest` / `NativePluginResponse` (the JSON of `fb_native_request`) |
+| `src/Fretbuzz.Engine.Core/NativeControl.cs` | Runs a control request against `Fretbuzz.Hosting`; `NativeBlock.cs` is the chain block |
+| `src/Fretbuzz.Plugins/Native/NativePluginCatalog.cs` | Folder scan in child processes, cache `~/.config/fretbuzz/native-plugins.json` |
+| `src/Fretbuzz.Plugins/Native/NativeHost.cs` | Blocks ↔ instances, activation at the device rate, state saving |
 | `tests/plugins/` | C test plugins (CLAP, VST3) built with gcc by the test project |
 | `third_party/` | CLAP headers (MIT), VST3 C API header (BSD-3) |
 
@@ -36,6 +37,7 @@ Engine ABI v6 adds:
 
 - `fb_native_request` / `fb_native_response` (JSON ops: `scan`, `create`, `destroy`, `info`, `activate`, `state.get`, `state.set`, `gui.open`, `gui.close`, `status`);
 - `fb_native_idle`;
+- since ABI v9 the requests and answers are the typed records in `Fretbuzz.Engine` (an instance's details are under `"info"`); hosts call `IEngine.NativeRequest(NativePluginRequest.Create(...))`, not JSON;
 - `fb_native_param_get` / `fb_native_param_set` / `fb_native_param_text`.
 
 ## Measured

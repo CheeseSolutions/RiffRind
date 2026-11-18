@@ -20,7 +20,7 @@ public sealed class PlayDetection : IDisposable
     private readonly Func<EngineStatus> _status;
     private readonly Func<IPlaySettings> _settings;
     private readonly LiveDetector _detector = new();
-    private NativeFloatRing _tap;
+    private EngineTap? _tap;
     private int _tapInput = -1, _rate;
     private ChartData? _chart;
     private int _nextGroup, _nextHold;
@@ -174,21 +174,21 @@ public sealed class PlayDetection : IDisposable
     {
         StopTake();
         StopListening();
-        _tap = _engine.CreateTap(TapSpec.Of(65536, TapSource.Input(input)));
-        if (_tap.IsNull) return;
+        _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input)));
+        if (_tap is null) return;
         _tapInput = input;
         _rate = rate;
         // An input frame reaches the engine one block plus the capture latency after it was played (as calibrated).
         var inputDelayNs = (long)((status.Frames + Math.Max(0, status.CaptureLatencyFrames)) / status.SampleRate * 1e9);
-        _detector.Start(_tap, rate, inputDelayNs);
+        _detector.Start(_tap.Ring, rate, inputDelayNs);
         if (_chart is not null) Restart(_chart, _session.ChartTime, resetScore: false);
     }
 
     private void StopListening()
     {
         _detector.Stop();
-        if (!_tap.IsNull) _engine.DestroyTap(_tap);
-        _tap = default;
+        _tap?.Dispose();
+        _tap = null;
         _tapInput = -1;
     }
 

@@ -94,7 +94,7 @@ public sealed class SongSession : IDisposable
         get
         {
             var s = _status();
-            return s.State == (int)EngineState.Running && s.SampleRate > 0;
+            return s.State == EngineState.Running && s.SampleRate > 0;
         }
     }
 

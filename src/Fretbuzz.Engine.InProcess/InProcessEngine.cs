@@ -2,6 +2,7 @@ using Fretbuzz.Engine.Core;
 
 namespace Fretbuzz.Engine.InProcess;
 
+/// <summary>The engine core called directly: no C ABI, no JSON in between.</summary>
 public sealed class InProcessEngine : IEngine
 {
     public string Mode => "in-process";
@@ -9,9 +10,9 @@ public sealed class InProcessEngine : IEngine
 
     public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind)
     {
-        var buffer = new DeviceInfo[128];
+        var buffer = new DeviceInfo[EngineAbi.MaxDevices];
         var n = EngineApi.ListDevices(kind, buffer);
-        return buffer.AsSpan(0, Math.Min(n, buffer.Length)).ToArray();
+        return buffer.AsSpan(0, Math.Clamp(n, 0, buffer.Length)).ToArray();
     }
 
     public int CreateBridge() => EngineApi.CreateBridge();
@@ -19,7 +20,7 @@ public sealed class InProcessEngine : IEngine
     public void DestroyBridge(int id) => EngineApi.DestroyBridge(id);
     public nint BridgeSignal => EngineApi.BridgeSignal();
     public void SetPluginCallback(nint callback) => EngineApi.SetPluginCallback(callback);
-    public string NativeRequest(string json) => EngineApi.NativeRequest(json);
+    public NativePluginResponse NativeRequest(NativePluginRequest request) => NativeControl.Handle(request);
     public void NativeIdle() => EngineApi.NativeIdle();
     public double NativeParam(int instance, int index) => EngineApi.NativeParam(instance, index);
     public void SetNativeParam(int instance, int index, double value) => EngineApi.SetNativeParam(instance, index, value);
@@ -40,7 +41,7 @@ public sealed class InProcessEngine : IEngine
     public void DestroyTap(NativeFloatRing tap) => EngineApi.DestroyTap(tap.Pointer);
     public SongStream CreateSongStream(int frames) => new(EngineApi.CreateSongStream(frames));
     public void DestroySongStream(SongStream stream) => EngineApi.DestroySongStream(stream.Pointer);
-    public string? SetChain(int input, string json) => EngineApi.SetChain(input, System.Text.Encoding.UTF8.GetBytes(json));
+    public string? SetChain(int input, ChainSpec chain) => EngineCore.SetChain(input, chain);
     public void SetBlockParam(int input, int block, int param, float value) => EngineApi.SetBlockParam(input, block, param, value);
     public void SetBlockEnabled(int input, int block, bool enabled) => EngineApi.SetBlockEnabled(input, block, enabled);
 

@@ -4,12 +4,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TieredPGO>true</TieredPGO>
     <PublishAot Condition="'$(BenchAot)' == 'true'">true</PublishAot>
-    <CppCompilerAndLinker Condition="$([MSBuild]::IsOSPlatform('Linux'))">gcc</CppCompilerAndLinker>
   </PropertyGroup>
   <!-- Dev benchmark (S3). Publish with -p:BenchAot=true (and optionally -p:IlcInstructionSet=...) to measure the engine's code generation. -->
   <ItemGroup>
-    <!-- Same patched ILCompiler as the engine (GHSA-p3jp-9v83-76w9 on Fedora's 10.0.13). -->
-    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
     <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
   </ItemGroup>

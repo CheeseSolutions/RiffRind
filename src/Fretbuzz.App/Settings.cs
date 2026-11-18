@@ -197,7 +197,7 @@ public sealed record Settings : IPlaySettings
     {
         var config = new EngineConfig
         {
-            Backend = (int)Backend,
+            Backend = Backend,
             Frames = Frames,
             InputCount = Math.Min(Inputs.Count, EngineAbi.MaxInputs),
             Flags = AllowSharedMode ? EngineFlags.AllowSharedMode : EngineFlags.None,

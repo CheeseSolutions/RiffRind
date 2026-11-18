@@ -42,6 +42,8 @@ public sealed record ChainSpec
 
     public string ToJson() => JsonSerializer.Serialize(this, ChainJson.Default.ChainSpec);
 
+    public byte[] ToUtf8() => JsonSerializer.SerializeToUtf8Bytes(this, ChainJson.Default.ChainSpec);
+
     public static ChainSpec FromJson(string json) => JsonSerializer.Deserialize(json, ChainJson.Default.ChainSpec) ?? new ChainSpec();
 
     public static ChainSpec FromJson(ReadOnlySpan<byte> utf8) => JsonSerializer.Deserialize(utf8, ChainJson.Default.ChainSpec) ?? new ChainSpec();
@@ -49,7 +51,7 @@ public sealed record ChainSpec
 
 [JsonSourceGenerationOptions(WriteIndented = false)]
 [JsonSerializable(typeof(ChainSpec))]
-public sealed partial class ChainJson : JsonSerializerContext;
+internal sealed partial class ChainJson : JsonSerializerContext;
 
 /// <summary>Block types the engine provides besides the built-in effects (the host resolves them before sending a chain).</summary>
 public static class BlockTypes

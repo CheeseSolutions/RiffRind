@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- One ImGui call ImGui.NET has no safe overload for (PassThroughUi.BeginTab). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The isolated engine next to the app (Directory.Build.targets). -->
+    <CopyNativeEngine>true</CopyNativeEngine>
     <AssemblyName>fretbuzz</AssemblyName>
     <RootNamespace>Fretbuzz.App</RootNamespace>
   </PropertyGroup>
@@ -22,15 +26,5 @@
     <ProjectReference Include="../Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.App.Tests" />
-  </ItemGroup>
-  <!-- The isolated engine (scripts/publish-engine.sh). Without it the app runs the engine in-process. -->
-  <PropertyGroup>
-    <EngineArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</EngineArch>
-    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(EngineArch)</EngineRid>
-    <EngineRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-$(EngineArch)</EngineRid>
-    <EngineRid Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx-$(EngineArch)</EngineRid>
-  </PropertyGroup>
-  <ItemGroup>
-    <None Include="../../artifacts/engine/$(EngineRid)/fretbuzz_engine.*" Exclude="../../artifacts/engine/**/*.dbg;../../artifacts/engine/**/*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
   </ItemGroup>
 </Project>
