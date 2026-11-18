@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Fretbuzz.Songs.Audio;
+using Fretbuzz.Formats.Wav;
 
 namespace S4.Detection;
 
@@ -38,7 +38,7 @@ public static class GuitarSet
         }
         float[] audio;
         int rate;
-        using (var reader = AudioReader.Open(File.OpenRead(wav), "wav"))
+        using (var reader = new WavReader(File.OpenRead(wav)))
         {
             rate = reader.SampleRate;
             var ch = reader.Channels;

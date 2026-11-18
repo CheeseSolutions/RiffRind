@@ -1,15 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <IsPackable>false</IsPackable>
-  </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup>
-    <Using Include="Xunit" />
     <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />

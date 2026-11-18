@@ -1,3 +1,5 @@
+using Fretbuzz.Engine;
+
 namespace Fretbuzz.Audio.CoreAudio;
 
 /// <summary>
@@ -11,7 +13,7 @@ public sealed class CoreAudioBackend : IAudioBackend
     public string Name => "CoreAudio";
     public bool IsAvailable => false;
     public IReadOnlyList<DeviceInfo> ListDevices() => [];
-    public string? Start(in EngineConfig config) => "The CoreAudio backend is not implemented yet.";
+    public string? Start(in EngineConfig config, IAudioCallback callback) => "The CoreAudio backend is not implemented yet.";
     public void Stop() { }
 
     public void FillStatus(ref EngineStatus status)

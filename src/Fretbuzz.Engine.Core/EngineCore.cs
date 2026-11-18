@@ -1,0 +1,403 @@
+using System.Runtime.InteropServices;
+using Fretbuzz.Audio;
+using Fretbuzz.Dsp;
+using Fretbuzz.Dsp.Effects;
+
+namespace Fretbuzz.Engine.Core;
+
+/// <summary>
+/// The real-time kernel: N inputs, each with its gain and effect chain, mixed in stereo; master volume and mute,
+/// meters, health counters and taps. <see cref="Process"/> runs on the backend's audio
+/// thread and never allocates, locks, logs or does I/O. Everything else is called from control threads.
+/// One engine per process (static state), which is what the C ABI exposes.
+/// </summary>
+public static unsafe class EngineCore
+{
+    /// <summary>Largest block <see cref="Process"/> handles.</summary>
+    public const int MaxFrames = IAudioCallback.MaxFrames;
+
+    /// <summary>What backends drive (see <see cref="IAudioBackend.Start"/>).</summary>
+    public static readonly IAudioCallback Callback = new Kernel();
+
+    private sealed class Kernel : IAudioCallback
+    {
+        public void OnStart(int inputCount) => EngineCore.OnStart(inputCount);
+
+        public void Process(float** inputs, int inputCount, float* outL, float* outR, int frames, int sampleRate,
+            long cycleStartNs, long periodNs, long position, bool backendXrun) =>
+            EngineCore.Process(inputs, inputCount, outL, outR, frames, sampleRate, cycleStartNs, periodNs, position, backendXrun);
+    }
+    private const int MaxInputs = EngineAbi.MaxInputs;
+    private const int MaxTaps = 16;
+
+    // Parameters: written by control threads (single float stores are atomic), read once per callback.
+    private static readonly float[] InputGains = [1f, 1f, 1f, 1f];
+    private static float _outputGain = 1f;
+    private static int _mute;
+
+    // Audio-thread state.
+    private static readonly float[] CurrentInGains = [1f, 1f, 1f, 1f];
+    private static float _currentOutGain = 1f;
+    private static long _lastPosition = -1, _lastDuration;
+    private static readonly float[] InRmsSmoothed = new float[MaxInputs];
+    private static float _outRmsSmoothed;
+    private static int _resetRequested;
+    private static long _warmupEndNs;
+    // Audio-thread scratch: the chain being processed (L/R), the mix (L/R), the effects' dry copies (L/R).
+    private static readonly float* ChainL = Alloc(), ChainR = Alloc(), MixL = Alloc(), MixR = Alloc(), DryL = Alloc(), DryR = Alloc();
+    private static float* Alloc() => (float*)NativeMemory.AllocZeroed(MaxFrames * sizeof(float));
+
+    /// <summary>One chain per input, published by reference (see <see cref="SetChain"/>).</summary>
+    private static readonly Chain[] Chains = [Chain.Empty, Chain.Empty, Chain.Empty, Chain.Empty];
+    private static readonly Lock ChainLock = new(); // control threads only
+    private static readonly float* TapScratch = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(MaxFrames * EngineAbi.MaxTapChannels * sizeof(float));
+
+    /// <summary>Health counters ignore the first half second: the graph reconfigures (quantum, links) while we join it.</summary>
+    public static long WarmupNs { get; set; } = 500_000_000;
+
+    // Shared counters (audio thread writes, control threads read).
+    private static readonly float[] InPeaks = new float[MaxInputs];
+    private static readonly long[] InClips = new long[MaxInputs];
+    private static float _outPeak;
+    private static long _cycles, _late, _skipped, _backendXruns, _allocated;
+    private static int _frames, _sampleRate, _inputCount;
+    private static readonly TimingHistogram CallbackUs = new(bucketMicros: 5, bucketCount: 4000);
+    private static readonly TimingHistogram EndOffsetUs = new(bucketMicros: 10, bucketCount: 4000);
+
+    // Taps: a slot is published by writing its ring pointer last; the audio thread reads pointer, then spec.
+    private static readonly nint[] TapRings = new nint[MaxTaps];
+    private static readonly TapSpec[] TapSpecs = new TapSpec[MaxTaps];
+    private static readonly Lock TapLock = new(); // control threads only
+    // The song's backing audio (M8): one stream, published by pointer like a tap.
+    private static nint _song;
+    private static readonly Lock SongLock = new(); // control threads only
+
+    /// <summary>Odd while a callback is running; lets <see cref="DestroyTap"/> wait until no callback still uses a ring.</summary>
+    private static long _callbackGeneration;
+
+    public static void SetParam(ParamId id, int index, float value)
+    {
+        switch (id)
+        {
+            case ParamId.InputGainDb when index is >= 0 and < MaxInputs: Volatile.Write(ref InputGains[index], SampleMath.DbToGain(value)); break;
+            case ParamId.OutputVolumeDb: Volatile.Write(ref _outputGain, SampleMath.DbToGain(value)); break;
+            case ParamId.Mute: Volatile.Write(ref _mute, value != 0 ? 1 : 0); break;
+        }
+    }
+
+    private static float TargetOutGain => Volatile.Read(ref _outputGain) * (Volatile.Read(ref _mute) != 0 ? 0f : 1f);
+
+    /// <summary>Called by a backend before it starts its audio thread.</summary>
+    public static void OnStart(int inputCount)
+    {
+        _lastPosition = -1;
+        _warmupEndNs = 0;
+        Volatile.Write(ref _inputCount, Math.Clamp(inputCount, 0, MaxInputs));
+        for (var i = 0; i < MaxInputs; i++) CurrentInGains[i] = Volatile.Read(ref InputGains[i]);
+        _currentOutGain = TargetOutGain;
+        ResetCounters();
+    }
+
+    /// <summary>Asks the audio thread to clear the counters at its next callback.</summary>
+    public static void RequestReset() => Volatile.Write(ref _resetRequested, 1);
+
+    private static void ResetCounters()
+    {
+        _cycles = _late = _skipped = _backendXruns = _allocated = 0;
+        _outPeak = _outRmsSmoothed = 0;
+        for (var i = 0; i < MaxInputs; i++) InPeaks[i] = InRmsSmoothed[i] = InClips[i] = 0;
+        CallbackUs.Reset();
+        EndOffsetUs.Reset();
+    }
+
+    // ---------------- taps ----------------
+
+    /// <summary>
+    /// Creates a tap: the listed signals, frame-interleaved, in a new ring that only the caller reads.
+    /// Returns the ring, or a null ring if all slots are used. Control thread.
+    /// </summary>
+    public static NativeFloatRing CreateTap(in TapSpec spec)
+    {
+        if (spec.ChannelCount is < 1 or > EngineAbi.MaxTapChannels) throw new ArgumentOutOfRangeException(nameof(spec), "1..8 channels");
+        for (var c = 0; c < spec.ChannelCount; c++)
+        {
+            var source = spec.Sources[c];
+            if (source is not (TapSource.ChainOutput or TapSource.ChainOutputRight) && source is < 0 or >= MaxInputs) throw new ArgumentOutOfRangeException(nameof(spec), $"bad source {source}");
+        }
+        lock (TapLock)
+        {
+            for (var slot = 0; slot < MaxTaps; slot++)
+            {
+                if (TapRings[slot] != 0) continue;
+                var ring = NativeFloatRing.Allocate(Math.Max(spec.CapacityFrames, MaxFrames) * spec.ChannelCount);
+                TapSpecs[slot] = spec;
+                Volatile.Write(ref TapRings[slot], ring.Pointer); // publish last
+                return ring;
+            }
+        }
+        return default;
+    }
+
+    /// <summary>Removes a tap and frees its ring once no callback can still be writing to it. Control thread.</summary>
+    public static void DestroyTap(NativeFloatRing ring)
+    {
+        if (ring.IsNull) return;
+        lock (TapLock)
+        {
+            var slot = Array.IndexOf(TapRings, ring.Pointer);
+            if (slot < 0) return;
+            Volatile.Write(ref TapRings[slot], 0);
+            WaitForCallbackBoundary(); // a callback that started before the unpublish may still hold the pointer
+            ring.Free();
+        }
+    }
+
+    // ---------------- song stream ----------------
+
+    /// <summary>
+    /// Creates the song stream (at least <paramref name="frames"/> stereo frames of buffer) and starts mixing it
+    /// into the output. Returns a null stream if one already exists. Control thread.
+    /// </summary>
+    public static SongStream CreateSongStream(int frames)
+    {
+        lock (SongLock)
+        {
+            if (_song != 0) return default;
+            var stream = SongStream.Allocate(Math.Clamp(frames, 1024, 1 << 22));
+            Volatile.Write(ref _song, stream.Pointer);
+            return stream;
+        }
+    }
+
+    /// <summary>Stops mixing the song stream and frees it once no callback can still be using it. Control thread.</summary>
+    public static void DestroySongStream(SongStream stream)
+    {
+        if (stream.IsNull) return;
+        lock (SongLock)
+        {
+            if (_song != stream.Pointer) return;
+            Volatile.Write(ref _song, 0);
+            WaitForCallbackBoundary();
+            stream.Free();
+        }
+    }
+
+    /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
+    internal static void WaitForCallbackBoundary()
+    {
+        var generation = Volatile.Read(ref _callbackGeneration);
+        var deadline = Environment.TickCount64 + 500;
+        while ((generation & 1) == 1 && Volatile.Read(ref _callbackGeneration) == generation && Environment.TickCount64 < deadline)
+            Thread.Sleep(0);
+    }
+
+    // ---------------- effect chains ----------------
+
+    /// <summary>
+    /// Installs a chain for one input, keeping the instances (and tails) of blocks whose id and type are unchanged.
+    /// Returns null on success or an error (unknown types are skipped, the rest is installed). Control thread.
+    /// </summary>
+    public static string? SetChain(int input, ChainSpec spec)
+    {
+        if (input is < 0 or >= MaxInputs) return $"input {input} out of range";
+        lock (ChainLock)
+        {
+            var current = Volatile.Read(ref Chains[input]);
+            var chain = ChainBuilder.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors);
+            Volatile.Write(ref Chains[input], chain);
+            if (dropped.Count > 0)
+            {
+                WaitForCallbackBoundary(); // the audio thread may still be running the old chain
+                foreach (var effect in dropped) effect.Dispose();
+            }
+            return errors.Count == 0 ? null : string.Join("; ", errors);
+        }
+    }
+
+    /// <summary>Lock-free parameter change on a block of the current chain. Control thread.</summary>
+    public static void SetBlockParam(int input, int block, int param, float value)
+    {
+        if (input is < 0 or >= MaxInputs) return;
+        var blocks = Volatile.Read(ref Chains[input]).Blocks;
+        if ((uint)block < (uint)blocks.Count) blocks[block].SetParam(param, value);
+    }
+
+    public static void SetBlockEnabled(int input, int block, bool enabled)
+    {
+        if (input is < 0 or >= MaxInputs) return;
+        var blocks = Volatile.Read(ref Chains[input]).Blocks;
+        if ((uint)block < (uint)blocks.Count) blocks[block].Enabled = enabled;
+    }
+
+    /// <summary>The current chain of an input (tests, diagnostics).</summary>
+    public static Chain ChainOf(int input) => Volatile.Read(ref Chains[input]);
+
+    // ---------------- audio thread ----------------
+
+    /// <summary>One audio cycle (see <see cref="IAudioCallback.Process"/>).</summary>
+    public static void Process(float** inputs, int inputCount, float* outL, float* outR, int frames, int sampleRate,
+        long cycleStartNs, long periodNs, long position, bool backendXrun)
+    {
+        Interlocked.Increment(ref _callbackGeneration); // odd: inside
+        var entryNs = Monotonic.NowNs();
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        frames = Math.Min(frames, MaxFrames);
+        inputCount = Math.Min(inputCount, MaxInputs);
+
+        if (Volatile.Read(ref _resetRequested) != 0)
+        {
+            ResetCounters();
+            Volatile.Write(ref _resetRequested, 0);
+        }
+        if (_warmupEndNs == 0) _warmupEndNs = entryNs + WarmupNs;
+        var counting = entryNs >= _warmupEndNs;
+
+        if (backendXrun && counting) _backendXruns++;
+        if (position >= 0)
+        {
+            if (_lastPosition >= 0 && position != _lastPosition + _lastDuration && counting) _skipped++;
+            _lastPosition = position;
+            _lastDuration = frames;
+        }
+        _frames = frames;
+        _sampleRate = sampleRate;
+        var rmsCoefficient = MathF.Min(1f, frames / (0.3f * (sampleRate > 0 ? sampleRate : 48000)));
+
+        // Per input: × gain (ramped over the block against zipper noise) → its chain → the stereo mix.
+        new Span<float>(MixL, frames).Clear();
+        new Span<float>(MixR, frames).Clear();
+        var rate = sampleRate > 0 ? sampleRate : 48000;
+        for (var k = 0; k < inputCount; k++)
+        {
+            var input = inputs[k];
+            var target = Volatile.Read(ref InputGains[k]);
+            var gain = CurrentInGains[k];
+            var step = (target - gain) / frames;
+            float peak = 0, sumSq = 0;
+            var clipped = false;
+            if (input != null)
+            {
+                for (var i = 0; i < frames; i++)
+                {
+                    gain += step;
+                    var x = input[i] * gain;
+                    var ax = MathF.Abs(x);
+                    if (ax > peak) peak = ax;
+                    if (ax >= 1f) clipped = true;
+                    sumSq += x * x;
+                    ChainL[i] = x;
+                }
+            }
+            else new Span<float>(ChainL, frames).Clear();
+            CurrentInGains[k] = target;
+            if (clipped) InClips[k]++;
+            if (peak > Volatile.Read(ref InPeaks[k])) Volatile.Write(ref InPeaks[k], peak);
+            InRmsSmoothed[k] += rmsCoefficient * (sumSq / frames - InRmsSmoothed[k]);
+
+            var chain = Volatile.Read(ref Chains[k]);
+            var stereo = chain.Process(ChainL, ChainR, frames, rate, DryL, DryR);
+            var right = stereo ? ChainR : ChainL;
+            for (var i = 0; i < frames; i++)
+            {
+                MixL[i] += ChainL[i];
+                MixR[i] += right[i];
+            }
+        }
+
+        WriteTaps(inputs, inputCount, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
+
+        // The song after the taps (recordings stay guitar-only), before the master volume.
+        var song = Volatile.Read(ref _song);
+        if (song != 0) new SongStream(song).Mix(MixL, MixR, frames, rate, cycleStartNs > 0 ? cycleStartNs : entryNs);
+
+        // Master volume and mute → outputs.
+        var targetOut = TargetOutGain;
+        var outGain = _currentOutGain;
+        var outStep = (targetOut - outGain) / frames;
+        float outPeak = 0, outSq = 0;
+        for (var i = 0; i < frames; i++)
+        {
+            outGain += outStep;
+            var yl = MixL[i] * outGain;
+            var yr = MixR[i] * outGain;
+            var ay = MathF.Max(MathF.Abs(yl), MathF.Abs(yr));
+            if (ay > outPeak) outPeak = ay;
+            outSq += 0.5f * (yl * yl + yr * yr);
+            if (outL != null) outL[i] = yl;
+            if (outR != null) outR[i] = yr;
+        }
+        _currentOutGain = targetOut;
+        if (outPeak > Volatile.Read(ref _outPeak)) Volatile.Write(ref _outPeak, outPeak);
+        _outRmsSmoothed += rmsCoefficient * (outSq / frames - _outRmsSmoothed);
+
+        _allocated += GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        var endNs = Monotonic.NowNs();
+        if (counting)
+        {
+            CallbackUs.Record((endNs - entryNs) / 1000);
+            if (cycleStartNs > 0)
+            {
+                var endOffset = endNs - cycleStartNs;
+                EndOffsetUs.Record(endOffset / 1000);
+                if (endOffset > periodNs) _late++;
+            }
+            Volatile.Write(ref _cycles, _cycles + 1);
+        }
+        Interlocked.Increment(ref _callbackGeneration); // even: outside
+    }
+
+    private static void WriteTaps(float** inputs, int inputCount, int frames, int rate, long cycleNs)
+    {
+        for (var slot = 0; slot < MaxTaps; slot++)
+        {
+            var pointer = Volatile.Read(ref TapRings[slot]);
+            if (pointer == 0) continue;
+            ref readonly var spec = ref TapSpecs[slot];
+            var channels = spec.ChannelCount;
+            for (var c = 0; c < channels; c++)
+            {
+                var source = spec.Sources[c];
+                var src = source switch
+                {
+                    TapSource.ChainOutput => MixL,
+                    TapSource.ChainOutputRight => MixR,
+                    _ => source < inputCount ? inputs[source] : null,
+                };
+                var dst = TapScratch + c;
+                if (src == null)
+                    for (var i = 0; i < frames; i++) dst[i * channels] = 0f;
+                else
+                    for (var i = 0; i < frames; i++) dst[i * channels] = src[i];
+            }
+            var ring = new NativeFloatRing(pointer);
+            ring.PublishTime(cycleNs, rate);
+            ring.TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
+        }
+    }
+
+    /// <summary>Fills the core fields of a status snapshot and resets the peak meters.</summary>
+    public static void FillStatus(ref EngineStatus s)
+    {
+        s.Frames = Volatile.Read(ref _frames);
+        s.SampleRate = Volatile.Read(ref _sampleRate);
+        s.InputCount = Volatile.Read(ref _inputCount);
+        for (var k = 0; k < MaxInputs; k++)
+        {
+            s.Inputs[k].Peak = Interlocked.Exchange(ref InPeaks[k], 0f);
+            s.Inputs[k].Rms = MathF.Sqrt(Volatile.Read(ref InRmsSmoothed[k]));
+            s.Inputs[k].Clips = Volatile.Read(ref InClips[k]);
+        }
+        s.OutputPeak = Interlocked.Exchange(ref _outPeak, 0f);
+        s.OutputRms = MathF.Sqrt(Volatile.Read(ref _outRmsSmoothed));
+        s.Cycles = Volatile.Read(ref _cycles);
+        s.LateCallbacks = Volatile.Read(ref _late);
+        s.SkippedCycles = Volatile.Read(ref _skipped);
+        s.BackendXruns = Volatile.Read(ref _backendXruns);
+        s.BytesAllocatedInCallback = Volatile.Read(ref _allocated);
+        s.CallbackP99Us = (int)CallbackUs.Percentile(0.99);
+        s.CallbackMaxUs = (int)CallbackUs.MaxMicros;
+        s.EndOffsetP999Us = (int)EndOffsetUs.Percentile(0.999);
+        s.EndOffsetMaxUs = (int)EndOffsetUs.MaxMicros;
+        s.EngineGcCount = GC.CollectionCount(0);
+    }
+}

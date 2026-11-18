@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Guitar Pro 3-7 (and MusicXML, alphaTex) into Fretbuzz.Songs, read with alphaTab. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <!-- Guitar Pro 3-7 and MusicXML import (MPL-2.0, used unmodified as a library). -->
+    <PackageReference Include="AlphaTab" />
+  </ItemGroup>
+</Project>

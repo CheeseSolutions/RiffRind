@@ -1,4 +1,4 @@
-using Fretbuzz.Analysis;
+using Fretbuzz.Dsp.Spectral;
 
 namespace S4.Detection;
 
@@ -8,7 +8,7 @@ public sealed class Spectra
     public const int Window = 2048, Padded = 8192;
     private readonly float[] _x;
     private readonly int _rate;
-    private readonly Fft _fft = new(Padded);
+    private readonly FftDouble _fft = new(Padded);
     private readonly double[] _re = new double[Padded], _im = new double[Padded], _hann = new double[Window];
 
     public Spectra(float[] samples, int sampleRate)

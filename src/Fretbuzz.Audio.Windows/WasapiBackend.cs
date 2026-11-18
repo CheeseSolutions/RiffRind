@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Fretbuzz.Engine;
 using static Fretbuzz.Audio.Windows.Wasapi;
 using static Fretbuzz.Audio.Windows.Win32;
 
@@ -19,6 +20,8 @@ namespace Fretbuzz.Audio.Windows;
 /// </remarks>
 public sealed unsafe class WasapiBackend : IAudioBackend
 {
+    /// <summary>The kernel the audio thread drives (set by <see cref="Start"/>).</summary>
+    private static IAudioCallback? _callback;
     private RenderStream? _render;
     private readonly List<CaptureStream> _captures = [];
     private readonly DriftCompensator?[] _compensators = new DriftCompensator?[EngineAbi.MaxInputs];
@@ -104,16 +107,16 @@ public sealed unsafe class WasapiBackend : IAudioBackend
         finally { Release(collection); }
     }
 
-    public string? Start(in EngineConfig config)
+    public string? Start(in EngineConfig config, IAudioCallback callback)
     {
         if (!IsAvailable) return "WASAPI is not available.";
         Stop();
         _lastError = null;
         var inputs = config.InputList();
         if (inputs.Any(i => i.Device.Length == 0) || config.OutputDevice.Length == 0) return _lastError = "Choose an output and a device for every input.";
-        EngineCore.OnStart(inputs.Count);
+        (_callback = callback).OnStart(inputs.Count);
 
-        var frames = Math.Clamp(config.Frames, 16, EngineCore.MaxFrames);
+        var frames = Math.Clamp(config.Frames, 16, IAudioCallback.MaxFrames);
         var allowShared = (config.Flags & EngineFlags.AllowSharedMode) != 0;
         _render = new RenderStream(this, config.OutputDevice, frames, allowShared);
         if (_render.Launch() is { } renderError) { Stop(); return _lastError = $"Output: {renderError}"; }
@@ -377,7 +380,7 @@ public sealed unsafe class WasapiBackend : IAudioBackend
             uint bufferFrames;
             Check(GetBufferSize(Client, &bufferFrames), "Reading the buffer size");
             BufferFrames = (int)bufferFrames;
-            if (BufferFrames > EngineCore.MaxFrames) throw new WasapiException(E_UnsupportedFormat, $"Buffer of {BufferFrames} frames is too large");
+            if (BufferFrames > IAudioCallback.MaxFrames) throw new WasapiException(E_UnsupportedFormat, $"Buffer of {BufferFrames} frames is too large");
             long latency;
             LatencyFrames = GetStreamLatency(Client, &latency) >= 0 && latency > 0 ? (int)Math.Round(latency * 1e-7 * Rate) : BufferFrames;
             if (Shared) LatencyFrames += BufferFrames; // the shared engine's own buffer on top of the stream latency
@@ -462,7 +465,7 @@ public sealed unsafe class WasapiBackend : IAudioBackend
                     var xrun = Interlocked.Exchange(ref Backend._xrunPending, 0) != 0 || total != underruns;
                     underruns = total;
 
-                    EngineCore.Process(inputs, inputCount, outL, outR, n, Rate, now, (long)(n * 1e9 / Rate), -1, xrun);
+                    _callback!.Process(inputs, inputCount, outL, outR, n, Rate, now, (long)(n * 1e9 / Rate), -1, xrun);
 
                     var hr = RenderGetBuffer(Service, (uint)n, &data);
                     if (hr == E_DeviceInvalidated) { _lost = true; break; }

@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Fretbuzz.Songs.Audio;
+using Fretbuzz.Formats.Wem;
 
 namespace Fretbuzz.Songs.Tests;
 

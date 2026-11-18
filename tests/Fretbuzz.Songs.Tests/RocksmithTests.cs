@@ -1,7 +1,8 @@
 using System.Text;
 using System.Xml.Linq;
-using Fretbuzz.Analysis;
-using Fretbuzz.Songs.Rocksmith;
+using Fretbuzz.Formats.Psarc;
+using Fretbuzz.Formats.Rocksmith;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.Songs.Tests;
 
@@ -153,7 +154,7 @@ public sealed class RocksmithTests : IDisposable
         var text = Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("hello rocksmith ", 2000)));
         var path = Path.Combine(_dir, "blocks.psarc");
         File.WriteAllBytes(path, TestFiles.Psarc([("a/noise.bin", noise), ("b/text.txt", text), ("c/empty", [])], _keys.Psarc, blockSize: 4096));
-        using var archive = Psarc.Open(path, _keys.Psarc);
+        using var archive = PsarcArchive.Open(path, _keys.Psarc);
         Assert.Equal(["a/noise.bin", "b/text.txt", "c/empty"], archive.Entries.Select(e => e.Name));
         Assert.Equal(noise, archive.Read("a/noise.bin"));
         Assert.Equal(text, archive.Read("B/TEXT.TXT"));
@@ -170,7 +171,7 @@ public sealed class RocksmithTests : IDisposable
         fake[1] = 0xDA;
         var path = Path.Combine(_dir, "fake.psarc");
         File.WriteAllBytes(path, TestFiles.Psarc([("audio/windows/1.wem", fake)], _keys.Psarc, blockSize: 4096));
-        using var archive = Psarc.Open(path, _keys.Psarc);
+        using var archive = PsarcArchive.Open(path, _keys.Psarc);
         Assert.Equal(fake, archive.Read("audio/windows/1.wem"));
     }
 
@@ -178,7 +179,7 @@ public sealed class RocksmithTests : IDisposable
     public void Missing_and_wrong_keys_give_clear_errors()
     {
         var path = Dlc(_keys, withBass: false);
-        Assert.Throws<MissingKeyException>(() => Psarc.Open(path, null));
+        Assert.Throws<MissingKeyException>(() => PsarcArchive.Open(path, null));
         var wrong = TestFiles.RandomKeys();
         var e = Assert.ThrowsAny<Exception>(() => RocksmithImporter.Import(path, wrong, []));
         Assert.True(e is InvalidDataException, e.ToString());

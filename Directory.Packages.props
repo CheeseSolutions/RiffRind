@@ -1,0 +1,23 @@
+<Project>
+  <!-- Central package management: every NuGet version lives here. Licenses: permissive only (CLAUDE.md). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup Label="App">
+    <PackageVersion Include="AlphaTab" Version="1.9.0" />                 <!-- MPL-2.0: Guitar Pro / MusicXML -->
+    <PackageVersion Include="NVorbis" Version="0.10.5" />                 <!-- MIT: Ogg Vorbis -->
+    <PackageVersion Include="ppy.SDL3-CS" Version="2026.1002.1" />        <!-- MIT (SDL: zlib) -->
+    <PackageVersion Include="Silk.NET.OpenGL" Version="2.22.0" />         <!-- MIT -->
+    <PackageVersion Include="ImGui.NET" Version="1.91.6.1" />             <!-- MIT -->
+    <PackageVersion Include="StbTrueTypeSharp" Version="1.26.13" />       <!-- MIT / Unlicense -->
+  </ItemGroup>
+  <ItemGroup Label="Analyzers">
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine in the host's own runtime (development, and the fallback when the NativeAOT library is missing). Shares the app's GC: not for real use (ADR 0001). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
+  </ItemGroup>
+</Project>

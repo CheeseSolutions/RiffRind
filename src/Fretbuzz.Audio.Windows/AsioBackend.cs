@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Fretbuzz.Engine;
 using Microsoft.Win32;
 using static Fretbuzz.Audio.Windows.Win32;
 
@@ -17,6 +18,8 @@ namespace Fretbuzz.Audio.Windows;
 /// </remarks>
 public sealed unsafe class AsioBackend : IAudioBackend
 {
+    /// <summary>The kernel the audio thread drives (set by <see cref="Start"/>).</summary>
+    private static IAudioCallback? _callback;
     // Callback state: ASIO hosts one driver per process, and the callbacks carry no context pointer.
     private static nint _driver;
     private static Asio.BufferInfo* _infos;
@@ -123,7 +126,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
         return new DeviceInfo { Direction = (int)direction, ChannelCount = count, Id = name, Description = name, Channels = string.Join(',', names) };
     }
 
-    public string? Start(in EngineConfig config)
+    public string? Start(in EngineConfig config, IAudioCallback callback)
     {
         if (!IsAvailable) return "No ASIO driver is installed.";
         Stop();
@@ -137,9 +140,9 @@ public sealed unsafe class AsioBackend : IAudioBackend
 
         try
         {
-            var frames = Math.Clamp(config.Frames, 16, EngineCore.MaxFrames);
+            var frames = Math.Clamp(config.Frames, 16, IAudioCallback.MaxFrames);
             Sta.Invoke(() => Open(entry.Name, entry.Clsid, inputs, frames));
-            EngineCore.OnStart(inputs.Count);
+            (_callback = callback).OnStart(inputs.Count);
             var error = Sta.Invoke(() => Asio.Start(_driver));
             if (error != Asio.Ok) throw new InvalidOperationException($"start failed: {Asio.Describe(error)}");
             _running = true;
@@ -172,7 +175,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
         int min, max, preferred, granularity;
         Check(Asio.GetBufferSize(_driver, &min, &max, &preferred, &granularity), "reading the buffer sizes");
         _frames = Asio.ChooseBufferSize(wantedFrames, min, max, preferred, granularity);
-        if (_frames > EngineCore.MaxFrames) throw new InvalidOperationException($"buffer of {_frames} frames is too large");
+        if (_frames > IAudioCallback.MaxFrames) throw new InvalidOperationException($"buffer of {_frames} frames is too large");
 
         // Buffer slots: each distinct input channel once, then output L (and R).
         var channels = inputs.Select(i => i.Channel).Distinct().ToList();
@@ -243,7 +246,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
         if (_running && Interlocked.Exchange(ref _resetPending, 0) != 0)
         {
             _deviceCache.Remove(_config.OutputDevice);
-            Start(_config);
+            if (_callback is not null) Start(_config, _callback);
         }
         status.Backend = (int)BackendKind.Asio;
         status.State = (int)(_running ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
@@ -314,7 +317,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
         }
         float* outL = scratch + EngineAbi.MaxInputs * n, outR = outL + n;
         var xrun = Interlocked.Exchange(ref _xrunPending, 0) != 0;
-        EngineCore.Process(inputs, _inputCount, outL, outR, n, _rate, now, (long)(n * 1e9 / _rate), _position, xrun);
+        _callback!.Process(inputs, _inputCount, outL, outR, n, _rate, now, (long)(n * 1e9 / _rate), _position, xrun);
         _position += n;
 
         Write(infos, _outLSlot, index, outL, n);

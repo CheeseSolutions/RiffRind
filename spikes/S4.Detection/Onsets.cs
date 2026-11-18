@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Spectral;
+
 namespace S4.Detection;
 
 /// <summary>Log spectral flux onset detection over a whole file (offline), with an adaptive threshold.</summary>
@@ -8,7 +10,7 @@ public static class Onsets
     /// <summary>Onset times (seconds) and the novelty curve's peak strength at each.</summary>
     public static (double Time, double Strength)[] Detect(float[] x, int rate, double delta = 0.08)
     {
-        var fft = new Fretbuzz.Analysis.Fft(Frame);
+        var fft = new FftDouble(Frame);
         var re = new double[Frame];
         var im = new double[Frame];
         var frames = Math.Max(0, (x.Length - Frame) / Hop);

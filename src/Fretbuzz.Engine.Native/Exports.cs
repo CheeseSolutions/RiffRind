@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using Fretbuzz.Audio;
+using Fretbuzz.Engine.Core;
 
 namespace Fretbuzz.Engine.Native;
 

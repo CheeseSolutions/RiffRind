@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Fretbuzz.Engine;
 namespace Fretbuzz.Audio.Jack;
 
 /// <summary>
@@ -8,6 +9,8 @@ namespace Fretbuzz.Audio.Jack;
 /// </summary>
 public sealed unsafe class JackBackend : IAudioBackend
 {
+    /// <summary>The kernel the audio thread drives (set by <see cref="Start"/>).</summary>
+    private static IAudioCallback? _callback;
     private static nint _client, _outL, _outR;
     private static readonly nint[] InPorts = new nint[EngineAbi.MaxInputs];
     private static int _inputCount;
@@ -71,14 +74,14 @@ public sealed unsafe class JackBackend : IAudioBackend
 
     private static string ClientOf(string port) => port[..Math.Max(0, port.IndexOf(':'))];
 
-    public string? Start(in EngineConfig config)
+    public string? Start(in EngineConfig config, IAudioCallback callback)
     {
         if (!IsAvailable) return "JACK server not available.";
         Stop();
         _config = config;
         _lastError = null;
         var inputs = config.InputList();
-        EngineCore.OnStart(inputs.Count);
+        (_callback = callback).OnStart(inputs.Count);
 
         _client = JackApi.ClientOpen("fretbuzz", JackApi.NoStartServer, out var status);
         if (_client == 0) return _lastError = $"jack_client_open failed (status 0x{status:x})";
@@ -150,7 +153,7 @@ public sealed unsafe class JackBackend : IAudioBackend
         var xrun = Interlocked.Exchange(ref _xrunPending, 0) != 0;
         var inputs = stackalloc float*[EngineAbi.MaxInputs];
         for (var k = 0; k < _inputCount; k++) inputs[k] = JackApi.PortGetBuffer(InPorts[k], frames);
-        EngineCore.Process(inputs, _inputCount, JackApi.PortGetBuffer(_outL, frames), JackApi.PortGetBuffer(_outR, frames),
+        _callback!.Process(inputs, _inputCount, JackApi.PortGetBuffer(_outL, frames), JackApi.PortGetBuffer(_outR, frames),
             (int)frames, (int)JackApi.GetSampleRate(_client), (long)currentUsecs * 1000, (long)(periodUsecs * 1000), currentFrames, xrun);
         return 0;
     }

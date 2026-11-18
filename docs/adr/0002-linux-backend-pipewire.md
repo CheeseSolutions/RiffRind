@@ -18,5 +18,5 @@ We need the lowest possible latency on Linux and drift-free use of separate inpu
 ## Consequences
 
 - Same latency and scheduling as the JACK API (measured: 64 frames, 0 xruns, worst return 173 µs into the cycle), without depending on the pipewire-jack shim.
-- We own a small binding to a C API whose structs we mirror by hand. Mitigation: an offset check program against the installed headers (`spikes/Spikes.PipeWire/offsets.c`), to be turned into a test in M1.
+- We own a small binding to a C API whose structs we mirror by hand. Mitigation: an offset check program against the installed headers (now `tools/pw-offsets.c`).
 - M1 has to replace the spike's `pw-link` shell-out with registry-based port discovery and linking.

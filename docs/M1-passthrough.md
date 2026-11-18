@@ -60,7 +60,7 @@ dotnet run --project tools/Fretbuzz.Probe -- --native --in <input id> --out <out
 3. Pick **Input** = Rocksmith cable, **Output** = the wired device, **Buffer** = 64. Play: clean guitar, no crackles. Watch **Glitches** stay at 0 for a few minutes. Set the input gain so loud playing peaks around −6 dBFS without CLIP.
 4. Note the **software round trip** in the window.
 5. **Round trip, estimated (decided 2026-11-16: no 3.5 → 6.35 mm adapter, so no electrical loopback):** total ≈ the window's software round trip + the converter/USB latency PipeWire doesn't report. S6 measured that hidden part at **3.1–3.4 ms** for a USB input (ATR2100x) + the onboard analog output, and we assume the Real Tone Cable is similar. At 64 frames that gives ≈ 3.7 + 3.3 ≈ **7 ms**, inside the 10 ms target. If an adapter turns up later, the exact measurement is
-   `dotnet run --project spikes/S2.Backends -c Release -- --backend pipewire --frames 64 --loopback --duration 20 --click 0.05 --in 'Rocksmith' --out '<wired output>'`
+   `dotnet run --project spikes/S2.Backends -c Release -- --backend pipewire --frames 64 --loopback --duration 20 --click 0.05 --in 'Rocksmith' --out '<wired output>'` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `fbprobe` if needed)
    with the headphone output plugged into the cable's guitar plug (output volume low first).
 6. Close and reopen the app: devices, buffer and levels are restored, and it starts on its own.
 

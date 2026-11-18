@@ -1,4 +1,5 @@
 using Fretbuzz.Audio.PipeWire;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.Audio.Tests;
 

@@ -1,6 +1,7 @@
-using System.Runtime.Intrinsics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Fretbuzz.Dsp.Nam;
+using Fretbuzz.Formats.Nam;
 using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;
@@ -48,7 +49,7 @@ public unsafe class NamTests(ITestOutputHelper output)
 
     private void Compare(string model, string path, float[] expected, int block)
     {
-        using var net = new WaveNet(NamModel.Load(path));
+        using var net = new WaveNet(NamFile.Load(path));
         var input = Raw("input.f32");
         var actual = Render(net, input, block);
         double maxErr = 0, sumSq = 0, refSq = 0;
@@ -82,7 +83,7 @@ public unsafe class NamTests(ITestOutputHelper output)
     [Fact]
     public void Processing_does_not_allocate_and_reset_restores_the_start()
     {
-        using var net = new WaveNet(NamModel.Load(Fixture("wavenet_a1_standard.nam")));
+        using var net = new WaveNet(NamFile.Load(Fixture("wavenet_a1_standard.nam")));
         var input = Raw("input.f32");
         var first = Render(net, input[..4800], 64);
         net.Reset();
@@ -98,9 +99,9 @@ public unsafe class NamTests(ITestOutputHelper output)
     [Fact]
     public void Rejects_unsupported_architectures_with_a_clear_message()
     {
-        var e = Assert.Throws<NotSupportedException>(() => NamModel.Parse("""{"version":"0.5.4","architecture":"LSTM","config":{},"weights":[]}"""u8));
+        var e = Assert.Throws<NotSupportedException>(() => NamFile.Parse("""{"version":"0.5.4","architecture":"LSTM","config":{},"weights":[]}"""u8));
         Assert.Contains("LSTM", e.Message);
         var bad = File.ReadAllText(Fixture("wavenet.nam")).Replace("\"weights\": [", "\"weights\": [0.5, ");
-        Assert.Throws<InvalidDataException>(() => new WaveNet(NamModel.Parse(System.Text.Encoding.UTF8.GetBytes(bad))));
+        Assert.Throws<InvalidDataException>(() => new WaveNet(NamFile.Parse(System.Text.Encoding.UTF8.GetBytes(bad))));
     }
 }

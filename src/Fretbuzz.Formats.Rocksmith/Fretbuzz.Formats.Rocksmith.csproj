@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rocksmith 2014 songs into Fretbuzz.Songs: PSARC packages (manifests, encrypted SNG) and CDLC project XML. Keys come from the user, never from the repository. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Psarc/Fretbuzz.Formats.Psarc.csproj" />
+  </ItemGroup>
+</Project>

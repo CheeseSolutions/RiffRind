@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Silk.NET.OpenGL;

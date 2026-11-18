@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rock Band 3 Pro Guitar/Bass MIDI (notes.mid) into Fretbuzz.Songs, with its own small Standard MIDI File reader. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+  </ItemGroup>
+</Project>

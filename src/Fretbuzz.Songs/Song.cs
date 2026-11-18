@@ -1,4 +1,4 @@
-using Fretbuzz.Analysis;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.Songs;
 

@@ -5,7 +5,7 @@
 ## Setup
 
 - Same machine as S1. ATR2100x capture → probe → ATR2100x headphone out (one clock), muted pass-through, 30 s per run.
-- Code: `spikes/S2.Backends` (`--backend jack|pipewire|ma-pulse|ma-alsa|ma-jack`), bindings in `spikes/Spikes.Jack` and `spikes/Spikes.PipeWire`, miniaudio C shim in `spikes/native` (`build.sh` fetches miniaudio 0.11.22, public domain / MIT-0).
+- Code (removed after M9, see git history at `6b42e70`): `spikes/S2.Backends` (`--backend jack|pipewire|ma-pulse|ma-alsa|ma-jack`), bindings in `spikes/Spikes.Jack` and `spikes/Spikes.PipeWire`, miniaudio C shim in `spikes/native` (`build.sh` fetches miniaudio 0.11.22, public domain / MIT-0).
 - All three call the same allocation-free C# kernel (`ProbeDsp`) through `[UnmanagedCallersOnly]` function pointers.
 - Script: `spikes/S2.Backends/scripts/suite.sh`.
 

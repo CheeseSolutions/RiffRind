@@ -1,0 +1,58 @@
+namespace Fretbuzz.Songs.Library;
+
+/// <summary>
+/// A song file format the library can import (implemented by the Fretbuzz.Formats.* projects; the app chooses which
+/// ones it offers). Importers translate their format into <see cref="Song"/> and nothing else.
+/// </summary>
+public interface ISongFormat
+{
+    /// <summary>Whether <paramref name="path"/> is a file of this format (by name, or by peeking into it).</summary>
+    bool Accepts(string path);
+
+    /// <summary>
+    /// The files that together make up the song(s) at <paramref name="path"/>: what a scan stamps for changes and
+    /// doesn't offer again (a Rocksmith CDLC project folder holds one song in several XML files).
+    /// </summary>
+    IReadOnlyList<string> FilesOf(string path) => [path];
+
+    /// <summary>
+    /// Imports every song in <paramref name="path"/> (archives can hold several). Throws <see cref="InvalidDataException"/>,
+    /// <see cref="NotSupportedException"/>, <see cref="IOException"/> and the like for files it can't read, and
+    /// <see cref="SongImportBlockedException"/> when the user has to set something up first.
+    /// </summary>
+    List<Song> Import(string path, List<string> warnings);
+}
+
+/// <summary>Picking the format for a file from the formats the app offers.</summary>
+public static class SongFormats
+{
+    /// <summary>The first format that accepts <paramref name="path"/>, or null.</summary>
+    public static ISongFormat? FormatOf(this IReadOnlyList<ISongFormat> formats, string path)
+    {
+        foreach (var format in formats)
+            if (format.Accepts(path)) return format;
+        return null;
+    }
+
+    /// <summary>Imports every song in <paramref name="path"/> with the format that accepts it (see <see cref="ISongFormat.Import"/>).</summary>
+    public static List<Song> Import(this IReadOnlyList<ISongFormat> formats, string path, List<string> warnings) =>
+        (formats.FormatOf(path) ?? throw new NotSupportedException($"{Path.GetFileName(path)} isn't a song file Fretbuzz knows")).Import(path, warnings);
+}
+
+/// <summary>A file can't be imported until the user sets something up (e.g. Rocksmith keys). Scans retry it.</summary>
+public sealed class SongImportBlockedException(string message) : Exception(message);
+
+/// <summary>Helpers for <see cref="ISongFormat.Accepts"/>.</summary>
+public static class SongFiles
+{
+    /// <summary>The root element of an XML file, or null if it isn't readable XML.</summary>
+    public static string? XmlRoot(string path)
+    {
+        try
+        {
+            using var reader = System.Xml.XmlReader.Create(path, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore });
+            return reader.MoveToContent() == System.Xml.XmlNodeType.Element ? reader.LocalName : null;
+        }
+        catch (Exception e) when (e is System.Xml.XmlException or IOException or UnauthorizedAccessException) { return null; }
+    }
+}

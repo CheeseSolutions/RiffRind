@@ -5,7 +5,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
     <None Include="../../artifacts/engine/linux-x64/fretbuzz_engine.so" Condition="Exists('../../artifacts/engine/linux-x64/fretbuzz_engine.so')" CopyToOutputDirectory="PreserveNewest" Link="fretbuzz_engine.so" />

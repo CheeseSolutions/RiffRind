@@ -12,7 +12,7 @@
   - **entry delay**: cycle start → our managed code runs. A GC in progress blocks the reverse-P/Invoke transition here.
   - **end offset**: cycle start → callback returns. Above the period means we were late.
   - **xruns**: JACK xrun callback.
-- Code: `spikes/S1.Engine` (engine), `spikes/S1.NativeEngine` (the same engine as a NativeAOT `.so`), `spikes/S1.GcStress` (host + stress), scripts in `spikes/S1.GcStress/scripts/`.
+- Code (removed after M9, see git history at `6b42e70`): `spikes/S1.Engine` (engine), `spikes/S1.NativeEngine` (the same engine as a NativeAOT `.so`), `spikes/S1.GcStress` (host + stress), scripts in `spikes/S1.GcStress/scripts/`.
 
 Stress profiles (all in the host process, never on the audio thread):
 

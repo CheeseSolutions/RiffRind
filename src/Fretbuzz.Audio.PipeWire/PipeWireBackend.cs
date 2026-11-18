@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using System.Text;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.Audio.PipeWire;
 
@@ -15,6 +15,8 @@ namespace Fretbuzz.Audio.PipeWire;
 /// </remarks>
 public sealed unsafe class PipeWireBackend : IAudioBackend
 {
+    /// <summary>The kernel the audio thread drives (set by <see cref="Start"/>).</summary>
+    private static IAudioCallback? _callback;
     private const string NodeName = "fretbuzz";
 
     private static PipeWireBackend? _instance;
@@ -125,7 +127,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         finally { Pw.ThreadLoopUnlock(_loop); }
     }
 
-    public string? Start(in EngineConfig config)
+    public string? Start(in EngineConfig config, IAudioCallback callback)
     {
         if (!IsAvailable) return LastError ?? "PipeWire is not available.";
         if (_running) Stop();
@@ -133,7 +135,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         _inputs = config.InputList();
         _captureLatency = _playbackLatency = null;
         LastError = null;
-        EngineCore.OnStart(_inputs.Count);
+        (_callback = callback).OnStart(_inputs.Count);
 
         var frames = Math.Clamp(config.Frames, 16, 8192);
         Pw.ThreadLoopLock(_loop);
@@ -404,7 +406,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         var inputCount = Volatile.Read(ref _inputCount);
         var inputs = stackalloc float*[EngineAbi.MaxInputs];
         for (var k = 0; k < inputCount; k++) inputs[k] = InPorts[k] == null ? null : Pw.FilterGetDspBuffer(InPorts[k], n);
-        EngineCore.Process(inputs, inputCount,
+        _callback!.Process(inputs, inputCount,
             _outL == null ? null : Pw.FilterGetDspBuffer(_outL, n),
             _outR == null ? null : Pw.FilterGetDspBuffer(_outR, n),
             (int)n, rate, (long)pos->Nsec, periodNs, (long)pos->Position,

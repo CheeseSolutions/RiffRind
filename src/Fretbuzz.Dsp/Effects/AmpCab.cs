@@ -1,4 +1,7 @@
 using Fretbuzz.Dsp.Nam;
+using Fretbuzz.Dsp.Primitives;
+using Fretbuzz.Dsp.Resampling;
+using Fretbuzz.Dsp.Spectral;
 
 namespace Fretbuzz.Dsp.Effects;
 
@@ -20,18 +23,23 @@ public sealed unsafe class Amp : Effect
 
     public Amp() : base(Type) { }
 
-    /// <summary>A loaded model, owned by the block.</summary>
-    internal sealed class Model(WaveNet net, float normalizeDb, double modelRate) : IDisposable
+    /// <summary>A model ready to run (from <see cref="Prepare"/>), owned by the block once handed over.</summary>
+    public sealed class Model : IDisposable
     {
-        public readonly WaveNet Net = net;
-        public readonly float NormalizeDb = normalizeDb;
-        public readonly double Rate = modelRate;
+        internal readonly WaveNet Net;
+        internal readonly float NormalizeDb;
+        internal readonly double Rate;
+
+        internal Model(WaveNet net, float normalizeDb, double modelRate) => (Net, NormalizeDb, Rate) = (net, normalizeDb, modelRate);
+
         public void Dispose() => Net.Dispose();
     }
 
-    protected override IDisposable CreateResource(string path, float sampleRate)
+    protected override System.Type ResourceType => typeof(Model);
+
+    /// <summary>Builds the resource for a model (see <see cref="Effect.SetResource"/>). Control thread; takes a while.</summary>
+    public static Model Prepare(NamModel model)
     {
-        var model = NamModel.Load(path);
         var normalize = model.Loudness is { } loudness ? TargetLoudnessDb - (float)loudness : 0;
         return new Model(new WaveNet(model), normalize, model.SampleRate);
     }
@@ -86,16 +94,21 @@ public sealed unsafe class Cab : Effect
 
     public Cab() : base(Type) { }
 
-    /// <summary>An IR prepared for one rate: a convolver per partition size and channel, plus a FIFO for odd blocks.</summary>
-    internal sealed class Ir : IDisposable
-    {
-        public readonly Convolver[,] Conv; // [partition index, channel]
-        public readonly float Rate;
-        public readonly float* Fifo;      // [2 channels][in 8 | out 8]
-        public int FifoFill;
-        public int Active = -1;           // partition index in use
+    protected override System.Type ResourceType => typeof(Ir);
 
-        public Ir(float[] impulse, float rate)
+    /// <summary>
+    /// An IR prepared for one rate (from <see cref="Prepare"/>): a convolver per partition size and channel, plus a
+    /// FIFO for odd blocks. Owned by the block once handed over.
+    /// </summary>
+    public sealed class Ir : IDisposable
+    {
+        internal readonly Convolver[,] Conv; // [partition index, channel]
+        internal readonly float Rate;
+        internal readonly float* Fifo;      // [2 channels][in 8 | out 8]
+        internal int FifoFill;
+        internal int Active = -1;           // partition index in use
+
+        internal Ir(float[] impulse, float rate)
         {
             Rate = rate;
             Conv = new Convolver[Partitions.Length, 2];
@@ -104,17 +117,25 @@ public sealed unsafe class Cab : Effect
             Fifo = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(32 * sizeof(float));
         }
 
+        private bool _disposed;
+
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
             foreach (var c in Conv) c.Dispose();
             System.Runtime.InteropServices.NativeMemory.Free(Fifo);
         }
     }
 
-    protected override IDisposable CreateResource(string path, float sampleRate)
+    /// <summary>
+    /// Builds the resource for an impulse response (mono, at <paramref name="rate"/>) at the device's
+    /// <paramref name="sampleRate"/> (see <see cref="Effect.SetResource"/>). Control thread. Throws
+    /// <see cref="InvalidDataException"/> for an empty or silent IR.
+    /// </summary>
+    public static Ir Prepare(ReadOnlySpan<float> samples, double rate, float sampleRate)
     {
-        var (samples, rate) = Wav.ReadMono(path);
-        var ir = Wav.Resample(samples.AsSpan(0, Math.Min(samples.Length, (int)(rate * MaxSeconds))), rate, sampleRate);
+        var ir = SincResampler.Resample(samples[..Math.Min(samples.Length, (int)(rate * MaxSeconds))], rate, sampleRate);
         if (ir.Length == 0) throw new InvalidDataException("empty impulse response");
         double energy = 0;
         foreach (var v in ir) energy += v * (double)v;

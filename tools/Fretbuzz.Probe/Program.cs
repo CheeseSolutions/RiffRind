@@ -1,5 +1,5 @@
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
+using Fretbuzz.Engine.InProcess;
 
 // Backend: --jack, or --backend pipewire|jack|wasapi|asio|coreaudio (default: PipeWire on Linux, WASAPI on Windows).
 // fbprobe [--native] [--jack] list
@@ -52,7 +52,7 @@ if (Opt("--chain") is { } chainArg)
 {
     // A ChainSpec as JSON, inline or in a file; "all" = every effect in the catalog (worst-case load).
     var json = chainArg == "all"
-        ? new Fretbuzz.Dsp.ChainSpec { Blocks = [.. Fretbuzz.Dsp.EffectCatalog.All.Select(i => new Fretbuzz.Dsp.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson()
+        ? new Fretbuzz.Engine.ChainSpec { Blocks = [.. Fretbuzz.Dsp.Effects.EffectCatalog.All.Select(i => new Fretbuzz.Engine.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson()
         : File.Exists(chainArg) ? File.ReadAllText(chainArg) : chainArg;
     for (var k = 0; k < Math.Max(1, config.InputCount); k++)
         if (engine.SetChain(k, json) is { } chainError) { Console.Error.WriteLine($"chain: {chainError}"); engine.Dispose(); return; }
@@ -71,10 +71,10 @@ if (tune)
     {
         Thread.Sleep(250);
         var t = analyzer.Latest;
-        var midi = t.HasPitch ? Fretbuzz.Analysis.Notes.Midi(t.Frequency) : 0;
+        var midi = t.HasPitch ? Fretbuzz.Music.Notes.Midi(t.Frequency) : 0;
         var note = (int)Math.Round(midi);
         Console.WriteLine(t.HasPitch
-            ? $"{t.Frequency,9:F3} Hz  {Fretbuzz.Analysis.Notes.Name(note),-4} {100 * (midi - note),+7:+0.00;-0.00} cents  clarity {t.Clarity:F3}  {(t.Refined ? "refined" : "coarse")}{(t.Held ? " held" : "")}"
+            ? $"{t.Frequency,9:F3} Hz  {Fretbuzz.Music.Notes.Name(note),-4} {100 * (midi - note),+7:+0.00;-0.00} cents  clarity {t.Clarity:F3}  {(t.Refined ? "refined" : "coarse")}{(t.Held ? " held" : "")}"
             : $"   (no pitch, rms {t.Rms:F4})");
     }
     analyzer.Stop();
@@ -102,8 +102,8 @@ if (recording is not null && error is null)
 // --swap: rebuild the chain 20×/s, alternating two chains (stress test for preset switching).
 var swapJson = new[]
 {
-    new Fretbuzz.Dsp.ChainSpec { Blocks = [.. Fretbuzz.Dsp.EffectCatalog.All.Select(i => new Fretbuzz.Dsp.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson(),
-    new Fretbuzz.Dsp.ChainSpec { Blocks = [new() { Id = "od", Type = "overdrive" }, new() { Id = "x", Type = "reverb" }] }.ToJson(),
+    new Fretbuzz.Engine.ChainSpec { Blocks = [.. Fretbuzz.Dsp.Effects.EffectCatalog.All.Select(i => new Fretbuzz.Engine.BlockSpec { Id = i.Type, Type = i.Type })] }.ToJson(),
+    new Fretbuzz.Engine.ChainSpec { Blocks = [new() { Id = "od", Type = "overdrive" }, new() { Id = "x", Type = "reverb" }] }.ToJson(),
 };
 var swaps = 0;
 using var swapper = Flag("--swap") ? new Timer(_ => engine.SetChain(0, swapJson[swaps++ & 1]), null, 0, 50) : null;

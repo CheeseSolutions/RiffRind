@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Primitives;
+
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Stereo chorus: a modulated delay per channel, LFOs offset by up to 180° (width).</summary>
@@ -115,7 +117,7 @@ public sealed unsafe class Flanger : Effect
     private float Voice(int c, float x, float delay, float feedback, float mix)
     {
         _lines[c].Write(x + feedback * _last[c]);
-        var wet = Dsp.Flush(_lines[c].Read(delay));
+        var wet = SampleMath.Flush(_lines[c].Read(delay));
         _last[c] = wet;
         return x + mix * (wet - x);
     }
@@ -177,7 +179,7 @@ public sealed unsafe class Phaser : Effect
             // TPT one-pole: low = s + g/(1+g)·(in − s); allpass = 2·low − in.
             ref var z = ref _state[s + k];
             var low = z + gg * (v - z);
-            z = Dsp.Flush(2 * low - z);
+            z = SampleMath.Flush(2 * low - z);
             v = 2 * low - v;
         }
         _last[c] = v;

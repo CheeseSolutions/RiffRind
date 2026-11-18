@@ -1,3 +1,5 @@
+using Fretbuzz.Engine;
+
 namespace Fretbuzz.Audio.PipeWire;
 
 /// <summary>

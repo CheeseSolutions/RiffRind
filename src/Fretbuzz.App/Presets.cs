@@ -1,12 +1,12 @@
 using System.Text.Json;
-using Fretbuzz.Dsp;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.App;
 
 /// <summary>Factory presets plus the user's, stored one per file in ~/.config/fretbuzz/presets.</summary>
 internal sealed class PresetStore(string directory)
 {
-    public static string DefaultDirectory => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "presets");
+    public static string DefaultDirectory => Path.Combine(Settings.ConfigDirectory, "presets");
 
     public IReadOnlyList<Preset> User { get; private set; } = [];
 

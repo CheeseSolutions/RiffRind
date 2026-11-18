@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PSARC archives: header, (encrypted) table of contents, zlib blocks. Nothing Rocksmith-specific. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+  </ItemGroup>
+</Project>

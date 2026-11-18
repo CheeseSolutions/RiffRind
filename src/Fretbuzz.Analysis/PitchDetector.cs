@@ -1,3 +1,5 @@
+using Fretbuzz.Dsp.Spectral;
+
 namespace Fretbuzz.Analysis;
 
 public readonly record struct Pitch(double Frequency, double Clarity, double Rms)
@@ -13,7 +15,7 @@ public readonly record struct Pitch(double Frequency, double Clarity, double Rms
 public sealed class PitchDetector
 {
     private readonly int _window;
-    private readonly Fft _fft;
+    private readonly FftDouble _fft;
     private readonly double[] _re, _im, _nsdf, _specRe, _specIm, _acRe, _acIm, _signal, _refineWindow, _refineSignal;
 
     /// <param name="window">Samples per analysis. 4096 at 48 kHz holds 2.5 periods of a 31 Hz low B (5-string bass).</param>
@@ -21,7 +23,7 @@ public sealed class PitchDetector
     public PitchDetector(int window = 4096, double minFrequency = 25, double maxFrequency = 1500, int refineWindow = 16384)
     {
         _window = window;
-        _fft = new Fft((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(2 * window)));
+        _fft = new FftDouble((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(2 * window)));
         _re = new double[_fft.Size];
         _im = new double[_fft.Size];
         _nsdf = new double[window];

@@ -1,4 +1,5 @@
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.Analysis;
 

@@ -13,6 +13,6 @@
   <ItemGroup>
     <!-- Fedora's SDK default (10.0.13) has advisory GHSA-p3jp-9v83-76w9; use the patched compiler pack. -->
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
-    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -1,12 +1,11 @@
 using System.Numerics;
-using Fretbuzz.Analysis;
+using Fretbuzz.Formats.GuitarPro;
+using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.Rocksmith;
+using Fretbuzz.Game;
+using Fretbuzz.Music;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
-using Fretbuzz.Songs.Playback;
-using Fretbuzz.Songs.Rocksmith;
-using Fretbuzz.Audio;
-using Fretbuzz.Engine;
 using ImGuiNET;
 
 namespace Fretbuzz.App;
@@ -49,9 +48,9 @@ internal sealed class SongsPanel
         _openPlayTab = openPlayTab;
         _settings = settings;
         _change = change;
-        _library = new SongLibrary(Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "library.json"), Folders);
+        _library = new SongLibrary(Path.Combine(Settings.ConfigDirectory, "library.json"), Folders, Formats);
         _library.Scanned += () => _scanned = true;
-        _library.Rescan(Keys);
+        _library.Rescan();
     }
 
     private IReadOnlyList<string> Folders() => [DefaultFolder, .. RocksmithFolders(), .. _settings().SongFolders];
@@ -61,6 +60,10 @@ internal sealed class SongsPanel
         var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var error);
         return (keys, error);
     }
+
+    /// <summary>The song formats the app offers.</summary>
+    internal static readonly IReadOnlyList<ISongFormat> Formats =
+        [new RocksmithPsarcFormat(Keys), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()];
 
     public void Draw()
     {
@@ -78,7 +81,7 @@ internal sealed class SongsPanel
         }
         else
         {
-            if (ImGui.Button("Rescan")) _library.Rescan(Keys, full: ImGui.GetIO().KeyShift);
+            if (ImGui.Button("Rescan")) _library.Rescan(full: ImGui.GetIO().KeyShift);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Imports new and changed files (Shift: everything again).");
             ImGui.SameLine();
             ImGui.TextDisabled($"{songs.Count} songs");
@@ -156,7 +159,7 @@ internal sealed class SongsPanel
                 _change(_settings() with { SongFolders = [.. folders.Append(folder).Distinct()] });
                 _newFolder = "";
                 _message = null;
-                _library.Rescan(Keys);
+                _library.Rescan();
             }
         }
 
@@ -171,10 +174,9 @@ internal sealed class SongsPanel
         _selected = entry;
         _song = null;
         _songError = null;
-        var keys = Keys().Keys;
         _loading = Task.Run<(Song?, string?)>(() =>
         {
-            try { return (SongLibrary.Open(entry, keys), null); }
+            try { return (_library.Open(entry), null); }
             catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
         });
     }
@@ -276,10 +278,9 @@ internal sealed class SongsPanel
     /// <summary>Loads a library entry in the background (the Play tab restores the last song with it).</summary>
     internal Task<(Song? Song, string? Error)> Load(LibraryEntry entry)
     {
-        var keys = Keys().Keys;
         return Task.Run<(Song?, string?)>(() =>
         {
-            try { return (SongLibrary.Open(entry, keys), null); }
+            try { return (_library.Open(entry), null); }
             catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
         });
     }
@@ -292,7 +293,7 @@ internal sealed class SongsPanel
         if (errors.Count == 0) return;
         if (!ImGui.TreeNode($"{errors.Count} file(s) couldn't be imported###errors")) return;
         foreach (var e in errors)
-            ImGui.TextColored(e.NeedsKeys ? new Vector4(0.8f, 0.8f, 0.5f, 1) : new Vector4(1, 0.5f, 0.3f, 1), $"{Path.GetFileName(e.Path)}: {e.Message}");
+            ImGui.TextColored(e.Blocked ? new Vector4(0.8f, 0.8f, 0.5f, 1) : new Vector4(1, 0.5f, 0.3f, 1), $"{Path.GetFileName(e.Path)}: {e.Message}");
         ImGui.TreePop();
     }
 

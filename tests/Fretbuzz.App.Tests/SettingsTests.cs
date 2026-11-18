@@ -1,5 +1,4 @@
-using Fretbuzz.App;
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.App.Tests;
 
@@ -31,7 +30,7 @@ public sealed class SettingsTests : IDisposable
         var s = new Settings
         {
             ReferenceA = 432f, Chromatic = true, TunerMutesOutput = false, TuningId = "custom6:Mine",
-            CustomTunings = [new CustomTuningData("Mine", Fretbuzz.Analysis.Instrument.Guitar, "C2 G2 D3 G3 B3 E4")],
+            CustomTunings = [new CustomTuningData("Mine", Fretbuzz.Music.Instrument.Guitar, "C2 G2 D3 G3 B3 E4")],
         };
         s.Save(PathIn);
         var loaded = Settings.Load(PathIn);
@@ -39,7 +38,7 @@ public sealed class SettingsTests : IDisposable
         Assert.NotEqual(s, loaded with { CustomTunings = [] });
         Assert.Equal("C2 G2 D3 G3 B3 E4", loaded.CustomTunings[0].ToTuning()!.Describe());
         Assert.Equal("custom6:Mine", loaded.CustomTunings[0].ToTuning()!.Id);
-        Assert.Null(new CustomTuningData("Bad", Fretbuzz.Analysis.Instrument.Bass, "X9 nope").ToTuning());
+        Assert.Null(new CustomTuningData("Bad", Fretbuzz.Music.Instrument.Bass, "X9 nope").ToTuning());
     }
 
     [Fact]
@@ -110,6 +109,21 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(EngineFlags.AllowSharedMode, new Settings { AllowSharedMode = true }.ToEngineConfig().Flags);
         Assert.False(new Settings().IsConfigured);
         Assert.True(new Settings { Inputs = [new("cable")], OutputDevice = "out" }.IsConfigured);
+    }
+
+    [Fact]
+    public void Av_offsets_follow_the_output_and_reading_them_every_frame_does_not_allocate()
+    {
+        var s = new Settings { OutputDevice = "speakers" }.WithAv(new AvOffsets { AudioMs = 12, VideoMs = 30 });
+        Game.IPlaySettings play = s;
+        Assert.Equal(12, play.AudioOffsetMs);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) _ = play.AudioOffsetMs + play.VideoOffsetMs;
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        // Another output (a `with` copy carries the cache along): its own offsets, here none.
+        Game.IPlaySettings other = s with { OutputDevice = "headphones" };
+        Assert.Equal(0, other.AudioOffsetMs);
+        Assert.Equal(30, play.VideoOffsetMs);
     }
 
     public void Dispose()

@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Audio device layer: what backends implement (IAudioBackend) and drive (IAudioCallback), sample formats, clock drift compensation. -->
   <PropertyGroup>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Fretbuzz.Hosting.Tests" />
-    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.Audio.Tests" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
   </ItemGroup>
 </Project>

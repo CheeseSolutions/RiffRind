@@ -1,3 +1,4 @@
+
 namespace Fretbuzz.Analysis.Detection;
 
 /// <summary>

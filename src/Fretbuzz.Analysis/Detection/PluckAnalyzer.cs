@@ -1,3 +1,5 @@
+using Fretbuzz.Music;
+
 namespace Fretbuzz.Analysis.Detection;
 
 /// <summary>What <see cref="PluckAnalyzer.Analyze"/> heard: the expected note (with its sample), or something else.</summary>

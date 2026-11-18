@@ -1,3 +1,6 @@
+using Fretbuzz.Dsp.Primitives;
+using Fretbuzz.Dsp.Resampling;
+
 namespace Fretbuzz.Dsp.Effects;
 
 public enum DriveKind { Overdrive, Distortion, Fuzz }
@@ -89,13 +92,13 @@ public sealed unsafe class Drive : Effect
         switch (_kind)
         {
             case DriveKind.Overdrive:
-                for (var i = 0; i < n; i++) os[i] = Dsp.SoftClip(os[i]);
+                for (var i = 0; i < n; i++) os[i] = SampleMath.SoftClip(os[i]);
                 break;
             case DriveKind.Distortion:
                 for (var i = 0; i < n; i++)
                 {
                     var v = os[i] * 1.5f;
-                    os[i] = v > 0 ? Dsp.SoftClip(v) : Dsp.SoftClip(v * 1.25f) * 0.85f;
+                    os[i] = v > 0 ? SampleMath.SoftClip(v) : SampleMath.SoftClip(v * 1.25f) * 0.85f;
                 }
                 break;
             default:
@@ -107,7 +110,7 @@ public sealed unsafe class Drive : Effect
                     v += 0.25f - 0.1f * MathF.Min(_sag, 2);
                     os[i] = Math.Clamp(v, -1f, 0.7f);
                 }
-                _sag = Dsp.Flush(_sag);
+                _sag = SampleMath.Flush(_sag);
                 break;
         }
         _os[ch].Down(os, x, frames);
@@ -123,6 +126,6 @@ public sealed unsafe class Drive : Effect
             x[i] = _toneFilter.Process(ref _post[ch], dcY) + keepClean * clean[i] * gain[i] * 0.05f;
         }
         _dcX[ch] = dcX;
-        _dcY[ch] = Dsp.Flush(dcY);
+        _dcY[ch] = SampleMath.Flush(dcY);
     }
 }

@@ -1,7 +1,7 @@
 using System.Numerics;
 using Fretbuzz.Analysis;
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
+using Fretbuzz.Music;
 using ImGuiNET;
 
 namespace Fretbuzz.App;

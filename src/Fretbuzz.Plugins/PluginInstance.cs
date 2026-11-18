@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
 using Fretbuzz.Sdk;
 
 namespace Fretbuzz.Plugins;

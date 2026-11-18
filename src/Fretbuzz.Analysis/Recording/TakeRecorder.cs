@@ -1,4 +1,5 @@
-using Fretbuzz.Audio;
+using Fretbuzz.Engine;
+using Fretbuzz.Formats.Wav;
 
 namespace Fretbuzz.Analysis.Recording;
 

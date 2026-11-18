@@ -1,15 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The song model and importers (M7). Runs in the host runtime, never on the audio thread. -->
+  <!-- The song domain (M7, ADR 0009): Song, its tracks and notes; the song library. Formats plug in through ISongFormat. Host runtime only, never on the audio thread. -->
   <ItemGroup>
-    <!-- Vorbis decoding (MIT). -->
-    <PackageReference Include="NVorbis" Version="0.10.5" />
-    <!-- Guitar Pro 3-7 and MusicXML import (MPL-2.0, used unmodified as a library). -->
-    <PackageReference Include="AlphaTab" Version="1.9.0" />
-    <!-- ww2ogg's codebook library (BSD 3-clause) for Rocksmith audio. -->
-    <EmbeddedResource Include="../../third_party/ww2ogg/packed_codebooks_aoTuV_603.bin" LogicalName="Fretbuzz.Songs.packed_codebooks_aoTuV_603.bin" />
-    <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
-    <!-- SongStream (the engine's shared song buffer, M8). -->
-    <ProjectReference Include="../Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+    <ProjectReference Include="../Fretbuzz.Music/Fretbuzz.Music.csproj" />
   </ItemGroup>
 </Project>

@@ -160,19 +160,27 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M12 | Local multiplayer | N players × own input device + tone chain + arrangement, split-screen views |
 | M13 | Extras | Native song format + charting editor, backing-track separation (Demucs), online / mixed multiplayer |
 
-## 9. Proposed repo layout
+## 9. Repo layout
+
+Responsibilities and dependencies: ADR 0011.
 ```
 fretbuzz/
   docs/                 plan, spike reports, ADRs (one per big decision)
   src/
-    Fretbuzz.Audio/     engine core, graph, ring buffers, resampler
-    Fretbuzz.Audio.PipeWire/ .Wasapi/ .Asio/ .CoreAudio/
-    Fretbuzz.Dsp/       effects, filters, FFT, convolution, NAM
-    Fretbuzz.Analysis/  pitch, onset, detection
+    Fretbuzz.Music/     notes, tunings, instruments
+    Fretbuzz.Dsp/       effects, primitives, resampling, FFT/convolution, NAM model + WaveNet
+    Fretbuzz.Songs/     song model, library (ADR 0009)
+    Fretbuzz.Formats.*/ one project per file format: Wav, Nam, Vorbis, Wem, Psarc, Rocksmith, GuitarPro, Rb3
+    Fretbuzz.Engine/    engine contract: C ABI, IEngine, native loader, chain specs, bridges
+    Fretbuzz.Audio/     device layer (IAudioBackend) + .PipeWire/ .Jack/ .Windows/ .CoreAudio/
+    Fretbuzz.Hosting/   CLAP + VST3 hosting (ADR 0008)
+    Fretbuzz.Engine.Core/ real-time kernel, chain building; .InProcess/ and .Native/ (NativeAOT) wrap it
+    Fretbuzz.Analysis/  pitch, onset, detection, take recording
     Fretbuzz.Sdk/       public plugin API (+ .Sdk.Analyzers: FB0001)
     Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
-    Fretbuzz.Songs/     song model, importers, library (ADR 0009)
-    Fretbuzz.App/       app + UI
+    Fretbuzz.Game/      charts, detection plan, song session, playback, takes
+    Fretbuzz.Render/ .Views/  SDL3 + OpenGL renderer, highway and tab views
+    Fretbuzz.App/       composition root + UI
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh
   templates/            dotnet new fretbuzz-plugin

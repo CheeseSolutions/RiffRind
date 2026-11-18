@@ -1,4 +1,3 @@
-using Fretbuzz.Audio.Hosting;
 
 namespace Fretbuzz.Hosting.Tests;
 

@@ -1,5 +1,5 @@
-using Fretbuzz.App;
-using Fretbuzz.Dsp;
+using Fretbuzz.Dsp.Effects;
+using Fretbuzz.Engine;
 
 namespace Fretbuzz.App.Tests;
 

@@ -1,9 +1,9 @@
 using System.Numerics;
 using Fretbuzz.Analysis.Timing;
-using Fretbuzz.Audio;
 using Fretbuzz.Engine;
+using Fretbuzz.Game;
+using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
-using Fretbuzz.Songs.Playback;
 using ImGuiNET;
 using SDL;
 

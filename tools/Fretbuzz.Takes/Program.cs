@@ -3,13 +3,15 @@
 // pitch moved ±1/±2 semitones, a bend checked unbent, a slide checked at its start fret).
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
-using System.Text.Json;
 using Fretbuzz.Analysis.Detection;
+using Fretbuzz.Formats.GuitarPro;
+using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.Rocksmith;
+using Fretbuzz.Formats.Wav;
+using Fretbuzz.Game;
+using Fretbuzz.Game.Takes;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
-using Fretbuzz.Songs.Rocksmith;
 using Fretbuzz.Songs.Library;
-using Fretbuzz.Views;
 
 var target = args.FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz", "Takes");
 var showMisses = args.Contains("--misses");
@@ -18,13 +20,14 @@ var showFalse = args.Contains("--false");   // wrong pitches that were accepted
 var omitted = args.Contains("--omitted");
 var files = File.Exists(target) ? [target] : Directory.GetFiles(target, "*.json").Order().ToArray();
 if (files.Length == 0) { Console.WriteLine($"No takes in {target}"); return; }
-var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _);
+var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keysError);
+ISongFormat[] formats = [new RocksmithPsarcFormat(() => (keys, keysError)), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()];
 
 var all = new Dictionary<Strictness, List<Check>>();
 foreach (var s in Enum.GetValues<Strictness>()) all[s] = [];
 foreach (var file in files)
 {
-    var take = Take.Load(file, keys);
+    var take = Take.Load(file, formats);
     if (take is null) continue;
     Console.WriteLine($"{Path.GetFileName(file)}: {take.Title} / {take.Track.Name}, {take.Audio.Length / (double)take.Rate:0} s, charted {take.From:0.0}-{take.To:0.0} s");
     foreach (var s in Enum.GetValues<Strictness>())
@@ -77,7 +80,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
         var harmonic = Enumerable.Range(group.First, group.Count).Any(i => chart.GroupOfNote[i] == g && chart.Notes[i].Has(Technique.Harmonic));
         var category = harmonic ? "harmonic" : size;
         verifier.Expect(new ExpectedGroup(g, start, start, next, group.Midis, cents, group.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
-        foreach (var m in group.Midis) meaning[Key(g, m)] = new Check(group.Time, category, true, "", $"{Fretbuzz.Analysis.Notes.Name(m)}");
+        foreach (var m in group.Midis) meaning[Key(g, m)] = new Check(group.Time, category, true, "", $"{Fretbuzz.Music.Notes.Name(m)}");
         if (group.Unpitched) { meaning[Key(g, -1)] = new Check(group.Time, category, true, "", "dead"); continue; }
         // Wrong pitches: one note of the group moved. Ids above the real groups'.
         foreach (var m in group.Midis)
@@ -128,7 +131,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
 
 static long Key(long group, int midi) => group * 256 + midi + 1;
 
-record Check(double Time, string Category, bool Positive, string Negative, string What)
+sealed record Check(double Time, string Category, bool Positive, string Negative, string What)
 {
     public double Midi { get; init; }
     public bool Hit { get; init; }
@@ -157,20 +160,20 @@ sealed class Take
         return a.Sample + (long)Math.Round((t - a.Chart) * Rate);
     }
 
-    public static Take? Load(string json, RocksmithKeys? keys)
+    public static Take? Load(string json, IReadOnlyList<ISongFormat> formats)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(json));
-        var r = doc.RootElement;
-        var entry = new LibraryEntry { Path = r.GetProperty("songPath").GetString()!, Index = r.GetProperty("songIndex").GetInt32(), Format = r.GetProperty("songFormat").GetString()! };
-        var anchors = r.GetProperty("anchors").EnumerateArray().Select(a => (a[0].GetDouble(), a[1].GetInt64())).ToArray();
-        if (anchors.Length == 0) { Console.WriteLine($"{Path.GetFileName(json)}: no alignment (the song never played while recording)"); return null; }
+        var sidecar = TakeSidecar.Read(json);
+        if (sidecar.Anchors.Count == 0) { Console.WriteLine($"{Path.GetFileName(json)}: no alignment (the song never played while recording)"); return null; }
         Song song;
-        try { song = SongLibrary.Open(entry, keys); }
-        catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {entry.Path}: {e.Message}"); return null; }
-        var trackName = r.GetProperty("track").GetString();
-        var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
+        try
+        {
+            var songs = formats.Import(sidecar.SongPath, []);
+            song = sidecar.SongIndex < songs.Count ? songs[sidecar.SongIndex] : throw new InvalidDataException("the song file changed");
+        }
+        catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {sidecar.SongPath}: {e.Message}"); return null; }
+        var track = song.Tracks.FirstOrDefault(t => t.Name == sidecar.Track) ?? song.Tracks[0];
         var samples = new List<float>();
-        using (var reader = AudioReader.Open(File.OpenRead(Path.ChangeExtension(json, ".wav")), "wav"))
+        using (var reader = new WavReader(File.OpenRead(Path.ChangeExtension(json, ".wav"))))
         {
             var buffer = new float[8192 * reader.Channels];
             int n;
@@ -179,14 +182,14 @@ sealed class Take
         }
         return new Take
         {
-            Title = r.GetProperty("title").GetString() ?? "",
+            Title = sidecar.Title,
             Track = track,
             Chart = new ChartData(song, track),
             Audio = [.. samples],
-            Rate = r.GetProperty("sampleRate").GetInt32(),
-            Anchors = anchors,
-            TuningOffset = r.GetProperty("tuningOffsetCents").GetDouble(),
-            NoiseRms = r.GetProperty("noiseRms").GetDouble(),
+            Rate = sidecar.SampleRate,
+            Anchors = [.. sidecar.Anchors],
+            TuningOffset = sidecar.TuningOffsetCents,
+            NoiseRms = sidecar.NoiseRms,
         };
     }
 }

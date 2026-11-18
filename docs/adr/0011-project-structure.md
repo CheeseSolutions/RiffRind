@@ -1,0 +1,78 @@
+# ADR 0011: Project structure: domains, formats and the engine contract
+
+- Status: accepted (2026-11-18, merged into `main`)
+- Context: the cleanup before the real application. The first eight milestones grew projects by feature: `Fretbuzz.Dsp` read WAV and NAM files, `Fretbuzz.Songs` decoded audio and played songs, `Fretbuzz.Audio` held the engine core and the device backends, and `Fretbuzz.Views` held the game logic.
+
+## Principles
+
+1. **A domain owns a format-agnostic model. File formats translate into it and live outside it.**
+   - A significant format gets its own small project, `Fretbuzz.Formats.<Name>`.
+   - The format depends on the domain it produces (NAM → `Dsp.Nam.NamModel`, Rocksmith → `Songs.Song`). The domain never depends on the format.
+2. **Composition happens at the edge.**
+   - The song library takes the formats it offers as `ISongFormat`s.
+   - The engine core decides how a block's file becomes prepared data (`ChainBuilder`). Effects only receive that prepared data.
+3. **Contract and implementation are separate.**
+   - Hosts (the app, tools, plugins) talk to `Fretbuzz.Engine`: the C ABI vocabulary, `IEngine`, the native loader and shared memory types.
+   - The real-time core (`Fretbuzz.Engine.Core`) is reached only through `Fretbuzz.Engine.InProcess` or the NativeAOT library.
+4. **Layer only when there is a reason.** A new project needs one of these:
+   - a different dependency set: NVorbis, alphaTab, the engine runtime;
+   - a different consumer: the NativeAOT engine must not pull in songs or UI;
+   - a real seam: a backend, a format.
+   
+   Small helpers stay where they are used.
+5. **Namespaces follow folders, and no type is named after its namespace.** For example, `Dsp` became `SampleMath` and `Psarc` became `PsarcArchive`.
+
+## The map
+
+| Project | Responsibility | Depends on |
+|---|---|---|
+| `Music` | Pitch and instrument vocabulary: `Notes`, `Tuning`, `Instrument` | – |
+| `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath`, `IAudioReader` | – |
+| `Songs` | Song model, timing and `Library/` (cache, scan, `ISongFormat`) | Music |
+| `Formats.Wav` | WAV reader/writer, `WavFile.ReadMono` | Dsp (`IAudioReader`) |
+| `Formats.Nam` | `.nam` JSON → `NamModel` | Dsp |
+| `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Dsp, NVorbis |
+| `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port) | – |
+| `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
+| `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
+| `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
+| `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
+| `Engine` | Engine contract: ABI structs, `IEngine`, `NativeEngine`, `ChainSpec`/`BlockSpec`, plugin bridge shared memory, `SongStream`, `NativeFloatRing` | – |
+| `Audio` | Device layer: `IAudioBackend`, `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine (ABI vocabulary) |
+| `Audio.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio |
+| `Hosting` | CLAP and VST3 hosting (no engine knowledge) | – |
+| `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
+| `Engine.InProcess` | `IEngine` over `Engine.Core` in the host process | Engine.Core |
+| `Engine.Native` | NativeAOT `fb_*` exports | Engine.Core |
+| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
+| `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
+| `Plugins` | C# plugin host (ALCs, hot reload, worker), native plugin catalog | Sdk, Engine |
+| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem |
+| `Render` | SDL3 window, OpenGL, ImGui backend, batches | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
+| `Views` | Highway and tab views | Render, Game |
+| `App` | Composition root: settings, panels, which formats are offered | everything above it |
+
+Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
+
+## Build conventions
+
+- `Directory.Build.props`: shared settings (net10.0, nullable, warnings as errors).
+- `Directory.Packages.props`: every NuGet version (central package management). The plugin template opts out (`templates/Directory.Packages.props`), because it is instantiated outside this repository.
+- `tests/Directory.Build.props`: xunit and the test settings, so test projects list only what they test.
+- `NuGet.Config`: nuget.org only, for reproducible restores.
+- `IsAotCompatible` on every library linked into the NativeAOT engine (`Engine`, `Audio*`, `Dsp`, `Hosting`, `Formats.Nam`, `Formats.Wav`, `Engine.Core`): trim/AOT problems fail the normal build, not just the engine publish.
+
+## Consequences
+
+- The NativeAOT engine links only `Engine`, `Audio*`, `Dsp`, `Hosting`, `Formats.Nam` and `Formats.Wav`. Song formats, alphaTab and NVorbis can't leak into it.
+- Effects no longer touch the file system:
+  - `ChainBuilder` loads files and calls `Amp.Prepare(NamModel)` → `Amp.Model` / `Cab.Prepare(samples, rate, sampleRate)` → `Cab.Ir`;
+  - the block takes the result through `Effect.SetResource`, which rejects a resource prepared for another effect. Its swap behaviour is unchanged: a dip on a live swap, and no allocation on the audio thread.
+- Backends call an `IAudioCallback` instead of the static `EngineCore`. A test can drive a backend with its own callback.
+- A new song format is a new project with one `ISongFormat`, added to the list in `SongsPanel.Formats`. Nothing else changes.
+- Library errors carry a generic `Blocked` ("can be imported once the user does something": keys today) instead of `NeedsKeys`.
+- Judgment calls, open to change:
+  - `TakeRecorder` stays in `Analysis`: it is a tap consumer, like the tuner.
+  - `RocksmithKeys.DefaultPath` stays in `Formats.Rocksmith`.
+  - `Formats.GuitarPro` also reads MusicXML and alphaTex, through alphaTab.
+  - `Audio` depends on `Engine` for the ABI vocabulary (`EngineConfig`, `BackendKind`, device info), so the backends and the C ABI share one set of structs.

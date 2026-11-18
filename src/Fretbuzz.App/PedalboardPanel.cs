@@ -1,8 +1,9 @@
 using System.Numerics;
-using Fretbuzz.Audio;
-using Fretbuzz.Dsp;
+using Fretbuzz.Dsp.Effects;
 using Fretbuzz.Engine;
+using Fretbuzz.Engine.Core;
 using Fretbuzz.Plugins;
+using Fretbuzz.Plugins.Native;
 using ImGuiNET;
 
 namespace Fretbuzz.App;
@@ -31,7 +32,7 @@ internal sealed class PedalboardPanel
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
 
     /// <summary>Where amp models and IRs are looked for (scanned recursively).</summary>
-    public static string LibraryFolder(ResourceKind kind) => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!,
+    public static string LibraryFolder(ResourceKind kind) => Path.Combine(Settings.ConfigDirectory,
         kind == ResourceKind.NamModel ? "models" : "irs");
 
     public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status, PluginHost plugins,
@@ -53,7 +54,7 @@ internal sealed class PedalboardPanel
     /// <summary>Sends every input's chain to the engine (start-up).</summary>
     public void ApplyAll()
     {
-        for (var k = 0; k < Fretbuzz.Audio.EngineAbi.MaxInputs; k++) Apply(k, k < S.Inputs.Count ? S.Inputs[k].Effects : new ChainSpec());
+        for (var k = 0; k < Fretbuzz.Engine.EngineAbi.MaxInputs; k++) Apply(k, k < S.Inputs.Count ? S.Inputs[k].Effects : new ChainSpec());
     }
 
     private void Apply(int input, ChainSpec chain)
