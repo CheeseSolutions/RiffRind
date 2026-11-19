@@ -1,3 +1,4 @@
+using Fretbuzz.AppCore;
 using System.Numerics;
 using Fretbuzz.Formats.GuitarPro;
 using Fretbuzz.Formats.Rb3;
@@ -16,9 +17,12 @@ namespace Fretbuzz.App;
 /// </summary>
 internal sealed class SongsPanel
 {
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
-    private readonly SongLibrary _library;
+    private readonly AppHost _app;
+    private MachineSettings M => _app.Settings.Machine;
+    private PlayerProfile P => _app.Settings.Player;
+    private void Set(MachineSettings next) => _app.Settings.Set(next);
+    private void Set(PlayerProfile next) => _app.Settings.Set(next);
+    private SongLibrary _library => _app.Songs;
     private string _filter = "";
     private string _newFolder = "";
     private string? _message;
@@ -27,10 +31,10 @@ internal sealed class SongsPanel
     private Song? _song;
     private string? _songError;
     private volatile bool _scanned;
-    private readonly SongSession _session;
+    private SongSession _session => _app.Session;
     private readonly Action _openPlayTab;
 
-    public static string DefaultFolder => Path.Combine(Settings.DefaultRecordFolder, "Songs");
+    public static string DefaultFolder => AppPaths.DefaultSongsFolder;
 
     /// <summary>Rocksmith 2014's DLC folder in a Steam install, if there is one.</summary>
     public static IEnumerable<string> RocksmithFolders()
@@ -42,18 +46,12 @@ internal sealed class SongsPanel
         return steam.Select(s => Path.Combine(s, "steamapps", "common", "Rocksmith2014", "dlc")).Where(Directory.Exists).Distinct();
     }
 
-    public SongsPanel(SongSession session, Func<Settings> settings, Action<Settings> change, Action openPlayTab)
+    public SongsPanel(AppHost app, Action openPlayTab)
     {
-        _session = session;
+        _app = app;
         _openPlayTab = openPlayTab;
-        _settings = settings;
-        _change = change;
-        _library = new SongLibrary(Path.Combine(Settings.ConfigDirectory, "library.json"), Folders, Formats);
         _library.Scanned += () => _scanned = true;
-        _library.Rescan();
     }
-
-    private IReadOnlyList<string> Folders() => [DefaultFolder, .. RocksmithFolders(), .. _settings().SongFolders];
 
     private static (RocksmithKeys? Keys, string? Error) Keys()
     {
@@ -132,7 +130,7 @@ internal sealed class SongsPanel
             _message = Shell.OpenFolder(DefaultFolder);
         }
         foreach (var f in RocksmithFolders()) ImGui.TextUnformatted($"{f}  (Rocksmith 2014)");
-        var folders = _settings().SongFolders;
+        var folders = M.SongFolders;
         for (var i = 0; i < folders.Count; i++)
         {
             ImGui.PushID(i);
@@ -141,7 +139,7 @@ internal sealed class SongsPanel
             ImGui.SameLine();
             if (ImGui.SmallButton("Remove"))
             {
-                _change(_settings() with { SongFolders = [.. folders.Where((_, k) => k != i)] });
+                Set(M with { SongFolders = [.. folders.Where((_, k) => k != i)] });
                 ImGui.PopID();
                 return;
             }
@@ -156,7 +154,7 @@ internal sealed class SongsPanel
             if (!Directory.Exists(folder)) _message = $"{folder} doesn't exist";
             else
             {
-                _change(_settings() with { SongFolders = [.. folders.Append(folder).Distinct()] });
+                Set(M with { SongFolders = [.. folders.Append(folder).Distinct()] });
                 _newFolder = "";
                 _message = null;
                 _library.Rescan();
@@ -240,17 +238,18 @@ internal sealed class SongsPanel
         if (ImGui.Button("Open in Play tab"))
         {
             _session.Open(_selected!, song);
-            _change(_settings() with { PlaySong = _selected!.Key });
+            Set(P with { PlaySong = _selected!.Key });
             _openPlayTab();
         }
         if (song.Audio is null) { ImGui.SameLine(); ImGui.TextDisabled("No audio: the chart runs on a timer."); }
         if (!current) return;
-        DrawPosition(_session, _settings, _change);
+        DrawPosition(_app);
     }
 
     /// <summary>Seek bar, song volume and audio warnings for the current session (shared with the Play tab).</summary>
-    internal static void DrawPosition(SongSession session, Func<Settings> settings, Action<Settings> change)
+    internal static void DrawPosition(AppHost app)
     {
+        var session = app.Session;
         var clock = session.Clock!;
         var position = (float)session.AudioTime;
         var duration = (float)session.Duration;
@@ -262,11 +261,11 @@ internal sealed class SongsPanel
         if (session.HasAudio)
         {
             ImGui.SameLine();
-            var volume = settings().SongVolumeDb;
+            var volume = app.Settings.Player.SongVolumeDb;
             ImGui.SetNextItemWidth(140);
             if (ImGui.SliderFloat("##songvolume", ref volume, -40, 6, "song %.0f dB"))
             {
-                change(settings() with { SongVolumeDb = volume });
+                app.Settings.Set(app.Settings.Player with { SongVolumeDb = volume });
                 session.VolumeDb = volume;
             }
             if (session.Error is { } error) ImGui.TextColored(new Vector4(1, 0.4f, 0.3f, 1), $"Audio failed: {error}");

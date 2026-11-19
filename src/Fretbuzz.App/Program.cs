@@ -1,4 +1,5 @@
 using Fretbuzz.App;
+using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Engine.InProcess;
 using Fretbuzz.Plugins.Native;
@@ -16,10 +17,11 @@ if (args.Length >= 2 && args[0] == "--scan-plugin")
     Environment.Exit(0); // no plugin teardown: a scan only needs the answer
 }
 
-// fretbuzz [--in-process] [--settings <path>] [--tab audio|pedalboard|songs|play|tuner] [--seek <seconds>]
+// fretbuzz [--in-process] [--config <folder>] [--tab audio|pedalboard|songs|play|tuner] [--seek <seconds>]
+// --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
 var inProcess = args.Contains("--in-process");
-var settingsIndex = Array.IndexOf(args, "--settings");
-var settingsPath = settingsIndex >= 0 && settingsIndex + 1 < args.Length ? args[settingsIndex + 1] : Settings.DefaultPath;
+var configIndex = Array.IndexOf(args, "--config");
+var paths = configIndex >= 0 && configIndex + 1 < args.Length ? new AppPaths(Path.GetFullPath(args[configIndex + 1])) : AppPaths.Default;
 
 // The isolated NativeAOT engine is the default (ADR 0001); in-process is for development and as a fallback.
 string? engineNote = null;
@@ -34,7 +36,9 @@ else
 
 var tabIndex = Array.IndexOf(args, "--tab");
 var startTab = tabIndex >= 0 && tabIndex + 1 < args.Length ? args[tabIndex + 1] : null;
-using var ui = new PassThroughUi(engine, settingsPath, engineNote, startTab);
+// The application without its screens, then the (developer) UI on top of it.
+using var app = new AppHost(engine, paths, SongsPanel.Formats, SongsPanel.RocksmithFolders, engineNote);
+using var ui = new PassThroughUi(app, startTab);
 
 // The dev window (ADR 0010): SDL3 + OpenGL 3.3, our own loop. FRETBUZZ_VSYNC=0 turns vsync off (frames are then paced
 // by sleeping to the display's rate); FRETBUZZ_FRAME_STATS=1 prints UI draw and frame times every 120 frames;

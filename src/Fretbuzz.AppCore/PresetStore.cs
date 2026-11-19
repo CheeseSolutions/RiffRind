@@ -1,13 +1,11 @@
 using System.Text.Json;
 using Fretbuzz.Engine;
 
-namespace Fretbuzz.App;
+namespace Fretbuzz.AppCore;
 
-/// <summary>Factory presets plus the user's, stored one per file in ~/.config/fretbuzz/presets.</summary>
-internal sealed class PresetStore(string directory)
+/// <summary>Factory presets plus the user's, stored one per file in a folder (<see cref="AppPaths.PresetsDirectory"/>).</summary>
+public sealed class PresetStore(string directory)
 {
-    public static string DefaultDirectory => Path.Combine(Settings.ConfigDirectory, "presets");
-
     public IReadOnlyList<Preset> User { get; private set; } = [];
 
     public static readonly IReadOnlyList<Preset> Factory =
@@ -41,7 +39,7 @@ internal sealed class PresetStore(string directory)
             {
                 try
                 {
-                    var preset = JsonSerializer.Deserialize(File.ReadAllText(file), SettingsJson.Default.Preset);
+                    var preset = JsonSerializer.Deserialize(File.ReadAllText(file), AppCoreJson.Default.Preset);
                     if (preset?.Chain is not null) list.Add(preset with { Name = Path.GetFileNameWithoutExtension(file) });
                 }
                 catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
@@ -57,7 +55,7 @@ internal sealed class PresetStore(string directory)
     {
         Directory.CreateDirectory(directory);
         var path = PathOf(preset.Name);
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(preset, SettingsJson.Default.Preset));
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(preset, AppCoreJson.Default.Preset));
         File.Move(path + ".tmp", path, overwrite: true);
         Refresh();
     }

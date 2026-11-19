@@ -1,3 +1,4 @@
+using Fretbuzz.AppCore;
 using System.Numerics;
 using Fretbuzz.Game;
 using Fretbuzz.Render;
@@ -14,8 +15,9 @@ internal sealed class PlayPanel : IDisposable
 {
     private readonly SongSession _session;
     private readonly SongsPanel _songs;
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
+    private readonly AppHost _app;
+    private PlayerProfile P => _app.Settings.Player;
+    private void Set(PlayerProfile next) => _app.Settings.Set(next);
     private readonly RenderTarget _target, _tabTarget;
     private readonly HighwayView _highway;
     private readonly TabView _tab;
@@ -27,13 +29,12 @@ internal sealed class PlayPanel : IDisposable
     private readonly PlayDetection _detection;
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
-    public PlayPanel(GL gl, Font font, SongSession session, SongsPanel songs, PlayDetection detection, Func<Settings> settings, Action<Settings> change, double? seek)
+    public PlayPanel(GL gl, Font font, AppHost app, SongsPanel songs, PlayDetection detection, double? seek)
     {
         _detection = detection;
-        _session = session;
+        _app = app;
+        _session = app.Session;
         _songs = songs;
-        _settings = settings;
-        _change = change;
         _seekOnOpen = seek;
         _target = new RenderTarget(gl, samples: 4);
         _tabTarget = new RenderTarget(gl, samples: 4);
@@ -66,15 +67,15 @@ internal sealed class PlayPanel : IDisposable
                 if (ImGui.Selectable($"{tracks[i].Name} ({SongsPanel.TuningName(tracks[i].Instrument, tracks[i].Tuning)})##{i}", i == _session.TrackIndex))
                 {
                     _session.SelectTrack(i);
-                    _change(_settings() with { PlayTrack = tracks[i].Name });
+                    Set(P with { PlayTrack = tracks[i].Name });
                 }
             ImGui.EndCombo();
         }
-        SongsPanel.DrawPosition(_session, _settings, _change);
+        SongsPanel.DrawPosition(_app);
 
         DrawViewSettings();
         DrawDetection();
-        var view = _settings().View;
+        var view = P.View;
         _highway.Settings = view;
         _tab.Settings = view;
         _highway.Results = _detection.Results;
@@ -118,8 +119,8 @@ internal sealed class PlayPanel : IDisposable
 
     private void DrawViewSettings()
     {
-        var view = _settings().View;
-        void Set(ViewSettings next) => _change(_settings() with { View = next });
+        var view = P.View;
+        void Set(ViewSettings next) => _app.Settings.Set(P with { View = next });
         ImGui.SetNextItemWidth(150);
         var mode = (int)view.Mode;
         if (ImGui.Combo("##mode", ref mode, ModeNames, ModeNames.Length)) Set(view with { Mode = (ViewMode)mode });
@@ -169,16 +170,16 @@ internal sealed class PlayPanel : IDisposable
     /// <summary>Note detection (M9): on/off, strictness and the running score.</summary>
     private void DrawDetection()
     {
-        var s = _settings();
+        var s = P;
         _detection.Update();
         var on = s.Detection;
-        if (ImGui.Checkbox("detect notes", ref on)) _change(s with { Detection = on });
+        if (ImGui.Checkbox("detect notes", ref on)) Set(s with { Detection = on });
         if (!on) return;
         ImGui.SameLine();
         ImGui.SetNextItemWidth(100);
         var strictness = (int)s.Strictness;
         if (ImGui.Combo("##strictness", ref strictness, StrictnessNames, StrictnessNames.Length))
-            _change(s with { Strictness = (Fretbuzz.Analysis.Detection.Strictness)strictness });
+            Set(s with { Strictness = (Fretbuzz.Analysis.Detection.Strictness)strictness });
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Lenient: accepts ~97 %% of correct notes, catches most wrong frets.\nNormal: ~95 %%, also catches more notes that weren't struck again.\nStrict: ~85-90 %%, wrong notes and missed re-strikes are nearly always caught.");
         ImGui.SameLine();
@@ -210,7 +211,7 @@ internal sealed class PlayPanel : IDisposable
             ImGui.TextDisabled($"saved {Path.GetFileName(take)}");
         }
         ImGui.SameLine();
-        ImGui.TextDisabled($"(input {s.TunerInput + 1}, as in the tuner)");
+        ImGui.TextDisabled($"(input {_app.Settings.ActivePlayer + 1}, as in the tuner)");
     }
 
     /// <summary>The Play tab isn't showing: stop listening.</summary>
@@ -231,13 +232,13 @@ internal sealed class PlayPanel : IDisposable
             _restoring = null;
             if (song is not null && _session.Song is null)
             {
-                var track = song.Tracks.FindIndex(t => t.Name == _settings().PlayTrack);
+                var track = song.Tracks.FindIndex(t => t.Name == P.PlayTrack);
                 _session.Open(_restoringEntry!, song, track);
             }
             _restoreError = error is null ? null : $"Couldn't load the last song: {error}";
         }
         if (_session.Song is not null || _restoring is not null || _restoreError is not null) return;
-        var key = _settings().PlaySong;
+        var key = P.PlaySong;
         if (key.Length == 0) return;
         var entry = _songs.Songs.FirstOrDefault(e => e.Key == key);
         if (entry is null) return; // the library may still be scanning

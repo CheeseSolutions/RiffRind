@@ -1,0 +1,56 @@
+# ADR 0012: The app shell: own UI layer, screen stack, application layer
+
+- Status: accepted (2026-11-18, planned with the user); built in milestones A1–A6 (PLAN §8)
+- Context: every subsystem exists, but the only UI is the developer window (`PassThroughUi`, six ImGui tabs), and
+  application state (settings, paths, presets, the engine's start/restart, chain installation) lived in its panels.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| UI technology | Own UI layer on `Fretbuzz.Render` (`Fretbuzz.Ui`); no ImGui in real screens |
+| UI style | Immediate mode: a call per widget per frame, an ID per widget for focus; widgets write a draw list that `Render` flushes, so layout and focus are testable without a GL context; no allocation per frame |
+| Navigation | Mouse + keyboard, and the guitar as controller (ADR 0013, with A4); no gamepad for now |
+| Screens | A stack of screens; pause and dialogs are pushed. The engine, the song session and the tones outlive screens |
+| Shell v1 | Main menu, song list, play with pause, minimal settings, first-run setup, song tones. Tone editing, the tuner and calibration details stay in the dev UI until their screens exist |
+| Dev UI | A debug overlay inside the app (F1), over any screen |
+| Players | Machine settings and player profiles are separate. One player in v1, no profile screen; the model holds N |
+| Song tones | A song follows its chart's tones: tone names map to presets, switched at the chart's tone changes (A6, ADR 0014) |
+| Look | Flat and dark; colour carries meaning; string colours only for strings and notes; large type |
+| Text and scale | A string table (English only), one UI scale factor, a theme with a colour-blind string palette |
+| Engine in menus | The engine runs whenever devices are configured: guitar navigation needs the input |
+| Windows, packaging | After shell v1, as its own milestone; the Windows backends stay unverified until then (PLAN §9c) |
+
+## The application layer (`Fretbuzz.AppCore`, A1)
+
+The application without a screen, as `Game` is gameplay without a screen. Screens and the debug overlay get an
+`AppHost` and own no application state.
+
+- `AppPaths`: every file location, from one configuration folder (`fretbuzz --config <folder>` runs from another).
+- `MachineSettings` (`machine.json`): backend, input devices and gains, output, buffer, levels, A/V offsets per
+  output, record and song folders, which player is active.
+- `PlayerProfile` (`profiles/player<N>.json`): tone (the chain), tuning and custom tunings, view settings, detection,
+  calibrated guitars, the last song. **Player k plays input k**; adding an input adds a player, and a player who
+  leaves keeps their file.
+- `SettingsStore`: the current records; a change replaces a whole record, raises `Changed` and is saved half a
+  second later (atomically). `Play` is the `IPlaySettings` of the active player on this machine.
+- `EngineSession`: starts the engine with the machine's devices and **restarts it by itself** when devices, channels,
+  the buffer size or the mode change (there is no "restart" flag for callers to get right). It sends a level to the
+  engine only when that level changed, because a screen may override one meanwhile (the tuner mutes, calibration
+  silences the guitar). `Stopping` tells tap readers before the stream goes.
+- `ToneService`: `ChainHost`, the presets, each player's chain on their input; re-installs chains when plugins
+  appear or the number of players changes.
+- `AppHost`: composes the above with the plugin library, the native plugin catalog, the song library and the song
+  session. The app passes in what it offers (song formats, folders it finds itself): composition stays at the edge.
+
+Migration: versions 1 and 2 kept everything in `settings.json`. It is read once and split; the file itself is left
+untouched (a backup, and what an older build still reads). What was shared before (tuner, view, detection, guitars)
+goes to the player who had the tuner; every player keeps their input's chain.
+
+## Consequences
+
+- `Fretbuzz.App` no longer has settings, presets or paths of its own; `ViewSettings` moved to `Game` so that a profile
+  doesn't depend on the renderer.
+- The dev panels take an `AppHost`. Their `Func<Settings>` / `Action<Settings>` pairs and the restart flag are gone.
+- Not moved yet: `RocksmithKeys.DefaultPath` (still its own path logic) and the calibration logic inside
+  `CalibrationPanel` / `GuitarCalibration` (A5 moves it when the setup screen needs it).

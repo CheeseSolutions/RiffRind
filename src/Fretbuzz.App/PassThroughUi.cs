@@ -1,33 +1,21 @@
 using System.Numerics;
+using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Game;
-using Fretbuzz.Plugins.Native;
 using ImGuiNET;
 
 namespace Fretbuzz.App;
 
 /// <summary>
-/// M1's dev UI: device/buffer selection, gain, meters and engine health. Runs on the UI thread and
-/// talks to the engine only through <see cref="IEngine"/>.
+/// The developer UI: device/buffer selection, gain, meters and engine health, and the tabs for everything else.
+/// It draws what <see cref="AppHost"/> runs and owns no application state of its own. UI thread.
 /// </summary>
 internal sealed class PassThroughUi : IDisposable
 {
     private static readonly int[] BufferSizes = [32, 64, 128, 256, 512];
-    private const double DeviceRefreshSeconds = 2;
     private const double GlitchWindowSeconds = 10;
 
-    private readonly IEngine _engine;
-    private readonly string _settingsPath;
-    private readonly string? _engineNote;
-    private Settings _settings;
-    private bool _settingsDirty;
-    private double _saveAt;
-
-    private IReadOnlyList<DeviceInfo> _devices = [];
-    private double _devicesAt = double.NegativeInfinity;
-    private bool _running;
-    private string? _error;
-    private EngineStatus _status;
+    private readonly AppHost _app;
 
     // Meter ballistics (UI side): peak hold with decay, clip indicator hold.
     private readonly float[] _inPeakDisplay = new float[EngineAbi.MaxInputs];
@@ -38,111 +26,51 @@ internal sealed class PassThroughUi : IDisposable
     private readonly TunerPanel _tuner;
     private readonly PedalboardPanel _pedalboard;
     private readonly RecordBar _record;
-    private readonly Fretbuzz.Plugins.PluginLibrary _pluginLibrary;
-    private readonly NativePluginCatalog _nativeCatalog;
     private readonly SongsPanel _songs;
-    private readonly SongSession _session;
     private PlayPanel? _play;
     private CalibrationPanel? _calibration;
     private Fretbuzz.Render.Font? _font;
-    private volatile bool _rescanDone;
     private double _lastFrame = Now;
 
     private string? _selectTab;
 
-    public PassThroughUi(IEngine engine, string settingsPath, string? engineNote, string? startTab = null)
+    public PassThroughUi(AppHost app, string? startTab = null)
     {
         _selectTab = startTab;
-        _engine = engine;
-        _settingsPath = settingsPath;
-        _engineNote = engineNote;
-        _settings = Settings.Load(settingsPath);
-        _tuner = new TunerPanel(engine, () => _settings, next => Change(next, restart: false));
-        _pluginLibrary = new Fretbuzz.Plugins.PluginLibrary(Fretbuzz.Plugins.PluginLibrary.DefaultFolder);
-        _nativeCatalog = new NativePluginCatalog(Path.Combine(Settings.ConfigDirectory, "native-plugins.json"));
-        _nativeCatalog.Rescan(); // new and changed files only; the cache makes this quick
-        _pedalboard = new PedalboardPanel(engine, () => _settings, next => Change(next, restart: false), () => _status, _pluginLibrary, _nativeCatalog);
-        _nativeCatalog.Scanned += () => _rescanDone = true;
-        _record = new RecordBar(engine, () => _settings, next => Change(next, restart: false));
-        _session = new SongSession(engine, () => _status, () => _settings);
-        _songs = new SongsPanel(_session, () => _settings, next => Change(next, restart: false), () => _selectTab = "play");
+        _app = app;
+        _tuner = new TunerPanel(app);
+        _pedalboard = new PedalboardPanel(app);
+        _record = new RecordBar(app);
+        _songs = new SongsPanel(app, () => _selectTab = "play");
+        app.Engine.Stopping += _ => _glitchHistory.Clear();
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
+    private MachineSettings M => _app.Settings.Machine;
+    private ref readonly EngineStatus Status => ref _app.Engine.Status;
+    private IEngine Engine => _app.Engine.Engine;
+    private void Set(MachineSettings next) => _app.Settings.Set(next);
 
     /// <param name="gl">The window's GL context (the Play tab draws with it).</param>
     /// <param name="seek">--seek: where the Play tab starts (seconds).</param>
     public void Initialize(Silk.NET.OpenGL.GL gl, Fretbuzz.Render.KeyTimes keys, double? seek = null)
     {
-        _calibration = new CalibrationPanel(_engine, _session, keys, () => _status, () => _settings, next => Change(next, restart: false));
+        _calibration = new CalibrationPanel(_app, keys);
         _font = new Fretbuzz.Render.Font(gl);
-        _play = new PlayPanel(gl, _font, _session, _songs, new PlayDetection(_engine, _session, () => _status, () => _settings), () => _settings, next => Change(next, restart: false), seek);
+        _play = new PlayPanel(gl, _font, _app, _songs, new PlayDetection(Engine, _app.Session, () => _app.Engine.Status, () => _app.Settings.Play), seek);
         var style = ImGui.GetStyle();
         style.WindowRounding = 0;
         style.FrameRounding = 3;
-        ApplyParams();
-        _pedalboard.ApplyAll();
-        RefreshDevices();
-        if (_settings.AutoStart && _settings.IsConfigured) Start();
-    }
-
-    private void ApplyParams()
-    {
-        for (var k = 0; k < _settings.Inputs.Count; k++) _engine.SetParam(ParamId.InputGainDb, k, _settings.Inputs[k].GainDb);
-        _engine.SetParam(ParamId.OutputVolumeDb, 0, _settings.OutputVolumeDb);
-        _engine.SetParam(ParamId.Mute, 0, _settings.Mute ? 1 : 0);
-    }
-
-    private void RefreshDevices()
-    {
-        _devices = _engine.ListDevices(_settings.Backend);
-        _devicesAt = Now;
-    }
-
-    private void Start()
-    {
-        _record.StopTake("the audio settings changed");
-        _error = _engine.Start(_settings.ToEngineConfig());
-        _running = _error is null;
-        _glitchHistory.Clear();
-    }
-
-    private void Stop()
-    {
-        _record.StopTake(null);
-        _engine.Stop();
-        _running = false;
-    }
-
-    /// <summary>Records a settings change: saved shortly after, and the engine restarts if it was running.</summary>
-    private void Change(Settings next, bool restart)
-    {
-        if (next == _settings) return;
-        var inputsChanged = next.Inputs.Count != _settings.Inputs.Count;
-        _settings = next;
-        if (inputsChanged) _pedalboard.ApplyAll(); // a new input starts with its own (empty) chain
-        _settingsDirty = true;
-        _saveAt = Now + 0.5;
-        if (restart && _running) Start();
+        _app.Start();
     }
 
     /// <summary>The per-frame work that doesn't draw (also runs while the window is minimized).</summary>
-    public void Idle()
-    {
-        if (Now - _devicesAt > DeviceRefreshSeconds) RefreshDevices();
-        _status = _engine.GetStatus();
-        _pedalboard.Chains.Update(_status.SampleRate); // hot reload, rate changes, native plugins' main-thread work
-        if (_rescanDone)
-        {
-            _rescanDone = false;
-            _pedalboard.ApplyAll(); // blocks waiting for a plugin the scan just found
-        }
-        if (_settingsDirty && Now >= _saveAt) SaveSettings();
-    }
+    public void Idle() => _app.Update();
 
     public void Draw(Vector2 size)
     {
         Idle();
+        ref readonly var status = ref Status;
         ImGui.SetNextWindowPos(Vector2.Zero);
         ImGui.SetNextWindowSize(size);
         ImGui.Begin("Fretbuzz", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
@@ -152,7 +80,7 @@ internal sealed class PassThroughUi : IDisposable
         _lastFrame = now;
         var tunerVisible = false;
         var playVisible = false;
-        _record.Draw(_status);
+        _record.Draw(status);
         if (ImGui.BeginTabBar("tabs"))
         {
             ImGuiTabItemFlags Select(string name) => string.Equals(_selectTab, name, StringComparison.OrdinalIgnoreCase) ? ImGuiTabItemFlags.SetSelected : 0;
@@ -188,13 +116,13 @@ internal sealed class PassThroughUi : IDisposable
             if (BeginTab("Tuner", Select("tuner")))
             {
                 tunerVisible = true;
-                _tuner.Draw(_running && _status.State == EngineState.Running, dt);
+                _tuner.Draw(_app.Engine.IsRunning, dt);
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();
             _selectTab = null;
         }
-        _tuner.SetVisible(tunerVisible, _status.SampleRate);
+        _tuner.SetVisible(tunerVisible, Status.SampleRate);
         if (!playVisible) _play?.Hide();
 
         ImGui.End();
@@ -210,55 +138,53 @@ internal sealed class PassThroughUi : IDisposable
     private void DrawAudioSection()
     {
         ImGui.SeparatorText("Audio");
-        ImGui.TextDisabled($"Engine: {_engine.Mode}{(_engineNote is null ? " (isolated runtime)" : $" - {_engineNote}")}");
+        ImGui.TextDisabled($"Engine: {Engine.Mode}{(_app.Engine.Note is null ? " (isolated runtime)" : $" - {_app.Engine.Note}")}");
 
-        var backend = _settings.Backend;
+        var backend = M.Backend;
         if (ImGui.BeginCombo("Backend", BackendLabel(backend)))
         {
             foreach (var kind in Enum.GetValues<BackendKind>())
             {
-                var available = _engine.IsBackendAvailable(kind);
+                var available = Engine.IsBackendAvailable(kind);
                 if (!available && !IsRelevantOnThisOs(kind)) continue;
                 if (ImGui.Selectable(BackendLabel(kind) + (available ? "" : " (not available)"), kind == backend, available ? 0 : ImGuiSelectableFlags.Disabled))
                 {
-                    Change(_settings with { Backend = kind, Inputs = [new InputSettings()], OutputDevice = "" }, restart: false);
-                    Stop();
-                    RefreshDevices();
+                    Set(M with { Backend = kind, Inputs = [new InputDevice()], OutputDevice = "" }); // the session stops and lists the new devices
                 }
             }
             ImGui.EndCombo();
         }
 
-        DeviceCombo("Output", DeviceDirection.Output, _settings.OutputDevice, id => _settings with { OutputDevice = id });
+        DeviceCombo("Output", DeviceDirection.Output, M.OutputDevice, id => M with { OutputDevice = id });
 
         if (backend == BackendKind.Wasapi)
         {
-            var shared = _settings.AllowSharedMode;
-            if (ImGui.Checkbox("Allow shared mode", ref shared)) Change(_settings with { AllowSharedMode = shared }, restart: true);
+            var shared = M.AllowSharedMode;
+            if (ImGui.Checkbox("Allow shared mode", ref shared)) Set(M with { AllowSharedMode = shared });
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Exclusive mode gives the lowest latency. Shared mode is a fallback for devices that refuse it\n(in use by another app, or exclusive control disabled); it adds about 10-20 ms.");
         }
 
-        if (ImGui.BeginCombo("Buffer", BufferLabel(_settings.Frames)))
+        if (ImGui.BeginCombo("Buffer", BufferLabel(M.Frames)))
         {
             foreach (var frames in BufferSizes)
-                if (ImGui.Selectable(BufferLabel(frames), frames == _settings.Frames)) Change(_settings with { Frames = frames }, restart: true);
+                if (ImGui.Selectable(BufferLabel(frames), frames == M.Frames)) Set(M with { Frames = frames });
             ImGui.EndCombo();
         }
 
-        if (_running)
+        if (_app.Engine.Started)
         {
-            if (ImGui.Button("Stop")) Stop();
+            if (ImGui.Button("Stop")) _app.Engine.Stop();
         }
-        else if (ImGui.Button("Start")) Start();
+        else if (ImGui.Button("Start")) _app.Engine.Start();
         ImGui.SameLine();
-        if (ImGui.Button("Refresh devices")) RefreshDevices();
+        if (ImGui.Button("Refresh devices")) _app.Engine.RefreshDevices();
         ImGui.SameLine();
-        var autoStart = _settings.AutoStart;
-        if (ImGui.Checkbox("Start on launch", ref autoStart)) Change(_settings with { AutoStart = autoStart }, restart: false);
+        var autoStart = M.AutoStart;
+        if (ImGui.Checkbox("Start on launch", ref autoStart)) Set(M with { AutoStart = autoStart });
 
-        if (_error is not null) ImGui.TextColored(new Vector4(1, 0.4f, 0.4f, 1), _error);
-        if (_running && _status.State == EngineState.Running && _status.OutputConnected == 0)
+        if ((_app.Engine.Error ?? _app.Settings.SaveError ?? _app.Settings.LoadMessage) is { } error) ImGui.TextColored(new Vector4(1, 0.4f, 0.4f, 1), error);
+        if (_app.Engine.IsRunning && Status.OutputConnected == 0)
             ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), "Output device not connected.");
     }
 
@@ -270,63 +196,56 @@ internal sealed class PassThroughUi : IDisposable
         _ => false,
     };
 
-    private void DeviceCombo(string label, DeviceDirection direction, string selected, Func<string, Settings> change)
+    private void DeviceCombo(string label, DeviceDirection direction, string selected, Func<string, MachineSettings> change)
     {
-        var current = Find(selected, direction);
+        var current = _app.Engine.FindDevice(selected, direction);
         var preview = current?.Description ?? (selected.Length > 0 ? $"{selected} (missing)" : "Select...");
         if (!ImGui.BeginCombo(label, preview)) return;
-        foreach (var device in _devices)
+        foreach (var device in _app.Engine.Devices)
         {
             if (device.Direction != direction) continue;
             var id = device.Id;
             ImGui.PushID(id);
-            if (ImGui.Selectable(device.Description, id == selected)) Change(change(id), restart: true);
+            if (ImGui.Selectable(device.Description, id == selected)) Set(change(id));
             if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{id}\nChannels: {device.Channels}");
             ImGui.PopID();
         }
         ImGui.EndCombo();
     }
 
-    private DeviceInfo? Find(string id, DeviceDirection direction)
-    {
-        foreach (var d in _devices)
-            if (d.Id == id && d.Direction == direction) return d;
-        return null;
-    }
-
     /// <summary>One row per input (player): device, channel, gain, meter. All inputs are mixed for now.</summary>
     private void DrawInputsSection()
     {
         ImGui.SeparatorText("Inputs");
-        var running = _running && _status.State == EngineState.Running;
-        for (var k = 0; k < _settings.Inputs.Count; k++)
+        var running = _app.Engine.IsRunning;
+        for (var k = 0; k < M.Inputs.Count; k++)
         {
             var index = k;
-            var input = _settings.Inputs[k];
+            var input = M.Inputs[k];
             ImGui.PushID(k);
             ImGui.Text($"Input {k + 1}");
-            if (_settings.Inputs.Count > 1)
+            if (M.Inputs.Count > 1)
             {
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Remove"))
                 {
-                    var inputs = _settings.Inputs.Where((_, i) => i != index).ToList();
-                    Change(_settings with { Inputs = inputs, TunerInput = Math.Min(_settings.TunerInput, inputs.Count - 1) }, restart: true);
-                    ApplyParams();
+                    var inputs = M.Inputs.Where((_, i) => i != index).ToList();
+                    Set(M with { Inputs = inputs, ActivePlayer = Math.Min(M.ActivePlayer, inputs.Count - 1) });
+                    _app.Engine.ApplyLevels();
                     ImGui.PopID();
                     break;
                 }
             }
-            DeviceCombo("Device", DeviceDirection.Input, input.Device, id => _settings.WithInput(index, input with { Device = id, Channel = 0 }));
+            DeviceCombo("Device", DeviceDirection.Input, input.Device, id => M.WithInput(index, input with { Device = id, Channel = 0 }));
 
-            var channels = Find(input.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+            var channels = _app.Engine.FindDevice(input.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
             if (channels.Length > 1)
             {
                 var label = input.Channel < channels.Length ? channels[input.Channel] : "?";
                 if (ImGui.BeginCombo("Channel", label))
                 {
                     for (var c = 0; c < channels.Length; c++)
-                        if (ImGui.Selectable(channels[c], c == input.Channel)) Change(_settings.WithInput(index, input with { Channel = c }), restart: true);
+                        if (ImGui.Selectable(channels[c], c == input.Channel)) Set(M.WithInput(index, input with { Channel = c }));
                     ImGui.EndCombo();
                 }
             }
@@ -334,11 +253,11 @@ internal sealed class PassThroughUi : IDisposable
             var gain = input.GainDb;
             if (ImGui.SliderFloat("Gain", ref gain, -24f, 36f, "%.1f dB"))
             {
-                _engine.SetParam(ParamId.InputGainDb, k, gain);
-                Change(_settings.WithInput(k, input with { GainDb = gain }), restart: false);
+                Engine.SetParam(ParamId.InputGainDb, k, gain);
+                Set(M.WithInput(k, input with { GainDb = gain }));
             }
 
-            ref readonly var st = ref _status.Inputs[k];
+            ref readonly var st = ref Status.Inputs[k];
             if (st.Clips > _lastClips[k]) _clipUntil[k] = Now + 2;
             _lastClips[k] = st.Clips;
             _inPeakDisplay[k] = Math.Max(st.Peak, _inPeakDisplay[k] * 0.92f);
@@ -348,27 +267,27 @@ internal sealed class PassThroughUi : IDisposable
             ImGui.PopID();
             ImGui.Spacing();
         }
-        if (_settings.Inputs.Count < EngineAbi.MaxInputs && ImGui.Button("Add input"))
-            Change(_settings with { Inputs = [.. _settings.Inputs, new InputSettings()] }, restart: false);
+        if (M.Inputs.Count < EngineAbi.MaxInputs && ImGui.Button("Add input"))
+            Set(M with { Inputs = [.. M.Inputs, new InputDevice()] });
     }
 
     private void DrawOutputSection()
     {
         ImGui.SeparatorText("Output");
-        var volume = _settings.OutputVolumeDb;
+        var volume = M.OutputVolumeDb;
         if (ImGui.SliderFloat("Volume", ref volume, -60f, 12f, "%.1f dB"))
         {
-            _engine.SetParam(ParamId.OutputVolumeDb, 0, volume);
-            Change(_settings with { OutputVolumeDb = volume }, restart: false);
+            Engine.SetParam(ParamId.OutputVolumeDb, 0, volume);
+            Set(M with { OutputVolumeDb = volume });
         }
-        var mute = _settings.Mute;
+        var mute = M.Mute;
         if (ImGui.Checkbox("Mute", ref mute))
         {
-            _engine.SetParam(ParamId.Mute, 0, mute ? 1 : 0);
-            Change(_settings with { Mute = mute }, restart: false);
+            Engine.SetParam(ParamId.Mute, 0, mute ? 1 : 0);
+            Set(M with { Mute = mute });
         }
-        _outPeakDisplay = Math.Max(_status.OutputPeak, _outPeakDisplay * 0.92f);
-        Meter("Level", _outPeakDisplay, _status.OutputRms, clip: false);
+        _outPeakDisplay = Math.Max(Status.OutputPeak, _outPeakDisplay * 0.92f);
+        Meter("Level", _outPeakDisplay, Status.OutputRms, clip: false);
     }
 
     private static float ToDb(float linear) => linear <= 1e-6f ? -120f : 20f * MathF.Log10(linear);
@@ -406,7 +325,7 @@ internal sealed class PassThroughUi : IDisposable
     private void DrawHealthSection()
     {
         ImGui.SeparatorText("Engine");
-        var s = _status;
+        var s = Status;
         if (s.State != EngineState.Running)
         {
             ImGui.TextDisabled(s.State == EngineState.Error ? "Error" : "Stopped");
@@ -433,7 +352,7 @@ internal sealed class PassThroughUi : IDisposable
         ImGui.TextColored(glitches == 0 ? ok : warn,
             $"Glitches: {glitches}  (late callbacks {s.LateCallbacks}, skipped cycles {s.SkippedCycles}, backend xruns {s.BackendXruns})");
         ImGui.SameLine();
-        if (ImGui.SmallButton("Reset")) _engine.ResetStats();
+        if (ImGui.SmallButton("Reset")) Engine.ResetStats();
         ImGui.TextDisabled($"Cycles {s.Cycles:N0}   input clips {Enumerable.Range(0, s.InputCount).Sum(k => s.Inputs[k].Clips)}   engine GCs {s.EngineGcCount}   bytes allocated in callback {s.BytesAllocatedInCallback}");
 
         // Repeated glitches at a small buffer: suggest the next size up (S1: the device can glitch under load at 64).
@@ -441,12 +360,12 @@ internal sealed class PassThroughUi : IDisposable
         _glitchHistory.Enqueue((now, glitches));
         while (_glitchHistory.Count > 0 && now - _glitchHistory.Peek().Time > GlitchWindowSeconds) _glitchHistory.Dequeue();
         var recent = glitches - _glitchHistory.Peek().Glitches;
-        var larger = BufferSizes.FirstOrDefault(f => f > _settings.Frames);
+        var larger = BufferSizes.FirstOrDefault(f => f > M.Frames);
         if (recent >= 3 && larger > 0 && larger <= 256)
         {
             ImGui.TextColored(warn, $"{recent} glitches in the last {GlitchWindowSeconds:F0} s.");
             ImGui.SameLine();
-            if (ImGui.Button($"Switch to {larger} frames")) Change(_settings with { Frames = larger }, restart: true);
+            if (ImGui.Button($"Switch to {larger} frames")) Set(M with { Frames = larger });
         }
     }
 
@@ -462,20 +381,6 @@ internal sealed class PassThroughUi : IDisposable
 
     private static string BufferLabel(int frames) => $"{frames} frames ({frames * 1000.0 / 48000:F2} ms @ 48 kHz)";
 
-    private void SaveSettings()
-    {
-        try
-        {
-            _settings.Save(_settingsPath);
-            _settingsDirty = false;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            _error = $"Could not save settings: {e.Message}";
-            _saveAt = Now + 10;
-        }
-    }
-
     /// <summary>Frees the GL objects; call while the window's context still exists (Dispose runs after it's gone).</summary>
     public void ReleaseGraphics()
     {
@@ -485,18 +390,12 @@ internal sealed class PassThroughUi : IDisposable
         _font = null;
     }
 
+    /// <summary>Stops what the panels run (taps, takes). The <see cref="AppHost"/> is the caller's to dispose afterwards.</summary>
     public void Dispose()
     {
         ReleaseGraphics();
         _calibration?.Dispose();
-        _session.Dispose();
         _record.Dispose();
         _tuner.Dispose();
-        _pedalboard.Chains.Native.FlushStates();
-        if (_settingsDirty) SaveSettings();
-        _engine.Stop();
-        _pedalboard.Chains.Dispose();
-        _pluginLibrary.Dispose();
-        _engine.Dispose();
     }
 }

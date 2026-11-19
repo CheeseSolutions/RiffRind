@@ -155,10 +155,30 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
 | M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16). Merged 2026-11-16, verified by the user, see `docs/M8-renderer.md`* |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level. *Merged 2026-11-17, verified by the user (live feedback, calibration, a full technique-tour take). String ID and chord-hold tuning moved to later, see `docs/M9-detection.md`. Next: plan the real application (app shell and user flow) in a separate session.* |
+| A1–A6 | App shell | The real application's shell, planned 2026-11-18 ([ADR 0012](adr/0012-app-shell.md)), before M10. See the table below |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty). *M9 shows hits/misses (highway bursts, tab colours, streak HUD) but the user finds them "not super outstanding": the hit/miss visuals need a real design pass here.* |
 | M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking |
 | M12 | Local multiplayer | N players × own input device + tone chain + arrangement, split-screen views |
 | M13 | Extras | Native song format + charting editor, backing-track separation (Demucs), online / mixed multiplayer |
+
+### App shell milestones (before M10)
+
+| A | Name | Scope | Verification (by you) |
+|---|---|---|---|
+| A1 | Application layer | `Fretbuzz.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Done on `a1-app-core`, see [A1-app-core.md](A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
+| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `Fretbuzz.Render`; `Fretbuzz.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery | The gallery works with keyboard only and with mouse only |
+| A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures | Start → pick a song → play → pause → back, without the overlay |
+| A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen | The A3 path with the guitar only; few false triggers while noodling |
+| A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders | From a fresh configuration folder to playing a song |
+| A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine | A CDLC with tone changes switches without clicks |
+
+Afterwards: M10, then a packaging milestone that includes the Windows verification (§9c).
+
+Risks noted in the plan:
+- An open string and a fretted note of the same pitch can't be told apart reliably (string ID 87.7 %, S4), so guitar navigation treats pitches as buttons; fallback: strum to confirm.
+- A tone switch builds a chain on the control thread (files); A6 measures it with a NAM model.
+- The own UI layer has nine widgets in v1; the pedalboard editor stays in the overlay until a later milestone.
+- Pausing with the hands on the guitar has no gesture yet (keyboard in v1).
 
 ## 9. Repo layout
 
@@ -180,6 +200,7 @@ fretbuzz/
     Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
     Fretbuzz.Game/      charts, detection plan, song session, playback, takes
     Fretbuzz.Render/ .Views/  SDL3 + OpenGL renderer, highway and tab views
+    Fretbuzz.AppCore/   the application without a screen: settings, profiles, engine session, tones (ADR 0012)
     Fretbuzz.App/       composition root + UI
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh

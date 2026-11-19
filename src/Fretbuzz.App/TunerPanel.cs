@@ -1,5 +1,6 @@
 using System.Numerics;
 using Fretbuzz.Analysis;
+using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Music;
 using ImGuiNET;
@@ -16,9 +17,12 @@ internal sealed class TunerPanel : IDisposable
     private static readonly Vector4 Green = new(0.35f, 0.9f, 0.45f, 1), Yellow = new(0.95f, 0.8f, 0.25f, 1),
         Red = new(0.95f, 0.35f, 0.3f, 1), Dim = new(1, 1, 1, 0.35f);
 
-    private readonly IEngine _engine;
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
+    private readonly AppHost _app;
+    private MachineSettings M => _app.Settings.Machine;
+    private PlayerProfile P => _app.Settings.Player;
+    private IEngine Engine => _app.Engine.Engine;
+    private void Set(MachineSettings next) => _app.Settings.Set(next);
+    private void Set(PlayerProfile next) => _app.Settings.Set(next);
     private readonly TunerAnalyzer _analyzer = new();
     private volatile int _sampleRate = 48000;
     private bool _active;
@@ -29,28 +33,21 @@ internal sealed class TunerPanel : IDisposable
     private double _strobePhase;
     private CustomTuningEditor? _editor;
 
-    public TunerPanel(IEngine engine, Func<Settings> settings, Action<Settings> change)
+    public TunerPanel(AppHost app)
     {
-        _engine = engine;
-        _settings = settings;
-        _change = change;
+        _app = app;
     }
 
-    private Settings S => _settings();
-
-    public static IReadOnlyList<Tuning> AllTunings(Settings s) =>
-        [.. TuningPresets.All, .. s.CustomTunings.Select(c => c.ToTuning()).OfType<Tuning>()];
-
-    private Tuning CurrentTuning => AllTunings(S).FirstOrDefault(t => t.Id == S.TuningId) ?? TuningPresets.Default;
+    private Tuning CurrentTuning => P.Tuning;
 
     /// <summary>Call every frame with whether the tuner tab is showing.</summary>
     public void SetVisible(bool visible, int sampleRate)
     {
         if (sampleRate > 0) _sampleRate = sampleRate;
-        if (visible && _active && _tapInput != S.TunerInput) Listen(false); // input changed: re-tap
+        if (visible && _active && _tapInput != _app.Settings.ActivePlayer) Listen(false); // input changed: re-tap
         if (visible == _active) return;
         Listen(visible);
-        _engine.SetParam(ParamId.Mute, 0, visible && S.TunerMutesOutput || S.Mute ? 1 : 0);
+        Engine.SetParam(ParamId.Mute, 0, visible && P.TunerMutesOutput || M.Mute ? 1 : 0);
     }
 
     /// <summary>Starts or stops the analysis on a private tap of the selected input (raw, before gain).</summary>
@@ -62,8 +59,8 @@ internal sealed class TunerPanel : IDisposable
         _tap = null;
         _tapInput = -1;
         if (!on) return;
-        _tapInput = S.TunerInput;
-        _tap = _engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
+        _tapInput = _app.Settings.ActivePlayer;
+        _tap = Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
         if (_tap is not null) _analyzer.Start(_tap.Ring, () => _sampleRate);
     }
 
@@ -79,7 +76,7 @@ internal sealed class TunerPanel : IDisposable
 
         var reading = _analyzer.Latest;
         var tuning = CurrentTuning;
-        var a4 = S.ReferenceA;
+        var a4 = P.ReferenceA;
 
         // Target: the nearest string of the tuning (or the locked one), or the nearest note in chromatic mode.
         int targetMidi;
@@ -87,7 +84,7 @@ internal sealed class TunerPanel : IDisposable
         double cents = 0;
         if (reading.HasPitch)
         {
-            if (S.Chromatic)
+            if (P.Chromatic)
             {
                 targetMidi = (int)Math.Round(Notes.Midi(reading.Frequency, a4));
             }
@@ -106,7 +103,7 @@ internal sealed class TunerPanel : IDisposable
         ImGui.Spacing();
         DrawStrobe(reading.HasPitch && !reading.Held && reading.Refined, cents, dt);
         ImGui.Spacing();
-        if (!S.Chromatic) DrawStrings(tuning, stringIndex, reading.HasPitch);
+        if (!P.Chromatic) DrawStrings(tuning, stringIndex, reading.HasPitch);
     }
 
     private void DrawControls()
@@ -115,7 +112,7 @@ internal sealed class TunerPanel : IDisposable
         ImGui.SetNextItemWidth(320);
         if (ImGui.BeginCombo("Tuning", $"{tuning.Name} ({tuning.Describe(tuning.PrefersFlats)})"))
         {
-            foreach (var group in AllTunings(S).GroupBy(t => t.IsCustom ? "Custom" : t.Instrument.ToString()))
+            foreach (var group in P.Tunings.GroupBy(t => t.IsCustom ? "Custom" : t.Instrument.ToString()))
             {
                 ImGui.SeparatorText(group.Key);
                 foreach (var t in group)
@@ -124,7 +121,7 @@ internal sealed class TunerPanel : IDisposable
                     if (ImGui.Selectable($"{t.Name}  ({t.Describe(t.PrefersFlats)})", t.Id == tuning.Id))
                     {
                         _lockedString = null;
-                        _change(S with { TuningId = t.Id });
+                        Set(P with { TuningId = t.Id });
                     }
                     ImGui.PopID();
                 }
@@ -139,43 +136,43 @@ internal sealed class TunerPanel : IDisposable
             if (ImGui.Button("Edit")) _editor = new CustomTuningEditor(tuning, editing: true);
             ImGui.SameLine();
             if (ImGui.Button("Delete"))
-                _change(S with { CustomTunings = [.. S.CustomTunings.Where(c => c.Name != tuning.Name)], TuningId = TuningPresets.Default.Id });
+                Set(P with { CustomTunings = [.. P.CustomTunings.Where(c => c.Name != tuning.Name)], TuningId = TuningPresets.Default.Id });
         }
 
-        var chromatic = S.Chromatic;
-        if (ImGui.Checkbox("Chromatic", ref chromatic)) _change(S with { Chromatic = chromatic });
+        var chromatic = P.Chromatic;
+        if (ImGui.Checkbox("Chromatic", ref chromatic)) Set(P with { Chromatic = chromatic });
         ImGui.SameLine();
-        var mute = S.TunerMutesOutput;
+        var mute = P.TunerMutesOutput;
         if (ImGui.Checkbox("Mute output while tuning", ref mute))
         {
-            _change(S with { TunerMutesOutput = mute });
-            _engine.SetParam(ParamId.Mute, 0, mute || S.Mute ? 1 : 0);
+            Set(P with { TunerMutesOutput = mute });
+            Engine.SetParam(ParamId.Mute, 0, mute || M.Mute ? 1 : 0);
         }
-        if (S.Inputs.Count > 1)
+        if (M.Inputs.Count > 1)
         {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(110);
-            if (ImGui.BeginCombo("Input", $"Input {S.TunerInput + 1}"))
+            if (ImGui.BeginCombo("Input", $"Input {_app.Settings.ActivePlayer + 1}"))
             {
-                for (var k = 0; k < S.Inputs.Count; k++)
-                    if (ImGui.Selectable($"Input {k + 1}", k == S.TunerInput)) _change(S with { TunerInput = k });
+                for (var k = 0; k < M.Inputs.Count; k++)
+                    if (ImGui.Selectable($"Input {k + 1}", k == _app.Settings.ActivePlayer)) Set(M with { ActivePlayer = k });
                 ImGui.EndCombo();
             }
         }
         ImGui.SameLine();
         ImGui.SetNextItemWidth(170);
-        var a4 = S.ReferenceA;
-        if (ImGui.SliderFloat("A4", ref a4, 430f, 450f, "%.1f Hz")) _change(S with { ReferenceA = MathF.Round(a4, 1) });
+        var a4 = P.ReferenceA;
+        if (ImGui.SliderFloat("A4", ref a4, 430f, 450f, "%.1f Hz")) Set(P with { ReferenceA = MathF.Round(a4, 1) });
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Reference pitch. Ctrl+click to type a value.");
         ImGui.SameLine();
-        if (ImGui.SmallButton("440")) _change(S with { ReferenceA = 440f });
+        if (ImGui.SmallButton("440")) Set(P with { ReferenceA = 440f });
 
-        if (_editor is not null && !_editor.Draw(S, out var result))
+        if (_editor is not null && !_editor.Draw(P.CustomTunings, out var result))
         {
             if (result is { } saved)
             {
-                var others = S.CustomTunings.Where(c => c.Name != saved.Name && c.Name != _editor.OriginalName);
-                _change(S with { CustomTunings = [.. others, saved], TuningId = saved.ToTuning()!.Id });
+                var others = P.CustomTunings.Where(c => c.Name != saved.Name && c.Name != _editor.OriginalName);
+                Set(P with { CustomTunings = [.. others, saved], TuningId = saved.ToTuning()!.Id });
                 _lockedString = null;
             }
             _editor = null;
@@ -184,7 +181,7 @@ internal sealed class TunerPanel : IDisposable
 
     private void DrawReadout(TunerReading reading, int targetMidi, int? stringIndex, Tuning tuning, double cents)
     {
-        var flats = !S.Chromatic && tuning.PrefersFlats;
+        var flats = !P.Chromatic && tuning.PrefersFlats;
         var color = !reading.HasPitch || reading.Held ? Dim : Math.Abs(cents) <= InTuneCents ? Green : Math.Abs(cents) <= 5 ? Yellow : Red;
 
         ImGui.SetWindowFontScale(4f);
@@ -305,7 +302,7 @@ internal sealed class CustomTuningEditor
     public string? OriginalName { get; }
 
     /// <summary>Returns false when the editor closed; <paramref name="result"/> is set if the user saved.</summary>
-    public bool Draw(Settings settings, out CustomTuningData? result)
+    public bool Draw(IReadOnlyList<CustomTuningData> existing, out CustomTuningData? result)
     {
         result = null;
         const string id = "Custom tuning";
@@ -339,7 +336,7 @@ internal sealed class CustomTuningEditor
         }
 
         var name = _name.Trim();
-        var clash = name != OriginalName && settings.CustomTunings.Any(c => c.Name == name);
+        var clash = name != OriginalName && existing.Any(c => c.Name == name);
         var valid = name.Length > 0 && !clash;
         if (clash) ImGui.TextColored(new Vector4(1, 0.5f, 0.4f, 1), "A custom tuning with this name exists.");
         ImGui.BeginDisabled(!valid);

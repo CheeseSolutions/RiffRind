@@ -1,3 +1,4 @@
+using Fretbuzz.AppCore;
 using System.Numerics;
 using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Engine;
@@ -12,24 +13,24 @@ namespace Fretbuzz.App;
 internal sealed class RecordBar : IDisposable
 {
     private static readonly string[] ModeNames = ["DI + processed", "DI only", "Processed only"];
-    private readonly IEngine _engine;
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
+    private readonly AppHost _app;
+    private MachineSettings M => _app.Settings.Machine;
+    private IEngine Engine => _app.Engine.Engine;
+    private void Set(MachineSettings next) => _app.Settings.Set(next);
     private TakeRecorder? _recorder;
     private EngineTap? _tap;
     private TakeResult? _last;
     private string? _message;
     private string? _folderEdit;
 
-    public RecordBar(IEngine engine, Func<Settings> settings, Action<Settings> change)
+    public RecordBar(AppHost app)
     {
-        _engine = engine;
-        _settings = settings;
-        _change = change;
+        _app = app;
+        app.Engine.Stopping += StopTake; // the tap goes with the engine's stream
     }
 
     public bool IsRecording => _recorder is not null;
-    private string Folder => _settings().RecordingFolder;
+    private string Folder => M.RecordingFolder;
 
     public void Draw(in EngineStatus status)
     {
@@ -73,9 +74,9 @@ internal sealed class RecordBar : IDisposable
             if (!running && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Start the engine first (Audio tab).");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(150);
-            var mode = (int)_settings().RecordMode;
+            var mode = (int)M.RecordMode;
             if (ImGui.Combo("##mode", ref mode, ModeNames, ModeNames.Length))
-                _change(_settings() with { RecordMode = (RecordMode)mode });
+                Set(M with { RecordMode = (RecordMode)mode });
             ImGui.SameLine();
             var folder = _folderEdit ?? Folder;
             ImGui.SetNextItemWidth(Math.Max(200, ImGui.GetContentRegionAvail().X - 110));
@@ -83,7 +84,7 @@ internal sealed class RecordBar : IDisposable
             if (ImGui.IsItemDeactivatedAfterEdit() && _folderEdit is not null)
             {
                 var trimmed = _folderEdit.Trim().Trim('"');
-                _change(_settings() with { RecordFolder = trimmed.Length == 0 ? "" : Path.GetFullPath(trimmed) });
+                Set(M with { RecordFolder = trimmed.Length == 0 ? "" : Path.GetFullPath(trimmed) });
                 _folderEdit = null;
             }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Where takes are saved");
@@ -102,11 +103,11 @@ internal sealed class RecordBar : IDisposable
 
     private void StartTake(in EngineStatus status)
     {
-        var s = _settings();
+        var s = M;
         var plan = TakePlan.Create(Folder, s.RecordMode, Math.Min(s.Inputs.Count, EngineAbi.MaxInputs), status.SampleRate, DateTime.Now);
         _message = null;
         _last = null;
-        var tap = _engine.OpenTap(plan.Tap);
+        var tap = Engine.OpenTap(plan.Tap);
         if (tap is null) { _message = "Could not start recording: too many taps are in use."; return; }
         try
         {

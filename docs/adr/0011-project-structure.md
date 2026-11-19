@@ -48,9 +48,10 @@
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
 | `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem |
+| `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, `AppHost` | Engine, Plugins, Songs, Game, Analysis |
 | `Render` | SDL3 window, OpenGL, ImGui backend, batches | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
 | `Views` | Highway and tab views | Render, Game |
-| `App` | Composition root: settings, panels, which formats are offered | everything above it |
+| `App` | Composition root: screens and the dev UI, which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 

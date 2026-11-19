@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The application without a screen (ADR 0012): paths, machine settings and player profiles, the engine session,
+       tones (chains, presets), the song library and session. Screens and the debug overlay talk to this. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.AppCore.Tests" />
+    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <ProjectReference Include="../Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,3 +1,4 @@
+using Fretbuzz.AppCore;
 using System.Numerics;
 using Fretbuzz.Dsp.Effects;
 using Fretbuzz.Engine;
@@ -14,14 +15,13 @@ namespace Fretbuzz.App;
 /// </summary>
 internal sealed class PedalboardPanel
 {
-    private readonly IEngine _engine;
-    private readonly Func<Settings> _settings;
-    private readonly Action<Settings> _change;
-    private readonly PresetStore _presets = new(PresetStore.DefaultDirectory);
+    private readonly AppHost _app;
+    private IEngine Engine => _app.Engine.Engine;
+    private PresetStore _presets => _app.Tones.Presets;
+    /// <summary>The line under the presets: what the last action did or what went wrong installing a chain.</summary>
+    private string? _message { get => _app.Tones.Message; set => _app.Tones.Message = value; }
     private int _input;
     private string _presetName = "";
-    private string? _message;
-    private readonly Func<EngineStatus> _status;
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly Dictionary<string, string> _pathEdits = [];
     private float _loadDisplay, _peakDisplay;
@@ -32,38 +32,18 @@ internal sealed class PedalboardPanel
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
 
     /// <summary>Where amp models and IRs are looked for (scanned recursively).</summary>
-    public static string LibraryFolder(ResourceKind kind) => Path.Combine(Settings.ConfigDirectory,
-        kind == ResourceKind.NamModel ? "models" : "irs");
+    private string LibraryFolder(ResourceKind kind) => kind == ResourceKind.NamModel ? _app.Paths.ModelsDirectory : _app.Paths.IrsDirectory;
 
-    public PedalboardPanel(IEngine engine, Func<Settings> settings, Action<Settings> change, Func<EngineStatus> status, PluginLibrary library,
-        NativePluginCatalog catalog)
+    public PedalboardPanel(AppHost app)
     {
-        _engine = engine;
-        _chains = new ChainHost(engine, library, catalog, SaveNativeState);
+        _app = app;
+        _chains = app.Tones.Chains;
         _plugins = _chains.Plugins;
         _native = _chains.Native;
-        // A plugin assembly appeared or changed: blocks that were waiting for it can be built now.
-        library.Reloaded += _ => ApplyAll();
-        _settings = settings;
-        _change = change;
-        _status = status;
-        _message = _presets.Refresh();
     }
 
-    private Settings S => _settings();
-
-    /// <summary>Sends every input's chain to the engine (start-up).</summary>
-    public void ApplyAll()
-    {
-        for (var k = 0; k < Fretbuzz.Engine.EngineAbi.MaxInputs; k++) Apply(k, k < S.Inputs.Count ? S.Inputs[k].Effects : new ChainSpec());
-    }
-
-    private void Apply(int input, ChainSpec chain)
-    {
-        // Plugins that aren't installed are left out of the engine's chain (and reported).
-        var errors = _chains.Apply(input, chain);
-        if (errors.Count > 0) _message = string.Join("; ", errors);
-    }
+    /// <summary>The chain being edited: the selected player's tone.</summary>
+    private ChainSpec Tone => _app.Settings.Players[_input].Tone;
 
     /// <summary>A block's description: built in, or a loaded plugin's (null: unknown or not installed).</summary>
     private EffectInfo? InfoOf(BlockSpec block)
@@ -80,41 +60,19 @@ internal sealed class PedalboardPanel
         ? _chains.IsRunning(_input, block)
         : EffectCatalog.Find(block.Type) is not null;
 
-    /// <summary>The plugin side of the chains; the owner updates it every frame and disposes it.</summary>
-    public ChainHost Chains => _chains;
-
-    /// <summary>A native plugin's state changed: store it in its block (no rebuild).</summary>
-    private void SaveNativeState(int input, string blockId, string state)
-    {
-        if (input >= S.Inputs.Count) return;
-        var chain = Clone(S.Inputs[input].Effects);
-        var i = chain.Blocks.FindIndex(b => b.Id == blockId && b.Type == BlockTypes.Native);
-        if (i < 0 || chain.Blocks[i].State == state) return;
-        chain.Blocks[i] = chain.Blocks[i] with { State = state };
-        _change(S.WithInput(input, S.Inputs[input] with { Chain = chain }));
-    }
-
     private void SetParam(BlockSpec block, int engineIndex, int param, float value)
     {
         if (block.Type == BlockTypes.Plugin) _plugins.Find(_input, block.Id)?.SetParam(param, value);
-        else _engine.SetBlockParam(_input, engineIndex, param, value);
+        else Engine.SetBlockParam(_input, engineIndex, param, value);
     }
 
     /// <summary>Stores a structurally changed chain and rebuilds it in the engine.</summary>
-    private void Replace(ChainSpec chain)
-    {
-        _message = null;
-        _change(S.WithInput(_input, S.Inputs[_input] with { Chain = chain }));
-        Apply(_input, chain);
-    }
+    private void Replace(ChainSpec chain) => _app.Tones.SetTone(_input, chain, rebuild: true);
 
     /// <summary>Stores a changed value without rebuilding (the engine got it directly).</summary>
-    private void Store(ChainSpec chain) => _change(S.WithInput(_input, S.Inputs[_input] with { Chain = chain }));
+    private void Store(ChainSpec chain) => _app.Tones.SetTone(_input, chain, rebuild: false);
 
-    internal static ChainSpec Clone(ChainSpec chain) => new()
-    {
-        Blocks = [.. chain.Blocks.Select(b => b with { Params = new Dictionary<string, float>(b.Params) })],
-    };
+    private static ChainSpec Clone(ChainSpec chain) => ToneService.Clone(chain);
 
     /// <summary>The block's index in the engine's chain, which skips unknown types and missing plugins.</summary>
     private int EngineIndex(ChainSpec chain, int index) => chain.Blocks.Take(index).Count(InEngine);
@@ -130,19 +88,19 @@ internal sealed class PedalboardPanel
 
     public void Draw()
     {
-        _input = Math.Clamp(_input, 0, S.Inputs.Count - 1);
-        if (S.Inputs.Count > 1)
+        _input = Math.Clamp(_input, 0, _app.Settings.Players.Count - 1);
+        if (_app.Settings.Players.Count > 1)
         {
             ImGui.SetNextItemWidth(160);
             if (ImGui.BeginCombo("Input", $"Input {_input + 1}"))
             {
-                for (var k = 0; k < S.Inputs.Count; k++)
+                for (var k = 0; k < _app.Settings.Players.Count; k++)
                     if (ImGui.Selectable($"Input {k + 1}", k == _input)) _input = k;
                 ImGui.EndCombo();
             }
         }
 
-        var chain = S.Inputs[_input].Effects;
+        var chain = Tone;
         DrawLoad(chain);
         DrawPresets(chain);
         if (_message is not null) ImGui.TextColored(new Vector4(1, 0.7f, 0.2f, 1), _message);
@@ -247,7 +205,7 @@ internal sealed class PedalboardPanel
         var enabled = block.Enabled;
         if (ImGui.Checkbox("##on", ref enabled))
         {
-            _engine.SetBlockEnabled(_input, EngineIndex(chain, index), enabled);
+            Engine.SetBlockEnabled(_input, EngineIndex(chain, index), enabled);
             var next = Clone(chain);
             next.Blocks[index] = next.Blocks[index] with { Enabled = enabled };
             Store(next);
@@ -334,7 +292,7 @@ internal sealed class PedalboardPanel
             try
             {
                 _native.FlushStates(); // the newest plugin states into the chain
-                _presets.Save(new Preset(name, Clone(S.Inputs[_input].Effects)));
+                _presets.Save(new Preset(name, Clone(Tone)));
                 _message = $"Saved \"{name}\".";
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _message = $"Could not save: {e.Message}"; }
@@ -365,7 +323,7 @@ internal sealed class PedalboardPanel
     /// <summary>DSP load: callback time against the cycle, smoothed for display.</summary>
     private void DrawLoad(ChainSpec chain)
     {
-        var s = _status();
+        var s = _app.Engine.Status;
         if (s.State != EngineState.Running || s.Frames <= 0 || s.SampleRate <= 0)
         {
             ImGui.TextDisabled("DSP load: engine stopped");
@@ -459,7 +417,7 @@ internal sealed class PedalboardPanel
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Isolated: the plugin runs on its own thread, one buffer later; the app's garbage collection can't glitch the audio.\n" +
                              "Inline: no added latency, but a garbage collection in the app can cause a click.");
-        var s = _status();
+        var s = _app.Engine.Status;
         var latency = instance.LatencyFrames > 0 && s.SampleRate > 0 ? $"+{instance.LatencyFrames * 1000.0 / s.SampleRate:F2} ms · " : "";
         ImGui.TextDisabled($"{latency}{instance.AverageMicros:F0} µs avg, {instance.MaxMicros:F0} µs max per block · {instance.Misses} late");
         if (instance.AllocatedBytes > 0)
@@ -545,7 +503,7 @@ internal sealed class PedalboardPanel
             }
             ImGui.SameLine();
         }
-        var s = _status();
+        var s = _app.Engine.Status;
         var latency = instance.Latency > 0 && s.SampleRate > 0 ? $" · adds {instance.Latency * 1000.0 / s.SampleRate:F2} ms" : "";
         ImGui.TextDisabled($"{instance.Vendor}{latency}");
         if (instance.Fault is { } fault) ImGui.TextColored(new Vector4(1, 0.4f, 0.3f, 1), $"Stopped: {fault}");
