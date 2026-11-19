@@ -424,18 +424,11 @@ internal sealed class ToneScreen : IScreen
         {
             // The chain may have changed while the list showed: find the block again.
             var at = _edit.Chain.Blocks.FindIndex(b => b.Id == block);
-            if (at >= 0) _edit.SetResource(at, i < 0 ? TypedPath(typed) : i == 0 ? null : files[i - 1]);
+            if (at >= 0) _edit.SetResource(at, i < 0 ? PickerScreen.TypedPath(typed) : i == 0 ? null : files[i - 1]);
         }, typed =>
         {
-            var path = TypedPath(typed);
+            var path = PickerScreen.TypedPath(typed);
             return path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? new PickItem(T("tone.files.use"), path) : null;
         }, selected: current is null ? 0 : Math.Max(0, files.ToList().IndexOf(current) + 1)));
-    }
-
-    /// <summary>A path as typed or pasted: quotes off, ~ as the home folder.</summary>
-    private static string TypedPath(string typed)
-    {
-        var path = typed.Trim().Trim('"');
-        return path.StartsWith('~') ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..] : path;
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fretbuzz.Music;
+using Fretbuzz.Songs.Sync;
 
 namespace Fretbuzz.Songs.Library;
 
@@ -20,6 +21,8 @@ public sealed record LibraryEntry
     public int Year { get; init; }
     public double Length { get; init; }
     public bool HasAudio { get; init; }
+    /// <summary>The audio is music the user added to the chart (and can sync, change or remove).</summary>
+    public bool AudioAdded { get; init; }
     public List<TrackSummary> Tracks { get; init; } = [];
     public List<string> Warnings { get; init; } = [];
 
@@ -33,7 +36,8 @@ public sealed record LibraryError(string Path, string Message, bool Blocked);
 /// The songs under the user's song folders. A scan imports new and changed files on a background thread and caches a
 /// summary per file (path, size, modification time) in a JSON file, so a later start lists songs without re-importing.
 /// Files that were blocked (<see cref="SongImportBlockedException"/>, e.g. Rocksmith archives without keys) are retried
-/// on every scan. Which formats it knows is up to the app (<see cref="ISongFormat"/>).
+/// on every scan. Which formats it knows is up to the app (<see cref="ISongFormat"/>). Music the user added to a
+/// chart without audio (<see cref="AddedAudioFile"/>, a file next to the chart) is part of the song it hands out.
 /// </summary>
 public sealed class SongLibrary
 {
@@ -127,7 +131,7 @@ public sealed class SongLibrary
         foreach (var candidate in candidates)
         {
             var path = candidate.Path;
-            var (size, written) = Stamp(candidate.Files);
+            var (size, written) = Stamp([.. candidate.Files, AddedAudioFile.PathFor(path)]);
             var reuse = !full && current.TryGetValue(path, out var cached) && cached.Size == size && cached.Written == written
                         && !cached.Retry;
             var file = next[path] = reuse ? current[path] : ImportFile(candidate, size, written);
@@ -153,6 +157,7 @@ public sealed class SongLibrary
         try
         {
             var songs = format.Import(path, warnings);
+            for (var i = 0; i < songs.Count; i++) songs[i] = AddedAudioFile.Apply(songs[i], path, AddedAudioFile.Load(path, i), warnings);
             if (songs.Count == 0) return new CachedFile(size, written, [], warnings.Count > 0 ? string.Join("; ", warnings) : "no playable parts", false);
             return new CachedFile(size, written, [.. songs.Select((s, i) => Summarize(path, i, s, warnings))], null, false);
         }
@@ -168,17 +173,37 @@ public sealed class SongLibrary
     {
         Path = path, Index = index, Format = song.Info.Format, Title = song.Info.Title, Artist = song.Info.Artist,
         Album = song.Info.Album, Year = song.Info.Year, Length = song.Length, HasAudio = song.Audio is not null,
+        AudioAdded = song.Audio is { Added: true },
         Tracks = [.. song.Tracks.Select(t => new TrackSummary(t.Name, t.Role, t.Instrument, t.Tuning, t.Notes.Count, t.IsAlternate))],
         Warnings = [.. warnings],
     };
 
-    /// <summary>Imports an entry's song (for playing it).</summary>
-    public Song Open(LibraryEntry entry)
+    /// <summary>Imports an entry's song (for playing it), on the music the user added to it if there is any.</summary>
+    public Song Open(LibraryEntry entry) => AddedAudioFile.Apply(OpenChart(entry), entry.Path, AddedAudioFile.Load(entry.Path, entry.Index));
+
+    /// <summary>Imports an entry's song as its file has it, without added music (for syncing it to music).</summary>
+    public Song OpenChart(LibraryEntry entry)
     {
         var warnings = new List<string>();
         var songs = _formats.Import(entry.Path, warnings);
         if (entry.Index >= songs.Count) throw new InvalidDataException("the file changed since the last scan; rescan");
         return songs[entry.Index];
+    }
+
+    /// <summary>
+    /// Imports one file again, now (its added music changed), and tells <see cref="Scanned"/>. Waits for a running
+    /// scan first.
+    /// </summary>
+    public void Reimport(string path)
+    {
+        _scan?.Wait();
+        if (_formats.FormatOf(path) is not { } format) return;
+        var files = format.FilesOf(path);
+        var (size, written) = Stamp([.. files, AddedAudioFile.PathFor(path)]);
+        var file = ImportFile(new Candidate(path, format, files), size, written);
+        lock (_lock) _files[path] = file;
+        Save();
+        Scanned?.Invoke();
     }
 
     private void Load()

@@ -21,15 +21,21 @@ From a shell to a completely usable app, before M10. Branch `p1-polish`. The lis
     note / chord / bend counts, techniques and tone names. "Details" in the song list (the song is read in the
     background), "About this song" in the pause menu. The lines are a list, so keyboard and guitar scroll them.
 - **Dropped with it**: the preview player of the developer Songs tab.
+- **Music for charts without audio** (asked for by the user, 2026-11-19): Songs → "Add music" attaches an MP3, Ogg
+  or WAV to a tab, syncs the chart to it by listening, and lets the player fix it bar by bar against a waveform
+  and a metronome on the chart's beats. Kept in a file next to the chart. See [song-audio.md](song-audio.md) and
+  [ADR 0015](adr/0015-added-music-and-sync.md).
 
 ## Checked here
 
 All tests pass; Debug builds without warnings. Screenshots of Settings (Players), Details and the pause menu with a
 seek by scripted keys (0:31 → 0:46, the highway followed), and the song details of the Technique Tour, on a copy of the real configuration with the audio running.
 
+Added music: see "Checked here" in [song-audio.md](song-audio.md) (screens and files, not by ear).
+
 Not checked here: a detection take from the pause menu, a second player with a real second input, the buffer
 suggestion under real glitches.
 
 ## To verify
 
-[The shell checklist](shell-checklist.md), section 6.
+[The shell checklist](shell-checklist.md), sections 6 and 7.

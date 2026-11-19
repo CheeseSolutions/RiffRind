@@ -60,6 +60,16 @@ public sealed class AppHost : IDisposable
     });
 
     /// <summary>
+    /// Reads a song of the library as its file has it, without the music the user added (for
+    /// <see cref="SongSyncEditor"/>), off the UI thread.
+    /// </summary>
+    public Task<(Song? Song, string? Error)> LoadChart(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
+    {
+        try { return (Songs.OpenChart(entry), null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
+    });
+
+    /// <summary>
     /// Makes a loaded song the one being played, on the track called <paramref name="trackName"/> (null or unknown:
     /// the song's default), and remembers both as where the player left off.
     /// </summary>

@@ -61,6 +61,13 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
         else if (active && ui.Back()) shell.Screens.Pop();
     }
 
+    /// <summary>A path as typed or pasted: quotes off, ~ as the home folder.</summary>
+    public static string TypedPath(string typed)
+    {
+        var path = typed.Trim().Trim('"');
+        return path.StartsWith('~') ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..] : path;
+    }
+
     private void Refresh()
     {
         if (_filter.Span.SequenceEqual(_filterSeen)) return;

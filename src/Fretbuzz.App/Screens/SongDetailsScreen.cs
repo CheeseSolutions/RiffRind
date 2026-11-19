@@ -106,7 +106,7 @@ internal sealed class SongDetailsScreen : IScreen
             : $"{song.Tempos.Min(t => t.Bpm):0}–{song.Tempos.Max(t => t.Bpm):0} BPM";
         var meter = song.TimeSignatures.Count > 0 ? $"{song.TimeSignatures[0].Numerator}/{song.TimeSignatures[0].Denominator}" : "";
         var bars = song.Beats.Count(b => b.IsDownbeat);
-        string[] facts = [Time(song.Length), tempo, meter, bars > 0 ? $"{bars} {T("songdetails.bars")}" : "", T(song.Audio is null ? "songs.noaudio" : "songdetails.audio")];
+        string[] facts = [Time(song.Length), tempo, meter, bars > 0 ? $"{bars} {T("songdetails.bars")}" : "", T(song.Audio is null ? "songs.noaudio" : song.Audio.Added ? "songdetails.audio.added" : "songdetails.audio")];
         Line(string.Join(" · ", facts.Where(f => f.Length > 0)));
         foreach (var warning in _entry.Warnings) Line(warning);
 

@@ -115,13 +115,20 @@ public sealed class SongSession : IDisposable
     /// Plays a click track through the engine instead of the song (calibration). The song is remembered and
     /// reopened, paused at the same place, by <see cref="EndClicks"/>.
     /// </summary>
-    public SongPlayer? StartClicks(Func<ClickTrack> clicks, double seconds)
+    public SongPlayer? StartClicks(Func<ClickTrack> clicks, double seconds) => StartAudio(clicks, seconds);
+
+    /// <summary>
+    /// Plays other audio through the engine instead of the song (a click track, music being synced to a chart),
+    /// paused at its start. The song is remembered and reopened, paused at the same place, by <see cref="EndClicks"/>.
+    /// </summary>
+    /// <param name="seconds">The audio's length, if known before it is opened (0: not).</param>
+    public SongPlayer? StartAudio(Func<IAudioReader> open, double seconds = 0)
     {
         if (Song is not null && Entry is not null) _resume = (Entry, Song, TrackIndex, AudioTime);
         Close();
         if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
         if (_stream.IsNull) return null;
-        var player = new SongPlayer(_stream, clicks, seconds) { Volume = SampleMath.DbToGain(_settings().SongVolumeDb) };
+        var player = new SongPlayer(_stream, open, seconds) { Volume = SampleMath.DbToGain(_settings().SongVolumeDb) };
         Clock = player;
         return player;
     }

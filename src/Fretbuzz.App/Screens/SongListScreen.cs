@@ -73,6 +73,9 @@ internal sealed class SongListScreen(ShellContext shell) : IScreen
             if (ui.Button(shell.Opening ? shell.T("songs.loading") : shell.T("songs.play"))) activated = _selected;
             ui.EndDisabled();
             if (ui.Button(shell.T("songs.details"))) shell.Screens.Push(new SongDetailsScreen(shell, selected, shell.App.LoadSong(selected)));
+            // A chart that came without audio can get the player's own music.
+            if ((!selected.HasAudio || selected.AudioAdded) && ui.Button(shell.T(selected.AudioAdded ? "songs.music.edit" : "songs.music.add")))
+                shell.Screens.Push(new SongSyncScreen(shell, selected, shell.App.LoadChart(selected)));
         }
         ui.Space(Math.Max(0, ui.Remaining - 2 * ui.Theme.RowHeight));
         DrawCount(ui);

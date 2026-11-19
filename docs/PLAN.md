@@ -89,6 +89,7 @@ S1 measures A under deliberate GC stress before we commit.
 | Text | FontStashSharp / StbTrueTypeSharp | zlib / public domain | |
 | PSARC / SNG / Rocksmith XML | Own reader; Rocksmith2014.NET (iminashi, MIT) as reference | — | Decided in M7 (ADR 0009) |
 | Wwise `.wem` audio | Own C# port of ww2ogg + its codebook library; NVorbis for decoding | BSD-3 / MIT | No revorb needed: the port writes granules |
+| MP3 audio (music the player adds to a chart) | NLayer | MIT | Decoded whole: frame-wise seeking is up to 23 ms off (ADR 0015) |
 | Guitar Pro 3–7, MusicXML | alphaTab 1.9 (NuGet, unmodified) | MPL-2.0 | .NET build is published (M7) |
 | RB3 Pro Guitar MIDI | Own MIDI parser + C3 documentation | — | YARG.Core not used |
 | Source separation (remove guitar from backing) | Demucs / HT-Demucs via ONNX | MIT | Offline processing, late milestone |
@@ -98,6 +99,7 @@ S1 measures A under deliberate GC stress before we commit.
 - We ship **no** copyrighted songs. Users import files they own.
 - Rocksmith PSARC/SNG decryption uses keys that are public, and MIT tools already embed them. **Decision:** we do not ship them. The user provides a key file in settings, and the importer explains what is missing if it's absent.
 - Guitar Pro files have no audio. Options: synthesize backing (SoundFont, later), or a "sync to my audio file" tool (tempo-map alignment with beat tracking). Deferred to the song milestones.
+  - Done in P1 (2026-11-19): the player adds the recording and the chart is synced to it, by listening (the chart's notes against the recording, not beat tracking) and by hand. See `docs/song-audio.md`, ADR 0015.
 
 ## 6. Note & technique detection (highest-risk area)
 We **always know what the player should play**, so detection becomes *verification* instead of transcription. That is much easier and more robust.

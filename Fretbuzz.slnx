@@ -21,6 +21,7 @@
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
     <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
     <Project Path="src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
+    <Project Path="src/Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
     <Project Path="src/Fretbuzz.Formats.Psarc/Fretbuzz.Formats.Psarc.csproj" />
     <Project Path="src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
@@ -42,6 +43,7 @@
   <Folder Name="/tools/">
     <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
+    <Project Path="tools/Fretbuzz.Sync/Fretbuzz.Sync.csproj" />
     <Project Path="tools/Fretbuzz.Takes/Fretbuzz.Takes.csproj" />
     <Project Path="tools/Fretbuzz.TechniqueTour/Fretbuzz.TechniqueTour.csproj" />
   </Folder>

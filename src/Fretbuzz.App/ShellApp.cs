@@ -25,7 +25,7 @@ internal static class ShellApp
         }
     }
 
-    /// <param name="startScreen">--screen: songs, settings, details, tone, tuner, record, setup, latency, guitar, folders, songdetails (of the last song) or play (the last song) instead of the main menu.</param>
+    /// <param name="startScreen">--screen: songs, settings, details, tone, tuner, record, setup, latency, guitar, folders, songdetails or sync (of the last song) or play (the last song) instead of the main menu.</param>
     /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
     public static void Run(AppHost app, string? startScreen, double? seek)
     {
@@ -56,6 +56,7 @@ internal static class ShellApp
             screens.Push(new SetupScreen(shell));
         var openLast = startScreen == "play";
         var detailsOfLast = startScreen == "songdetails";
+        var syncOfLast = startScreen == "sync";
 
         app.Start();
         var notices = new Notices(app, ui);
@@ -85,6 +86,12 @@ internal static class ShellApp
             {
                 detailsOfLast = false;
                 screens.Push(new SongDetailsScreen(shell, shown, app.LoadSong(shown)));
+            }
+
+            if (syncOfLast && shell.Songs.FirstOrDefault(s => s.Key == app.Settings.Player.PlaySong) is { } synced)
+            {
+                syncOfLast = false;
+                screens.Push(new SongSyncScreen(shell, synced, app.LoadChart(synced)));
             }
 
             // The guitar presses buttons, except while it plays a song or text is typed.

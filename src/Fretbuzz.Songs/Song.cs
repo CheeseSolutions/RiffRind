@@ -4,7 +4,8 @@ namespace Fretbuzz.Songs;
 
 /// <summary>
 /// A song in Fretbuzz's own terms: every importer (Rocksmith, Guitar Pro, MusicXML, RB3 MIDI) produces this.
-/// Times are seconds from the start of the song's audio (or of the chart when there is no audio).
+/// Times are seconds from the start of the song's audio (or of the chart when there is no audio). A chart without
+/// audio can get the user's own music: the library then hands out the song retimed to it (<see cref="Sync.AddedAudioFile"/>).
 /// </summary>
 public sealed class Song
 {
@@ -204,4 +205,6 @@ public sealed class SongAudio
     public required Func<Stream> Open { get; init; }
     /// <summary>Seconds to add to chart times to get audio times (0 for Rocksmith, which times charts to the audio).</summary>
     public double Offset { get; init; }
+    /// <summary>The user added this music to a chart that came without any (see <see cref="Sync.AddedAudio"/>).</summary>
+    public bool Added { get; init; }
 }

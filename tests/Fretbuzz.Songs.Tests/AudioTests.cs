@@ -84,4 +84,42 @@ public sealed class AudioTests
         Assert.Equal((2, 48000, 2L), (reader.Channels, reader.SampleRate, reader.Frames));
         Assert.Equal([0.5f, -0.5f, 0f, 32767 / 32768f], reader.ReadAll());
     }
+
+    [Fact]
+    public void Mp3_files_read_and_seek_to_the_exact_frame()
+    {
+        // 1.5 s of a 440 Hz sine, stereo, 44.1 kHz (ffmpeg + LAME).
+        var path = Path.Combine(AppContext.BaseDirectory, "Data", "tone.mp3");
+        using var reader = SongAudioDecoder.Open(path);
+        Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
+        Assert.InRange(reader.Frames, 44100 * 3 / 2, 44100 * 3 / 2 + 4000);   // the encoder pads a little
+        var all = reader.ReadAll();
+        Assert.Equal(reader.Frames * 2, all.Length);
+        Assert.InRange(all.Max(), 0.05f, 1f);
+        // The pitch survives: about 440 upward zero crossings a second in the middle.
+        var crossings = 0;
+        for (var i = 22050; i < 22050 + 44100; i++)
+            if (all[2 * i] <= 0 && all[2 * i + 2] > 0) crossings++;
+        Assert.InRange(crossings, 438, 442);
+
+        // A decoder seeking by MP3 frames would land up to 1152 samples off.
+        var block = new float[2 * 500];
+        foreach (var frame in new long[] { 30000, 1, 12345, 60000 })
+        {
+            reader.Position = frame;
+            Assert.Equal(500, reader.Read(block));
+            Assert.Equal(all.AsSpan((int)frame * 2, block.Length).ToArray(), block);
+            Assert.Equal(frame + 500, reader.Position);
+        }
+        reader.Position = reader.Frames + 10;
+        Assert.Equal(0, reader.Read(block));
+    }
+
+    [Fact]
+    public void Not_mp3_audio_is_rejected_clearly()
+    {
+        var e = Assert.Throws<InvalidDataException>(() => SongAudioDecoder.Open(new MemoryStream(new byte[4000]), "mp3"));
+        Assert.Contains("MP3", e.Message);
+        Assert.Contains("flac", Assert.Throws<NotSupportedException>(() => SongAudioDecoder.Open(new MemoryStream(), "flac")).Message);
+    }
 }

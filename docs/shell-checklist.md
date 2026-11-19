@@ -108,7 +108,27 @@ F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-
 - [ ] Songs → Details, and Pause → "About this song": sections, parts, techniques; Up/Down scroll; Esc goes back
       (to the paused song, which resumes where it was).
 
-## 7. Known and left open
+## 7. Music for a chart without audio (P1)
+
+See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's recording as MP3, Ogg or WAV.
+
+- [ ] Songs → a song without audio → **Add music**: the list shows the audio files, the fitting name first; a
+      pasted path works too.
+- [ ] After choosing: the waveform appears, "Listening" runs, then a toast says it synced (or that the recording
+      doesn't seem to be this chart, for a wrong file).
+- [ ] Play: **the metronome's clicks fall on the music's beats**, at the start, in the middle and at the end.
+      Bars and notes in the strip sit on what is heard.
+- [ ] Where it is off: pause, "Move bar N" with Left/Right until the clicks fit; the bar gets a square. "Remove
+      the sync point of bar N" undoes it.
+- [ ] "Remove every sync point", then "The first note is here" at the first note: the whole chart moves there.
+- [ ] Esc saves; the song list now says nothing about "no audio", the button reads **Music and sync**, and Play
+      plays the chart to the music, in sync, with detection.
+- [ ] A recording in another tuning (a semitone down): the screen says so; with the guitar tuned to the record,
+      notes are detected.
+- [ ] Seek around in such a song while playing (Left/Right, the pause menu's position): it stays in sync (MP3).
+- [ ] "Remove the music from this song" → Esc: the song is back on its timer, the file next to the chart is gone.
+
+## 8. Known and left open
 
 - Pausing with the guitar has no gesture.
 - The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
