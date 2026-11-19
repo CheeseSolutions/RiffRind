@@ -6,7 +6,7 @@ Part of P1; decided in [ADR 0015](adr/0015-added-music-and-sync.md).
 
 ## Using it
 
-1. **Choose the music file**: MP3, Ogg Vorbis or WAV. The list shows audio files next to the chart, in the song
+1. **Choose the music file**: MP3, M4A (AAC), Ogg Vorbis or WAV. The list shows audio files next to the chart, in the song
    folders and in the music folder, the names that fit the song first. A path can be pasted into the search.
 2. Fretbuzz **listens** where the recording plays the chart's notes ("Sync by listening" does it again). It says
    so when the recording doesn't seem to be this chart; then nothing is changed.
@@ -95,12 +95,17 @@ What it took to get there (each found by measuring, not guessing): bin centres n
 chart's B was heard as A♯ and C: chroma matched no better than chance); twelve pitch classes with drums in them made
 half a beat off look as good as on the beat; a contrast alone accepted another song on clean synthetic audio.
 
-## MP3
+## MP3 and M4A
 
 `Fretbuzz.Formats.Mp3` (NLayer 3.0.1, MIT). NLayer seeks by MP3 frames: a seek landed up to 1008 samples (23 ms)
 from where it was asked to (measured with `tools/Fretbuzz.Sync --seek-check`), and its reported position was off by
 a frame in two of five seeks. So `Mp3Reader` decodes the whole file when it opens (1.3 s for 4:15) and keeps 16-bit
 samples (about 10 MB a minute); seeking is exact.
+
+`Fretbuzz.Formats.Aac` (SharpJaad 0.2.0, MIT: a C# port of JAAD, AAC-LC and HE-AAC with its MP4 demultiplexer):
+`.m4a` files, decoded whole the same way (1.7 s for 5:07). Added when the user's music turned out to be M4A
+(2026-11-19); "Wanted Dead or Alive" as a Guitar Pro 4 tab against that recording: fit 0.60, contrast 1.58, the
+chart 4.1–5.0 s into the recording.
 
 ## Pieces
 
@@ -108,7 +113,7 @@ samples (about 10 MB a minute); seeking is exact.
 |---|---|
 | `Fretbuzz.Songs/Sync` | `SyncMap`, `SongRetimer`, `AddedAudio` + `AddedAudioFile` (the file next to the chart) |
 | `Fretbuzz.Songs/Library/SongLibrary.cs` | applies added music on import, `OpenChart`, `Reimport`, `LibraryEntry.AudioAdded` |
-| `Fretbuzz.Formats.Mp3` | `Mp3Reader` |
+| `Fretbuzz.Formats.Mp3`, `Fretbuzz.Formats.Aac` | `Mp3Reader`, `M4aReader` |
 | `Fretbuzz.Game/Sync` | `AudioFeatures`, `AudioAligner` |
 | `Fretbuzz.Game/Playback` | `ClickOverlay` + `ClickPlan` (a metronome over audio, moved while it plays), `SongAudioDecoder.ReadMono`, `SongSession.StartAudio` |
 | `Fretbuzz.AppCore/SongSyncEditor.cs` | the work without a screen: file search, playing, sync points, listening, saving |
@@ -120,7 +125,7 @@ samples (about 10 MB a minute); seeking is exact.
 - `Songs.Tests/SyncTests`: the map (identity, shift, stretches, never backwards), retiming every time of a song,
   the file next to the chart (relative paths, removal, unreadable), the library (a scan notices it, cache,
   `OpenChart`, a missing audio file, `Reimport`).
-- `Songs.Tests/AudioTests`: an MP3 decodes and seeks to the exact frame; what isn't MP3 is rejected.
+- `Songs.Tests/AudioTests`: an MP3 and an M4A decode and seek to the exact frame; what isn't one is rejected.
 - `Game.Tests/SyncTests`: clicks at their times whatever the block size; the aligner on a synthesized tab
   (later + slower, a tempo change, a semitone down, another song refused).
 - `AppCore.Tests/SongSyncEditorTests`: file search order, sync points bar by bar, reading → saving → opening again
@@ -142,7 +147,7 @@ highway. A bar moved by scripted keys got its sync point. Screenshots only: nobo
 - The outro can be off after listening (see the tails above): moving one bar there fixes it.
 - A recording with another structure than the chart (a longer solo, a missing verse, a live intro inside the song)
   isn't handled: the aligner assumes the same order. By hand, sync points can only stretch, not skip.
-- FLAC, M4A and Opus aren't read (no permissive managed decoders chosen yet).
+- FLAC and Opus aren't read (no permissive managed decoders chosen yet).
 - Sync points sit on bars. A chart without a beat grid gets a "bar" every two seconds.
 - The audio a Rocksmith XML folder picks up by itself (`.ogg`/`.wav` next to it) counts as the chart's own: it
   can't be synced here unless it is added through this screen.

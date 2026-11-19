@@ -20,6 +20,7 @@
     <Project Path="src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
     <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <Project Path="src/Fretbuzz.Formats.Aac/Fretbuzz.Formats.Aac.csproj" />
     <Project Path="src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <Project Path="src/Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />

@@ -34,6 +34,7 @@
 | `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Dsp, NVorbis |
 | `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port) | – |
 | `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (added with ADR 0015) | Dsp, NLayer |
+| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (added with ADR 0015) | Dsp, SharpJaad |
 | `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
@@ -48,7 +49,7 @@
 | `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
-| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Sync/` (finding a chart in a recording), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem/Mp3 |
+| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Sync/` (finding a chart in a recording), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem/Mp3/Aac |
 | `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, `AppHost` | Engine, Plugins, Songs, Game, Analysis |
 | `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
 | `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |

@@ -9,5 +9,6 @@
     <ProjectReference Include="../Fretbuzz.Formats.Vorbis/Fretbuzz.Formats.Vorbis.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Wem/Fretbuzz.Formats.Wem.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Aac/Fretbuzz.Formats.Aac.csproj" />
   </ItemGroup>
 </Project>

@@ -24,7 +24,7 @@ may be tuned differently.
 5. **The recording's pitch goes into the parts' cent offset** (±1, ±2 semitones are found by listening), so the
    player tunes to the record and detection follows, as with Rocksmith's cent offsets.
 6. **MP3 through NLayer (MIT), decoded whole.** Frame-wise seeking was measured up to 23 ms off; a synced chart
-   can't have that.
+   can't have that. M4A (AAC) through SharpJaad (MIT) the same way, added the same day: the user's music is M4A.
 
 ## Considered
 
@@ -41,7 +41,7 @@ may be tuned differently.
 
 ## Consequences
 
-- `Formats.Mp3` is a new project (ADR 0011: one per format), referenced by `Game` like Vorbis and Wem. Not linked
+- `Formats.Mp3` and `Formats.Aac` are new projects (ADR 0011: one per format), referenced by `Game` like Vorbis and Wem. Not linked
   into the NativeAOT engine.
 - `SongLibrary` hands out retimed songs: `Open` for playing, `OpenChart` for the chart's own times.
 - Listening is tuned on one rock song with a known truth and a few wrong pairs (docs/song-audio.md). Other styles,

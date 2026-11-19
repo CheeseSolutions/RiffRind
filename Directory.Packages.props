@@ -7,6 +7,8 @@
     <PackageVersion Include="AlphaTab" Version="1.9.0" />                 <!-- MPL-2.0: Guitar Pro / MusicXML -->
     <PackageVersion Include="NVorbis" Version="0.10.5" />                 <!-- MIT: Ogg Vorbis -->
     <PackageVersion Include="NLayer" Version="3.0.1" />                   <!-- MIT: MP3 -->
+    <PackageVersion Include="SharpJaad" Version="0.2.0" />                <!-- MIT: MP4 container (.m4a) -->
+    <PackageVersion Include="SharpJaad.AAC" Version="0.2.0" />            <!-- MIT: AAC -->
     <PackageVersion Include="ppy.SDL3-CS" Version="2026.1002.1" />        <!-- MIT (SDL: zlib) -->
     <PackageVersion Include="Silk.NET.OpenGL" Version="2.22.0" />         <!-- MIT -->
     <PackageVersion Include="StbTrueTypeSharp" Version="1.26.13" />       <!-- MIT / Unlicense -->

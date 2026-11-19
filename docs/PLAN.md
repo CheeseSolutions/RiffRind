@@ -90,6 +90,7 @@ S1 measures A under deliberate GC stress before we commit.
 | PSARC / SNG / Rocksmith XML | Own reader; Rocksmith2014.NET (iminashi, MIT) as reference | — | Decided in M7 (ADR 0009) |
 | Wwise `.wem` audio | Own C# port of ww2ogg + its codebook library; NVorbis for decoding | BSD-3 / MIT | No revorb needed: the port writes granules |
 | MP3 audio (music the player adds to a chart) | NLayer | MIT | Decoded whole: frame-wise seeking is up to 23 ms off (ADR 0015) |
+| M4A / AAC audio (the same) | SharpJaad + SharpJaad.AAC | MIT | A C# port of JAAD; decoded whole |
 | Guitar Pro 3–7, MusicXML | alphaTab 1.9 (NuGet, unmodified) | MPL-2.0 | .NET build is published (M7) |
 | RB3 Pro Guitar MIDI | Own MIDI parser + C3 documentation | — | YARG.Core not used |
 | Source separation (remove guitar from backing) | Demucs / HT-Demucs via ONNX | MIT | Offline processing, late milestone |

@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp;
+using Fretbuzz.Formats.Aac;
 using Fretbuzz.Formats.Mp3;
 using Fretbuzz.Formats.Vorbis;
 using Fretbuzz.Formats.Wav;
@@ -7,11 +8,11 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Game.Playback;
 
-/// <summary>Opens a song's backing audio for decoding, by its format: Ogg Vorbis, Wwise .wem (converted to Ogg in memory), MP3 or WAV.</summary>
+/// <summary>Opens a song's backing audio for decoding, by its format: Ogg Vorbis, Wwise .wem (converted to Ogg in memory), MP3, AAC in an MP4 container (.m4a) or WAV.</summary>
 public static class SongAudioDecoder
 {
     /// <summary>The file extensions of music a user can add to a chart (lower case, without the dot).</summary>
-    public static IReadOnlyList<string> FileFormats { get; } = ["mp3", "ogg", "oga", "wav"];
+    public static IReadOnlyList<string> FileFormats { get; } = ["mp3", "m4a", "ogg", "oga", "wav"];
 
     public static IAudioReader Open(SongAudio audio) => Open(audio.Open(), audio.Format);
 
@@ -58,6 +59,7 @@ public static class SongAudioDecoder
             case "ogg" or "oga": return new OggVorbisReader(stream);
             case "wav": return new WavReader(stream);
             case "mp3": return new Mp3Reader(stream);
+            case "m4a" or "mp4": return new M4aReader(stream);
             default:
                 stream.Dispose();
                 throw new NotSupportedException($"audio format \"{format}\" isn't supported");

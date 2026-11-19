@@ -116,6 +116,32 @@ public sealed class AudioTests
     }
 
     [Fact]
+    public void M4a_files_read_and_seek_to_the_exact_frame()
+    {
+        // The same sine as AAC in an MP4 container (ffmpeg's encoder).
+        using var reader = SongAudioDecoder.Open(Path.Combine(AppContext.BaseDirectory, "Data", "tone.m4a"));
+        Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
+        Assert.InRange(reader.Frames, 44100 * 3 / 2, 44100 * 3 / 2 + 4000);
+        var all = reader.ReadAll();
+        Assert.Equal(reader.Frames * 2, all.Length);
+        var crossings = 0;
+        for (var i = 22050; i < 22050 + 44100; i++)
+            if (all[2 * i] <= 0 && all[2 * i + 2] > 0) crossings++;
+        Assert.InRange(crossings, 438, 442);
+
+        var block = new float[2 * 500];
+        foreach (var frame in new long[] { 30000, 1, 12345 })
+        {
+            reader.Position = frame;
+            Assert.Equal(500, reader.Read(block));
+            Assert.Equal(all.AsSpan((int)frame * 2, block.Length).ToArray(), block);
+        }
+
+        var e = Assert.Throws<InvalidDataException>(() => SongAudioDecoder.Open(new MemoryStream(new byte[4000]), "m4a"));
+        Assert.Contains("M4A", e.Message);
+    }
+
+    [Fact]
     public void Not_mp3_audio_is_rejected_clearly()
     {
         var e = Assert.Throws<InvalidDataException>(() => SongAudioDecoder.Open(new MemoryStream(new byte[4000]), "mp3"));

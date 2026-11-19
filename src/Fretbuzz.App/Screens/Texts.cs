@@ -134,7 +134,7 @@ internal static class Texts
         ["sync.music"] = "The music",
         ["sync.sync"] = "The sync",
         ["sync.file.none"] = "Choose the music file",
-        ["sync.file.choose"] = "Music file (MP3, Ogg Vorbis, WAV)",
+        ["sync.file.choose"] = "Music file (MP3, M4A, Ogg Vorbis, WAV)",
         ["sync.none"] = "No music yet. Choose the song's audio file below: a path can be pasted into the search.",
         ["sync.reading"] = "Reading the music",
         ["sync.play"] = "Play",

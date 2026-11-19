@@ -110,7 +110,7 @@ F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-
 
 ## 7. Music for a chart without audio (P1)
 
-See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's recording as MP3, Ogg or WAV.
+See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's recording as MP3, M4A, Ogg or WAV.
 
 - [ ] Songs → a song without audio → **Add music**: the list shows the audio files, the fitting name first; a
       pasted path works too.
