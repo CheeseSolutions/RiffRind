@@ -57,14 +57,23 @@ needs (tuning, cent offset, capo). It passes by itself when every string was hea
 ### Play mode
 
 Split screen: a view per seat, side by side (two) or in a grid (three, four). One strip at the top for all:
-title, progress, lyrics when the song has them. Per view: part, tone, score.
+title, progress, and under it the lyrics when the song has them (Rocksmith vocals): the line being sung, with what
+was sung of it already in the brighter colour. Per view: part, tone, score.
 
 Pause: resume, restart, position, song volume, tones, record, tuner, about the song, leave.
 
 ### Practice mode
 
-The play screen with a practice bar: **section from – to** (the chart's sections, looped), **speed** 50–100 %
-(pitch kept), seek. Wait-for-the-right-note, automatic speed-up and progress per profile come later (M11).
+The play screen, opened on its menu: **section from – to** (the chart's sections, repeated), **speed** 50–100 %
+(pitch kept), seek.
+
+- **Faster after a good round**: when a round of the repeating stretch was played 90 % right, the next one is 5 %
+  faster, up to full speed.
+- **Wait for the right note**: a missed note stops the song there until it is played. A miss is known a moment
+  after the note, so the song steps back to it; notes played in time pass without a stop.
+- **Progress**: what each profile played is kept per song part and per section (best, last, how often;
+  `progress/<profile>.json`). The song's panel shows the part's best and last; the section list in practice shows
+  each section's best, which is where the weak spots are. Techniques are not kept yet.
 
 ## Studio
 
@@ -78,8 +87,12 @@ folder as group), not as file paths, and can be given another name.
 
 ## Tuner
 
-Every seat side by side, each with its gear's tuning. The tuning can be chosen or entered. Planned after the
-flows: a guess at the chord being strummed, and a set-up check (intonation per string at the 12th fret).
+Every seat side by side, each with its gear's tuning. The tuning can be chosen or entered.
+
+- **Chord**: strum, and the tuner names its best guess (major, minor, 5, 7, m7, maj7, sus2, sus4, dim, aug, with
+  the bass note when it isn't the root). It names what sounds, not what was meant.
+- **Set-up check**: string by string, the open string and the 12th fret, which should be an octave apart. It says
+  how many cents the 12th fret is off and which way the saddle has to move.
 
 ## Profiles
 
@@ -104,4 +117,5 @@ folder and mode; plugins; details.
 4. **Play**: list + details + preview + parts + import; the tuner before songs.
 5. **Practice**: section loop and speed (time-stretch).
 6. **Studio**, **Tuner** side by side, **Profiles**, **Gear**, **Settings**.
-7. Later: chord guess, set-up check, wait mode, progress.
+7. Done after the flows: chord guess, set-up check, wait mode, speed-up, progress, lyrics. Later: the visual pass,
+   techniques in the progress, lyrics from other formats than Rocksmith.

@@ -12,10 +12,12 @@ namespace Fretbuzz.App.Screens;
 /// <summary>What practice mode repeats and how fast (docs/flows.md): sections of the chart, from one to another.</summary>
 internal sealed class Practice
 {
-    public Practice(Song song)
+    /// <param name="progress">How the first player has done on the part before: shown per section.</param>
+    public Practice(Song song, PartProgress? progress = null)
     {
         Sections = song.Sections.Count > 0 ? song.Sections : [new Section("Song", 0, song.Length)];
-        Names = [.. Sections.Select((s, i) => $"{i + 1}. {s.Name}  {(int)s.Start / 60}:{(int)s.Start % 60:00}")];
+        Names = [.. Sections.Select((s, i) => $"{i + 1}. {s.Name}  {(int)s.Start / 60}:{(int)s.Start % 60:00}"
+            + (progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? $"  ·  {done.Best * 100:0} %" : ""))];
         To = Sections.Count - 1;
     }
 
@@ -23,6 +25,12 @@ internal sealed class Practice
     public string[] Names { get; }
     public int From, To;
     public bool Loop = true;
+    /// <summary>A missed note stops the song until it is played.</summary>
+    public bool Wait;
+    /// <summary>A round played well (see <see cref="SpeedUpAccuracy"/>) makes the next one faster.</summary>
+    public bool SpeedUp;
+    public const double SpeedUpAccuracy = 0.9;
+    public const float SpeedStep = 5;
     /// <summary>Percent of the recorded speed.</summary>
     public float Speed = 100;
 
@@ -45,7 +53,7 @@ internal sealed class Practice
 /// </summary>
 internal sealed class PlayScreen : IScreen
 {
-    private const float BarHeight = 52, HeadHeight = 26;
+    private const float BarHeight = 52, HeadHeight = 26, LyricsHeight = 34;
     private static readonly int Modes = Enum.GetValues<ViewMode>().Length;
 
     /// <summary>One player's part of the screen.</summary>
@@ -73,9 +81,12 @@ internal sealed class PlayScreen : IScreen
     private readonly Player[] _players;
     private readonly string _title, _hint;
     private readonly Practice? _practice;
+    private readonly LyricLines? _lyrics;
     private string _practiceLine = "";
     private (int, int, float, bool) _practiceOf = (-1, -1, 0, false);
-    private bool _started, _first = true;
+    private bool _started, _first = true, _wasHolding;
+    private double _lastChartTime = double.NaN;
+    private readonly int[] _roundHits = new int[EngineAbi.MaxInputs], _roundJudged = new int[EngineAbi.MaxInputs];
 
     public PlayScreen(ShellContext shell, bool practice = false)
     {
@@ -91,8 +102,14 @@ internal sealed class PlayScreen : IScreen
                 Part = k < session.Parts.Count ? session.Parts[k].Track.Name : "",
             };
         }
-        if (practice && session.Song is { } song) _practice = new Practice(song);
         var entry = session.Entry;
+        if (session.Song is { Lyrics.Count: > 0 } sung) _lyrics = new LyricLines(sung.Lyrics);
+        if (practice && session.Song is { } song)
+        {
+            var progress = entry is not null && app.Settings.Seats.Count > 0 && session.Parts.Count > 0
+                ? app.Progress.Of(app.Settings.Seats[0].Profile.Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
+            _practice = new Practice(song, progress);
+        }
         _title = entry is null ? "" : entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
         _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}"
             + (practice ? $"   - / +: {shell.T("play.hint.speed")}" : "");
@@ -123,6 +140,11 @@ internal sealed class PlayScreen : IScreen
     public void Leave()
     {
         var app = _shell.App;
+        // What everyone played goes into their progress.
+        if (app.Session is { Song: { } song, Entry: { } entry } session)
+            foreach (var p in _players)
+                if (p.Index < app.Settings.Seats.Count && p.Index < session.Parts.Count && p.Detection.Results is { } results)
+                    app.Progress.Record(app.Settings.Seats[p.Index].Profile.Id, SongTones.Key(entry, session.Parts[p.Index].Track), song, results, DateTime.Now);
         foreach (var p in _players)
         {
             var recording = p.Detection.RecordingTake;
@@ -150,7 +172,8 @@ internal sealed class PlayScreen : IScreen
         var time = session.ViewTime;
 
         // The views, in pixels, under the bar: one, two side by side, or a grid.
-        var area = new RectF(0, BarHeight, ui.Width, ui.Height - BarHeight);
+        var top = BarHeight + (_lyrics is null ? 0 : LyricsHeight);
+        var area = new RectF(0, top, ui.Width, ui.Height - top);
         var count = Math.Min(_players.Length, session.Parts.Count);
         var columns = count <= 1 ? 1 : 2;
         var rows = (count + columns - 1) / columns;
@@ -163,7 +186,19 @@ internal sealed class PlayScreen : IScreen
         if (columns > 1) ui.Draw.Rect(ui.Px(new RectF(area.X + area.W / 2 - 1, area.Y, 2, area.H)), ui.Theme.Background);
         if (rows > 1) ui.Draw.Rect(ui.Px(new RectF(area.X, area.Y + area.H / 2 - 1, area.W, 2)), ui.Theme.Background);
 
-        DrawBar(ui, session);
+        // Practice: a missed note holds the song until it is played; then it goes on by itself.
+        var holding = false;
+        for (var k = 0; k < count; k++)
+        {
+            _players[k].Detection.WaitForNotes = _practice is { Wait: true };
+            holding |= _players[k].Detection.Holding;
+        }
+        if (_wasHolding && !holding && active) clock.Play();
+        _wasHolding = holding;
+        if (_practice is not null) SpeedUp(session, count);
+
+        DrawBar(ui, session, holding);
+        if (_lyrics is not null) DrawLyrics(ui, _lyrics, session.ChartTime);
 
         var playing = clock.IsPlaying;
         _started |= playing;
@@ -205,6 +240,34 @@ internal sealed class PlayScreen : IScreen
             _started = false;
             _shell.Screens.Push(new PauseScreen(_shell, this, ended));
         }
+    }
+
+    /// <summary>
+    /// Practice: when a round of the repeating stretch ends and everyone listening played it well, the next round is
+    /// a step faster.
+    /// </summary>
+    private void SpeedUp(SongSession session, int count)
+    {
+        var time = session.ChartTime;
+        var last = _lastChartTime;
+        _lastChartTime = session.Clock is { IsPlaying: true } ? time : double.NaN;
+        if (session.Loop is not { } loop || double.IsNaN(last) || !(last >= loop.End - 0.5 && time < last - 1)) return;
+        var practice = _practice!;
+        var good = true;
+        var anyone = false;
+        for (var k = 0; k < count; k++)
+        {
+            var d = _players[k].Detection;
+            int hits = d.Hits - _roundHits[k], judged = d.Judged - _roundJudged[k];
+            (_roundHits[k], _roundJudged[k]) = (d.Hits, d.Judged);
+            if (!d.Listening) continue;
+            anyone |= judged >= 4;
+            good &= judged < 4 || hits >= judged * Practice.SpeedUpAccuracy;
+        }
+        if (!practice.SpeedUp || !anyone || !good || practice.Speed >= 100) return;
+        practice.Speed = Math.Min(100, practice.Speed + Practice.SpeedStep);
+        practice.Apply(session);
+        _shell.Ui.Toast($"{_shell.T("practice.faster")} {practice.Speed:0} %", ToastKind.Good, 3);
     }
 
     private void DrawPlayer(Ui.Ui ui, Player p, SongPart part, RectF cell, double time, bool head)
@@ -259,7 +322,22 @@ internal sealed class PlayScreen : IScreen
         }
     }
 
-    private void DrawBar(Ui.Ui ui, SongSession session)
+    /// <summary>The words, once for everyone: the line being sung, what was sung of it already in the brighter colour.</summary>
+    private static void DrawLyrics(Ui.Ui ui, LyricLines lyrics, double time)
+    {
+        var theme = ui.Theme;
+        var strip = new RectF(0, BarHeight, ui.Width, LyricsHeight);
+        ui.Draw.Rect(ui.Px(strip), theme.Inset);
+        var index = lyrics.At(time, out var sung);
+        if (index < 0) return;
+        var text = lyrics[index].Text;
+        var width = Math.Min(strip.W - 2 * theme.Padding, ui.TextWidth(text) + 2);
+        var line = new RectF((strip.W - width) / 2, strip.Y, width, strip.H);
+        ui.TextIn(line, text, theme.TextDim);
+        if (sung > 0) ui.TextIn(line, text.AsSpan(0, sung), theme.Text);
+    }
+
+    private void DrawBar(Ui.Ui ui, SongSession session, bool holding)
     {
         var theme = ui.Theme;
         var bar = new RectF(0, 0, ui.Width, BarHeight);
@@ -297,6 +375,7 @@ internal sealed class PlayScreen : IScreen
 
         var middle = new RectF(inner.X + third * 1.4f, inner.Y, inner.W - third * 1.4f - 170, 30);
         if (!session.EngineRunning && session.HasAudio) ui.TextIn(middle, _shell.T("play.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
+        else if (holding) ui.TextIn(middle, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
         else if (single is { Detection.Listening: true })
         {
             text.TryWrite($"{single.Detection.Hits} / {single.Detection.Judged} {_shell.T("play.hits")}   {_shell.T("play.streak")} {single.Detection.Streak}", out n);

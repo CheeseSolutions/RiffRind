@@ -16,6 +16,8 @@ public sealed class Song
     public List<TimeSignature> TimeSignatures { get; set; } = [];
     public List<Section> Sections { get; set; } = [];
     public List<Track> Tracks { get; set; } = [];
+    /// <summary>The words as they are sung, syllable by syllable, in time order; empty when the source has none.</summary>
+    public List<Lyric> Lyrics { get; set; } = [];
     /// <summary>Where the backing audio comes from, if the source has any.</summary>
     public SongAudio? Audio { get; set; }
 
@@ -45,6 +47,23 @@ public sealed record SongInfo
 public readonly record struct Beat(double Time, int Measure)
 {
     public bool IsDownbeat => Measure >= 0;
+}
+
+/// <summary>
+/// One sung syllable or word. <see cref="JoinsNext"/>: the next one continues the same word (no space between them);
+/// <see cref="EndsLine"/>: the line ends after it.
+/// </summary>
+public readonly record struct Lyric(double Time, double Length, string Text, bool JoinsNext = false, bool EndsLine = false)
+{
+    /// <summary>From a Rocksmith vocal: a trailing "-" joins the next syllable, a trailing "+" ends the line.</summary>
+    public static Lyric FromRocksmith(double time, double length, string text)
+    {
+        var ends = text.EndsWith('+');
+        if (ends) text = text[..^1];
+        var joins = text.EndsWith('-') && text.Length > 1;
+        if (joins) text = text[..^1];
+        return new Lyric(time, length, text, joins, ends);
+    }
 }
 
 public readonly record struct TempoChange(double Time, double Bpm);

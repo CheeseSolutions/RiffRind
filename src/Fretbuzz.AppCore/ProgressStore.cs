@@ -1,0 +1,141 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Fretbuzz.Game;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.AppCore;
+
+/// <summary>How a profile has done on one part of a song. Accuracies are 0 to 1.</summary>
+public sealed record PartProgress
+{
+    /// <summary>Times the part was played through (most of its notes judged).</summary>
+    public int Plays { get; set; }
+    public double Best { get; set; }
+    public double Last { get; set; }
+    public DateTime LastPlayed { get; set; }
+    /// <summary>Per section of the song (by name and start, see <see cref="ProgressStore.SectionKey"/>): the best and the latest accuracy.</summary>
+    public Dictionary<string, SectionProgress> Sections { get; set; } = new();
+}
+
+public sealed record SectionProgress(double Best, double Last, int Rounds);
+
+/// <summary>Everything a profile has played: song and part (<see cref="SongTones.Key(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
+public sealed record ProfileProgress
+{
+    public Dictionary<string, PartProgress> Parts { get; set; } = new();
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(ProfileProgress))]
+internal sealed partial class ProgressJson : JsonSerializerContext;
+
+/// <summary>
+/// What each profile has learned (docs/flows.md): per song part how often it was played and how well, and the same
+/// per section, so weak spots can be found. One file per profile in <see cref="AppPaths.ProgressDirectory"/>,
+/// written when something is recorded. One thread (the UI's).
+/// </summary>
+public sealed class ProgressStore(AppPaths paths)
+{
+    /// <summary>Fewer judged notes than this say nothing about a section or a part.</summary>
+    public const int MinNotes = 4;
+    /// <summary>A part counts as played through when this share of its notes was judged.</summary>
+    public const double PlayedShare = 0.5;
+
+    private readonly Dictionary<string, ProfileProgress> _loaded = [];
+
+    /// <summary>Counts up whenever something is recorded.</summary>
+    public int Version { get; private set; }
+    /// <summary>Why the last write failed, or null.</summary>
+    public string? Error { get; private set; }
+
+    public static string SectionKey(Section section) => $"{section.Name}@{section.Start:0.0}";
+
+    public ProfileProgress Of(string profileId)
+    {
+        if (_loaded.TryGetValue(profileId, out var known)) return known;
+        ProfileProgress? read = null;
+        try
+        {
+            var file = paths.ProgressFile(profileId);
+            if (File.Exists(file)) read = JsonSerializer.Deserialize(File.ReadAllText(file), ProgressJson.Default.ProfileProgress);
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Error = $"Could not read the progress: {e.Message}"; }
+        read ??= new ProfileProgress();
+        read.Parts ??= new();
+        return _loaded[profileId] = read;
+    }
+
+    public PartProgress? Of(string profileId, string partKey) => Of(profileId).Parts.GetValueOrDefault(partKey);
+
+    /// <summary>
+    /// Records what was just played of a part: every section with enough judged notes, and the part as a whole when
+    /// most of it was played. Returns whether anything was recorded.
+    /// </summary>
+    public bool Record(string profileId, string partKey, Song song, NoteResults results, DateTime now)
+    {
+        var chart = results.Chart;
+        var notes = chart.Notes;
+        var state = results.State;
+        int judged = 0, hits = 0;
+        var sections = song.Sections;
+        Span<int> sectionJudged = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
+        Span<int> sectionHits = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
+        sectionJudged.Clear();
+        sectionHits.Clear();
+        var at = 0;
+        for (var i = 0; i < notes.Length; i++)
+        {
+            if (state[i] == NoteState.Pending) continue;
+            judged++;
+            var hit = state[i] == NoteState.Hit;
+            if (hit) hits++;
+            while (at < sections.Count - 1 && notes[i].Time >= sections[at].End) at++;
+            if (at < sections.Count && notes[i].Time >= sections[at].Start && notes[i].Time < sections[at].End)
+            {
+                sectionJudged[at]++;
+                if (hit) sectionHits[at]++;
+            }
+        }
+        if (judged < MinNotes) return false;
+
+        var all = Of(profileId);
+        var part = all.Parts.GetValueOrDefault(partKey) ?? new PartProgress();
+        var recorded = false;
+        for (var s = 0; s < sections.Count; s++)
+        {
+            if (sectionJudged[s] < MinNotes) continue;
+            var accuracy = (double)sectionHits[s] / sectionJudged[s];
+            var key = SectionKey(sections[s]);
+            var before = part.Sections.GetValueOrDefault(key);
+            part.Sections[key] = new SectionProgress(Math.Max(before?.Best ?? 0, accuracy), accuracy, (before?.Rounds ?? 0) + 1);
+            recorded = true;
+        }
+        if (judged >= notes.Length * PlayedShare)
+        {
+            var accuracy = (double)hits / judged;
+            part.Plays++;
+            part.Last = accuracy;
+            part.Best = Math.Max(part.Best, accuracy);
+            recorded = true;
+        }
+        if (!recorded) return false;
+        part.LastPlayed = now;
+        all.Parts[partKey] = part;
+        Version++;
+        Save(profileId, all);
+        return true;
+    }
+
+    private void Save(string profileId, ProfileProgress progress)
+    {
+        try
+        {
+            var file = paths.ProgressFile(profileId);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(progress, ProgressJson.Default.ProfileProgress));
+            File.Move(file + ".tmp", file, overwrite: true);
+            Error = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = $"Could not save the progress: {e.Message}"; }
+    }
+}

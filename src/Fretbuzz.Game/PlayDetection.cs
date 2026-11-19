@@ -50,6 +50,19 @@ public sealed class PlayDetection : IDisposable
 
     private SongPart? Part => _part < _session.Parts.Count ? _session.Parts[_part] : null;
 
+    /// <summary>
+    /// Practice: a missed note stops the song there until it is played (<see cref="Holding"/>). The miss is known a
+    /// moment after the note, so the song steps back to it; notes played in time pass without a stop.
+    /// </summary>
+    public bool WaitForNotes { get; set; }
+    /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
+    public bool Holding => _holdGroup >= 0;
+    // Attempts at the held note are expected back to back, each with its own id from here up.
+    private const long AttemptBase = 1L << 40;
+    private const double AttemptSeconds = 0.2;
+    private int _holdGroup = -1, _doneThrough = -1, _attemptHits, _attemptSeen;
+    private long _attemptId = AttemptBase, _attemptNext, _attemptJudging = -1;
+
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
     public int Judged => Results?.Judged ?? 0;
@@ -86,9 +99,17 @@ public sealed class PlayDetection : IDisposable
         // Verdicts first (they belong to groups queued earlier).
         while (_detector.TryTake(out var v))
         {
+            if (v.GroupId >= AttemptBase) { Attempt(chart, v); continue; }
+            if (_holdGroup >= 0) continue; // from before the stop
+            if (WaitForNotes && v is { Kind: VerdictKind.Attack, Hit: false } && v.GroupId > _doneThrough && v.GroupId < chart.Groups.Length)
+            {
+                Hold(chart, (int)v.GroupId);
+                continue;
+            }
             Apply(chart, v);
             if (_takePath is not null) _takeVerdicts.Add(v);
         }
+        if (!WaitForNotes && _holdGroup >= 0) _holdGroup = -1;
 
         var clock = _session.Clock;
         var playing = clock is { IsPlaying: true } && !(clock is SongPlayer { IsSeeking: true });
@@ -99,7 +120,12 @@ public sealed class PlayDetection : IDisposable
         if (playing != _wasPlaying || jumped) Restart(chart, chartTime, resetScore: false);
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
-        if (!playing) return;
+        if (!playing)
+        {
+            if (_holdGroup >= 0) ExpectAttempts(chart, now);
+            return;
+        }
+        if (_holdGroup >= 0) return; // someone started the song although the note wasn't played: stopped again below
         if (_takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _detector.SampleAt(now) is { } anchor)
         {
             _anchors.Add((chartTime, anchor));
@@ -155,12 +181,67 @@ public sealed class PlayDetection : IDisposable
         }
     }
 
+    /// <summary>Stops the song at a missed group and steps back to it.</summary>
+    private void Hold(ChartData chart, int group)
+    {
+        _holdGroup = group;
+        _attemptNext = 0;
+        _attemptJudging = -1;
+        _session.Clock?.Pause();
+        _session.SeekChart(chart.Groups[group].Time);
+        _detector.Clear();
+    }
+
+    /// <summary>While the song is stopped at a note: the note is expected again and again, a fifth of a second each.</summary>
+    private void ExpectAttempts(ChartData chart, long nowNs)
+    {
+        if (_detector.SampleAt(nowNs) is not { } nowSample) return;
+        var g = chart.Groups[_holdGroup];
+        var step = (long)(AttemptSeconds * _rate);
+        if (_attemptNext < nowSample) _attemptNext = nowSample + step / 2;
+        var cents = chart.Track.CentOffset + _tuningOffset;
+        while (_attemptNext < nowSample + 2 * step)
+        {
+            _detector.Expect(new ExpectedGroup(_attemptId++, _attemptNext, _attemptNext, _attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+            _attemptNext += step;
+        }
+    }
+
+    /// <summary>A verdict on an attempt at the held note: when most of its strings sounded, the song may go on.</summary>
+    private void Attempt(ChartData chart, in Verdict v)
+    {
+        if (_holdGroup < 0 || v.Kind != VerdictKind.Attack) return;
+        if (v.GroupId != _attemptJudging)
+        {
+            _attemptJudging = v.GroupId;
+            _attemptHits = _attemptSeen = 0;
+        }
+        _attemptSeen++;
+        if (v.Hit) _attemptHits++;
+        if (_attemptSeen < Math.Max(1, v.GroupSize) || 2 * _attemptHits < _attemptSeen || _attemptHits == 0) return;
+        var g = chart.Groups[_holdGroup];
+        var at = _session.ViewTime;
+        if (Results is { } results)
+        {
+            for (var i = g.First; i < g.First + g.Count; i++)
+                if (chart.GroupOfNote[i] == _holdGroup) results.Set(i, true, double.NaN, at);
+            results.Count(true, double.NaN, at);
+        }
+        _doneThrough = _holdGroup;
+        _holdGroup = -1;
+        _detector.Clear();
+    }
+
     private void Restart(ChartData chart, double chartTime, bool resetScore)
     {
         _detector.Clear();
-        Results?.ResetFrom(chartTime);
+        // The note the song just waited for was played (its time is where the song stands): it stays as it is.
+        var waited = _doneThrough >= 0 && _doneThrough < chart.Groups.Length && Math.Abs(chart.Groups[_doneThrough].Time - chartTime) < 0.3;
+        if (!waited) _doneThrough = -1;
+        Results?.ResetFrom(waited ? chart.Groups[_doneThrough].Time + 0.002 : chartTime);
         var i = 0;
         while (i < chart.Groups.Length && chart.Groups[i].Time < chartTime) i++;
+        if (waited) i = Math.Max(i, _doneThrough + 1);
         _nextGroup = i;
         i = 0;
         while (i < chart.Holds.Length && chart.Holds[i].Time < chartTime) i++;

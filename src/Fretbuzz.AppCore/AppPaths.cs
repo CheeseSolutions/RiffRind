@@ -15,6 +15,10 @@ public sealed record AppPaths(string ConfigDirectory)
     public string ProfilesDirectory => Path.Combine(ConfigDirectory, "profiles");
     public string ProfileFile(string id) => Path.Combine(ProfilesDirectory, id + ".json");
 
+    /// <summary>What each profile has played and how well, one file per profile.</summary>
+    public string ProgressDirectory => Path.Combine(ConfigDirectory, "progress");
+    public string ProgressFile(string profileId) => Path.Combine(ProgressDirectory, profileId + ".json");
+
     /// <summary>The tone library's own tones, one file each.</summary>
     public string TonesDirectory => Path.Combine(ConfigDirectory, "tones");
     /// <summary>Amp models (.nam), looked for recursively.</summary>

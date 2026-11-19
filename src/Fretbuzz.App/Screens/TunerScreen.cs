@@ -21,6 +21,8 @@ internal sealed class TunerPanel : IDisposable
 
     private readonly ShellContext _shell;
     private readonly TunerSession _tuner;
+    private readonly ChordListener _chords;
+    private string _chordSeen = "", _chordLine = "";
     private double _strobe;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
@@ -31,6 +33,7 @@ internal sealed class TunerPanel : IDisposable
     {
         _shell = shell;
         _tuner = new TunerSession(shell.App.Engine, shell.App.Settings, seat);
+        _chords = new ChordListener(shell.App.Engine, shell.App.Settings, seat);
     }
 
     public TunerSession Tuner => _tuner;
@@ -42,7 +45,11 @@ internal sealed class TunerPanel : IDisposable
 
     private string T(string key) => _shell.T(key);
 
-    public void Dispose() => _tuner.Dispose();
+    public void Dispose()
+    {
+        _tuner.Dispose();
+        _chords.Dispose();
+    }
 
     public void Draw(Ui.Ui ui)
     {
@@ -70,6 +77,16 @@ internal sealed class TunerPanel : IDisposable
         DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
         DrawStrobe(ui, ui.Reserve(36), _tuner.Live && _tuner.Reading.Refined, cents);
         if (!_tuner.Chromatic) DrawStrings(ui, tuning);
+        if (Checking) return;
+        // Strum a chord: a best guess at its name.
+        _chords.Flats = tuning.PrefersFlats;
+        _chords.Update();
+        if (_chords.Chord != _chordSeen)
+        {
+            _chordSeen = _chords.Chord;
+            _chordLine = _chordSeen.Length == 0 ? T("tuner.chord.none") : $"{T("tuner.chord")}  {_chordSeen}";
+        }
+        ui.TextIn(ui.Reserve(theme.HeadingSize * 1.5f), _chordLine, _chordSeen.Length == 0 ? theme.TextDisabled : theme.Text, _chordSeen.Length == 0 ? TextStyle.Small : TextStyle.Heading);
     }
 
     private void DrawReadout(Ui.Ui ui, RectF area, Tuning tuning, bool chromatic, Vector4 color)
@@ -258,6 +275,7 @@ internal sealed class TunerScreen : IScreen
             ui.EndRow();
             var chromatic = panel.Tuner.Chromatic;
             if (ui.Toggle(T("tuner.chromatic"), ref chromatic)) panel.Tuner.Chromatic = chromatic;
+            if (ui.Button(T("intonation.open.button"))) _shell.Screens.Push(new IntonationScreen(_shell, k));
             ui.EndScroll();
             ui.EndPanel();
             ui.PopId();

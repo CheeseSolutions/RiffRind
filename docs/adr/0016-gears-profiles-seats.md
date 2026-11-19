@@ -35,5 +35,6 @@
 - `ToneEditor` edits a named tone and sends values to every input playing it. Parameters of CLAP/VST3 plugins are
   set on the instance that is shown only; the other inputs get them when their chain is next built.
 - The time stretcher smears sharp attacks at low speeds (no transient handling yet).
-- Not built yet: lyrics in the play bar (the song model has none), chord guess and set-up check in the tuner,
-  wait-for-the-note, automatic speed-up and progress in practice.
+- Added after the flows (2026-11-19): `Song.Lyrics` (Rocksmith vocals, PSARC and XML) with `LyricLines`;
+  `ChordGuesser` + `ChordListener` and `IntonationScreen` in the tuner; `PlayDetection.WaitForNotes`; speed-up
+  after a good round; `ProgressStore` (`progress/<profile>.json`); `GuitarWake` (guitar controls sleep and wake).

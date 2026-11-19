@@ -29,6 +29,7 @@ public sealed class AppHost : IDisposable
         NativePlugins.Rescan(); // new and changed files only; the cache makes this quick
         Tones = new ToneService(engine, Settings, Plugins, NativePlugins);
         Resources = new ResourceNames(Settings);
+        Progress = new ProgressStore(paths);
         Songs = new SongLibrary(paths.SongLibraryCache,
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
@@ -43,6 +44,8 @@ public sealed class AppHost : IDisposable
     public ToneService Tones { get; }
     /// <summary>What amp models and IRs are called on screen.</summary>
     public ResourceNames Resources { get; }
+    /// <summary>What each profile has played and how well.</summary>
+    public ProgressStore Progress { get; }
     /// <summary>The C# plugins on offer.</summary>
     public PluginLibrary Plugins { get; }
     /// <summary>The CLAP and VST3 plugins on offer.</summary>

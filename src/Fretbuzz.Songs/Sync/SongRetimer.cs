@@ -24,6 +24,7 @@ public static class SongRetimer
                 : [.. song.Tempos.Select(t => new TempoChange(T(t.Time), Math.Round(t.Bpm / map.SlopeAt(t.Time), 1)))],
             TimeSignatures = [.. song.TimeSignatures.Select(s => s with { Time = T(s.Time) })],
             Sections = [.. song.Sections.Select(s => s with { Start = T(s.Start), End = T(s.End) })],
+            Lyrics = [.. song.Lyrics.Select(l => l with { Time = T(l.Time), Length = Span(l.Time, l.Length) })],
             Audio = song.Audio,
         };
         foreach (var track in song.Tracks)

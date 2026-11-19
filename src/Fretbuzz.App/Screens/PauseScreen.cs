@@ -67,6 +67,10 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             changed |= ui.Choice(shell.T("practice.to"), ref practice.To, practice.Names);
             changed |= ui.Slider(shell.T("practice.speed"), ref practice.Speed, 50, 100, 5, "0", " %");
             changed |= ui.Toggle(shell.T("practice.loop"), ref practice.Loop);
+            ui.BeginDisabled(!practice.Loop);
+            ui.Toggle(shell.T("practice.speedup"), ref practice.SpeedUp);
+            ui.EndDisabled();
+            ui.Toggle(shell.T("practice.wait"), ref practice.Wait);
             if (changed)
             {
                 practice.Apply(session);

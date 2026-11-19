@@ -7,7 +7,7 @@ namespace Fretbuzz.Formats.Rocksmith;
 
 /// <summary>
 /// Imports Rocksmith 2014 PSARC archives (DLC, CDLC, the on-disc songs.psarc). Each song in the archive becomes a
-/// <see cref="Song"/> with one track per guitar/bass arrangement; vocals and show lights are skipped.
+/// <see cref="Song"/> with one track per guitar/bass arrangement; the vocals become the song's lyrics, show lights are skipped.
 /// </summary>
 public static class RocksmithImporter
 {
@@ -27,17 +27,31 @@ public static class RocksmithImporter
         if (sngs.Count == 0) throw new InvalidDataException("the archive has no arrangements (.sng)");
 
         var songs = new Dictionary<string, (Song Song, List<(int Order, Track Track)> Tracks)>(StringComparer.OrdinalIgnoreCase);
+        var lyrics = new List<(string SongKey, List<Lyric> Lyrics)>();
         foreach (var entry in sngs)
         {
             var stem = Stem(entry.Name);
-            if (stem.EndsWith("_vocals", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_jvocals", StringComparison.OrdinalIgnoreCase)
-                || stem.EndsWith("_showlights", StringComparison.OrdinalIgnoreCase)) continue;
+            if (stem.EndsWith("_jvocals", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_showlights", StringComparison.OrdinalIgnoreCase)) continue;
             var attributes = manifests.TryGetValue(stem, out var m) ? ReadAttributes(archive.Read(m)) : null;
             var arrangement = (string?)attributes?["ArrangementName"] ?? Guess(stem);
-            if (arrangement is "Vocals" or "JVocals" or "ShowLights") continue;
+            if (arrangement is "JVocals" or "ShowLights") continue;
+            var vocals = arrangement == "Vocals" || stem.EndsWith("_vocals", StringComparison.OrdinalIgnoreCase);
 
             var mac = entry.Name.Contains("/macos/", StringComparison.OrdinalIgnoreCase);
             var key = mac ? keys.SngMac : keys.SngPc;
+            if (vocals)
+            {
+                // The words: for the song's strip of lyrics, not a part to play. Without the key the song has none.
+                if (key is null) continue;
+                try
+                {
+                    var sung = Sng.Parse(Sng.Unpack(archive.Read(entry), key)).Vocals;
+                    lyrics.Add(((string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))],
+                        [.. sung.Select(v => Lyric.FromRocksmith(v.Time, v.Length, v.Lyric))]));
+                }
+                catch (InvalidDataException e) { warnings.Add($"{stem}: {e.Message}"); }
+                continue;
+            }
             if (key is null)
             {
                 warnings.Add($"{stem}: needs the \"{(mac ? "sngMac" : "sngPc")}\" key");
@@ -81,6 +95,10 @@ public static class RocksmithImporter
         foreach (var (song, tracks) in songs.Values)
         {
             song.Tracks = [.. tracks.OrderBy(t => t.Order).Select(t => t.Track)];
+            // Its words: by the song's key, or the only words of an archive with one song.
+            var words = lyrics.FirstOrDefault(l => songs.TryGetValue(l.SongKey, out var s) && ReferenceEquals(s.Song, song)).Lyrics
+                ?? (songs.Count == 1 && lyrics.Count == 1 ? lyrics[0].Lyrics : null);
+            if (words is not null) song.Lyrics = words;
             NameDuplicates(song.Tracks);
             result.Add(song);
         }

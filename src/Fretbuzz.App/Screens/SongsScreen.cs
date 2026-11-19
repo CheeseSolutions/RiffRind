@@ -36,6 +36,9 @@ internal sealed class SongsScreen : IScreen
     private string[] _partNames = [];
     private readonly int[] _parts = new int[Engine.EngineAbi.MaxInputs];
     private readonly string?[] _partsChosen = new string?[Engine.EngineAbi.MaxInputs];
+    private readonly int[] _progressOf = [-1, -1, -1, -1];
+    private int _progressVersion;
+    private readonly string[] _progress = ["", "", "", ""];
     private string _line1 = "", _line2 = "", _line3 = "", _count = "", _tonesLabel = "";
     private (int Done, int Total, bool Scanning, int Shown) _countOf = (-1, -1, false, -1);
     private double _rested;
@@ -137,13 +140,34 @@ internal sealed class SongsScreen : IScreen
         ui.Space(8);
         ui.BeginScroll("song", ui.Remaining);
 
+        if (_progressVersion != App.Progress.Version)
+        {
+            _progressVersion = App.Progress.Version;
+            Array.Fill(_progressOf, -1);
+        }
         // A part per seat (one to watch when nobody is plugged in).
         if (_partNames.Length > 0)
             for (var k = 0; k < Math.Max(1, seats.Count); k++)
             {
                 ui.PushId(k);
-                if (ui.Choice(k < seats.Count ? seats[k].Profile.Name : T("songs.part"), ref _parts[k], _partNames)) _tonesOpen = -1;
+                if (ui.Choice(k < seats.Count ? seats[k].Profile.Name : T("songs.part"), ref _parts[k], _partNames))
+                {
+                    _tonesOpen = -1;
+                    _progressOf[k] = -1;
+                }
                 ui.PopId();
+                // How this profile has done on that part before.
+                if (k < seats.Count && _parts[k] < song.Tracks.Count)
+                {
+                    if (_progressOf[k] != _parts[k])
+                    {
+                        _progressOf[k] = _parts[k];
+                        var done = App.Progress.Of(seats[k].Profile.Id, SongTones.Key(song, song.Tracks[_parts[k]].Name));
+                        _progress[k] = done is not { Plays: > 0 } ? ""
+                            : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
+                    }
+                    if (_progress[k].Length > 0) ui.Label(_progress[k], TextStyle.Small, dim: true);
+                }
             }
         ui.BeginDisabled(_shell.Opening || _partNames.Length == 0);
         ui.BeginRow([0, 0]);
@@ -280,6 +304,7 @@ internal sealed class SongsScreen : IScreen
             _line3 = "";
         }
         _tonesOpen = -1;
+        Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
         _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}")];
         var names = entry.Tracks.Select(t => t.Name).ToList();
