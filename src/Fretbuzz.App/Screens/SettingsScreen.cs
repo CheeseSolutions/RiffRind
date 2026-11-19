@@ -29,6 +29,7 @@ internal sealed class SettingsScreen : IScreen
     private string _activeSeen = "\0", _guitarInfo = "", _plugins = "";
     private string[] _guitarNames = [];
     private (bool, int, int, int, int) _pluginsOf = (false, -1, -1, -1, -1);
+    private string[] _players = [];
 
     public SettingsScreen(ShellContext shell)
     {
@@ -56,6 +57,7 @@ internal sealed class SettingsScreen : IScreen
         _audio.Draw(ui);
         if (ui.Button(_shell.T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
         if (ui.Button(_shell.T("settings.setup"))) _shell.Screens.Push(new SetupScreen(_shell));
+        DrawPlayers(ui);
         DrawDisplay(ui);
         DrawPlaying(ui);
         DrawGuitars(ui);
@@ -136,7 +138,46 @@ internal sealed class SettingsScreen : IScreen
         ui.EndDisabled();
         if (ui.Button(_shell.T("settings.plugins.folder")) && Shell.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
         ui.EndRow();
+        if (ui.Button(_shell.T("settings.details"))) _shell.Screens.Push(new DetailsScreen(_shell));
         ui.Space(8);
+    }
+
+    /// <summary>
+    /// One player per guitar input (up to <see cref="EngineAbi.MaxInputs"/>), each with an own profile and tone. The
+    /// rows of this screen that belong to a player (input, gain, playing, guitars) are the chosen player's.
+    /// </summary>
+    private void DrawPlayers(Ui.Ui ui)
+    {
+        ui.Space(8);
+        ui.Label(_shell.T("settings.players"), TextStyle.Heading);
+        ui.Label(_shell.T("settings.players.help"), TextStyle.Small, dim: true);
+        var count = Stored.Inputs.Count;
+        var active = App.Settings.ActivePlayer;
+        if (_players.Length != count) _players = [.. Enumerable.Range(1, count).Select(k => $"{_shell.T("settings.player")} {k}")];
+        if (count > 1)
+        {
+            var player = active;
+            if (ui.Choice(_shell.T("settings.player.active"), ref player, _players)) Players(m => m with { ActivePlayer = player });
+        }
+        ui.BeginRow([0, 0]);
+        ui.BeginDisabled(count >= EngineAbi.MaxInputs);
+        if (ui.Button(_shell.T("settings.players.add"))) Players(m => m with { Inputs = [.. m.Inputs, new InputDevice()], ActivePlayer = m.Inputs.Count });
+        ui.EndDisabled();
+        ui.BeginDisabled(count <= 1);
+        if (ui.Button(_shell.T("settings.players.remove")) && count > 1)
+        {
+            Players(m => m with { Inputs = [.. m.Inputs.Take(m.Inputs.Count - 1)], ActivePlayer = Math.Min(active, m.Inputs.Count - 2) });
+            App.Engine.ApplyLevels();
+        }
+        ui.EndDisabled();
+        ui.EndRow();
+    }
+
+    /// <summary>A change of who plays: what the audio rows still hold back is applied first, so it isn't lost or moved to another player.</summary>
+    private void Players(Func<MachineSettings, MachineSettings> change)
+    {
+        _audio.Flush();
+        App.Settings.Set(change(Stored));
     }
 
     private void DrawPlaying(Ui.Ui ui)

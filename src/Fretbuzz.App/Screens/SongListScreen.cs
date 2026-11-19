@@ -108,7 +108,7 @@ internal sealed class SongListScreen(ShellContext shell) : IScreen
     {
         _details = entry;
         if (entry is null) { _parts = []; return; }
-        _parts = [.. entry.Tracks.Select(t => $"{t.Name} · {SongsPanel.TuningName(t.Instrument, t.Tuning)}")];
+        _parts = [.. entry.Tracks.Select(t => $"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}")];
         // The part played last time for the song played last time; else the first lead part.
         var player = shell.App.Settings.Player;
         var last = entry.Key == player.PlaySong ? entry.Tracks.FindIndex(t => t.Name == player.PlayTrack) : -1;

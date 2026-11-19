@@ -9,7 +9,7 @@ namespace Fretbuzz.AppCore;
 
 /// <summary>
 /// The running application without its screens: settings, the engine, tones, plugins, songs and the song being
-/// played. Created once at start-up; screens and the debug overlay get it and call <see cref="Update"/> every frame.
+/// played. Created once at start-up; the screens get it and call <see cref="Update"/> every frame.
 /// One thread (the UI's).
 /// </summary>
 public sealed class AppHost : IDisposable

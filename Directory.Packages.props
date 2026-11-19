@@ -8,7 +8,6 @@
     <PackageVersion Include="NVorbis" Version="0.10.5" />                 <!-- MIT: Ogg Vorbis -->
     <PackageVersion Include="ppy.SDL3-CS" Version="2026.1002.1" />        <!-- MIT (SDL: zlib) -->
     <PackageVersion Include="Silk.NET.OpenGL" Version="2.22.0" />         <!-- MIT -->
-    <PackageVersion Include="ImGui.NET" Version="1.91.6.1" />             <!-- MIT -->
     <PackageVersion Include="StbTrueTypeSharp" Version="1.26.13" />       <!-- MIT / Unlicense -->
   </ItemGroup>
   <ItemGroup Label="Analyzers">

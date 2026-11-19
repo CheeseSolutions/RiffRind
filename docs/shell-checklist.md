@@ -89,9 +89,26 @@ Without pressing F1 once:
 - [ ] Settings → "Scan for plugins again", "Open the C# plugins folder", "Look for devices again".
 - [ ] F1 still opens the developer tools; a take started in one UI shows as running in the other.
 
-## 6. Known and left open
+## 6. Without the developer window (P1)
 
-- Pausing with the guitar has no gesture; the developer tools cover the screens instead of floating over them.
+F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-polish.md](P1-polish.md).
+
+- [ ] Pause → Position: Left/Right and the mouse move through the song; the highway behind the menu follows;
+      Resume plays from there, in sync.
+- [ ] Pause → Song volume (songs with audio). Pause → Restart starts the score again.
+- [ ] After a few notes, the pause menu shows notes, percent, timing and techniques.
+- [ ] Pause → "Record a take for tuning the detection" → Resume: the bar shows "REC take"; pause → stop: a toast
+      names the file, and `tools/Fretbuzz.Takes` reads it. Leaving the song stops a running take too.
+- [ ] Settings → Players → Add a player: the audio rows are now player 2's; choose its input; both guitars sound.
+      "Remove the last player" goes back to one. (Needs a second input device.)
+- [ ] Settings → Details: the engine's figures move, "Count again" resets the crackles; a broken song file and a
+      plugin that fails to scan are listed with the reason.
+- [ ] Provoke crackles (buffer 32 or 64): Settings offers "switch the buffer to ..." after three within ten seconds.
+- [ ] Settings → latency: "Back to 0 ms".
+
+## 7. Known and left open
+
+- Pausing with the guitar has no gesture.
 - The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
-- More than one input (player) is still set up in the developer tools only.
+- The song details of the developer window (tempo, sections, technique counts, preview) have no screen.
 - Windows is still unverified (PLAN §9c); it comes with packaging, after M10.

@@ -8,47 +8,43 @@ using Fretbuzz.Ui;
 namespace Fretbuzz.App;
 
 /// <summary>
-/// The app's window: the screens (main menu → songs → play, settings) drawn with <see cref="Fretbuzz.Ui"/>, and the
-/// developer tools over them with F1 (ADR 0012). F11 switches fullscreen.
+/// The app's window: the screens (main menu → songs → play, settings) drawn with <see cref="Fretbuzz.Ui"/>
+/// (ADR 0012). F11 switches fullscreen.
 /// </summary>
 internal static class ShellApp
 {
-    /// <summary>Sends the window's events to the screens, or to the developer tools while they show.</summary>
-    private sealed class Events(NavInput screens, ImGuiBackend overlay) : IWindowEvents
+    /// <summary>Sends the window's events to the screens, except the keys that are the window's own.</summary>
+    private sealed class Events(NavInput screens) : IWindowEvents
     {
-        public bool Overlay;
         public bool ToggleFullscreen;
 
         public void Handle(in InputEvent e)
         {
-            if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F1 }) { Overlay = !Overlay; return; }
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
-            if (Overlay) overlay.Handle(e); else screens.Handle(e);
+            screens.Handle(e);
         }
     }
 
-    /// <param name="devTab">--tab: start in the developer tools on this tab, in their own window size.</param>
-    /// <param name="startScreen">--screen: songs, settings, tone, tuner, record, setup, latency, guitar, folders or play (the last song) instead of the main menu.</param>
-    public static void Run(AppHost app, string? devTab, string? startScreen, double? seek)
+    /// <param name="startScreen">--screen: songs, settings, details, tone, tuner, record, setup, latency, guitar, folders or play (the last song) instead of the main menu.</param>
+    /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
+    public static void Run(AppHost app, string? startScreen, double? seek)
     {
         var vsync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0";
-        using var window = devTab is null ? new GameWindow("Fretbuzz", 1280, 720, vsync) : new GameWindow("Fretbuzz", 760, 720, vsync);
+        using var window = new GameWindow("Fretbuzz", 1280, 720, vsync);
         using var font = new Font();
-        using var imgui = new ImGuiBackend(window.Renderer);
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Ui.Ui(font);
         ui.Strings.Add(Texts.English);
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
-        var events = new Events(ui.Input, imgui) { Overlay = devTab is not null };
+        var events = new Events(ui.Input);
         var keys = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys) { Seek = devTab is null ? seek : null };
-        using var overlay = new DebugOverlay(app, devTab);
-        overlay.Initialize(window.Renderer, font, keys, devTab is null ? null : seek);
+        var shell = new ShellContext(app, ui, screens, window, font, keys) { Seek = seek };
 
         screens.Push(new MainMenuScreen(shell));
         if (startScreen == "songs") screens.Push(new SongListScreen(shell));
-        if (startScreen == "settings") screens.Push(new SettingsScreen(shell));
+        if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
+        if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen == "tone") screens.Push(new ToneScreen(shell));
         if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
         if (startScreen == "record") screens.Push(new RecordScreen(shell));
@@ -56,7 +52,7 @@ internal static class ShellApp
             screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
         // The first start (nothing chosen yet), or asked for.
         var machineAtStart = app.Settings.Machine;
-        if (startScreen == "setup" || (startScreen is null && devTab is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
+        if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
             screens.Push(new SetupScreen(shell));
         var openLast = startScreen == "play";
 
@@ -65,7 +61,6 @@ internal static class ShellApp
         using var guitar = new GuitarNavigator(app.Engine, app.Settings);
         var plucked = new List<int>(8);
         var fullscreen = false;
-        var overlayShown = events.Overlay;
         var background = ui.Theme.Background;
         AppLoop.Run(window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
         {
@@ -85,8 +80,8 @@ internal static class ShellApp
                 shell.Open(last, app.Settings.Player.PlayTrack);
             }
 
-            // The guitar presses buttons, except while it plays a song, text is typed or the developer tools show.
-            guitar.Enabled = !events.Overlay && !shell.GuitarBusy && !ui.WantsText;
+            // The guitar presses buttons, except while it plays a song or text is typed.
+            guitar.Enabled = !shell.GuitarBusy && !ui.WantsText;
             shell.GuitarBusy = false;
             plucked.Clear();
             guitar.Update(plucked);
@@ -95,20 +90,6 @@ internal static class ShellApp
             ui.GuitarStrings = guitar.Listening ? guitar.Strings : null;
 
             var (w, h) = window.FramebufferSize;
-            if (events.Overlay)
-            {
-                if (!overlayShown) screens.Hide();
-                overlayShown = true;
-                imgui.NewFrame(window.Size, (w, h), (float)dt);
-                overlay.Draw(new Vector2(window.Size.W, window.Size.H));
-                imgui.Render((w, h));
-                return;
-            }
-            if (overlayShown)
-            {
-                overlayShown = false;
-                overlay.Hidden();
-            }
             ui.Scale = machine.UiScale;
             var palette = app.Settings.Player.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
@@ -120,18 +101,18 @@ internal static class ShellApp
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
-        overlay.ReleaseGraphics();
     }
 
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>
     private sealed class Notices(AppHost app, Ui.Ui ui)
     {
-        private string? _engineError, _saveError, _songError;
+        private string? _engineError, _saveError, _songError, _loadMessage;
         private bool _input = true, _output = true;
 
         public void Update()
         {
             var engine = app.Engine;
+            if (Changed(ref _loadMessage, app.Settings.LoadMessage) is { } load) ui.Toast(load, ToastKind.Warning, 10);
             if (Changed(ref _engineError, engine.Error) is { } error) ui.Toast($"{ui.Strings["toast.audio.failed"]}: {error}", ToastKind.Error, 8);
             if (Changed(ref _saveError, app.Settings.SaveError) is { } save) ui.Toast($"{ui.Strings["toast.settings.save"]}: {save}", ToastKind.Error, 8);
             if (Changed(ref _songError, app.Session.Error) is { } song) ui.Toast($"{ui.Strings["toast.song.audio"]}: {song}", ToastKind.Error, 8);

@@ -52,10 +52,11 @@ internal sealed class PlayScreen : IScreen
         if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
     }
 
-    public void Hide() => _detection.Hide();
-
     public void Leave()
     {
+        var recording = _detection.RecordingTake;
+        _detection.StopTake();
+        if (recording && _detection.LastTake is { } saved) _shell.Ui.Toast($"{_shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
         _shell.App.Session.Clock?.Pause();
         _shell.App.SongTones.Release(); // back to the player's own tone in the menus
         _detection.Dispose();
@@ -71,7 +72,7 @@ internal sealed class PlayScreen : IScreen
         var session = app.Session;
         if (session.Song is not { } song || session.Clock is not { } clock || session.Chart is not { } chart)
         {
-            if (active) _shell.Screens.Pop(); // the song was closed from elsewhere (the developer tools)
+            if (active) _shell.Screens.Pop(); // no song is open
             return;
         }
         var player = app.Settings.Player;
@@ -117,7 +118,7 @@ internal sealed class PlayScreen : IScreen
         {
             clock.Pause();
             _started = false;
-            _shell.Screens.Push(new PauseScreen(_shell, ended));
+            _shell.Screens.Push(new PauseScreen(_shell, ended, _detection));
         }
     }
 
@@ -147,6 +148,8 @@ internal sealed class PlayScreen : IScreen
         {
             text.TryWrite($"{_detection.Hits} / {_detection.Judged} {_shell.T("play.hits")}   {_shell.T("play.streak")} {_detection.Streak}", out n);
             ui.TextIn(middle, text[..n], theme.Text, TextStyle.Body, Align.Center);
+            // A take for tuning the detection is being recorded (started in the pause menu).
+            if (_detection.RecordingTake) ui.TextIn(middle with { W = middle.W - 8 }, _shell.T("play.take"), theme.Bad, TextStyle.Small, Align.Right);
         }
 
         // Progress along the bottom edge of the bar.

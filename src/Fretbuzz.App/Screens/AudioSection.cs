@@ -35,14 +35,32 @@ internal sealed class AudioSection
     private float _peak;
     private string _glitches = "";
     private long _glitchesOf = -1;
+    private float _outPeak;
+    // Crackles that keep coming: the count when the current ten seconds began, and the buffer size then offered.
+    private const float GlitchWindowSeconds = 10;
+    private const int GlitchesToSuggest = 3, LargestSuggested = 256;
+    private float _glitchWindow;
+    private long _glitchesAtWindow = -1;
+    private int _suggested;
+    private string _suggestLabel = "";
 
     public AudioSection(ShellContext shell)
     {
         _shell = shell;
         var engine = shell.App.Engine.Engine;
         _backends = [.. Enum.GetValues<BackendKind>().Where(engine.IsBackendAvailable)];
-        _backendNames = [.. _backends.Select(DebugOverlay.BackendLabel)];
+        _backendNames = [.. _backends.Select(BackendLabel)];
     }
+
+    private static string BackendLabel(BackendKind kind) => kind switch
+    {
+        BackendKind.PipeWire => "PipeWire",
+        BackendKind.Jack => "JACK (fallback)",
+        BackendKind.Wasapi => "WASAPI exclusive",
+        BackendKind.Asio => "ASIO",
+        BackendKind.CoreAudio => "CoreAudio",
+        _ => kind.ToString(),
+    };
 
     private AppHost App => _shell.App;
     /// <summary>The machine settings as the section shows them: with the audio changes that are still waiting.</summary>
@@ -148,6 +166,8 @@ internal sealed class AudioSection
         }
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
+        _outPeak = Math.Max(engine.IsRunning ? status.OutputPeak : 0, _outPeak * 0.92f);
+        ui.Meter(_shell.T("settings.outlevel"), _outPeak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_outPeak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
     }
 
     private void DrawStatus(Ui.Ui ui)
@@ -173,9 +193,35 @@ internal sealed class AudioSection
     private void DrawHealth(Ui.Ui ui)
     {
         var engine = App.Engine;
-        if (!engine.IsRunning) return;
+        if (!engine.IsRunning)
+        {
+            _glitchesAtWindow = -1;
+            _suggested = 0;
+            return;
+        }
         ref readonly var s = ref engine.Status;
         var glitches = s.LateCallbacks + s.SkippedCycles + s.BackendXruns;
+
+        // Several crackles within ten seconds at a small buffer: offer the next size up.
+        if (_glitchesAtWindow < 0 || glitches < _glitchesAtWindow || (_glitchWindow += _shell.Dt) >= GlitchWindowSeconds)
+        {
+            _glitchWindow = 0;
+            _glitchesAtWindow = glitches;
+        }
+        var frames = Shown.Frames;
+        var larger = Array.Find(Buffers, b => b > frames);
+        if (_suggested <= frames) _suggested = 0;
+        if (glitches - _glitchesAtWindow >= GlitchesToSuggest && larger is > 0 and <= LargestSuggested && _suggested != larger)
+        {
+            _suggested = larger;
+            _suggestLabel = $"{_shell.T("settings.glitches.raise")} {larger}##raise";
+        }
+        if (_suggested > 0 && ui.Button(_suggestLabel))
+        {
+            Later(Shown with { Frames = _suggested });
+            _suggested = 0;
+            _glitchesAtWindow = -1;
+        }
         if (glitches != _glitchesOf)
         {
             _glitchesOf = glitches;

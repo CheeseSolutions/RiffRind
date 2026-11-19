@@ -22,10 +22,9 @@ if (args.Contains("--gallery"))
     return;
 }
 
-// fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|setup|play] [--seek <seconds>]
+// fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|details|tone|tuner|record|setup|latency|guitar|folders|play] [--seek <seconds>]
 // --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
 // --screen: the screen to start on instead of the main menu (play: the last song). --seek: where that song starts.
-// --tab audio|songs|play|calibration: start in the developer tools (F1) on that tab.
 var inProcess = args.Contains("--in-process");
 var configIndex = Array.IndexOf(args, "--config");
 var paths = configIndex >= 0 && configIndex + 1 < args.Length ? new AppPaths(Path.GetFullPath(args[configIndex + 1])) : AppPaths.Default;
@@ -48,6 +47,6 @@ string? Option(string name)
 }
 double? seek = double.TryParse(Option("--seek"), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
 
-// The application without its screens, then the window with the screens and the developer tools on top of it.
-using var app = new AppHost(engine, paths, SongsPanel.Formats, SongsPanel.RocksmithFolders, engineNote);
-ShellApp.Run(app, Option("--tab"), Option("--screen"), seek);
+// The application without its screens, then the window with the screens.
+using var app = new AppHost(engine, paths, SongSources.Formats, SongSources.RocksmithFolders, engineNote);
+ShellApp.Run(app, Option("--screen"), seek);

@@ -1,6 +1,7 @@
 # ADR 0012: The app shell: own UI layer, screen stack, application layer
 
-- Status: accepted (2026-11-18, planned with the user); built in milestones A1–A6 (PLAN §8)
+- Status: accepted (2026-11-18, planned with the user); built in milestones A1–A6 (PLAN §8). The "Dev UI" decision
+  was reversed on 2026-11-19: see the amendment at the end
 - Context: every subsystem exists, but the only UI is the developer window (`PassThroughUi`, six ImGui tabs), and
   application state (settings, paths, presets, the engine's start/restart, chain installation) lived in its panels.
 
@@ -79,3 +80,22 @@ See [A2-render-ui.md](../A2-render-ui.md).
 - Settings that restart the audio are applied after they have stood for 0.7 s.
 
 See [A3-shell.md](../A3-shell.md).
+
+## Amendment (2026-11-19, P1): no developer window
+
+The user's decision: the developer window goes away completely; F1 hides no logic. Everything it could do that the
+screens couldn't was moved into the screens, then `DebugOverlay`, its panels, the ImGui backend and the ImGui.NET
+dependency were deleted. This replaces the "Dev UI" row above and the F1 half of "One frame" in "The shell as built".
+
+| It was in the developer window | It is now |
+|---|---|
+| Seek bar, song volume, score details, restart with a fresh score | Pause menu (`PauseScreen`) |
+| Recording a take for tuning the detection | Pause menu; "REC take" in the play bar; stops when the song is left |
+| A second to fourth input (player) | Settings → Players (add, remove the last, choose who the settings are for) |
+| Engine timing figures, glitch breakdown, plugin scan errors and log, song import errors, full re-import, settings load errors | Settings → Details (`DetailsScreen`, `--screen details`) |
+| "Switch to N frames" after repeated glitches, output meter | The audio rows of Settings and of the setup (`AudioSection`) |
+| Offsets back to 0, the output's reported latency, out-of-tune and low-level warnings after a guitar calibration | The latency and guitar steps (`SetupScreen`) |
+| Song details (tempo, sections, technique counts), preview from the list | Dropped: an importer check, not something a player does |
+
+Consequences: `IScreen.Hide` is gone (nothing covers the screens any more); `--tab` is gone; the app project needs
+no unsafe code; there is one UI technology in the repository.

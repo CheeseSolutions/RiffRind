@@ -1,16 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Window, input and rendering (ADR 0010): SDL3 via ppy.SDL3-CS (MIT; SDL is zlib), OpenGL 3.3 core via
-       Silk.NET.OpenGL's bindings (MIT), Dear ImGui via ImGui.NET (MIT), text via StbTrueTypeSharp (MIT/Unlicense). -->
+       Silk.NET.OpenGL's bindings (MIT), text via StbTrueTypeSharp (MIT/Unlicense). -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Private to this project: other projects can't compile against the window, graphics or font libraries
-         (they still get them at run time). Dear ImGui stays visible: the developer panels call it directly. -->
+         (they still get them at run time). -->
     <PackageReference Include="ppy.SDL3-CS" PrivateAssets="compile" />
     <PackageReference Include="Silk.NET.OpenGL" PrivateAssets="compile" />
     <PackageReference Include="StbTrueTypeSharp" PrivateAssets="compile" />
-    <PackageReference Include="ImGui.NET" />
   </ItemGroup>
   <ItemGroup>
     <!-- Noto Sans (SIL OFL 1.1, unmodified; fonts may be OFL, see PLAN §1). -->

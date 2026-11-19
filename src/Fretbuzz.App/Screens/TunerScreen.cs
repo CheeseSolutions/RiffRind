@@ -37,7 +37,6 @@ internal sealed class TunerScreen : IScreen
     private PlayerProfile P => App.Settings.Player;
     private string T(string key) => _shell.T(key);
 
-    public void Hide() => _tuner.Active = false;
     public void Leave() => _tuner.Dispose();
 
     public void Draw(Ui.Ui ui, bool active)

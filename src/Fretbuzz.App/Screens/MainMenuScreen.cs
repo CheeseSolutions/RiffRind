@@ -47,8 +47,6 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
         if (ui.Button(shell.T(app.Recording.IsRecording ? "menu.record.on" : "menu.record"))) shell.Screens.Push(new RecordScreen(shell));
         if (ui.Button(shell.T("menu.settings"))) shell.Screens.Push(new SettingsScreen(shell));
         if (ui.Button(shell.T("menu.quit"))) shell.Quit = true;
-        ui.Space(16);
-        ui.Label(shell.T("menu.overlay"), TextStyle.Small, dim: true);
         ui.EndPanel();
         ui.HintBar(Hints);
         if (active) ui.Back(); // nowhere to go back to

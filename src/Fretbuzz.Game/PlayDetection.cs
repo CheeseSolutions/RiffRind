@@ -7,7 +7,7 @@ using Fretbuzz.Songs.Library;
 namespace Fretbuzz.Game;
 
 /// <summary>
-/// Note detection in the Play tab (M9): queues the chart's upcoming note groups on a <see cref="LiveDetector"/>
+/// Note detection while a song is played (M9): queues the chart's upcoming note groups on a <see cref="LiveDetector"/>
 /// (timed as heard: the calibrated output latency, the same input delay convention as the calibration) and writes
 /// the verdicts into <see cref="Results"/> for the views. UI thread.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class PlayDetection : IDisposable
     private double _timingSum;
     private int _timingCount;
 
-    /// <summary>Call every frame the Play tab shows; <see cref="Hide"/> when it doesn't.</summary>
+    /// <summary>Call every frame the song is shown; <see cref="Hide"/> when it is not.</summary>
     public void Update()
     {
         var s = _settings();
