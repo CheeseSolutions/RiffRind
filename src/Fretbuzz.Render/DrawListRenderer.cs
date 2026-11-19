@@ -110,6 +110,7 @@ public sealed class DrawListRenderer : IDisposable
         }
         if (quads == 0) return;
 
+        _gl.Viewport(0, 0, (uint)width, (uint)height); // a render target drawn this frame left its own
         _gl.Disable(EnableCap.DepthTest);
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);

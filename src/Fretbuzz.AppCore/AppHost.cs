@@ -2,6 +2,7 @@ using Fretbuzz.Engine;
 using Fretbuzz.Game;
 using Fretbuzz.Plugins;
 using Fretbuzz.Plugins.Native;
+using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 
 namespace Fretbuzz.AppCore;
@@ -44,6 +45,24 @@ public sealed class AppHost : IDisposable
     public SongLibrary Songs { get; }
     /// <summary>The song being played.</summary>
     public SongSession Session { get; }
+
+    /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
+    public Task<(Song? Song, string? Error)> LoadSong(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
+    {
+        try { return (Songs.Open(entry), null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
+    });
+
+    /// <summary>
+    /// Makes a loaded song the one being played, on the track called <paramref name="trackName"/> (null or unknown:
+    /// the song's default), and remembers both as where the player left off.
+    /// </summary>
+    public void OpenSong(LibraryEntry entry, Song song, string? trackName = null)
+    {
+        Session.Open(entry, song, trackName is null ? -1 : song.Tracks.FindIndex(t => t.Name == trackName));
+        var track = Session.TrackIndex >= 0 ? song.Tracks[Session.TrackIndex].Name : "";
+        Settings.Set(Settings.Player with { PlaySong = entry.Key, PlayTrack = track });
+    }
 
     /// <summary>Once, when the UI is up: levels and tones into the engine, and audio on if the settings say so.</summary>
     public void Start()

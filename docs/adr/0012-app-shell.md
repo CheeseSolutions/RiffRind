@@ -68,3 +68,14 @@ goes to the player who had the tuner; every player keeps their input's chain.
 - Screens look texts up in `Strings`; `Theme` is a record, so a variant is `theme with { … }`.
 
 See [A2-render-ui.md](../A2-render-ui.md).
+
+## The shell as built (A3)
+
+- `ScreenStack` and `IScreen` are in `Fretbuzz.Ui` (they need nothing else, and are tested there); the screens are in
+  `Fretbuzz.App/Screens` and get a `ShellContext` (the `AppHost`, the UI, the stack, the window).
+- One frame: `AppHost.Update`, then either the screens (`Ui` → `DrawList` → `DrawListRenderer`) or, while F1 has
+  them open, the developer tools (ImGui) over the whole window. Events go to whichever is showing.
+- Views are drawn into render targets and placed in the draw list as images, so the bar and menus draw over them.
+- Settings that restart the audio are applied after they have stood for 0.7 s.
+
+See [A3-shell.md](../A3-shell.md).

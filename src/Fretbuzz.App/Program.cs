@@ -3,7 +3,6 @@ using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Engine.InProcess;
 using Fretbuzz.Plugins.Native;
-using Fretbuzz.Render;
 
 // fretbuzz --scan-plugin <file>: the plugin scanner's child process (see NativePluginCatalog). A plugin that crashes
 // while loading takes only this process down.
@@ -23,8 +22,10 @@ if (args.Contains("--gallery"))
     return;
 }
 
-// fretbuzz [--in-process] [--config <folder>] [--tab audio|pedalboard|songs|play|tuner] [--seek <seconds>]
+// fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|play] [--seek <seconds>]
 // --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
+// --screen: the screen to start on instead of the main menu (play: the last song). --seek: where that song starts.
+// --tab audio|pedalboard|songs|play|calibration|tuner: start in the developer tools (F1) on that tab.
 var inProcess = args.Contains("--in-process");
 var configIndex = Array.IndexOf(args, "--config");
 var paths = configIndex >= 0 && configIndex + 1 < args.Length ? new AppPaths(Path.GetFullPath(args[configIndex + 1])) : AppPaths.Default;
@@ -40,26 +41,13 @@ else
     engineNote = inProcess ? "in-process (requested)" : $"in-process fallback: {loadError}";
 }
 
-var tabIndex = Array.IndexOf(args, "--tab");
-var startTab = tabIndex >= 0 && tabIndex + 1 < args.Length ? args[tabIndex + 1] : null;
-// The application without its screens, then the (developer) UI on top of it.
-using var app = new AppHost(engine, paths, SongsPanel.Formats, SongsPanel.RocksmithFolders, engineNote);
-using var ui = new PassThroughUi(app, startTab);
-
-// The dev window (ADR 0010): SDL3 + OpenGL 3.3, our own loop (AppLoop).
-using var window = new GameWindow("Fretbuzz", 760, 720, vsync: Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0");
-using var imgui = new ImGuiBackend(window.Renderer);
-var seekIndex = Array.IndexOf(args, "--seek");
-double? seek = seekIndex >= 0 && seekIndex + 1 < args.Length && double.TryParse(args[seekIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : null;
-var events = new KeyTimes(imgui, Monotonic.NowNs);
-ui.Initialize(window.Renderer, events, seek);
-
-AppLoop.Run(window, events, new System.Numerics.Vector3(0.08f, 0.08f, 0.09f), ui.Idle, dt =>
+string? Option(string name)
 {
-    var size = window.Size;
-    var framebuffer = window.FramebufferSize;
-    imgui.NewFrame(size, framebuffer, (float)dt);
-    ui.Draw(new System.Numerics.Vector2(size.W, size.H));
-    imgui.Render(framebuffer);
-});
-ui.ReleaseGraphics(); // before the window (and its GL context) goes away
+    var index = Array.IndexOf(args, name);
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+}
+double? seek = double.TryParse(Option("--seek"), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
+
+// The application without its screens, then the window with the screens and the developer tools on top of it.
+using var app = new AppHost(engine, paths, SongsPanel.Formats, SongsPanel.RocksmithFolders, engineNote);
+ShellApp.Run(app, Option("--tab"), Option("--screen"), seek);
