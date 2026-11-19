@@ -1,0 +1,190 @@
+namespace Fretbuzz.Music;
+
+/// <summary>
+/// One way to finger a chord: per string, lowest first, the fret (-1 not played, 0 open) and the finger (1–4 index
+/// to pinky, -1 none). A finger on several strings is a barre. The same layout as a song's chord shape.
+/// </summary>
+public sealed record ChordFingering(int[] Frets, int[] Fingers)
+{
+    /// <summary>The lowest fret a finger is on (0: only open strings).</summary>
+    public int Position
+    {
+        get
+        {
+            var lowest = int.MaxValue;
+            foreach (var f in Frets)
+                if (f > 0) lowest = Math.Min(lowest, f);
+            return lowest == int.MaxValue ? 0 : lowest;
+        }
+    }
+
+    /// <summary>"x32010"; frets above 9 in brackets.</summary>
+    public override string ToString() => string.Concat(Frets.Select(f => f < 0 ? "x" : f > 9 ? $"({f})" : f.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    public bool Equals(ChordFingering? other) => other is not null && Frets.AsSpan().SequenceEqual(other.Frets) && Fingers.AsSpan().SequenceEqual(other.Fingers);
+    public override int GetHashCode() => Frets.Length == 0 ? 0 : HashCode.Combine(Frets.Length, Frets[0], Frets[^1]);
+}
+
+/// <summary>
+/// Works out how a chord is fingered in a tuning (instruments are data: any string count, any tuning), instead of
+/// looking shapes up in a table: every shape within four frets (plus open strings) that sounds exactly the chord's
+/// notes with the bass lowest and that four fingers can hold, cheapest first. Cheap is what a chord book shows:
+/// near the nut, all strings ringing, few fingers, no stretch. In standard tuning the first answers are the
+/// well-known open and barre shapes. Allocates; call it when the chord changes, not per frame.
+/// </summary>
+public static class ChordFingerings
+{
+    private const int Reach = 4, HighestPosition = 12;
+
+    /// <summary>Up to <paramref name="count"/> fingerings, the easiest first, the others at other places on the neck.</summary>
+    public static IReadOnlyList<ChordFingering> For(ChordSymbol chord, Tuning tuning, int count = 3)
+    {
+        var n = tuning.StringCount;
+        if (n == 0 || count <= 0) return [];
+        var found = new List<(double Cost, ChordFingering Fingering)>();
+        var frets = new int[n];
+        var fingers = new int[n];
+        for (var position = 1; position <= HighestPosition; position++) Search(chord, tuning, position, 0, frets, fingers, found);
+        found.Sort((a, b) => a.Cost.CompareTo(b.Cost));
+
+        var result = new List<ChordFingering>(count);
+        foreach (var (cost, fingering) in found)
+        {
+            if (result.Count == count || cost > found[0].Cost + 9) break;
+            var apart = true;
+            foreach (var taken in result) apart &= Math.Abs(taken.Position - fingering.Position) >= 2;
+            if (apart) result.Add(fingering);
+        }
+        return result;
+    }
+
+    private static void Search(ChordSymbol chord, Tuning tuning, int position, int s, int[] frets, int[] fingers, List<(double, ChordFingering)> found)
+    {
+        if (s == frets.Length)
+        {
+            if (Cost(chord, tuning, position, frets, fingers) is { } cost) found.Add((cost, new ChordFingering([.. frets], [.. fingers])));
+            return;
+        }
+        frets[s] = -1;
+        Search(chord, tuning, position, s + 1, frets, fingers, found);
+        var open = tuning.Strings[s];
+        if (chord.Has(open))
+        {
+            frets[s] = 0;
+            Search(chord, tuning, position, s + 1, frets, fingers, found);
+        }
+        for (var f = position; f < position + Reach; f++)
+        {
+            if (!chord.Has(open + f)) continue;
+            frets[s] = f;
+            Search(chord, tuning, position, s + 1, frets, fingers, found);
+        }
+    }
+
+    /// <summary>What the shape costs to play, or null when it isn't the chord or can't be held. Fills <paramref name="fingers"/>.</summary>
+    private static double? Cost(ChordSymbol chord, Tuning tuning, int position, int[] frets, int[] fingers)
+    {
+        var n = frets.Length;
+        int first = -1, last = -1, played = 0, fretted = 0, opens = 0, lowest = int.MaxValue, highest = 0;
+        for (var s = 0; s < n; s++)
+        {
+            if (frets[s] < 0) continue;
+            if (first < 0) first = s;
+            last = s;
+            played++;
+            if (frets[s] == 0) { opens++; continue; }
+            fretted++;
+            lowest = Math.Min(lowest, frets[s]);
+            highest = Math.Max(highest, frets[s]);
+        }
+        // Each shape once: at the position of its lowest finger (open strings only: at the first).
+        if (fretted == 0 ? position != 1 : lowest != position) return null;
+        // A muted string between sounding ones is for players who know what they are doing.
+        if (played < 2 || last - first + 1 != played) return null;
+        // The bass is the lowest note; a string below it at the same pitch or higher can't be.
+        var bass = tuning.Strings[first] + frets[first];
+        if ((bass - chord.Bass) % 12 != 0) return null;
+        for (var s = first + 1; s <= last; s++)
+            if (tuning.Strings[s] + frets[s] < bass) return null;
+        // Every note of the chord sounds; of four, the fifth may be left out (C7 as x32310), which costs a little.
+        var withoutFifth = false;
+        foreach (var tone in chord.Quality.Tones)
+        {
+            var sounds = false;
+            for (var s = first; s <= last && !sounds; s++) sounds = (tuning.Strings[s] + frets[s] - chord.Root - tone) % 12 == 0;
+            if (sounds) continue;
+            if (tone != 7 || chord.Quality.Tones.Length < 4) return null;
+            withoutFifth = true;
+        }
+        var power = chord.Quality.Tones.Length == 2;
+        if (power && played > 3) return null; // root, fifth, octave: more strings is another sound
+        if (!Finger(frets, fingers, out var used, out var barre)) return null;
+
+        double cost = Math.Max(0, lowest == int.MaxValue ? 0 : lowest - 1);
+        cost += 2.0 * first;
+        cost += power ? 1.0 * (Math.Min(3, n) - played) : 4.0 * (n - 1 - last);
+        if (fretted > 0) cost += 0.7 * (highest - lowest);
+        cost += 0.3 * used + (barre ? 1.5 : 0);
+        if (withoutFifth) cost += 1.0;
+        // Open strings ring against notes further up the neck: possible, seldom meant.
+        if (highest > 3) cost += 2.0 * opens;
+        return cost;
+    }
+
+    /// <summary>
+    /// Fingers for the fretted notes: lower frets get lower fingers, on one fret the lower string does. The index
+    /// finger lies across (a barre) when there are more notes than fingers, or when the lowest fret is held on
+    /// neighbouring strings under higher notes. False when four fingers can't hold it.
+    /// </summary>
+    private static bool Finger(int[] frets, int[] fingers, out int used, out bool barre)
+    {
+        var n = frets.Length;
+        Array.Fill(fingers, -1);
+        used = 0;
+        barre = false;
+        int fretted = 0, lowest = int.MaxValue;
+        foreach (var f in frets)
+        {
+            if (f <= 0) continue;
+            fretted++;
+            lowest = Math.Min(lowest, f);
+        }
+        if (fretted == 0) return true;
+
+        int atLowest = 0, barreFrom = -1, barreTo = -1;
+        for (var s = 0; s < n; s++)
+        {
+            if (frets[s] != lowest) continue;
+            atLowest++;
+            if (barreFrom < 0) barreFrom = s;
+            barreTo = s;
+        }
+        var neighbours = atLowest >= 2 && barreTo - barreFrom + 1 == atLowest;
+        var possible = atLowest >= 2;
+        // Under a barre no string rings open.
+        for (var s = barreFrom; s <= barreTo && possible; s++) possible = frets[s] != 0;
+        barre = possible && (fretted > 4 || (neighbours && fretted > atLowest));
+        if (!barre && fretted > 4) return false;
+
+        var next = 1;
+        if (barre)
+        {
+            for (var s = 0; s < n; s++)
+                if (frets[s] == lowest) fingers[s] = 1;
+            next = 2;
+        }
+        // A finger per fret where there are enough (a power chord is 1-3-4), closer together where there aren't.
+        var left = fretted - (barre ? atLowest : 0);
+        if (left > 5 - next) return false;
+        for (var fret = barre ? lowest + 1 : lowest; fret < lowest + Reach; fret++)
+            for (var s = 0; s < n; s++)
+            {
+                if (frets[s] != fret) continue;
+                next = Math.Min(Math.Max(next, 1 + fret - lowest), 5 - left);
+                fingers[s] = next++;
+                left--;
+            }
+        used = next - 1;
+        return true;
+    }
+}

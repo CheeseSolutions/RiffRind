@@ -18,11 +18,15 @@ internal sealed class TunerPanel : IDisposable
     private static readonly string[] NeedleLabels = ["-50", "-25", "0", "+25", "+50"];
     /// <summary>Before a song a string counts as tuned within this many cents, held for a moment.</summary>
     private const double PassCents = 4, PassSeconds = 0.3;
+    private const float DiagramHeight = 170, DiagramWidth = 190;
 
     private readonly ShellContext _shell;
     private readonly TunerSession _tuner;
     private readonly ChordListener _chords;
     private string _chordSeen = "", _chordLine = "";
+    private ChordSymbol? _chordShown;
+    private Tuning? _chordTuning;
+    private IReadOnlyList<ChordFingering> _fingerings = [];
     private double _strobe;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
@@ -84,9 +88,31 @@ internal sealed class TunerPanel : IDisposable
         if (_chords.Chord != _chordSeen)
         {
             _chordSeen = _chords.Chord;
-            _chordLine = _chordSeen.Length == 0 ? T("tuner.chord.none") : $"{T("tuner.chord")}  {_chordSeen}";
+            if (_chordSeen.Length > 0) _chordLine = $"{T("tuner.chord")}  {_chordSeen}";
+            else if (_chordShown is null) _chordLine = T("tuner.chord.none");
         }
-        ui.TextIn(ui.Reserve(theme.HeadingSize * 1.5f), _chordLine, _chordSeen.Length == 0 ? theme.TextDisabled : theme.Text, _chordSeen.Length == 0 ? TextStyle.Small : TextStyle.Heading);
+        // How it is fingered in this tuning. The last chord stays to be looked at after it has rung out.
+        if (_chords.Heard is { } chord && (chord != _chordShown || !ReferenceEquals(tuning, _chordTuning)))
+        {
+            _chordShown = chord;
+            _chordTuning = tuning;
+            _fingerings = ChordFingerings.For(chord, tuning);
+        }
+        var sounding = _chordSeen.Length > 0;
+        ui.TextIn(ui.Reserve(theme.HeadingSize * 1.5f), _chordLine, sounding ? theme.Text : theme.TextDisabled, _chordShown is null ? TextStyle.Small : TextStyle.Heading);
+        if (_chordShown is null) return;
+        if (_fingerings.Count == 0)
+        {
+            ui.Label(T("tuner.chord.nofingering"), TextStyle.Small, dim: true);
+            return;
+        }
+        var row = ui.Reserve(DiagramHeight);
+        var width = Math.Min(DiagramWidth, row.W / _fingerings.Count);
+        var mirrored = _shell.App.Settings.ProfileOf(Seat).View.LeftHanded;
+        ui.BeginDisabled(!sounding);
+        for (var i = 0; i < _fingerings.Count; i++)
+            ui.ChordDiagram(new RectF(row.X + i * width, row.Y, width, row.H).Inset(6, 0), default, _fingerings[i].Frets, _fingerings[i].Fingers, mirrored);
+        ui.EndDisabled();
     }
 
     private void DrawReadout(Ui.Ui ui, RectF area, Tuning tuning, bool chromatic, Vector4 color)

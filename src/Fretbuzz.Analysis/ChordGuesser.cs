@@ -3,8 +3,8 @@ using Fretbuzz.Music;
 
 namespace Fretbuzz.Analysis;
 
-/// <summary>A chord as guessed from what sounds: its name ("Am", "D/F♯") and how well the notes found fit it (0 to 1).</summary>
-public readonly record struct ChordGuess(string Name, int Root, double Fit);
+/// <summary>A chord as guessed from what sounds: the chord, its name ("Am", "D/F♯") and how well the notes found fit it (0 to 1).</summary>
+public readonly record struct ChordGuess(ChordSymbol Chord, string Name, double Fit);
 
 /// <summary>
 /// A best-effort guess at the chord being strummed (the tuner shows it): the strongest notes are found one after
@@ -19,11 +19,7 @@ public sealed class ChordGuesser
     public const int Size = 8192;
     private const int LowestMidi = 28, HighestMidi = 88, Harmonics = 6, MaxNotes = 6;
 
-    private static readonly (string Suffix, int[] Tones)[] Shapes =
-    [
-        ("", [0, 4, 7]), ("m", [0, 3, 7]), ("5", [0, 7]), ("7", [0, 4, 7, 10]), ("m7", [0, 3, 7, 10]), ("maj7", [0, 4, 7, 11]),
-        ("sus4", [0, 5, 7]), ("sus2", [0, 2, 7]), ("dim", [0, 3, 6]), ("aug", [0, 4, 8]),
-    ];
+    private static readonly IReadOnlyList<ChordQuality> Shapes = ChordQuality.All;
 
     private readonly FftDouble _fft = new(Size);
     private readonly double[] _re = new double[Size], _im = new double[Size], _magnitude = new double[Size / 2], _window = new double[Size];
@@ -97,7 +93,7 @@ public sealed class ChordGuesser
         var bass = lowest % 12;
         (double Score, int Root, int Shape) found = (0, -1, -1);
         for (var root = 0; root < 12; root++)
-            for (var s = 0; s < Shapes.Length; s++)
+            for (var s = 0; s < Shapes.Count; s++)
             {
                 var tones = Shapes[s].Tones;
                 double inside = 0;
@@ -115,10 +111,9 @@ public sealed class ChordGuesser
                 if (score > found.Score) found = (score, root, s);
             }
         if (found.Root < 0 || found.Score < 0.75) return null;
-        var name = Music.Notes.PitchClass(found.Root, flats, signs: true) + Shapes[found.Shape].Suffix;
-        if (bass != found.Root && Array.IndexOf(Shapes[found.Shape].Tones, (bass - found.Root + 12) % 12) >= 0)
-            name += "/" + Music.Notes.PitchClass(bass, flats, signs: true);
-        return new ChordGuess(name, found.Root, Math.Min(1, found.Score));
+        // A lowest note that belongs to the chord is its bass ("D/F♯"); one that doesn't was a slip.
+        var chord = new ChordSymbol(found.Root, Shapes[found.Shape], Shapes[found.Shape].Has(bass - found.Root) ? bass : found.Root);
+        return new ChordGuess(chord, chord.Name(flats), Math.Min(1, found.Score));
     }
 
     /// <summary>

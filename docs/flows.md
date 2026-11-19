@@ -90,7 +90,9 @@ folder as group), not as file paths, and can be given another name.
 Every seat side by side, each with its gear's tuning. The tuning can be chosen or entered.
 
 - **Chord**: strum, and the tuner names its best guess (major, minor, 5, 7, m7, maj7, sus2, sus4, dim, aug, with
-  the bass note when it isn't the root). It names what sounds, not what was meant.
+  the bass note when it isn't the root). It names what sounds, not what was meant. Under the name: how the chord
+  is fingered in the gear's tuning, as chord boxes (the easiest shape first, then others further up the neck;
+  mirrored for a left-handed profile). The last chord stays, dimmed, after it has rung out.
 - **Set-up check**: string by string, the open string and the 12th fret, which should be an octave apart. It says
   how many cents the 12th fret is off and which way the saddle has to move.
 

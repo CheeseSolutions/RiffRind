@@ -1,5 +1,6 @@
 using Fretbuzz.Analysis;
 using Fretbuzz.Engine;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore;
 
@@ -21,6 +22,8 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
 
     /// <summary>The chord heard, or "" when none.</summary>
     public string Chord { get; private set; } = "";
+    /// <summary>The chord heard, for what needs more than its name (fingerings), or null.</summary>
+    public ChordSymbol? Heard { get; private set; }
     /// <summary>Spell with flats (a tuning that is named that way).</summary>
     public bool Flats { get; set; }
 
@@ -51,13 +54,15 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
         var now = Environment.TickCount64 / 1000.0;
         if (now < _nextLook) return;
         _nextLook = now + LookEvery;
-        var guess = _guesser.Guess(_recent, rate, settings.Machine.ReferenceA, Flats)?.Name ?? "";
-        if (guess.Length > 0 && guess == _candidate)
+        var found = _guesser.Guess(_recent, rate, settings.Machine.ReferenceA, Flats);
+        var guess = found?.Name ?? "";
+        if (found is { } heard && guess == _candidate)
         {
             Chord = guess;
+            Heard = heard.Chord;
             _heardAt = now;
         }
-        else if (now - _heardAt > KeepSeconds) Chord = "";
+        else if (now - _heardAt > KeepSeconds) (Chord, Heard) = ("", null);
         _candidate = guess;
     }
 
@@ -68,6 +73,7 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
         _tap?.Dispose();
         _tap = null;
         Chord = "";
+        Heard = null;
         _candidate = "";
     }
 

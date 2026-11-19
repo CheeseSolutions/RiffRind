@@ -14,6 +14,13 @@ internal sealed class UiGallery
     private static readonly float[] ScaleValues = [0.75f, 1, 1.25f, 1.5f, 2];
     private static readonly string[] Palettes = ["Standard", "Colour-blind"];
     private static readonly string[] Views = ["Highway", "Tab", "Technical tab", "Highway + tab"];
+    /// <summary>Worked out, not drawn by hand: the first fingering of each chord in standard tuning (the barre A is the second).</summary>
+    private static readonly (string Name, Fretbuzz.Music.ChordFingering Fingering)[] Chords =
+    [
+        .. new[] { "C", "F" }.Select(n => (n, Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse(n)!.Value, Fretbuzz.Music.TuningPresets.Default)[0])),
+        ("A", Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("A")!.Value, Fretbuzz.Music.TuningPresets.Default)[1]),
+        ("C", Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("C")!.Value, Fretbuzz.Music.TuningPresets.Default)[0]),
+    ];
     private static readonly NavHint[] Hints =
     [
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
@@ -94,7 +101,7 @@ internal sealed class UiGallery
 
         ui.BeginPanel(new RectF(content.X + half + 24, content.Y, half, content.H), frame: true);
         ui.Label("A list of 10,000 rows", TextStyle.Heading);
-        var range = ui.BeginList("songs", _songs.Length, ref _song, ui.Remaining - 70);
+        var range = ui.BeginList("songs", _songs.Length, ref _song, ui.Remaining - 70 - 190);
         for (var i = range.First; i < range.End; i++)
         {
             if (ui.ListRow(i, out var row)) ui.Toast($"Opened {_songs[i]}.", ToastKind.Good);
@@ -102,6 +109,13 @@ internal sealed class UiGallery
             ui.TextIn(row, _artists[i], ui.Theme.TextDim, TextStyle.Small, Align.Right);
         }
         ui.EndList();
+        ui.Label("Chord boxes (the last one left-handed)", TextStyle.Small, dim: true);
+        var boxes = ui.Reserve(160);
+        for (var i = 0; i < Chords.Length; i++)
+        {
+            var fingering = Chords[i].Fingering;
+            ui.ChordDiagram(new RectF(boxes.X + i * boxes.W / Chords.Length, boxes.Y, boxes.W / Chords.Length, boxes.H).Inset(4, 0), Chords[i].Name, fingering.Frets, fingering.Fingers, mirrored: i == Chords.Length - 1);
+        }
         ui.Label("String colours (low to high)", TextStyle.Small, dim: true);
         ui.BeginRow([0, 0, 0, 0, 0, 0], 24);
         for (var s = 0; s < 6; s++) ui.Draw.Rect(ui.Px(ui.Reserve()), ui.Theme.Strings.Color(s, 6), 4 * ui.Unit);
