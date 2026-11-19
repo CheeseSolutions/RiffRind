@@ -16,52 +16,45 @@ namespace Fretbuzz.App;
 /// </summary>
 internal sealed class GuitarCalibration : IDisposable
 {
-    private enum Step { Idle, Silence, Plucks, Done }
-
-    private const double SilenceSettle = 0.5, SilenceSeconds = 2;
-    private const int Fretted = 5;
+    private const int Fretted = GuitarCalibrationRun.Fretted;
     private static readonly Vector4 Yellow = new(1, 0.8f, 0.3f, 1), Green = new(0.4f, 0.9f, 0.5f, 1), Red = new(1f, 0.4f, 0.35f, 1);
 
     private readonly AppHost _app;
+    private readonly GuitarCalibrationRun _run;
     private PlayerProfile P => _app.Settings.Player;
-    private IEngine Engine => _app.Engine.Engine;
     private void Set(PlayerProfile next) => _app.Settings.Set(next);
-    private readonly float[] _chunk = new float[4096];
-    private readonly List<long> _onsets = [];
-
-    private Step _step;
-    private EngineTap? _tap;
-    private int _rate, _input;
-    private Tuning _tuning = TuningPresets.Default;
-    private (int String, int Fret)[] _targets = [];
-    private int _target;
-    // The stream since the step started: absolute tap indices from _base.
-    private float[] _stream = [];
-    private long _base, _written;
-    private readonly List<double> _blocks = [];
-    private double _blockSum;
-    private int _blockFill;
-    private OnsetDetector? _detector;
-    private long _pendingOnset = -1;
-    private PluckAnalyzer? _analyzer;
-    private GuitarProfile _profile = new();
-    private string _message = "";
-    private Vector4 _messageColor = Yellow;
+    private Tuning _tuning => _run.Tuning;
+    private string _saved = "";
     private string _name = "My guitar";
-    private double _lastLevel;
 
     public GuitarCalibration(AppHost app)
     {
         _app = app;
+        _run = new GuitarCalibrationRun(app.Engine, app.Settings);
     }
 
-    public bool Active => _step is Step.Silence or Step.Plucks;
+    public bool Active => _run.Active;
+
+    /// <summary>The run's last finding in words.</summary>
+    internal static string Describe(GuitarFeedback f) => f.Kind switch
+    {
+        GuitarFeedbackKind.NoTap => "Couldn't tap the input.",
+        GuitarFeedbackKind.NoiseHigh => $"The input is noisy ({f.Db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
+        GuitarFeedbackKind.NoiseOk => $"Noise floor {f.Db:0} dBFS.",
+        GuitarFeedbackKind.NoPitch => "No clear pitch. Pick a little harder and let it ring.",
+        GuitarFeedbackKind.WrongNote => $"That sounded like {Notes.Name(f.HeardMidi)}, expected {Notes.Name(f.Midi)}. Try again.",
+        GuitarFeedbackKind.PluckClipped => $"{Notes.Name(f.Midi)}: {f.Cents:+0;-0} cents. It clipped ({f.Db:0.0} dBFS): lower the input gain or the guitar's volume.",
+        GuitarFeedbackKind.PluckOk => $"{Notes.Name(f.Midi)}: {f.Cents:+0;-0} cents, {f.Db:0} dBFS.",
+        _ => "",
+    };
 
     public void Draw(bool engineRunning)
     {
         var s = P;
         ImGui.SeparatorText("Guitar for note detection");
-        if (_step == Step.Idle)
+        var message = _saved.Length > 0 ? _saved : Describe(_run.Feedback);
+        var messageColor = _saved.Length > 0 ? Green : _run.Feedback.IsProblem ? Red : Green;
+        if (_run.Step == GuitarCalibrationStep.Idle)
         {
             ImGui.TextWrapped("About 30 seconds: mute the strings for two seconds, then pick each string open and at the 5th fret. " +
                               "Detection then knows your input's noise, how your guitar sits against its tuning, and how each string sounds.");
@@ -69,176 +62,48 @@ internal sealed class GuitarCalibration : IDisposable
             ImGui.TextDisabled($"Input {_app.Settings.ActivePlayer + 1}, tuning {tuning.Name} ({tuning.Describe()}), as set in the Tuner tab. Tune first.");
             if (!engineRunning) ImGui.TextColored(Yellow, "Start the audio on the Audio tab first.");
             ImGui.BeginDisabled(!engineRunning);
-            if (ImGui.Button("Calibrate guitar", new Vector2(150, 0))) Start();
+            if (ImGui.Button("Calibrate guitar", new Vector2(150, 0)))
+            {
+                _saved = "";
+                _run.Start(_name);
+            }
             ImGui.EndDisabled();
+            if (message.Length > 0) ImGui.TextColored(messageColor, message);
             DrawProfiles(s);
             return;
         }
 
-        if (_step != Step.Done)
+        if (_run.Step != GuitarCalibrationStep.Done)
         {
-            if (ImGui.Button("Cancel", new Vector2(150, 0))) { Stop(); _step = Step.Idle; return; }
-            Poll();
+            if (ImGui.Button("Cancel", new Vector2(150, 0))) { _run.Cancel(); return; }
+            _run.Update();
         }
-        switch (_step)
+        switch (_run.Step)
         {
-            case Step.Silence:
+            case GuitarCalibrationStep.Silence:
                 ImGui.TextColored(Yellow, "Mute all strings with your hand and don't play...");
-                ImGui.ProgressBar((float)Math.Clamp((_written / (double)_rate - SilenceSettle) / SilenceSeconds, 0, 1), new Vector2(300, 0));
+                ImGui.ProgressBar((float)_run.SilenceProgress, new Vector2(300, 0));
                 break;
-            case Step.Plucks:
-                var (str, fret) = _targets[_target];
+            case GuitarCalibrationStep.Plucks:
+                var (str, fret) = _run.Targets[_run.Target];
                 var midi = _tuning.Strings[str] + fret;
                 ImGui.TextColored(Yellow, $"Pick string {StringLabel(str)} {(fret == 0 ? "open" : $"at fret {fret}")} ({Notes.Name(midi)}), and let it ring.");
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{_target + 1} / {_targets.Length}");
-                ImGui.ProgressBar((float)Math.Clamp((_lastLevel + 60) / 60, 0, 1), new Vector2(300, 0), $"{_lastLevel:0} dBFS");
+                ImGui.TextDisabled($"{_run.Target + 1} / {_run.Targets.Count}");
+                ImGui.ProgressBar((float)Math.Clamp((_run.LevelDb + 60) / 60, 0, 1), new Vector2(300, 0), $"{_run.LevelDb:0} dBFS");
                 ImGui.SameLine();
-                if (ImGui.Button("Skip")) Advance();
+                if (ImGui.Button("Skip")) _run.Skip();
                 break;
         }
-        if (_message.Length > 0) ImGui.TextColored(_messageColor, _message);
-        if (_step == Step.Done) DrawSummary();
+        if (message.Length > 0) ImGui.TextColored(messageColor, message);
+        if (_run.Step == GuitarCalibrationStep.Done) DrawSummary();
     }
 
     private string StringLabel(int s) => $"{_tuning.StringCount - s} ({Notes.Name(_tuning.Strings[s])})";
 
-    private void Start()
-    {
-        var s = P;
-        Stop();
-        _rate = (int)_app.Engine.Status.SampleRate;
-        _input = _app.Settings.ActivePlayer;
-        _tuning = P.Tuning;
-        _tap = Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_input)));
-        if (_tap is null) { _message = "Couldn't tap the input."; _messageColor = Red; return; }
-        _tap.Ring.SkipTo(0);
-        _targets = [.. Enumerable.Range(0, _tuning.StringCount).SelectMany(str => new[] { (str, 0), (str, Fretted) })];
-        _target = 0;
-        _stream = new float[_rate * 3];
-        _base = _tap.Ring.ReadPosition;
-        _written = 0;
-        _blocks.Clear();
-        _blockSum = 0;
-        _blockFill = 0;
-        _analyzer = new PluckAnalyzer(_rate);
-        _profile = new GuitarProfile { Name = _name, Input = _input, Tuning = [.. _tuning.Strings], Measured = DateTime.Now };
-        _message = "";
-        _step = Step.Silence;
-    }
-
-    private void Stop()
-    {
-        _tap?.Dispose();
-        _tap = null;
-        _detector = null;
-    }
-
-    private float At(long index) => _stream[(index - _base) % _stream.Length];
-
-    /// <summary>Reads what arrived this frame and advances the steps.</summary>
-    private void Poll()
-    {
-        if (_tap?.Ring is not { } tap) return;
-        while (true)
-        {
-            var first = tap.ReadPosition;
-            var n = tap.Read(_chunk);
-            if (n == 0) break;
-            var chunk = _chunk.AsSpan(0, n);
-            double peak = 0;
-            for (var i = 0; i < n; i++)
-            {
-                _stream[(first + i - _base) % _stream.Length] = chunk[i];
-                peak = Math.Max(peak, Math.Abs(chunk[i]));
-            }
-            _written = first + n - _base;
-            _lastLevel = Math.Max(20 * Math.Log10(Math.Max(1e-6, peak)), _lastLevel - 1.5);
-            if (_step == Step.Silence) Silence(chunk);
-            else if (_step == Step.Plucks && _detector is not null)
-            {
-                _onsets.Clear();
-                _detector.Process(chunk, first, _onsets);
-                if (_pendingOnset < 0 && _onsets.Count > 0) _pendingOnset = _onsets[0];
-            }
-        }
-        if (_step == Step.Plucks && _pendingOnset >= 0 && _analyzer is not null && _base + _written >= _pendingOnset + _analyzer.Length) AnalyzePluck();
-    }
-
-    private void Silence(ReadOnlySpan<float> chunk)
-    {
-        var block = _rate / 100;
-        var settle = (long)(SilenceSettle * _rate);
-        var start = _written - chunk.Length;
-        for (var i = 0; i < chunk.Length; i++)
-        {
-            if (start + i < settle) continue;
-            _blockSum += chunk[i] * (double)chunk[i];
-            if (++_blockFill < block) continue;
-            _blocks.Add(Math.Sqrt(_blockSum / block));
-            _blockSum = 0;
-            _blockFill = 0;
-        }
-        if (_written < settle + (long)(SilenceSeconds * _rate)) return;
-        _blocks.Sort();
-        var noise = _blocks.Count > 0 ? _blocks[_blocks.Count / 2] : 1e-5;
-        _profile.NoiseRms = noise;
-        var db = 20 * Math.Log10(Math.Max(1e-9, noise));
-        if (db > -40)
-        {
-            _message = $"The input is noisy ({db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.";
-            _messageColor = Red;
-        }
-        else
-        {
-            _message = $"Noise floor {db:0} dBFS.";
-            _messageColor = Green;
-        }
-        // An onset must stand well clear of the noise; single plucks are quieter than the strums the A/V test expects.
-        _detector = new OnsetDetector(_rate) { Refractory = 0.5, MinimumLevel = (float)Math.Max(0.002, noise * 10) };
-        _pendingOnset = -1;
-        _step = Step.Plucks;
-    }
-
-    private void AnalyzePluck()
-    {
-        var onset = _pendingOnset;
-        _pendingOnset = -1;
-        var length = _analyzer!.Length;
-        if (_base + _written - onset > _stream.Length) return;   // fell behind: wait for the next pluck
-        var samples = new float[length];
-        for (var i = 0; i < length; i++) samples[i] = At(onset + i);
-        var (str, fret) = _targets[_target];
-        var midi = _tuning.Strings[str] + fret;
-        var r = _analyzer.Analyze(samples, str, fret, midi);
-        if (!r.Matches)
-        {
-            _message = double.IsNaN(r.HeardMidi)
-                ? "No clear pitch. Pick a little harder and let it ring."
-                : $"That sounded like {Notes.Name((int)Math.Round(r.HeardMidi))}, expected {Notes.Name(midi)}. Try again.";
-            _messageColor = Red;
-            return;
-        }
-        _profile.Plucks.Add(r.Sample);
-        var clip = r.Sample.PeakDb > -1;
-        _message = clip
-            ? $"{Notes.Name(midi)}: {r.Sample.Cents:+0;-0} cents. It clipped ({r.Sample.PeakDb:0.0} dBFS): lower the input gain or the guitar's volume."
-            : $"{Notes.Name(midi)}: {r.Sample.Cents:+0;-0} cents, {r.Sample.LevelDb:0} dBFS.";
-        _messageColor = clip ? Red : Green;
-        Advance();
-    }
-
-    private void Advance()
-    {
-        _pendingOnset = -1;
-        if (++_target < _targets.Length) return;
-        Stop();
-        _step = Step.Done;
-    }
-
     private void DrawSummary()
     {
-        var p = _profile;
+        var p = _run.Profile;
         var offset = p.TuningOffsetCents;
         ImGui.Spacing();
         if (ImGui.BeginTable("guitar", 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg))
@@ -271,7 +136,7 @@ internal sealed class GuitarCalibration : IDisposable
         var outOfTune = p.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - offset) > 10).Select(x => StringLabel(x.String)).ToArray();
         if (outOfTune.Length > 0) ImGui.TextColored(Red, $"Out of tune with the rest: string {string.Join(", ", outOfTune)}. Tune in the Tuner tab and calibrate again.");
         if (p.SignalToNoiseDb < 25) ImGui.TextColored(Red, "The plucks are close to the noise: raise the guitar's volume or the input gain.");
-        if (p.Plucks.Count < _targets.Length / 2) ImGui.TextColored(Red, "Over half the plucks were skipped: the profile won't help much.");
+        if (p.Plucks.Count < _run.Targets.Count / 2) ImGui.TextColored(Red, "Over half the plucks were skipped: the profile won't help much.");
 
         ImGui.SetNextItemWidth(200);
         ImGui.InputText("name", ref _name, 64);
@@ -279,20 +144,16 @@ internal sealed class GuitarCalibration : IDisposable
         ImGui.BeginDisabled(string.IsNullOrWhiteSpace(_name));
         if (ImGui.Button("Save"))
         {
-            _profile.Name = _name.Trim();
-            Set(P.WithGuitar(_profile));
-            _message = $"Saved \"{_profile.Name}\"; the Play tab uses it.";
-            _messageColor = Green;
-            _step = Step.Idle;
+            _run.Save(_name);
+            _saved = $"Saved \"{_name.Trim()}\"; the Play tab uses it.";
         }
         ImGui.EndDisabled();
         ImGui.SameLine();
-        if (ImGui.Button("Discard")) { _step = Step.Idle; _message = ""; }
+        if (ImGui.Button("Discard")) _run.Discard();
     }
 
     private void DrawProfiles(PlayerProfile s)
     {
-        if (_message.Length > 0) ImGui.TextColored(_messageColor, _message);
         if (s.Guitars.Count == 0) { ImGui.TextDisabled("No guitar calibrated: detection estimates the noise floor and assumes the guitar is in tune."); return; }
         var active = s.Guitar;
         ImGui.SetNextItemWidth(200);
@@ -309,5 +170,5 @@ internal sealed class GuitarCalibration : IDisposable
                            (active.Input != _app.Settings.ActivePlayer ? " (Another input is selected: not used.)" : ""));
     }
 
-    public void Dispose() => Stop();
+    public void Dispose() => _run.Dispose();
 }

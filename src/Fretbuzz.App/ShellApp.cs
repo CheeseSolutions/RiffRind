@@ -39,15 +39,19 @@ internal static class ShellApp
         var ui = new Ui.Ui(font);
         ui.Strings.Add(Texts.English);
         var screens = new ScreenStack();
-        var shell = new ShellContext(app, ui, screens, window, font) { Seek = devTab is null ? seek : null };
         var events = new Events(ui.Input, imgui) { Overlay = devTab is not null };
         var keys = new KeyTimes(events, Monotonic.NowNs);
+        var shell = new ShellContext(app, ui, screens, window, font, keys) { Seek = devTab is null ? seek : null };
         using var overlay = new DebugOverlay(app, devTab);
         overlay.Initialize(window.Renderer, font, keys, devTab is null ? null : seek);
 
         screens.Push(new MainMenuScreen(shell));
         if (startScreen == "songs") screens.Push(new SongListScreen(shell));
         if (startScreen == "settings") screens.Push(new SettingsScreen(shell));
+        // The first start (nothing chosen yet), or asked for.
+        var machineAtStart = app.Settings.Machine;
+        if (startScreen == "setup" || (startScreen is null && devTab is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
+            screens.Push(new SetupScreen(shell));
         var openLast = startScreen == "play";
 
         app.Start();
