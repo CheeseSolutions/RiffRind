@@ -49,7 +49,7 @@ public static class RocksmithImporter
                     lyrics.Add(((string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))],
                         [.. sung.Select(v => Lyric.FromRocksmith(v.Time, v.Length, v.Lyric))]));
                 }
-                catch (InvalidDataException e) { warnings.Add($"{stem}: {e.Message}"); }
+                catch (InvalidDataException) { } // the words are an extra: a song plays the same without them
                 continue;
             }
             if (key is null)
