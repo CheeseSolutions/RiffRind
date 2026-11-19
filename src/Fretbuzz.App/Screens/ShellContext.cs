@@ -55,6 +55,12 @@ internal sealed class ShellContext
         _loading = App.LoadSong(entry);
     }
 
+    /// <summary>
+    /// Set by a screen while plucked strings must not press buttons (a song is being played); asked for again every
+    /// frame it holds.
+    /// </summary>
+    public bool GuitarBusy { get; set; }
+
     /// <summary>Seconds since the last frame.</summary>
     public float Dt { get; private set; }
 

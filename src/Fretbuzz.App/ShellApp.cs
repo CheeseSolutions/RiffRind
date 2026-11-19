@@ -52,6 +52,8 @@ internal static class ShellApp
 
         app.Start();
         var notices = new Notices(app, ui);
+        using var guitar = new GuitarNavigator(app.Engine, app.Settings);
+        var plucked = new List<int>(8);
         var fullscreen = false;
         var overlayShown = events.Overlay;
         var background = ui.Theme.Background;
@@ -72,6 +74,15 @@ internal static class ShellApp
                 openLast = false;
                 shell.Open(last, app.Settings.Player.PlayTrack);
             }
+
+            // The guitar presses buttons, except while it plays a song, text is typed or the developer tools show.
+            guitar.Enabled = !events.Overlay && !shell.GuitarBusy && !ui.WantsText;
+            shell.GuitarBusy = false;
+            plucked.Clear();
+            guitar.Update(plucked);
+            foreach (var s in plucked)
+                if (GuitarButtons.Action(s, guitar.Strings.Count) is { } action) ui.Input.Push(action);
+            ui.GuitarStrings = guitar.Listening ? guitar.Strings : null;
 
             var (w, h) = window.FramebufferSize;
             if (events.Overlay)

@@ -50,6 +50,8 @@ public sealed record PlayerProfile
     public string PlaySong { get; set; } = "";
     public string PlayTrack { get; set; } = "";
     public ViewSettings View { get; set; } = new();
+    /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
+    public bool GuitarNavigation { get; set; } = true;
     /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>
     public bool ColorBlindStrings { get; set; }
     /// <summary>Verify what's played against the chart (M9).</summary>

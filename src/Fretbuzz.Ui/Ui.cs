@@ -57,7 +57,7 @@ public sealed partial class Ui
     private readonly RectF[] _clips = new RectF[16];
     private int _layoutDepth, _widthCount, _focusableCount, _idDepth, _clipDepth, _disabled, _disabledDepth;
     private long _frame;
-    private uint _focus, _active, _defaultFocus, _editing;
+    private uint _focus, _active, _defaultFocus, _editing, _adjusting;
     private bool _focusSeen, _defaultNext, _editingSeen;
     private Vector2 _pointer;
     private float _dt;

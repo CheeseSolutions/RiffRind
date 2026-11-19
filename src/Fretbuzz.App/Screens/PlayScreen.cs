@@ -95,6 +95,7 @@ internal sealed class PlayScreen : IScreen
         var playing = clock.IsPlaying;
         _started |= playing;
         if (!active) return;
+        _shell.GuitarBusy = true; // the guitar plays the song here
         if (ui.Input.Take(NavAction.Left)) clock.Seek(Math.Max(0, session.AudioTime - 5));
         if (ui.Input.Take(NavAction.Right)) clock.Seek(session.AudioTime + 5);
         if (ui.Input.KeyPressed(Key.V)) app.Settings.Set(player with { View = view with { Mode = (ViewMode)(((int)view.Mode + 1) % Modes) } });
