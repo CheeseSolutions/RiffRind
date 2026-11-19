@@ -7,10 +7,11 @@ using ImGuiNET;
 namespace Fretbuzz.App;
 
 /// <summary>
-/// The developer UI: device/buffer selection, gain, meters and engine health, and the tabs for everything else.
-/// It draws what <see cref="AppHost"/> runs and owns no application state of its own. UI thread.
+/// The developer UI, shown over the app with F1 (ADR 0012): device/buffer selection, gain, meters and engine health,
+/// and the tabs for everything that has no screen of its own yet (pedalboard, tuner, calibration, recording). It
+/// draws what <see cref="AppHost"/> runs and owns no application state of its own. UI thread.
 /// </summary>
-internal sealed class PassThroughUi : IDisposable
+internal sealed class DebugOverlay : IDisposable
 {
     private static readonly int[] BufferSizes = [32, 64, 128, 256, 512];
     private const double GlitchWindowSeconds = 10;
@@ -29,12 +30,11 @@ internal sealed class PassThroughUi : IDisposable
     private readonly SongsPanel _songs;
     private PlayPanel? _play;
     private CalibrationPanel? _calibration;
-    private Fretbuzz.Render.Font? _font;
     private double _lastFrame = Now;
 
     private string? _selectTab;
 
-    public PassThroughUi(AppHost app, string? startTab = null)
+    public DebugOverlay(AppHost app, string? startTab = null)
     {
         _selectTab = startTab;
         _app = app;
@@ -52,24 +52,27 @@ internal sealed class PassThroughUi : IDisposable
     private void Set(MachineSettings next) => _app.Settings.Set(next);
 
     /// <param name="renderer">The window's graphics context (the Play tab draws with it).</param>
+    /// <param name="font">The app's font (shared; the caller disposes it).</param>
     /// <param name="seek">--seek: where the Play tab starts (seconds).</param>
-    public void Initialize(Fretbuzz.Render.Renderer renderer, Fretbuzz.Render.KeyTimes keys, double? seek = null)
+    public void Initialize(Fretbuzz.Render.Renderer renderer, Fretbuzz.Render.Font font, Fretbuzz.Render.KeyTimes keys, double? seek = null)
     {
         _calibration = new CalibrationPanel(_app, keys);
-        _font = new Fretbuzz.Render.Font();
-        _play = new PlayPanel(renderer, _font, _app, _songs, new PlayDetection(Engine, _app.Session, () => _app.Engine.Status, () => _app.Settings.Play), seek);
+        _play = new PlayPanel(renderer, font, _app, _songs, new PlayDetection(Engine, _app.Session, () => _app.Engine.Status, () => _app.Settings.Play), seek);
         var style = ImGui.GetStyle();
         style.WindowRounding = 0;
         style.FrameRounding = 3;
-        _app.Start();
     }
 
-    /// <summary>The per-frame work that doesn't draw (also runs while the window is minimized).</summary>
-    public void Idle() => _app.Update();
+    /// <summary>The overlay was closed: stop what only runs while a tab shows (the tuner's tap and mute, detection).</summary>
+    public void Hidden()
+    {
+        _tuner.SetVisible(false, Status.SampleRate);
+        _play?.Hide();
+    }
 
+    /// <summary>Draws the overlay over the whole window. The caller has updated the <see cref="AppHost"/> this frame.</summary>
     public void Draw(Vector2 size)
     {
-        Idle();
         ref readonly var status = ref Status;
         ImGui.SetNextWindowPos(Vector2.Zero);
         ImGui.SetNextWindowSize(size);
@@ -369,7 +372,7 @@ internal sealed class PassThroughUi : IDisposable
         }
     }
 
-    private static string BackendLabel(BackendKind kind) => kind switch
+    internal static string BackendLabel(BackendKind kind) => kind switch
     {
         BackendKind.PipeWire => "PipeWire",
         BackendKind.Jack => "JACK (fallback)",
@@ -386,8 +389,6 @@ internal sealed class PassThroughUi : IDisposable
     {
         _play?.Dispose();
         _play = null;
-        _font?.Dispose();
-        _font = null;
     }
 
     /// <summary>Stops what the panels run (taps, takes). The <see cref="AppHost"/> is the caller's to dispose afterwards.</summary>

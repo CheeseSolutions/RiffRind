@@ -46,6 +46,10 @@ public sealed record MachineSettings
     /// <summary>The player (and so the input) the single-player parts work with: tuner, detection, calibration.</summary>
     public int ActivePlayer { get; set; }
 
+    /// <summary>The UI scale of the app's screens: 1 is the designed size.</summary>
+    public float UiScale { get; set; } = 1f;
+    public bool Fullscreen { get; set; }
+
     public RecordMode RecordMode { get; set; } = RecordMode.Both;
     /// <summary>Where takes go; empty means <see cref="AppPaths.MusicFolder"/>.</summary>
     public string RecordFolder { get; set; } = "";
@@ -132,6 +136,7 @@ public sealed record MachineSettings
             SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],
             AvOffsets = AvOffsets ?? new(),
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,
+            UiScale = UiScale is >= 0.5f and <= 3f ? UiScale : defaults.UiScale,
         };
     }
 }

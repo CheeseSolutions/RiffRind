@@ -16,7 +16,8 @@ internal static class AppLoop
     /// <param name="clear">The colour a frame starts with.</param>
     /// <param name="idle">Runs instead of <paramref name="frame"/> while the window is minimized.</param>
     /// <param name="frame">Draws one frame; the argument is the time since the last one, in seconds.</param>
-    public static void Run(GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame)
+    /// <param name="quit">Asked after every frame: true ends the loop (the window's close button does too).</param>
+    public static void Run(GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null)
     {
         var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
         var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null;
@@ -50,6 +51,7 @@ internal static class AppLoop
                 break;
             }
             window.Swap();
+            if (quit?.Invoke() == true) break;
             if (!window.VSync)
             {
                 var after = clock.Elapsed.TotalMilliseconds;
