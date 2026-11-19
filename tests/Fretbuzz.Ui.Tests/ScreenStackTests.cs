@@ -94,3 +94,69 @@ public class ScreenStackTests
         _stack.Clear(_ui);
     }
 }
+
+public class GuitarButtonTests
+{
+    private static string Map(int strings) =>
+        string.Join(' ', Enumerable.Range(0, strings).Select(s => GuitarButtons.Action(s, strings)?.ToString() ?? "-"));
+
+    [Fact]
+    public void The_lowest_string_goes_back_the_highest_confirms_and_the_ones_between_move()
+    {
+        Assert.Equal("Back Up Down Confirm", Map(4));
+        Assert.Equal("Back Up Down Right Confirm", Map(5));
+        Assert.Equal("Back Up Down Left Right Confirm", Map(6));
+        Assert.Equal("Back - Up Down Left Right Confirm", Map(7));
+        Assert.Equal("Back - - Up Down Left Right Confirm", Map(8));
+        Assert.Equal(1, GuitarButtons.String(NavAction.Up, 6));
+        Assert.Equal(-1, GuitarButtons.String(NavAction.Left, 4));
+    }
+
+    [Fact]
+    public void A_slider_is_adjusted_with_up_and_down_after_confirm()
+    {
+        var ui = new Ui(new Font());
+        var value = 0f;
+        void Frame(NavAction? action)
+        {
+            if (action is { } a) ui.Input.Push(a);
+            ui.Begin(1280, 720, 1 / 60f);
+            ui.BeginPanel(new RectF(0, 0, 400, 400));
+            ui.Slider("Volume", ref value, 0, 48, 1);
+            ui.Button("Below");
+            ui.EndPanel();
+            ui.End();
+        }
+        Frame(null);
+        Frame(NavAction.Confirm);
+        Frame(NavAction.Up);
+        Assert.Equal(2, value);               // a guitar moves in 24ths of the range
+        Assert.Equal(ui.Id("Volume"), ui.Focus);
+        Frame(NavAction.Down);
+        Assert.Equal(0, value);
+        Frame(NavAction.Confirm);             // done adjusting: Down moves on
+        Frame(NavAction.Down);
+        Frame(null);
+        Assert.Equal(ui.Id("Below"), ui.Focus);
+    }
+
+    [Fact]
+    public void The_hint_bar_shows_the_strings_in_their_colours()
+    {
+        var ui = new Ui(new Font()) { GuitarStrings = new[] { 40, 45, 50, 55, 59, 64 } };
+        NavHint[] hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select")];
+        ui.Input.Push(NavAction.Down);
+        ui.Begin(1280, 720, 1 / 60f);
+        ui.HintBar(hints);
+        ui.End();
+        var texts = new List<string>();
+        var colours = new List<System.Numerics.Vector4>();
+        foreach (var c in ui.Draw.Commands)
+        {
+            if (c.Kind == DrawKind.Text) texts.Add(ui.Draw.TextOf(c).ToString());
+            if (c.Kind == DrawKind.Rect && c.Rect.W < 30 && c.Rect.Y > 600) colours.Add(c.Color);
+        }
+        Assert.Equal(["A", "D", "Move", "E", "Select"], texts);
+        Assert.Equal([ui.Theme.Strings.Color(1, 6), ui.Theme.Strings.Color(2, 6), ui.Theme.Strings.Color(5, 6)], colours);
+    }
+}

@@ -27,8 +27,16 @@ internal sealed class FakeEngine : IEngine
     public void SetParam(ParamId id, int index, float value) => Params.Add((id, index, value));
     public void ResetStats() { }
     public EngineStatus GetStatus() => new() { State = State, SampleRate = 48000, Frames = 64 };
-    public NativeFloatRing CreateTap(in TapSpec spec) => default;
-    public void DestroyTap(NativeFloatRing tap) { }
+    /// <summary>The open tap's ring (tests write the input's audio into it), or a null ring.</summary>
+    public NativeFloatRing Tap;
+
+    public NativeFloatRing CreateTap(in TapSpec spec) => Tap = NativeFloatRing.Allocate(spec.CapacityFrames);
+
+    public void DestroyTap(NativeFloatRing tap)
+    {
+        tap.Free();
+        Tap = default;
+    }
     public SongStream CreateSongStream(int frames) => default;
     public void DestroySongStream(SongStream stream) { }
     public string? SetChain(int input, ChainSpec chain) { Chains[input] = chain; return null; }

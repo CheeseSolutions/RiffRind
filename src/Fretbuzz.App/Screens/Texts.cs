@@ -63,6 +63,7 @@ internal static class Texts
         ["settings.display"] = "Display",
         ["settings.scale"] = "UI scale",
         ["settings.fullscreen"] = "Fullscreen (F11)",
+        ["settings.guitarnav"] = "Navigate with the guitar (open strings)",
         ["settings.colorblind"] = "Colour-blind string colours",
         ["settings.playing"] = "Playing",
         ["settings.view"] = "View",

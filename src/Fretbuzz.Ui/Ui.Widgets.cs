@@ -71,7 +71,7 @@ public sealed partial class Ui
 
     /// <summary>
     /// A number between <paramref name="min"/> and <paramref name="max"/> in steps of <paramref name="step"/>: Left and
-    /// Right change it, the pointer drags it. <paramref name="format"/> is a .NET number format, <paramref name="suffix"/>
+    /// Right change it, the pointer drags it, and Confirm switches to adjusting it with Up and Down. <paramref name="format"/> is a .NET number format, <paramref name="suffix"/>
     /// follows the number (" dB"). True when it changed.
     /// </summary>
     public bool Slider(ReadOnlySpan<char> label, ref float value, float min, float max, float step, ReadOnlySpan<char> format = default, ReadOnlySpan<char> suffix = default)
@@ -83,10 +83,21 @@ public sealed partial class Ui
         const float valueWidth = 76;
         var track = new RectF(area.X, area.CenterY - 3, Math.Max(1, area.W - valueWidth - Theme.Gap), 6);
         var next = value;
+        // Confirm switches to adjusting, where Up and Down change the value: for controllers without left and right.
+        if (_adjusting == id && !i.Focused) _adjusting = 0;
+        if (i.Activated && !i.ByPointer) _adjusting = _adjusting == id ? 0 : id;
         if (i.Focused)
         {
-            if (Input.Take(NavAction.Left)) next -= step;
-            if (Input.Take(NavAction.Right)) next += step;
+            // A controller that doesn't repeat (the guitar) moves in larger steps.
+            var move = Input.Device == NavDevice.Guitar ? Math.Max(step, MathF.Round((max - min) / 24 / step) * step) : step;
+            if (Input.Take(NavAction.Left)) next -= move;
+            if (Input.Take(NavAction.Right)) next += move;
+            if (_adjusting == id)
+            {
+                if (Input.Take(NavAction.Up)) next += move;
+                if (Input.Take(NavAction.Down)) next -= move;
+                if (Input.Take(NavAction.Back)) _adjusting = 0;
+            }
         }
         if (i.Held) next = min + Math.Clamp((_pointer.X - track.X) / track.W, 0, 1) * (max - min);
         if (next != value) next = Math.Clamp(min + MathF.Round((next - min) / step) * step, min, max);
@@ -97,7 +108,9 @@ public sealed partial class Ui
         Draw.Rect(Px(track), Theme.Inset, 3 * Unit);
         Draw.Rect(Px(track with { W = track.W * t }), Disabled ? Theme.TextDisabled : Theme.Accent, 3 * Unit);
         const float knob = 16;
-        Draw.Rect(Px(new RectF(track.X + track.W * t - knob / 2, track.CenterY - knob / 2, knob, knob)), Disabled ? Theme.TextDisabled : Theme.Text, knob * Unit / 2);
+        var grown = _adjusting == id ? 4 : 0;
+        Draw.Rect(Px(new RectF(track.X + track.W * t - knob / 2 - grown / 2f, track.CenterY - knob / 2 - grown / 2f, knob + grown, knob + grown)),
+            Disabled ? Theme.TextDisabled : _adjusting == id ? Theme.Accent : Theme.Text, (knob + grown) * Unit / 2);
         Span<char> text = stackalloc char[32];
         value.TryFormat(text, out var n, format.IsEmpty ? "0.#" : format, System.Globalization.CultureInfo.InvariantCulture);
         if (suffix.TryCopyTo(text[n..])) n += suffix.Length;
@@ -378,19 +391,55 @@ public sealed partial class Ui
         var bar = new RectF(0, Height - Theme.HintBarHeight, Width, Theme.HintBarHeight);
         Draw.Rect(Px(bar), Theme.Surface);
         var x = bar.X + Theme.Padding;
+        var guitar = GuitarStrings;
         foreach (var hint in hints)
         {
-            var name = ActionName?.Invoke(hint.Action, Input.Device) ?? KeyName(hint.Action);
+            var start = x;
             var text = Strings[hint.Text];
-            float nameWidth = TextWidth(name, TextStyle.Small) + 12, textWidth = TextWidth(text, TextStyle.Small);
-            var item = new RectF(x, bar.Y, nameWidth + 6 + textWidth, bar.H);
             var clickable = hint.Action is NavAction.Confirm or NavAction.Back;
-            var hovered = clickable && Input.PointerInside && item.Contains(_pointer.X, _pointer.Y);
+            var hovered = false;
+            // The key's name, unless the guitar is what's being used.
+            if (guitar is null || Input.Device != NavDevice.Guitar)
+            {
+                var name = ActionName?.Invoke(hint.Action, Input.Device) ?? KeyName(hint.Action);
+                var nameWidth = TextWidth(name, TextStyle.Small) + 12;
+                hovered = clickable && Input.PointerInside && new RectF(x, bar.Y, nameWidth + 6 + TextWidth(text, TextStyle.Small), bar.H).Contains(_pointer.X, _pointer.Y);
+                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Control, 4 * Unit);
+                TextIn(new RectF(x, bar.Y, nameWidth, bar.H), name, Theme.Text, TextStyle.Small, Align.Center);
+                x += nameWidth + 6;
+            }
+            // The strings that do it, in their colours.
+            if (guitar is not null)
+            {
+                x = StringChip(x, bar, hint.Action, guitar);
+                var other = hint.Action switch { NavAction.Up => NavAction.Down, NavAction.Left => NavAction.Right, _ => hint.Action };
+                if (other != hint.Action) x = StringChip(x, bar, other, guitar);
+            }
+            var textWidth = TextWidth(text, TextStyle.Small);
+            TextIn(new RectF(x, bar.Y, textWidth + 2, bar.H), text, Theme.TextDim, TextStyle.Small);
+            x += textWidth;
             if (hovered && Input.PointerPressed) Input.Push(hint.Action, NavDevice.Pointer);
-            Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Control, 4 * Unit);
-            TextIn(new RectF(x, bar.Y, nameWidth, bar.H), name, Theme.Text, TextStyle.Small, Align.Center);
-            TextIn(new RectF(x + nameWidth + 6, bar.Y, textWidth + 2, bar.H), text, Theme.TextDim, TextStyle.Small);
-            x += item.W + Theme.Padding * 1.5f;
+            if (x == start) continue;
+            x += Theme.Padding * 1.5f;
         }
+    }
+
+    /// <summary>
+    /// The player's open strings as MIDI notes, lowest first, while the guitar works as a controller: the hint bar
+    /// then shows which string does what (see <see cref="GuitarButtons"/>). Null: no guitar hints.
+    /// </summary>
+    public IReadOnlyList<int>? GuitarStrings { get; set; }
+
+    private static readonly string[] NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    /// <summary>A chip in the colour of the string that does <paramref name="action"/>, with its note; returns where the next thing goes.</summary>
+    private float StringChip(float x, RectF bar, NavAction action, IReadOnlyList<int> strings)
+    {
+        var s = GuitarButtons.String(action, strings.Count);
+        if (s < 0) return x;
+        var chip = new RectF(x, bar.CenterY - 11, 26, 22);
+        Draw.Rect(Px(chip), Theme.Strings.Color(s, strings.Count), 4 * Unit);
+        TextIn(chip, NoteNames[(strings[s] % 12 + 12) % 12], Theme.Background, TextStyle.Small, Align.Center);
+        return x + chip.W + 4;
     }
 }

@@ -195,6 +195,8 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Choice(_shell.T("settings.scale"), ref scale, ScaleNames)) Now(Stored with { UiScale = Scales[scale] });
         var fullscreen = m.Fullscreen;
         if (ui.Toggle(_shell.T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
+        var guitar = P.GuitarNavigation;
+        if (ui.Toggle(_shell.T("settings.guitarnav"), ref guitar)) App.Settings.Set(P with { GuitarNavigation = guitar });
         var colorBlind = P.ColorBlindStrings;
         if (ui.Toggle(_shell.T("settings.colorblind"), ref colorBlind)) App.Settings.Set(P with { ColorBlindStrings = colorBlind });
     }
