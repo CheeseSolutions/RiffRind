@@ -24,13 +24,10 @@ internal sealed class DebugOverlay : IDisposable
     private readonly long[] _lastClips = new long[EngineAbi.MaxInputs];
     private float _outPeakDisplay;
     private readonly Queue<(double Time, long Glitches)> _glitchHistory = new();
-    private readonly TunerPanel _tuner;
-    private readonly PedalboardPanel _pedalboard;
     private readonly RecordBar _record;
     private readonly SongsPanel _songs;
     private PlayPanel? _play;
     private CalibrationPanel? _calibration;
-    private double _lastFrame = Now;
 
     private string? _selectTab;
 
@@ -38,8 +35,6 @@ internal sealed class DebugOverlay : IDisposable
     {
         _selectTab = startTab;
         _app = app;
-        _tuner = new TunerPanel(app);
-        _pedalboard = new PedalboardPanel(app);
         _record = new RecordBar(app);
         _songs = new SongsPanel(app, () => _selectTab = "play");
         app.Engine.Stopping += _ => _glitchHistory.Clear();
@@ -63,10 +58,9 @@ internal sealed class DebugOverlay : IDisposable
         style.FrameRounding = 3;
     }
 
-    /// <summary>The overlay was closed: stop what only runs while a tab shows (the tuner's tap and mute, detection).</summary>
+    /// <summary>The overlay was closed: stop what only runs while a tab shows (detection).</summary>
     public void Hidden()
     {
-        _tuner.SetVisible(false, Status.SampleRate);
         _play?.Hide();
     }
 
@@ -78,10 +72,6 @@ internal sealed class DebugOverlay : IDisposable
         ImGui.SetNextWindowSize(size);
         ImGui.Begin("Fretbuzz", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
 
-        var now = Now;
-        var dt = now - _lastFrame;
-        _lastFrame = now;
-        var tunerVisible = false;
         var playVisible = false;
         _record.Draw(status);
         if (ImGui.BeginTabBar("tabs"))
@@ -93,11 +83,7 @@ internal sealed class DebugOverlay : IDisposable
                 DrawInputsSection();
                 DrawOutputSection();
                 DrawHealthSection();
-                ImGui.EndTabItem();
-            }
-            if (BeginTab("Pedalboard", Select("pedalboard")))
-            {
-                _pedalboard.Draw();
+                DrawPluginLog();
                 ImGui.EndTabItem();
             }
             if (BeginTab("Songs", Select("songs")))
@@ -116,19 +102,23 @@ internal sealed class DebugOverlay : IDisposable
                 _calibration?.Draw();
                 ImGui.EndTabItem();
             }
-            if (BeginTab("Tuner", Select("tuner")))
-            {
-                tunerVisible = true;
-                _tuner.Draw(_app.Engine.IsRunning, dt);
-                ImGui.EndTabItem();
-            }
             ImGui.EndTabBar();
             _selectTab = null;
         }
-        _tuner.SetVisible(tunerVisible, Status.SampleRate);
         if (!playVisible) _play?.Hide();
 
         ImGui.End();
+    }
+
+    /// <summary>What the CLAP/VST3 scan couldn't load, and the plugins' own log lines.</summary>
+    private void DrawPluginLog()
+    {
+        var native = _app.Tones.Chains.Native;
+        var errors = native.Catalog.Errors;
+        if (errors.Count == 0 && native.Log.Count == 0) return;
+        ImGui.SeparatorText("Native plugins");
+        foreach (var (path, error) in errors) ImGui.TextColored(new Vector4(1, 0.5f, 0.3f, 1), $"{Path.GetFileName(path)}: {error}");
+        foreach (var line in native.Log) ImGui.TextDisabled(line);
     }
 
     /// <summary>BeginTabItem with flags but without a close button (ImGui.NET only offers that overload with p_open).</summary>
@@ -397,6 +387,5 @@ internal sealed class DebugOverlay : IDisposable
         ReleaseGraphics();
         _calibration?.Dispose();
         _record.Dispose();
-        _tuner.Dispose();
     }
 }

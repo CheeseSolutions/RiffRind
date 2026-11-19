@@ -9,12 +9,12 @@ three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 
 - [ ] The app starts on the main menu with your devices; audio runs; the guitar sounds as before.
 - [ ] Songs → a song → it plays in sync; Esc → Resume; Esc → Leave.
-- [ ] F1: Audio, Pedalboard (turn a knob, add and remove a block, load a preset), Tuner, record a short take.
+- [ ] F1: Audio, record a short take. Tone screen: turn a knob, add and remove a block, load a preset.
 - [ ] Settings: change the buffer size; the audio restarts once.
 
 ## 1. Chain switching (A6, engine)
 
-- [ ] Pedalboard (F1): hold a chord and load different presets, add and remove blocks, reorder: no click or pop,
+- [ ] Tone screen: hold a chord and load different presets, add and remove blocks, reorder: no click or pop,
       only a very short dip. Is the dip audible as a gap? (If yes: tell me, the fade times are one constant.)
 - [ ] Turning knobs and bypassing blocks sound as before (they don't go through the switch).
 - [ ] A preset with an amp model and one with a different model: does switching between them stall the picture?
@@ -24,7 +24,7 @@ three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 
 - [ ] Play the Scorpions chart: a toast says a tone has no preset. Pause → "Tones of this song" → choose a preset
       for "Dist" → Back → Resume: the preset plays; the bar shows "Dist" in blue.
-- [ ] Leave the song: your own tone is back in the menus, and unchanged in the Pedalboard.
+- [ ] Leave the song: your own tone is back in the menus, and unchanged on the Tone screen.
 - [ ] Choose "My own tone" again: the song plays with your tone.
 - [ ] Save a preset called exactly like a chart's tone: it is used without choosing.
 - [ ] A CDLC with several tone changes, if you have one: each switch lands on the change, without a click; the
@@ -91,7 +91,6 @@ Without pressing F1 once:
 
 ## 6. Known and left open
 
-- Bend labels on the highway start with an empty box (the font has no arrows); a symbols font would fix it.
 - Pausing with the guitar has no gesture; the developer tools cover the screens instead of floating over them.
 - The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
 - More than one input (player) is still set up in the developer tools only.

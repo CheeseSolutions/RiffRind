@@ -25,7 +25,7 @@ if (args.Contains("--gallery"))
 // fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|setup|play] [--seek <seconds>]
 // --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
 // --screen: the screen to start on instead of the main menu (play: the last song). --seek: where that song starts.
-// --tab audio|pedalboard|songs|play|calibration|tuner: start in the developer tools (F1) on that tab.
+// --tab audio|songs|play|calibration: start in the developer tools (F1) on that tab.
 var inProcess = args.Contains("--in-process");
 var configIndex = Array.IndexOf(args, "--config");
 var paths = configIndex >= 0 && configIndex + 1 < args.Length ? new AppPaths(Path.GetFullPath(args[configIndex + 1])) : AppPaths.Default;

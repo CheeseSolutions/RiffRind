@@ -26,7 +26,7 @@ built: nothing a player does should need the developer tools (F1) any more.
 
 - No screen: `ToneEditor` (the edits of a tone), `TunerSession`, `TakeRecording` (`AppHost.Recording`) in
   `Fretbuzz.AppCore`, each with tests. The developer record bar draws `TakeRecording` too, so there is one take,
-  whichever UI started it. The developer Pedalboard and Tuner tabs still carry their own copy of the logic.
+  whichever UI started it. The developer Pedalboard and Tuner tabs were removed afterwards (P1).
 - UI layer: a slider that shows the caller's text (curves, units, a plugin's own wording) with separate pointer and
   key steps; `FocusNext`, `BeginFocusGroup` / `EndFocusGroup`; `Clipboard`.
 - Screens: `ToneScreen`, `TunerScreen` + `TuningEditScreen`, `RecordScreen`, `PickerScreen`; `SetupScreen` takes a

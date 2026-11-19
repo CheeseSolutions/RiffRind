@@ -5,7 +5,8 @@ namespace Fretbuzz.Render;
 
 /// <summary>
 /// Fonts packed into one texture atlas at startup (stb_truetype, 2×2 oversampling, mipmapped): ASCII, Latin-1
-/// and a few symbols the views use. Faces: 0 regular, 1 bold. Lookup never allocates. Measuring needs no graphics
+/// and a few symbols. Faces: 0 regular, 1 bold. Arrows, accidentals and shapes come from a symbols font (the text
+/// font has none) and look the same in every face. Lookup never allocates. Measuring needs no graphics
 /// context (tests lay text out without a window); the texture is created when the first batch draws with the font.
 /// </summary>
 public sealed unsafe class Font : IDisposable
@@ -13,7 +14,16 @@ public sealed unsafe class Font : IDisposable
     public const int AtlasSize = 2048;
     /// <summary>Pixel size the glyphs are rendered at; drawing scales from it.</summary>
     public const float BakedPx = 56;
-    private static readonly (int First, int Count)[] Ranges = [(32, 95), (160, 96), (0x2022, 1), (0x2190, 4), (0x266D, 3), (0x2013, 2)];
+    /// <summary>Symbols: from the symbols font.</summary>
+    private static readonly (int First, int Count, bool Symbols)[] Ranges =
+    [
+        (32, 95, false), (160, 96, false), (0x2013, 2, false), (0x2022, 1, false), (0x2026, 1, false), // – — • …
+        (0x2190, 10, true),  // ← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙
+        (0x25B2, 15, true),  // ▲ … ▶ … ▼ … ◀
+        (0x266D, 3, true),   // ♭ ♮ ♯
+        (0x2713, 1, true),   // ✓
+    ];
+    private const string SymbolsFile = "NotoSansMath-Regular.ttf";
 
     private GL? _gl;
     private byte[]? _pixels;
@@ -24,7 +34,10 @@ public sealed unsafe class Font : IDisposable
 
     public static string DefaultFolder => Path.Combine(AppContext.BaseDirectory, "fonts");
 
-    /// <param name="files">TrueType files, one per face; none: Noto Sans regular and bold from <see cref="DefaultFolder"/>.</param>
+    /// <param name="files">
+    /// TrueType files, one per face; none: Noto Sans regular and bold from <see cref="DefaultFolder"/>. The symbols
+    /// come from Noto Sans Math in <see cref="DefaultFolder"/>.
+    /// </param>
     public Font(params string[] files)
     {
         if (files.Length == 0) files = [Path.Combine(DefaultFolder, "NotoSans-Regular.ttf"), Path.Combine(DefaultFolder, "NotoSans-Bold.ttf")];
@@ -37,6 +50,7 @@ public sealed unsafe class Font : IDisposable
         {
             StbTrueType.stbtt_PackBegin(context, px, AtlasSize, AtlasSize, 0, 2, null);
             StbTrueType.stbtt_PackSetOversampling(context, 2, 2);
+            var symbols = File.ReadAllBytes(Path.Combine(DefaultFolder, SymbolsFile));
             for (var f = 0; f < Faces; f++)
             {
                 var ttf = File.ReadAllBytes(files[f]);
@@ -47,13 +61,20 @@ public sealed unsafe class Font : IDisposable
                     int ascent, descent, gap;
                     StbTrueType.stbtt_GetFontVMetrics(info, &ascent, &descent, &gap);
                     _ascent[f] = ascent * StbTrueType.stbtt_ScaleForPixelHeight(info, BakedPx);
-                    for (var r = 0; r < Ranges.Length; r++)
+                }
+                for (var r = 0; r < Ranges.Length; r++)
+                {
+                    if (Ranges[r].Symbols && f > 0)
                     {
-                        var glyphs = new StbTrueType.stbtt_packedchar[Ranges[r].Count];
-                        fixed (StbTrueType.stbtt_packedchar* g = glyphs)
-                            StbTrueType.stbtt_PackFontRange(context, data, 0, BakedPx, Ranges[r].First, Ranges[r].Count, g);
-                        _glyphs[f * Ranges.Length + r] = glyphs;
+                        _glyphs[f * Ranges.Length + r] = _glyphs[r]; // packed once
+                        continue;
                     }
+                    var glyphs = new StbTrueType.stbtt_packedchar[Ranges[r].Count];
+                    fixed (byte* data = Ranges[r].Symbols ? symbols : ttf)
+                    fixed (StbTrueType.stbtt_packedchar* g = glyphs)
+                        if (StbTrueType.stbtt_PackFontRange(context, data, 0, BakedPx, Ranges[r].First, Ranges[r].Count, g) == 0)
+                            throw new InvalidOperationException("The font atlas is full.");
+                    _glyphs[f * Ranges.Length + r] = glyphs;
                 }
             }
             StbTrueType.stbtt_PackEnd(context);

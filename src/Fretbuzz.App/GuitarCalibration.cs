@@ -59,7 +59,7 @@ internal sealed class GuitarCalibration : IDisposable
             ImGui.TextWrapped("About 30 seconds: mute the strings for two seconds, then pick each string open and at the 5th fret. " +
                               "Detection then knows your input's noise, how your guitar sits against its tuning, and how each string sounds.");
             var tuning = P.Tuning;
-            ImGui.TextDisabled($"Input {_app.Settings.ActivePlayer + 1}, tuning {tuning.Name} ({tuning.Describe()}), as set in the Tuner tab. Tune first.");
+            ImGui.TextDisabled($"Input {_app.Settings.ActivePlayer + 1}, tuning {tuning.Name} ({tuning.Describe()}), as set on the Tuner screen. Tune first.");
             if (!engineRunning) ImGui.TextColored(Yellow, "Start the audio on the Audio tab first.");
             ImGui.BeginDisabled(!engineRunning);
             if (ImGui.Button("Calibrate guitar", new Vector2(150, 0)))
@@ -134,7 +134,7 @@ internal sealed class GuitarCalibration : IDisposable
         }
         ImGui.Text($"Whole guitar: {offset:+0;-0} cents from the tuning (detection follows it). Noise floor {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS, plucks {p.SignalToNoiseDb:0} dB above it.");
         var outOfTune = p.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - offset) > 10).Select(x => StringLabel(x.String)).ToArray();
-        if (outOfTune.Length > 0) ImGui.TextColored(Red, $"Out of tune with the rest: string {string.Join(", ", outOfTune)}. Tune in the Tuner tab and calibrate again.");
+        if (outOfTune.Length > 0) ImGui.TextColored(Red, $"Out of tune with the rest: string {string.Join(", ", outOfTune)}. Tune on the Tuner screen and calibrate again.");
         if (p.SignalToNoiseDb < 25) ImGui.TextColored(Red, "The plucks are close to the noise: raise the guitar's volume or the input gain.");
         if (p.Plucks.Count < _run.Targets.Count / 2) ImGui.TextColored(Red, "Over half the plucks were skipped: the profile won't help much.");
 
