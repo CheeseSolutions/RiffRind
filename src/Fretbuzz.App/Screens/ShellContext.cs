@@ -18,8 +18,9 @@ internal sealed class ShellContext
     private LibraryEntry? _loadingEntry;
     private string? _loadingTrack;
 
-    public ShellContext(AppHost app, Ui.Ui ui, ScreenStack screens, GameWindow window, Font font)
+    public ShellContext(AppHost app, Ui.Ui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
     {
+        Keys = keys;
         App = app;
         Ui = ui;
         Screens = screens;
@@ -33,6 +34,8 @@ internal sealed class ShellContext
     public ScreenStack Screens { get; }
     public GameWindow Window { get; }
     public Font Font { get; }
+    /// <summary>Key presses with the time they happened (latency tests tap with a key).</summary>
+    public KeyTimes Keys { get; }
     /// <summary>Set by a screen to close the app.</summary>
     public bool Quit { get; set; }
     /// <summary>--seek: where the next opened song starts (seconds).</summary>

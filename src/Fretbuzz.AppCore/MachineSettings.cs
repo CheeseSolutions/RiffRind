@@ -49,6 +49,8 @@ public sealed record MachineSettings
     /// <summary>The UI scale of the app's screens: 1 is the designed size.</summary>
     public float UiScale { get; set; } = 1f;
     public bool Fullscreen { get; set; }
+    /// <summary>The first-run setup was shown (it also shows itself only while no devices are chosen).</summary>
+    public bool SetupDone { get; set; }
 
     public RecordMode RecordMode { get; set; } = RecordMode.Both;
     /// <summary>Where takes go; empty means <see cref="AppPaths.MusicFolder"/>.</summary>
