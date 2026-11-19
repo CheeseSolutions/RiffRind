@@ -134,7 +134,8 @@ internal sealed class SeatsPanel(ShellContext shell)
             _peaks[k] = Math.Max(connected ? status.Inputs[k].Peak : 0, _peaks[k] * 0.9f);
             var level = _peaks[k] <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_peaks[k]) + 60) / 60, 0, 1);
             ui.Meter(shell.T("seats.level"), level, warn: 0.8f, bad: 0.97f);
-            var profile = Math.Max(0, profiles.ToList().FindIndex(p => p.Id == seat.Profile.Id));
+            var profile = 0;
+            for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) profile = i;
             if (ui.Choice(shell.T("seats.profile"), ref profile, _names)) settings.Assign(k, profiles[profile].Id);
             ui.PopId();
         }
