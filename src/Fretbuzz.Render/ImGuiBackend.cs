@@ -21,9 +21,9 @@ public sealed unsafe class ImGuiBackend : IWindowEvents, IDisposable
     private ImGuiMouseCursor _cursor = ImGuiMouseCursor.Arrow;
     private static nint _clipboard;
 
-    public ImGuiBackend(GL gl)
+    public ImGuiBackend(Renderer renderer)
     {
-        _gl = gl;
+        var gl = _gl = renderer.Gl;
         ImGui.CreateContext();
         var io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset | ImGuiBackendFlags.HasMouseCursors;
@@ -164,62 +164,62 @@ public sealed unsafe class ImGuiBackend : IWindowEvents, IDisposable
         SDL_SetCursor(c);
     }
 
-    public void Handle(in SDL_Event e)
+    /// <summary>Shows <paramref name="texture"/> (e.g. a <see cref="RenderTarget"/>) as an ImGui image of <paramref name="size"/>.</summary>
+    public static void Image(TextureHandle texture, Vector2 size) =>
+        ImGui.Image((nint)texture.Id, size, new Vector2(0, 1), new Vector2(1, 0)); // textures are bottom row first
+
+    public void Handle(in InputEvent e)
     {
         var io = ImGui.GetIO();
-        switch ((SDL_EventType)e.type)
+        switch (e.Kind)
         {
-            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
-                io.AddMousePosEvent(e.motion.x, e.motion.y);
+            case InputKind.PointerMove:
+                io.AddMousePosEvent(e.X, e.Y);
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
-            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
-                var button = e.button.button switch { 1 => 0, 3 => 1, 2 => 2, 4 => 3, 5 => 4, _ => -1 };
-                if (button >= 0) io.AddMouseButtonEvent(button, e.button.down);
+            case InputKind.PointerDown:
+            case InputKind.PointerUp:
+                io.AddMouseButtonEvent((int)e.Button, e.Kind == InputKind.PointerDown);
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
-                io.AddMouseWheelEvent(-e.wheel.x, e.wheel.y);
+            case InputKind.Wheel:
+                io.AddMouseWheelEvent(-e.X, e.Y);
                 break;
-            case SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            case InputKind.PointerLeave:
                 io.AddMousePosEvent(-float.MaxValue, -float.MaxValue);
                 break;
-            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED:
-            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:
-                io.AddFocusEvent((SDL_EventType)e.type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED);
+            case InputKind.FocusGained:
+            case InputKind.FocusLost:
+                io.AddFocusEvent(e.Kind == InputKind.FocusGained);
                 break;
-            case SDL_EventType.SDL_EVENT_TEXT_INPUT:
-                ImGuiNative.ImGuiIO_AddInputCharactersUTF8(io.NativePtr, e.text.text);
+            case InputKind.Text:
+                io.AddInputCharacter((uint)e.Char.Value);
                 break;
-            case SDL_EventType.SDL_EVENT_KEY_DOWN:
-            case SDL_EventType.SDL_EVENT_KEY_UP:
-                var mod = e.key.mod;
-                io.AddKeyEvent(ImGuiKey.ModCtrl, (mod & SDL_Keymod.SDL_KMOD_CTRL) != 0);
-                io.AddKeyEvent(ImGuiKey.ModShift, (mod & SDL_Keymod.SDL_KMOD_SHIFT) != 0);
-                io.AddKeyEvent(ImGuiKey.ModAlt, (mod & SDL_Keymod.SDL_KMOD_ALT) != 0);
-                io.AddKeyEvent(ImGuiKey.ModSuper, (mod & SDL_Keymod.SDL_KMOD_GUI) != 0);
-                var key = Map(e.key.key);
-                if (key != ImGuiKey.None) io.AddKeyEvent(key, e.key.down);
+            case InputKind.KeyDown:
+            case InputKind.KeyUp:
+                io.AddKeyEvent(ImGuiKey.ModCtrl, (e.Mods & KeyMods.Ctrl) != 0);
+                io.AddKeyEvent(ImGuiKey.ModShift, (e.Mods & KeyMods.Shift) != 0);
+                io.AddKeyEvent(ImGuiKey.ModAlt, (e.Mods & KeyMods.Alt) != 0);
+                io.AddKeyEvent(ImGuiKey.ModSuper, (e.Mods & KeyMods.Super) != 0);
+                var key = Map(e.Key);
+                if (key != ImGuiKey.None) io.AddKeyEvent(key, e.Kind == InputKind.KeyDown);
                 break;
         }
     }
 
-    internal static ImGuiKey Map(SDL_Keycode k)
+    private static ImGuiKey Map(Key k)
     {
-        if (k >= SDL_Keycode.SDLK_A && k <= SDL_Keycode.SDLK_Z) return ImGuiKey.A + (int)(k - SDL_Keycode.SDLK_A);
-        if (k >= SDL_Keycode.SDLK_0 && k <= SDL_Keycode.SDLK_9) return ImGuiKey._0 + (int)(k - SDL_Keycode.SDLK_0);
-        if (k >= SDL_Keycode.SDLK_F1 && k <= SDL_Keycode.SDLK_F12) return ImGuiKey.F1 + (int)(k - SDL_Keycode.SDLK_F1);
+        if (k >= Key.A && k <= Key.Z) return ImGuiKey.A + (k - Key.A);
+        if (k >= Key.D0 && k <= Key.D9) return ImGuiKey._0 + (k - Key.D0);
+        if (k >= Key.F1 && k <= Key.F12) return ImGuiKey.F1 + (k - Key.F1);
         return k switch
         {
-            SDL_Keycode.SDLK_TAB => ImGuiKey.Tab, SDL_Keycode.SDLK_LEFT => ImGuiKey.LeftArrow, SDL_Keycode.SDLK_RIGHT => ImGuiKey.RightArrow,
-            SDL_Keycode.SDLK_UP => ImGuiKey.UpArrow, SDL_Keycode.SDLK_DOWN => ImGuiKey.DownArrow, SDL_Keycode.SDLK_PAGEUP => ImGuiKey.PageUp,
-            SDL_Keycode.SDLK_PAGEDOWN => ImGuiKey.PageDown, SDL_Keycode.SDLK_HOME => ImGuiKey.Home, SDL_Keycode.SDLK_END => ImGuiKey.End,
-            SDL_Keycode.SDLK_INSERT => ImGuiKey.Insert, SDL_Keycode.SDLK_DELETE => ImGuiKey.Delete, SDL_Keycode.SDLK_BACKSPACE => ImGuiKey.Backspace,
-            SDL_Keycode.SDLK_SPACE => ImGuiKey.Space, SDL_Keycode.SDLK_RETURN => ImGuiKey.Enter, SDL_Keycode.SDLK_KP_ENTER => ImGuiKey.KeypadEnter,
-            SDL_Keycode.SDLK_ESCAPE => ImGuiKey.Escape, SDL_Keycode.SDLK_LCTRL => ImGuiKey.LeftCtrl, SDL_Keycode.SDLK_RCTRL => ImGuiKey.RightCtrl,
-            SDL_Keycode.SDLK_LSHIFT => ImGuiKey.LeftShift, SDL_Keycode.SDLK_RSHIFT => ImGuiKey.RightShift, SDL_Keycode.SDLK_LALT => ImGuiKey.LeftAlt,
-            SDL_Keycode.SDLK_RALT => ImGuiKey.RightAlt, SDL_Keycode.SDLK_LGUI => ImGuiKey.LeftSuper, SDL_Keycode.SDLK_RGUI => ImGuiKey.RightSuper,
-            SDL_Keycode.SDLK_MINUS => ImGuiKey.Minus, SDL_Keycode.SDLK_EQUALS => ImGuiKey.Equal, SDL_Keycode.SDLK_PERIOD => ImGuiKey.Period,
-            SDL_Keycode.SDLK_COMMA => ImGuiKey.Comma, SDL_Keycode.SDLK_SLASH => ImGuiKey.Slash, SDL_Keycode.SDLK_SEMICOLON => ImGuiKey.Semicolon,
+            Key.Tab => ImGuiKey.Tab, Key.Left => ImGuiKey.LeftArrow, Key.Right => ImGuiKey.RightArrow, Key.Up => ImGuiKey.UpArrow,
+            Key.Down => ImGuiKey.DownArrow, Key.PageUp => ImGuiKey.PageUp, Key.PageDown => ImGuiKey.PageDown, Key.Home => ImGuiKey.Home,
+            Key.End => ImGuiKey.End, Key.Insert => ImGuiKey.Insert, Key.Delete => ImGuiKey.Delete, Key.Backspace => ImGuiKey.Backspace,
+            Key.Space => ImGuiKey.Space, Key.Enter => ImGuiKey.Enter, Key.KeypadEnter => ImGuiKey.KeypadEnter, Key.Escape => ImGuiKey.Escape,
+            Key.LeftCtrl => ImGuiKey.LeftCtrl, Key.RightCtrl => ImGuiKey.RightCtrl, Key.LeftShift => ImGuiKey.LeftShift,
+            Key.RightShift => ImGuiKey.RightShift, Key.LeftAlt => ImGuiKey.LeftAlt, Key.RightAlt => ImGuiKey.RightAlt,
+            Key.LeftSuper => ImGuiKey.LeftSuper, Key.RightSuper => ImGuiKey.RightSuper, Key.Minus => ImGuiKey.Minus, Key.Equals => ImGuiKey.Equal,
+            Key.Period => ImGuiKey.Period, Key.Comma => ImGuiKey.Comma, Key.Slash => ImGuiKey.Slash, Key.Semicolon => ImGuiKey.Semicolon,
             _ => ImGuiKey.None,
         };
     }

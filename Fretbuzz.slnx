@@ -36,6 +36,7 @@
     <Project Path="src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
     <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
     <Project Path="src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <Project Path="src/Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
     <Project Path="src/Fretbuzz.Views/Fretbuzz.Views.csproj" />
   </Folder>
   <Folder Name="/tools/">
@@ -56,6 +57,7 @@
     <Project Path="tests/Fretbuzz.Plugins.Tests/Fretbuzz.Plugins.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Sdk.Tests/Fretbuzz.Sdk.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Songs.Tests/Fretbuzz.Songs.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Ui.Tests/Fretbuzz.Ui.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Views.Tests/Fretbuzz.Views.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app's own UI layer (ADR 0012): immediate-mode widgets with focus navigation, written into a DrawList.
+       Depends on Fretbuzz.Render only; needs no graphics context, so layout and focus are tested without a window.
+       Nothing allocates per frame once the buffers have grown. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Ui.Tests" />
+    <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
+  </ItemGroup>
+</Project>

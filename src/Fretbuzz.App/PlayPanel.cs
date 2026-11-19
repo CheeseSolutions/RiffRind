@@ -6,7 +6,6 @@ using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Views;
 using ImGuiNET;
-using Silk.NET.OpenGL;
 
 namespace Fretbuzz.App;
 
@@ -29,17 +28,17 @@ internal sealed class PlayPanel : IDisposable
     private readonly PlayDetection _detection;
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
-    public PlayPanel(GL gl, Font font, AppHost app, SongsPanel songs, PlayDetection detection, double? seek)
+    public PlayPanel(Renderer renderer, Font font, AppHost app, SongsPanel songs, PlayDetection detection, double? seek)
     {
         _detection = detection;
         _app = app;
         _session = app.Session;
         _songs = songs;
         _seekOnOpen = seek;
-        _target = new RenderTarget(gl, samples: 4);
-        _tabTarget = new RenderTarget(gl, samples: 4);
-        _highway = new HighwayView(gl, font);
-        _tab = new TabView(gl, font);
+        _target = new RenderTarget(renderer, samples: 4);
+        _tabTarget = new RenderTarget(renderer, samples: 4);
+        _highway = new HighwayView(renderer, font);
+        _tab = new TabView(renderer, font);
     }
 
     public void Draw()
@@ -114,7 +113,7 @@ internal sealed class PlayPanel : IDisposable
     {
         var scale = ImGui.GetIO().DisplayFramebufferScale;
         draw(target, (int)(size.X * scale.X), (int)(size.Y * scale.Y));
-        ImGui.Image((nint)target.Texture, size, new Vector2(0, 1), new Vector2(1, 0));
+        ImGuiBackend.Image(target.Texture, size);
     }
 
     private void DrawViewSettings()

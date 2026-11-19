@@ -2,7 +2,6 @@ using System.Numerics;
 using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
-using Silk.NET.OpenGL;
 
 namespace Fretbuzz.Views;
 
@@ -19,7 +18,6 @@ public sealed class TabView : IDisposable
         Line = new(0.42f, 0.42f, 0.5f, 1), Mark = new(1f, 0.85f, 0.4f, 1), BendColor = new(0.6f, 0.88f, 1f, 1),
         Playhead = new(1f, 1f, 1f, 0.8f);
 
-    private readonly GL _gl;
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[64];
@@ -32,23 +30,22 @@ public sealed class TabView : IDisposable
     private bool _technical;
 
     public ViewSettings Settings { get; set; } = new();
+    /// <summary>The strings' colours (the theme's).</summary>
+    public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
     /// <summary>Detection results: hit numbers turn green, missed ones red; null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
     private static readonly Vector4 HitText = new(0.5f, 1f, 0.55f, 1), MissText = new(1f, 0.35f, 0.3f, 1);
 
-    public TabView(GL gl, Font font)
+    public TabView(Renderer renderer, Font font)
     {
-        _gl = gl;
-        _shapes = new ShapeBatch(gl);
-        _text = new TextBatch(gl, font);
+        _shapes = new ShapeBatch(renderer);
+        _text = new TextBatch(renderer, font);
     }
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time, bool technical)
     {
-        target.Begin(width, height);
-        _gl.ClearColor(_bg.X, _bg.Y, _bg.Z, 1);
-        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        target.Begin(width, height, ViewColors.Background);
         Layout(width, height, chart, time, technical);
 
         DrawGrid(chart);
@@ -100,7 +97,7 @@ public sealed class TabView : IDisposable
     {
         for (var s = 0; s < _strings; s++)
         {
-            var c = _technical ? Line : Vector4.Lerp(Line, ViewColors.String(s, _strings), 0.45f);
+            var c = _technical ? Line : Vector4.Lerp(Line, Palette.Color(s, _strings), 0.45f);
             _shapes.Rect(_left, StringY(s) - 0.75f, _width - _left, 1.5f, c);
         }
         var from = TimeAt(_left);
@@ -142,7 +139,7 @@ public sealed class TabView : IDisposable
         for (var s = 0; s < _strings && s < tuning.Length; s++)
         {
             var name = NoteNames[((tuning[s] % 12) + 12) % 12];
-            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : ViewColors.String(s, _strings), face: 1);
+            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : Palette.Color(s, _strings), face: 1);
         }
     }
 
@@ -213,7 +210,7 @@ public sealed class TabView : IDisposable
         var x = X(note.Time);
         var y = StringY(note.String);
         var past = Past(note.Time);
-        var color = _technical ? White : ViewColors.String(note.String, _strings);
+        var color = _technical ? White : Palette.Color(note.String, _strings);
         var end = note.Time + note.Sustain;
         var next = chart.NextOnString[i];
         ref readonly var after = ref next >= 0 ? ref chart.Notes[next] : ref note;

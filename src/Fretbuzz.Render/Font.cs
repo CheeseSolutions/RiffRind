@@ -5,7 +5,8 @@ namespace Fretbuzz.Render;
 
 /// <summary>
 /// Fonts packed into one texture atlas at startup (stb_truetype, 2×2 oversampling, mipmapped): ASCII, Latin-1
-/// and a few symbols the views use. Faces: 0 regular, 1 bold. Lookup never allocates.
+/// and a few symbols the views use. Faces: 0 regular, 1 bold. Lookup never allocates. Measuring needs no graphics
+/// context (tests lay text out without a window); the texture is created when the first batch draws with the font.
 /// </summary>
 public sealed unsafe class Font : IDisposable
 {
@@ -14,17 +15,18 @@ public sealed unsafe class Font : IDisposable
     public const float BakedPx = 56;
     private static readonly (int First, int Count)[] Ranges = [(32, 95), (160, 96), (0x2022, 1), (0x2190, 4), (0x266D, 3), (0x2013, 2)];
 
-    private readonly GL _gl;
+    private GL? _gl;
+    private byte[]? _pixels;
+    private uint _texture;
     private readonly StbTrueType.stbtt_packedchar[][] _glyphs; // [face * Ranges + range][index]
     private readonly float[] _ascent;
-    public uint Texture { get; }
     public int Faces { get; }
 
     public static string DefaultFolder => Path.Combine(AppContext.BaseDirectory, "fonts");
 
-    public Font(GL gl, params string[] files)
+    /// <param name="files">TrueType files, one per face; none: Noto Sans regular and bold from <see cref="DefaultFolder"/>.</param>
+    public Font(params string[] files)
     {
-        _gl = gl;
         if (files.Length == 0) files = [Path.Combine(DefaultFolder, "NotoSans-Regular.ttf"), Path.Combine(DefaultFolder, "NotoSans-Bold.ttf")];
         Faces = files.Length;
         _glyphs = new StbTrueType.stbtt_packedchar[Faces * Ranges.Length][];
@@ -55,17 +57,26 @@ public sealed unsafe class Font : IDisposable
                 }
             }
             StbTrueType.stbtt_PackEnd(context);
-
-            Texture = gl.GenTexture();
-            gl.BindTexture(TextureTarget.Texture2D, Texture);
-            gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
-            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.R8, AtlasSize, AtlasSize, 0, PixelFormat.Red, PixelType.UnsignedByte, px);
         }
+        _pixels = pixels;
+    }
+
+    /// <summary>The atlas as a texture of <paramref name="gl"/>'s context (created once; the pixels are then let go).</summary>
+    internal uint Upload(GL gl)
+    {
+        if (_texture != 0) return _texture;
+        _gl = gl;
+        _texture = gl.GenTexture();
+        gl.BindTexture(TextureTarget.Texture2D, _texture);
+        gl.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
+        gl.TexImage2D<byte>(TextureTarget.Texture2D, 0, InternalFormat.R8, AtlasSize, AtlasSize, 0, PixelFormat.Red, PixelType.UnsignedByte, _pixels);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
         gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
         gl.GenerateMipmap(TextureTarget.Texture2D);
+        _pixels = null;
+        return _texture;
     }
 
     /// <summary>Distance from the top of a line to the baseline, at <paramref name="px"/> pixels.</summary>
@@ -112,5 +123,10 @@ public sealed unsafe class Font : IDisposable
         return pen * px / BakedPx;
     }
 
-    public void Dispose() => _gl.DeleteTexture(Texture);
+    /// <summary>Frees the texture; call while the window's context still exists.</summary>
+    public void Dispose()
+    {
+        if (_texture != 0) _gl!.DeleteTexture(_texture);
+        _texture = 0;
+    }
 }

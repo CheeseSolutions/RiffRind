@@ -49,8 +49,9 @@
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
 | `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem |
 | `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, `AppHost` | Engine, Plugins, Songs, Game, Analysis |
-| `Render` | SDL3 window, OpenGL, ImGui backend, batches | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
-| `Views` | Highway and tab views | Render, Game |
+| `Render` | SDL3 window and input events, OpenGL behind `Renderer`, ImGui backend, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
+| `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |
+| `Views` | Highway and tab views | Render, Game, Ui (string colours) |
 | `App` | Composition root: screens and the dev UI, which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.

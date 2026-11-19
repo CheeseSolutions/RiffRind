@@ -1,0 +1,588 @@
+using System.Numerics;
+using Fretbuzz.Render;
+
+namespace Fretbuzz.Ui.Tests;
+
+/// <summary>The UI layer without a window: widgets write into the draw list, input comes from the test.</summary>
+public class UiTests
+{
+    private static readonly Font SharedFont = new(); // metrics only: no graphics context is ever created
+    private readonly Ui _ui = new(SharedFont);
+    private static readonly RectF Area = new(100, 100, 400, 500);
+
+    private void Frame(Action<Ui> body, float dt = 1 / 60f)
+    {
+        _ui.Begin(1280, 720, dt);
+        body(_ui);
+        _ui.End();
+    }
+
+    private void Key(Key key, KeyMods mods = KeyMods.None, bool repeat = false) =>
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.KeyDown, Key = key, Mods = mods, Repeat = repeat });
+
+    private void Pointer(InputKind kind, float x, float y) => _ui.Input.Handle(new InputEvent { Kind = kind, X = x, Y = y });
+
+    private void Click(float x, float y)
+    {
+        Pointer(InputKind.PointerMove, x, y);
+        Pointer(InputKind.PointerDown, x, y);
+        Pointer(InputKind.PointerUp, x, y);
+    }
+
+    private DrawCommand Find(string text)
+    {
+        foreach (var c in _ui.Draw.Commands)
+            if (c.Kind == DrawKind.Text && _ui.Draw.TextOf(c).SequenceEqual(text)) return c;
+        throw new Xunit.Sdk.XunitException($"No text \"{text}\" was drawn.");
+    }
+
+    [Fact]
+    public void A_column_stacks_widgets_and_a_row_shares_its_width()
+    {
+        RectF a = default, b = default, left = default, rest = default;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            a = ui.Reserve(40);
+            b = ui.Reserve(40);
+            ui.BeginRow([100, 0]);
+            left = ui.Reserve();
+            rest = ui.Reserve();
+            ui.EndRow();
+            ui.EndPanel();
+        });
+        Assert.Equal(new RectF(100, 100, 400, 40), a);
+        Assert.Equal(100 + 40 + _ui.Theme.Gap, b.Y);
+        Assert.Equal(100, left.W);
+        Assert.Equal(400 - 100 - _ui.Theme.Gap, rest.W);
+        Assert.Equal(Area.Right, rest.Right);
+        Assert.Equal(left.Y, rest.Y);
+    }
+
+    [Fact]
+    public void Units_follow_the_window_height_and_the_scale()
+    {
+        _ui.Begin(2560, 1440, 0);
+        _ui.End();
+        Assert.Equal(2, _ui.Unit);
+        Assert.Equal(1280, _ui.Width);
+        _ui.Scale = 1.5f;
+        _ui.Begin(2560, 1440, 0);
+        _ui.End();
+        Assert.Equal(3, _ui.Unit);
+        Assert.Equal(480, _ui.Height);
+        Assert.Equal(new RectF(30, 30, 60, 30), _ui.Px(new RectF(10, 10, 20, 10)));
+    }
+
+    /// <summary>Three buttons in a column; returns which were activated.</summary>
+    private (bool A, bool B, bool C) Buttons()
+    {
+        (bool, bool, bool) hit = default;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            hit = (ui.Button("A"), ui.Button("B"), ui.Button("C"));
+            ui.EndPanel();
+        });
+        return hit;
+    }
+
+    [Fact]
+    public void The_first_widget_gets_the_focus_and_arrows_move_it()
+    {
+        Buttons();
+        Assert.Equal(_ui.Id("A"), _ui.Focus);
+        Key(Render.Key.Down);
+        Buttons();
+        Assert.Equal(_ui.Id("B"), _ui.Focus);
+        Key(Render.Key.Up);
+        Key(Render.Key.Up); // nothing above A: it stays
+        Buttons();
+        Buttons();
+        Assert.Equal(_ui.Id("A"), _ui.Focus);
+        Key(Render.Key.Tab, KeyMods.Shift); // Previous wraps around
+        Buttons();
+        Assert.Equal(_ui.Id("C"), _ui.Focus);
+    }
+
+    [Fact]
+    public void Confirm_activates_the_focused_button_once()
+    {
+        Buttons();
+        Key(Render.Key.Down);
+        Buttons();
+        Key(Render.Key.Enter);
+        Assert.Equal((false, true, false), Buttons());
+        Assert.Equal((false, false, false), Buttons());
+        Key(Render.Key.Enter, repeat: true); // a held key doesn't confirm again
+        Assert.Equal((false, false, false), Buttons());
+    }
+
+    [Fact]
+    public void A_click_activates_and_focuses_and_hides_the_focus_mark()
+    {
+        Buttons();
+        Assert.True(_ui.FocusVisible);
+        Click(300, 100 + 2 * (40 + 8) + 20); // the middle of C
+        Assert.Equal((false, false, true), Buttons());
+        Assert.Equal(_ui.Id("C"), _ui.Focus);
+        Assert.False(_ui.FocusVisible);
+        Key(Render.Key.Up);
+        Buttons();
+        Assert.True(_ui.FocusVisible);
+    }
+
+    [Fact]
+    public void Left_and_right_move_within_a_row_and_down_leaves_it()
+    {
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.BeginRow([0, 0]);
+            ui.Button("L");
+            ui.Button("R");
+            ui.EndRow();
+            ui.Button("Below");
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(_ui.Id("R"), _ui.Focus);
+        Key(Render.Key.Down);
+        Screen();
+        Assert.Equal(_ui.Id("Below"), _ui.Focus);
+        Key(Render.Key.Up); // back to the nearer one above: both overlap, the left one is first
+        Screen();
+        Assert.Equal(_ui.Id("L"), _ui.Focus);
+    }
+
+    [Fact]
+    public void A_disabled_widget_is_skipped()
+    {
+        var hit = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Button("A");
+            ui.BeginDisabled();
+            hit |= ui.Button("B");
+            ui.EndDisabled();
+            ui.Button("C");
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Down);
+        Screen();
+        Assert.Equal(_ui.Id("C"), _ui.Focus);
+        Click(300, 100 + 48 + 20);
+        Screen();
+        Assert.False(hit);
+    }
+
+    [Fact]
+    public void A_slider_steps_with_left_and_right_and_keeps_the_focus()
+    {
+        var value = 0.5f;
+        var changed = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            changed = ui.Slider("Volume", ref value, 0, 1, 0.25f);
+            ui.Button("Other");
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Right);
+        Screen();
+        Assert.True(changed);
+        Assert.Equal(0.75f, value);
+        Assert.Equal(_ui.Id("Volume"), _ui.Focus);
+        Key(Render.Key.Right);
+        Screen();
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(1f, value);
+        Assert.False(changed); // already at the end
+        Find("1"); // the value is shown
+    }
+
+    [Fact]
+    public void A_slider_follows_the_pointer()
+    {
+        var value = 0f;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Slider("Volume", ref value, 0, 100, 1);
+            ui.EndPanel();
+        });
+        Screen();
+        Pointer(InputKind.PointerMove, 480, 120);
+        Pointer(InputKind.PointerDown, 480, 120);
+        Screen();
+        Assert.InRange(value, 1, 100);
+        var first = value;
+        Pointer(InputKind.PointerMove, 300, 120); // dragged left, past the start of the track
+        Screen();
+        Assert.True(value < first);
+    }
+
+    [Fact]
+    public void A_toggle_flips_and_a_choice_goes_around()
+    {
+        var on = false;
+        var index = 2;
+        string[] options = ["One", "Two", "Three"];
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Toggle("Mute", ref on);
+            ui.Choice("Mode", ref index, options);
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Space);
+        Screen();
+        Assert.True(on);
+        Find("On");
+        Key(Render.Key.Down);
+        Screen();
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(0, index);
+        Find("One");
+        Key(Render.Key.Left);
+        Screen();
+        Assert.Equal(2, index);
+    }
+
+    [Fact]
+    public void A_text_field_takes_the_keys_while_it_is_edited()
+    {
+        var text = new TextBuffer("ab");
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.TextField("Name", text);
+            ui.Button("Other");
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Assert.True(_ui.WantsText);
+        // Typing, with the cursor moved by Left: the arrow is not navigation now.
+        Key(Render.Key.Left);
+        Screen();
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.Text, Char = new System.Text.Rune('X') });
+        Key(Render.Key.Space);
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.Text, Char = new System.Text.Rune(' ') });
+        Screen();
+        Assert.Equal("aX b", text.ToString());
+        Assert.Equal(_ui.Id("Name"), _ui.Focus);
+        Key(Render.Key.Backspace);
+        Screen();
+        Assert.Equal("aXb", text.ToString());
+        Key(Render.Key.Enter);
+        Screen();
+        Assert.False(_ui.WantsText);
+        Key(Render.Key.Down);
+        Screen();
+        Assert.Equal(_ui.Id("Other"), _ui.Focus);
+    }
+
+    [Fact]
+    public void Space_does_not_start_typing_so_its_late_character_is_not_text()
+    {
+        var text = new TextBuffer("ab");
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.TextField("Name", text);
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Space);
+        Screen();
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.Text, Char = new System.Text.Rune(' ') }); // a frame after its key
+        Screen();
+        Assert.False(_ui.WantsText);
+        Assert.Equal("ab", text.ToString());
+    }
+
+    [Fact]
+    public void A_list_draws_only_the_rows_in_view()
+    {
+        var selected = 0;
+        var drawn = 0;
+        ListRange range = default;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Button("Above");
+            range = ui.BeginList("songs", 100_000, ref selected, 400);
+            for (var i = range.First; i < range.End; i++) { ui.ListRow(i, "row"); drawn++; }
+            ui.EndList();
+            ui.EndPanel();
+        });
+        Screen();
+        Assert.Equal(new ListRange(0, 10), range);
+        Assert.Equal(10, drawn);
+
+        // Into the list, then down past the last visible row: the list scrolls with the selection.
+        Key(Render.Key.Down);
+        Screen();
+        Assert.Equal(_ui.Id("songs"), _ui.Focus);
+        for (var i = 0; i < 12; i++) { Key(Render.Key.Down, repeat: true); Screen(); }
+        Assert.Equal(12, selected);
+        Assert.Equal(13, range.End);
+        Key(Render.Key.End);
+        Screen();
+        Assert.Equal(99_999, selected);
+        Assert.Equal(100_000, range.End);
+        Assert.Equal(10, range.End - range.First);
+
+        // Up on the first row leaves the list.
+        Key(Render.Key.Home);
+        Screen();
+        Key(Render.Key.Up);
+        Screen();
+        Assert.Equal(_ui.Id("Above"), _ui.Focus);
+    }
+
+    [Fact]
+    public void A_list_row_is_selected_by_a_click_and_activated_by_the_next_or_by_confirm()
+    {
+        var selected = 0;
+        var activated = -1;
+        void Screen() => Frame(ui =>
+        {
+            activated = -1;
+            ui.BeginPanel(Area);
+            var range = ui.BeginList("songs", 50, ref selected, 400);
+            for (var i = range.First; i < range.End; i++) if (ui.ListRow(i, "row")) activated = i;
+            ui.EndList();
+            ui.EndPanel();
+        });
+        Screen();
+        Click(300, 100 + 3 * 40 + 20);
+        Screen();
+        Assert.Equal(3, selected);
+        Assert.Equal(-1, activated);
+        Click(300, 100 + 3 * 40 + 20);
+        Screen();
+        Assert.Equal(3, activated);
+        Key(Render.Key.Down);
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Assert.Equal(4, activated);
+
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.Wheel, Y = -1 }); // the wheel scrolls without moving the selection
+        Screen();
+        Screen();
+        Assert.Equal(4, selected);
+    }
+
+    [Fact]
+    public void A_scroll_area_brings_the_focused_widget_into_view_and_hides_the_rest_from_the_pointer()
+    {
+        var hit = -1;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.BeginScroll("settings", 100);
+            for (var i = 0; i < 10; i++)
+            {
+                ui.PushId(i);
+                if (ui.Button("Item")) hit = i;
+                ui.PopId();
+            }
+            ui.EndScroll();
+            ui.EndPanel();
+        });
+        Screen();
+        // Item 5 would be at y = 100 + 5 * 48, outside the 100-unit view: a click there does nothing.
+        Click(300, 100 + 5 * 48 + 20);
+        Screen();
+        Assert.Equal(-1, hit);
+        for (var i = 0; i < 5; i++) { Key(Render.Key.Down); Screen(); }
+        Key(Render.Key.Enter);
+        Screen();
+        Screen();
+        Assert.Equal(5, hit);
+        // The focused button is now drawn inside the view.
+        var view = _ui.Px(new RectF(100, 100, 400, 100));
+        var marks = 0;
+        foreach (var c in _ui.Draw.Commands)
+            if (c.Kind == DrawKind.Rect && c.Stroke > 0) { marks++; Assert.True(c.Rect.Y >= view.Y && c.Rect.Bottom <= view.Bottom); }
+        Assert.Equal(1, marks);
+    }
+
+    [Fact]
+    public void Back_reaches_the_screen_when_no_widget_uses_it()
+    {
+        var back = false;
+        Key(Render.Key.Escape);
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Button("A");
+            ui.EndPanel();
+            back = ui.Back();
+        });
+        Assert.True(back);
+    }
+
+    [Fact]
+    public void The_hint_bar_shows_the_actions_and_back_can_be_clicked()
+    {
+        NavHint[] hints = [new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
+        var back = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.HintBar(hints);
+            back = ui.Back();
+        });
+        Screen();
+        var label = Find("Back");
+        Find("Enter");
+        Click(label.Rect.X + 2, label.Rect.Y + 4); // pixels are units at 720 lines
+        Screen();
+        Screen();
+        Assert.True(back);
+    }
+
+    [Fact]
+    public void Toasts_show_for_their_time_and_the_oldest_gives_way()
+    {
+        _ui.Toast("first", seconds: 1);
+        Frame(_ => { }, dt: 0.5f);
+        Find("first");
+        Assert.Equal(1, _ui.Toasts);
+        Frame(_ => { }, dt: 0.6f);
+        Assert.Equal(0, _ui.Toasts);
+        for (var i = 0; i < 6; i++) _ui.Toast($"toast {i}");
+        Assert.Equal(4, _ui.Toasts);
+        Frame(_ => { });
+        Find("toast 5");
+        Assert.Throws<Xunit.Sdk.XunitException>(() => Find("toast 1"));
+    }
+
+    [Fact]
+    public void Long_text_is_clipped_to_its_place()
+    {
+        Frame(ui =>
+        {
+            ui.BeginPanel(new RectF(0, 0, 60, 100));
+            ui.Label("A text much longer than sixty units");
+            ui.EndPanel();
+        });
+        var text = Find("A text much longer than sixty units");
+        Assert.Equal(60, text.Clip.W);
+    }
+
+    [Fact]
+    public void A_frame_does_not_allocate()
+    {
+        var volume = 0.3f;
+        var mute = false;
+        var mode = 0;
+        var selected = 0;
+        string[] modes = ["Highway", "Tab"];
+        string[] rows = [.. Enumerable.Range(0, 200).Select(i => $"Song {i}")];
+        NavHint[] hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
+        var name = new TextBuffer("Player");
+        void Screen()
+        {
+            _ui.Begin(1920, 1080, 1 / 60f);
+            _ui.BeginPanel(new RectF(20, 20, 500, 600), frame: true);
+            _ui.Label("Gallery", TextStyle.Title);
+            _ui.Button("Play");
+            _ui.Slider("Volume", ref volume, 0, 1, 0.01f, "0.00", " dB");
+            _ui.Toggle("Mute", ref mute);
+            _ui.Choice("View", ref mode, modes);
+            _ui.TextField("Name", name);
+            _ui.Meter("Input", volume, hold: 0.8f);
+            _ui.BeginScroll("scroll", 80);
+            _ui.Button("One");
+            _ui.Button("Two");
+            _ui.Button("Three");
+            _ui.EndScroll();
+            _ui.EndPanel();
+            _ui.BeginPanel(new RectF(540, 20, 500, 600));
+            var range = _ui.BeginList("list", rows.Length, ref selected, 500);
+            for (var i = range.First; i < range.End; i++) _ui.ListRow(i, rows[i]);
+            _ui.EndList();
+            _ui.EndPanel();
+            _ui.HintBar(hints);
+            _ui.End();
+        }
+        _ui.Toast("Warm");
+        for (var i = 0; i < 10; i++) Screen(); // buffers grow, code is compiled
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 200; i++)
+        {
+            Key(i % 2 == 0 ? Render.Key.Down : Render.Key.Right, repeat: true);
+            Pointer(InputKind.PointerMove, 600 + i, 300);
+            Screen();
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+}
+
+public class SupportTests
+{
+    [Fact]
+    public void A_missing_string_shows_its_key_and_entries_can_be_replaced()
+    {
+        var strings = new Strings();
+        Assert.Equal("Back", strings["ui.hint.back"]);
+        Assert.Equal("menu.play", strings["menu.play"]);
+        strings.Add("menu.play", "Play").Add("ui.hint.back", "Zurück");
+        Assert.Equal("Play", strings["menu.play"]);
+        Assert.Equal("Zurück", strings["ui.hint.back"]);
+    }
+
+    [Fact]
+    public void String_colours_match_across_instruments_in_both_palettes()
+    {
+        foreach (var palette in new[] { StringPalette.Standard, StringPalette.ColorBlind })
+        {
+            Assert.Equal(palette.Color(0, 6), palette.Color(0, 4));  // low E
+            Assert.Equal(palette.Color(5, 6), palette.Color(6, 7));  // high e on a 7-string
+            var colours = Enumerable.Range(0, 8).Select(s => palette.Color(s, 8)).Distinct().Count();
+            Assert.Equal(8, colours);
+        }
+    }
+
+    [Fact]
+    public void Clip_rectangles_nest()
+    {
+        var list = new DrawList();
+        list.PushClip(new RectF(0, 0, 100, 100));
+        list.PushClip(new RectF(50, 50, 100, 100));
+        list.Rect(new RectF(0, 0, 10, 10), Vector4.One);
+        list.PopClip();
+        list.Rect(new RectF(0, 0, 10, 10), Vector4.One);
+        list.PopClip();
+        Assert.Equal(new RectF(50, 50, 50, 50), list[0].Clip);
+        Assert.Equal(new RectF(0, 0, 100, 100), list[1].Clip);
+        Assert.Throws<InvalidOperationException>(list.PopClip);
+    }
+
+    [Fact]
+    public void A_text_buffer_edits_at_its_cursor_and_stops_when_full()
+    {
+        var text = new TextBuffer("abc", capacity: 4);
+        text.Cursor = 1;
+        Assert.True(text.Insert('X'));
+        Assert.False(text.Insert('Y'));
+        Assert.Equal("aXbc", text.ToString());
+        Assert.True(text.Remove(before: false));
+        Assert.Equal("aXc", text.ToString());
+        text.Cursor = 0;
+        Assert.False(text.Remove(before: true));
+    }
+}

@@ -3,7 +3,6 @@ using System.Numerics;
 using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
-using Silk.NET.OpenGL;
 
 namespace Fretbuzz.Views;
 
@@ -19,7 +18,6 @@ public sealed class HighwayView : IDisposable
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
 
-    private readonly GL _gl;
     private readonly BoxBatch _opaque, _translucent;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[128];
@@ -31,6 +29,8 @@ public sealed class HighwayView : IDisposable
     private float _textScale;
 
     public ViewSettings Settings { get; set; } = new();
+    /// <summary>The strings' colours (the theme's).</summary>
+    public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
@@ -40,12 +40,11 @@ public sealed class HighwayView : IDisposable
     /// <summary>How long a pending gem waits at the now line for its verdict.</summary>
     private const double Wait = 0.35;
 
-    public HighwayView(GL gl, Font font)
+    public HighwayView(Renderer renderer, Font font)
     {
-        _gl = gl;
-        _opaque = new BoxBatch(gl);
-        _translucent = new BoxBatch(gl, 8192);
-        _text = new TextBatch(gl, font);
+        _opaque = new BoxBatch(renderer);
+        _translucent = new BoxBatch(renderer, 8192);
+        _text = new TextBatch(renderer, font);
     }
 
     private float Mirror => Settings.LeftHanded ? -1f : 1f;
@@ -56,7 +55,7 @@ public sealed class HighwayView : IDisposable
     private double Ahead => Length / Speed;
 
     private float StringY(int s, int strings) => BaseY + (Settings.LowStringOnTop ? strings - 1 - s : s) * StringGap;
-    private static Vector4 StringColor(int s, int strings) => ViewColors.String(s, strings);
+    private Vector4 StringColor(int s, int strings) => Palette.Color(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time)
@@ -67,9 +66,7 @@ public sealed class HighwayView : IDisposable
         _width = width;
         _height = height;
         _textScale = height / 720f;
-        target.Begin(width, height);
-        _gl.ClearColor(Background.X, Background.Y, Background.Z, 1);
-        _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        target.Begin(width, height, Background);
 
         UpdateCamera(chart, time, dt, (float)width / Math.Max(1, height));
         _opaque.Clear();

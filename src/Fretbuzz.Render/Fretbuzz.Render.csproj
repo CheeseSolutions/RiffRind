@@ -5,10 +5,12 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ppy.SDL3-CS" />
-    <PackageReference Include="Silk.NET.OpenGL" />
+    <!-- Private to this project: other projects can't compile against the window, graphics or font libraries
+         (they still get them at run time). Dear ImGui stays visible: the developer panels call it directly. -->
+    <PackageReference Include="ppy.SDL3-CS" PrivateAssets="compile" />
+    <PackageReference Include="Silk.NET.OpenGL" PrivateAssets="compile" />
+    <PackageReference Include="StbTrueTypeSharp" PrivateAssets="compile" />
     <PackageReference Include="ImGui.NET" />
-    <PackageReference Include="StbTrueTypeSharp" />
   </ItemGroup>
   <ItemGroup>
     <!-- Noto Sans (SIL OFL 1.1, unmodified; fonts may be OFL, see PLAN §1). -->

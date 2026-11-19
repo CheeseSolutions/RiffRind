@@ -166,7 +166,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | A | Name | Scope | Verification (by you) |
 |---|---|---|---|
 | A1 | Application layer | `Fretbuzz.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Done on `a1-app-core`, see [A1-app-core.md](A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
-| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `Fretbuzz.Render`; `Fretbuzz.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery | The gallery works with keyboard only and with mouse only |
+| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `Fretbuzz.Render`; `Fretbuzz.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery. *Done on `a2-render-ui`, see [A2-render-ui.md](A2-render-ui.md)* | The gallery works with keyboard only and with mouse only |
 | A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures | Start → pick a song → play → pause → back, without the overlay |
 | A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen | The A3 path with the guitar only; few false triggers while noodling |
 | A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders | From a fresh configuration folder to playing a song |
@@ -200,6 +200,7 @@ fretbuzz/
     Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
     Fretbuzz.Game/      charts, detection plan, song session, playback, takes
     Fretbuzz.Render/ .Views/  SDL3 + OpenGL renderer, highway and tab views
+    Fretbuzz.Ui/        own UI layer: immediate-mode widgets, focus navigation, theme (ADR 0012)
     Fretbuzz.AppCore/   the application without a screen: settings, profiles, engine session, tones (ADR 0012)
     Fretbuzz.App/       composition root + UI
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
