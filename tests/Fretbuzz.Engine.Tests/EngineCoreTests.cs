@@ -218,6 +218,51 @@ public unsafe class EngineCoreTests
     }
 
     [Fact]
+    public void A_chain_switch_dips_to_silence_instead_of_jumping()
+    {
+        // 0.5 in; the first chain passes it, the second takes 20 dB off: an instant swap would jump by 0.45.
+        Assert.Null(EngineCore.SetChain(0, Spec(("v", "volume", [("volume", 0f)]))));
+        for (var i = 0; i < N; i++) _in[i] = 0.5f;
+        var output = new List<float>();
+        var stop = false;
+        var audio = new Thread(() =>
+        {
+            while (!Volatile.Read(ref stop))
+            {
+                Run();
+                lock (output) output.AddRange(_l);
+                Thread.Sleep(1);
+            }
+        });
+        audio.Start();
+        try
+        {
+            Thread.Sleep(30);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Null(EngineCore.SetChain(0, Spec(("w", "volume", [("volume", -20f)]))));
+            Assert.True(clock.ElapsedMilliseconds < 200, $"the switch took {clock.ElapsedMilliseconds} ms");
+            Assert.Equal("w", EngineCore.ChainOf(0).IdOf(0)); // SetChain returns once the audio thread has swapped
+            Thread.Sleep(30);
+        }
+        finally
+        {
+            Volatile.Write(ref stop, true);
+            audio.Join();
+        }
+        float[] samples;
+        lock (output) samples = [.. output];
+        var step = 0.5f / (float)(EngineCore.SwitchFadeSeconds * 48000);
+        var jump = 0f;
+        for (var i = 1; i < samples.Length; i++) jump = Math.Max(jump, Math.Abs(samples[i] - samples[i - 1]));
+        Assert.InRange(jump, step * 0.5f, step * 1.5f);     // one fade step, never the 0.45 of a hard swap
+        Assert.Equal(0.5f, samples[0], 3);
+        Assert.Contains(samples, v => v == 0);               // it went through silence
+        Assert.Equal(0.05f, samples[^1], 3);
+        var silent = samples.Count(v => v == 0);
+        Assert.InRange(silent, 1, 4 * N);                    // and not for long: the rest of one block, at most a few
+    }
+
+    [Fact]
     public void Chain_processes_the_input_and_a_stereo_effect_splits_the_output()
     {
         Assert.Null(EngineCore.SetChain(0, Spec(("v", "volume", [("volume", -6.0206f)]))));

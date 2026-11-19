@@ -33,11 +33,28 @@ public sealed class ToneService : IDisposable
     /// <summary>What went wrong the last time a chain was installed or presets were read, or null.</summary>
     public string? Message { get; set; }
 
+    private readonly ChainSpec?[] _songTones = new ChainSpec?[EngineAbi.MaxInputs];
+
     /// <summary>Installs every player's chain (start-up, after plugins changed). Inputs without a player get an empty one.</summary>
     public void ApplyAll()
     {
-        for (var k = 0; k < EngineAbi.MaxInputs; k++) Install(k, k < _settings.Players.Count ? _settings.Players[k].Tone : new ChainSpec());
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+            Install(k, _songTones[k] ?? (k < _settings.Players.Count ? _settings.Players[k].Tone : new ChainSpec()));
     }
+
+    /// <summary>
+    /// Plays <paramref name="chain"/> on a player's input for the song being played, without touching the player's
+    /// own tone (ADR 0014); null goes back to the player's tone. The engine switches without a click.
+    /// </summary>
+    public void PlaySongTone(int player, ChainSpec? chain)
+    {
+        if ((uint)player >= (uint)_songTones.Length || ReferenceEquals(_songTones[player], chain)) return;
+        _songTones[player] = chain;
+        if ((uint)player < (uint)_settings.Players.Count) Install(player, chain ?? _settings.Players[player].Tone);
+    }
+
+    /// <summary>Whether a song's tone, not the player's own, is on the player's input.</summary>
+    public bool HasSongTone(int player) => (uint)player < (uint)_songTones.Length && _songTones[player] is not null;
 
     /// <summary>
     /// Makes <paramref name="chain"/> a player's tone. <paramref name="rebuild"/>: blocks were added, removed, reordered
@@ -51,6 +68,7 @@ public sealed class ToneService : IDisposable
         if (rebuild)
         {
             Message = null;
+            _songTones[player] = null; // the player edits their tone: that is what they want to hear
             Install(player, chain);
         }
     }

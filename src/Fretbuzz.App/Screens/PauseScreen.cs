@@ -16,7 +16,9 @@ internal sealed class PauseScreen(ShellContext shell, bool ended) : IScreen
         var clock = shell.App.Session.Clock;
         ui.Draw.Rect(ui.Px(ui.Screen), new Vector4(0, 0, 0, 0.6f));
         const float width = 360;
-        var rows = ended ? 3 : 4;
+        var session = shell.App.Session;
+        var tones = session.Song is { } song && session.TrackIndex >= 0 && song.Tracks[session.TrackIndex].ToneNames.Count > 0;
+        var rows = (ended ? 3 : 4) + (tones ? 1 : 0);
         var height = ui.Theme.HeadingSize * 1.4f + rows * (ui.Theme.RowHeight + ui.Theme.Gap) + ui.Theme.Gap + 2 * ui.Theme.Padding;
         ui.BeginPanel(new RectF((ui.Width - width) / 2, (ui.Height - height) / 2, width, height), frame: true);
         ui.Label(shell.T(ended ? "pause.ended" : "pause.title"), TextStyle.Heading, align: Align.Center);
@@ -28,6 +30,7 @@ internal sealed class PauseScreen(ShellContext shell, bool ended) : IScreen
             clock?.Seek(0);
             resume = true;
         }
+        if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
         if (ui.Button(shell.T("pause.settings"))) shell.Screens.Push(new SettingsScreen(shell));
         if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(2); // this menu and the Play screen
         ui.EndPanel();

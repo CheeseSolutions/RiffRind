@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fretbuzz.AppCore;
 using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
@@ -38,13 +39,25 @@ internal sealed class PlayScreen : IScreen
         _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}";
     }
 
-    public void Enter() => _shell.App.Session.Clock?.Play();
+    public void Enter()
+    {
+        var app = _shell.App;
+        var session = app.Session;
+        session.Clock?.Play();
+        // Tones the chart names that have no preset yet: say where to choose them.
+        if (session.Song is not { } song || session.Entry is not { } entry || session.TrackIndex < 0) return;
+        var track = song.Tracks[session.TrackIndex];
+        var key = SongTones.Key(entry, track);
+        var open = track.ToneNames.Count(tone => app.SongTones.ChoiceFor(key, tone) is null && app.SongTones.PresetFor(key, tone) is null);
+        if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
+    }
 
     public void Hide() => _detection.Hide();
 
     public void Leave()
     {
         _shell.App.Session.Clock?.Pause();
+        _shell.App.SongTones.Release(); // back to the player's own tone in the menus
         _detection.Dispose();
         _highway.Dispose();
         _tab.Dispose();
@@ -116,7 +129,11 @@ internal sealed class PlayScreen : IScreen
         var inner = bar.Inset(theme.Padding, 0);
         var third = inner.W / 3;
         ui.TextIn(new RectF(inner.X, inner.Y + 4, third * 1.4f, 26), _title, theme.Text);
-        ui.TextIn(new RectF(inner.X, inner.Y + 28, third * 1.4f, 18), track, theme.TextDim, TextStyle.Small);
+        ui.TextIn(new RectF(inner.X, inner.Y + 28, 150, 18), track, theme.TextDim, TextStyle.Small);
+        // The chart's tone, in the accent colour while a preset plays for it.
+        var tones = _shell.App.SongTones;
+        if (tones.Current.Length > 0)
+            ui.TextIn(new RectF(inner.X + 160, inner.Y + 28, third * 1.4f - 160, 18), tones.Current, tones.Preset is null ? theme.TextDim : theme.Accent, TextStyle.Small);
 
         Span<char> text = stackalloc char[64];
         double position = Math.Max(0, session.AudioTime), duration = session.Duration;

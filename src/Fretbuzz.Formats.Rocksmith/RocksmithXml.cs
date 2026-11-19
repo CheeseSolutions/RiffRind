@@ -177,7 +177,7 @@ public static class RocksmithXml
             : arrangement.Contains("combo", StringComparison.OrdinalIgnoreCase) ? TrackRole.Combo : TrackRole.Other;
         var name = arrangement.Length > 0 ? char.ToUpperInvariant(arrangement[0]) + arrangement[1..] : role.ToString();
         var alternate = props is not null && (props.Attribute("represent")?.Value == "0" || Prop("bonusArr"));
-        var info = new RsArrangementInfo(name, role, isBass, alternate, offsets, F(root.Element("centOffset")?.Value), sng.Metadata.Capo, toneNames);
+        var info = new RsArrangementInfo(name, role, isBass, alternate, offsets, F(root.Element("centOffset")?.Value), sng.Metadata.Capo, toneNames, Text("tonebase"));
         var songInfo = new SongInfo
         {
             Title = Text("title"), Artist = Text("artistName"), Album = Text("albumName"),

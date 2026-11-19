@@ -65,6 +65,8 @@ public sealed class RocksmithTests : IDisposable
         Assert.Equal(["riff", "solo"], track.Phrases.Select(p => p.Name));
         Assert.True(track.Phrases[1].IsSolo);
         Assert.Equal("Dist", Assert.Single(track.Tones).Name);
+        Assert.Equal("Clean", track.BaseTone);
+        Assert.Equal(["Clean", "Dist"], track.ToneNames);
     }
 
     [Fact]

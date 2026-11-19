@@ -170,7 +170,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures. *Merged 2026-11-19, checked by the user, see [A3-shell.md](A3-shell.md)* | Start → pick a song → play → pause → back, without the overlay |
 | A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen. *Done on `a4-guitar-nav`, see [A4-guitar-nav.md](A4-guitar-nav.md) and ADR 0013* | The A3 path with the guitar only; few false triggers while noodling |
 | A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders. *Done on `a5-first-run`, see [A5-first-run.md](A5-first-run.md)* | From a fresh configuration folder to playing a song |
-| A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine | A CDLC with tone changes switches without clicks |
+| A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine. *Done on `a6-song-tones`, see [A6-song-tones.md](A6-song-tones.md) and ADR 0014* | A CDLC with tone changes switches without clicks |
 
 Afterwards: M10, then a packaging milestone that includes the Windows verification (§9c).
 

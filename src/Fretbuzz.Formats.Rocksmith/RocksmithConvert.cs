@@ -5,7 +5,7 @@ namespace Fretbuzz.Formats.Rocksmith;
 
 /// <summary>What the manifest (or XML header) says about an arrangement.</summary>
 internal sealed record RsArrangementInfo(string Name, TrackRole Role, bool IsBass, bool IsAlternate, int[] TuningOffsets,
-    double CentOffset, int Capo, string[] ToneNames);
+    double CentOffset, int Capo, string[] ToneNames, string BaseTone = "");
 
 /// <summary>Turns a parsed SNG (or Rocksmith XML read into the same shape) into a <see cref="Track"/> and the song grid.</summary>
 internal static class RocksmithConvert
@@ -91,6 +91,7 @@ internal static class RocksmithConvert
             track.ShapeSpans.Sort((a, b) => a.Start.CompareTo(b.Start));
         }
 
+        track.BaseTone = info.BaseTone;
         foreach (var t in sng.Tones)
             track.Tones.Add(new ToneChange(t.Time, t.Id >= 0 && t.Id < info.ToneNames.Length ? info.ToneNames[t.Id] : $"Tone {(char)('A' + t.Id)}"));
         return track;
