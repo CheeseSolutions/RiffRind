@@ -54,7 +54,7 @@ public sealed class SongSyncEditorTests : IDisposable
         _settings = new SettingsStore(new AppPaths(Path.Combine(_dir, "config")));
         var engine = new FakeEngine();
         var audio = new EngineSession(engine, _settings);
-        _session = new SongSession(engine, () => audio.Status, () => _settings.Play);
+        _session = new SongSession(engine, () => audio.Status, _settings.Session);
     }
 
     public void Dispose()

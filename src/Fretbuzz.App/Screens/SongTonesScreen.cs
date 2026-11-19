@@ -1,5 +1,7 @@
 using Fretbuzz.AppCore;
 using Fretbuzz.Render;
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Library;
 using Fretbuzz.Ui;
 
 namespace Fretbuzz.App.Screens;
@@ -16,29 +18,34 @@ internal sealed class SongTonesScreen : IScreen
     ];
 
     private readonly ShellContext _shell;
-    private readonly string _key = "", _title = "";
-    private readonly IReadOnlyList<string> _tones = [];
-    private readonly string[] _presets;
+    private readonly string _title = "";
+    private readonly List<(string Key, string Tone, string Label)> _tones = [];
+    private readonly string[] _choices;
     private readonly int[] _choice;
 
-    public SongTonesScreen(ShellContext shell)
+    /// <summary>The tones of the parts being played.</summary>
+    public SongTonesScreen(ShellContext shell) : this(shell, shell.App.Session.Entry, [.. shell.App.Session.Parts.Select(p => p.Track).Distinct()]) { }
+
+    /// <summary>The tones of some parts of a song.</summary>
+    public SongTonesScreen(ShellContext shell, LibraryEntry? entry, IReadOnlyList<Track> tracks)
     {
         _shell = shell;
         var app = shell.App;
-        var session = app.Session;
-        _presets = [shell.T("tones.own"), .. app.Tones.Presets.User.Select(p => p.Name), .. PresetStore.Factory.Select(p => p.Name).Where(n => app.Tones.Presets.User.All(u => u.Name != n))];
-        if (session.Song is { } song && session.Entry is { } entry && session.TrackIndex >= 0)
+        _choices = [shell.T("tones.own"), .. app.Tones.Library.All.Select(t => t.Name)];
+        if (entry is not null)
         {
-            var track = song.Tracks[session.TrackIndex];
-            _key = SongTones.Key(entry, track);
-            _tones = track.ToneNames;
-            _title = $"{entry.Title} · {track.Name}";
+            _title = entry.Title;
+            foreach (var track in tracks)
+            {
+                var key = SongTones.Key(entry, track);
+                foreach (var tone in track.ToneNames) _tones.Add((key, tone, tracks.Count > 1 ? $"{track.Name}: {tone}" : tone));
+            }
         }
-        // What plays now for each tone: the player's choice, else the preset of the same name, else their own tone.
-        _choice = [.. _tones.Select(tone =>
+        // What plays now for each tone: the user's choice, else the library tone of the same name, else the gear's own tone.
+        _choice = [.. _tones.Select(t =>
         {
-            var chosen = app.SongTones.ChoiceFor(_key, tone) ?? tone;
-            return Math.Max(0, Array.FindIndex(_presets, 1, p => string.Equals(p, chosen, StringComparison.OrdinalIgnoreCase)));
+            var chosen = app.SongTones.ChoiceFor(t.Key, t.Tone) ?? t.Tone;
+            return Math.Max(0, Array.FindIndex(_choices, 1, p => string.Equals(p, chosen, StringComparison.OrdinalIgnoreCase)));
         })];
     }
 
@@ -56,8 +63,8 @@ internal sealed class SongTonesScreen : IScreen
         for (var i = 0; i < _tones.Count; i++)
         {
             ui.PushId(i);
-            if (ui.Choice(_tones[i], ref _choice[i], _presets))
-                _shell.App.SongTones.Choose(_key, _tones[i], _choice[i] == 0 ? "" : _presets[_choice[i]]);
+            if (ui.Choice(_tones[i].Label, ref _choice[i], _choices))
+                _shell.App.SongTones.Choose(_tones[i].Key, _tones[i].Tone, _choice[i] == 0 ? "" : _choices[_choice[i]]);
             ui.PopId();
         }
         ui.EndScroll();

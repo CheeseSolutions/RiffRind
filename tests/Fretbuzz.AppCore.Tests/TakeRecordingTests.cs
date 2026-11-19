@@ -12,7 +12,8 @@ public sealed class TakeRecordingTests : IDisposable
     public TakeRecordingTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out", RecordFolder = Folder });
+        _settings.Set(_settings.Machine with { OutputDevice = "out", RecordFolder = Folder });
+        _settings.AddGear("cable", 0);
         _session = new EngineSession(_engine, _settings);
         _recording = new TakeRecording(_session, _settings);
     }

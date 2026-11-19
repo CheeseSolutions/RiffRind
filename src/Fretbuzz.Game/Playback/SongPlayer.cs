@@ -1,5 +1,6 @@
 using Fretbuzz.Dsp;
 using Fretbuzz.Dsp.Resampling;
+using Fretbuzz.Dsp.Spectral;
 using Fretbuzz.Engine;
 using Fretbuzz.Songs;
 
@@ -22,6 +23,8 @@ public sealed class SongPlayer : IPlaybackClock
     private volatile bool _seeking;
     private long _baseFrame;           // output frame at the last flush
     private int _rate;                 // device rate the feeder resamples to (0 until the engine runs)
+    private double _speed = 1;         // as asked for (under _gate)
+    private double _playingSpeed = 1;  // what the audio in the ring was stretched with (the feeder's, read by Position)
     private volatile string? _error;
     private volatile bool _ended;
 
@@ -55,6 +58,25 @@ public sealed class SongPlayer : IPlaybackClock
     {
         get => _stream.Gain;
         set => _stream.Gain = Math.Clamp(value, 0f, 4f);
+    }
+
+    /// <summary>
+    /// How fast the song plays (0.25 to 2; the pitch stays, see <see cref="TimeStretcher"/>). A change restarts the
+    /// audio where it is, as a seek does.
+    /// </summary>
+    public double Speed
+    {
+        get { lock (_gate) return _speed; }
+        set
+        {
+            value = Math.Clamp(value, 0.25, 2);
+            lock (_gate)
+            {
+                if (value == _speed) return;
+                _speed = value;
+            }
+            Seek(Position(Monotonic.NowNs(), 0));
+        }
     }
 
     public void Play()
@@ -98,13 +120,14 @@ public sealed class SongPlayer : IPlaybackClock
             heard = Math.Clamp(heard, 0, clock.FramesAfter);
         }
         else heard = clock.FramesAfter; // paused or the engine stopped: everything mixed has been heard
-        return (baseFrame + heard) / rate;
+        return (baseFrame + heard * Volatile.Read(ref _playingSpeed)) / rate;
     }
 
     private void Run()
     {
         IAudioReader? reader = null;
         StereoResampler? resampler = null;
+        TimeStretcher? stretcher = null;
         var chunk = new float[2 * 1024];
         try
         {
@@ -131,7 +154,12 @@ public sealed class SongPlayer : IPlaybackClock
                     if (reader.Frames > 0) sourceFrame = Math.Min(sourceFrame, reader.Frames);
                     reader.Position = sourceFrame;
                     resampler = new StereoResampler(reader, deviceRate);
+                    double speed;
+                    lock (_gate) speed = _speed;
+                    var source = resampler;
+                    stretcher = speed == 1 ? null : new TimeStretcher(source.Read, speed);
                     _stream.Flush();
+                    Volatile.Write(ref _playingSpeed, speed);
                     Volatile.Write(ref _rate, deviceRate);
                     Interlocked.Exchange(ref _baseFrame, (long)Math.Round((double)sourceFrame / reader.SampleRate * deviceRate));
                     lock (_gate)
@@ -150,7 +178,7 @@ public sealed class SongPlayer : IPlaybackClock
                 var finished = false;
                 while (!_disposed && ring.Count < wanted && ring.Capacity - ring.Count >= chunk.Length)
                 {
-                    var n = resampler!.Read(chunk);
+                    var n = stretcher?.Read(chunk) ?? resampler!.Read(chunk);
                     if (n == 0) { finished = true; break; }
                     ring.Write(chunk.AsSpan(0, n * 2));
                 }

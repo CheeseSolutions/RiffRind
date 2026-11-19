@@ -1,5 +1,6 @@
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Engine;
+using Fretbuzz.Game;
 using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore.Tests;
@@ -15,209 +16,186 @@ public sealed class SettingsTests : IDisposable
         return new SettingsStore(_paths);
     }
 
-    private void WriteLegacy(string json)
-    {
-        Directory.CreateDirectory(_paths.ConfigDirectory);
-        File.WriteAllText(_paths.LegacySettingsFile, json);
-    }
-
     [Fact]
-    public void Missing_files_give_defaults_with_64_frames_and_one_player()
+    public void Missing_files_give_defaults_one_profile_and_no_gear()
     {
         var store = new SettingsStore(_paths);
         Assert.Equal(new MachineSettings(), store.Machine);
         Assert.Equal(64, store.Machine.Frames);
-        Assert.Equal("Player 1", Assert.Single(store.Players).Name);
+        Assert.Equal("Player 1", Assert.Single(store.Profiles).Name);
+        Assert.Empty(store.Seats);
         Assert.Null(store.LoadMessage);
-        Assert.False(Directory.Exists(_paths.ConfigDirectory)); // nothing is written until something changes
+        Assert.Equal(-1, store.Player(0).Input); // nobody sits: someone may watch, nothing is judged
+        Assert.False(store.Player(0).Detection);
     }
 
     [Fact]
-    public void Machine_settings_round_trip_through_json()
+    public void Machine_settings_and_gears_round_trip_through_json()
     {
         var store = new SettingsStore(_paths);
-        var machine = new MachineSettings { Backend = BackendKind.Jack, Inputs = [new("cable", 1, 6.5f), new("mic", 0, -3f)], OutputDevice = "speakers", Frames = 128, Mute = true, ActivePlayer = 1 };
-        store.Set(machine);
+        store.Set(store.Machine with { Backend = BackendKind.Jack, OutputDevice = "speakers", Frames = 128, Mute = true, DefaultTone = "Crunch" });
+        var gear = store.AddGear("cable", 1, Instrument.Bass, "P-Bass");
+        store.Set(gear with { GainDb = 6.5f, Tone = "Bass", Calibration = new GuitarProfile { Name = "x", NoiseRms = 0.001 } });
         var loaded = Reloaded(store);
-        Assert.Equal(machine, loaded.Machine);
-        Assert.Equal(1, loaded.ActivePlayer);
+        Assert.Equal(store.Machine, loaded.Machine);
+        var read = Assert.Single(loaded.Machine.Gears);
+        Assert.Equal(("P-Bass", "cable", 1, 6.5f, Instrument.Bass, "Bass"), (read.Name, read.Device, read.Channel, read.GainDb, read.Instrument, read.Tone));
+        Assert.Equal(Instrument.Bass, loaded.Machine.TuningOf(read).Instrument);
+        Assert.Equal(0.001, read.Calibration!.NoiseRms);
         Assert.Contains("\"Jack\"", File.ReadAllText(_paths.MachineFile)); // enums as names: readable and stable
     }
 
     [Fact]
-    public void Every_input_has_a_player_with_their_own_file()
+    public void A_gear_that_is_plugged_in_sits_with_a_profile_of_its_own()
+    {
+        var store = new SettingsStore(_paths);
+        store.AddGear("cable", 0);
+        store.AddGear("interface", 0);
+        store.AddGear("interface", 1, Instrument.Bass);
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Guitar", "Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
+        Assert.Equal(3, store.Profiles.Count);
+        Assert.Equal(2, store.Player(2).Input);
+
+        // Only what is there sits; the others keep their gear and their profile for when they are back.
+        store.SetInputs([("interface", "Interface")]);
+        Assert.Equal(["Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
+        Assert.Equal(["Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(-1, store.Player(2).Input);
+        store.SetInputs([("interface", "Interface"), ("cable", "Cable")]);
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
+
+        var loaded = Reloaded(store);
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], loaded.Seats.Select(s => s.Profile.Name));
+    }
+
+    [Fact]
+    public void A_cable_made_for_this_gets_a_gear_by_itself_and_other_devices_do_not()
     {
         var store = new SettingsStore(_paths);
         var changes = 0;
         store.Changed += _ => changes++;
-        var chain = new ChainSpec { Blocks = [new BlockSpec { Id = "od1", Type = "overdrive", Enabled = false, Params = { ["drive"] = 30 } }] };
-        store.Set(store.Machine with { Inputs = [new("cable"), new("mic")] });
-        Assert.Equal(["Player 1", "Player 2"], store.Players.Select(p => p.Name));
-        store.SetPlayer(1, store.Players[1] with { Tone = chain });
-        store.SetPlayer(1, store.Players[1] with { Tone = chain }); // no change: no event, no save
-        Assert.Equal(2, changes);
+        store.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
+        var seat = Assert.Single(store.Seats);
+        Assert.True(seat.Gear.Auto);
+        Assert.Equal("Guitar", seat.Gear.Name);
+        Assert.Equal(1, changes);
+        store.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
+        Assert.Equal(1, changes); // the same list again: nothing happens
+        store.RemoveGear(seat.Gear.Id);
+        Assert.Single(store.Seats); // still plugged in: it is found again
+    }
 
+    [Fact]
+    public void Gears_sharing_an_input_take_turns()
+    {
+        var store = new SettingsStore(_paths);
+        var guitar = store.AddGear("cable", 0);
+        var bass = store.AddGear("cable", 0, Instrument.Bass);
+        Assert.Equal("Bass", Assert.Single(store.Seats).Gear.Name); // the newest is the one in use
+        Assert.Equal("Player 1", store.Seats[0].Profile.Name);
+        store.Use(store.Machine.FindGear(guitar.Id)!);
+        Assert.Equal("Guitar", Assert.Single(store.Seats).Gear.Name);
+        Assert.True(store.Machine.FindGear(bass.Id)!.Standby);
+    }
+
+    [Fact]
+    public void Profiles_are_exclusive_and_swap()
+    {
+        var store = new SettingsStore(_paths);
+        store.AddGear("a", 0);
+        store.AddGear("b", 0);
+        var (first, second) = (store.Seats[0].Profile.Id, store.Seats[1].Profile.Id);
+        store.Assign(0, second);
+        Assert.Equal([second, first], store.Seats.Select(s => s.Profile.Id));
+
+        var third = store.AddProfile("Anna");
+        store.Assign(1, third.Id);
+        Assert.Equal([second, third.Id], store.Seats.Select(s => s.Profile.Id));
         var loaded = Reloaded(store);
-        Assert.Empty(loaded.Players[0].Tone.Blocks);
-        Assert.Equal(30, loaded.Players[1].Tone.Blocks[0].Params["drive"]);
-        Assert.False(loaded.Players[1].Tone.Blocks[0].Enabled);
-        Assert.True(File.Exists(_paths.ProfileFile(1)));
+        Assert.Equal(["Player 2", "Anna"], loaded.Seats.Select(s => s.Profile.Name));
 
-        // The second player leaves and comes back: their profile is still there.
-        loaded.Set(loaded.Machine with { Inputs = [new("cable")] });
-        Assert.Single(loaded.Players);
-        loaded.Set(loaded.Machine with { Inputs = [new("cable"), new("other mic")] });
-        Assert.Equal(chain.ToJson(), loaded.Players[1].Tone.ToJson());
+        // A deleted profile's seat gets one that is free; the last profile can't be deleted.
+        Assert.True(loaded.RemoveProfile(third.Id));
+        Assert.Equal(first, loaded.Seats[1].Profile.Id);
+        Assert.False(File.Exists(_paths.ProfileFile(third.Id)) && Reloaded(loaded).FindProfile(third.Id) is not null);
+        var one = new SettingsStore(new AppPaths(Path.Combine(_paths.ConfigDirectory, "other")));
+        Assert.False(one.RemoveProfile(one.Profiles[0].Id));
     }
 
     [Fact]
-    public void Tuner_settings_and_custom_tunings_round_trip()
+    public void Profiles_round_trip_and_feed_the_play_settings()
     {
         var store = new SettingsStore(_paths);
-        var player = store.Player with
+        var gear = store.AddGear("cable", 0);
+        var profile = store.Seats[0].Profile;
+        store.Set(profile with
         {
-            ReferenceA = 432f, Chromatic = true, TunerMutesOutput = false, TuningId = "custom6:Mine",
-            CustomTunings = [new CustomTuningData("Mine", Instrument.Guitar, "C2 G2 D3 G3 B3 E4")],
-        };
-        store.Set(player);
-        var loaded = Reloaded(store).Player;
-        Assert.Equal(player, loaded);
-        Assert.NotEqual(player, loaded with { CustomTunings = [] });
-        Assert.Equal("C2 G2 D3 G3 B3 E4", loaded.Tuning.Describe());
-        Assert.Equal("custom6:Mine", loaded.Tuning.Id);
-        Assert.Contains(loaded.Tuning, loaded.Tunings);
-        Assert.Null(new CustomTuningData("Bad", Instrument.Bass, "X9 nope").ToTuning());
-        Assert.Equal(TuningPresets.Default, (loaded with { TuningId = "gone" }).Tuning);
+            Name = "Anna", Strictness = Strictness.Strict, ColorBlindStrings = true,
+            View = profile.View with { LeftHanded = true, Mode = ViewMode.Tab }, Parts = new() { ["song#0"] = "Bass" },
+        });
+        store.Set(store.Machine.FindGear(gear.Id)! with { Calibration = new GuitarProfile { Name = "cal" } });
+        var loaded = Reloaded(store);
+        var read = loaded.Seats[0].Profile;
+        Assert.Equal(("Anna", Strictness.Strict, true, true, ViewMode.Tab), (read.Name, read.Strictness, read.ColorBlindStrings, read.View.LeftHanded, read.View.Mode));
+        Assert.Equal("Bass", read.Parts["song#0"]);
+        var play = loaded.Player(0);
+        Assert.Equal((0, true, Strictness.Strict, "cal"), (play.Input, play.Detection, play.Strictness, play.Guitar?.Name));
     }
 
     [Fact]
-    public void Guitar_profiles_and_detection_settings_round_trip()
+    public void The_tuner_marks_what_a_gear_was_found_in()
     {
-        var guitar = new GuitarProfile
-        {
-            Name = "Strat", Input = 0, Tuning = [40, 45, 50, 55, 59, 64], NoiseRms = 3e-4, Measured = new DateTime(2026, 11, 16, 20, 0, 0),
-            Plucks = [new() { String = 0, Fret = 0, Midi = 40, Cents = -4.5, LevelDb = -28, PeakDb = -9, Partials = [0, -3, -120] }],
-        };
         var store = new SettingsStore(_paths);
-        store.Set((store.Player with { Strictness = Strictness.Normal, Detection = false }).WithGuitar(guitar));
-        var reloaded = Reloaded(store);
-        var loaded = reloaded.Player;
-        Assert.Equal(Strictness.Normal, loaded.Strictness);
-        Assert.False(loaded.Detection);
-        Assert.Equal("Strat", loaded.ActiveGuitar);
-        var g = Assert.Single(loaded.Guitars);
-        Assert.Equal(3e-4, g.NoiseRms);
-        Assert.Equal([40, 45, 50, 55, 59, 64], g.Tuning);
-        Assert.Equal(-4.5, Assert.Single(g.Plucks).Cents);
-        Assert.Equal([0, -3, -120], g.Plucks[0].Partials);
-        Assert.Equal(-4.5, loaded.Guitar!.TuningOffsetCents);
-        Assert.DoesNotContain("TuningOffsetCents", File.ReadAllText(_paths.ProfileFile(0)));
-        // What playing a song reads comes from the active player and the machine.
-        Assert.Equal((false, Strictness.Normal, "Strat"), (reloaded.Play.Detection, reloaded.Play.Strictness, reloaded.Play.Guitar!.Name));
+        var gear = store.AddGear("cable", 0);
+        var dropD = TuningPresets.All.First(t => t.Name.Contains("Drop D") && t.Instrument == Instrument.Guitar);
+        store.MarkTuned(gear.Id, Instrument.Guitar, dropD.Strings, -12, "Drop D");
+        var tuned = store.Machine.FindGear(gear.Id)!;
+        Assert.Equal(dropD.Id, tuned.TuningId);
+        Assert.Equal(dropD.Strings, tuned.Tuned);
+        Assert.Equal(-12, tuned.TunedCents);
+
+        // A tuning no list has becomes one of the user's own.
+        int[] odd = [38, 45, 50, 55, 59, 62];
+        store.MarkTuned(gear.Id, Instrument.Guitar, odd, 0, "Song tuning");
+        Assert.Equal(odd, store.Machine.TuningOf(store.Machine.FindGear(gear.Id)!).Strings);
+        Assert.Single(store.Machine.CustomTunings);
     }
 
     [Fact]
-    public void A_version_2_settings_file_is_split_and_left_in_place()
+    public void Hand_edited_files_are_repaired_and_an_unreadable_one_is_reported()
     {
-        WriteLegacy("""
-            { "Version": 2, "Backend": "Jack", "OutputDevice": "out", "Frames": 128, "TunerInput": 1, "ReferenceA": 442, "SongVolumeDb": -9,
-              "Inputs": [ { "Device": "cable", "Channel": 1, "GainDb": 4.5, "Chain": { "Blocks": [ { "Id": "g", "Type": "gate" } ] } },
-                          { "Device": "mic", "Chain": { "Blocks": [ null, { "Type": "delay", "Id": null, "Params": null }, { "Type": null } ] } } ],
-              "AvOffsets": { "Jack/out": { "AudioMs": 12, "VideoMs": 30, "Input": "guitar" } }, "SongFolders": [ "/songs" ],
-              "View": { "LeftHanded": true }, "PlaySong": "a.psarc#0" }
-            """);
-        var legacy = File.ReadAllText(_paths.LegacySettingsFile);
-        var store = new SettingsStore(_paths);
-        Assert.Equal((BackendKind.Jack, "out", 128, 1), (store.Machine.Backend, store.Machine.OutputDevice, store.Machine.Frames, store.Machine.ActivePlayer));
-        Assert.Equal([new InputDevice("cable", 1, 4.5f), new InputDevice("mic")], store.Machine.Inputs);
-        Assert.Equal(12, store.Machine.CurrentAv.AudioMs);
-        Assert.Equal(["/songs"], store.Machine.SongFolders);
-        // Each player keeps their input's chain (repaired); the tuner's player keeps what was shared before.
-        Assert.Equal("gate", Assert.Single(store.Players[0].Tone.Blocks).Type);
-        var delay = Assert.Single(store.Players[1].Tone.Blocks);
-        Assert.Equal(("delay", "", 0), (delay.Type, delay.Id, delay.Params.Count));
-        Assert.Equal((442f, -9f, true, "a.psarc#0"), (store.Player.ReferenceA, store.Player.SongVolumeDb, store.Player.View.LeftHanded, store.Player.PlaySong));
-        Assert.Equal(440f, store.Players[0].ReferenceA);
-
-        store.SaveIfDue(); // the new files are written right away
-        Assert.True(File.Exists(_paths.MachineFile) && File.Exists(_paths.ProfileFile(0)) && File.Exists(_paths.ProfileFile(1)));
-        Assert.Equal(legacy, File.ReadAllText(_paths.LegacySettingsFile));
-        // From now on the new files count, not the old one.
-        store.Set(store.Machine with { Frames = 256 });
-        Assert.Equal(256, Reloaded(store).Machine.Frames);
-    }
-
-    [Fact]
-    public void A_version_1_settings_file_with_a_single_input_is_migrated()
-    {
-        WriteLegacy("""{ "Version": 1, "Backend": "PipeWire", "InputDevice": "cable", "InputChannel": 1, "InputGainDb": 4.5, "OutputDevice": "out", "Frames": 64, "AutoStart": true }""");
-        var store = new SettingsStore(_paths);
-        Assert.Equal([new InputDevice("cable", 1, 4.5f)], store.Machine.Inputs);
-        Assert.Equal(3, store.Machine.Version);
-        var player = Assert.Single(store.Players);
-        Assert.Empty(player.CustomTunings);
-        Assert.Equal((new PlayerProfile().TuningId, 440f, true), (player.TuningId, player.ReferenceA, player.TunerMutesOutput));
-    }
-
-    [Fact]
-    public void Nulls_and_out_of_range_values_are_repaired()
-    {
-        WriteLegacy("""{ "Version": 2, "Inputs": null, "CustomTunings": null, "TuningId": null, "ReferenceA": 0, "Frames": 1 }""");
-        var store = new SettingsStore(_paths);
-        Assert.Equal(new MachineSettings(), store.Machine);
-        Assert.Equal(new PlayerProfile { Name = "Player 1" }, Assert.Single(store.Players));
-
         Directory.CreateDirectory(_paths.ProfilesDirectory);
-        File.WriteAllText(_paths.MachineFile, """{ "Inputs": [ null ], "OutputDevice": null, "SongFolders": null, "AvOffsets": null, "Frames": 100000, "ActivePlayer": 7 }""");
-        File.WriteAllText(_paths.ProfileFile(0), """{ "Tone": null, "View": null, "Guitars": [ null, { "Name": "G", "Tuning": null, "Plucks": null } ], "ActiveGuitar": null }""");
-        store = new SettingsStore(_paths);
-        Assert.Equal(new MachineSettings(), store.Machine);
-        Assert.Empty(store.Player.Tone.Blocks);
-        Assert.Empty(Assert.Single(store.Player.Guitars).Plucks);
-    }
-
-    [Fact]
-    public void Corrupt_files_give_defaults_and_a_message()
-    {
-        Directory.CreateDirectory(_paths.ConfigDirectory);
-        File.WriteAllText(_paths.MachineFile, "{ not json");
+        File.WriteAllText(_paths.MachineFile, """{ "Frames": 3, "UiScale": 99, "Gears": [null, { "Device": "cable" }, { "Id": "gear1", "Name": "Two" }], "SongFolders": null, "DefaultTone": "" }""");
+        File.WriteAllText(_paths.ProfileFile("p1"), "{ nonsense");
         var store = new SettingsStore(_paths);
-        Assert.Equal(new MachineSettings(), store.Machine);
-        Assert.Contains("machine.json", store.LoadMessage);
+        Assert.Equal((64, 1f, "Clean"), (store.Machine.Frames, store.Machine.UiScale, store.Machine.DefaultTone));
+        Assert.Equal(2, store.Machine.Gears.Select(g => g.Id).Distinct().Count());
+        Assert.Equal("Guitar", store.Machine.Gears[0].Name);
+        Assert.NotNull(store.LoadMessage);
+        Assert.Single(store.Profiles);
     }
 
     [Fact]
-    public void Converts_to_engine_config()
-    {
-        var machine = new MachineSettings { Inputs = [new("cable", 0), new("mic", 1)], OutputDevice = "speakers", Frames = 128 };
-        var c = machine.ToEngineConfig();
-        Assert.Equal(("speakers", 128, BackendKind.PipeWire), (c.OutputDevice, c.Frames, c.Backend));
-        Assert.Equal([("cable", 0), ("mic", 1)], c.InputList());
-        Assert.Equal(EngineFlags.None, c.Flags);
-        Assert.Equal(EngineFlags.AllowSharedMode, new MachineSettings { AllowSharedMode = true }.ToEngineConfig().Flags);
-        Assert.False(new MachineSettings().IsConfigured);
-        Assert.True(new MachineSettings { Inputs = [new("cable")], OutputDevice = "out" }.IsConfigured);
-        // Levels and folders don't need another engine configuration; devices, channels and the buffer do.
-        Assert.True(machine.SameEngineConfig(machine.WithInput(0, new("cable", 0, 12)) with { Mute = true, SongFolders = ["/x"] }));
-        Assert.False(machine.SameEngineConfig(machine.WithInput(1, new("mic", 0))));
-        Assert.False(machine.SameEngineConfig(machine with { Frames = 64 }));
-    }
-
-    [Fact]
-    public void Av_offsets_follow_the_output_and_reading_them_every_frame_does_not_allocate()
+    public void The_engine_configuration_follows_the_seats()
     {
         var store = new SettingsStore(_paths);
-        store.Set((store.Machine with { OutputDevice = "speakers" }).WithAv(new AvOffsets { AudioMs = 12, VideoMs = 30 }));
-        var play = store.Play;
-        Assert.Equal(12, play.AudioOffsetMs);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++) _ = play.AudioOffsetMs + play.VideoOffsetMs + play.SongVolumeDb + play.DetectionInput;
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        // Another output: its own offsets, here none.
-        store.Set(store.Machine with { OutputDevice = "headphones" });
-        Assert.Equal(0, play.AudioOffsetMs);
-        store.Set(store.Machine with { OutputDevice = "speakers" });
-        Assert.Equal(30, play.VideoOffsetMs);
+        store.Set(store.Machine with { OutputDevice = "out", Frames = 128 });
+        Assert.True(store.Machine.IsConfigured);
+        Assert.Equal(0, store.Machine.ToEngineConfig(store.Seats).InputCount); // the engine runs without a guitar too
+        store.AddGear("interface", 1);
+        var config = store.Machine.ToEngineConfig(store.Seats);
+        Assert.Equal((1, "interface", 1, 128), (config.InputCount, config.Inputs[0].Device, config.Inputs[0].Channel, config.Frames));
+    }
+
+    [Fact]
+    public void Offsets_are_kept_per_output()
+    {
+        var machine = new MachineSettings { OutputDevice = "wired" }.WithAv(new AvOffsets { AudioMs = 5, VideoMs = 30 });
+        Assert.Equal(5, machine.CurrentAv.AudioMs);
+        var other = machine with { OutputDevice = "bluetooth" };
+        Assert.Equal(0, other.CurrentAv.AudioMs);
+        Assert.Equal(30, (other with { OutputDevice = "wired" }).CurrentAv.VideoMs);
     }
 
     public void Dispose()

@@ -25,7 +25,7 @@ internal static class ShellApp
         }
     }
 
-    /// <param name="startScreen">--screen: songs, settings, details, tone, tuner, record, setup, latency, guitar, folders, songdetails or sync (of the last song) or play (the last song) instead of the main menu.</param>
+    /// <param name="startScreen">--screen: songs, settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
     /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
     public static void Run(AppHost app, string? startScreen, double? seek)
     {
@@ -42,25 +42,28 @@ internal static class ShellApp
         var shell = new ShellContext(app, ui, screens, window, font, keys) { Seek = seek };
 
         screens.Push(new MainMenuScreen(shell));
-        if (startScreen == "songs") screens.Push(new SongListScreen(shell));
+        if (startScreen == "songs") screens.Push(new SongsScreen(shell));
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
-        if (startScreen == "tone") screens.Push(new ToneScreen(shell));
+        if (startScreen is "studio" or "tone") screens.Push(new StudioScreen(shell));
         if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
-        if (startScreen == "record") screens.Push(new RecordScreen(shell));
+        if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
+        if (startScreen == "gear") screens.Push(new GearScreen(shell));
         if (startScreen is "latency" or "guitar" or "folders")
             screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
-        // The first start (nothing chosen yet), or asked for.
+        // The first start (no output chosen yet), or asked for.
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
             screens.Push(new SetupScreen(shell));
-        var openLast = startScreen == "play";
+        var openLast = startScreen is "play" or "practice";
         var detailsOfLast = startScreen == "songdetails";
         var syncOfLast = startScreen == "sync";
 
         app.Start();
         var notices = new Notices(app, ui);
-        using var guitar = new GuitarNavigator(app.Engine, app.Settings);
+        // Every seat's guitar presses buttons.
+        var guitars = new GuitarNavigator[EngineAbi.MaxInputs];
+        for (var k = 0; k < guitars.Length; k++) guitars[k] = new GuitarNavigator(app.Engine, app.Settings, k);
         var plucked = new List<int>(8);
         var fullscreen = false;
         var background = ui.Theme.Background;
@@ -76,36 +79,46 @@ internal static class ShellApp
                 app.Settings.Set(machine = machine with { Fullscreen = !machine.Fullscreen });
             }
             if (machine.Fullscreen != fullscreen) window.Fullscreen = fullscreen = machine.Fullscreen;
-            if (openLast && shell.Songs.FirstOrDefault(s => s.Key == app.Settings.Player.PlaySong) is { } last)
+            if (openLast && shell.LastSong is { } last)
             {
                 openLast = false;
-                shell.Open(last, app.Settings.Player.PlayTrack);
+                shell.Open(last, practice: startScreen == "practice");
             }
 
-            if (detailsOfLast && shell.Songs.FirstOrDefault(s => s.Key == app.Settings.Player.PlaySong) is { } shown)
+            if (detailsOfLast && shell.LastSong is { } shown)
             {
                 detailsOfLast = false;
                 screens.Push(new SongDetailsScreen(shell, shown, app.LoadSong(shown)));
             }
 
-            if (syncOfLast && shell.Songs.FirstOrDefault(s => s.Key == app.Settings.Player.PlaySong) is { } synced)
+            if (syncOfLast && shell.LastSong is { } synced)
             {
                 syncOfLast = false;
                 screens.Push(new SongSyncScreen(shell, synced, app.LoadChart(synced)));
             }
 
-            // The guitar presses buttons, except while it plays a song or text is typed.
-            guitar.Enabled = !shell.GuitarBusy && !ui.WantsText;
+            // The guitars press buttons, except while they play a song or text is typed.
+            var listen = !shell.GuitarBusy && !ui.WantsText;
             shell.GuitarBusy = false;
-            plucked.Clear();
-            guitar.Update(plucked);
-            foreach (var s in plucked)
-                if (GuitarButtons.Action(s, guitar.Strings.Count) is { } action) ui.Input.Push(action);
-            ui.GuitarStrings = guitar.Listening ? guitar.Strings : null;
+            IReadOnlyList<int>? strings = null;
+            foreach (var guitar in guitars)
+            {
+                guitar.Enabled = listen;
+                plucked.Clear();
+                guitar.Update(plucked);
+                foreach (var s in plucked)
+                    if (GuitarButtons.Action(s, guitar.Strings.Count) is { } action) ui.Input.Push(action);
+                if (guitar.Listening) strings ??= guitar.Strings;
+            }
+            ui.GuitarStrings = strings;
 
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;
-            var palette = app.Settings.Player.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+            // The menus are shared: the colour-blind palette as soon as anyone playing needs it.
+            var colorBlind = false;
+            foreach (var seat in app.Settings.Seats) colorBlind |= seat.Profile.ColorBlindStrings;
+            if (app.Settings.Seats.Count == 0) colorBlind = app.Settings.Profiles[0].ColorBlindStrings;
+            var palette = colorBlind ? StringPalette.ColorBlind : StringPalette.Standard;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);
@@ -115,13 +128,15 @@ internal static class ShellApp
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
+        foreach (var guitar in guitars) guitar.Dispose();
     }
 
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>
     private sealed class Notices(AppHost app, Ui.Ui ui)
     {
         private string? _engineError, _saveError, _songError, _loadMessage;
-        private bool _input = true, _output = true;
+        private bool _output = true;
+        private IReadOnlyList<Seat>? _seats;
 
         public void Update()
         {
@@ -131,14 +146,19 @@ internal static class ShellApp
             if (Changed(ref _saveError, app.Settings.SaveError) is { } save) ui.Toast($"{ui.Strings["toast.settings.save"]}: {save}", ToastKind.Error, 8);
             if (Changed(ref _songError, app.Session.Error) is { } song) ui.Toast($"{ui.Strings["toast.song.audio"]}: {song}", ToastKind.Error, 8);
 
-            // Unplugged and plugged back while the audio runs (the engine reconnects by itself).
+            // A gear plugged in or pulled out; the output unplugged and back (the engine reconnects by itself).
+            var seats = app.Settings.Seats;
+            if (_seats is not null)
+            {
+                foreach (var seat in seats)
+                    if (_seats.All(o => o.Gear.Id != seat.Gear.Id)) ui.Toast($"{seat.Gear.Name}: {ui.Strings["toast.gear.in"]} ({seat.Profile.Name})", ToastKind.Good);
+                foreach (var seat in _seats)
+                    if (seats.All(o => o.Gear.Id != seat.Gear.Id)) ui.Toast($"{seat.Gear.Name}: {ui.Strings["toast.gear.out"]}", ToastKind.Warning);
+            }
+            _seats = seats;
             ref readonly var status = ref engine.Status;
-            var player = app.Settings.ActivePlayer;
-            var input = !engine.IsRunning || player >= status.InputCount || status.Inputs[player].Connected != 0;
             var output = !engine.IsRunning || status.OutputConnected != 0;
-            if (input != _input) ui.Toast(ui.Strings[input ? "toast.input.back" : "toast.input.lost"], input ? ToastKind.Good : ToastKind.Warning);
             if (output != _output) ui.Toast(ui.Strings[output ? "toast.output.back" : "toast.output.lost"], output ? ToastKind.Good : ToastKind.Warning);
-            _input = input;
             _output = output;
         }
 

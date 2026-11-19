@@ -42,15 +42,16 @@ internal sealed class SetupScreen : IScreen
     private int _foldersVersion = -1;
 
     /// <param name="only">Show this step alone (from the settings), not the whole setup.</param>
-    public SetupScreen(ShellContext shell, Step? only = null)
+    /// <param name="seat">The seat whose gear the guitar step calibrates and whose guitar the latency step listens to.</param>
+    public SetupScreen(ShellContext shell, Step? only = null, int seat = 0)
     {
         _shell = shell;
         _only = only;
         _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         var app = shell.App;
         _audio = new AudioSection(shell);
-        _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session);
-        _guitar = new GuitarCalibrationRun(app.Engine, app.Settings);
+        _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session) { Seat = seat };
+        _guitar = new GuitarCalibrationRun(app.Engine, app.Settings) { Seat = seat };
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
         Go(only ?? Step.Sound);
     }
@@ -154,7 +155,21 @@ internal sealed class SetupScreen : IScreen
         var volume = App.Settings.Machine.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) _audio.Now(App.Settings.Machine with { OutputVolumeDb = volume });
         Text(ui, "setup.sound.3");
+        // Who is plugged in, with the level: strum to see it move.
+        var seats = App.Settings.Seats;
+        if (seats.Count == 0) Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn);
+        ref readonly var status = ref App.Engine.Status;
+        foreach (var seat in seats)
+        {
+            var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
+            _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
+            var level = _peaks[seat.Index];
+            ui.PushId(seat.Index);
+            ui.Meter(seat.Gear.Name, level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+            ui.PopId();
+        }
     }
+    private readonly float[] _peaks = new float[Fretbuzz.Engine.EngineAbi.MaxInputs];
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
@@ -167,9 +182,10 @@ internal sealed class SetupScreen : IScreen
             Text(ui, "setup.latency.2");
             ui.Space(4);
             if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
-            var player = App.Settings.Player;
-            var with = player.CalibrateWithGuitar ? 0 : 1;
-            if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) App.Settings.Set(player with { CalibrateWithGuitar = with == 0 });
+            var with = App.Settings.Machine.CalibrateWithGuitar && App.Settings.Seats.Count > 0 ? 0 : 1;
+            ui.BeginDisabled(App.Settings.Seats.Count == 0);
+            if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) _audio.Now(App.Settings.Machine with { CalibrateWithGuitar = with == 0 });
+            ui.EndDisabled();
             if (ui.Button(_shell.T("setup.latency.audio"))) StartTest(LatencyTest.Audio);
             if (ui.Button(_shell.T("setup.latency.video"))) StartTest(LatencyTest.Video);
             if (ui.Button(_shell.T("setup.latency.check"))) StartTest(LatencyTest.Check);
@@ -270,6 +286,7 @@ internal sealed class SetupScreen : IScreen
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
                 if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
+                if (_guitar.Seat >= App.Settings.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);

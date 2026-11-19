@@ -22,8 +22,8 @@ internal sealed class ToneScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly ToneEditor _edit;
-    private readonly TextBuffer _presetName = new(64), _paramFilter = new(64);
-    private readonly string[] _players;
+    private readonly TextBuffer _paramFilter = new(64), _shownAs = new(96);
+    private string? _shownAsOf;
     private readonly string _openEditor, _closeEditor;
 
     private ChainSpec? _chainSeen;
@@ -32,9 +32,6 @@ internal sealed class ToneScreen : IScreen
     private int _selected;
     private uint _listId;
     private float _load, _peak;
-    private string _nameSeen = "\0";
-    private IReadOnlyList<Preset>? _userSeen;
-    private bool _nameIsUsers;
 
     // The selected CLAP/VST3 block's parameters as they show.
     private NativeInstance? _nativeSeen;
@@ -46,15 +43,17 @@ internal sealed class ToneScreen : IScreen
     private string?[] _nativeTexts = [];
     private int _nativeVisible;
 
-    public ToneScreen(ShellContext shell)
+    /// <param name="tone">The tone of the library to edit; it plays on every seat while this screen shows.</param>
+    public ToneScreen(ShellContext shell, string tone)
     {
         _shell = shell;
         var app = shell.App;
-        _edit = new ToneEditor(app.Settings, app.Tones, app.Engine.Engine, app.Paths) { Player = app.Settings.ActivePlayer };
-        _players = [.. Enumerable.Range(1, EngineAbi.MaxInputs).Select(k => $"{shell.T("tone.input")} {k}")];
+        _edit = new ToneEditor(app.Tones, app.Engine.Engine, app.Paths) { Name = tone };
         _openEditor = $"{shell.T("tone.editor.open")}##editor";
         _closeEditor = $"{shell.T("tone.editor.close")}##editor";
     }
+
+    public void Enter() => App.Tones.Audition(_edit.Name);
 
     private AppHost App => _shell.App;
     private string T(string key) => _shell.T(key);
@@ -62,8 +61,7 @@ internal sealed class ToneScreen : IScreen
     public void Draw(Ui.Ui ui, bool active)
     {
         if (active) _shell.GuitarBusy = true; // the guitar is being played here, not used as a controller
-        var players = App.Settings.Players.Count;
-        _edit.Player = Math.Clamp(_edit.Player, 0, players - 1);
+        App.Tones.Audition(_edit.Name); // also after a screen above (a picker) is gone
         var chain = _edit.Chain;
         if (!ReferenceEquals(chain, _chainSeen) || (_retitle += _shell.Dt) > 1) Retitle(chain);
         var count = chain.Blocks.Count;
@@ -73,14 +71,9 @@ internal sealed class ToneScreen : IScreen
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.34f, 300, 440));
         var theme = ui.Theme;
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
-        ui.Label(T("tone.title"), TextStyle.Title);
+        ui.Label(_edit.Name, TextStyle.Title);
         DrawLoad(ui);
-        if (players > 1)
-        {
-            var player = _edit.Player;
-            if (ui.Choice(T("tone.player"), ref player, new ArraySegment<string>(_players, 0, players))) _edit.Player = player;
-        }
-        var below = 4 * (theme.RowHeight + theme.Gap) + theme.SmallSize * 1.4f + theme.Gap;
+        var below = theme.RowHeight + theme.Gap + theme.SmallSize * 1.4f + theme.Gap;
         _listId = ui.Id("blocks");
         var activated = -1;
         if (count == 0)
@@ -103,17 +96,6 @@ internal sealed class ToneScreen : IScreen
             ui.EndList();
         }
         if (ui.Button(T("tone.add"))) OpenAdd();
-        if (ui.Button(T("tone.preset.load"))) OpenPresets();
-        ui.TextField(T("tone.preset.name"), _presetName);
-        CheckName();
-        ui.BeginRow([0, 0]);
-        ui.BeginDisabled(_presetName.Length == 0);
-        if (ui.Button(T("tone.preset.save"))) _edit.Save(_presetName.ToString());
-        ui.EndDisabled();
-        ui.BeginDisabled(!_nameIsUsers);
-        if (ui.Button(T("tone.preset.delete"))) _edit.Delete(_presetName.ToString());
-        ui.EndDisabled();
-        ui.EndRow();
         if (App.Tones.Message is { } message) ui.TextIn(ui.Reserve(theme.SmallSize * 1.4f), message, theme.Warn, TextStyle.Small);
         ui.EndPanel();
         if (activated >= 0) ui.FocusNext(); // into the block's controls
@@ -153,21 +135,11 @@ internal sealed class ToneScreen : IScreen
             if (_titles[i] != title) _titles[i] = title;
             var kind = _edit.InfoOf(block)?.Resource ?? ResourceKind.None;
             var resource = kind == ResourceKind.None ? ""
-                : $"{T(kind == ResourceKind.NamModel ? "tone.model" : "tone.ir")}: {(block.Resource is null ? T("tone.none") : Path.GetFileNameWithoutExtension(block.Resource))}##file";
+                : $"{T(kind == ResourceKind.NamModel ? "tone.model" : "tone.ir")}: {(block.Resource is null ? T("tone.none") : App.Resources.Name(block.Resource))}##file";
             if (_resources[i] != resource) _resources[i] = resource;
         }
     }
 
-    private void CheckName()
-    {
-        var user = App.Tones.Presets.User;
-        if (ReferenceEquals(user, _userSeen) && _presetName.Span.SequenceEqual(_nameSeen)) return;
-        _userSeen = user;
-        _nameSeen = _presetName.ToString();
-        _nameIsUsers = _nameSeen.Trim().Length > 0 && _edit.HasUserPreset(_nameSeen);
-    }
-
-    /// <summary>DSP load: the audio callback's time against the cycle, with the worst case as a mark.</summary>
     private void DrawLoad(Ui.Ui ui)
     {
         ref readonly var s = ref App.Engine.Status;
@@ -223,6 +195,20 @@ internal sealed class ToneScreen : IScreen
             if (ui.Button(_resources[index])) OpenFiles(index, info.Resource, block.Resource);
             if (ui.Button(T("tone.folder"))) App.Tones.Message = Shell.OpenFolder(_edit.Folder(info.Resource));
             ui.EndRow();
+            if (block.Resource is { } file)
+            {
+                // What the file is called here (its own name when left empty).
+                if (file != _shownAsOf)
+                {
+                    _shownAsOf = file;
+                    _shownAs.Set(App.Resources.Name(file));
+                }
+                if (ui.TextField(T("tone.shownas"), _shownAs))
+                {
+                    App.Resources.Rename(file, _shownAs.ToString());
+                    _chainSeen = null; // the titles again
+                }
+            }
             ref readonly var s = ref App.Engine.Status;
             if (info.Resource == ResourceKind.NamModel && App.Engine.IsRunning && s.SampleRate != 48000) ui.Label(T("tone.rate"), TextStyle.Small, dim: true);
         }
@@ -394,21 +380,6 @@ internal sealed class ToneScreen : IScreen
         }));
     }
 
-    private void OpenPresets()
-    {
-        var user = App.Tones.Presets.User;
-        Preset[] presets = [.. user, .. PresetStore.Factory];
-        PickItem[] items = [.. presets.Select((p, i) => new PickItem(p.Name, T(i < user.Count ? "tone.preset.yours" : "tone.preset.factory")))];
-        _shell.Screens.Push(new PickerScreen(_shell, T("tone.preset.load"), items, (i, _) =>
-        {
-            if (i < 0) return;
-            _edit.Load(presets[i]);
-            _presetName.Set(presets[i].Name);
-            _selected = 0;
-        }));
-    }
-
-    /// <summary>The amp models or IRs of the library folder; a path typed into the search picks any other file.</summary>
     private void OpenFiles(int index, ResourceKind kind, string? current)
     {
         var files = _edit.Files(kind);
@@ -417,7 +388,7 @@ internal sealed class ToneScreen : IScreen
         PickItem[] items =
         [
             new(T("tone.none"), files.Count == 0 ? $"{T("tone.files.none")} {folder}" : ""),
-            .. files.Select(f => new PickItem(Path.GetFileNameWithoutExtension(f), Path.GetDirectoryName(Path.GetRelativePath(folder, f)) ?? "")),
+            .. files.Select(f => new PickItem(App.Resources.Name(f), App.Resources.Detail(f, folder))),
         ];
         var block = _edit.Chain.Blocks[index].Id;
         _shell.Screens.Push(new PickerScreen(_shell, T(kind == ResourceKind.NamModel ? "tone.model" : "tone.ir"), items, (i, typed) =>

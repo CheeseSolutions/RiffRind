@@ -16,7 +16,8 @@ internal sealed class ShellContext
     private double _sinceRefresh;
     private Task<(Song? Song, string? Error)>? _loading;
     private LibraryEntry? _loadingEntry;
-    private string? _loadingTrack;
+    private IReadOnlyList<string?>? _loadingParts;
+    private bool _loadingPractice;
 
     public ShellContext(AppHost app, Ui.Ui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
     {
@@ -49,14 +50,35 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
-    /// <summary>Reads <paramref name="entry"/> in the background, then plays it on the Play screen.</summary>
-    public void Open(LibraryEntry entry, string? track)
+    /// <summary>
+    /// Reads <paramref name="entry"/> in the background, then plays it on the Play screen (after the tuner, when a
+    /// gear isn't in the tuning its part needs). <paramref name="parts"/>: the track's name per seat (null: what
+    /// each profile played last, else the song's default). <paramref name="practice"/>: practice mode.
+    /// </summary>
+    /// <param name="loaded">The song, when it was read already.</param>
+    public void Open(LibraryEntry entry, IReadOnlyList<string?>? parts = null, bool practice = false, Song? loaded = null)
     {
         if (_loading is not null) return;
         _loadingEntry = entry;
-        _loadingTrack = track;
-        _loading = App.LoadSong(entry);
+        _loadingParts = parts;
+        _loadingPractice = practice;
+        _loading = loaded is null ? App.LoadSong(entry) : Task.FromResult<(Song?, string?)>((loaded, null));
     }
+
+    /// <summary>The song played last, if the library still has it.</summary>
+    public LibraryEntry? LastSong
+    {
+        get
+        {
+            var key = App.Settings.Machine.LastSong;
+            if (key.Length == 0) return null;
+            foreach (var s in Songs) if (s.Key == key) return s;
+            return null;
+        }
+    }
+
+    /// <summary>Tunings a gear's player chose not to tune to before a song (gear id + tuning): not asked again until the app restarts.</summary>
+    public HashSet<string> SkippedTunings { get; } = [];
 
     /// <summary>
     /// Set by a screen while plucked strings must not press buttons (a song is being played); asked for again every
@@ -89,9 +111,12 @@ internal sealed class ShellContext
             Ui.Toast($"{T("songs.failed")}: {error}", ToastKind.Error, 8);
             return;
         }
-        App.OpenSong(_loadingEntry!, song, _loadingTrack);
+        App.OpenSong(_loadingEntry!, song, _loadingParts);
         if (Seek is { } seek) App.Session.Clock?.Seek(seek);
         Seek = null;
-        Screens.Push(new PlayScreen(this));
+        var practice = _loadingPractice;
+        void Play() => Screens.Push(new PlayScreen(this, practice));
+        if (TuneUpScreen.Needed(this) is { Count: > 0 } needs) Screens.Push(new TuneUpScreen(this, needs, Play));
+        else Play();
     }
 }

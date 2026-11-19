@@ -27,8 +27,7 @@ public sealed record PluckSample
 public sealed record GuitarProfile
 {
     public string Name { get; set; } = "My guitar";
-    /// <summary>The input it was measured on (settings index) and the tuning's open strings (MIDI, lowest first).</summary>
-    public int Input { get; set; }
+    /// <summary>The tuning's open strings (MIDI, lowest first) it was measured in.</summary>
     public int[] Tuning { get; set; } = [];
     /// <summary>RMS of the input while the strings were muted (linear).</summary>
     public double NoiseRms { get; set; }

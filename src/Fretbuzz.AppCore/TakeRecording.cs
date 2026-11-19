@@ -47,7 +47,7 @@ public sealed class TakeRecording : IDisposable
             return false;
         }
         var m = _settings.Machine;
-        var plan = TakePlan.Create(m.RecordingFolder, m.RecordMode, Math.Min(m.Inputs.Count, EngineAbi.MaxInputs), status.SampleRate, DateTime.Now);
+        var plan = TakePlan.Create(m.RecordingFolder, m.RecordMode, Math.Max(1, Math.Min(_settings.Seats.Count, EngineAbi.MaxInputs)), status.SampleRate, DateTime.Now);
         Message = null;
         Last = null;
         var tap = _engine.Engine.OpenTap(plan.Tap);

@@ -11,13 +11,12 @@ public sealed record AppPaths(string ConfigDirectory)
 
     /// <summary>Devices, buffer size and everything else that belongs to this computer.</summary>
     public string MachineFile => Path.Combine(ConfigDirectory, "machine.json");
-    /// <summary>One file per player: <see cref="ProfileFile"/>.</summary>
+    /// <summary>One file per profile: <see cref="ProfileFile"/>.</summary>
     public string ProfilesDirectory => Path.Combine(ConfigDirectory, "profiles");
-    public string ProfileFile(int player) => Path.Combine(ProfilesDirectory, $"player{player + 1}.json");
-    /// <summary>The single settings file of versions 1 and 2, read once to make the files above.</summary>
-    public string LegacySettingsFile => Path.Combine(ConfigDirectory, "settings.json");
+    public string ProfileFile(string id) => Path.Combine(ProfilesDirectory, id + ".json");
 
-    public string PresetsDirectory => Path.Combine(ConfigDirectory, "presets");
+    /// <summary>The tone library's own tones, one file each.</summary>
+    public string TonesDirectory => Path.Combine(ConfigDirectory, "tones");
     /// <summary>Amp models (.nam), looked for recursively.</summary>
     public string ModelsDirectory => Path.Combine(ConfigDirectory, "models");
     /// <summary>Cabinet impulse responses (.wav), looked for recursively.</summary>

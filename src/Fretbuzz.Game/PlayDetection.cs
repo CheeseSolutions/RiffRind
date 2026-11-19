@@ -7,7 +7,7 @@ using Fretbuzz.Songs.Library;
 namespace Fretbuzz.Game;
 
 /// <summary>
-/// Note detection while a song is played (M9): queues the chart's upcoming note groups on a <see cref="LiveDetector"/>
+/// Note detection for one player while a song is played (M9): queues the chart's upcoming note groups on a <see cref="LiveDetector"/>
 /// (timed as heard: the calibrated output latency, the same input delay convention as the calibration) and writes
 /// the verdicts into <see cref="Results"/> for the views. UI thread.
 /// </summary>
@@ -18,7 +18,9 @@ public sealed class PlayDetection : IDisposable
     private readonly IEngine _engine;
     private readonly SongSession _session;
     private readonly Func<EngineStatus> _status;
-    private readonly Func<IPlaySettings> _settings;
+    private readonly ISessionSettings _settings;
+    private readonly IPlayerSettings _player;
+    private readonly int _part;
     private readonly LiveDetector _detector = new();
     private EngineTap? _tap;
     private int _tapInput = -1, _rate;
@@ -35,13 +37,18 @@ public sealed class PlayDetection : IDisposable
     private string _takeTrack = "";
     private double _tuningOffset;
 
-    public PlayDetection(IEngine engine, SongSession session, Func<EngineStatus> status, Func<IPlaySettings> settings)
+    /// <param name="part">Which of the session's parts this player plays (<see cref="SongSession.Parts"/>).</param>
+    public PlayDetection(IEngine engine, SongSession session, Func<EngineStatus> status, ISessionSettings settings, IPlayerSettings player, int part = 0)
     {
+        _player = player;
+        _part = part;
         _engine = engine;
         _session = session;
         _status = status;
         _settings = settings;
     }
+
+    private SongPart? Part => _part < _session.Parts.Count ? _session.Parts[_part] : null;
 
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
@@ -56,17 +63,17 @@ public sealed class PlayDetection : IDisposable
     /// <summary>Call every frame the song is shown; <see cref="Hide"/> when it is not.</summary>
     public void Update()
     {
-        var s = _settings();
+        var s = _player;
         var status = _status();
-        var chart = _session.Chart;
-        var input = s.DetectionInput;
+        var chart = Part?.Chart;
+        var input = s.Input;
         if (!s.Detection || chart is null || !_session.EngineRunning || input < 0) { Hide(); return; }
 
         var rate = (int)status.SampleRate;
         if (!_detector.Running || input != _tapInput || rate != _rate) Listen(input, rate, status);
         _detector.Strictness = s.Strictness;
         // The calibrated guitar: its noise floor (when measured on this input) and how far it sits from the tuning.
-        var guitar = s.Guitar is { } profile && profile.Input == input ? profile : null;
+        var guitar = s.Guitar;
         _detector.NoiseFloor = guitar?.NoiseRms ?? 0;
         _tuningOffset = guitar?.TuningOffsetCents ?? 0;
         if (!ReferenceEquals(chart, _chart))
@@ -123,7 +130,7 @@ public sealed class PlayDetection : IDisposable
 
     /// <summary>The detector's sample index for chart time <paramref name="t"/>, heard (and played) at now + (t − chartTime).</summary>
     private long? SampleAt(long nowNs, double chartTime, double t) =>
-        _detector.SampleAt(nowNs + (long)((t - chartTime) * 1e9));
+        _detector.SampleAt(nowNs + (long)((t - chartTime) / _session.Speed * 1e9));
 
     private void Apply(ChartData chart, in Verdict v)
     {
@@ -198,13 +205,13 @@ public sealed class PlayDetection : IDisposable
     /// <summary>Starts recording what detection hears, with the chart alignment, into the takes folder.</summary>
     public void StartTake()
     {
-        if (!_detector.Running || _session.Entry is not { } entry || _session.TrackIndex < 0 || _session.Song is not { } song) return;
-        var folder = Path.Combine(_settings().RecordingFolder, "Takes");
+        if (!_detector.Running || _session.Entry is not { } entry || Part is not { } part) return;
+        var folder = Path.Combine(_settings.RecordingFolder, "Takes");
         Directory.CreateDirectory(folder);
         var name = string.Concat($"{DateTime.Now:yyyy-MM-dd_HH-mm-ss} {entry.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         _takePath = Path.Combine(folder, name + ".wav");
         _takeEntry = entry;
-        _takeTrack = song.Tracks[_session.TrackIndex].Name;
+        _takeTrack = part.Track.Name;
         _anchors.Clear();
         _takeVerdicts.Clear();
         _lastAnchorNs = 0;
@@ -227,7 +234,7 @@ public sealed class PlayDetection : IDisposable
             Title = _takeEntry.Title,
             Track = _takeTrack,
             SampleRate = _rate,
-            Strictness = _settings().Strictness.ToString(),
+            Strictness = _player.Strictness.ToString(),
             TuningOffsetCents = _tuningOffset,
             NoiseRms = _detector.NoiseFloor,
             Anchors = [.. _anchors.Select(a => (a.Chart, a.Sample - recordingBase))],

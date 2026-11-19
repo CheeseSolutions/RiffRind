@@ -14,7 +14,14 @@ internal sealed class FakeEngine : IEngine
 
     public string Mode => "fake";
     public bool IsBackendAvailable(BackendKind kind) => true;
-    public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind) => [new DeviceInfo { Id = $"{kind}-out", Direction = DeviceDirection.Output }];
+    public IReadOnlyList<DeviceInfo> ListDevices(BackendKind kind) =>
+    [
+        new DeviceInfo { Id = $"{kind}-out", Direction = DeviceDirection.Output },
+        .. Inputs.Select(id => new DeviceInfo { Id = id, Direction = DeviceDirection.Input }),
+    ];
+
+    /// <summary>The input devices that are plugged in.</summary>
+    public List<string> Inputs = ["cable", "mic"];
 
     public string? Start(in EngineConfig config)
     {

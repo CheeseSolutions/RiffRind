@@ -5,11 +5,11 @@ using Fretbuzz.Music;
 namespace Fretbuzz.AppCore;
 
 /// <summary>
-/// The tuner without a screen: listens to the player's input (raw, before gain) while <see cref="Active"/>, and says
+/// The tuner of one seat without a screen: listens to its gear's input (raw, before gain) while <see cref="Active"/>, and says
 /// which string or note is being tuned and how far off it is. The analysis runs on <see cref="TunerAnalyzer"/>'s
 /// thread; <see cref="Update"/> is called once per frame on the UI thread.
 /// </summary>
-public sealed class TunerSession(EngineSession engine, SettingsStore settings) : IDisposable
+public sealed class TunerSession(EngineSession engine, SettingsStore settings, int seat = 0) : IDisposable
 {
     /// <summary>Within this many cents a string counts as in tune.</summary>
     public const double InTuneCents = 1;
@@ -19,6 +19,16 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings) :
     private EngineTap? _tap;
     private int _tapInput = -1;
     private bool _active, _running;
+
+    public int Seat => seat;
+    /// <summary>Show the nearest note of any pitch instead of the tuning's strings.</summary>
+    public bool Chromatic { get; set; }
+    /// <summary>Tune to this instead of the gear's tuning (a song's), null: the gear's.</summary>
+    public Tuning? Target { get; set; }
+    /// <summary>How far from the reference pitch to tune, in cents (a song recorded off pitch).</summary>
+    public double CentOffset { get; set; }
+    /// <summary>The tuning being tuned to.</summary>
+    public Tuning Tuning => Target ?? (seat < settings.Seats.Count ? settings.Machine.TuningOf(settings.Seats[seat].Gear) : TuningPresets.Default);
 
     /// <summary>The string to tune to (null: the nearest one).</summary>
     public int? LockedString { get; set; }
@@ -50,7 +60,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings) :
 
     /// <summary>The output's mute as it should be now: the player's mute, or the tuner's while it listens.</summary>
     public void ApplyMute() =>
-        engine.Engine.SetParam(ParamId.Mute, 0, (_active && settings.Player.TunerMutesOutput) || settings.Machine.Mute ? 1 : 0);
+        engine.Engine.SetParam(ParamId.Mute, 0, (_active && settings.Machine.TunerMutesOutput) || settings.Machine.Mute ? 1 : 0);
 
     private void Listen()
     {
@@ -61,8 +71,8 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings) :
         Reading = TunerReading.None;
         TargetMidi = -1;
         String = null;
-        if (!_active || !engine.IsRunning) return;
-        _tapInput = settings.ActivePlayer;
+        if (!_active || !engine.IsRunning || seat >= settings.Seats.Count) return;
+        _tapInput = seat;
         _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
         if (_tap is not null) _analyzer.Start(_tap.Ring, () => _sampleRate);
     }
@@ -75,7 +85,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings) :
         if (!_active) return;
         // The audio (re)started or another input was chosen: tap again, and mute again (a restart applies the levels).
         var running = engine.IsRunning;
-        if (running != _running || (running && _tapInput != settings.ActivePlayer))
+        if (running != _running || (running && (_tap is null) != (seat >= settings.Seats.Count)))
         {
             _running = running;
             Listen();
@@ -90,16 +100,15 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings) :
             Cents = 0;
             return;
         }
-        var player = settings.Player;
-        var a4 = player.ReferenceA;
-        if (player.Chromatic)
+        var a4 = settings.Machine.ReferenceA * Math.Pow(2, CentOffset / 1200);
+        if (Chromatic)
         {
             TargetMidi = (int)Math.Round(Notes.Midi(reading.Frequency, a4));
             String = null;
         }
         else
         {
-            var tuning = player.Tuning;
+            var tuning = Tuning;
             var index = LockedString is { } locked && locked < tuning.StringCount ? locked : tuning.Nearest(reading.Frequency, a4).StringIndex;
             String = index;
             TargetMidi = tuning.Strings[index];

@@ -1,16 +1,15 @@
 using System.Numerics;
-using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 
 namespace Fretbuzz.App.Screens;
 
 /// <summary>
-/// The pause menu over the Play screen: resume, restart, jump to another place in the song, the song's volume, the
-/// score so far, the song's details, tones, tuner, settings, leave. Also shown when the song ends. A take for tuning the note detection
-/// (the player's input with the chart's alignment, read by <c>tools/Fretbuzz.Takes</c>) starts and stops here too.
+/// The pause menu over the Play screen, also shown when the song has ended: every player's score so far, resume,
+/// restart, the position, the song's volume, tones, recording, the tuner, about the song, settings, leave. In
+/// practice mode it starts with what repeats and how fast.
 /// </summary>
-internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection detection) : IScreen
+internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ended) : IScreen
 {
     private static readonly NavHint[] Hints =
     [
@@ -18,6 +17,8 @@ internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection 
     ];
 
     private readonly string _takeStart = $"{shell.T("pause.take.start")}##take", _takeStop = $"{shell.T("pause.take.stop")}##take";
+    private readonly string _recordStart = $"{shell.T("pause.record.start")}##record", _recordStop = $"{shell.T("pause.record.stop")}##record";
+    private readonly string _start = $"{shell.T(play.Practice is null ? "pause.resume" : "practice.start")}##resume";
 
     public bool DrawsOver => true;
 
@@ -29,35 +30,55 @@ internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection 
         var theme = ui.Theme;
         ui.Draw.Rect(ui.Px(ui.Screen), new Vector4(0, 0, 0, 0.6f));
 
-        var tones = session.Song is { } song && session.TrackIndex >= 0 && song.Tracks[session.TrackIndex].ToneNames.Count > 0;
+        var tones = false;
+        foreach (var part in session.Parts) tones |= part.Track.ToneNames.Count > 0;
         var duration = session.Duration;
         var seekable = !ended && clock is not null && duration > 0;
-        var take = detection.Listening || detection.RecordingTake;
-        var judged = detection.Judged;
-        var rows = 5 + (ended ? 0 : 1) + (seekable ? 1 : 0) + (session.HasAudio ? 1 : 0) + (tones ? 1 : 0) + (take ? 1 : 0);
-        var scoreHeight = judged > 0 ? theme.SmallSize * 1.4f + theme.Gap : 0;
-        const float width = 480;
-        var height = Math.Min(ui.Content.H - 16, theme.HeadingSize * 1.4f + scoreHeight + rows * (theme.RowHeight + theme.Gap) + theme.Gap + 2 * theme.Padding);
+        var players = play.Players;
+        var first = players[0].Detection;
+        var take = first.Listening || first.RecordingTake;
+        var practice = play.Practice;
+        var scores = 0;
+        foreach (var p in players) if (p.Detection.Judged > 0) scores++;
+        const float width = 520;
+        var height = Math.Min(ui.Content.H - 16, 640);
         ui.BeginPanel(new RectF((ui.Width - width) / 2, (ui.Content.H - height) / 2, width, height), frame: true);
-        ui.Label(shell.T(ended ? "pause.ended" : "pause.title"), TextStyle.Heading, align: Align.Center);
-        Span<char> text = stackalloc char[96];
-        if (judged > 0)
+        ui.Label(shell.T(ended ? "pause.ended" : practice is not null ? "practice.title" : "pause.title"), TextStyle.Heading, align: Align.Center);
+        Span<char> text = stackalloc char[128];
+        foreach (var p in players)
         {
+            var d = p.Detection;
+            if (d.Judged == 0) continue;
             // The score so far: notes, how early or late on average, techniques.
             var n = 0;
-            text.TryWrite($"{detection.Hits} / {judged} {shell.T("play.hits")} ({100.0 * detection.Hits / judged:0} %)", out n);
-            if (!double.IsNaN(detection.MeanTiming) && text[n..].TryWrite($"  ·  {detection.MeanTiming * 1000:+0;-0} ms", out var more)) n += more;
-            if (detection.Results is { TechniquesJudged: > 0 } r && text[n..].TryWrite($"  ·  {shell.T("pause.techniques")} {r.TechniquesHit} / {r.TechniquesJudged}", out more)) n += more;
+            if (players.Count > 1 && text.TryWrite($"{p.Name}:  ", out var name)) n = name;
+            if (text[n..].TryWrite($"{d.Hits} / {d.Judged} {shell.T("play.hits")} ({100.0 * d.Hits / d.Judged:0} %)", out var more)) n += more;
+            if (!double.IsNaN(d.MeanTiming) && text[n..].TryWrite($"  ·  {d.MeanTiming * 1000:+0;-0} ms", out more)) n += more;
+            if (d.Results is { TechniquesJudged: > 0 } r && text[n..].TryWrite($"  ·  {shell.T("pause.techniques")} {r.TechniquesHit} / {r.TechniquesJudged}", out more)) n += more;
             ui.Label(text[..n], TextStyle.Small, dim: true, align: Align.Center);
         }
         ui.Space(theme.Gap);
         ui.BeginScroll("pause", ui.Remaining);
         ui.FocusByDefault();
-        var resume = !ended && ui.Button(shell.T("pause.resume"));
+        var resume = !ended && ui.Button(_start);
+        if (practice is not null)
+        {
+            var changed = ui.Choice(shell.T("practice.from"), ref practice.From, practice.Names);
+            changed |= ui.Choice(shell.T("practice.to"), ref practice.To, practice.Names);
+            changed |= ui.Slider(shell.T("practice.speed"), ref practice.Speed, 50, 100, 5, "0", " %");
+            changed |= ui.Toggle(shell.T("practice.loop"), ref practice.Loop);
+            if (changed)
+            {
+                practice.Apply(session);
+                // Ready at the start of what repeats.
+                if (practice.Loop) session.SeekChart(practice.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
+            }
+        }
         if (ui.Button(shell.T("pause.restart")))
         {
-            clock?.Seek(0);
-            detection.ResetScore();
+            if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
+            else clock?.Seek(0);
+            foreach (var p in players) p.Detection.ResetScore();
             resume = true;
         }
         if (seekable)
@@ -70,28 +91,42 @@ internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection 
         }
         if (session.HasAudio)
         {
-            var volume = app.Settings.Player.SongVolumeDb;
+            var volume = app.Settings.Machine.SongVolumeDb;
             if (ui.Slider(shell.T("settings.songvolume"), ref volume, -40, 6, 1, "0", " dB"))
             {
-                app.Settings.Set(app.Settings.Player with { SongVolumeDb = volume });
+                app.Settings.Set(app.Settings.Machine with { SongVolumeDb = volume });
                 session.VolumeDb = volume;
             }
         }
         if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
+        // What is played, into files (DI, processed or both: Settings).
+        var recording = app.Recording;
+        ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Seats.Count == 0));
+        if (ui.Button(recording.IsRecording ? _recordStop : _recordStart))
+        {
+            if (recording.IsRecording)
+            {
+                recording.Stop();
+                if (recording.Last is { } last) ui.Toast($"{shell.T("pause.record.saved")} {string.Join(", ", last.Files.Select(Path.GetFileName))}", ToastKind.Good, 8);
+            }
+            else if (recording.Start()) ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
+            if (recording.Message is { } message) ui.Toast(message, ToastKind.Warning, 8);
+        }
+        ui.EndDisabled();
         if (session.Song is { } playing && session.Entry is { } entry && ui.Button(shell.T("pause.details")))
             shell.Screens.Push(new SongDetailsScreen(shell, entry, playing));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
-        if (take && ui.Button(detection.RecordingTake ? _takeStop : _takeStart))
+        if (take && ui.Button(first.RecordingTake ? _takeStop : _takeStart))
         {
-            if (detection.RecordingTake)
+            if (first.RecordingTake)
             {
-                detection.StopTake();
-                if (detection.LastTake is { } saved) ui.Toast($"{shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
+                first.StopTake();
+                if (first.LastTake is { } saved) ui.Toast($"{shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
             }
             else
             {
-                detection.StartTake();
-                if (detection.RecordingTake) ui.Toast(shell.T("pause.take.running"), ToastKind.Info, 6);
+                first.StartTake();
+                if (first.RecordingTake) ui.Toast(shell.T("pause.take.running"), ToastKind.Info, 6);
             }
         }
         if (ui.Button(shell.T("pause.settings"))) shell.Screens.Push(new SettingsScreen(shell));

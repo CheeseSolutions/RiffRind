@@ -107,7 +107,8 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
 
         _files.Clear();
         _files.Add((app.Paths.MachineFile, Tone.Dim));
-        for (var k = 0; k < app.Settings.Players.Count; k++) _files.Add((app.Paths.ProfileFile(k), Tone.Dim));
+        foreach (var profile in app.Settings.Profiles) _files.Add((app.Paths.ProfileFile(profile.Id), Tone.Dim));
+        _files.Add((app.Paths.TonesDirectory, Tone.Dim));
         if (app.Settings.LoadMessage is { } load) _files.Add((load, Tone.Warn));
         if (app.Settings.SaveError is { } save) _files.Add((save, Tone.Warn));
     }
