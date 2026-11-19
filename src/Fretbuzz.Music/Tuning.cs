@@ -11,7 +11,7 @@ public sealed record Tuning(string Name, Instrument Instrument, int[] Strings, b
     public string Id => $"{(IsCustom ? "custom" : Instrument.ToString().ToLowerInvariant())}{StringCount}:{Name}";
 
     /// <summary>"E2 A2 D3 G3 B3 E4"</summary>
-    public string Describe(bool flats = false) => string.Join(' ', Strings.Select(n => Notes.Name(n, flats)));
+    public string Describe(bool flats = false, bool signs = false) => string.Join(' ', Strings.Select(n => Notes.Name(n, flats, signs)));
 
     /// <summary>Uses flat names when the tuning contains a lowered pitch class that reads better as a flat (Eb standard).</summary>
     public bool PrefersFlats => Name.Contains("down", StringComparison.OrdinalIgnoreCase) || Name.Contains("Eb", StringComparison.Ordinal);

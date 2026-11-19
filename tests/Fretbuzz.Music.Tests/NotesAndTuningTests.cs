@@ -18,6 +18,9 @@ public class NotesAndTuningTests
     {
         Assert.Equal("Eb2", Notes.Name(39, flats: true));
         Assert.Equal("D#2", Notes.Name(39));
+        Assert.Equal("E♭2", Notes.Name(39, flats: true, signs: true));
+        Assert.Equal(39, Notes.Parse("E♭2"));
+        Assert.Equal(39, Notes.Parse("D♯2"));
         Assert.Equal(82.4069, Notes.Frequency(40), 3);
         Assert.Equal(432.0, Notes.Frequency(69, a4: 432), 9);
         Assert.Equal(100.0, Notes.Cents(Notes.Frequency(41), Notes.Frequency(40)), 9);

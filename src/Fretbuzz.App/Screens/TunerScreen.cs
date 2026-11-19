@@ -101,15 +101,15 @@ internal sealed class TunerScreen : IScreen
         _customSeen = p.CustomTunings;
         _tuning = p.Tuning;
         var flats = _tuning.PrefersFlats;
-        _tuningLabel = $"{T("tuner.tuning")}: {_tuning.Name} ({_tuning.Describe(flats)})##tuning";
-        _stringNames = [.. _tuning.Strings.Select(n => Notes.Name(n, flats))];
+        _tuningLabel = $"{T("tuner.tuning")}: {_tuning.Name} ({_tuning.Describe(flats, signs: true)})##tuning";
+        _stringNames = [.. _tuning.Strings.Select(n => Notes.Name(n, flats, signs: true))];
         if (_tuner.LockedString >= _tuning.StringCount) _tuner.LockedString = null;
     }
 
     private void OpenTunings(PlayerProfile p, Tuning current)
     {
         var tunings = p.Tunings;
-        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : t.Instrument.ToString())} · {t.Describe(t.PrefersFlats)}"))];
+        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : t.Instrument.ToString())} · {t.Describe(t.PrefersFlats, signs: true)}"))];
         var selected = Math.Max(0, tunings.ToList().FindIndex(t => t.Id == current.Id));
         _shell.Screens.Push(new PickerScreen(_shell, T("tuner.tuning"), items, (i, _) =>
         {
@@ -127,7 +127,7 @@ internal sealed class TunerScreen : IScreen
         var flats = !chromatic && tuning.PrefersFlats;
         var r = ui.Px(area);
         var px = MathF.Round(84 * ui.Unit);
-        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats) : "--", r.X, MathF.Round(r.CenterY - px * 0.62f), px, color, 1);
+        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, MathF.Round(r.CenterY - px * 0.62f), px, color, 1);
         var side = new RectF(area.X + 150, area.Y, area.W - 150, area.H);
         if (!reading.HasPitch)
         {
@@ -137,8 +137,8 @@ internal sealed class TunerScreen : IScreen
         }
         Span<char> text = stackalloc char[64];
         var n = 0;
-        if (_tuner.String is { } s) text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats)}  ·  {T("tuner.string")} {tuning.StringCount - s} / {tuning.StringCount}", out n);
-        else text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats)}", out n);
+        if (_tuner.String is { } s) text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats, signs: true)}  ·  {T("tuner.string")} {tuning.StringCount - s} / {tuning.StringCount}", out n);
+        else text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats, signs: true)}", out n);
         ui.TextIn(side with { Y = side.Y + 6, H = 26 }, text[..n], color);
         text.TryWrite($"{_tuner.Cents:+0.0;-0.0;0.0} cents", out n);
         ui.TextIn(side with { Y = side.Y + 34, H = 34 }, text[..n], color, TextStyle.Heading);
@@ -220,7 +220,7 @@ internal sealed class TuningEditScreen : IScreen
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
     private static readonly int Lowest = Notes.Parse("A0"), Highest = Notes.Parse("E5");
-    private static readonly string[] NoteNames = [.. Enumerable.Range(Lowest, Highest - Lowest + 1).Select(m => Notes.Name(m))];
+    private static readonly string[] NoteNames = [.. Enumerable.Range(Lowest, Highest - Lowest + 1).Select(m => Notes.Name(m, signs: true))];
     private static readonly string[] Instruments = ["Guitar", "Bass"];
 
     private readonly ShellContext _shell;

@@ -454,7 +454,7 @@ public sealed partial class Ui
     /// </summary>
     public IReadOnlyList<int>? GuitarStrings { get; set; }
 
-    private static readonly string[] NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    private static readonly string[] NoteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
     /// <summary>A chip in the colour of the string that does <paramref name="action"/>, with its note; returns where the next thing goes.</summary>
     private float StringChip(float x, RectF bar, NavAction action, IReadOnlyList<int> strings)

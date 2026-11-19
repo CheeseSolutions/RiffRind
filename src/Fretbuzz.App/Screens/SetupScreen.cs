@@ -289,7 +289,7 @@ internal sealed class SetupScreen : IScreen
                     var (s, fret) = run.Targets[run.Target];
                     var tuning = run.Tuning;
                     var where = fret == 0 ? _shell.T("setup.guitar.open") : $"{_shell.T("setup.guitar.fret")} {fret}";
-                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s])}) {where}  →  {Notes.Name(tuning.Strings[s] + fret)}";
+                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s], signs: true)}) {where}  →  {Notes.Name(tuning.Strings[s] + fret, signs: true)}";
                 }
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
