@@ -25,6 +25,10 @@ internal sealed class SettingsScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly AudioSection _audio;
+    private List<GuitarProfile>? _guitarsSeen;
+    private string _activeSeen = "\0", _guitarInfo = "", _plugins = "";
+    private string[] _guitarNames = [];
+    private (bool, int, int, int, int) _pluginsOf = (false, -1, -1, -1, -1);
 
     public SettingsScreen(ShellContext shell)
     {
@@ -50,11 +54,12 @@ internal sealed class SettingsScreen : IScreen
         ui.Label(_shell.T("settings.audio"), TextStyle.Heading);
         ui.FocusByDefault();
         _audio.Draw(ui);
+        if (ui.Button(_shell.T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
         if (ui.Button(_shell.T("settings.setup"))) _shell.Screens.Push(new SetupScreen(_shell));
         DrawDisplay(ui);
         DrawPlaying(ui);
-        ui.Space(8);
-        ui.Label(_shell.T("settings.more"), TextStyle.Small, dim: true);
+        DrawGuitars(ui);
+        DrawLibrary(ui);
         ui.EndScroll();
         ui.EndPanel();
         ui.HintBar(Hints);
@@ -75,6 +80,63 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Toggle(_shell.T("settings.guitarnav"), ref guitar)) App.Settings.Set(P with { GuitarNavigation = guitar });
         var colorBlind = P.ColorBlindStrings;
         if (ui.Toggle(_shell.T("settings.colorblind"), ref colorBlind)) App.Settings.Set(P with { ColorBlindStrings = colorBlind });
+    }
+
+    /// <summary>The guitars calibrated for note detection: which one is played, calibrate another, delete.</summary>
+    private void DrawGuitars(Ui.Ui ui)
+    {
+        ui.Space(8);
+        ui.Label(_shell.T("settings.guitars"), TextStyle.Heading);
+        var p = P;
+        if (!ReferenceEquals(p.Guitars, _guitarsSeen) || p.ActiveGuitar != _activeSeen)
+        {
+            _guitarsSeen = p.Guitars;
+            _activeSeen = p.ActiveGuitar;
+            _guitarNames = [.. p.Guitars.Select(g => g.Name)];
+            _guitarInfo = p.Guitar is { } g
+                ? $"{g.Measured:yyyy-MM-dd} · {g.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, g.NoiseRms)):0} dBFS · {g.Plucks.Count} {_shell.T("settings.guitars.plucks")}"
+                : _shell.T("settings.guitars.none");
+        }
+        var active = p.Guitar;
+        if (active is not null)
+        {
+            var index = Math.Max(0, Array.IndexOf(_guitarNames, active.Name));
+            if (ui.Choice(_shell.T("settings.guitars.active"), ref index, _guitarNames)) App.Settings.Set(p with { ActiveGuitar = _guitarNames[index] });
+        }
+        ui.Label(_guitarInfo, TextStyle.Small, dim: true);
+        ui.BeginRow([0, 0]);
+        if (ui.Button(_shell.T("settings.guitars.calibrate"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Guitar));
+        ui.BeginDisabled(active is null);
+        if (ui.Button(_shell.T("settings.guitars.delete")) && active is not null)
+            App.Settings.Set(p with { Guitars = [.. p.Guitars.Where(g => g.Name != active.Name)], ActiveGuitar = "" });
+        ui.EndDisabled();
+        ui.EndRow();
+    }
+
+    /// <summary>Where songs and plugins come from.</summary>
+    private void DrawLibrary(Ui.Ui ui)
+    {
+        ui.Space(8);
+        ui.Label(_shell.T("settings.library"), TextStyle.Heading);
+        if (ui.Button(_shell.T("settings.songfolders"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
+        var catalog = App.NativePlugins;
+        var (done, total) = catalog.Progress;
+        var errors = catalog.Scanning ? 0 : catalog.Errors.Count;
+        var now = (catalog.Scanning, done, total, catalog.Scanning ? 0 : catalog.Plugins.Count, errors);
+        if (now != _pluginsOf)
+        {
+            _pluginsOf = now;
+            _plugins = catalog.Scanning ? $"{_shell.T("settings.plugins.scanning")} {done} / {total}"
+                : $"{now.Item4} {_shell.T("settings.plugins.found")}" + (errors > 0 ? $" · {errors} {_shell.T("settings.plugins.failed")}" : "");
+        }
+        ui.Label(_plugins, TextStyle.Small, dim: true);
+        ui.BeginRow([0, 0]);
+        ui.BeginDisabled(catalog.Scanning);
+        if (ui.Button(_shell.T("settings.plugins.rescan"))) catalog.Rescan(full: true);
+        ui.EndDisabled();
+        if (ui.Button(_shell.T("settings.plugins.folder")) && Shell.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
+        ui.EndRow();
+        ui.Space(8);
     }
 
     private void DrawPlaying(Ui.Ui ui)

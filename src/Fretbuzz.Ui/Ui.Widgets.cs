@@ -76,11 +76,33 @@ public sealed partial class Ui
     /// </summary>
     public bool Slider(ReadOnlySpan<char> label, ref float value, float min, float max, float step, ReadOnlySpan<char> format = default, ReadOnlySpan<char> suffix = default)
     {
+        var changed = SliderTrack(label, ref value, min, max, step, step, 76, out var area);
+        Span<char> text = stackalloc char[32];
+        value.TryFormat(text, out var n, format.IsEmpty ? "0.#" : format, System.Globalization.CultureInfo.InvariantCulture);
+        if (suffix.TryCopyTo(text[n..])) n += suffix.Length;
+        TextIn(area, text[..n], Disabled ? Theme.TextDisabled : Theme.TextDim, TextStyle.Body, Align.Right);
+        return changed;
+    }
+
+    /// <summary>
+    /// A slider that shows <paramref name="text"/> as its value: for values the caller words itself (a curve, a unit, a
+    /// plugin's own text). The pointer moves in steps of <paramref name="step"/>, keys in steps of
+    /// <paramref name="keyStep"/>. True when it changed (the text then is the caller's to renew).
+    /// </summary>
+    public bool Slider(ReadOnlySpan<char> label, ref float value, float min, float max, float step, float keyStep, ReadOnlySpan<char> text)
+    {
+        var changed = SliderTrack(label, ref value, min, max, step, keyStep, 112, out var area);
+        TextIn(area, text, Disabled ? Theme.TextDisabled : Theme.TextDim, TextStyle.Body, Align.Right);
+        return changed;
+    }
+
+    /// <summary>The slider without its value text; <paramref name="textArea"/> is where that goes.</summary>
+    private bool SliderTrack(ReadOnlySpan<char> label, ref float value, float min, float max, float step, float keyStep, float valueWidth, out RectF textArea)
+    {
         var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
         var area = SettingRow(rect, label, i);
-        const float valueWidth = 76;
         var track = new RectF(area.X, area.CenterY - 3, Math.Max(1, area.W - valueWidth - Theme.Gap), 6);
         var next = value;
         // Confirm switches to adjusting, where Up and Down change the value: for controllers without left and right.
@@ -89,7 +111,7 @@ public sealed partial class Ui
         if (i.Focused)
         {
             // A controller that doesn't repeat (the guitar) moves in larger steps.
-            var move = Input.Device == NavDevice.Guitar ? Math.Max(step, MathF.Round((max - min) / 24 / step) * step) : step;
+            var move = Input.Device == NavDevice.Guitar ? Math.Max(keyStep, MathF.Round((max - min) / 24 / step) * step) : keyStep;
             if (Input.Take(NavAction.Left)) next -= move;
             if (Input.Take(NavAction.Right)) next += move;
             if (_adjusting == id)
@@ -111,10 +133,7 @@ public sealed partial class Ui
         var grown = _adjusting == id ? 4 : 0;
         Draw.Rect(Px(new RectF(track.X + track.W * t - knob / 2 - grown / 2f, track.CenterY - knob / 2 - grown / 2f, knob + grown, knob + grown)),
             Disabled ? Theme.TextDisabled : _adjusting == id ? Theme.Accent : Theme.Text, (knob + grown) * Unit / 2);
-        Span<char> text = stackalloc char[32];
-        value.TryFormat(text, out var n, format.IsEmpty ? "0.#" : format, System.Globalization.CultureInfo.InvariantCulture);
-        if (suffix.TryCopyTo(text[n..])) n += suffix.Length;
-        TextIn(new RectF(area.Right - valueWidth, area.Y, valueWidth, area.H), text[..n], Disabled ? Theme.TextDisabled : Theme.TextDim, TextStyle.Body, Align.Right);
+        textArea = new RectF(area.Right - valueWidth, area.Y, valueWidth, area.H);
         return changed;
     }
 
@@ -147,8 +166,11 @@ public sealed partial class Ui
         return changed;
     }
 
+    /// <summary>Reads the system clipboard, for pasting into a text field with Ctrl+V (null: no pasting).</summary>
+    public Func<string>? Clipboard { get; set; }
+
     /// <summary>
-    /// A line of text to edit. Enter or a click starts typing (Space doesn't: it is a character); Enter, Escape or leaving the field ends it. True
+    /// A line of text to edit. Enter or a click starts typing (Space doesn't: it is a character); Enter, Escape or leaving the field ends it. Ctrl+V pastes. True
     /// when the text changed.
     /// </summary>
     public bool TextField(ReadOnlySpan<char> label, TextBuffer text)
@@ -162,6 +184,8 @@ public sealed partial class Ui
         if (_editing == id)
         {
             foreach (var c in Input.Text) changed |= text.Insert(c);
+            if (Input.KeyPressed(Key.V, KeyMods.Ctrl) && Clipboard?.Invoke() is { } pasted)
+                foreach (var c in pasted) if (!char.IsControl(c)) changed |= text.Insert(c);
             if (Input.KeyPressed(Key.Backspace)) changed |= text.Remove(before: true);
             if (Input.KeyPressed(Key.Delete)) changed |= text.Remove(before: false);
             if (Input.KeyPressed(Key.Left)) text.Cursor = Math.Max(0, text.Cursor - 1);

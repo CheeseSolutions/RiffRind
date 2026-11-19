@@ -33,6 +33,8 @@ internal sealed class AudioSection
     private string _status = "";
     private (bool Running, bool Configured, int Rate, int Frames, int Latency, string? Error) _statusOf = (false, false, -1, 0, 0, null);
     private float _peak;
+    private string _glitches = "";
+    private long _glitchesOf = -1;
 
     public AudioSection(ShellContext shell)
     {
@@ -65,7 +67,7 @@ internal sealed class AudioSection
         if (_draft is not { } d) return;
         _draft = next with
         {
-            Backend = d.Backend, OutputDevice = d.OutputDevice, Frames = d.Frames,
+            Backend = d.Backend, OutputDevice = d.OutputDevice, Frames = d.Frames, AllowSharedMode = d.AllowSharedMode,
             Inputs = [.. next.Inputs.Select((x, i) => i < d.Inputs.Count ? x with { Device = d.Inputs[i].Device, Channel = d.Inputs[i].Channel } : x)],
         };
     }
@@ -120,6 +122,13 @@ internal sealed class AudioSection
         }
         var buffer = Array.IndexOf(Buffers, m.Frames);
         if (ui.Choice(_shell.T("settings.buffer"), ref buffer, BufferNames)) Later(m with { Frames = Buffers[buffer] });
+        if (m.Backend == BackendKind.Wasapi)
+        {
+            var shared = m.AllowSharedMode;
+            if (ui.Toggle(_shell.T("settings.shared"), ref shared)) Later(m with { AllowSharedMode = shared });
+        }
+        if (ui.Button(_shell.T("settings.devices.refresh"))) engine.RefreshDevices();
+        DrawHealth(ui);
 
         // The level as the engine sees it, -60 to 0 dBFS.
         ref readonly var status = ref engine.Status;
@@ -158,6 +167,26 @@ internal sealed class AudioSection
         }
         var color = engine.IsRunning ? ui.Theme.Good : engine.Error is not null ? ui.Theme.Bad : !Shown.IsConfigured ? ui.Theme.Warn : ui.Theme.TextDim;
         ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.6f), _status, color, TextStyle.Small);
+    }
+
+    /// <summary>Crackles the engine noticed since it started, and a way to count again.</summary>
+    private void DrawHealth(Ui.Ui ui)
+    {
+        var engine = App.Engine;
+        if (!engine.IsRunning) return;
+        ref readonly var s = ref engine.Status;
+        var glitches = s.LateCallbacks + s.SkippedCycles + s.BackendXruns;
+        if (glitches != _glitchesOf)
+        {
+            _glitchesOf = glitches;
+            _glitches = glitches == 0 ? _shell.T("settings.glitches.none") : $"{glitches} {_shell.T("settings.glitches")}";
+        }
+        ui.BeginRow([0, 120]);
+        ui.TextIn(ui.Reserve(), _glitches, glitches == 0 ? ui.Theme.TextDim : ui.Theme.Warn, TextStyle.Small);
+        ui.BeginDisabled(glitches == 0);
+        if (ui.Button(_shell.T("settings.glitches.reset"))) engine.Engine.ResetStats();
+        ui.EndDisabled();
+        ui.EndRow();
     }
 
     /// <summary>Rebuilds the device choices when the engine listed devices again or another one was chosen.</summary>

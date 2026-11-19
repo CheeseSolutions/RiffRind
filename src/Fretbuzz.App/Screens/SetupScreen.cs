@@ -9,11 +9,12 @@ namespace Fretbuzz.App.Screens;
 
 /// <summary>
 /// The first-run setup, also reachable from the settings: sound devices, the latency of this output (sound and
-/// picture), the guitar for note detection, and where the songs are. Every step can be skipped.
+/// picture), the guitar for note detection, and where the songs are. Every step can be skipped. The settings also
+/// open single steps of it (measuring the latency, calibrating a guitar, the song folders).
 /// </summary>
 internal sealed class SetupScreen : IScreen
 {
-    private enum Step { Sound, Latency, Guitar, Songs }
+    internal enum Step { Sound, Latency, Guitar, Songs }
 
     private static readonly NavHint[] Hints =
     [
@@ -26,6 +27,8 @@ internal sealed class SetupScreen : IScreen
     private readonly LatencyCalibration _latency;
     private readonly GuitarCalibrationRun _guitar;
     private readonly TextBuffer _folder = new(256);
+    private readonly TextBuffer _guitarName;
+    private readonly Step? _only;
     private readonly string[] _tapWith;
     private Step _step;
     private string _backLabel = "", _nextLabel = "";
@@ -37,15 +40,18 @@ internal sealed class SetupScreen : IScreen
     private string[] _folders = [];
     private int _foldersVersion = -1;
 
-    public SetupScreen(ShellContext shell)
+    /// <param name="only">Show this step alone (from the settings), not the whole setup.</param>
+    public SetupScreen(ShellContext shell, Step? only = null)
     {
         _shell = shell;
+        _only = only;
+        _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         var app = shell.App;
         _audio = new AudioSection(shell);
         _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session);
         _guitar = new GuitarCalibrationRun(app.Engine, app.Settings);
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
-        Go(Step.Sound);
+        Go(only ?? Step.Sound);
     }
 
     private AppHost App => _shell.App;
@@ -57,17 +63,17 @@ internal sealed class SetupScreen : IScreen
         _latency.Stop();
         _guitar.Cancel();
         _step = step;
-        _heading = $"{(int)step + 1} / {StepTitles.Length}  {_shell.T(StepTitles[(int)step])}";
+        _heading = _only is null ? $"{(int)step + 1} / {StepTitles.Length}  {_shell.T(StepTitles[(int)step])}" : _shell.T(StepTitles[(int)step]);
         // The same ids on every step, so the focus stays on Next from step to step.
         _backLabel = $"{_shell.T(step == Step.Sound ? "setup.leave" : "setup.back")}##back";
-        _nextLabel = $"{_shell.T(step == Step.Songs ? "setup.finish" : "setup.next")}##next";
+        _nextLabel = $"{_shell.T(_only is not null ? "setup.done" : step == Step.Songs ? "setup.finish" : "setup.next")}##next";
     }
 
     public void Leave()
     {
         _latency.Dispose();
         _guitar.Dispose();
-        _audio.Now(App.Settings.Machine with { SetupDone = true }); // finished or not: it doesn't come back by itself
+        if (_only is null) _audio.Now(App.Settings.Machine with { SetupDone = true }); // finished or not: it doesn't come back by itself
         _audio.Flush();
     }
 
@@ -94,8 +100,12 @@ internal sealed class SetupScreen : IScreen
         var content = ui.Content.Inset(24, 20);
         var width = Math.Min(760, content.W);
         ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
-        ui.Label(_shell.T("setup.title"), TextStyle.Title);
-        ui.Label(_heading, TextStyle.Heading);
+        if (_only is null)
+        {
+            ui.Label(_shell.T("setup.title"), TextStyle.Title);
+            ui.Label(_heading, TextStyle.Heading);
+        }
+        else ui.Label(_heading, TextStyle.Title);
         var footer = ui.Theme.RowHeight + ui.Theme.Gap;
         ui.BeginScroll("setup", ui.Remaining - footer);
         switch (_step)
@@ -107,10 +117,11 @@ internal sealed class SetupScreen : IScreen
         }
         ui.EndScroll();
 
-        var last = _step == Step.Songs;
+        var last = _step == Step.Songs || _only is not null;
         ui.BeginRow([160, 0, 200]);
         ui.BeginDisabled(Busy);
-        var back = ui.Button(_backLabel);
+        var back = false;
+        if (_only is null) back = ui.Button(_backLabel); else ui.Reserve();
         ui.Reserve();
         ui.FocusByDefault();
         var next = ui.Button(_nextLabel);
@@ -122,7 +133,8 @@ internal sealed class SetupScreen : IScreen
         if (active && ui.Back())
         {
             if (Busy) { _latency.Stop(); _guitar.Cancel(); }
-            else back = true;
+            else if (_only is null) back = true;
+            else next = true;
         }
         if (next && last || back && _step == Step.Sound) _shell.Screens.Pop();
         else if (next) Go(_step + 1);
@@ -159,7 +171,7 @@ internal sealed class SetupScreen : IScreen
             Text(ui, "setup.latency.1");
             Text(ui, "setup.latency.2");
             ui.Space(4);
-            if (!Running) { Note(ui, _shell.T("setup.needsaudio"), ui.Theme.Warn); return; }
+            if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
             var player = App.Settings.Player;
             var with = player.CalibrateWithGuitar ? 0 : 1;
             if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) App.Settings.Set(player with { CalibrateWithGuitar = with == 0 });
@@ -180,6 +192,11 @@ internal sealed class SetupScreen : IScreen
                 _offsets = $"{_shell.T("setup.latency.now")}: {_shell.T("setup.latency.sound")} {av.AudioMs:0} ms, {_shell.T("setup.latency.picture")} {av.VideoMs:0} ms";
             }
             ui.Label(_offsets, TextStyle.Small, dim: true);
+            // By hand, for fine-tuning after the check.
+            float audio = av.AudioMs, video = av.VideoMs;
+            var edited = ui.Slider(_shell.T("setup.latency.sound.ms"), ref audio, -100, 400, 1, "0", " ms");
+            edited |= ui.Slider(_shell.T("setup.latency.picture.ms"), ref video, -100, 300, 1, "0", " ms");
+            if (edited) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets { AudioMs = audio, VideoMs = video, Input = "manual" }));
             return;
         }
 
@@ -252,11 +269,11 @@ internal sealed class SetupScreen : IScreen
                 Text(ui, "setup.guitar.1");
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
-                if (!Running) { Note(ui, _shell.T("setup.needsaudio"), ui.Theme.Warn); return; }
+                if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);
-                    run.Start(_shell.T("setup.guitar.name"));
+                    run.Start(_guitarName.ToString());
                 }
                 Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
                 break;
@@ -293,10 +310,14 @@ internal sealed class SetupScreen : IScreen
                 ui.Label(_shell.T("setup.guitar.done"));
                 ui.Label(_pick, TextStyle.Small, dim: true);
                 if (run.Profile.Plucks.Count < run.Targets.Count / 2) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
+                ui.TextField(_shell.T("setup.guitar.name.label"), _guitarName);
                 ui.BeginRow([0, 0]);
-                if (ui.Button(_shell.T("setup.guitar.save")))
+                ui.BeginDisabled(_guitarName.Length == 0);
+                var save = ui.Button(_shell.T("setup.guitar.save"));
+                ui.EndDisabled();
+                if (save)
                 {
-                    run.Save(_shell.T("setup.guitar.name"));
+                    run.Save(_guitarName.ToString());
                     _guitarNote = _shell.T("setup.guitar.saved");
                     _feedbackOf = run.Feedback;
                 }
@@ -317,11 +338,26 @@ internal sealed class SetupScreen : IScreen
         if (_foldersVersion != machine.SongFolders.Count)
         {
             _foldersVersion = machine.SongFolders.Count;
-            _folders = [AppPaths.DefaultSongsFolder, .. SongsPanel.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)"), .. machine.SongFolders];
+            _folders = [AppPaths.DefaultSongsFolder, .. SongsPanel.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)")];
             var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _);
             _keys = keys is not null ? _shell.T("setup.songs.keys.found") : $"{_shell.T("setup.songs.keys.missing")} {RocksmithKeys.DefaultPath}";
         }
         foreach (var folder in _folders) ui.Label(folder);
+        // The player's own folders can be taken out again.
+        for (var i = 0; i < machine.SongFolders.Count; i++)
+        {
+            ui.PushId(i);
+            ui.BeginRow([0, 120]);
+            ui.TextIn(ui.Reserve(), machine.SongFolders[i], ui.Theme.Text);
+            var remove = ui.Button(_shell.T("setup.songs.remove"));
+            ui.EndRow();
+            ui.PopId();
+            if (!remove) continue;
+            var at = i;
+            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] });
+            App.Songs.Rescan();
+            break;
+        }
         ui.BeginRow([0, 120]);
         ui.TextField(_shell.T("setup.songs.add"), _folder);
         if (ui.Button(_shell.T("setup.songs.add.button")) && _folder.Length > 0) AddFolder();
