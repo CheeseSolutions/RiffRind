@@ -17,13 +17,15 @@ From a shell to a completely usable app, before M10. Branch `p1-polish`. The lis
   - Audio rows: output meter; "switch the buffer to N" after three glitches within ten seconds.
   - Latency step: "Back to 0 ms", the output's reported latency. Guitar step: out-of-tune and low-level warnings.
   - A settings file that couldn't be read is a toast at start.
-- **Dropped with it**: the song details view (tempo, sections, technique counts) and the preview player of the
-  developer Songs tab.
+  - Song details (`SongDetailsScreen`, `--screen songdetails`): length, tempo, sections, and per part the tuning,
+    note / chord / bend counts, techniques and tone names. "Details" in the song list (the song is read in the
+    background), "About this song" in the pause menu. The lines are a list, so keyboard and guitar scroll them.
+- **Dropped with it**: the preview player of the developer Songs tab.
 
 ## Checked here
 
 All tests pass; Debug builds without warnings. Screenshots of Settings (Players), Details and the pause menu with a
-seek by scripted keys (0:31 → 0:46, the highway followed), on a copy of the real configuration with the audio running.
+seek by scripted keys (0:31 → 0:46, the highway followed), and the song details of the Technique Tour, on a copy of the real configuration with the audio running.
 
 Not checked here: a detection take from the pause menu, a second player with a real second input, the buffer
 suggestion under real glitches.

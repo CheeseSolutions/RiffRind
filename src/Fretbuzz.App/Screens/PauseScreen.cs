@@ -7,7 +7,7 @@ namespace Fretbuzz.App.Screens;
 
 /// <summary>
 /// The pause menu over the Play screen: resume, restart, jump to another place in the song, the song's volume, the
-/// score so far, tones, tuner, settings, leave. Also shown when the song ends. A take for tuning the note detection
+/// score so far, the song's details, tones, tuner, settings, leave. Also shown when the song ends. A take for tuning the note detection
 /// (the player's input with the chart's alignment, read by <c>tools/Fretbuzz.Takes</c>) starts and stops here too.
 /// </summary>
 internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection detection) : IScreen
@@ -34,7 +34,7 @@ internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection 
         var seekable = !ended && clock is not null && duration > 0;
         var take = detection.Listening || detection.RecordingTake;
         var judged = detection.Judged;
-        var rows = 4 + (ended ? 0 : 1) + (seekable ? 1 : 0) + (session.HasAudio ? 1 : 0) + (tones ? 1 : 0) + (take ? 1 : 0);
+        var rows = 5 + (ended ? 0 : 1) + (seekable ? 1 : 0) + (session.HasAudio ? 1 : 0) + (tones ? 1 : 0) + (take ? 1 : 0);
         var scoreHeight = judged > 0 ? theme.SmallSize * 1.4f + theme.Gap : 0;
         const float width = 480;
         var height = Math.Min(ui.Content.H - 16, theme.HeadingSize * 1.4f + scoreHeight + rows * (theme.RowHeight + theme.Gap) + theme.Gap + 2 * theme.Padding);
@@ -78,6 +78,8 @@ internal sealed class PauseScreen(ShellContext shell, bool ended, PlayDetection 
             }
         }
         if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
+        if (session.Song is { } playing && session.Entry is { } entry && ui.Button(shell.T("pause.details")))
+            shell.Screens.Push(new SongDetailsScreen(shell, entry, playing));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (take && ui.Button(detection.RecordingTake ? _takeStop : _takeStart))
         {

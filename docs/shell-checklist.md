@@ -105,10 +105,12 @@ F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-
       plugin that fails to scan are listed with the reason.
 - [ ] Provoke crackles (buffer 32 or 64): Settings offers "switch the buffer to ..." after three within ten seconds.
 - [ ] Settings → latency: "Back to 0 ms".
+- [ ] Songs → Details, and Pause → "About this song": sections, parts, techniques; Up/Down scroll; Esc goes back
+      (to the paused song, which resumes where it was).
 
 ## 7. Known and left open
 
 - Pausing with the guitar has no gesture.
 - The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
-- The song details of the developer window (tempo, sections, technique counts, preview) have no screen.
+- A song can't be previewed from the list (the developer Songs tab could).
 - Windows is still unverified (PLAN §9c); it comes with packaging, after M10.

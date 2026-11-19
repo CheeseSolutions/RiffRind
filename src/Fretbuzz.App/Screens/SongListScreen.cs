@@ -72,6 +72,7 @@ internal sealed class SongListScreen(ShellContext shell) : IScreen
             ui.BeginDisabled(shell.Opening || _parts.Length == 0);
             if (ui.Button(shell.Opening ? shell.T("songs.loading") : shell.T("songs.play"))) activated = _selected;
             ui.EndDisabled();
+            if (ui.Button(shell.T("songs.details"))) shell.Screens.Push(new SongDetailsScreen(shell, selected, shell.App.LoadSong(selected)));
         }
         ui.Space(Math.Max(0, ui.Remaining - 2 * ui.Theme.RowHeight));
         DrawCount(ui);
