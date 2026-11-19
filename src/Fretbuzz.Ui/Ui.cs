@@ -58,7 +58,7 @@ public sealed partial class Ui
     private int _layoutDepth, _widthCount, _focusableCount, _idDepth, _clipDepth, _disabled, _disabledDepth;
     private long _frame;
     private uint _focus, _active, _defaultFocus, _editing, _adjusting;
-    private bool _focusSeen, _defaultNext, _editingSeen;
+    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark;
     private Vector2 _pointer;
     private float _dt;
 
@@ -144,7 +144,11 @@ public sealed partial class Ui
         _ids[_idDepth++] = hash * 16777619u + 1;
     }
 
-    public void PushId(ReadOnlySpan<char> name) => _ids[_idDepth++] = Id(name);
+    public void PushId(ReadOnlySpan<char> name)
+    {
+        var id = Id(name); // before the depth changes: the id builds on the enclosing one
+        _ids[_idDepth++] = id;
+    }
 
     public void PopId() => _idDepth--;
 
@@ -323,6 +327,7 @@ public sealed partial class Ui
         if (focusable)
         {
             if (_defaultNext) { _defaultFocus = id; _defaultNext = false; }
+            if (_focusNext) { _focus = id; _focusNext = false; }
             if (_focusableCount < _focusables.Length)
                 _focusables[_focusableCount++] = new Focusable { Id = id, Rect = rect, Scroll = Current.Scroll, View = Current.View };
         }
@@ -334,6 +339,15 @@ public sealed partial class Ui
 
     /// <summary>The next widget gets the focus if nothing on this screen has it (e.g. the screen just opened).</summary>
     public void FocusByDefault() => _defaultNext = true;
+
+    /// <summary>The next widget that can take the focus gets it (moving on from a list into what it selected).</summary>
+    public void FocusNext() => _focusNext = true;
+
+    /// <summary>Starts a group of widgets; <see cref="EndFocusGroup"/> says whether one of them has the focus.</summary>
+    public void BeginFocusGroup() => _groupMark = _focusSeen;
+
+    /// <summary>True if the focused widget was drawn since <see cref="BeginFocusGroup"/> (groups don't nest).</summary>
+    public bool EndFocusGroup() => _focusSeen && !_groupMark;
 
     /// <summary>Widgets until <see cref="EndDisabled"/> are shown dimmed and can't be focused or used.</summary>
     public void BeginDisabled(bool disabled = true)

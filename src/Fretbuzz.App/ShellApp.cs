@@ -28,7 +28,7 @@ internal static class ShellApp
     }
 
     /// <param name="devTab">--tab: start in the developer tools on this tab, in their own window size.</param>
-    /// <param name="startScreen">--screen: songs, settings or play (the last song) instead of the main menu.</param>
+    /// <param name="startScreen">--screen: songs, settings, tone, tuner, record, setup, latency, guitar, folders or play (the last song) instead of the main menu.</param>
     public static void Run(AppHost app, string? devTab, string? startScreen, double? seek)
     {
         var vsync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0";
@@ -38,6 +38,7 @@ internal static class ShellApp
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Ui.Ui(font);
         ui.Strings.Add(Texts.English);
+        ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
         var events = new Events(ui.Input, imgui) { Overlay = devTab is not null };
         var keys = new KeyTimes(events, Monotonic.NowNs);
@@ -48,6 +49,11 @@ internal static class ShellApp
         screens.Push(new MainMenuScreen(shell));
         if (startScreen == "songs") screens.Push(new SongListScreen(shell));
         if (startScreen == "settings") screens.Push(new SettingsScreen(shell));
+        if (startScreen == "tone") screens.Push(new ToneScreen(shell));
+        if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
+        if (startScreen == "record") screens.Push(new RecordScreen(shell));
+        if (startScreen is "latency" or "guitar" or "folders")
+            screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
         // The first start (nothing chosen yet), or asked for.
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && devTab is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))

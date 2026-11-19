@@ -30,7 +30,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
 
         var content = ui.Content;
         var width = Math.Min(420, content.W - 48);
-        ui.BeginPanel(new RectF(Math.Max(24, content.W * 0.12f), content.H * 0.16f, width, content.H * 0.8f));
+        ui.BeginPanel(new RectF(Math.Max(24, content.W * 0.12f), content.H * 0.1f, width, content.H * 0.88f));
         ui.Label("Fretbuzz", TextStyle.Title);
         DrawStatus(ui);
         ui.Space(20);
@@ -42,6 +42,9 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
             ui.EndDisabled();
         }
         if (ui.Button(shell.T("menu.songs"))) shell.Screens.Push(new SongListScreen(shell));
+        if (ui.Button(shell.T("menu.tone"))) shell.Screens.Push(new ToneScreen(shell));
+        if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
+        if (ui.Button(shell.T(app.Recording.IsRecording ? "menu.record.on" : "menu.record"))) shell.Screens.Push(new RecordScreen(shell));
         if (ui.Button(shell.T("menu.settings"))) shell.Screens.Push(new SettingsScreen(shell));
         if (ui.Button(shell.T("menu.quit"))) shell.Quit = true;
         ui.Space(16);

@@ -22,6 +22,9 @@ public sealed unsafe class GameWindow : IDisposable
     /// <summary>The clock <see cref="InputEvent.TimeNs"/> counts on (nanoseconds since the window library started).</summary>
     public static long TicksNs => (long)SDL_GetTicksNS();
 
+    /// <summary>The text on the system clipboard (empty if there is none).</summary>
+    public static string ClipboardText => SDL_GetClipboardText() ?? "";
+
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
     public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0)
     {

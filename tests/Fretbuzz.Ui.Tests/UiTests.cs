@@ -530,6 +530,113 @@ public class UiTests
         }
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public void A_slider_with_its_own_text_moves_by_the_key_step_and_shows_the_text()
+    {
+        var value = 0.5f;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Slider("Cutoff", ref value, 0, 1, 0.001f, 0.1f, "800 Hz");
+            ui.EndPanel();
+        });
+        Screen();
+        Find("800 Hz");
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(0.6f, value, 3);
+        // The pointer lands on the fine steps.
+        var track = Area.X + Area.W * 0.42f;
+        Pointer(InputKind.PointerMove, track + 40, Area.Y + 20);
+        Pointer(InputKind.PointerDown, track + 40, Area.Y + 20);
+        Screen();
+        Assert.NotEqual(0.6f, value);
+        Assert.Equal(value, MathF.Round(value * 1000) / 1000, 4);
+    }
+
+    [Fact]
+    public void Ids_under_a_named_scope_are_the_same_every_frame()
+    {
+        uint first = 0, second = 0, plain = 0;
+        Frame(ui =>
+        {
+            plain = ui.Id("On");
+            ui.PushId(7);
+            ui.PushId("comp1");
+            first = ui.Id("On");
+            ui.PopId();
+            ui.PopId();
+        });
+        Frame(ui =>
+        {
+            ui.PushId("other"); // leaves another value behind in the scope's slot
+            ui.PopId();
+            ui.PushId(7);
+            ui.PushId("comp1");
+            second = ui.Id("On");
+            ui.PopId();
+            ui.PopId();
+        });
+        Assert.Equal(first, second);
+        Assert.NotEqual(plain, first);
+    }
+
+    [Fact]
+    public void The_focus_can_be_sent_on_to_the_next_widget_and_a_group_knows_it_has_it()
+    {
+        var send = false;
+        var inGroup = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Button("List");
+            ui.Button("Other");
+            if (send) ui.FocusNext();
+            send = false;
+            ui.BeginFocusGroup();
+            ui.Button("First control");
+            ui.Button("Second control");
+            inGroup = ui.EndFocusGroup();
+            ui.EndPanel();
+        });
+        Screen();
+        Screen();
+        Assert.Equal(_ui.Id("List"), _ui.Focus);
+        Assert.False(inGroup);
+        send = true;
+        Screen();
+        Assert.Equal(_ui.Id("First control"), _ui.Focus);
+        Screen();
+        Assert.True(inGroup);
+        Key(Render.Key.Down);
+        Screen();
+        Screen();
+        Assert.Equal(_ui.Id("Second control"), _ui.Focus);
+        Assert.True(inGroup);
+    }
+
+    [Fact]
+    public void Ctrl_V_pastes_the_clipboard_into_the_field_being_edited()
+    {
+        var text = new TextBuffer(32);
+        _ui.Clipboard = () => "/tmp/a b.nam\n";
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.TextField("Path", text);
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.V, KeyMods.Ctrl);
+        Screen();
+        Assert.Equal("", text.ToString()); // not editing yet
+        Key(Render.Key.Enter);
+        Screen();
+        Key(Render.Key.V, KeyMods.Ctrl);
+        Screen();
+        Assert.Equal("/tmp/a b.nam", text.ToString());
+    }
 }
 
 public class SupportTests

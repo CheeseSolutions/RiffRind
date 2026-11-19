@@ -8,7 +8,7 @@ namespace Fretbuzz.App;
 /// The frame loop: events, one frame, present, until the window closes. Environment switches for development:
 /// FRETBUZZ_VSYNC=0 turns vsync off (frames are then paced by sleeping to the display's rate),
 /// FRETBUZZ_FRAME_STATS=1 prints draw and frame times every 120 frames, FRETBUZZ_SCREENSHOT=file.ppm saves one frame
-/// after 2.5 s and quits, FRETBUZZ_KEYS=down,down,enter presses those keys (names of <see cref="Key"/>) one every
+/// after 2.5 s (or once the scripted keys are through) and quits, FRETBUZZ_KEYS=down,down,enter presses those keys (names of <see cref="Key"/>) one every
 /// 100 ms from 0.5 s on, to bring a screen into a state for a screenshot.
 /// </summary>
 internal static class AppLoop
@@ -45,7 +45,7 @@ internal static class AppLoop
             }
             frame(dt / 1000);
             var draw = clock.Elapsed.TotalMilliseconds - now;
-            if (screenshot is not null && now > 2500)
+            if (screenshot is not null && now > Math.Max(2500, 800 + keys.Length * 100))
             {
                 window.Screenshot(screenshot);
                 break;

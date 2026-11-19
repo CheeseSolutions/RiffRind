@@ -108,6 +108,13 @@ public sealed class NavInput : IWindowEvents
         return false;
     }
 
+    /// <summary>True if <paramref name="key"/> went down with all of <paramref name="mods"/> held.</summary>
+    public bool KeyPressed(Key key, KeyMods mods)
+    {
+        for (var i = 0; i < _keyCount; i++) if (_keys[i].Key == key && (_keys[i].Mods & mods) == mods) return true;
+        return false;
+    }
+
     /// <summary>
     /// Starts a frame: the collected events become the frame's state. With <paramref name="typing"/> (a text field
     /// is being edited) the keys that edit text aren't navigation.

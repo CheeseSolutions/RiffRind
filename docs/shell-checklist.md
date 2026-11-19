@@ -59,9 +59,40 @@ Run it from Settings → "Run the setup again", and once from scratch:
 - [ ] F1 → Calibration still works as before (it now shares its logic with the setup).
 - [ ] Esc on the first step leaves the setup; it does not come back on the next start.
 
-## 5. Known and left open
+## 5. The player's screens (A7)
+
+Without pressing F1 once:
+
+- [ ] Main menu → Tone: your chain is there, the DSP meter moves.
+- [ ] Select a block, Enter: the focus moves into its controls; Esc goes back to the chain, Esc again leaves.
+- [ ] Sliders by mouse and by Left/Right change the sound at once; a frequency slider (EQ, wah) moves evenly.
+- [ ] On/off, Move up, Move down, Remove, Back to defaults.
+- [ ] Add an effect: search, pick; it appears last and is selected. A CLAP/VST3 plugin and a C# plugin are in the
+      same list.
+- [ ] An amp block: "Amp model" lists your models; a path pasted into the search (Ctrl+V) offers "Use this file".
+      The same for a cabinet IR.
+- [ ] A CLAP/VST3 block: its window opens and closes, its parameters move, its state survives a restart.
+- [ ] Load a preset; type a name, Save preset; it is in the list under "Yours"; Delete preset.
+- [ ] You can play freely on the Tone screen: plucks press nothing.
+- [ ] Main menu → Tuner: the note, the needle and the strobe follow the string; the string's mark lights up; the
+      output is muted while tuning (and back when you leave).
+- [ ] Choose a string button: only that string is tuned to; choose it again for automatic.
+- [ ] Tuning: pick Drop D from the list. New tuning: make one, save, edit, delete.
+- [ ] Chromatic, reference A.
+- [ ] Pause menu → Tuner during a song, back, Resume: the song goes on and is not muted.
+- [ ] Main menu → Record: start, play, leave the screen (the menu says a take is running), come back, stop; the
+      files are in the folder and sound right. Change the folder and the mode.
+- [ ] Settings → "Measure the latency of this output": the tests work as in the setup; the two sliders move the
+      offsets by hand.
+- [ ] Settings → Guitars: calibrate one under another name, switch between them, delete one.
+- [ ] Settings → Song folders: add one, remove it again.
+- [ ] Settings → "Scan for plugins again", "Open the C# plugins folder", "Look for devices again".
+- [ ] F1 still opens the developer tools; a take started in one UI shows as running in the other.
+
+## 6. Known and left open
 
 - Bend labels on the highway start with an empty box (the font has no arrows); a symbols font would fix it.
 - Pausing with the guitar has no gesture; the developer tools cover the screens instead of floating over them.
-- Tones, the tuner and recording have no screens of their own yet (F1 has them).
+- The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
+- More than one input (player) is still set up in the developer tools only.
 - Windows is still unverified (PLAN §9c); it comes with packaging, after M10.
