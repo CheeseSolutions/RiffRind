@@ -32,6 +32,7 @@ public sealed class AppHost : IDisposable
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
         Session = new SongSession(engine, () => Engine.Status, () => Settings.Play);
+        SongTones = new SongTones(Settings, Tones, Session);
     }
 
     public AppPaths Paths { get; }
@@ -45,6 +46,8 @@ public sealed class AppHost : IDisposable
     public SongLibrary Songs { get; }
     /// <summary>The song being played.</summary>
     public SongSession Session { get; }
+    /// <summary>The song's tones on the player's input while it plays (ADR 0014).</summary>
+    public SongTones SongTones { get; }
 
     /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
     public Task<(Song? Song, string? Error)> LoadSong(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
@@ -77,6 +80,7 @@ public sealed class AppHost : IDisposable
     public void Update()
     {
         Engine.Update();
+        SongTones.Update();
         Tones.Update(Engine.Status.SampleRate);
         Settings.SaveIfDue();
     }

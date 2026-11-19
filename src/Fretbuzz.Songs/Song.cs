@@ -79,8 +79,35 @@ public sealed class Track
     public List<HandPosition> HandPositions { get; set; } = [];
     /// <summary>Held chord shapes and arpeggios over time (Rocksmith handshapes).</summary>
     public List<ShapeSpan> ShapeSpans { get; set; } = [];
+    /// <summary>The tone the track starts with (a Rocksmith tone name); empty when the source names none.</summary>
+    public string BaseTone { get; set; } = "";
     /// <summary>Tone changes (Rocksmith tone names) over time.</summary>
     public List<ToneChange> Tones { get; set; } = [];
+
+    /// <summary>Every tone the track names, the base tone first, each once.</summary>
+    public IReadOnlyList<string> ToneNames
+    {
+        get
+        {
+            var names = new List<string>();
+            if (BaseTone.Length > 0) names.Add(BaseTone);
+            foreach (var t in Tones)
+                if (t.Name.Length > 0 && !names.Contains(t.Name)) names.Add(t.Name);
+            return names;
+        }
+    }
+
+    /// <summary>The tone at <paramref name="time"/>: the last change at or before it, else the base tone ("" when there is none).</summary>
+    public string ToneAt(double time)
+    {
+        var name = BaseTone;
+        foreach (var t in Tones)
+        {
+            if (t.Time > time) break;
+            name = t.Name;
+        }
+        return name;
+    }
     /// <summary>Practice/difficulty phrases; dynamic difficulty works per phrase. Empty when the source has no levels.</summary>
     public List<Phrase> Phrases { get; set; } = [];
     /// <summary>Notes per difficulty level (Rocksmith); empty when the source has only the full chart.</summary>

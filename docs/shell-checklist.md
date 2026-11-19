@@ -1,0 +1,67 @@
+# What to check: A4, A5, A6
+
+Branches `a4-guitar-nav` → `a5-first-run` → `a6-song-tones` are stacked; checking out `a6-song-tones` has all
+three. Nothing in them has run with audio or a live guitar. Cable plugged in.
+
+`dotnet run --project src/Fretbuzz.App` (the native engine was republished; `--in-process` uses the other one).
+
+## 0. Nothing broke (5 minutes)
+
+- [ ] The app starts on the main menu with your devices; audio runs; the guitar sounds as before.
+- [ ] Songs → a song → it plays in sync; Esc → Resume; Esc → Leave.
+- [ ] F1: Audio, Pedalboard (turn a knob, add and remove a block, load a preset), Tuner, record a short take.
+- [ ] Settings: change the buffer size; the audio restarts once.
+
+## 1. Chain switching (A6, engine)
+
+- [ ] Pedalboard (F1): hold a chord and load different presets, add and remove blocks, reorder: no click or pop,
+      only a very short dip. Is the dip audible as a gap? (If yes: tell me, the fade times are one constant.)
+- [ ] Turning knobs and bypassing blocks sound as before (they don't go through the switch).
+- [ ] A preset with an amp model and one with a different model: does switching between them stall the picture?
+- [ ] A CLAP or VST3 plugin in the chain still loads, shows its editor and keeps its state.
+
+## 2. Song tones (A6)
+
+- [ ] Play the Scorpions chart: a toast says a tone has no preset. Pause → "Tones of this song" → choose a preset
+      for "Dist" → Back → Resume: the preset plays; the bar shows "Dist" in blue.
+- [ ] Leave the song: your own tone is back in the menus, and unchanged in the Pedalboard.
+- [ ] Choose "My own tone" again: the song plays with your tone.
+- [ ] Save a preset called exactly like a chart's tone: it is used without choosing.
+- [ ] A CDLC with several tone changes, if you have one: each switch lands on the change, without a click; the
+      song's backing audio doesn't dip.
+- [ ] A Guitar Pro song: no "Tones" entry in the pause menu.
+
+## 3. Guitar navigation (A4)
+
+- [ ] The hint bar shows coloured string chips (A D = move, G B = change, high E = select, low E = back).
+- [ ] Guitar only: main menu → Songs → down/up through the list → high E plays.
+- [ ] Pause with Esc, then the pause menu with the guitar: high E resumes, low E resumes too (back).
+- [ ] Settings: G/B change a choice; high E on a slider, A/D change it, high E ends it.
+- [ ] Nothing is pressed while a song plays.
+- [ ] Noodle on a menu for a minute: how many presses you didn't mean? (Open strings in a riff press; so does a
+      note fretted at an open string's pitch.)
+- [ ] Down, down, down quickly on one string: are presses dropped?
+- [ ] Settings → Display → "Navigate with the guitar" off: plucks do nothing, the chips go away.
+
+## 4. First-run setup (A5)
+
+Run it from Settings → "Run the setup again", and once from scratch:
+`dotnet run --project src/Fretbuzz.App -- --config /tmp/fretbuzz-fresh` (a new folder: your real settings stay).
+
+- [ ] A fresh folder starts in the setup; your real configuration does not.
+- [ ] Step 1: choose output and input, turn the audio on; the level meter moves; Next.
+- [ ] Step 2, strumming: sound test counts to 16 and reports a number; picture test (blocks fall) likewise; the
+      check shows clicks landing with the blocks. Plucks press no buttons during a test.
+- [ ] Step 2, "The Space key": Space counts taps and does not press the Stop button; Esc stops the test.
+- [ ] Step 3: mute, then each string open and at fret 5; wrong notes are named; Skip works; Save; the guitar
+      appears in F1 → Calibration.
+- [ ] Step 4: your song folder and "Rocksmith keys: found"; add a folder by typing its path; Rescan; Finish.
+- [ ] F1 → Calibration still works as before (it now shares its logic with the setup).
+- [ ] Esc on the first step leaves the setup; it does not come back on the next start.
+
+## 5. Known and left open
+
+- Bend labels on the highway start with an empty box (the font has no arrows); a symbols font would fix it.
+- Pausing with the guitar has no gesture; the developer tools cover the screens instead of floating over them.
+- Tones, the tuner and recording have no screens of their own yet (F1 has them).
+- Windows is still unverified (PLAN §9c); it comes with packaging, after M10.

@@ -45,7 +45,15 @@ internal sealed class FakeEngine : IEngine
     public int CreateBridge() => -1;
     public PluginBridge GetBridge(int id) => default;
     public void DestroyBridge(int id) { }
-    public nint BridgeSignal => 0;
+    /// <summary>Zeroed memory for the plugin host's worker to wait on (it dereferences the signal).</summary>
+    public nint BridgeSignal { get; } = Zeroed(256);
+
+    private static nint Zeroed(int bytes)
+    {
+        var p = System.Runtime.InteropServices.Marshal.AllocHGlobal(bytes);
+        for (var i = 0; i < bytes; i++) System.Runtime.InteropServices.Marshal.WriteByte(p, i, 0);
+        return p;
+    }
     public void SetPluginCallback(nint callback) { }
     public NativePluginResponse NativeRequest(NativePluginRequest request) => new();
     public void NativeIdle() { }

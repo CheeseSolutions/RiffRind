@@ -50,6 +50,12 @@ public sealed record PlayerProfile
     public string PlaySong { get; set; } = "";
     public string PlayTrack { get; set; } = "";
     public ViewSettings View { get; set; } = new();
+    /// <summary>
+    /// Which preset plays for each tone a song names (ADR 0014): by song and track (<see cref="SongTones.Key"/>), then
+    /// by the chart's tone name. A tone without an entry plays the preset of the same name if there is one, else
+    /// the player's own tone.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> SongTones { get; set; } = new();
     /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
     public bool GuitarNavigation { get; set; } = true;
     /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>
@@ -91,6 +97,7 @@ public sealed record PlayerProfile
                 .Select(g => g with { Tuning = g.Tuning ?? [], Plucks = g.Plucks?.Where(p => p is not null).Select(p => p with { Partials = p.Partials ?? [] }).ToList() ?? [] })
                 .ToList() ?? [],
             ActiveGuitar = ActiveGuitar ?? "",
+            SongTones = SongTones?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
         };
     }
 

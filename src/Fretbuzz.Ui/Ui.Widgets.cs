@@ -345,7 +345,7 @@ public sealed partial class Ui
 
     private void DrawToasts()
     {
-        const float width = 360, height = 44;
+        const float width = 460, height = 44;
         var y = Theme.Padding;
         for (var i = 0; i < _toasts.Length; i++)
         {

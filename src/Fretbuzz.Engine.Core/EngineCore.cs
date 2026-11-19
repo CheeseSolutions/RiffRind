@@ -51,6 +51,15 @@ public static unsafe class EngineCore
     /// <summary>One chain per input, published by reference (see <see cref="SetChain"/>).</summary>
     private static readonly Chain[] Chains = [Chain.Empty, Chain.Empty, Chain.Empty, Chain.Empty];
     private static readonly Lock ChainLock = new(); // control threads only
+    /// <summary>
+    /// A chain waiting to replace an input's (ADR 0014): the audio thread fades that input's chain output out, swaps
+    /// at silence and fades back in, so a switch never clicks.
+    /// </summary>
+    private static readonly Chain?[] PendingChains = new Chain?[MaxInputs];
+    private static readonly float[] SwitchGains = [1, 1, 1, 1];
+    /// <summary>Seconds each side of a chain switch's dip takes.</summary>
+    public const double SwitchFadeSeconds = 0.005;
+    private static long _lastCallbackNs;
     private static readonly float* TapScratch = (float*)NativeMemory.AllocZeroed(MaxFrames * EngineAbi.MaxTapChannels * sizeof(float));
 
     /// <summary>Health counters ignore the first half second: the graph reconfigures (quantum, links) while we join it.</summary>
@@ -205,7 +214,7 @@ public static unsafe class EngineCore
         {
             var current = Volatile.Read(ref Chains[input]);
             var chain = ChainBuilder.Build(spec, current, Volatile.Read(ref _sampleRate), out var dropped, out var errors);
-            Volatile.Write(ref Chains[input], chain);
+            Publish(input, chain);
             if (dropped.Count > 0)
             {
                 WaitForCallbackBoundary(); // the audio thread may still be running the old chain
@@ -213,6 +222,26 @@ public static unsafe class EngineCore
             }
             return errors.Count == 0 ? null : string.Join("; ", errors);
         }
+    }
+
+    /// <summary>
+    /// Hands <paramref name="chain"/> to the audio thread, which swaps it in at the bottom of a short dip, and waits
+    /// until it has (about two blocks plus the fade). Without a running stream the chain is installed directly.
+    /// </summary>
+    private static void Publish(int input, Chain chain)
+    {
+        var running = Monotonic.NowNs() - Volatile.Read(ref _lastCallbackNs) < 50_000_000;
+        if (running)
+        {
+            Volatile.Write(ref PendingChains[input], chain);
+            // Until it is taken, or no callback has run for 50 ms (the stream stopped).
+            var deadline = Environment.TickCount64 + 250;
+            while (Volatile.Read(ref PendingChains[input]) is not null && Environment.TickCount64 < deadline
+                   && Monotonic.NowNs() - Volatile.Read(ref _lastCallbackNs) < 50_000_000) Thread.Sleep(1);
+            // Taken by the audio thread: done. Still there: the stream stopped meanwhile; take it back.
+            if (Interlocked.CompareExchange(ref PendingChains[input], null, chain) != chain) return;
+        }
+        Volatile.Write(ref Chains[input], chain);
     }
 
     /// <summary>Lock-free parameter change on a block of the current chain. Control thread.</summary>
@@ -241,6 +270,7 @@ public static unsafe class EngineCore
     {
         Interlocked.Increment(ref _callbackGeneration); // odd: inside
         var entryNs = Monotonic.NowNs();
+        Volatile.Write(ref _lastCallbackNs, entryNs);
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         frames = Math.Min(frames, MaxFrames);
         inputCount = Math.Min(inputCount, MaxInputs);
@@ -296,13 +326,36 @@ public static unsafe class EngineCore
             if (peak > Volatile.Read(ref InPeaks[k])) Volatile.Write(ref InPeaks[k], peak);
             InRmsSmoothed[k] += rmsCoefficient * (sumSq / frames - InRmsSmoothed[k]);
 
+            // A chain switch: fade this input's chain out, swap at silence, fade back in (ADR 0014).
+            var switchGain = SwitchGains[k];
+            var pending = Volatile.Read(ref PendingChains[k]);
+            if (pending is not null && switchGain <= 0)
+            {
+                Volatile.Write(ref Chains[k], pending);
+                Volatile.Write(ref PendingChains[k], null);
+                pending = null;
+            }
             var chain = Volatile.Read(ref Chains[k]);
             var stereo = chain.Process(ChainL, ChainR, frames, rate, DryL, DryR);
             var right = stereo ? ChainR : ChainL;
-            for (var i = 0; i < frames; i++)
+            if (pending is null && switchGain >= 1)
             {
-                MixL[i] += ChainL[i];
-                MixR[i] += right[i];
+                for (var i = 0; i < frames; i++)
+                {
+                    MixL[i] += ChainL[i];
+                    MixR[i] += right[i];
+                }
+            }
+            else
+            {
+                var fade = (pending is null ? 1f : -1f) / (float)(SwitchFadeSeconds * rate);
+                for (var i = 0; i < frames; i++)
+                {
+                    switchGain = Math.Clamp(switchGain + fade, 0f, 1f);
+                    MixL[i] += ChainL[i] * switchGain;
+                    MixR[i] += right[i] * switchGain;
+                }
+                SwitchGains[k] = switchGain;
             }
         }
 

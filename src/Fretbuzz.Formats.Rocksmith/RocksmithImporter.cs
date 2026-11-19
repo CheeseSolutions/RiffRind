@@ -171,6 +171,6 @@ public static class RocksmithImporter
         var tones = new[] { "Tone_A", "Tone_B", "Tone_C", "Tone_D" }.Select(t => (string?)a?[t] ?? "").ToArray();
         var alternate = Number(props?["represent"]) is 0 || Prop("bonusArr");
         return new RsArrangementInfo(arrangement, role, isBass, alternate, offsets, Number(a?["CentOffset"]) ?? 0,
-            (int)(Number(a?["CapoFret"]) ?? 0), tones);
+            (int)(Number(a?["CapoFret"]) ?? 0), tones, (string?)a?["Tone_Base"] ?? "");
     }
 }

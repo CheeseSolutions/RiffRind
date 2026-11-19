@@ -39,6 +39,12 @@ internal static class Texts
         ["pause.resume"] = "Resume",
         ["pause.restart"] = "Restart",
         ["pause.settings"] = "Settings",
+        ["pause.tones"] = "Tones of this song",
+        ["play.tones.open"] = "tone(s) without a preset: see the pause menu.",
+        ["tones.title"] = "Tones",
+        ["tones.own"] = "My own tone",
+        ["tones.help"] = "The chart names these tones. Choose the preset that plays for each; the app switches when the chart does.",
+        ["tones.none"] = "This part names no tones: it plays with your own tone.",
         ["pause.leave"] = "Leave the song",
 
         ["settings.title"] = "Settings",
