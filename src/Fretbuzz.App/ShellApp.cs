@@ -65,6 +65,7 @@ internal static class ShellApp
         var guitars = new GuitarNavigator[EngineAbi.MaxInputs];
         for (var k = 0; k < guitars.Length; k++) guitars[k] = new GuitarNavigator(app.Engine, app.Settings, k);
         var plucked = new List<int>(8);
+        var wake = new GuitarWake();
         var fullscreen = false;
         var background = ui.Theme.Background;
         AppLoop.Run(window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
@@ -97,20 +98,33 @@ internal static class ShellApp
                 screens.Push(new SongSyncScreen(shell, synced, app.LoadChart(synced)));
             }
 
-            // The guitars press buttons, except while they play a song or text is typed.
+            // The guitars press buttons, except while they play a song or text is typed, and while their controls
+            // are asleep (GuitarWake): then they only listen for the wake-up. G switches by hand.
             var listen = !shell.GuitarBusy && !ui.WantsText;
             shell.GuitarBusy = false;
-            IReadOnlyList<int>? strings = null;
-            foreach (var guitar in guitars)
+            var seconds = Environment.TickCount64 / 1000.0;
+            if (!listen) wake.Rest(seconds);
+            else if (ui.Input.KeyPressed(Key.G))
             {
+                wake.Toggle(seconds);
+                ui.Toast(ui.Strings[wake.Awake ? "toast.guitar.awake" : "toast.guitar.asleep"], ToastKind.Info, wake.Awake ? 3 : 6);
+            }
+            wake.Update(seconds);
+            IReadOnlyList<int>? strings = null;
+            var wasAwake = wake.Awake;
+            for (var k = 0; k < guitars.Length; k++)
+            {
+                var guitar = guitars[k];
                 guitar.Enabled = listen;
                 plucked.Clear();
                 guitar.Update(plucked);
                 foreach (var s in plucked)
-                    if (GuitarButtons.Action(s, guitar.Strings.Count) is { } action) ui.Input.Push(action);
+                    if (wake.Pluck(k, s, guitar.Strings.Count, seconds) && GuitarButtons.Action(s, guitar.Strings.Count) is { } action) ui.Input.Push(action);
                 if (guitar.Listening) strings ??= guitar.Strings;
             }
-            ui.GuitarStrings = strings;
+            if (wake.Awake && !wasAwake) ui.Toast(ui.Strings["toast.guitar.awake"], ToastKind.Good, 3);
+            var asleep = strings is not null && !wake.Awake;
+            ui.GuitarStrings = wake.Awake ? strings : null;
 
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;
@@ -122,6 +136,12 @@ internal static class ShellApp
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);
+            if (asleep)
+            {
+                // In the hint bar, where the string chips would be.
+                var bar = new RectF(ui.Width - 560, ui.Height - ui.Theme.HintBarHeight, 548, ui.Theme.HintBarHeight);
+                ui.TextIn(bar, ui.Strings["guitar.asleep"], ui.Theme.TextDim, TextStyle.Small, Align.Right);
+            }
             ui.End();
             renderer.Draw(ui.Draw, w, h);
         }, () => shell.Quit);

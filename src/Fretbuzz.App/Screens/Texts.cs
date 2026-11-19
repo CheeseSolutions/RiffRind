@@ -398,5 +398,8 @@ internal static class Texts
         ["gear.state.waiting"] = "waiting for a free seat",
         ["settings.tunerbefore"] = "Tuner before a song",
         ["settings.playing.help"] = "Shown when a guitar was last in another tuning than its part needs.",
+        ["guitar.asleep"] = "Guitar controls asleep · wake: lowest, highest, lowest string (or G)",
+        ["toast.guitar.awake"] = "Guitar controls are on.",
+        ["toast.guitar.asleep"] = "Guitar controls are asleep. Wake them with the lowest, the highest, the lowest string, or G.",
     };
 }

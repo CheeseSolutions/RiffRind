@@ -33,6 +33,12 @@ taken). Strum to see which seat is yours. With no gear plugged in it says how to
 
 Every seat's gear plays its tone, so a plugged-in guitar is heard at once.
 
+### Guitar controls
+
+Open strings press buttons (ADR 0013). So that a guitar in the lap doesn't steer the menus by accident, the
+controls fall asleep after 20 seconds without a guitar press; the hint bar says so. They wake from the guitar:
+lowest string, highest, lowest, within two seconds. G switches them by hand.
+
 ## Play
 
 One screen: the songs on the left (title, artist; search; sort; filter "tuning my gear is in"), the details of the
