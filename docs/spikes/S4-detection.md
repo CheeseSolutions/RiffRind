@@ -107,3 +107,62 @@ Whole chords (4,052): all notes verified 65.4 %, all but one note verified **86.
   - chords judged as "all but one" (86.9 % at balanced);
   - the calibration flow (open strings and a few fretted notes), which also feeds string ID: 87.7 % is good enough to offer as an option;
   - techniques (bends, slides, mutes, harmonics, palm mute) were not tested here. GuitarSet barely annotates them, so they need our own recordings: record DI while playing a chart (M5b + M8) and use the chart as ground truth.
+
+## Addendum (2026-11-20): another note altogether, overtones, and the attack
+
+The user played a song in practice mode once properly and once with noodling (an open D and G over a part that
+wants A4, F5, G4, E5 ...). The noodling scored 88-97 % and the "wait for the right note" mode let it through. The
+checks above never asked the two questions that matter there, so `--study` (`Study.cs`; the game's streaming
+verifier, anchored on the player's onset within 100 ms) adds them:
+
+| check | should be | what it tests |
+|---|---|---|
+| the pitch moved by 3 to 9 semitones ("other") | rejected | playing something else |
+| the pitch an octave or a twelfth above the played note ("over") | rejected | a ringing low string has these as partials |
+
+Rejection rates of the presets as they were, players 03-05 (hit = true notes accepted):
+
+| | hit | ±1 | ±2 | other | over | not struck |
+|---|---|---|---|---|---|---|
+| lenient, single notes | 95.5 % | 92.4 % | 91.8 % | **11.5 %** | **4.2 %** | **22.9 %** |
+| normal, single notes | 93.9 % | 94.6 % | 94.1 % | 17.3 % | 7.1 % | 73.6 % |
+| strict, single notes | 90.2 % | 98.7 % | 99.5 % | 90.5 % | 17.6 % | 90.9 % |
+| lenient, chord notes | 96.4 % | 83.0 % | 82.7 % | 15.8 % | 6.0 % | 36.5 % |
+
+Why: the neighbour test only looks two semitones either side, the minimum salience is measured against the
+spectrum's median (anything with a little leakage passes it), and lenient's "attack" was satisfied by a salience
+that fell by less than 0.3.
+
+Three additions (`NoteFeatures.Relative`, `Sub`, `SubRise`; `Thresholds` of the same names):
+
+- **Relative:** the pitch's strongest low partial (1-3) must be within 30 dB of the strongest peak of the spectrum.
+- **Sub:** the mean log level of the pitch's first four partials minus that of the partials a lower note would have
+  *between* them (the octave, twelfth and two octaves below, unless that note is expected too). When the lower note
+  is what sounds, the two are alike; when the pitch itself sounds, it stands out.
+- **SubRise:** how much Sub rose from just before the onset, for a note struck over a lower string that already
+  rings (A4 over the open D of the song in question). A note passes with Sub or SubRise.
+- **Attack (lenient and normal):** an onset near, or the salience rising by 0.5, or the pitch's partials jumping by 2.
+
+The presets now, players 03-05:
+
+| | hit | ±1 | ±2 | other | over | not struck |
+|---|---|---|---|---|---|---|
+| lenient, single notes | 92.5 % | 96.6 % | 97.9 % | 89.4 % | 79.0 % | 85.6 % |
+| normal, single notes | 91.3 % | 97.1 % | 98.4 % | 92.2 % | 87.6 % | 90.9 % |
+| strict, single notes | 89.1 % | 98.8 % | 99.6 % | 97.4 % | 92.7 % | 91.3 % |
+| lenient, dyads | 87.5 % | 95.8 % | 96.2 % | 84.1 % | 77.8 % | 79.9 % |
+| normal, dyads | 87.2 % | 96.7 % | 97.1 % | 85.4 % | 78.2 % | 80.5 % |
+| strict, dyads | 81.8 % | 99.0 % | 99.3 % | 94.5 % | 90.6 % | 90.4 % |
+| lenient, chord notes | 90.8 % | 96.8 % | 95.7 % | 81.2 % | 78.2 % | 75.6 % |
+| normal, chord notes | 90.0 % | 98.0 % | 97.6 % | 84.2 % | 79.2 % | 79.2 % |
+| strict, chord notes | 83.3 % | 99.3 % | 99.3 % | 94.0 % | 91.7 % | 87.4 % |
+
+The price is 3 points of true single notes and 5-6 of chord and dyad notes under the lenient rules. Because a
+chord's strings are now missed more often one by one, the wait mode judges a group as a whole
+(`PlayDetection.Enough`).
+
+On the user's two recordings (`tools/Fretbuzz.Takes --follow` and `--wait`; plain DI recordings, so no alignment
+to the chart): the noodling is followed for 5 notes (the 5 it really contains) where the old rules walked 30 notes
+through the wait mode in a minute; of the proper take's attacks 75 % are the next charted note under the lenient
+rules. Open: a proper take recorded *with* alignment (pause, record a take) to measure the hit rate in the game on
+the user's guitar; dyads and chords lose most and deserve their own look; holds don't use the new checks yet.

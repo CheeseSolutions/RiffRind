@@ -58,6 +58,48 @@ public class NoteVerifierTests
         Assert.True(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
     }
 
+    private static List<Verdict> Lenient(float[] audio, params ExpectedGroup[] groups)
+    {
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient };
+        foreach (var g in groups) verifier.Expect(g);
+        var verdicts = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 480) verifier.Push(audio.AsSpan(i, Math.Min(480, audio.Length - i)), verdicts);
+        return verdicts;
+    }
+
+    [Fact]
+    public void Even_the_lenient_rules_refuse_another_note_and_the_overtones_of_the_one_played()
+    {
+        // What the user's noodling take did: a low D struck where the chart wants other notes.
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.5, 50);
+        var v = Lenient(audio, At(1, 0.5, 50), At(2, 0.5, 62), At(3, 0.5, 69), At(4, 0.5, 77), At(5, 0.5, 55), At(6, 0.5, 64));
+        Assert.True(v.Single(x => x.GroupId == 1).Hit, v.Single(x => x.GroupId == 1).Features.ToString());
+        // D4 and A4 are the D3's second and third partial; F5, G3 and E4 are not in it at all.
+        Assert.All(v.Where(x => x.GroupId != 1), x => Assert.False(x.Hit, $"{Fretbuzz.Music.Notes.Name(x.Midi)}: {x.Features}"));
+    }
+
+    [Fact]
+    public void A_note_struck_over_a_ringing_lower_string_is_accepted()
+    {
+        // The song the take was of: A4 picked while the open D rings on (A4 is among the D's overtones).
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.2, 50);
+        Pluck(audio, 0.9, 69);
+        var v = Lenient(audio, At(1, 0.9, 69));
+        Assert.True(v.Single().Hit, v.Single().Features.ToString());
+    }
+
+    [Fact]
+    public void The_lenient_rules_want_an_attack_too()
+    {
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.2, 57);
+        var v = Lenient(audio, At(1, 0.2, 57), At(2, 0.8, 57)); // struck once, expected twice
+        Assert.True(v.Single(x => x.GroupId == 1).Hit);
+        Assert.False(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
+    }
+
     [Fact]
     public void A_note_played_on_purpose_needs_its_own_attack()
     {

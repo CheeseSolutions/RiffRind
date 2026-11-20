@@ -295,6 +295,11 @@ public sealed class NoteVerifier
         return span;
     }
 
+    /// <summary>The octave, the twelfth and two octaves: a note is among the overtones of the notes this far below it.</summary>
+    private static readonly int[] SubIntervals = [12, 19, 24];
+    /// <summary>Nothing strung lower sounds on the instruments of the plan (an 8-string's F♯1 is 30, a 5-string bass's B0 23).</summary>
+    private const int LowestNote = 23;
+
     private void Judge(ExpectedGroup expected, List<Verdict> verdicts)
     {
         // Anchor on the player's attack: the detected onset nearest the expected time, within the timing window.
@@ -352,6 +357,7 @@ public sealed class NoteVerifier
             if (Math.Abs(d) < Math.Abs(onset)) onset = d;
         }
 
+        var strongest = _spectrum.Strongest(_after);
         foreach (var midi in set)
         {
             var cents = g.Cents;
@@ -367,7 +373,20 @@ public sealed class NoteVerifier
                 _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set, cents: cents);
                 if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
             }
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level);
+            // Against the loudest thing sounding, and against lower notes this pitch is an overtone of.
+            var f0 = Music.Notes.Frequency(midi + cents / 100);
+            double low = 0;
+            for (var h = 1; h <= 3; h++) low = Math.Max(low, _spectrum.PeakAt(_after, h * f0));
+            var relative = 20 * Math.Log10(Math.Max(low, 1e-12) / strongest);
+            double sub = double.PositiveInfinity, subBefore = double.PositiveInfinity;
+            double own = _spectrum.Own(_after, midi, floor, cents), ownBefore = _spectrum.Own(_before, midi, floor, cents);
+            for (var k = 0; k < SubIntervals.Length; k++)
+            {
+                if (midi - SubIntervals[k] < LowestNote || Array.IndexOf(set, midi - SubIntervals[k]) >= 0) continue;
+                sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents));
+                subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents));
+            }
+            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore);
             var accepted = thresholds.Accept(features) && struck && (!g.Deliberate || level >= Thresholds.DeliberateLevel);
             verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }

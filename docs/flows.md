@@ -72,8 +72,8 @@ The play screen, opened on its menu: **section from – to** (the chart's sectio
 - **Wait for the right note**: a missed note stops the song there until it is played. A miss is known a moment
   after the note, so the song steps back to it; notes played in time pass without a stop. The note that starts the
   song again has to be played on purpose: its own attack, clearly louder than the noise, the normal strictness's
-  pitch rules at least, and every string of up to three (three quarters of a bigger chord). A brushed string doesn't
-  count.
+  pitch rules at least. A chord is judged as a whole, for stopping and for going on: both strings of two, all but
+  one of three or four, three quarters of a bigger one. A brushed string doesn't count.
 - A chart that marks its first section after notes that are played (a Guitar Pro intro without a marker) gets an
   "Intro" section in front, so practice can start from the top.
 - **Progress**: what each profile played is kept per song part and per section (best, last, how often;

@@ -9,6 +9,12 @@ using S4.Detection;
 const double GroupSpan = 0.06;
 const int MinWindow = 1024;
 var root = args.Length > 0 ? args[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/fretbuzz/datasets/guitarset");
+if (args.Contains("--study"))
+{
+    var rest = args.Where(a => !a.StartsWith("--")).ToArray();
+    Study.Run(rest.Length > 0 ? rest[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/fretbuzz/datasets/guitarset"), rest.Length > 1 ? int.Parse(rest[1]) : int.MaxValue);
+    return;
+}
 var streaming = args.Contains("--streaming");
 args = args.Where(a => a != "--streaming").ToArray();
 var max = args.Length > 1 ? int.Parse(args[1]) : int.MaxValue;

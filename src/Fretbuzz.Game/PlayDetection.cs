@@ -62,6 +62,9 @@ public sealed class PlayDetection : IDisposable
     private const double AttemptSeconds = 0.2;
     private int _holdGroup = -1, _doneThrough = -1, _attemptHits, _attemptSeen;
     private long _attemptId = AttemptBase, _attemptNext, _attemptJudging = -1;
+    // The group whose verdicts are coming in (a group's strings arrive together).
+    private long _judging = -1;
+    private int _judgedSeen, _judgedHits;
 
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
@@ -101,12 +104,20 @@ public sealed class PlayDetection : IDisposable
         {
             if (v.GroupId >= AttemptBase) { Attempt(chart, v); continue; }
             if (_holdGroup >= 0) continue; // from before the stop
-            if (WaitForNotes && v is { Kind: VerdictKind.Attack, Hit: false } && v.GroupId > _doneThrough && v.GroupId < chart.Groups.Length)
-            {
-                Hold(chart, (int)v.GroupId);
-                continue;
-            }
             Apply(chart, v);
+            // A missed note stops the song: a group's strings are judged together, and it is missed as it would not
+            // release the song either (see Enough).
+            if (WaitForNotes && v.Kind == VerdictKind.Attack && v.GroupId > _doneThrough && v.GroupId < chart.Groups.Length)
+            {
+                if (v.GroupId != _judging) (_judging, _judgedSeen, _judgedHits) = (v.GroupId, 0, 0);
+                _judgedSeen++;
+                if (v.Hit) _judgedHits++;
+                if (_judgedSeen >= Math.Max(1, v.GroupSize) && !Enough(_judgedHits, _judgedSeen))
+                {
+                    Hold(chart, (int)v.GroupId);
+                    continue;
+                }
+            }
             if (_takePath is not null) _takeVerdicts.Add(v);
         }
         if (!WaitForNotes && _holdGroup >= 0) _holdGroup = -1;
@@ -182,6 +193,12 @@ public sealed class PlayDetection : IDisposable
     }
 
     /// <summary>Stops the song at a missed group and steps back to it.</summary>
+    /// <summary>
+    /// Whether a group counts as played for waiting: every string of a single note or dyad, all but one of three or
+    /// four strings, three quarters of a bigger chord (a chord's strings are heard less surely than a single note).
+    /// </summary>
+    internal static bool Enough(int hits, int strings) => strings <= 2 ? hits == strings : strings <= 4 ? hits >= strings - 1 : 4 * hits >= 3 * strings;
+
     private void Hold(ChartData chart, int group)
     {
         _holdGroup = group;
@@ -218,8 +235,7 @@ public sealed class PlayDetection : IDisposable
         }
         _attemptSeen++;
         if (v.Hit) _attemptHits++;
-        // Every string of a single note, dyad or triad; three quarters of a bigger chord (chord notes are heard less surely).
-        if (_attemptSeen < Math.Max(1, v.GroupSize) || 4 * _attemptHits < 3 * _attemptSeen || (_attemptSeen <= 3 && _attemptHits < _attemptSeen)) return;
+        if (_attemptSeen < Math.Max(1, v.GroupSize) || !Enough(_attemptHits, _attemptSeen)) return;
         var g = chart.Groups[_holdGroup];
         var at = _session.ViewTime;
         if (Results is { } results)
