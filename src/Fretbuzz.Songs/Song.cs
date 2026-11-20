@@ -21,6 +21,23 @@ public sealed class Song
     /// <summary>Where the backing audio comes from, if the source has any.</summary>
     public SongAudio? Audio { get; set; }
 
+    /// <summary>
+    /// Makes the sections start where the first note is: a chart that marks its first section after notes that are
+    /// played (a Guitar Pro intro without a marker) gets an "Intro" in front, so practice can start from the top.
+    /// Importers call it after filling the sections.
+    /// </summary>
+    public void CoverStart()
+    {
+        if (Sections.Count == 0) return;
+        var first = double.MaxValue;
+        foreach (var track in Tracks)
+            if (track.Notes.Count > 0) first = Math.Min(first, track.Notes.Min(n => n.Time));
+        var start = Sections[0].Start;
+        if (first >= start - 0.01) return;
+        var name = Sections.Exists(s => s.Name.Equals("Intro", StringComparison.OrdinalIgnoreCase)) ? "Start" : "Intro";
+        Sections.Insert(0, new Section(name, Math.Min(0, first), start));
+    }
+
     /// <summary>The end of the last note, beat or section, or the declared length.</summary>
     public double Length => Math.Max(Info.Length, Math.Max(
         Beats.Count > 0 ? Beats[^1].Time : 0,

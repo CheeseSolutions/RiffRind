@@ -70,7 +70,12 @@ The play screen, opened on its menu: **section from – to** (the chart's sectio
 - **Faster after a good round**: when a round of the repeating stretch was played 90 % right, the next one is 5 %
   faster, up to full speed.
 - **Wait for the right note**: a missed note stops the song there until it is played. A miss is known a moment
-  after the note, so the song steps back to it; notes played in time pass without a stop.
+  after the note, so the song steps back to it; notes played in time pass without a stop. The note that starts the
+  song again has to be played on purpose: its own attack, clearly louder than the noise, the normal strictness's
+  pitch rules at least, and every string of up to three (three quarters of a bigger chord). A brushed string doesn't
+  count.
+- A chart that marks its first section after notes that are played (a Guitar Pro intro without a marker) gets an
+  "Intro" section in front, so practice can start from the top.
 - **Progress**: what each profile played is kept per song part and per section (best, last, how often;
   `progress/<profile>.json`). The song's panel shows the part's best and last; the section list in practice shows
   each section's best, which is where the weak spots are. Techniques are not kept yet.

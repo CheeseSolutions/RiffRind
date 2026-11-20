@@ -27,6 +27,11 @@ public sealed record Thresholds(double Early, double Late, double Absolute, doub
         && f.Level >= MinLevel;
 
     public const double MinLevel = 6;
+    /// <summary>
+    /// For a note played on purpose (<see cref="ExpectedGroup.Deliberate"/>): the user's played notes in the technique
+    /// tour takes are around 55 dB over the noise floor, the quietest tenth of them near 30 (`Fretbuzz.Takes --levels`).
+    /// </summary>
+    public const double DeliberateLevel = 25;
 }
 
 public enum Strictness { Lenient, Normal, Strict }

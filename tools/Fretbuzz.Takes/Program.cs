@@ -52,6 +52,20 @@ foreach (var file in files)
     }
 }
 
+// --levels: how loud played notes are over the noise floor and how many had their own detected onset (what the
+// practice mode's "wait for the right note" asks of the note that releases the song).
+if (args.Contains("--levels"))
+{
+    var played = all[Strictness.Lenient].Where(c => c.Positive && !c.Category.StartsWith("hold") && double.IsFinite(c.Level)).ToArray();
+    foreach (var category in played.Select(c => c.Category).Distinct().Order())
+    {
+        var levels = played.Where(c => c.Category == category).Select(c => c.Level).Order().ToArray();
+        double P(double q) => levels[(int)Math.Clamp(q * (levels.Length - 1), 0, levels.Length - 1)];
+        var onsets = played.Count(c => c.Category == category && Math.Abs(c.Onset) <= 0.1);
+        Console.WriteLine($"  {category,-12} {levels.Length,5} notes, dB over noise: 1 % {P(0.01):0.0}  5 % {P(0.05):0.0}  10 % {P(0.1):0.0}  50 % {P(0.5):0.0} | own onset within 100 ms {Percent(onsets, levels.Length)}");
+    }
+}
+
 foreach (var (s, checks) in all)
 {
     Console.WriteLine($"\n== {s}");
@@ -133,7 +147,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
     foreach (var v in verdicts)
     {
         var found = v.Kind == VerdictKind.Hold ? holdMeaning.TryGetValue(v.GroupId, out var c) : meaning.TryGetValue(Key(v.GroupId, v.Midi), out c);
-        if (found) checks.Add(c! with { Hit = v.Hit, Features = v.Features.ToString() });
+        if (found) checks.Add(c! with { Hit = v.Hit, Features = v.Features.ToString(), Level = v.Features.Level, Onset = v.Features.Onset, Strike = v.Features.Strike });
     }
     return checks;
 }
@@ -211,6 +225,9 @@ sealed record Check(double Time, string Category, bool Positive, string Negative
     public double Midi { get; init; }
     public bool Hit { get; init; }
     public string Features { get; init; } = "";
+    public double Level { get; init; }
+    public double Onset { get; init; } = double.MaxValue;
+    public double Strike { get; init; }
 }
 
 sealed class Take

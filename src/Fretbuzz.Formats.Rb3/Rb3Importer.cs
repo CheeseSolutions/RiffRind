@@ -93,6 +93,7 @@ public static class Rb3Importer
         if (File.Exists(audio)) song.Audio = new SongAudio { Format = "ogg", Name = audio, Open = () => File.OpenRead(audio) };
         else if (Directory.EnumerateFiles(folder, "*.ogg").Any()) warnings.Add("the audio is split into stems; only song.ogg is played for now");
         song.Info = song.Info with { Length = clock.Seconds(lastTick) };
+        song.CoverStart();
         return song;
     }
 

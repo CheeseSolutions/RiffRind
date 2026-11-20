@@ -39,6 +39,39 @@ public class NoteVerifierTests
     private static ExpectedGroup At(long id, double time, params int[] midis) => new(id, (long)(time * Rate), (long)(time * Rate), long.MaxValue, midis);
 
     [Theory]
+    [InlineData(0.3, true)]     // played: ~45 dB over the noise
+    [InlineData(0.004, false)]  // the string brushed: it sounds, in tune, but ~10 dB over the noise
+    public void A_note_played_on_purpose_must_be_struck_and_loud(double amplitude, bool accepted)
+    {
+        var audio = new float[Rate * 2];
+        var random = new Random(3);
+        for (var i = 0; i < audio.Length; i++) audio[i] = (float)((random.NextDouble() * 2 - 1) * 0.001);
+        Pluck(audio, 0.5, 52, amplitude);
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient, KnownNoiseFloor = 0.001 / Math.Sqrt(3) };
+        verifier.Expect(At(1, 0.5, 52) with { Deliberate = true });
+        verifier.Expect(At(2, 0.5, 52));
+        var v = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 480) verifier.Push(audio.AsSpan(i, Math.Min(480, audio.Length - i)), v);
+        var deliberate = v.Single(x => x.GroupId == 1);
+        Assert.True(accepted == deliberate.Hit, deliberate.Features.ToString());
+        // In a song the lenient rules take the brushed string: what the practice mode's waiting used to accept.
+        Assert.True(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
+    }
+
+    [Fact]
+    public void A_note_played_on_purpose_needs_its_own_attack()
+    {
+        // Ringing since long before the expected time: in tune and loud, but nothing was struck.
+        var audio = new float[Rate * 3];
+        Pluck(audio, 0.2, 52, 0.3);
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient, KnownNoiseFloor = 0.0005 };
+        verifier.Expect(At(1, 0.9, 52) with { Deliberate = true });
+        var v = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 480) verifier.Push(audio.AsSpan(i, Math.Min(480, audio.Length - i)), v);
+        Assert.False(v.Single().Hit, v.Single().Features.ToString());
+    }
+
+    [Theory]
     [InlineData(40)]   // low E
     [InlineData(52)]
     [InlineData(64)]   // high e open

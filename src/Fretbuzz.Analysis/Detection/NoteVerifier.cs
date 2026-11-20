@@ -10,7 +10,15 @@ namespace Fretbuzz.Analysis.Detection;
 /// track's detuning from A440 (Rocksmith's cent offset). <see cref="Kind"/> <see cref="GroupKind.Onset"/>: unpitched
 /// (dead notes, pinch harmonics): any attack counts, <see cref="Midis"/> is ignored.
 /// </summary>
-public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis, double Cents = 0, GroupKind Kind = GroupKind.Pitch);
+public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, int[] Midis, double Cents = 0, GroupKind Kind = GroupKind.Pitch)
+{
+    /// <summary>
+    /// Played on purpose, with time to get it right (practice waiting for a note): it needs its own detected attack,
+    /// <see cref="Thresholds.DeliberateLevel"/> over the noise floor and at least the normal strictness's pitch rules,
+    /// so a string brushed in passing doesn't count.
+    /// </summary>
+    public bool Deliberate { get; init; }
+}
 
 public enum GroupKind { Pitch, Onset }
 
@@ -308,11 +316,13 @@ public sealed class NoteVerifier
             foreach (var x in window) sq += x * x;
             var lvl = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sq / window.Length)) / NoiseFloor);
             var f = new NoteFeatures(double.IsNaN(timing) ? double.MaxValue : timing, 0, 0, 0, 0, lvl);
-            verdicts.Add(new Verdict(g.Id, -1, found && lvl >= Thresholds.MinLevel, f, g.Midis.Length, timing));
+            var loud = lvl >= (g.Deliberate ? Thresholds.DeliberateLevel : Thresholds.MinLevel);
+            verdicts.Add(new Verdict(g.Id, -1, found && loud && (!g.Deliberate || !double.IsNaN(timing)), f, g.Midis.Length, timing));
             return;
         }
         var set = g.Midis;
-        var thresholds = Preset.For(set.Length);
+        var thresholds = (g.Deliberate && Preset != DetectionPreset.Strict ? DetectionPreset.Normal : Preset).For(set.Length);
+        var struck = !g.Deliberate || !double.IsNaN(timing);
         // After the attack (until the next expected onset), and the same length just before the onset.
         var start = g.Last + (long)(0.015 * _rate);
         var end = Math.Min(start + AttackWindow(g), g.Next - (long)(0.005 * _rate));
@@ -358,7 +368,8 @@ public sealed class NoteVerifier
                 if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
             }
             var features = new NoteFeatures(onset, salience, neighbor, before, strike, level);
-            verdicts.Add(new Verdict(g.Id, midi, thresholds.Accept(features), features, set.Length, timing));
+            var accepted = thresholds.Accept(features) && struck && (!g.Deliberate || level >= Thresholds.DeliberateLevel);
+            verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }
     }
 }

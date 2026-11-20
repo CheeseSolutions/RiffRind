@@ -202,12 +202,12 @@ public sealed class PlayDetection : IDisposable
         var cents = chart.Track.CentOffset + _tuningOffset;
         while (_attemptNext < nowSample + 2 * step)
         {
-            _detector.Expect(new ExpectedGroup(_attemptId++, _attemptNext, _attemptNext, _attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+            _detector.Expect(new ExpectedGroup(_attemptId++, _attemptNext, _attemptNext, _attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = true });
             _attemptNext += step;
         }
     }
 
-    /// <summary>A verdict on an attempt at the held note: when most of its strings sounded, the song may go on.</summary>
+    /// <summary>A verdict on an attempt at the held note: when its strings were played on purpose, the song may go on.</summary>
     private void Attempt(ChartData chart, in Verdict v)
     {
         if (_holdGroup < 0 || v.Kind != VerdictKind.Attack) return;
@@ -218,7 +218,8 @@ public sealed class PlayDetection : IDisposable
         }
         _attemptSeen++;
         if (v.Hit) _attemptHits++;
-        if (_attemptSeen < Math.Max(1, v.GroupSize) || 2 * _attemptHits < _attemptSeen || _attemptHits == 0) return;
+        // Every string of a single note, dyad or triad; three quarters of a bigger chord (chord notes are heard less surely).
+        if (_attemptSeen < Math.Max(1, v.GroupSize) || 4 * _attemptHits < 3 * _attemptSeen || (_attemptSeen <= 3 && _attemptHits < _attemptSeen)) return;
         var g = chart.Groups[_holdGroup];
         var at = _session.ViewTime;
         if (Results is { } results)
