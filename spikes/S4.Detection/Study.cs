@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Fretbuzz.Analysis.Detection;
 
+using Fretbuzz.Detection.Benchmark;
+
 namespace S4.Detection;
 
 /// <summary>
@@ -12,13 +14,16 @@ namespace S4.Detection;
 /// </summary>
 public static class Study
 {
-    public sealed record Row(string Player, string Style, string Kind, int Size, int Midi, NoteFeatures F);
+    /// <summary>RING=seconds: how far back the chart's notes count as still ringing (0 turns it off).</summary>
+    private static readonly double Ring = double.TryParse(Environment.GetEnvironmentVariable("RING"), System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : Checks.DefaultRing;
 
     public static void Run(string root, int max)
     {
-        var names = GuitarSet.Names(root).Take(max).ToArray();
+        // EVERY=n: every n-th take, for a quick comparison.
+        var every = int.TryParse(Environment.GetEnvironmentVariable("EVERY"), out var e) ? e : 1;
+        var names = GuitarSet.Names(root).Where((_, i) => i % every == 0).Take(max).ToArray();
         var bag = new ConcurrentBag<Row>();
-        Parallel.ForEach(names, name => { foreach (var r in Extract(GuitarSet.Load(root, name))) bag.Add(r); });
+        Parallel.ForEach(names, name => { foreach (var r in Checks.Extract(GuitarSet.Load(root, name), Ring)) bag.Add(r); });
         var all = bag.ToArray();
         Console.WriteLine($"{names.Length} takes, {all.Length} checks");
         var test = all.Where(r => r.Player is not ("00" or "01" or "02")).ToArray();
@@ -43,6 +48,19 @@ public static class Study
                 }
                 Console.WriteLine(line);
             }
+            // Quick passages: by the gap to the nearest other group, and what a refused true note failed.
+            var th = DetectionPreset.Lenient.For(size);
+            foreach (var (from, to) in new[] { (0.0, 0.12), (0.12, 0.18), (0.18, 0.25), (0.25, 0.4), (0.4, 99.0) })
+            {
+                var pos = rows.Where(r => r.Kind == "pos" && r.Gap >= from && r.Gap < to).ToArray();
+                if (pos.Length == 0) continue;
+                var missed = pos.Where(r => !th.Accept(r.F)).Select(r => r.F).ToArray();
+                double Share(Func<NoteFeatures, bool> why) => missed.Length == 0 ? 0 : 100.0 * missed.Count(why) / missed.Length;
+                double Reject(string kind) { var of = rows.Where(r => r.Kind == kind && r.Gap >= from && r.Gap < to).ToArray(); return of.Length == 0 ? double.NaN : 100.0 * of.Count(r => !th.Accept(r.F)) / of.Length; }
+                Console.WriteLine($"  gap {from:0.00}-{to:0.00} s: {pos.Length,6} notes, lenient hit {100.0 * (pos.Length - missed.Length) / pos.Length:0.0} %, rejects other {Reject("other"):0.0} over {Reject("over"):0.0} | missed for: " +
+                    $"attack {Share(f => !(f.Onset >= -th.Early && f.Onset <= th.Late || f.Salience - f.Before >= th.Rise || f.Strike >= th.Strike)):0} %, absolute {Share(f => f.Salience < th.Absolute):0} %, margin {Share(f => f.Salience - f.Neighbor < th.Margin):0} %, " +
+                    $"relative {Share(f => f.Relative < th.Relative):0} %, sub {Share(f => !(f.Sub >= th.Sub || f.SubRise >= th.SubRise)):0} %, only sub {Share(f => (th with { Sub = -99 }).Accept(f)):0} %, only relative {Share(f => (th with { Relative = -99 }).Accept(f)):0} %, only attack {Share(f => (th with { Rise = -99 }).Accept(f)):0} %");
+            }
             foreach (var (fname, get) in new (string, Func<NoteFeatures, double>)[] { ("Relative", f => f.Relative), ("Sub", f => f.Sub), ("SubRise", f => f.SubRise), ("max(Sub,SubRise)", f => Math.Max(f.Sub, f.SubRise)), ("Margin", f => f.Salience - f.Neighbor), ("Salience", f => f.Salience), ("Rise", f => f.Salience - f.Before), ("Strike", f => f.Strike), ("|Onset|", f => Math.Abs(f.Onset)) })
             {
                 Console.WriteLine($"  {fname}: percentiles 1 5 10 25 50 75 90 95 99");
@@ -63,67 +81,6 @@ public static class Study
         {
             var t = DetectionPreset.Of(s).For(size);
             yield return (s.ToString(), f => t.Accept(f));
-        }
-    }
-
-    private static IEnumerable<Row> Extract(Take take)
-    {
-        var rate = take.Rate;
-        var notes = take.Notes.Where(n => n.Duration >= 0.03).ToArray();
-        var groups = new List<Expected[]>();
-        for (var i = 0; i < notes.Length;)
-        {
-            var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < 0.06) j++;
-            groups.Add(notes[i..j]);
-            i = j;
-        }
-        var starts = groups.Select(g => g[0].Time).ToArray();
-        var verifier = new NoteVerifier(rate, historySeconds: 6) { TimingWindow = 0.1 };
-        var meaning = new Dictionary<long, (string Kind, int Midi, int Size)>();
-        long id = 0;
-        long S(double t) => (long)Math.Round(t * rate);
-        // A pitch counts as sounding when a note of it was annotated shortly before or at the time: no fair negative.
-        bool Sounding(int midi, double t) => notes.Any(n => n.Midi == midi && n.Time <= t + 0.1 && n.Time + Math.Max(n.Duration, 1.5) >= t - 0.1);
-        int[] others = [-9, -8, -7, -6, -5, -4, -3, 3, 4, 5, 6, 7, 8, 9];
-        for (var g = 0; g < groups.Count; g++)
-        {
-            var group = groups[g];
-            var t = group[0].Time;
-            var next = g + 1 < groups.Count ? S(starts[g + 1]) : long.MaxValue;
-            var set = group.Select(n => n.Midi).Distinct().ToArray();
-            verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set));
-            meaning[id++] = ("pos", -1, set.Length);
-            void Negative(string kind, int m, int d)
-            {
-                if (set.Contains(m + d) || Sounding(m + d, t)) return;
-                verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, [.. set.Select(x => x == m ? x + d : x)]));
-                meaning[id++] = (kind, m + d, set.Length);
-            }
-            var pick = 0;
-            foreach (var m in set)
-            {
-                foreach (var d in new[] { -2, -1, 1, 2 }) Negative(Math.Abs(d) == 1 ? "w1" : "w2", m, d);
-                Negative("other", m, others[(g * 5 + pick) % others.Length]);
-                Negative("other", m, others[(g * 5 + pick++ + 7) % others.Length]);
-                Negative("over", m, 12);
-                Negative("over", m, 19);
-            }
-            var later = t + 0.25;
-            if (later + 0.1 < take.Audio.Length / (double)rate && starts.All(x => Math.Abs(x - later) > 0.2))
-            {
-                verifier.Expect(new ExpectedGroup(id, S(later), S(later), starts.Where(x => x > later).Select(S).DefaultIfEmpty(long.MaxValue).First(), set));
-                meaning[id++] = ("notstruck", -1, set.Length);
-            }
-        }
-        var verdicts = new List<Verdict>();
-        for (var i = 0; i < take.Audio.Length; i += 512) verifier.Push(take.Audio.AsSpan(i, Math.Min(512, take.Audio.Length - i)), verdicts);
-        verifier.Push(new float[rate / 2], verdicts);
-        foreach (var v in verdicts)
-        {
-            var (kind, midi, size) = meaning[v.GroupId];
-            if (midi >= 0 && v.Midi != midi) continue; // only the substituted note is the negative
-            yield return new Row(take.Player, take.Style, kind, size, v.Midi, v.Features);
         }
     }
 }

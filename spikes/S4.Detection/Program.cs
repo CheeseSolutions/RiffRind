@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Fretbuzz.Analysis;
 using Fretbuzz.Analysis.Detection;
+using Fretbuzz.Detection.Benchmark;
 using S4.Detection;
 
 const double GroupSpan = 0.06;

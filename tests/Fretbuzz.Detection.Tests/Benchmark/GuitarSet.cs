@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Fretbuzz.Formats.Wav;
 
-namespace S4.Detection;
+namespace Fretbuzz.Detection.Benchmark;
 
 /// <summary>An annotated note: onset, duration, MIDI pitch (rounded from GuitarSet's float), string (0 = low E).</summary>
 public readonly record struct Expected(double Time, double Duration, int Midi, int String, double RawMidi);

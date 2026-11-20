@@ -148,15 +148,18 @@ public sealed class HarmonicSpectrum
     /// the frequency <see cref="Own"/> looks at. When this is as much as <see cref="Own"/>, the lower note sounds and
     /// <paramref name="midi"/> is only among its overtones.
     /// </summary>
-    public double Between(ReadOnlySpan<double> m, double midi, int divisor, double floor, double cents = 0, int partials = 4)
+    /// <param name="ringing">Notes known to sound besides: where one of them has a partial, that is no sign of the lower note.</param>
+    public double Between(ReadOnlySpan<double> m, double midi, int divisor, double floor, double cents = 0, ReadOnlySpan<int> ringing = default, int partials = 4)
     {
         var f0 = Notes.Frequency(midi + cents / 100) / divisor;
+        var lower = midi - 12 * Math.Log2(divisor);
         double sum = 0;
         var n = 0;
         for (var j = 1; j < partials * divisor && j * f0 <= MaxPartialHz; j++)
         {
             if (j % divisor == 0) continue;
             if (j * f0 < 60) continue;
+            if (!ringing.IsEmpty && Shared(lower, j, ringing, 12, cents)) continue;
             sum += Math.Log(1 + PeakAt(m, j * f0) / floor);
             n++;
         }

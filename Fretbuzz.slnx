@@ -52,6 +52,7 @@
     <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
     <Project Path="tests/Fretbuzz.AppCore.Tests/Fretbuzz.AppCore.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Detection.Tests/Fretbuzz.Detection.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Engine.Tests/Fretbuzz.Engine.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Game.Tests/Fretbuzz.Game.Tests.csproj" />

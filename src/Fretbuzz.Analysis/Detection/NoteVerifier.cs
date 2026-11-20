@@ -18,6 +18,15 @@ public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, in
     /// so a string brushed in passing doesn't count.
     /// </summary>
     public bool Deliberate { get; init; }
+
+    /// <summary>
+    /// Notes the chart had just before (not in <see cref="Midis"/>) that probably still ring. They are not held
+    /// against this group: a ringing note a fret or two away is no "stronger neighbour", and its partials are no
+    /// sign of a lower note that this pitch would only be an overtone of. In a quick run the note before always rings.
+    /// The game leaves it empty: measured, it buys a point or two of true notes for five or six of rejected wrong
+    /// ones (docs/detection-accuracy.md). Kept for `spikes/S4.Detection --study` (RING=seconds) to try again.
+    /// </summary>
+    public int[] Ringing { get; init; } = [];
 }
 
 public enum GroupKind { Pitch, Onset }
@@ -364,7 +373,7 @@ public sealed class NoteVerifier
             var salience = _spectrum.Salience(_after, midi, floor, set, cents: cents);
             double neighbor = 0;
             for (var d = -2; d <= 2; d++)
-                if (d != 0 && Array.IndexOf(set, midi + d) < 0)
+                if (d != 0 && Array.IndexOf(set, midi + d) < 0 && Array.IndexOf(g.Ringing, midi + d) < 0)
                     neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set, cents: cents));
             var before = _spectrum.Salience(_before, midi, floor, set, cents: cents);
             double strike = 0;
@@ -383,8 +392,10 @@ public sealed class NoteVerifier
             for (var k = 0; k < SubIntervals.Length; k++)
             {
                 if (midi - SubIntervals[k] < LowestNote || Array.IndexOf(set, midi - SubIntervals[k]) >= 0) continue;
-                sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents));
-                subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents));
+                // The lower note itself rang on from the chart: only striking this pitch over it tells (SubRise).
+                var others = Array.IndexOf(g.Ringing, midi - SubIntervals[k]) >= 0 ? default : g.Ringing.AsSpan();
+                sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents, others));
+                subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
             }
             var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore);
             var accepted = thresholds.Accept(features) && struck && (!g.Deliberate || level >= Thresholds.DeliberateLevel);
