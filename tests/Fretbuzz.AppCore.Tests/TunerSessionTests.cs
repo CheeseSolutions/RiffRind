@@ -15,7 +15,8 @@ public sealed class TunerSessionTests : IDisposable
     public TunerSessionTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out" });
+        _settings.Set(_settings.Machine with { OutputDevice = "out" });
+        _settings.AddGear("cable", 0);
         _session = new EngineSession(_engine, _settings);
         _tuner = new TunerSession(_session, _settings);
         _session.Start();
@@ -54,7 +55,7 @@ public sealed class TunerSessionTests : IDisposable
         Assert.False(_tuner.Listening);
         Assert.Equal(0, Mute);
 
-        _settings.Set(_settings.Player with { TunerMutesOutput = false });
+        _settings.Set(_settings.Machine with { TunerMutesOutput = false });
         _tuner.Active = true;
         Assert.Equal(0, Mute);
     }
@@ -76,7 +77,7 @@ public sealed class TunerSessionTests : IDisposable
         Assert.InRange(_tuner.Cents, 500, 520);
 
         _tuner.LockedString = null;
-        _settings.Set(_settings.Player with { Chromatic = true });
+        _tuner.Chromatic = true;
         _tuner.Update();
         Assert.Null(_tuner.String);
         Assert.Equal(45, _tuner.TargetMidi);

@@ -27,28 +27,43 @@ internal sealed class AudioSection
 
     // The device lists as the choices show them (index 0: not set).
     private IReadOnlyList<DeviceInfo>? _devicesSeen;
-    private string _outputSeen = "\0", _inputSeen = "\0";
-    private string[] _outputIds = [], _outputNames = [], _inputIds = [], _inputNames = [], _channels = [];
+    private string _outputSeen = "\0";
+    private string[] _outputIds = [], _outputNames = [];
 
     private string _status = "";
     private (bool Running, bool Configured, int Rate, int Frames, int Latency, string? Error) _statusOf = (false, false, -1, 0, 0, null);
-    private float _peak;
     private string _glitches = "";
     private long _glitchesOf = -1;
+    private float _outPeak;
+    // Crackles that keep coming: the count when the current ten seconds began, and the buffer size then offered.
+    private const float GlitchWindowSeconds = 10;
+    private const int GlitchesToSuggest = 3, LargestSuggested = 256;
+    private float _glitchWindow;
+    private long _glitchesAtWindow = -1;
+    private int _suggested;
+    private string _suggestLabel = "";
 
     public AudioSection(ShellContext shell)
     {
         _shell = shell;
         var engine = shell.App.Engine.Engine;
         _backends = [.. Enum.GetValues<BackendKind>().Where(engine.IsBackendAvailable)];
-        _backendNames = [.. _backends.Select(DebugOverlay.BackendLabel)];
+        _backendNames = [.. _backends.Select(BackendLabel)];
     }
+
+    private static string BackendLabel(BackendKind kind) => kind switch
+    {
+        BackendKind.PipeWire => "PipeWire",
+        BackendKind.Jack => "JACK (fallback)",
+        BackendKind.Wasapi => "WASAPI exclusive",
+        BackendKind.Asio => "ASIO",
+        BackendKind.CoreAudio => "CoreAudio",
+        _ => kind.ToString(),
+    };
 
     private AppHost App => _shell.App;
     /// <summary>The machine settings as the section shows them: with the audio changes that are still waiting.</summary>
     public MachineSettings Shown => _draft ?? App.Settings.Machine;
-    private PlayerProfile P => App.Settings.Player;
-    private int Player => App.Settings.ActivePlayer;
 
     /// <summary>A change that restarts the audio: applied once it has stood for a moment.</summary>
     private void Later(MachineSettings next)
@@ -65,11 +80,7 @@ internal sealed class AudioSection
     {
         App.Settings.Set(next);
         if (_draft is not { } d) return;
-        _draft = next with
-        {
-            Backend = d.Backend, OutputDevice = d.OutputDevice, Frames = d.Frames, AllowSharedMode = d.AllowSharedMode,
-            Inputs = [.. next.Inputs.Select((x, i) => i < d.Inputs.Count ? x with { Device = d.Inputs[i].Device, Channel = d.Inputs[i].Channel } : x)],
-        };
+        _draft = next with { Backend = d.Backend, OutputDevice = d.OutputDevice, Frames = d.Frames, AllowSharedMode = d.AllowSharedMode };
     }
 
     private MachineSettings Stored => App.Settings.Machine;
@@ -92,7 +103,6 @@ internal sealed class AudioSection
         RefreshDevices();
         var engine = App.Engine;
         var m = Shown;
-        var input = m.Inputs[Player];
         DrawStatus(ui);
 
         var on = engine.Started;
@@ -109,17 +119,10 @@ internal sealed class AudioSection
         {
             var backend = Array.IndexOf(_backends, m.Backend);
             if (ui.Choice(_shell.T("settings.backend"), ref backend, _backendNames))
-                Later(m with { Backend = _backends[backend], Inputs = [.. m.Inputs.Select(i => i with { Device = "", Channel = 0 })], OutputDevice = "" });
+                Later(m with { Backend = _backends[backend], OutputDevice = "" }); // its devices have other names
         }
         var output = Math.Max(0, Array.IndexOf(_outputIds, m.OutputDevice));
         if (ui.Choice(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
-        var device = Math.Max(0, Array.IndexOf(_inputIds, input.Device));
-        if (ui.Choice(_shell.T("settings.input"), ref device, _inputNames)) Later(m.WithInput(Player, input with { Device = _inputIds[device], Channel = 0 }));
-        if (_channels.Length > 1)
-        {
-            var channel = Math.Clamp(input.Channel, 0, _channels.Length - 1);
-            if (ui.Choice(_shell.T("settings.channel"), ref channel, _channels)) Later(m.WithInput(Player, input with { Channel = channel }));
-        }
         var buffer = Array.IndexOf(Buffers, m.Frames);
         if (ui.Choice(_shell.T("settings.buffer"), ref buffer, BufferNames)) Later(m with { Frames = Buffers[buffer] });
         if (m.Backend == BackendKind.Wasapi)
@@ -130,24 +133,20 @@ internal sealed class AudioSection
         if (ui.Button(_shell.T("settings.devices.refresh"))) engine.RefreshDevices();
         DrawHealth(ui);
 
-        // The level as the engine sees it, -60 to 0 dBFS.
-        ref readonly var status = ref engine.Status;
-        _peak = Math.Max(Player < status.InputCount ? status.Inputs[Player].Peak : 0, _peak * 0.92f);
-        var level = _peak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_peak) + 60) / 60, 0, 1);
-        ui.Meter(_shell.T("settings.level"), level, warn: 0.8f, bad: 0.97f);
-        var gain = input.GainDb;
-        if (ui.Slider(_shell.T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) Now(Stored.WithInput(Player, Stored.Inputs[Player] with { GainDb = gain }));
         if (!levels) return;
+        ref readonly var status = ref engine.Status;
         var volume = m.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) Now(Stored with { OutputVolumeDb = volume });
-        var songVolume = P.SongVolumeDb;
+        var songVolume = m.SongVolumeDb;
         if (ui.Slider(_shell.T("settings.songvolume"), ref songVolume, -40, 6, 1, "0", " dB"))
         {
-            App.Settings.Set(P with { SongVolumeDb = songVolume });
+            Now(Stored with { SongVolumeDb = songVolume });
             App.Session.VolumeDb = songVolume;
         }
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
+        _outPeak = Math.Max(engine.IsRunning ? status.OutputPeak : 0, _outPeak * 0.92f);
+        ui.Meter(_shell.T("settings.outlevel"), _outPeak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_outPeak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
     }
 
     private void DrawStatus(Ui.Ui ui)
@@ -173,9 +172,35 @@ internal sealed class AudioSection
     private void DrawHealth(Ui.Ui ui)
     {
         var engine = App.Engine;
-        if (!engine.IsRunning) return;
+        if (!engine.IsRunning)
+        {
+            _glitchesAtWindow = -1;
+            _suggested = 0;
+            return;
+        }
         ref readonly var s = ref engine.Status;
         var glitches = s.LateCallbacks + s.SkippedCycles + s.BackendXruns;
+
+        // Several crackles within ten seconds at a small buffer: offer the next size up.
+        if (_glitchesAtWindow < 0 || glitches < _glitchesAtWindow || (_glitchWindow += _shell.Dt) >= GlitchWindowSeconds)
+        {
+            _glitchWindow = 0;
+            _glitchesAtWindow = glitches;
+        }
+        var frames = Shown.Frames;
+        var larger = Array.Find(Buffers, b => b > frames);
+        if (_suggested <= frames) _suggested = 0;
+        if (glitches - _glitchesAtWindow >= GlitchesToSuggest && larger is > 0 and <= LargestSuggested && _suggested != larger)
+        {
+            _suggested = larger;
+            _suggestLabel = $"{_shell.T("settings.glitches.raise")} {larger}##raise";
+        }
+        if (_suggested > 0 && ui.Button(_suggestLabel))
+        {
+            Later(Shown with { Frames = _suggested });
+            _suggested = 0;
+            _glitchesAtWindow = -1;
+        }
         if (glitches != _glitchesOf)
         {
             _glitchesOf = glitches;
@@ -194,16 +219,11 @@ internal sealed class AudioSection
     {
         var devices = App.Engine.Devices;
         var m = Shown;
-        var input = m.Inputs[Player];
-        if (ReferenceEquals(devices, _devicesSeen) && m.OutputDevice == _outputSeen && input.Device == _inputSeen) return;
+        if (ReferenceEquals(devices, _devicesSeen) && m.OutputDevice == _outputSeen) return;
         _devicesSeen = devices;
         _outputSeen = m.OutputDevice;
-        _inputSeen = input.Device;
         (_outputIds, _outputNames) = Choices(devices, DeviceDirection.Output, m.OutputDevice);
-        (_inputIds, _inputNames) = Choices(devices, DeviceDirection.Input, input.Device);
-        _channels = App.Engine.FindDevice(input.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
     }
-
 
     private (string[] Ids, string[] Names) Choices(IReadOnlyList<DeviceInfo> devices, DeviceDirection direction, string selected)
     {

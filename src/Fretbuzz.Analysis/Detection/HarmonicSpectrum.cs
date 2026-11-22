@@ -103,6 +103,69 @@ public sealed class HarmonicSpectrum
         return weights > 0 ? sum / weights : 0;
     }
 
+    /// <summary>The strongest true peak within ±50 cents of <paramref name="f"/> (0: none), as <see cref="Salience"/> finds it.</summary>
+    public double PeakAt(ReadOnlySpan<double> m, double f)
+    {
+        var lo = (int)Math.Floor(f * Math.Pow(2, -50 / 1200.0) / BinHz) - 1;
+        var hi = (int)Math.Ceiling(f * Math.Pow(2, 50 / 1200.0) / BinHz) + 1;
+        double peak = 0;
+        for (var k = Math.Max(2, lo); k <= hi && k < m.Length - 1; k++)
+        {
+            if (m[k] <= m[k - 1] || m[k] < m[k + 1] || m[k] <= peak) continue;
+            double a0 = Math.Log(m[k - 1] + 1e-12), a1 = Math.Log(m[k] + 1e-12), a2 = Math.Log(m[k + 1] + 1e-12);
+            var denom = a0 - 2 * a1 + a2;
+            var offset = Math.Abs(denom) > 1e-12 ? 0.5 * (a0 - a2) / denom : 0;
+            if (Math.Abs(1200 * Math.Log2((k + offset) * BinHz / f)) <= 50) peak = m[k];
+        }
+        return peak;
+    }
+
+    /// <summary>The strongest magnitude between 60 Hz and 5 kHz: what the loudest thing sounding has.</summary>
+    public double Strongest(ReadOnlySpan<double> m)
+    {
+        var hi = Math.Min(m.Length - 1, (int)(MaxPartialHz / BinHz));
+        double max = 1e-12;
+        for (var k = (int)(60 / BinHz); k <= hi; k++) max = Math.Max(max, m[k]);
+        return max;
+    }
+
+    /// <summary>
+    /// How strong <paramref name="midi"/>'s first partials are: the mean of the first <paramref name="partials"/>
+    /// (those under 5 kHz), log-compressed against <paramref name="floor"/> like <see cref="Salience"/>.
+    /// </summary>
+    public double Own(ReadOnlySpan<double> m, double midi, double floor, double cents = 0, int partials = 4)
+    {
+        var f0 = Notes.Frequency(midi + cents / 100);
+        double sum = 0;
+        var n = 0;
+        for (var h = 1; h <= partials && h * f0 <= MaxPartialHz; h++, n++) sum += Math.Log(1 + PeakAt(m, h * f0) / floor);
+        return n > 0 ? sum / n : 0;
+    }
+
+    /// <summary>
+    /// How strong the partials of the note <paramref name="divisor"/> times lower than <paramref name="midi"/> are
+    /// where <paramref name="midi"/> has none (the lower note's partials that are no multiple of the divisor), up to
+    /// the frequency <see cref="Own"/> looks at. When this is as much as <see cref="Own"/>, the lower note sounds and
+    /// <paramref name="midi"/> is only among its overtones.
+    /// </summary>
+    /// <param name="ringing">Notes known to sound besides: where one of them has a partial, that is no sign of the lower note.</param>
+    public double Between(ReadOnlySpan<double> m, double midi, int divisor, double floor, double cents = 0, ReadOnlySpan<int> ringing = default, int partials = 4)
+    {
+        var f0 = Notes.Frequency(midi + cents / 100) / divisor;
+        var lower = midi - 12 * Math.Log2(divisor);
+        double sum = 0;
+        var n = 0;
+        for (var j = 1; j < partials * divisor && j * f0 <= MaxPartialHz; j++)
+        {
+            if (j % divisor == 0) continue;
+            if (j * f0 < 60) continue;
+            if (!ringing.IsEmpty && Shared(lower, j, ringing, 12, cents)) continue;
+            sum += Math.Log(1 + PeakAt(m, j * f0) / floor);
+            n++;
+        }
+        return n > 0 ? sum / n : 0;
+    }
+
     /// <summary>
     /// Energy at <paramref name="midi"/>'s unshared partials (strongest bin within ±50 cents, at least ±1 bin), for
     /// timing changes rather than telling pitches apart, so a short window's smear is fine.

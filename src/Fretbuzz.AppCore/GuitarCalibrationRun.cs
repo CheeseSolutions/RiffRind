@@ -79,14 +79,20 @@ public sealed class GuitarCalibrationRun : IDisposable
     /// <summary>What was measured so far.</summary>
     public GuitarProfile Profile { get; private set; } = new();
 
-    /// <summary>Starts a run on the active player's input and tuning. False when the input can't be tapped.</summary>
+    /// <summary>The seat whose gear is calibrated.</summary>
+    public int Seat { get; set; }
+    private string _gear = "";
+
+    /// <summary>Starts a run on the seat's gear: its input and tuning. False when the input can't be tapped.</summary>
     public bool Start(string name)
     {
         Cancel();
-        var input = _settings.ActivePlayer;
+        var input = Seat;
         _rate = (int)_engine.Status.SampleRate;
-        Tuning = _settings.Player.Tuning;
-        _tap = _rate > 0 ? _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input))) : null;
+        var seat = input < _settings.Seats.Count ? _settings.Seats[input] : null;
+        _gear = seat?.Gear.Id ?? "";
+        if (seat is not null) Tuning = _settings.Machine.TuningOf(seat.Gear);
+        _tap = _rate > 0 && seat is not null ? _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input))) : null;
         if (_tap is null)
         {
             Feedback = new GuitarFeedback(GuitarFeedbackKind.NoTap);
@@ -103,7 +109,7 @@ public sealed class GuitarCalibrationRun : IDisposable
         _blockFill = 0;
         _pendingOnset = -1;
         _analyzer = new PluckAnalyzer(_rate);
-        Profile = new GuitarProfile { Name = name, Input = input, Tuning = [.. Tuning.Strings], Measured = DateTime.Now };
+        Profile = new GuitarProfile { Name = name, Tuning = [.. Tuning.Strings], Measured = DateTime.Now };
         Feedback = default;
         Step = GuitarCalibrationStep.Silence;
         return true;
@@ -122,12 +128,12 @@ public sealed class GuitarCalibrationRun : IDisposable
         if (Step == GuitarCalibrationStep.Plucks) Advance();
     }
 
-    /// <summary>Puts the finished profile into the player's profile under <paramref name="name"/> and makes it the guitar in use.</summary>
+    /// <summary>Makes the finished profile the gear's calibration.</summary>
     public void Save(string name)
     {
         if (Step != GuitarCalibrationStep.Done) return;
         Profile.Name = name.Trim();
-        _settings.Set(_settings.Player.WithGuitar(Profile));
+        if (_settings.Machine.FindGear(_gear) is { } gear) _settings.Set(gear with { Calibration = Profile });
         Step = GuitarCalibrationStep.Idle;
     }
 

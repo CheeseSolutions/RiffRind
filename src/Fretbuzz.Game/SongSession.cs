@@ -7,17 +7,17 @@ using Fretbuzz.Songs.Library;
 namespace Fretbuzz.Game;
 
 /// <summary>
-/// The song being played (M8): its clock (the audio through the engine, or a silent timer), the chosen track and
-/// its prepared chart. Shared by the Songs and Play tabs. UI thread.
+/// The song being played (M8): its clock (the audio through the engine, or a silent timer) and, per player, the
+/// chosen part with its prepared chart (<see cref="Parts"/>; player k is engine input k). UI thread.
 /// </summary>
 public sealed class SongSession : IDisposable
 {
     private readonly IEngine _engine;
     private readonly Func<EngineStatus> _status;
-    private readonly Func<IPlaySettings> _settings;
+    private readonly ISessionSettings _settings;
     private SongStream _stream;
 
-    public SongSession(IEngine engine, Func<EngineStatus> status, Func<IPlaySettings> settings)
+    public SongSession(IEngine engine, Func<EngineStatus> status, ISessionSettings settings)
     {
         _engine = engine;
         _status = status;
@@ -27,45 +27,93 @@ public sealed class SongSession : IDisposable
     public LibraryEntry? Entry { get; private set; }
     public Song? Song { get; private set; }
     public IPlaybackClock? Clock { get; private set; }
-    public ChartData? Chart { get; private set; }
-    public int TrackIndex { get; private set; } = -1;
+    /// <summary>One part per player, in seat order; at least one while a song with tracks is open.</summary>
+    public IReadOnlyList<SongPart> Parts { get; private set; } = [];
     public bool HasAudio => Clock is SongPlayer;
     public string? Error => (Clock as SongPlayer)?.Error;
     public long Underruns => (Clock as SongPlayer)?.Underruns ?? 0;
 
-    /// <summary>Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.</summary>
-    public void Open(LibraryEntry entry, Song song, int track = -1)
+    /// <summary>
+    /// Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.
+    /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
+    /// </summary>
+    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null)
     {
-        if (ReferenceEquals(Song, song)) return;
-        Close();
-        Entry = entry;
-        Song = song;
-        if (song.Audio is { } audio)
+        if (!ReferenceEquals(Song, song))
         {
-            if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
-            if (!_stream.IsNull)
-                Clock = new SongPlayer(_stream, () => SongAudioDecoder.Open(audio), song.Length)
-                {
-                    Volume = SampleMath.DbToGain(_settings().SongVolumeDb),
-                };
+            Close();
+            Entry = entry;
+            Song = song;
+            if (song.Audio is { } audio)
+            {
+                if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
+                if (!_stream.IsNull)
+                    Clock = new SongPlayer(_stream, () => SongAudioDecoder.Open(audio), song.Length)
+                    {
+                        Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
+                    };
+            }
+            Clock ??= new SilentClock(song.Length);
+            Clock.Speed = _speed;
         }
-        Clock ??= new SilentClock(song.Length);
-        SelectTrack(track >= 0 && track < song.Tracks.Count ? track : DefaultTrack(song));
+        SetParts(tracks ?? [DefaultTrack(song)]);
     }
 
-    /// <summary>The first lead part, else the first part.</summary>
-    private static int DefaultTrack(Song song)
+    /// <summary>The first lead part (<paramref name="bass"/>: the first bass part), else the first part; −1 without tracks.</summary>
+    public static int DefaultTrack(Song song, bool bass = false)
     {
-        var lead = song.Tracks.FindIndex(t => t.Role == TrackRole.Lead && !t.IsAlternate);
-        return lead >= 0 ? lead : song.Tracks.Count > 0 ? 0 : -1;
+        var wanted = song.Tracks.FindIndex(t => !t.IsAlternate && (bass ? t.Role == TrackRole.Bass : t.Role == TrackRole.Lead));
+        if (wanted < 0 && !bass) wanted = song.Tracks.FindIndex(t => t.Role != TrackRole.Bass);
+        return wanted >= 0 ? wanted : song.Tracks.Count > 0 ? 0 : -1;
     }
 
-    public void SelectTrack(int index)
+    /// <summary>The track each player plays. Players on the same track share one chart; unknown tracks are left out.</summary>
+    public void SetParts(IReadOnlyList<int> tracks)
     {
-        if (Song is null || index < 0 || index >= Song.Tracks.Count) { TrackIndex = -1; Chart = null; return; }
-        TrackIndex = index;
-        Chart = new ChartData(Song, Song.Tracks[index]);
+        var parts = new List<SongPart>();
+        if (Song is { } song)
+            for (var k = 0; k < tracks.Count; k++)
+            {
+                var index = tracks[k];
+                if (index < 0 || index >= song.Tracks.Count) index = DefaultTrack(song);
+                if (index < 0) break;
+                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, song.Tracks[index]))?.Chart
+                    ?? new ChartData(song, song.Tracks[index]);
+                parts.Add(new SongPart(k, index, song.Tracks[index], chart));
+            }
+        Parts = parts;
     }
+
+    /// <summary>How fast the song plays (practice): 1 as recorded. Kept from song to song until set again.</summary>
+    public double Speed
+    {
+        get => _speed;
+        set
+        {
+            _speed = Math.Clamp(value, 0.25, 2);
+            if (Clock is { } clock) clock.Speed = _speed;
+        }
+    }
+    private double _speed = 1;
+
+    /// <summary>
+    /// The stretch of the chart that repeats (practice), in chart time; null: the song plays through.
+    /// <see cref="Update"/> jumps back to <see cref="LoopLeadIn"/> seconds before its start when its end is reached.
+    /// </summary>
+    public (double Start, double End)? Loop { get; set; }
+    /// <summary>How long before the loop's start the song comes in, to get ready.</summary>
+    public const double LoopLeadIn = 2;
+
+    /// <summary>Every frame while the song shows: the loop.</summary>
+    public void Update()
+    {
+        if (Loop is not { } loop || Clock is not { IsPlaying: true } clock || clock is SongPlayer { IsSeeking: true }) return;
+        var time = ChartTime;
+        if (time >= loop.End || time < loop.Start - LoopLeadIn - 1) SeekChart(loop.Start - LoopLeadIn);
+    }
+
+    /// <summary>Jumps to a chart time.</summary>
+    public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(0, chartTime + (Song?.Audio?.Offset ?? 0)));
 
     public float VolumeDb
     {
@@ -84,10 +132,10 @@ public sealed class SongSession : IDisposable
     }
 
     /// <summary>Output latency the listener hears the engine with (seconds): reported plus the calibrated offset.</summary>
-    public double OutputLatency => ReportedLatency + _settings().AudioOffsetMs / 1000.0;
+    public double OutputLatency => ReportedLatency + _settings.AudioOffsetMs / 1000.0;
 
     /// <summary>How far ahead of the heard audio the views draw, for the display's own lag (seconds).</summary>
-    public double VideoLatency => _settings().VideoOffsetMs / 1000.0;
+    public double VideoLatency => _settings.VideoOffsetMs / 1000.0;
 
     public bool EngineRunning
     {
@@ -109,19 +157,26 @@ public sealed class SongSession : IDisposable
 
     public double Duration => Math.Max(Clock?.Duration ?? 0, Song?.Length ?? 0);
 
-    private (LibraryEntry Entry, Song Song, int Track, double Position)? _resume;
+    private (LibraryEntry Entry, Song Song, int[] Tracks, double Position)? _resume;
 
     /// <summary>
     /// Plays a click track through the engine instead of the song (calibration). The song is remembered and
     /// reopened, paused at the same place, by <see cref="EndClicks"/>.
     /// </summary>
-    public SongPlayer? StartClicks(Func<ClickTrack> clicks, double seconds)
+    public SongPlayer? StartClicks(Func<ClickTrack> clicks, double seconds) => StartAudio(clicks, seconds);
+
+    /// <summary>
+    /// Plays other audio through the engine instead of the song (a click track, music being synced to a chart),
+    /// paused at its start. The song is remembered and reopened, paused at the same place, by <see cref="EndClicks"/>.
+    /// </summary>
+    /// <param name="seconds">The audio's length, if known before it is opened (0: not).</param>
+    public SongPlayer? StartAudio(Func<IAudioReader> open, double seconds = 0)
     {
-        if (Song is not null && Entry is not null) _resume = (Entry, Song, TrackIndex, AudioTime);
+        if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => p.TrackIndex)], AudioTime);
         Close();
         if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
         if (_stream.IsNull) return null;
-        var player = new SongPlayer(_stream, clicks, seconds) { Volume = SampleMath.DbToGain(_settings().SongVolumeDb) };
+        var player = new SongPlayer(_stream, open, seconds) { Volume = SampleMath.DbToGain(_settings.SongVolumeDb) };
         Clock = player;
         return player;
     }
@@ -131,7 +186,7 @@ public sealed class SongSession : IDisposable
         if (Song is null) Close();
         if (_resume is not { } r) return;
         _resume = null;
-        Open(r.Entry, r.Song, r.Track);
+        Open(r.Entry, r.Song, r.Tracks);
         Clock?.Seek(r.Position);
     }
 
@@ -141,8 +196,8 @@ public sealed class SongSession : IDisposable
         Clock = null;
         Song = null;
         Entry = null;
-        Chart = null;
-        TrackIndex = -1;
+        Parts = [];
+        Loop = null;
     }
 
     public void Dispose()
@@ -152,3 +207,6 @@ public sealed class SongSession : IDisposable
         _stream = default;
     }
 }
+
+/// <summary>What one player plays of the song: a track and its prepared chart.</summary>
+public sealed record SongPart(int Player, int TrackIndex, Track Track, ChartData Chart);

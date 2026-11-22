@@ -13,6 +13,7 @@ public sealed class EngineSession
     private IReadOnlyList<DeviceInfo> _devices = [];
     private double _devicesAt = double.NegativeInfinity;
     private EngineStatus _status;
+    private IReadOnlyList<Seat> _seats = [];
 
     /// <param name="note">Why the engine isn't the isolated one (in-process fallback), or null.</param>
     public EngineSession(IEngine engine, SettingsStore settings, string? note = null)
@@ -45,8 +46,10 @@ public sealed class EngineSession
     public void Start()
     {
         Stopping?.Invoke("the audio settings changed");
-        Error = Engine.Start(_settings.Machine.ToEngineConfig());
+        _seats = _settings.Seats;
+        Error = Engine.Start(_settings.Machine.ToEngineConfig(_seats));
         Started = Error is null;
+        ApplyLevels();
     }
 
     public void Stop()
@@ -60,7 +63,8 @@ public sealed class EngineSession
     public void ApplyLevels()
     {
         var machine = _settings.Machine;
-        for (var k = 0; k < machine.Inputs.Count; k++) Engine.SetParam(ParamId.InputGainDb, k, machine.Inputs[k].GainDb);
+        var seats = _settings.Seats;
+        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, k, seats[k].Gear.GainDb);
         Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
     }
@@ -69,6 +73,8 @@ public sealed class EngineSession
     {
         _devices = Engine.ListDevices(_settings.Machine.Backend);
         _devicesAt = Now;
+        // What is plugged in decides who sits where (docs/flows.md).
+        _settings.SetInputs(_devices.Where(d => d.Direction == DeviceDirection.Input).Select(d => (d.Id, d.Description)));
     }
 
     public DeviceInfo? FindDevice(string id, DeviceDirection direction)
@@ -88,11 +94,13 @@ public sealed class EngineSession
     private void OnSettingsChanged(MachineSettings previous)
     {
         var machine = _settings.Machine;
-        if (ReferenceEquals(machine, previous)) return;
+        var seats = _settings.Seats;
+        var before = _seats;
+        _seats = seats;
         // Only what changed: a screen may have overridden a level meanwhile (the tuner mutes, calibration silences the guitar).
-        for (var k = 0; k < machine.Inputs.Count; k++)
-            if (k >= previous.Inputs.Count || machine.Inputs[k].GainDb != previous.Inputs[k].GainDb)
-                Engine.SetParam(ParamId.InputGainDb, k, machine.Inputs[k].GainDb);
+        for (var k = 0; k < seats.Count; k++)
+            if (k >= before.Count || seats[k].Gear.GainDb != before[k].Gear.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
+                Engine.SetParam(ParamId.InputGainDb, k, seats[k].Gear.GainDb);
         if (machine.OutputVolumeDb != previous.OutputVolumeDb) Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
 
@@ -101,7 +109,15 @@ public sealed class EngineSession
             // Another backend has other devices: nothing to restart with until they are chosen.
             if (Started) Stop();
             RefreshDevices();
+            return;
         }
-        else if (Started && machine.IsConfigured && !machine.SameEngineConfig(previous)) Start();
+        var sameInputs = seats.Count == before.Count;
+        for (var k = 0; sameInputs && k < seats.Count; k++)
+            sameInputs = seats[k].Gear.Device == before[k].Gear.Device && seats[k].Gear.Channel == before[k].Gear.Channel;
+        var same = sameInputs && machine.Frames == previous.Frames && machine.AllowSharedMode == previous.AllowSharedMode
+            && machine.OutputDevice == previous.OutputDevice;
+        if (same || !machine.IsConfigured) return;
+        // Devices, channels, the buffer or the mode changed. An output chosen for the first time starts the audio too.
+        if (Started || (machine.AutoStart && previous.OutputDevice.Length == 0)) Start();
     }
 }

@@ -10,6 +10,8 @@ public interface IPlaybackClock : IDisposable
     void Play();
     void Pause();
     void Seek(double seconds);
+    /// <summary>How fast the song plays: 1 as recorded, 0.5 at half speed (the pitch stays).</summary>
+    double Speed { get; set; }
     /// <summary>Audio time (seconds) heard at <paramref name="nowNs"/> (CLOCK_MONOTONIC), given the output latency.</summary>
     double Position(long nowNs, double outputLatencySeconds);
 }
@@ -26,7 +28,24 @@ public sealed class SilentClock(double duration) : IPlaybackClock
     public double Duration => duration;
 
     private bool Ended(long nowNs) => duration > 0 && Raw(nowNs) >= duration;
-    private double Raw(long nowNs) => _playing ? _base + (nowNs - _startedNs) / 1e9 : _base;
+    private double Raw(long nowNs) => _playing ? _base + (nowNs - _startedNs) / 1e9 * _speed : _base;
+    private double _speed = 1;
+
+    public double Speed
+    {
+        get { lock (_gate) return _speed; }
+        set
+        {
+            lock (_gate)
+            {
+                // From where it is now, at the new speed.
+                var now = Monotonic.NowNs();
+                _base = Raw(now);
+                _startedNs = now;
+                _speed = Math.Clamp(value, 0.25, 2);
+            }
+        }
+    }
 
     public void Play()
     {

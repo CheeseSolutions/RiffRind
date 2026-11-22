@@ -1,15 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- One ImGui call ImGui.NET has no safe overload for (PassThroughUi.BeginTab). -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The isolated engine next to the app (Directory.Build.targets). -->
     <CopyNativeEngine>true</CopyNativeEngine>
     <AssemblyName>fretbuzz</AssemblyName>
     <RootNamespace>Fretbuzz.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Window, ImGui and rendering: Fretbuzz.Render (SDL3 + OpenGL 3.3, ADR 0010). -->
+    <!-- Window and rendering: Fretbuzz.Render (SDL3 + OpenGL 3.3, ADR 0010). -->
     <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <!-- The app's own UI layer (ADR 0012). -->
     <ProjectReference Include="../Fretbuzz.Ui/Fretbuzz.Ui.csproj" />

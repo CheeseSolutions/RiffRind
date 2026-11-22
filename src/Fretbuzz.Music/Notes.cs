@@ -7,6 +7,8 @@ public static class Notes
 {
     private static readonly string[] Sharps = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     private static readonly string[] Flats = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    private static readonly string[] SharpSigns = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+    private static readonly string[] FlatSigns = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 
     public static double Frequency(double midi, double a4 = 440) => a4 * Math.Pow(2, (midi - 69) / 12.0);
 
@@ -14,12 +16,15 @@ public static class Notes
 
     public static double Cents(double frequency, double targetFrequency) => 1200 * Math.Log2(frequency / targetFrequency);
 
-    public static string Name(int midi, bool flats = false) =>
-        (flats ? Flats : Sharps)[((midi % 12) + 12) % 12] + (midi / 12 - 1).ToString(CultureInfo.InvariantCulture);
+    /// <param name="signs">♯ and ♭ instead of # and b: for showing with a font that has them, not for storing.</param>
+    public static string Name(int midi, bool flats = false, bool signs = false) =>
+        PitchClass(midi, flats, signs) + (midi / 12 - 1).ToString(CultureInfo.InvariantCulture);
 
-    public static string PitchClass(int midi, bool flats = false) => (flats ? Flats : Sharps)[((midi % 12) + 12) % 12];
+    /// <inheritdoc cref="Name"/>
+    public static string PitchClass(int midi, bool flats = false, bool signs = false) =>
+        (signs ? flats ? FlatSigns : SharpSigns : flats ? Flats : Sharps)[((midi % 12) + 12) % 12];
 
-    /// <summary>Parses "E2", "C#3", "Eb1", "F#1", "B0" (case-insensitive letter).</summary>
+    /// <summary>Parses "E2", "C#3", "Eb1", "F#1", "B0" (case-insensitive letter; ♯ and ♭ too).</summary>
     public static int Parse(string name)
     {
         var s = name.Trim();
@@ -30,7 +35,7 @@ public static class Notes
             _ => throw new FormatException($"Not a note: '{name}'."),
         };
         var i = 1;
-        for (; i < s.Length && s[i] is '#' or 'b'; i++) pc += s[i] == '#' ? 1 : -1;
+        for (; i < s.Length && s[i] is '#' or 'b' or '♯' or '♭'; i++) pc += s[i] is '#' or '♯' ? 1 : -1;
         if (!int.TryParse(s.AsSpan(i), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var octave))
             throw new FormatException($"Not a note: '{name}'.");
         return (octave + 1) * 12 + pc;

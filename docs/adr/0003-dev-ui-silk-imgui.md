@@ -1,6 +1,6 @@
 # ADR 0003 — Dev UI: Silk.NET + Dear ImGui (provisional until S5)
 
-- Status: accepted for M1–M7; the windowing part is superseded by [ADR 0010](0010-sdl3-window-and-rendering.md) (S5 chose SDL3)
+- Status: accepted for M1–M7; the windowing part is superseded by [ADR 0010](0010-sdl3-window-and-rendering.md) (S5 chose SDL3). The developer window and Dear ImGui were removed on 2026-11-19 (amendment in [ADR 0012](0012-app-shell.md))
 - Date: 2026-11-16
 
 ## Context

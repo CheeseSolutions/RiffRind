@@ -100,6 +100,7 @@ public static class AlphaTabImporter
             }
         }
         if (song.Tracks.Count == 0) warnings.Add("the file has no guitar or bass parts with tablature");
+        song.CoverStart();
         return song;
     }
 

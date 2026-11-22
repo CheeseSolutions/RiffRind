@@ -20,7 +20,9 @@
     <Project Path="src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
     <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <Project Path="src/Fretbuzz.Formats.Aac/Fretbuzz.Formats.Aac.csproj" />
     <Project Path="src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
+    <Project Path="src/Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
     <Project Path="src/Fretbuzz.Formats.Psarc/Fretbuzz.Formats.Psarc.csproj" />
     <Project Path="src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
@@ -42,6 +44,7 @@
   <Folder Name="/tools/">
     <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
+    <Project Path="tools/Fretbuzz.Sync/Fretbuzz.Sync.csproj" />
     <Project Path="tools/Fretbuzz.Takes/Fretbuzz.Takes.csproj" />
     <Project Path="tools/Fretbuzz.TechniqueTour/Fretbuzz.TechniqueTour.csproj" />
   </Folder>
@@ -49,6 +52,7 @@
     <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
     <Project Path="tests/Fretbuzz.AppCore.Tests/Fretbuzz.AppCore.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Detection.Tests/Fretbuzz.Detection.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Engine.Tests/Fretbuzz.Engine.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Game.Tests/Fretbuzz.Game.Tests.csproj" />

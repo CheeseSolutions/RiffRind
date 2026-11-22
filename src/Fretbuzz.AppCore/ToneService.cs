@@ -5,76 +5,119 @@ using Fretbuzz.Plugins.Native;
 namespace Fretbuzz.AppCore;
 
 /// <summary>
-/// The players' tones in the engine: each player's chain (<see cref="PlayerProfile.Tone"/>) installed on their input,
-/// the plugins those chains use, and the presets. One thread (the UI's).
+/// The tones in the engine: on every seat's input the chain of the tone that seat plays now, the plugins those
+/// chains use, and the tone library. A seat plays, first match: the tone being tried in the Studio
+/// (<see cref="Audition"/>), the tone of the song being played (<see cref="PlaySongTone"/>), its gear's tone, the
+/// machine's default tone. One thread (the UI's).
 /// </summary>
 public sealed class ToneService : IDisposable
 {
     private readonly SettingsStore _settings;
-    private readonly PluginLibrary _library;
+    private readonly PluginLibrary _plugins;
+    private readonly string?[] _songTones = new string?[EngineAbi.MaxInputs];
+    private readonly string[] _playing = new string[EngineAbi.MaxInputs];
+    private readonly ChainSpec?[] _installed = new ChainSpec?[EngineAbi.MaxInputs];
+    private static readonly ChainSpec Empty = new();
+    private string? _audition;
     private volatile bool _pluginsChanged;
 
-    public ToneService(IEngine engine, SettingsStore settings, PluginLibrary library, NativePluginCatalog catalog)
+    public ToneService(IEngine engine, SettingsStore settings, PluginLibrary plugins, NativePluginCatalog catalog)
     {
         _settings = settings;
-        _library = library;
-        Chains = new ChainHost(engine, library, catalog, SaveNativeState);
-        Presets = new PresetStore(settings.Paths.PresetsDirectory);
-        Message = Presets.Refresh();
+        _plugins = plugins;
+        Array.Fill(_playing, "");
+        Chains = new ChainHost(engine, plugins, catalog, SaveNativeState);
+        Library = new ToneLibrary(settings.Paths.TonesDirectory);
+        Message = Library.Refresh();
         // A plugin appeared or changed (on disk, or a scan found it): blocks that were waiting for it can be built now.
-        library.Reloaded += OnLibraryReloaded;
+        plugins.Reloaded += OnLibraryReloaded;
         catalog.Scanned += () => _pluginsChanged = true; // raised on the scan thread
-        settings.Changed += OnSettingsChanged;
+        settings.Changed += _ => Apply(force: false);
     }
 
     public ChainHost Chains { get; }
-    public PresetStore Presets { get; }
+    public ToneLibrary Library { get; }
 
-    /// <summary>What went wrong the last time a chain was installed or presets were read, or null.</summary>
+    /// <summary>What went wrong the last time a chain was installed or tones were read, or null.</summary>
     public string? Message { get; set; }
 
-    private readonly ChainSpec?[] _songTones = new ChainSpec?[EngineAbi.MaxInputs];
+    /// <summary>The name of the tone on a seat's input ("" for a seat that isn't taken).</summary>
+    public string Playing(int seat) => (uint)seat < (uint)_playing.Length ? _playing[seat] : "";
 
-    /// <summary>Installs every player's chain (start-up, after plugins changed). Inputs without a player get an empty one.</summary>
-    public void ApplyAll()
+    /// <summary>The tone a gear plays outside songs: its own, else the machine's default.</summary>
+    public string ToneOf(Gear gear) => gear.Tone.Length > 0 && Library.Find(gear.Tone) is not null ? gear.Tone : _settings.Machine.DefaultTone;
+
+    private string Wanted(int seat)
+    {
+        if (seat >= _settings.Seats.Count) return "";
+        if (_audition is not null) return _audition;
+        return _songTones[seat] ?? ToneOf(_settings.Seats[seat].Gear);
+    }
+
+    /// <summary>Installs every seat's chain (start-up, after plugins changed). Inputs without a seat get an empty one.</summary>
+    public void ApplyAll() => Apply(force: true);
+
+    private void Apply(bool force)
     {
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
-            Install(k, _songTones[k] ?? (k < _settings.Players.Count ? _settings.Players[k].Tone : new ChainSpec()));
-    }
-
-    /// <summary>
-    /// Plays <paramref name="chain"/> on a player's input for the song being played, without touching the player's
-    /// own tone (ADR 0014); null goes back to the player's tone. The engine switches without a click.
-    /// </summary>
-    public void PlaySongTone(int player, ChainSpec? chain)
-    {
-        if ((uint)player >= (uint)_songTones.Length || ReferenceEquals(_songTones[player], chain)) return;
-        _songTones[player] = chain;
-        if ((uint)player < (uint)_settings.Players.Count) Install(player, chain ?? _settings.Players[player].Tone);
-    }
-
-    /// <summary>Whether a song's tone, not the player's own, is on the player's input.</summary>
-    public bool HasSongTone(int player) => (uint)player < (uint)_songTones.Length && _songTones[player] is not null;
-
-    /// <summary>
-    /// Makes <paramref name="chain"/> a player's tone. <paramref name="rebuild"/>: blocks were added, removed, reordered
-    /// or retargeted, so the engine's chain is rebuilt (unchanged blocks keep their state); false when the engine
-    /// already has the change (a parameter or bypass sent to the running block).
-    /// </summary>
-    public void SetTone(int player, ChainSpec chain, bool rebuild)
-    {
-        if ((uint)player >= (uint)_settings.Players.Count) return;
-        _settings.SetPlayer(player, _settings.Players[player] with { Tone = chain });
-        if (rebuild)
         {
-            Message = null;
-            _songTones[player] = null; // the player edits their tone: that is what they want to hear
-            Install(player, chain);
+            var name = Wanted(k);
+            var chain = name.Length == 0 ? Empty : Library.Find(name)?.Chain ?? Empty;
+            if (!force && ReferenceEquals(chain, _installed[k]) && name == _playing[k]) continue;
+            _playing[k] = name;
+            Install(k, chain);
         }
     }
 
+    /// <summary>
+    /// Plays the tone called <paramref name="tone"/> on a seat's input for the song being played, without touching
+    /// the gear's own tone (ADR 0014); null goes back to that. The engine switches without a click.
+    /// </summary>
+    public void PlaySongTone(int seat, string? tone)
+    {
+        if ((uint)seat >= (uint)_songTones.Length || _songTones[seat] == tone) return;
+        _songTones[seat] = tone;
+        Apply(force: false);
+    }
+
+    /// <summary>Whether a song's tone, not the gear's own, is on the seat's input.</summary>
+    public bool HasSongTone(int seat) => (uint)seat < (uint)_songTones.Length && _songTones[seat] is not null;
+
+    /// <summary>Plays a tone on every seat while it is tried or edited in the Studio; null ends that.</summary>
+    public void Audition(string? tone)
+    {
+        if (_audition == tone) return;
+        _audition = tone;
+        Message = null;
+        Apply(force: false);
+    }
+
+    /// <summary>The tone being tried in the Studio, or null.</summary>
+    public string? Auditioned => _audition;
+
+    /// <summary>
+    /// Stores an edited tone in the library. <paramref name="rebuild"/>: blocks were added, removed, reordered or
+    /// retargeted, so the chains of the inputs playing it are rebuilt (unchanged blocks keep their state); false
+    /// when the engine already has the change (a parameter or bypass sent to the running blocks).
+    /// </summary>
+    public void Store(Tone tone, bool rebuild)
+    {
+        Library.Set(tone);
+        if (rebuild) Message = null;
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+        {
+            if (!string.Equals(_playing[k], tone.Name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (rebuild) Install(k, tone.Chain);
+            else _installed[k] = tone.Chain; // the engine has it already
+        }
+    }
+
+    /// <summary>The tone list changed (renamed, deleted): inputs that played a tone that is gone fall back.</summary>
+    public void Refresh() => Apply(force: false);
+
     private void Install(int input, ChainSpec chain)
     {
+        _installed[input] = chain;
         var errors = Chains.Apply(input, chain);
         if (errors.Count > 0) Message = string.Join("; ", errors);
     }
@@ -83,6 +126,7 @@ public sealed class ToneService : IDisposable
     public void Update(int sampleRate)
     {
         Chains.Update(sampleRate);
+        Library.SaveIfDue();
         if (!_pluginsChanged) return;
         _pluginsChanged = false;
         ApplyAll();
@@ -90,25 +134,18 @@ public sealed class ToneService : IDisposable
 
     private void OnLibraryReloaded(IReadOnlyCollection<string> assemblies) => ApplyAll();
 
-    private void OnSettingsChanged(MachineSettings previous)
-    {
-        // A player joined or left: their input's chain appears or goes.
-        if (_settings.Machine.Inputs.Count != previous.Inputs.Count) ApplyAll();
-    }
-
     /// <summary>A native plugin's state changed: store it in its block (the engine has it already).</summary>
     private void SaveNativeState(int input, string blockId, string state)
     {
-        if (input >= _settings.Players.Count) return;
-        var tone = _settings.Players[input].Tone;
-        var i = tone.Blocks.FindIndex(b => b.Id == blockId && b.Type == BlockTypes.Native);
-        if (i < 0 || tone.Blocks[i].State == state) return;
-        var chain = Clone(tone);
+        if ((uint)input >= (uint)_playing.Length || Library.Find(_playing[input]) is not { } tone) return;
+        var i = tone.Chain.Blocks.FindIndex(b => b.Id == blockId && b.Type == BlockTypes.Native);
+        if (i < 0 || tone.Chain.Blocks[i].State == state) return;
+        var chain = Clone(tone.Chain);
         chain.Blocks[i] = chain.Blocks[i] with { State = state };
-        SetTone(input, chain, rebuild: false);
+        Store(tone with { Chain = chain }, rebuild: false);
     }
 
-    /// <summary>A copy to edit: chains in settings and presets are never changed in place.</summary>
+    /// <summary>A copy to edit: chains in the library are never changed in place.</summary>
     public static ChainSpec Clone(ChainSpec chain) => new()
     {
         Blocks = [.. chain.Blocks.Select(b => b with { Params = new Dictionary<string, float>(b.Params) })],
@@ -117,7 +154,8 @@ public sealed class ToneService : IDisposable
     /// <summary>Frees the plugin instances. Stop the engine first.</summary>
     public void Dispose()
     {
-        _library.Reloaded -= OnLibraryReloaded;
+        Library.Flush();
+        _plugins.Reloaded -= OnLibraryReloaded;
         Chains.Dispose();
     }
 }

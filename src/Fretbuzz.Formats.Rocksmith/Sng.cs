@@ -19,6 +19,7 @@ internal sealed class Sng
     public SngEvent[] Events = [];
     public SngTone[] Tones = [];
     public SngSection[] Sections = [];
+    public SngVocal[] Vocals = [];
     public SngLevel[] Levels = [];
     public SngMetadata Metadata = new();
 
@@ -97,8 +98,14 @@ internal sealed class Sng
             r.Skip(6 * 2); // vibrato
             return new SngChordNotes(masks, bends, slideTo, unpitched);
         });
-        var vocals = r.Array(static r => { r.Skip(4 + 4 + 4 + 48); return 0; });
-        if (vocals.Length > 0)
+        sng.Vocals = r.Array(static r =>
+        {
+            var time = r.F32();
+            r.Skip(4); // the sung note
+            var length = r.F32();
+            return new SngVocal(time, length, r.Text(48));
+        });
+        if (sng.Vocals.Length > 0)
         {
             // Lyrics font: header, textures, glyph definitions.
             r.Array(static r => { r.Skip(8 * 4); return 0; });
@@ -200,6 +207,8 @@ internal readonly record struct SngFingerprint(int Chord, float Start, float End
 internal readonly record struct SngNote(uint Mask, float Time, sbyte String, sbyte Fret, int Chord, int ChordNotes, int Phrase, int Iteration,
     sbyte SlideTo, sbyte UnpitchedSlideTo, sbyte LeftHand, short Vibrato, float Sustain, float MaxBend, SngBendValue[] Bends);
 internal sealed record SngLevel(int Difficulty, SngAnchor[] Anchors, SngFingerprint[] HandShapes, SngFingerprint[] Arpeggios, SngNote[] Notes);
+
+internal readonly record struct SngVocal(float Time, float Length, string Lyric);
 
 internal sealed class SngMetadata
 {

@@ -4,7 +4,8 @@ namespace Fretbuzz.Songs;
 
 /// <summary>
 /// A song in Fretbuzz's own terms: every importer (Rocksmith, Guitar Pro, MusicXML, RB3 MIDI) produces this.
-/// Times are seconds from the start of the song's audio (or of the chart when there is no audio).
+/// Times are seconds from the start of the song's audio (or of the chart when there is no audio). A chart without
+/// audio can get the user's own music: the library then hands out the song retimed to it (<see cref="Sync.AddedAudioFile"/>).
 /// </summary>
 public sealed class Song
 {
@@ -15,8 +16,27 @@ public sealed class Song
     public List<TimeSignature> TimeSignatures { get; set; } = [];
     public List<Section> Sections { get; set; } = [];
     public List<Track> Tracks { get; set; } = [];
+    /// <summary>The words as they are sung, syllable by syllable, in time order; empty when the source has none.</summary>
+    public List<Lyric> Lyrics { get; set; } = [];
     /// <summary>Where the backing audio comes from, if the source has any.</summary>
     public SongAudio? Audio { get; set; }
+
+    /// <summary>
+    /// Makes the sections start where the first note is: a chart that marks its first section after notes that are
+    /// played (a Guitar Pro intro without a marker) gets an "Intro" in front, so practice can start from the top.
+    /// Importers call it after filling the sections.
+    /// </summary>
+    public void CoverStart()
+    {
+        if (Sections.Count == 0) return;
+        var first = double.MaxValue;
+        foreach (var track in Tracks)
+            if (track.Notes.Count > 0) first = Math.Min(first, track.Notes.Min(n => n.Time));
+        var start = Sections[0].Start;
+        if (first >= start - 0.01) return;
+        var name = Sections.Exists(s => s.Name.Equals("Intro", StringComparison.OrdinalIgnoreCase)) ? "Start" : "Intro";
+        Sections.Insert(0, new Section(name, Math.Min(0, first), start));
+    }
 
     /// <summary>The end of the last note, beat or section, or the declared length.</summary>
     public double Length => Math.Max(Info.Length, Math.Max(
@@ -44,6 +64,23 @@ public sealed record SongInfo
 public readonly record struct Beat(double Time, int Measure)
 {
     public bool IsDownbeat => Measure >= 0;
+}
+
+/// <summary>
+/// One sung syllable or word. <see cref="JoinsNext"/>: the next one continues the same word (no space between them);
+/// <see cref="EndsLine"/>: the line ends after it.
+/// </summary>
+public readonly record struct Lyric(double Time, double Length, string Text, bool JoinsNext = false, bool EndsLine = false)
+{
+    /// <summary>From a Rocksmith vocal: a trailing "-" joins the next syllable, a trailing "+" ends the line.</summary>
+    public static Lyric FromRocksmith(double time, double length, string text)
+    {
+        var ends = text.EndsWith('+');
+        if (ends) text = text[..^1];
+        var joins = text.EndsWith('-') && text.Length > 1;
+        if (joins) text = text[..^1];
+        return new Lyric(time, length, text, joins, ends);
+    }
 }
 
 public readonly record struct TempoChange(double Time, double Bpm);
@@ -204,4 +241,6 @@ public sealed class SongAudio
     public required Func<Stream> Open { get; init; }
     /// <summary>Seconds to add to chart times to get audio times (0 for Rocksmith, which times charts to the audio).</summary>
     public double Offset { get; init; }
+    /// <summary>The user added this music to a chart that came without any (see <see cref="Sync.AddedAudio"/>).</summary>
+    public bool Added { get; init; }
 }

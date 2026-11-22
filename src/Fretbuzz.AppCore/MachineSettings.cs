@@ -2,11 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Engine;
+using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore;
-
-/// <summary>One audio input: device, channel of that device, gain. Input k is player k's (see <see cref="PlayerProfile"/>).</summary>
-public sealed record InputDevice(string Device = "", int Channel = 0, float GainDb = 0);
 
 /// <summary>
 /// Measured A/V offsets for one output. <see cref="AudioMs"/>: how much later the song is heard than the backend
@@ -29,11 +27,11 @@ public sealed record AvOffsets
 /// </summary>
 public sealed record MachineSettings
 {
-    /// <summary>3: machine settings and player profiles are separate files. 1 and 2 were one settings.json.</summary>
-    public int Version { get; set; } = 3;
+    /// <summary>4: gears and profiles (docs/flows.md). Older files are not read.</summary>
+    public int Version { get; set; } = 4;
     public BackendKind Backend { get; set; } = BackendKind.PipeWire;
-    /// <summary>One entry per input (player); at least one, at most <see cref="EngineAbi.MaxInputs"/>.</summary>
-    public IReadOnlyList<InputDevice> Inputs { get; set; } = [new InputDevice()];
+    /// <summary>Every instrument set up on this computer, plugged in or not (see <see cref="Gear"/>).</summary>
+    public IReadOnlyList<Gear> Gears { get; set; } = [];
     public string OutputDevice { get; set; } = "";
     /// <summary>64 frames by default: ≈ 7 ms guitar → wired output on the reference machine (S6).</summary>
     public int Frames { get; set; } = 64;
@@ -43,8 +41,53 @@ public sealed record MachineSettings
     public bool AllowSharedMode { get; set; }
     /// <summary>Start the engine on launch when devices are configured.</summary>
     public bool AutoStart { get; set; } = true;
-    /// <summary>The player (and so the input) the single-player parts work with: tuner, detection, calibration.</summary>
-    public int ActivePlayer { get; set; }
+
+    /// <summary>The tone (<see cref="ToneLibrary"/>) a gear plays outside songs unless it names its own.</summary>
+    public string DefaultTone { get; set; } = "Clean";
+    /// <summary>
+    /// Which tone plays for each tone a song names (ADR 0014): by song and track (<see cref="SongTones.Key"/>), then
+    /// by the chart's tone name. A tone without an entry plays the library tone of the same name if there is one,
+    /// else the gear's own tone.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> SongTones { get; set; } = new();
+    /// <summary>Names the user gave amp models and IRs, by file path (see <see cref="ResourceNames"/>).</summary>
+    public Dictionary<string, string> ResourceNames { get; set; } = new();
+    /// <summary>Song backing audio level relative to the guitars (mixed in the engine before the master volume).</summary>
+    public float SongVolumeDb { get; set; } = -6f;
+    /// <summary>The library key of the song played last.</summary>
+    public string LastSong { get; set; } = "";
+
+    // Tuner
+    public float ReferenceA { get; set; } = 440f;
+    public bool TunerMutesOutput { get; set; } = true;
+    /// <summary>Show the tuner before a song when a gear last passed another tuning than its part needs.</summary>
+    public bool TunerBeforeSongs { get; set; } = true;
+    public IReadOnlyList<CustomTuningData> CustomTunings { get; set; } = [];
+    /// <summary>The built-in tunings plus the user's own.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Tuning> Tunings
+    {
+        get
+        {
+            // Settings change through `with` (which copies this cache), so it is checked against its source.
+            if (_tunings is null || !ReferenceEquals(_tuningsOf, CustomTunings))
+            {
+                _tuningsOf = CustomTunings;
+                _tunings = [.. TuningPresets.All, .. CustomTunings.Select(c => c.ToTuning()).OfType<Tuning>()];
+            }
+            return _tunings;
+        }
+    }
+    private IReadOnlyList<Tuning>? _tunings;
+    private IReadOnlyList<CustomTuningData>? _tuningsOf;
+    /// <summary>The tuning a gear is in (standard for its instrument if the tuning is gone).</summary>
+    public Tuning TuningOf(Gear gear)
+    {
+        foreach (var t in Tunings) if (t.Id == gear.TuningId) return t;
+        return Gear.StandardTuning(gear.Instrument);
+    }
+    /// <summary>Calibrate latency by strumming the guitar (exact timing) rather than pressing Space.</summary>
+    public bool CalibrateWithGuitar { get; set; } = true;
 
     /// <summary>The UI scale of the app's screens: 1 is the designed size.</summary>
     public float UiScale { get; set; } = 1f;
@@ -84,34 +127,37 @@ public sealed record MachineSettings
 
     public MachineSettings WithAv(AvOffsets av) => this with { AvOffsets = new Dictionary<string, AvOffsets>(AvOffsets) { [OutputKey] = av } };
 
-    public MachineSettings WithInput(int index, InputDevice input) =>
-        this with { Inputs = [.. Inputs.Select((x, i) => i == index ? input : x)] };
+    /// <summary>Replaces the gear with <paramref name="gear"/>'s id, or adds it.</summary>
+    public MachineSettings WithGear(Gear gear) =>
+        this with { Gears = Gears.Any(g => g.Id == gear.Id) ? [.. Gears.Select(g => g.Id == gear.Id ? gear : g)] : [.. Gears, gear] };
 
-    /// <summary>True when every input and the output have a device: enough to start the engine.</summary>
-    [JsonIgnore] public bool IsConfigured => OutputDevice.Length > 0 && Inputs.Count > 0 && Inputs.All(i => i.Device.Length > 0);
+    public Gear? FindGear(string id)
+    {
+        foreach (var g in Gears) if (g.Id == id) return g;
+        return null;
+    }
 
-    public EngineConfig ToEngineConfig()
+    /// <summary>An output is chosen: enough to start the engine (it runs without inputs too).</summary>
+    [JsonIgnore] public bool IsConfigured => OutputDevice.Length > 0;
+
+    /// <summary>The engine's configuration with the seats' gears as inputs, in seat order.</summary>
+    public EngineConfig ToEngineConfig(IReadOnlyList<Seat> seats)
     {
         var config = new EngineConfig
         {
             Backend = Backend,
             Frames = Frames,
-            InputCount = Math.Min(Inputs.Count, EngineAbi.MaxInputs),
+            InputCount = Math.Min(seats.Count, EngineAbi.MaxInputs),
             Flags = AllowSharedMode ? EngineFlags.AllowSharedMode : EngineFlags.None,
             OutputDevice = OutputDevice,
         };
         for (var k = 0; k < config.InputCount; k++)
         {
-            config.Inputs[k].Device = Inputs[k].Device;
-            config.Inputs[k].Channel = Inputs[k].Channel;
+            config.Inputs[k].Device = seats[k].Gear.Device;
+            config.Inputs[k].Channel = seats[k].Gear.Channel;
         }
         return config;
     }
-
-    /// <summary>Whether <paramref name="other"/> needs a different engine configuration (devices, channels, buffer, mode).</summary>
-    public bool SameEngineConfig(MachineSettings other) =>
-        Backend == other.Backend && Frames == other.Frames && AllowSharedMode == other.AllowSharedMode && OutputDevice == other.OutputDevice
-        && Inputs.Count == other.Inputs.Count && Inputs.Zip(other.Inputs).All(p => p.First.Device == p.Second.Device && p.First.Channel == p.Second.Channel);
 
     // Records compare lists by reference; settings compare by content (the serialized form).
     public bool Equals(MachineSettings? other) => other is not null && ToJson() == other.ToJson();
@@ -124,14 +170,16 @@ public sealed record MachineSettings
     internal MachineSettings Normalized()
     {
         var defaults = new MachineSettings();
-        var inputs = Inputs?.Where(i => i is not null).Take(EngineAbi.MaxInputs)
-            .Select(i => i with { Device = i.Device ?? "", Channel = Math.Max(0, i.Channel) }).ToList() ?? [];
-        if (inputs.Count == 0) inputs = [new InputDevice()];
         return this with
         {
             Version = defaults.Version,
-            Inputs = inputs,
-            ActivePlayer = Math.Clamp(ActivePlayer, 0, inputs.Count - 1),
+            Gears = Gear.Normalized(Gears),
+            DefaultTone = string.IsNullOrWhiteSpace(DefaultTone) ? defaults.DefaultTone : DefaultTone,
+            SongTones = SongTones?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
+            LastSong = LastSong ?? "",
+            ResourceNames = ResourceNames?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
+            ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
+            CustomTunings = CustomTunings?.Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name)).ToList() ?? [],
             OutputDevice = OutputDevice ?? "",
             RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
             RecordFolder = RecordFolder ?? "",

@@ -32,6 +32,105 @@ if (args.Contains("--open-strings"))
     return;
 }
 
+// --wait <DI wav> <song file> [track] [--speed 1] [--old] [--list]: plays a plain recording through the practice mode's
+// "wait for the right note" as the game does it, starting stopped at the first note: which notes passed in time,
+// which the song waited for and what released it. --old: the rules before the releasing note had to be deliberate.
+if (args.Contains("--wait"))
+{
+    var rest = args.SkipWhile(a => a != "--wait").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    var speedAt = Array.IndexOf(args, "--speed");
+    WaitMode(rest[0], rest[1], rest.Length > 2 ? rest[2] : null, formats, speedAt >= 0 ? double.Parse(args[speedAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 1,
+        args.Contains("--old"), args.Contains("--list"), Enum.Parse<Strictness>(args.FirstOrDefault(a => a.StartsWith("--strictness="))?[13..] ?? "Lenient", true));
+    return;
+}
+
+// --follow <DI wav> <song file> [track] [--from seconds]: follows the chart through a plain recording without the
+// game's clock: at every attack heard, is it the next charted note (or one of the two after it: a note may be
+// skipped)? A take played as charted is followed nearly attack by attack; noodling is not. Per strictness.
+if (args.Contains("--follow"))
+{
+    var rest = args.SkipWhile(a => a != "--follow").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    var fromAt = Array.IndexOf(args, "--from");
+    Follow(rest[0], rest[1], rest.Length > 2 ? rest[2] : null, formats, fromAt >= 0 ? double.Parse(args[fromAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 0, args.Contains("--list"));
+    return;
+}
+
+// --transcribe <wav>: what sounds after each attack of a plain recording (the chord guesser's notes), to see what
+// was really played without a chart.
+if (args.Contains("--transcribe"))
+{
+    var audio = ReadMono(args[Array.IndexOf(args, "--transcribe") + 1], out var rate);
+    var guesser = new Fretbuzz.Analysis.ChordGuesser();
+    var hop = rate / 100;
+    var db = new double[audio.Length / hop];
+    for (var i = 0; i < db.Length; i++)
+    {
+        double sq = 0;
+        for (var k = 0; k < hop; k++) sq += audio[i * hop + k] * audio[i * hop + k];
+        db[i] = 10 * Math.Log10(sq / hop + 1e-14);
+    }
+    var last = -100;
+    var line = new System.Text.StringBuilder();
+    for (var i = 3; i < db.Length; i++)
+    {
+        if (db[i] - Math.Min(db[i - 1], Math.Min(db[i - 2], db[i - 3])) < 8 || db[i] < -55 || i - last < 8) continue;
+        last = i;
+        var end = Math.Min(audio.Length, i * hop + hop + Fretbuzz.Analysis.ChordGuesser.Size);
+        if (end < Fretbuzz.Analysis.ChordGuesser.Size) continue;
+        guesser.Guess(audio.AsSpan(0, end), rate);
+        line.Append($"{i * hop / (double)rate:0.0}:{string.Join("/", guesser.Notes.Take(3).Select(n => Fretbuzz.Music.Notes.Name(n)))}  ");
+    }
+    Console.WriteLine(line);
+    return;
+}
+
+// --onsets <take.json>: the charted groups of an aligned take beside the attacks the onset tracker heard (chart
+// time, ms from the nearest group), to see whether every pluck of a quick passage was heard at all.
+if (args.Contains("--onsets"))
+{
+    var take = Take.Load(files[0], formats);
+    if (take is null) return;
+    var heard = new List<long>();
+    var tracker = new OnsetTracker(take.Rate);
+    for (var i = 0; i < take.Audio.Length; i += 512) tracker.Push(take.Audio.AsSpan(i, Math.Min(512, take.Audio.Length - i)), heard.Add);
+    double ChartTime(long sample)
+    {
+        var a = take.Anchors[0];
+        foreach (var x in take.Anchors)
+            if (x.Sample <= sample) a = x;
+        return a.Chart + (sample - a.Sample) / (double)take.Rate;
+    }
+    var times = heard.Select(ChartTime).ToArray();
+    foreach (var group in take.Chart.Groups.Where(g => g.Time >= take.From && g.Time <= take.To))
+    {
+        var near = times.Where(t => Math.Abs(t - group.Time) <= 0.1).Select(t => $"{(t - group.Time) * 1000:+0;-0}").ToArray();
+        Console.WriteLine($"  #{Array.IndexOf(take.Chart.Groups, group),-4} {group.Time,7:0.000}  {string.Join(" ", group.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))),-16} heard {(near.Length == 0 ? "-" : string.Join(",", near))} ms");
+    }
+    // --flux a b: the raw log spectral flux and level every 5 ms between chart seconds a and b.
+    var fluxAt = Array.IndexOf(args, "--flux");
+    if (fluxAt >= 0)
+    {
+        double a = double.Parse(args[fluxAt + 1], System.Globalization.CultureInfo.InvariantCulture), b = double.Parse(args[fluxAt + 2], System.Globalization.CultureInfo.InvariantCulture);
+        const int n = 1024, hop = 240;
+        var fft = new Fretbuzz.Dsp.Spectral.FftDouble(n);
+        var re = new double[n]; var im = new double[n]; var prev = new double[n / 2];
+        for (var s = take.SampleAt(a) - hop; s < take.SampleAt(b); s += hop)
+        {
+            Array.Clear(im);
+            double sq = 0;
+            for (var k = 0; k < n; k++) { var v = s + k < take.Audio.Length ? take.Audio[s + k] : 0; sq += v * v; re[k] = v * (0.5 - 0.5 * Math.Cos(2 * Math.PI * k / (n - 1))); }
+            fft.Transform(re, im);
+            double flux = 0;
+            for (var k = 2; k < n / 2; k++) { var m = Math.Log(1 + 100 * Math.Sqrt(re[k] * re[k] + im[k] * im[k])); flux += Math.Max(0, m - prev[k]); prev[k] = m; }
+            var t = ChartTime(s);
+            if (t >= a) Console.WriteLine($"  {t,7:0.000} level {10 * Math.Log10(sq / n + 1e-14),6:0.0} flux {flux,6:0} {new string('#', (int)Math.Min(80, flux / 4))}");
+        }
+        return;
+    }
+    Console.WriteLine($"  onsets heard: {string.Join(" ", times.Where(t => t >= take.From && t <= take.To).Select(t => t.ToString("0.00")))}");
+    return;
+}
+
 var all = new Dictionary<Strictness, List<Check>>();
 foreach (var s in Enum.GetValues<Strictness>()) all[s] = [];
 foreach (var file in files)
@@ -52,6 +151,20 @@ foreach (var file in files)
     }
 }
 
+// --levels: how loud played notes are over the noise floor and how many had their own detected onset (what the
+// practice mode's "wait for the right note" asks of the note that releases the song).
+if (args.Contains("--levels"))
+{
+    var played = all[Strictness.Lenient].Where(c => c.Positive && !c.Category.StartsWith("hold") && double.IsFinite(c.Level)).ToArray();
+    foreach (var category in played.Select(c => c.Category).Distinct().Order())
+    {
+        var levels = played.Where(c => c.Category == category).Select(c => c.Level).Order().ToArray();
+        double P(double q) => levels[(int)Math.Clamp(q * (levels.Length - 1), 0, levels.Length - 1)];
+        var onsets = played.Count(c => c.Category == category && Math.Abs(c.Onset) <= 0.1);
+        Console.WriteLine($"  {category,-12} {levels.Length,5} notes, dB over noise: 1 % {P(0.01):0.0}  5 % {P(0.05):0.0}  10 % {P(0.1):0.0}  50 % {P(0.5):0.0} | own onset within 100 ms {Percent(onsets, levels.Length)}");
+    }
+}
+
 foreach (var (s, checks) in all)
 {
     Console.WriteLine($"\n== {s}");
@@ -66,13 +179,19 @@ foreach (var (s, checks) in all)
     }
 }
 
+// --fresh=dB: tries a Fresh threshold on every group size (Thresholds.Fresh) instead of the preset's.
+static DetectionPreset Tried(DetectionPreset p) =>
+    Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--fresh=")) is { } a && double.TryParse(a[8..], System.Globalization.CultureInfo.InvariantCulture, out var x)
+        ? p with { Single = p.Single with { Fresh = x }, Dyad = p.Dyad with { Fresh = x }, Chord = p.Chord with { Fresh = x } }
+        : p;
+
 static string Percent(int n, int of) => of == 0 ? "  -  " : $"{100.0 * n / of,5:0.0} %";
 
 static List<Check> Replay(Take take, Strictness strictness, bool omitted)
 {
     var chart = take.Chart;
     var rate = take.Rate;
-    var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness), KnownNoiseFloor = take.NoiseRms };
+    var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = Tried(DetectionPreset.Of(strictness)), KnownNoiseFloor = take.NoiseRms };
     var meaning = new Dictionary<long, Check>();
     var holdMeaning = new Dictionary<long, Check>();
     long id = 0;
@@ -91,6 +210,17 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
         verifier.Expect(new ExpectedGroup(g, start, start, next, group.Midis, cents, group.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
         foreach (var m in group.Midis) meaning[Key(g, m)] = new Check(group.Time, category, true, "", $"{Fretbuzz.Music.Notes.Name(m)}");
         if (group.Unpitched) { meaning[Key(g, -1)] = new Check(group.Time, category, true, "", "dead"); continue; }
+        // A note that still rings from just before, asked for while another string is plucked: the player skipped it.
+        if (group.Midis.Length == 1)
+            for (var p = g - 1; p >= 0 && chart.Groups[p].Time > group.Time - 0.65; p--)
+            {
+                var prior = chart.Groups[p];
+                if (prior.Unpitched || prior.Midis.Length != 1 || group.Midis.Contains(prior.Midis[0])) continue;
+                var gid = 1_000_000 + id++;
+                verifier.Expect(new ExpectedGroup(gid, start, start, next, prior.Midis, cents));
+                meaning[Key(gid, prior.Midis[0])] = new Check(group.Time, category, false, "rings", "");
+                break;
+            }
         // Wrong pitches: one note of the group moved. Ids above the real groups'.
         foreach (var m in group.Midis)
             foreach (var d in new[] { -2, -1, 1, 2 })
@@ -133,7 +263,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
     foreach (var v in verdicts)
     {
         var found = v.Kind == VerdictKind.Hold ? holdMeaning.TryGetValue(v.GroupId, out var c) : meaning.TryGetValue(Key(v.GroupId, v.Midi), out c);
-        if (found) checks.Add(c! with { Hit = v.Hit, Features = v.Features.ToString() });
+        if (found) checks.Add(c! with { Hit = v.Hit, Features = v.Features.ToString(), Level = v.Features.Level, Onset = v.Features.Onset, Strike = v.Features.Strike });
     }
     return checks;
 }
@@ -204,6 +334,179 @@ static void OpenStrings(Take take, string name, bool list)
     Console.WriteLine($"  everything else: {other} onsets: pressed {otherPressed} ({otherPressed / minutes:0.0} per minute)");
 }
 
+static float[] ReadMono(string wav, out int rate)
+{
+    var samples = new List<float>();
+    using var reader = new WavReader(File.OpenRead(wav));
+    rate = reader.SampleRate;
+    var buffer = new float[8192 * reader.Channels];
+    int n;
+    while ((n = reader.Read(buffer)) > 0)
+        for (var i = 0; i < n; i++) samples.Add(buffer[i * reader.Channels]);
+    return [.. samples];
+}
+
+static void Follow(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double from, bool list)
+{
+    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(songPath, [])[0], songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
+    var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
+    var chart = new ChartData(song, track);
+    var audio = ReadMono(wav, out var rate);
+    var groups = chart.Groups;
+    // Attacks: the level jumping by 8 dB within 30 ms, at least 80 ms apart.
+    var hop = rate / 100;
+    var attacks = new List<long>();
+    var db = new double[audio.Length / hop];
+    for (var i = 0; i < db.Length; i++)
+    {
+        double sq = 0;
+        for (var k = 0; k < hop; k++) sq += audio[i * hop + k] * audio[i * hop + k];
+        db[i] = 10 * Math.Log10(sq / hop + 1e-14);
+    }
+    for (var i = 3; i < db.Length; i++)
+        if (db[i] - Math.Min(db[i - 1], Math.Min(db[i - 2], db[i - 3])) >= 8 && db[i] > -55 && (attacks.Count == 0 || i * hop - attacks[^1] > 0.08 * rate) && i * hop >= from * rate)
+            attacks.Add((long)i * hop);
+    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s, {attacks.Count} attacks; {song.Info.Title} / {track.Name}");
+    string Name(NoteGroup g) => g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m)));
+    foreach (var strictness in Enum.GetValues<Strictness>())
+    {
+        // Every attack against every candidate group, judged in one pass; then the walk through the chart.
+        var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
+        const int ahead = 3, span = 200;
+        for (var a = 0; a < attacks.Count; a++)
+            for (var g = 0; g < Math.Min(groups.Length, span); g++)
+                verifier.Expect(new ExpectedGroup((long)a * span + g, attacks[a], attacks[a], a + 1 < attacks.Count ? attacks[a + 1] : long.MaxValue, groups[g].Midis, track.CentOffset, groups[g].Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+        var verdicts = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 512) verifier.Push(audio.AsSpan(i, Math.Min(512, audio.Length - i)), verdicts);
+        verifier.Push(new float[rate], verdicts);
+        var seen = new Dictionary<long, (int Seen, int Hits)>();
+        foreach (var v in verdicts)
+        {
+            var (s0, h0) = seen.GetValueOrDefault(v.GroupId);
+            seen[v.GroupId] = (s0 + 1, h0 + (v.Hit ? 1 : 0));
+        }
+        bool Played(int a, int g)
+        {
+            var (s0, h0) = seen.GetValueOrDefault((long)a * span + g);
+            return s0 > 0 && Enough(h0, s0);
+        }
+        int at = 0, matched = 0, skipped = 0, extra = 0;
+        var line = new System.Text.StringBuilder();
+        for (var a = 0; a < attacks.Count && at < Math.Min(groups.Length, span); a++)
+        {
+            var found = -1;
+            for (var g = at; g < Math.Min(at + ahead, Math.Min(groups.Length, span)) && found < 0; g++)
+                if (Played(a, g)) found = g;
+            if (found < 0) { extra++; if (list) line.Append($"{attacks[a] / (double)rate:0.0}:-  "); continue; }
+            skipped += found - at;
+            matched++;
+            if (list) line.Append($"{attacks[a] / (double)rate:0.0}:#{found} {Name(groups[found])}  ");
+            at = found + 1;
+        }
+        Console.WriteLine($"  {strictness,-8} {matched} of {attacks.Count} attacks were the next charted note ({100.0 * matched / Math.Max(1, attacks.Count):0} %); reached note {at}, skipping {skipped}; {extra} attacks were something else");
+        if (list) Console.WriteLine("    " + line);
+    }
+}
+
+static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double speed, bool old, bool list, Strictness strictness)
+{
+    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(songPath, [])[0], songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
+    song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(song, songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
+    var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
+    var chart = new ChartData(song, track);
+    var audio = ReadMono(wav, out var rate);
+    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {(old ? "old rules" : "deliberate")}, {strictness}, speed {speed}");
+    var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
+    var groups = chart.Groups;
+    var cents = track.CentOffset;
+    const long attemptBase = 1L << 40;
+    var step = (long)(0.2 * rate);
+    int hold = 0, next = 0, inTime = 0, waited = 0, doneThrough = -1;
+    long attemptNext = 0, attemptId = attemptBase, judging = -1, heldSince = 0, resumeSample = 0;
+    int hits = 0, seen = 0;
+    double resumeChart = 0, waitedSeconds = 0;
+    var verdicts = new List<Verdict>();
+    var perGroup = new Dictionary<long, (int Seen, int Hits)>();
+    string Name(NoteGroup g) => g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m)));
+    long SampleOf(double t) => resumeSample + (long)((t - resumeChart) / speed * rate);
+
+    for (var pos = 0; pos < audio.Length; pos += 512)
+    {
+        if (hold >= 0)
+        {
+            var g = groups[hold];
+            if (attemptNext < pos) attemptNext = pos + step / 2;
+            while (attemptNext < pos + 2 * step)
+            {
+                verifier.Expect(new ExpectedGroup(attemptId++, attemptNext, attemptNext, attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = !old });
+                attemptNext += step;
+            }
+        }
+        else
+        {
+            var chartTime = resumeChart + (pos - resumeSample) / (double)rate * speed;
+            while (next < groups.Length && groups[next].Time < chartTime + 0.6)
+            {
+                var g = groups[next];
+                var after = next + 1 < groups.Length ? SampleOf(groups[next + 1].Time) : long.MaxValue;
+                verifier.Expect(new ExpectedGroup(next, SampleOf(g.Time), SampleOf(g.Time), after, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+                next++;
+            }
+        }
+        verdicts.Clear();
+        verifier.Push(audio.AsSpan(pos, Math.Min(512, audio.Length - pos)), verdicts);
+        foreach (var v in verdicts)
+        {
+            if (v.Kind != VerdictKind.Attack) continue;
+            if (v.GroupId >= attemptBase)
+            {
+                if (hold < 0) continue;
+                if (v.GroupId != judging) { judging = v.GroupId; hits = seen = 0; }
+                seen++;
+                if (v.Hit) hits++;
+                var enough = old
+                    ? seen >= Math.Max(1, v.GroupSize) && 2 * hits >= seen && hits > 0
+                    : seen >= Math.Max(1, v.GroupSize) && Enough(hits, seen);
+                if (!enough) continue;
+                waitedSeconds += (pos - heldSince) / (double)rate;
+                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  released after {(pos - heldSince) / (double)rate:0.0} s: {Name(groups[hold])} ({hits}/{seen})  {v.Features}");
+                doneThrough = hold;
+                resumeSample = pos;
+                resumeChart = groups[hold].Time;
+                next = hold + 1;
+                hold = -1;
+                perGroup.Clear();
+                verifier.Clear();
+                break;
+            }
+            if (hold >= 0 || v.GroupId <= doneThrough) continue;
+            var (s0, h0) = perGroup.GetValueOrDefault(v.GroupId);
+            perGroup[v.GroupId] = (s0 + 1, h0 + (v.Hit ? 1 : 0));
+            if (perGroup[v.GroupId].Seen < Math.Max(1, v.GroupSize)) continue;
+            if (old ? perGroup[v.GroupId].Hits < perGroup[v.GroupId].Seen : !Enough(perGroup[v.GroupId].Hits, perGroup[v.GroupId].Seen))
+            {
+                hold = (int)v.GroupId;
+                waited++;
+                heldSince = pos;
+                attemptNext = 0;
+                judging = -1;
+                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  stopped at {groups[hold].Time,6:0.00} #{hold} {Name(groups[hold])}: {Fretbuzz.Music.Notes.Name(v.Midi < 0 ? 0 : v.Midi)} missed  {v.Features}");
+                verifier.Clear();
+                break;
+            }
+            {
+                inTime++;
+                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  in time    {groups[(int)v.GroupId].Time,6:0.00} #{v.GroupId} {Name(groups[(int)v.GroupId])}  {v.Features}");
+            }
+        }
+    }
+    var reached = hold >= 0 ? hold : next;
+    Console.WriteLine($"  reached note {reached} of {groups.Length} (chart {groups[Math.Min(reached, groups.Length - 1)].Time:0.0} s): {inTime} passed in time, {waited + 1} stops, {waitedSeconds:0.0} s waiting; noise floor {verifier.NoiseFloor:0.00000}");
+}
+
+// As PlayDetection.Enough: what counts as a group played, for waiting.
+static bool Enough(int hits, int strings) => strings <= 2 ? hits == strings : strings <= 4 ? hits >= strings - 1 : 4 * hits >= 3 * strings;
+
 static long Key(long group, int midi) => group * 256 + midi + 1;
 
 sealed record Check(double Time, string Category, bool Positive, string Negative, string What)
@@ -211,6 +514,9 @@ sealed record Check(double Time, string Category, bool Positive, string Negative
     public double Midi { get; init; }
     public bool Hit { get; init; }
     public string Features { get; init; } = "";
+    public double Level { get; init; }
+    public double Onset { get; init; } = double.MaxValue;
+    public double Strike { get; init; }
 }
 
 sealed class Take
@@ -244,6 +550,8 @@ sealed class Take
         {
             var songs = formats.Import(sidecar.SongPath, []);
             song = sidecar.SongIndex < songs.Count ? songs[sidecar.SongIndex] : throw new InvalidDataException("the song file changed");
+            // As the game played it: retimed to the music the user added, if any (ADR 0015).
+            song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(song, sidecar.SongPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(sidecar.SongPath, sidecar.SongIndex));
         }
         catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {sidecar.SongPath}: {e.Message}"); return null; }
         var track = song.Tracks.FirstOrDefault(t => t.Name == sidecar.Track) ?? song.Tracks[0];

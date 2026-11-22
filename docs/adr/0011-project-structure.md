@@ -28,11 +28,13 @@
 |---|---|---|
 | `Music` | Pitch and instrument vocabulary: `Notes`, `Tuning`, `Instrument` | – |
 | `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath`, `IAudioReader` | – |
-| `Songs` | Song model, timing and `Library/` (cache, scan, `ISongFormat`) | Music |
+| `Songs` | Song model, timing, `Library/` (cache, scan, `ISongFormat`) and `Sync/` (music added to a chart: sync points, retiming, the file next to the chart) | Music |
 | `Formats.Wav` | WAV reader/writer, `WavFile.ReadMono` | Dsp (`IAudioReader`) |
 | `Formats.Nam` | `.nam` JSON → `NamModel` | Dsp |
 | `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Dsp, NVorbis |
 | `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port) | – |
+| `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (added with ADR 0015) | Dsp, NLayer |
+| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (added with ADR 0015) | Dsp, SharpJaad |
 | `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
@@ -47,12 +49,12 @@
 | `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
-| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem |
+| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Sync/` (finding a chart in a recording), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem/Mp3/Aac |
 | `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, `AppHost` | Engine, Plugins, Songs, Game, Analysis |
-| `Render` | SDL3 window and input events, OpenGL behind `Renderer`, ImGui backend, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, ImGui.NET, StbTrueTypeSharp |
+| `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
 | `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |
 | `Views` | Highway and tab views | Render, Game, Ui (string colours) |
-| `App` | Composition root: screens and the dev UI, which formats are offered | everything above it |
+| `App` | Composition root: the screens, which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 

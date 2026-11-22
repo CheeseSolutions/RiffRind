@@ -29,6 +29,17 @@ public sealed class RocksmithXmlFormat : ISongFormat
     public IReadOnlyList<string> FilesOf(string path) =>
         [.. Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(path))!, "*.xml").Where(Accepts).Order(StringComparer.Ordinal)];
 
-    public List<Song> Import(string path, List<string> warnings) =>
-        RocksmithXml.ImportFolder(FilesOf(path), warnings) is { } song ? [song] : [];
+    public List<Song> Import(string path, List<string> warnings)
+    {
+        if (RocksmithXml.ImportFolder(FilesOf(path), warnings) is not { } song) return [];
+        // The words, from a vocals file next to the arrangements.
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(path))!, "*.xml").Order(StringComparer.Ordinal))
+        {
+            if (SongFiles.XmlRoot(file) != "vocals" || Path.GetFileNameWithoutExtension(file).EndsWith("jvocals", StringComparison.OrdinalIgnoreCase)) continue;
+            try { song.Lyrics = RocksmithXml.ReadLyrics(file); }
+            catch (Exception e) when (e is System.Xml.XmlException or FormatException or IOException) { warnings.Add($"{Path.GetFileName(file)}: {e.Message}"); }
+            break;
+        }
+        return [song];
+    }
 }

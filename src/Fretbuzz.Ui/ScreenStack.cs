@@ -9,9 +9,6 @@ public interface IScreen
     /// <summary>The screen was popped: let go of what it holds.</summary>
     void Leave() { }
 
-    /// <summary>The screens stop being drawn for a while (something covers the whole window): stop what only runs while showing.</summary>
-    void Hide() { }
-
     /// <summary>
     /// Draws a frame. <paramref name="active"/> is false while another screen is drawn over this one (see
     /// <see cref="DrawsOver"/>): the screen is visible, but the input is not its own.
@@ -81,12 +78,6 @@ public sealed class ScreenStack
             _screens[i].Screen.Draw(ui, active);
             if (!active) ui.EndDisabled();
         }
-    }
-
-    /// <summary>Tells every open screen that it won't be drawn for a while (see <see cref="IScreen.Hide"/>).</summary>
-    public void Hide()
-    {
-        foreach (var (screen, _) in _screens) screen.Hide();
     }
 
     /// <summary>Closes every screen (at exit, while what they hold can still be released).</summary>

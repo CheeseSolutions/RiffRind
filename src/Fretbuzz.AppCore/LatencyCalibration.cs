@@ -68,7 +68,9 @@ public sealed class LatencyCalibration : IDisposable
     /// <summary>Seconds since the last tap (for a light that shows a tap was heard).</summary>
     public double LastTapAgo => (Monotonic.NowNs() - _lastTapNs) / 1e9;
     /// <summary>Taps come from the guitar (the active player's choice), not from a key.</summary>
-    public bool WithGuitar => _settings.Player.CalibrateWithGuitar;
+    public bool WithGuitar => _settings.Machine.CalibrateWithGuitar && Seat < _settings.Seats.Count;
+    /// <summary>The seat whose guitar is strummed.</summary>
+    public int Seat { get; set; }
 
     /// <summary>
     /// Where the running test is on its pulse grid, in seconds: pulses are at multiples of <see cref="Period"/>.
@@ -90,10 +92,10 @@ public sealed class LatencyCalibration : IDisposable
         _onsets.Clear();
         var machine = _settings.Machine;
         // The guitar must not be heard: the player would line up its sound with the click instead of the strum.
-        for (var k = 0; k < machine.Inputs.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, -150);
+        for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, -150);
         if (WithGuitar)
         {
-            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_settings.ActivePlayer)));
+            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Seat)));
             // One strum, one onset: pulses are 0.6 s apart, so a long refractory costs nothing.
             _detector = new OnsetDetector((int)_engine.Status.SampleRate) { Refractory = 0.3 };
         }
@@ -119,7 +121,7 @@ public sealed class LatencyCalibration : IDisposable
     {
         var machine = _settings.Machine;
         if (Test != LatencyTest.None || _tap is not null || _clicks is not null)
-            for (var k = 0; k < machine.Inputs.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, machine.Inputs[k].GainDb);
+            for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, _settings.Seats[k].Gear.GainDb);
         _tap?.Dispose();
         _tap = null;
         _detector = null;

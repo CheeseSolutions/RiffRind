@@ -83,8 +83,7 @@ than 1280×720.
 
 - **The bundled font has no arrows or ♭ ♯.** Noto Sans lacks U+2190–2193 and U+266D–266F, so they draw as an empty
   box. This is already visible on the highway: bend labels ("↑½") start with a box. The UI layer uses words and
-  `<` `>` for now. A fix is a second font file for symbols (e.g. Noto Sans Symbols 2, OFL) or drawn arrows; not
-  done here because it changes what the views draw.
+  `<` `>` for now. Fixed in P1: these come from Noto Sans Math (OFL), packed into the same atlas (`Font.Ranges`).
 
 ## Differences from the plan
 

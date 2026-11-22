@@ -29,14 +29,16 @@ public sealed class SongTonesTests : IDisposable
     public SongTonesTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out" });
+        _settings.Set(_settings.Machine with { OutputDevice = "out" });
+        _settings.AddGear("cable", 0);
         _plugins = new PluginLibrary(_paths.PluginsDirectory);
         _tones = new ToneService(_engine, _settings, _plugins, new NativePluginCatalog(_paths.NativePluginCache));
-        _tones.SetTone(0, Own, rebuild: true);
-        _tones.Presets.Save(new Preset("Rhythm tone", Rhythm)); // same name as the chart's tone: used without asking
-        _tones.Presets.Save(new Preset("Lead boost", Solo));
+        _tones.Library.Set(new Tone("Mine", Own));
+        _settings.Set(_settings.Seats[0].Gear with { Tone = "Mine" });
+        _tones.Library.Set(new Tone("Rhythm tone", Rhythm)); // same name as the chart's tone: used without asking
+        _tones.Library.Set(new Tone("Lead boost", Solo));
         var session = new EngineSession(_engine, _settings);
-        _session = new SongSession(_engine, () => session.Status, () => _settings.Play);
+        _session = new SongSession(_engine, () => session.Status, _settings.Session);
         _songTones = new SongTones(_settings, _tones, _session);
     }
 
@@ -71,11 +73,11 @@ public sealed class SongTonesTests : IDisposable
         _session.Clock!.Play();
         At(1);
         Assert.Equal("r", Playing);    // the preset named like the tone
-        Assert.Equal("Rhythm tone", _songTones.Current);
+        Assert.Equal("Rhythm tone", _songTones.Current());
 
         At(12);
         Assert.Equal("mine", Playing); // "Solo tone" has no preset of that name and no choice: the player's own tone
-        Assert.Null(_songTones.Preset);
+        Assert.Null(_songTones.Playing());
 
         var key = SongTones.Key(_entry, _song.Tracks[0]);
         _songTones.Choose(key, "Solo tone", "Lead boost");
@@ -96,7 +98,7 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("s", Playing);
         _songTones.Release();           // the player leaves the song
         Assert.Equal("mine", Playing);
-        Assert.Equal("mine", _settings.Player.Tone.Blocks.Single().Id); // their tone was never touched
+        Assert.Equal("Mine", _settings.Seats[0].Gear.Tone); // its tone was never touched
         Assert.False(_tones.HasSongTone(0));
     }
 
@@ -116,13 +118,13 @@ public sealed class SongTonesTests : IDisposable
     }
 
     [Fact]
-    public void The_choices_are_stored_in_the_profile()
+    public void The_choices_are_stored_with_the_machine()
     {
         var key = SongTones.Key(_entry, _song.Tracks[0]);
         _songTones.Choose(key, "Solo tone", "Lead boost");
         _settings.Flush();
         var reloaded = new SettingsStore(_paths);
-        Assert.Equal("Lead boost", reloaded.Player.SongTones[key]["Solo tone"]);
+        Assert.Equal("Lead boost", reloaded.Machine.SongTones[key]["Solo tone"]);
     }
 
     public void Dispose()

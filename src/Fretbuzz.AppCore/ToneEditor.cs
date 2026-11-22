@@ -6,25 +6,37 @@ using Fretbuzz.Plugins.Native;
 namespace Fretbuzz.AppCore;
 
 /// <summary>
-/// Editing a player's tone without a screen: add, remove, reorder and bypass blocks, change their values and files,
-/// load and save presets. Structural edits rebuild the engine's chain (unchanged blocks keep their state); values
-/// and bypass go straight to the running block. One thread (the UI's).
+/// Editing a tone of the library without a screen: add, remove, reorder and bypass blocks, change their values and
+/// files. Every edit is stored in the library at once. Structural edits rebuild the chains of the inputs playing
+/// the tone (unchanged blocks keep their state); values and bypass go straight to the running blocks. One thread (the UI's).
 /// </summary>
-public sealed class ToneEditor(SettingsStore settings, ToneService tones, IEngine engine, AppPaths paths)
+public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths)
 {
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
+    private static readonly ChainSpec Empty = new();
 
     private PluginHost Plugins => tones.Chains.Plugins;
     private NativeHost Native => tones.Chains.Native;
 
-    /// <summary>Whose tone is edited.</summary>
-    public int Player { get; set; }
+    /// <summary>The tone being edited (a name in the library). It is heard on the inputs that play it.</summary>
+    public string Name { get; set; } = "";
 
-    /// <summary>The tone being edited. A new object after every edit.</summary>
-    public ChainSpec Chain => settings.Players[Math.Clamp(Player, 0, settings.Players.Count - 1)].Tone;
+    /// <summary>The first input that plays the tone (its plugin instances are the ones shown), or 0.</summary>
+    public int Player
+    {
+        get
+        {
+            for (var k = 0; k < EngineAbi.MaxInputs; k++) if (Plays(k)) return k;
+            return 0;
+        }
+    }
 
-    /// <summary>A block's description: built in, or a loaded C# plugin's (null: unknown, not installed, or a CLAP/VST3 block).</summary>
+    private bool Plays(int input) => Name.Length > 0 && string.Equals(tones.Playing(input), Name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The tone's chain. Never changed in place: every edit stores a new one.</summary>
+    public ChainSpec Chain => tones.Library.Find(Name)?.Chain ?? Empty;
+
     public EffectInfo? InfoOf(BlockSpec block)
     {
         if (block.Type == BlockTypes.Native) return null;
@@ -56,22 +68,36 @@ public sealed class ToneEditor(SettingsStore settings, ToneService tones, IEngin
     public static float Value(BlockSpec block, ParamInfo param) => block.Params.TryGetValue(param.Id, out var v) ? param.Clamp(v) : param.Default;
 
     /// <summary>Whether the engine's chain contains this block (built-in types, plugins that are running).</summary>
-    private bool InEngine(BlockSpec block) => block.Type is BlockTypes.Plugin or BlockTypes.Native
-        ? tones.Chains.IsRunning(Player, block)
+    private bool InEngine(int input, BlockSpec block) => block.Type is BlockTypes.Plugin or BlockTypes.Native
+        ? tones.Chains.IsRunning(input, block)
         : EffectCatalog.Find(block.Type) is not null;
 
     /// <summary>The block's index in the engine's chain, which skips unknown types and missing plugins.</summary>
-    private int EngineIndex(ChainSpec chain, int index) => chain.Blocks.Take(index).Count(InEngine);
+    private int EngineIndex(int input, ChainSpec chain, int index)
+    {
+        var n = 0;
+        for (var i = 0; i < index; i++) if (InEngine(input, chain.Blocks[i])) n++;
+        return n;
+    }
 
     private void Send(ChainSpec chain, int index, int param, float value)
     {
         var block = chain.Blocks[index];
-        if (block.Type == BlockTypes.Plugin) Plugins.Find(Player, block.Id)?.SetParam(param, value);
-        else engine.SetBlockParam(Player, EngineIndex(chain, index), param, value);
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+        {
+            if (!Plays(k)) continue;
+            if (block.Type == BlockTypes.Plugin) Plugins.Find(k, block.Id)?.SetParam(param, value);
+            else engine.SetBlockParam(k, EngineIndex(k, chain, index), param, value);
+        }
     }
 
-    private void Replace(ChainSpec chain) => tones.SetTone(Player, chain, rebuild: true);
-    private void Store(ChainSpec chain) => tones.SetTone(Player, chain, rebuild: false);
+    private void Replace(ChainSpec chain) => Put(chain, rebuild: true);
+    private void Store(ChainSpec chain) => Put(chain, rebuild: false);
+
+    private void Put(ChainSpec chain, bool rebuild)
+    {
+        if (Name.Length > 0) tones.Store(new Tone(tones.Library.Find(Name)?.Name ?? Name, chain), rebuild);
+    }
 
     private static string NewId(ChainSpec chain, string type)
     {
@@ -114,7 +140,8 @@ public sealed class ToneEditor(SettingsStore settings, ToneService tones, IEngin
     public void SetEnabled(int index, bool enabled)
     {
         var chain = Chain;
-        engine.SetBlockEnabled(Player, EngineIndex(chain, index), enabled);
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+            if (Plays(k)) engine.SetBlockEnabled(k, EngineIndex(k, chain, index), enabled);
         var next = ToneService.Clone(chain);
         next.Blocks[index] = next.Blocks[index] with { Enabled = enabled };
         Store(next);
@@ -171,8 +198,9 @@ public sealed class ToneEditor(SettingsStore settings, ToneService tones, IEngin
     public void SetPluginMode(int index, BridgeMode mode)
     {
         var chain = Chain;
-        if (PluginOf(chain.Blocks[index]) is not { } instance) return;
-        instance.Mode = mode; // the engine follows at its next block
+        if (chain.Blocks[index].Type != BlockTypes.Plugin) return;
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+            if (Plays(k) && Plugins.Find(k, chain.Blocks[index].Id) is { } instance) instance.Mode = mode; // the engine follows at its next block
         var next = ToneService.Clone(chain);
         next.Blocks[index] = next.Blocks[index] with { Inline = mode == BridgeMode.Inline ? true : null };
         Store(next);
@@ -199,40 +227,5 @@ public sealed class ToneEditor(SettingsStore settings, ToneService tones, IEngin
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { files = []; }
         _library[kind] = (now, files);
         return files;
-    }
-
-    // ---- Presets -------------------------------------------------------------------------------------------------
-
-    public void Load(Preset preset)
-    {
-        Replace(ToneService.Clone(preset.Chain));
-        tones.Message = $"Loaded \"{preset.Name}\".";
-    }
-
-    /// <summary>Whether the player has a preset of this name (factory presets can't be deleted or overwritten in place).</summary>
-    public bool HasUserPreset(string name) => tones.Presets.User.Any(p => string.Equals(p.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    public void Save(string name)
-    {
-        name = name.Trim();
-        if (name.Length == 0) return;
-        try
-        {
-            Native.FlushStates(); // the newest plugin states into the chain
-            tones.Presets.Save(new Preset(name, ToneService.Clone(Chain)));
-            tones.Message = $"Saved \"{name}\".";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tones.Message = $"Could not save: {e.Message}"; }
-    }
-
-    public void Delete(string name)
-    {
-        name = name.Trim();
-        try
-        {
-            tones.Presets.Delete(name);
-            tones.Message = $"Deleted \"{name}\".";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tones.Message = $"Could not delete: {e.Message}"; }
     }
 }

@@ -33,7 +33,8 @@ internal sealed class SetupScreen : IScreen
     private Step _step;
     private string _backLabel = "", _nextLabel = "";
     private string _heading = "", _offsets = "", _latencyNote = "", _guitarNote = "", _pick = "", _songs = "", _keys = "", _folderNote = "";
-    private (float Audio, float Video) _offsetsOf = (float.NaN, float.NaN);
+    private (float Audio, float Video, int Reported) _offsetsOf = (float.NaN, float.NaN, 0);
+    private string _guitarWarn = "";
     private (int Target, GuitarCalibrationStep Step) _pickOf = (-1, GuitarCalibrationStep.Idle);
     private GuitarFeedback _feedbackOf;
     private (int Songs, int Done, int Total, bool Scanning) _songsOf = (-1, 0, 0, false);
@@ -41,15 +42,16 @@ internal sealed class SetupScreen : IScreen
     private int _foldersVersion = -1;
 
     /// <param name="only">Show this step alone (from the settings), not the whole setup.</param>
-    public SetupScreen(ShellContext shell, Step? only = null)
+    /// <param name="seat">The seat whose gear the guitar step calibrates and whose guitar the latency step listens to.</param>
+    public SetupScreen(ShellContext shell, Step? only = null, int seat = 0)
     {
         _shell = shell;
         _only = only;
         _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         var app = shell.App;
         _audio = new AudioSection(shell);
-        _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session);
-        _guitar = new GuitarCalibrationRun(app.Engine, app.Settings);
+        _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session) { Seat = seat };
+        _guitar = new GuitarCalibrationRun(app.Engine, app.Settings) { Seat = seat };
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
         Go(only ?? Step.Sound);
     }
@@ -75,12 +77,6 @@ internal sealed class SetupScreen : IScreen
         _guitar.Dispose();
         if (_only is null) _audio.Now(App.Settings.Machine with { SetupDone = true }); // finished or not: it doesn't come back by itself
         _audio.Flush();
-    }
-
-    public void Hide()
-    {
-        _latency.Stop();
-        _guitar.Cancel();
     }
 
     public void Draw(Ui.Ui ui, bool active)
@@ -159,7 +155,21 @@ internal sealed class SetupScreen : IScreen
         var volume = App.Settings.Machine.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) _audio.Now(App.Settings.Machine with { OutputVolumeDb = volume });
         Text(ui, "setup.sound.3");
+        // Who is plugged in, with the level: strum to see it move.
+        var seats = App.Settings.Seats;
+        if (seats.Count == 0) Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn);
+        ref readonly var status = ref App.Engine.Status;
+        foreach (var seat in seats)
+        {
+            var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
+            _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
+            var level = _peaks[seat.Index];
+            ui.PushId(seat.Index);
+            ui.Meter(seat.Gear.Name, level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+            ui.PopId();
+        }
     }
+    private readonly float[] _peaks = new float[Fretbuzz.Engine.EngineAbi.MaxInputs];
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
@@ -172,9 +182,10 @@ internal sealed class SetupScreen : IScreen
             Text(ui, "setup.latency.2");
             ui.Space(4);
             if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
-            var player = App.Settings.Player;
-            var with = player.CalibrateWithGuitar ? 0 : 1;
-            if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) App.Settings.Set(player with { CalibrateWithGuitar = with == 0 });
+            var with = App.Settings.Machine.CalibrateWithGuitar && App.Settings.Seats.Count > 0 ? 0 : 1;
+            ui.BeginDisabled(App.Settings.Seats.Count == 0);
+            if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) _audio.Now(App.Settings.Machine with { CalibrateWithGuitar = with == 0 });
+            ui.EndDisabled();
             if (ui.Button(_shell.T("setup.latency.audio"))) StartTest(LatencyTest.Audio);
             if (ui.Button(_shell.T("setup.latency.video"))) StartTest(LatencyTest.Video);
             if (ui.Button(_shell.T("setup.latency.check"))) StartTest(LatencyTest.Check);
@@ -186,10 +197,12 @@ internal sealed class SetupScreen : IScreen
             Note(ui, _latencyNote, _latency.Failure != LatencyFailure.None || _latency.Result is { Unsteady: true } ? ui.Theme.Warn : ui.Theme.Good);
 
             var av = App.Settings.Machine.CurrentAv;
-            if ((av.AudioMs, av.VideoMs) != _offsetsOf)
+            var reported = (int)Math.Round(App.Session.ReportedLatency * 1000);
+            if ((av.AudioMs, av.VideoMs, reported) != _offsetsOf)
             {
-                _offsetsOf = (av.AudioMs, av.VideoMs);
-                _offsets = $"{_shell.T("setup.latency.now")}: {_shell.T("setup.latency.sound")} {av.AudioMs:0} ms, {_shell.T("setup.latency.picture")} {av.VideoMs:0} ms";
+                _offsetsOf = (av.AudioMs, av.VideoMs, reported);
+                _offsets = $"{_shell.T("setup.latency.now")}: {_shell.T("setup.latency.sound")} {av.AudioMs:0} ms, {_shell.T("setup.latency.picture")} {av.VideoMs:0} ms"
+                    + $" · {_shell.T("setup.latency.reported")} {reported} ms";
             }
             ui.Label(_offsets, TextStyle.Small, dim: true);
             // By hand, for fine-tuning after the check.
@@ -197,6 +210,9 @@ internal sealed class SetupScreen : IScreen
             var edited = ui.Slider(_shell.T("setup.latency.sound.ms"), ref audio, -100, 400, 1, "0", " ms");
             edited |= ui.Slider(_shell.T("setup.latency.picture.ms"), ref video, -100, 300, 1, "0", " ms");
             if (edited) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets { AudioMs = audio, VideoMs = video, Input = "manual" }));
+            ui.BeginDisabled(av.AudioMs == 0 && av.VideoMs == 0);
+            if (ui.Button(_shell.T("setup.latency.reset"))) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets()));
+            ui.EndDisabled();
             return;
         }
 
@@ -261,7 +277,7 @@ internal sealed class SetupScreen : IScreen
         if (run.Feedback != _feedbackOf)
         {
             _feedbackOf = run.Feedback;
-            _guitarNote = GuitarCalibration.Describe(run.Feedback);
+            _guitarNote = Describe(run.Feedback);
         }
         switch (run.Step)
         {
@@ -270,6 +286,7 @@ internal sealed class SetupScreen : IScreen
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
                 if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
+                if (_guitar.Seat >= App.Settings.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);
@@ -289,7 +306,7 @@ internal sealed class SetupScreen : IScreen
                     var (s, fret) = run.Targets[run.Target];
                     var tuning = run.Tuning;
                     var where = fret == 0 ? _shell.T("setup.guitar.open") : $"{_shell.T("setup.guitar.fret")} {fret}";
-                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s])}) {where}  →  {Notes.Name(tuning.Strings[s] + fret)}";
+                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s], signs: true)}) {where}  →  {Notes.Name(tuning.Strings[s] + fret, signs: true)}";
                 }
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
@@ -306,9 +323,15 @@ internal sealed class SetupScreen : IScreen
                     _pickOf = (0, GuitarCalibrationStep.Done);
                     var p = run.Profile;
                     _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
+                    // Open strings more than 10 cents away from where the whole guitar sits; plucks barely above the noise.
+                    var strings = run.Tuning.StringCount;
+                    var off = p.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - p.TuningOffsetCents) > 10).Select(x => (strings - x.String).ToString()).ToArray();
+                    _guitarWarn = off.Length > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
+                        : p.SignalToNoiseDb < 25 ? _shell.T("setup.guitar.quiet") : "";
                 }
                 ui.Label(_shell.T("setup.guitar.done"));
                 ui.Label(_pick, TextStyle.Small, dim: true);
+                Note(ui, _guitarWarn, ui.Theme.Warn);
                 if (run.Profile.Plucks.Count < run.Targets.Count / 2) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
                 ui.TextField(_shell.T("setup.guitar.name.label"), _guitarName);
                 ui.BeginRow([0, 0]);
@@ -327,6 +350,19 @@ internal sealed class SetupScreen : IScreen
         }
     }
 
+    /// <summary>The calibration's last finding in words.</summary>
+    private static string Describe(GuitarFeedback f) => f.Kind switch
+    {
+        GuitarFeedbackKind.NoTap => "Couldn't listen to the input.",
+        GuitarFeedbackKind.NoiseHigh => $"The input is noisy ({f.Db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
+        GuitarFeedbackKind.NoiseOk => $"Noise floor {f.Db:0} dBFS.",
+        GuitarFeedbackKind.NoPitch => "No clear pitch. Pick a little harder and let it ring.",
+        GuitarFeedbackKind.WrongNote => $"That sounded like {Notes.Name(f.HeardMidi, signs: true)}, expected {Notes.Name(f.Midi, signs: true)}. Try again.",
+        GuitarFeedbackKind.PluckClipped => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents. It clipped ({f.Db:0.0} dBFS): lower the input gain or the guitar's volume.",
+        GuitarFeedbackKind.PluckOk => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents, {f.Db:0} dBFS.",
+        _ => "",
+    };
+
     // ---- 4: songs ------------------------------------------------------------------------------------------------
 
     private void DrawSongs(Ui.Ui ui)
@@ -338,7 +374,7 @@ internal sealed class SetupScreen : IScreen
         if (_foldersVersion != machine.SongFolders.Count)
         {
             _foldersVersion = machine.SongFolders.Count;
-            _folders = [AppPaths.DefaultSongsFolder, .. SongsPanel.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)")];
+            _folders = [AppPaths.DefaultSongsFolder, .. SongSources.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)")];
             var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _);
             _keys = keys is not null ? _shell.T("setup.songs.keys.found") : $"{_shell.T("setup.songs.keys.missing")} {RocksmithKeys.DefaultPath}";
         }

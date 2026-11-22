@@ -13,7 +13,7 @@ namespace Fretbuzz.Views;
 /// </summary>
 public sealed class TabView : IDisposable
 {
-    private static readonly string[] NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    private static readonly string[] NoteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
     private static readonly Vector4 White = new(0.95f, 0.95f, 0.97f, 1), Dim = new(0.6f, 0.6f, 0.68f, 1),
         Line = new(0.42f, 0.42f, 0.5f, 1), Mark = new(1f, 0.85f, 0.4f, 1), BendColor = new(0.6f, 0.88f, 1f, 1),
         Playhead = new(1f, 1f, 1f, 0.8f);

@@ -11,7 +11,7 @@ Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11
 | Platforms | Linux, Windows, macOS | Three audio backends behind one abstraction |
 | Runtime | .NET 10, **CoreCLR (JIT + ReadyToRun)**, not full NativeAOT | Needed so C# effect plugins can load at runtime. The DSP core may still become native/AOT if spike S1 says so |
 | DSP placement | **Isolated NativeAOT engine library** (option B), decided by S1 | [ADR 0001](adr/0001-isolated-nativeaot-audio-engine.md). The same engine source also runs in-process for development |
-| UI / rendering | Custom: SDL3 + OpenGL 3.3 + own renderer (S5, ADR 0010) | Dear ImGui (ImGui.NET, MIT) for early/dev UI; the real game UI comes later. M1 dev window: Silk.NET + ImGui ([ADR 0003](adr/0003-dev-ui-silk-imgui.md)), provisional until S5 |
+| UI / rendering | Custom: SDL3 + OpenGL 3.3 + own renderer (S5, ADR 0010) | The app's own UI layer on it (`Fretbuzz.Ui`, ADR 0012). Dear ImGui was the developer UI from M1 ([ADR 0003](adr/0003-dev-ui-silk-imgui.md)) until P1, when the developer window was removed |
 | Effect API | C# plugins (AssemblyLoadContext, hot reload) | Plugins run on the audio thread, so the SDK must make zero allocation easy and detectable |
 | Songs | Import Rocksmith CDLC (PSARC), Guitar Pro / MusicXML, RB3 Pro Guitar MIDI | Everything normalizes into one in-memory song model; an on-disk native format is deferred |
 | Instruments | 6-string, 7/8-string, bass 4/5-string, left-handed views | String count and tuning are data, never constants. Pitch detection must go down to ~31 Hz (low B on bass) |
@@ -87,9 +87,10 @@ S1 measures A under deliberate GC stress before we commit.
 | Polyphonic / notes | Score-informed matching (CQT/chroma + harmonic templates), onset detection (SuperFlux), optional Spotify Basic Pitch via ONNX Runtime | Apache-2.0 / MIT | See §6 |
 | Windowing/GPU | SDL3 via ppy.SDL3-CS; OpenGL 3.3 core via Silk.NET.OpenGL bindings | MIT / zlib | Decided by S5 (ADR 0010) |
 | Text | FontStashSharp / StbTrueTypeSharp | zlib / public domain | |
-| Dev UI | ImGui.NET | MIT | |
 | PSARC / SNG / Rocksmith XML | Own reader; Rocksmith2014.NET (iminashi, MIT) as reference | — | Decided in M7 (ADR 0009) |
 | Wwise `.wem` audio | Own C# port of ww2ogg + its codebook library; NVorbis for decoding | BSD-3 / MIT | No revorb needed: the port writes granules |
+| MP3 audio (music the player adds to a chart) | NLayer | MIT | Decoded whole: frame-wise seeking is up to 23 ms off (ADR 0015) |
+| M4A / AAC audio (the same) | SharpJaad + SharpJaad.AAC | MIT | A C# port of JAAD; decoded whole |
 | Guitar Pro 3–7, MusicXML | alphaTab 1.9 (NuGet, unmodified) | MPL-2.0 | .NET build is published (M7) |
 | RB3 Pro Guitar MIDI | Own MIDI parser + C3 documentation | — | YARG.Core not used |
 | Source separation (remove guitar from backing) | Demucs / HT-Demucs via ONNX | MIT | Offline processing, late milestone |
@@ -99,6 +100,7 @@ S1 measures A under deliberate GC stress before we commit.
 - We ship **no** copyrighted songs. Users import files they own.
 - Rocksmith PSARC/SNG decryption uses keys that are public, and MIT tools already embed them. **Decision:** we do not ship them. The user provides a key file in settings, and the importer explains what is missing if it's absent.
 - Guitar Pro files have no audio. Options: synthesize backing (SoundFont, later), or a "sync to my audio file" tool (tempo-map alignment with beat tracking). Deferred to the song milestones.
+  - Done in P1 (2026-11-19): the player adds the recording and the chart is synced to it, by listening (the chart's notes against the recording, not beat tracking) and by hand. See `docs/song-audio.md`, ADR 0015.
 
 ## 6. Note & technique detection (highest-risk area)
 We **always know what the player should play**, so detection becomes *verification* instead of transcription. That is much easier and more robust.
@@ -155,7 +157,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
 | M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16). Merged 2026-11-16, verified by the user, see `docs/M8-renderer.md`* |
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level. *Merged 2026-11-17, verified by the user (live feedback, calibration, a full technique-tour take). String ID and chord-hold tuning moved to later, see `docs/M9-detection.md`. Next: plan the real application (app shell and user flow) in a separate session.* |
-| A1–A7 | App shell | The real application's shell, planned 2026-11-18 ([ADR 0012](adr/0012-app-shell.md)), before M10. See the table below |
+| A1–A7, P1 | App shell | The real application's shell, planned 2026-11-18 ([ADR 0012](adr/0012-app-shell.md)), before M10. See the table below |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty). *M9 shows hits/misses (highway bursts, tab colours, streak HUD) but the user finds them "not super outstanding": the hit/miss visuals need a real design pass here.* |
 | M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking |
 | M12 | Local multiplayer | N players × own input device + tone chain + arrangement, split-screen views |
@@ -172,13 +174,14 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders. *Merged 2026-11-19, see [A5-first-run.md](A5-first-run.md)* | From a fresh configuration folder to playing a song |
 | A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine. *Merged 2026-11-19, see [A6-song-tones.md](A6-song-tones.md) and ADR 0014* | A CDLC with tone changes switches without clicks |
 | A7 | Player's screens | Tone (the pedalboard), tuner, recording, guitars, latency and song folders in the app's own UI, so a player never needs the developer tools. Added at the user's request after A6. *Merged 2026-11-19, see [A7-player-screens.md](A7-player-screens.md)* | Everything a player does, without F1 |
+| P1 | Polish | From a shell to a usable app, before M10 (user's decision, 2026-11-19). Started on `p1-polish`: a symbols font (Noto Sans Math, OFL) for arrows, ♭ ♯ and shapes; the developer Pedalboard and Tuner tabs are gone; then the whole developer window (F1) and Dear ImGui, with what only it could do moved into the screens (ADR 0012 amendment, [P1-polish.md](P1-polish.md)). The rest of the list comes from the user's use of the app | The user's list is done |
+| F1 | User flows | The application restructured around the user's flows ([flows.md](flows.md), [ADR 0016](adr/0016-gears-profiles-seats.md)): gears, profiles, seats, the tone library, split screen, practice (sections + speed), the tuner before songs. Branch `f1-flows`, started 2026-11-19. Takes over M12's split screen and the riff repeater's time-stretch from M11 (our own phase vocoder, not Signalsmith) | The flows of flows.md with one and with two guitars |
 
 Afterwards: M10, then a packaging milestone that includes the Windows verification (§9c).
 
 Risks noted in the plan:
 - An open string and a fretted note of the same pitch can't be told apart reliably (string ID 87.7 %, S4), so guitar navigation treats pitches as buttons; fallback: strum to confirm.
 - A tone switch builds a chain on the control thread (files); A6 measures it with a NAM model.
-- The own UI layer has nine widgets in v1; the pedalboard editor stays in the overlay until a later milestone.
 - Pausing with the hands on the guitar has no gesture yet (keyboard in v1).
 
 ## 9. Repo layout

@@ -12,7 +12,8 @@ public sealed class GuitarCalibrationRunTests : IDisposable
     public GuitarCalibrationRunTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out" });
+        _settings.Set(_settings.Machine with { OutputDevice = "out" });
+        _settings.AddGear("cable", 0);
         _session = new EngineSession(_engine, _settings);
         _run = new GuitarCalibrationRun(_session, _settings);
         _session.Start();
@@ -49,8 +50,8 @@ public sealed class GuitarCalibrationRunTests : IDisposable
         Assert.True(_engine.Tap.IsNull); // the tap was given back
         _run.Save("  Test guitar ");
         Assert.Equal(GuitarCalibrationStep.Idle, _run.Step);
-        Assert.Equal("Test guitar", _settings.Player.Guitar?.Name);
-        Assert.InRange(_settings.Player.Guitar!.NoiseRms, 0.0002, 0.0004);
+        Assert.Equal("Test guitar", _settings.Seats[0].Gear.Calibration?.Name);
+        Assert.InRange(_settings.Seats[0].Gear.Calibration!.NoiseRms, 0.0002, 0.0004);
     }
 
     [Fact]

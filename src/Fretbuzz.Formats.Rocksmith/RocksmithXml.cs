@@ -23,6 +23,22 @@ public static class RocksmithXml
     }
 
     /// <summary>Imports several arrangement files of the same song (a CDLC project folder) as one song.</summary>
+    /// <summary>The words of a vocals file: <c>&lt;vocal time length lyric/&gt;</c> elements.</summary>
+    public static List<Lyric> ReadLyrics(string path)
+    {
+        var doc = System.Xml.Linq.XDocument.Load(path);
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var list = new List<Lyric>();
+        foreach (var v in doc.Root?.Elements("vocal") ?? [])
+        {
+            if ((string?)v.Attribute("time") is not { } time || (string?)v.Attribute("lyric") is not { Length: > 0 } text) continue;
+            var length = (string?)v.Attribute("length") is { } l ? double.Parse(l, culture) : 0;
+            list.Add(Lyric.FromRocksmith(double.Parse(time, culture), length, text));
+        }
+        list.Sort(static (a, b) => a.Time.CompareTo(b.Time));
+        return list;
+    }
+
     public static Song? ImportFolder(IEnumerable<string> paths, List<string> warnings)
     {
         Song? song = null;

@@ -15,7 +15,8 @@ public sealed class GuitarNavigatorTests : IDisposable
     public GuitarNavigatorTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out" });
+        _settings.Set(_settings.Machine with { OutputDevice = "out" });
+        _settings.AddGear("cable", 0);
         _session = new EngineSession(_engine, _settings);
         _navigator = new GuitarNavigator(_session, _settings);
         _session.Start();
@@ -63,11 +64,11 @@ public sealed class GuitarNavigatorTests : IDisposable
         Assert.True(_engine.Tap.IsNull); // the tap was given back
 
         _navigator.Enabled = true;
-        _settings.Set(_settings.Player with { GuitarNavigation = false });
+        _settings.Set(_settings.Seats[0].Profile with { GuitarNavigation = false });
         _navigator.Update(_plucked);
         Assert.False(_navigator.Listening);
 
-        _settings.Set(_settings.Player with { GuitarNavigation = true });
+        _settings.Set(_settings.Seats[0].Profile with { GuitarNavigation = true });
         _navigator.Update(_plucked);
         Assert.True(_navigator.Listening);
         _session.Stop(); // the stream goes: so does the tap
@@ -79,7 +80,7 @@ public sealed class GuitarNavigatorTests : IDisposable
     {
         _navigator.Update(_plucked);
         var dropD = TuningPresets.All.First(t => t.Name == "Drop D");
-        _settings.Set(_settings.Player with { TuningId = dropD.Id });
+        _settings.Set(_settings.Seats[0].Gear with { TuningId = dropD.Id });
         _navigator.Update(_plucked);
         Assert.Equal(38, _navigator.Strings[0]);
         Pluck(38);

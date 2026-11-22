@@ -17,11 +17,13 @@ public sealed class ToneEditorTests : IDisposable
     public ToneEditorTests()
     {
         _settings = new SettingsStore(_paths);
-        _settings.Set(_settings.Machine with { Inputs = [new("cable")], OutputDevice = "out" });
+        _settings.Set(_settings.Machine with { OutputDevice = "out" });
+        _settings.AddGear("cable", 0);
         _plugins = new PluginLibrary(_paths.PluginsDirectory);
         _tones = new ToneService(_engine, _settings, _plugins, new NativePluginCatalog(_paths.NativePluginCache));
-        _tones.SetTone(0, new ChainSpec(), rebuild: true);
-        _edit = new ToneEditor(_settings, _tones, _engine, _paths);
+        _tones.Library.Set(new Tone("Mine", new ChainSpec()));
+        _settings.Set(_settings.Seats[0].Gear with { Tone = "Mine" });
+        _edit = new ToneEditor(_tones, _engine, _paths) { Name = "Mine" };
     }
 
     private static EffectInfo Effect(string type) => EffectCatalog.Find(type)!;
@@ -89,22 +91,30 @@ public sealed class ToneEditorTests : IDisposable
     }
 
     [Fact]
-    public void Presets_are_saved_loaded_and_deleted()
+    public void Edits_are_stored_in_the_library_and_written()
     {
         _edit.Add(Effect("chorus"));
-        Assert.False(_edit.HasUserPreset("Shimmer"));
-        _edit.Save(" Shimmer ");
-        Assert.True(_edit.HasUserPreset("shimmer"));
+        Assert.Equal(["chorus"], _tones.Library.Find("mine")!.Chain.Blocks.Select(b => b.Type));
+        _tones.Library.Flush();
+        var reloaded = new ToneLibrary(_paths.TonesDirectory);
+        Assert.Null(reloaded.Refresh());
+        Assert.Equal(["chorus"], reloaded.Find("Mine")!.Chain.Blocks.Select(b => b.Type));
+    }
 
-        _edit.Remove(0);
-        Assert.Empty(_edit.Chain.Blocks);
-        _edit.Load(_tones.Presets.User.Single());
-        Assert.Equal(["chorus"], Types);
-        Assert.Equal(["chorus"], _engine.Chains[0].Blocks.Select(b => b.Type));
+    [Fact]
+    public void A_tone_nobody_plays_is_edited_without_touching_the_engine()
+    {
+        _tones.Library.Set(new Tone("Other", new ChainSpec()));
+        var before = _engine.Chains[0];
+        var other = new ToneEditor(_tones, _engine, _paths) { Name = "Other" };
+        other.Add(Effect("delay"));
+        Assert.Same(before, _engine.Chains[0]);
+        Assert.Single(other.Chain.Blocks);
 
-        _edit.Delete("Shimmer");
-        Assert.False(_edit.HasUserPreset("Shimmer"));
-        Assert.False(_edit.HasUserPreset(PresetStore.Factory[0].Name)); // factory presets aren't the player's
+        _tones.Audition("Other"); // tried in the Studio: every seat plays it
+        Assert.Equal(["delay"], _engine.Chains[0].Blocks.Select(b => b.Type));
+        _tones.Audition(null);
+        Assert.Empty(_engine.Chains[0].Blocks);
     }
 
     public void Dispose()

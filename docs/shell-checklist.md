@@ -9,12 +9,12 @@ three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 
 - [ ] The app starts on the main menu with your devices; audio runs; the guitar sounds as before.
 - [ ] Songs → a song → it plays in sync; Esc → Resume; Esc → Leave.
-- [ ] F1: Audio, Pedalboard (turn a knob, add and remove a block, load a preset), Tuner, record a short take.
+- [ ] F1: Audio, record a short take. Tone screen: turn a knob, add and remove a block, load a preset.
 - [ ] Settings: change the buffer size; the audio restarts once.
 
 ## 1. Chain switching (A6, engine)
 
-- [ ] Pedalboard (F1): hold a chord and load different presets, add and remove blocks, reorder: no click or pop,
+- [ ] Tone screen: hold a chord and load different presets, add and remove blocks, reorder: no click or pop,
       only a very short dip. Is the dip audible as a gap? (If yes: tell me, the fade times are one constant.)
 - [ ] Turning knobs and bypassing blocks sound as before (they don't go through the switch).
 - [ ] A preset with an amp model and one with a different model: does switching between them stall the picture?
@@ -24,7 +24,7 @@ three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 
 - [ ] Play the Scorpions chart: a toast says a tone has no preset. Pause → "Tones of this song" → choose a preset
       for "Dist" → Back → Resume: the preset plays; the bar shows "Dist" in blue.
-- [ ] Leave the song: your own tone is back in the menus, and unchanged in the Pedalboard.
+- [ ] Leave the song: your own tone is back in the menus, and unchanged on the Tone screen.
 - [ ] Choose "My own tone" again: the song plays with your tone.
 - [ ] Save a preset called exactly like a chart's tone: it is used without choosing.
 - [ ] A CDLC with several tone changes, if you have one: each switch lands on the change, without a click; the
@@ -89,10 +89,48 @@ Without pressing F1 once:
 - [ ] Settings → "Scan for plugins again", "Open the C# plugins folder", "Look for devices again".
 - [ ] F1 still opens the developer tools; a take started in one UI shows as running in the other.
 
-## 6. Known and left open
+## 6. Without the developer window (P1)
 
-- Bend labels on the highway start with an empty box (the font has no arrows); a symbols font would fix it.
-- Pausing with the guitar has no gesture; the developer tools cover the screens instead of floating over them.
+F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-polish.md](P1-polish.md).
+
+- [ ] Pause → Position: Left/Right and the mouse move through the song; the highway behind the menu follows;
+      Resume plays from there, in sync.
+- [ ] Pause → Song volume (songs with audio). Pause → Restart starts the score again.
+- [ ] After a few notes, the pause menu shows notes, percent, timing and techniques.
+- [ ] Pause → "Record a take for tuning the detection" → Resume: the bar shows "REC take"; pause → stop: a toast
+      names the file, and `tools/Fretbuzz.Takes` reads it. Leaving the song stops a running take too.
+- [ ] Settings → Players → Add a player: the audio rows are now player 2's; choose its input; both guitars sound.
+      "Remove the last player" goes back to one. (Needs a second input device.)
+- [ ] Settings → Details: the engine's figures move, "Count again" resets the crackles; a broken song file and a
+      plugin that fails to scan are listed with the reason.
+- [ ] Provoke crackles (buffer 32 or 64): Settings offers "switch the buffer to ..." after three within ten seconds.
+- [ ] Settings → latency: "Back to 0 ms".
+- [ ] Songs → Details, and Pause → "About this song": sections, parts, techniques; Up/Down scroll; Esc goes back
+      (to the paused song, which resumes where it was).
+
+## 7. Music for a chart without audio (P1)
+
+See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's recording as MP3, M4A, Ogg or WAV.
+
+- [ ] Songs → a song without audio → **Add music**: the list shows the audio files, the fitting name first; a
+      pasted path works too.
+- [ ] After choosing: the waveform appears, "Listening" runs, then a toast says it synced (or that the recording
+      doesn't seem to be this chart, for a wrong file).
+- [ ] Play: **the metronome's clicks fall on the music's beats**, at the start, in the middle and at the end.
+      Bars and notes in the strip sit on what is heard.
+- [ ] Where it is off: pause, "Move bar N" with Left/Right until the clicks fit; the bar gets a square. "Remove
+      the sync point of bar N" undoes it.
+- [ ] "Remove every sync point", then "The first note is here" at the first note: the whole chart moves there.
+- [ ] Esc saves; the song list now says nothing about "no audio", the button reads **Music and sync**, and Play
+      plays the chart to the music, in sync, with detection.
+- [ ] A recording in another tuning (a semitone down): the screen says so; with the guitar tuned to the record,
+      notes are detected.
+- [ ] Seek around in such a song while playing (Left/Right, the pause menu's position): it stays in sync (MP3).
+- [ ] "Remove the music from this song" → Esc: the song is back on its timer, the file next to the chart is gone.
+
+## 8. Known and left open
+
+- Pausing with the guitar has no gesture.
 - The Tone and Tuner screens can't be left with the guitar (plucks press nothing there); keyboard or mouse.
-- More than one input (player) is still set up in the developer tools only.
+- A song can't be previewed from the list (the developer Songs tab could).
 - Windows is still unverified (PLAN §9c); it comes with packaging, after M10.

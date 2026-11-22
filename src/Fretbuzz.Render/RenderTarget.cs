@@ -3,8 +3,8 @@ using Silk.NET.OpenGL;
 namespace Fretbuzz.Render;
 
 /// <summary>
-/// An off-screen multisampled framebuffer (color + depth) resolved into a texture, e.g. a view drawn inside an
-/// ImGui panel. Resizes lazily.
+/// An off-screen multisampled framebuffer (color + depth) resolved into a texture, e.g. a view drawn as an
+/// image inside a screen. Resizes lazily.
 /// </summary>
 public sealed class RenderTarget : IDisposable
 {
