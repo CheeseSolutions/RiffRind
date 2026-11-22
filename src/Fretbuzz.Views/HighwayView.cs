@@ -8,12 +8,15 @@ namespace Fretbuzz.Views;
 
 /// <summary>
 /// The 3D note highway (M8): the neck lies on the floor (frets across, time running away from the player), notes
-/// fly toward the now line at their string's height and fret. The camera follows the hand position. Draws into a
+/// fly toward the now line at their string's height and fret. The camera shows the frets played in the next seconds
+/// and moves as little as it can (<see cref="HighwayCamera"/>). Draws into a
 /// <see cref="RenderTarget"/>; nothing allocates per frame.
 /// </summary>
 public sealed class HighwayView : IDisposable
 {
     private const float FretWidth = 1f, StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
+    /// <summary>Where the fret markers lie: on the floor between the strings and the fret numbers.</summary>
+    private const float MarkerZ = 0.5f;
     private static readonly Vector3 Background = ViewColors.Background;
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
@@ -23,7 +26,8 @@ public sealed class HighwayView : IDisposable
     private readonly char[] _buffer = new char[128];
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _lastDraw;
-    private float _camX = float.NaN, _camWidth = 4;
+    private readonly HighwayCamera _camera = new();
+    private float _camX, _camWidth = 4;
     private Matrix4x4 _viewProj;
     private int _width, _height;
     private float _textScale;
@@ -88,33 +92,12 @@ public sealed class HighwayView : IDisposable
 
     private void UpdateCamera(ChartData chart, double time, float dt, float aspect)
     {
-        // Where the hand will be shortly: the hand position, else the notes of the next two seconds.
-        float first, count;
-        if (chart.HandAt(time + 0.35) is { } hand)
-        {
-            first = hand.Fret;
-            count = Math.Max(4, hand.Width);
-        }
-        else
-        {
-            float lo = float.MaxValue, hi = float.MinValue;
-            for (var i = chart.FirstNote(time); i < chart.Notes.Length && chart.Notes[i].Time < time + 2; i++)
-            {
-                var f = chart.Notes[i].Fret;
-                if (f <= 0 || chart.Notes[i].Time < time) continue;
-                lo = Math.Min(lo, f);
-                hi = Math.Max(hi, f);
-            }
-            if (lo > hi) { lo = float.IsNaN(_camX) ? 1 : 0; hi = 0; }
-            first = lo > hi ? 1 : lo;
-            count = lo > hi ? 4 : Math.Max(4, hi - lo + 1);
-        }
-        var targetX = FretLineX(0) + Mirror * (first - 1 + count / 2) * FretWidth;
-        if (float.IsNaN(_camX)) { _camX = targetX; _camWidth = count; }
-        var k = Math.Min(1, dt * 2.5f);
-        _camX += (targetX - _camX) * k;
-        _camWidth += (count - _camWidth) * k;
-        var zoom = 0.75f + _camWidth * 0.11f;
+        // Which frets are in the picture is the camera's business: it keeps still while it can (HighwayCamera).
+        _camera.Update(chart, time, dt);
+        _camX = FretLineX(0) + Mirror * _camera.Center * FretWidth;
+        _camWidth = _camera.Width;
+        // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
+        var zoom = 0.9f + _camWidth * 0.05f;
         var eye = new Vector3(_camX, 3.4f * zoom, 6.6f * zoom);
         var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -6.5f), Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 46 / 180, aspect, 0.1f, 120f);
@@ -147,10 +130,21 @@ public sealed class HighwayView : IDisposable
             var c = f == 0 ? new Vector4(0.75f, 0.72f, 0.62f, 1) : f % 12 == 0 ? new Vector4(0.6f, 0.6f, 0.7f, 1) : new Vector4(0.32f, 0.32f, 0.4f, 1);
             _opaque.Add(new Vector3(FretLineX(f), -0.02f, mid), new Vector3(f == 0 ? 0.05f : 0.015f, 0.012f, half), c);
         }
-        // Inlay lanes: a faint tint on the usual marker frets.
+        // The fret markers, as on a neck: a faint lane on the usual frets and, in front of the strings where the
+        // hand is looked for, the inlay itself (two on the octaves).
+        var inlay = new Vector4(0.62f, 0.62f, 0.7f, 1);
         foreach (var f in (ReadOnlySpan<int>)[3, 5, 7, 9, 12, 15, 17, 19, 21, 24])
-            if (f <= frets)
-                _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretWidth / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+        {
+            if (f > frets) break;
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretWidth / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+            var x = FretX(f);
+            if (f % 12 == 0)
+            {
+                _opaque.Add(new Vector3(x - 0.2f, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
+                _opaque.Add(new Vector3(x + 0.2f, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
+            }
+            else _opaque.Add(new Vector3(x, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
+        }
         // The strings at the now line.
         for (var s = 0; s < chart.Strings; s++)
         {
@@ -302,8 +296,8 @@ public sealed class HighwayView : IDisposable
             var halfY = note.Has(Technique.Harmonic) || note.Has(Technique.PinchHarmonic) ? 0.13f : 0.085f;
             if (note.Has(Technique.Ghost)) halfX *= 0.7f;
             _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, note.Fret == 0 ? halfY * 0.6f : halfY, 0.14f), color, glow: glow);
-            if (note.Fret > 0) // a dark plate under the gem ties it to its fret on the floor
-                _translucent.Add(new Vector3(x, -0.01f, z), new Vector3(halfX, 0.004f, 0.09f), color with { W = 0.35f });
+            if (note.Fret > 0 && note.Time > time) // a faint line on the floor ties the gem to its fret while it flies
+                _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
             if (note.Time > time) Labels(note, x, y, z, time);
         }
     }
