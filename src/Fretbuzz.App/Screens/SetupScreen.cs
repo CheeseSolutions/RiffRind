@@ -30,6 +30,7 @@ internal sealed class SetupScreen : IScreen
     private readonly TextBuffer _guitarName;
     private readonly Step? _only;
     private readonly string[] _tapWith;
+    private readonly string _soundMoreLabel, _soundLessLabel;
     private Step _step;
     private string _backLabel = "", _nextLabel = "";
     private string _heading = "", _offsets = "", _latencyNote = "", _guitarNote = "", _pick = "", _songs = "", _keys = "", _folderNote = "";
@@ -49,10 +50,12 @@ internal sealed class SetupScreen : IScreen
         _only = only;
         _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         var app = shell.App;
-        _audio = new AudioSection(shell);
+        _audio = new AudioSection(shell) { TestOnChange = only is null };
         _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session) { Seat = seat };
         _guitar = new GuitarCalibrationRun(app.Engine, app.Settings) { Seat = seat };
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
+        _soundMoreLabel = $"{shell.T("setup.sound.more")}##soundmore";
+        _soundLessLabel = $"{shell.T("setup.sound.less")}##soundmore";
         Go(only ?? Step.Sound);
     }
 
@@ -149,13 +152,15 @@ internal sealed class SetupScreen : IScreen
     private void DrawSound(Ui.Ui ui)
     {
         Text(ui, "setup.sound.1");
-        Text(ui, "setup.sound.2");
         ui.Space(4);
-        _audio.Draw(ui, levels: false);
+        _audio.DrawOutput(ui);
         var volume = App.Settings.Machine.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) _audio.Now(App.Settings.Machine with { OutputVolumeDb = volume });
+        // Is it the right output? A chime, the level going out, and the question.
+        _audio.DrawSoundCheck(ui);
+        ui.Space(4);
         Text(ui, "setup.sound.3");
-        // Who is plugged in, with the level: strum to see it move.
+        // Who is plugged in, with the level: strum to see it move. A guitar that was heard says so.
         var seats = App.Settings.Seats;
         if (seats.Count == 0) Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn);
         ref readonly var status = ref App.Engine.Status;
@@ -164,12 +169,27 @@ internal sealed class SetupScreen : IScreen
             var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
             _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
             var level = _peaks[seat.Index];
+            if (level > 0.03f && _guitarHeard[seat.Index] != seat.Gear.Name)
+            {
+                _guitarHeard[seat.Index] = seat.Gear.Name;
+                _guitarLabel[seat.Index] = $"{seat.Gear.Name}: {_shell.T("setup.sound.heard")}";
+            }
             ui.PushId(seat.Index);
-            ui.Meter(seat.Gear.Name, level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+            ui.Meter(_guitarHeard[seat.Index] == seat.Gear.Name ? _guitarLabel[seat.Index] : seat.Gear.Name,
+                level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
+        // What is rarely touched on a first run stays folded away.
+        ui.Space(4);
+        if (ui.Button(_soundMore ? _soundLessLabel : _soundMoreLabel)) _soundMore = !_soundMore;
+        if (!_soundMore) return;
+        Text(ui, "setup.sound.2");
+        _audio.DrawDetails(ui);
     }
+    private bool _soundMore;
     private readonly float[] _peaks = new float[Fretbuzz.Engine.EngineAbi.MaxInputs];
+    private readonly string?[] _guitarHeard = new string?[Fretbuzz.Engine.EngineAbi.MaxInputs];
+    private readonly string[] _guitarLabel = new string[Fretbuzz.Engine.EngineAbi.MaxInputs];
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
