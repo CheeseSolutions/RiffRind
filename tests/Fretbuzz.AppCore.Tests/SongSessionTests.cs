@@ -1,0 +1,68 @@
+using Fretbuzz.Game;
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Library;
+
+namespace Fretbuzz.AppCore.Tests;
+
+/// <summary>Where a song starts and where the player's seeks land (a silent clock: the fake engine has no song stream).</summary>
+public sealed class SongSessionTests : IDisposable
+{
+    private readonly AppPaths _paths = new(Path.Combine(Path.GetTempPath(), "fretbuzz-tests-" + Guid.NewGuid().ToString("N")));
+    private readonly SongSession _session;
+    private readonly LibraryEntry _entry = new() { Path = "/songs/test.xml", Title = "Test" };
+    private readonly Song _song = new()
+    {
+        Info = new SongInfo { Title = "Test", Length = 60 },
+        Tracks = [new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64] }],
+    };
+
+    public SongSessionTests()
+    {
+        var settings = new SettingsStore(_paths);
+        var engine = new FakeEngine();
+        var audio = new EngineSession(engine, settings);
+        _session = new SongSession(engine, () => audio.Status, settings.Session);
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+        if (Directory.Exists(_paths.ConfigDirectory)) Directory.Delete(_paths.ConfigDirectory, recursive: true);
+    }
+
+    [Fact]
+    public void A_song_opened_again_starts_at_its_top()
+    {
+        _session.Open(_entry, _song);
+        _session.Loop = (40, 50);
+        _session.Speed = 0.7;
+        _session.Seek(48);
+        Assert.Equal(48, _session.AudioTime, 3);
+        _session.Speed = 1;
+        _session.Close();
+
+        _session.Open(_entry, _song);
+        Assert.Null(_session.Loop);
+        Assert.Equal(0, _session.AudioTime, 3);
+        Assert.False(_session.Clock!.IsPlaying);
+    }
+
+    [Fact]
+    public void Seeking_goes_anywhere_in_the_song_and_stays_inside_a_stretch_that_repeats()
+    {
+        _session.Open(_entry, _song);
+        _session.Seek(-3);
+        Assert.Equal(0, _session.AudioTime, 3);
+        _session.Seek(100);
+        Assert.Equal(60, _session.AudioTime, 3);
+
+        _session.Loop = (20, 30);
+        Assert.Equal((20 - SongSession.LoopLeadIn, 29.5), _session.SeekRange);
+        _session.Seek(5); // before the stretch: its lead-in
+        Assert.Equal(20 - SongSession.LoopLeadIn, _session.AudioTime, 3);
+        _session.Seek(25);
+        Assert.Equal(25, _session.AudioTime, 3);
+        _session.Seek(45); // past it: just before its end, not back at its start
+        Assert.Equal(29.5, _session.AudioTime, 3);
+    }
+}

@@ -637,6 +637,66 @@ public class UiTests
         Screen();
         Assert.Equal("/tmp/a b.nam", text.ToString());
     }
+
+    private static readonly StripBlock[] Blocks =
+    [
+        new("Intro", 0, 10), new("Verse", 10, 30, 0.95f), new("Chorus", 30, 50, 0.5f), new("Outro", 50, 60),
+    ];
+
+    private bool Strip(ref int from, ref int to, ref int cursor)
+    {
+        var changed = false;
+        int f = from, t = to, c = cursor;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.FocusByDefault();
+            changed = ui.SectionStrip("sections", Blocks, ref f, ref t, ref c);
+            ui.EndPanel();
+        });
+        (from, to, cursor) = (f, t, c);
+        return changed;
+    }
+
+    [Fact]
+    public void A_section_strip_picks_one_section_and_extends_to_another()
+    {
+        int from = 0, to = 3, cursor = 0;
+        Strip(ref from, ref to, ref cursor); // takes the focus
+        Key(Render.Key.Right);
+        Assert.False(Strip(ref from, ref to, ref cursor));
+        Assert.Equal(1, cursor);
+        // Inside the stretch: that section alone.
+        Key(Render.Key.Enter);
+        Assert.True(Strip(ref from, ref to, ref cursor));
+        Assert.Equal((1, 1), (from, to));
+        // Outside it: the stretch reaches there.
+        Key(Render.Key.Right);
+        Strip(ref from, ref to, ref cursor);
+        Key(Render.Key.Right);
+        Strip(ref from, ref to, ref cursor);
+        Assert.Equal(3, cursor);
+        Key(Render.Key.Enter);
+        Assert.True(Strip(ref from, ref to, ref cursor));
+        Assert.Equal((1, 3), (from, to));
+        // The cursor stops at the ends, and picking the only section of the stretch changes nothing.
+        Key(Render.Key.Right);
+        Strip(ref from, ref to, ref cursor);
+        Assert.Equal(3, cursor);
+        Find("Verse");
+    }
+
+    [Fact]
+    public void A_click_on_a_section_strip_picks_the_section_under_the_pointer()
+    {
+        int from = 0, to = 3, cursor = 0;
+        Strip(ref from, ref to, ref cursor);
+        // The bar is the panel's width: 40 of 60 seconds in is the chorus.
+        Click(Area.X + Area.W * 40 / 60, Area.Y + 20);
+        Strip(ref from, ref to, ref cursor);
+        Strip(ref from, ref to, ref cursor);
+        Assert.Equal((2, 2), (from, to));
+    }
 }
 
 public class SupportTests

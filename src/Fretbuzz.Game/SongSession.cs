@@ -115,6 +115,32 @@ public sealed class SongSession : IDisposable
     /// <summary>Jumps to a chart time.</summary>
     public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(0, chartTime + (Song?.Audio?.Offset ?? 0)));
 
+    /// <summary>
+    /// Jumps to an audio time, as the player asks for it (a step back, the position slider): while a stretch repeats
+    /// (<see cref="Loop"/>) the jump stays inside it, from its lead-in to just before its end.
+    /// </summary>
+    public void Seek(double audioTime)
+    {
+        if (Clock is not { } clock) return;
+        var (from, to) = SeekRange;
+        clock.Seek(Math.Clamp(audioTime, from, Math.Max(from, to)));
+    }
+
+    /// <summary>The audio times <see cref="Seek"/> reaches: the whole song, or the stretch that repeats with its lead-in.</summary>
+    public (double From, double To) SeekRange
+    {
+        get
+        {
+            var duration = Duration;
+            if (Loop is not { } loop) return (0, duration);
+            var offset = Song?.Audio?.Offset ?? 0;
+            var from = Math.Max(0, loop.Start - LoopLeadIn + offset);
+            var to = loop.End - 0.5 + offset;
+            if (duration > 0) to = Math.Min(to, duration);
+            return (from, Math.Max(from, to));
+        }
+    }
+
     public float VolumeDb
     {
         set { if (Clock is SongPlayer p) p.Volume = SampleMath.DbToGain(value); }

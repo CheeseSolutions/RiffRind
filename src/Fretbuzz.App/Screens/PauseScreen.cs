@@ -6,8 +6,9 @@ namespace Fretbuzz.App.Screens;
 
 /// <summary>
 /// The pause menu over the Play screen, also shown when the song has ended: every player's score so far, resume,
-/// restart, the position, the song's volume, tones, recording, the tuner, about the song, settings, leave. In
-/// practice mode it starts with what repeats and how fast.
+/// restart, the position, the song's volume, tones, the tuner, leave; what is needed less often (recording, about
+/// the song, settings) opens under "More". In practice mode it starts with what repeats (a strip of the song's
+/// sections) and how fast.
 /// </summary>
 internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ended) : IScreen
 {
@@ -19,6 +20,10 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     private readonly string _takeStart = $"{shell.T("pause.take.start")}##take", _takeStop = $"{shell.T("pause.take.stop")}##take";
     private readonly string _recordStart = $"{shell.T("pause.record.start")}##record", _recordStop = $"{shell.T("pause.record.stop")}##record";
     private readonly string _start = $"{shell.T(play.Practice is null ? "pause.resume" : "practice.start")}##resume";
+    private readonly string _moreShow = $"{shell.T("pause.more")}##more", _moreHide = $"{shell.T("pause.less")}##more";
+    /// <summary>The song is at its end: there is nothing to resume until the player seeks back.</summary>
+    private bool _ended = ended;
+    private bool _more;
 
     public bool DrawsOver => true;
 
@@ -33,17 +38,14 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var tones = false;
         foreach (var part in session.Parts) tones |= part.Track.ToneNames.Count > 0;
         var duration = session.Duration;
-        var seekable = !ended && clock is not null && duration > 0;
         var players = play.Players;
         var first = players[0].Detection;
         var take = first.Listening || first.RecordingTake;
         var practice = play.Practice;
-        var scores = 0;
-        foreach (var p in players) if (p.Detection.Judged > 0) scores++;
-        const float width = 520;
+        var width = practice is null ? 520 : Math.Min(760, ui.Width - 48);
         var height = Math.Min(ui.Content.H - 16, 640);
         ui.BeginPanel(new RectF((ui.Width - width) / 2, (ui.Content.H - height) / 2, width, height), frame: true);
-        ui.Label(shell.T(ended ? "pause.ended" : practice is not null ? "practice.title" : "pause.title"), TextStyle.Heading, align: Align.Center);
+        ui.Label(shell.T(_ended ? "pause.ended" : practice is not null ? "practice.title" : "pause.title"), TextStyle.Heading, align: Align.Center);
         Span<char> text = stackalloc char[128];
         foreach (var p in players)
         {
@@ -59,25 +61,40 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         }
         ui.Space(theme.Gap);
         ui.BeginScroll("pause", ui.Remaining);
-        ui.FocusByDefault();
-        var resume = !ended && ui.Button(_start);
+        var resume = false;
         if (practice is not null)
         {
-            var changed = ui.Choice(shell.T("practice.from"), ref practice.From, practice.Names);
-            changed |= ui.Choice(shell.T("practice.to"), ref practice.To, practice.Names);
-            changed |= ui.Slider(shell.T("practice.speed"), ref practice.Speed, 50, 100, 5, "0", " %");
-            changed |= ui.Toggle(shell.T("practice.loop"), ref practice.Loop);
+            // What repeats: the song's sections as one bar. Only a new stretch moves the song; speed and the rest don't.
+            ui.Label(shell.T("practice.what"), TextStyle.Small, dim: true);
+            ui.BeginDisabled(!practice.Loop);
+            var position = (float)(session.ChartTime);
+            var stretch = ui.SectionStrip("sections", practice.Blocks, ref practice.From, ref practice.To, ref practice.Cursor, position);
+            ui.EndDisabled();
+            ui.BeginRow([0, 0]);
+            var loop = ui.Toggle(shell.T("practice.loop"), ref practice.Loop);
+            ui.BeginDisabled(!practice.Loop || (practice.From == 0 && practice.To == practice.Sections.Count - 1) || (practice.To == 0 && practice.From == practice.Sections.Count - 1));
+            if (ui.Button(shell.T("practice.all")))
+            {
+                (practice.From, practice.To) = (0, practice.Sections.Count - 1);
+                stretch = true;
+            }
+            ui.EndDisabled();
+            ui.EndRow();
+            if (stretch || loop)
+            {
+                practice.Apply(session);
+                if (practice.Loop) session.SeekChart(practice.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
+                _ended = false;
+            }
+            if (ui.Slider(shell.T("practice.speed"), ref practice.Speed, 50, 100, 5, "0", " %")) practice.Apply(session);
             ui.BeginDisabled(!practice.Loop);
             ui.Toggle(shell.T("practice.speedup"), ref practice.SpeedUp);
             ui.EndDisabled();
             ui.Toggle(shell.T("practice.wait"), ref practice.Wait);
-            if (changed)
-            {
-                practice.Apply(session);
-                // Ready at the start of what repeats.
-                if (practice.Loop) session.SeekChart(practice.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
-            }
+            ui.Space(theme.Gap);
         }
+        ui.FocusByDefault();
+        if (!_ended) resume = ui.Button(_start);
         if (ui.Button(shell.T("pause.restart")))
         {
             if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
@@ -85,13 +102,18 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             foreach (var p in players) p.Detection.ResetScore();
             resume = true;
         }
-        if (seekable)
+        if (clock is not null && duration > 0)
         {
-            // Anywhere in the song: the views behind the menu follow.
-            var position = (float)Math.Clamp(session.AudioTime, 0, duration);
+            // Anywhere in the song (in practice: in the stretch that repeats): the views behind the menu follow.
+            var (from, to) = session.SeekRange;
+            var position = (float)Math.Clamp(session.AudioTime, from, to);
             var total = (int)duration;
             text.TryWrite($"{(int)position / 60}:{(int)position % 60:00} / {total / 60}:{total % 60:00}", out var n);
-            if (ui.Slider(shell.T("pause.position"), ref position, 0, (float)duration, 1, 5, text[..n])) clock!.Seek(position);
+            if (ui.Slider(shell.T("pause.position"), ref position, (float)from, (float)to, 1, 5, text[..n]))
+            {
+                session.Seek(position);
+                _ended = position >= duration - 1; // back from the end there is something to resume again
+            }
         }
         if (session.HasAudio)
         {
@@ -103,6 +125,25 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             }
         }
         if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
+        if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
+        if (ui.Button(_more ? _moreHide : _moreShow)) _more = !_more;
+        if (_more) DrawMore(ui, take);
+        if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(2); // this menu and the Play screen
+        ui.EndScroll();
+        ui.EndPanel();
+        ui.HintBar(Hints);
+        if (active && !_ended && ui.Back()) resume = true;
+        if (!resume) return;
+        clock?.Play();
+        shell.Screens.Pop();
+    }
+
+    /// <summary>What is needed now and then: recording, the detection take, about the song, the settings.</summary>
+    private void DrawMore(Ui.Ui ui, bool take)
+    {
+        var app = shell.App;
+        var session = app.Session;
+        var first = play.Players[0].Detection;
         // What is played, into files (DI, processed or both: Settings).
         var recording = app.Recording;
         ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Seats.Count == 0));
@@ -117,9 +158,6 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (recording.Message is { } message) ui.Toast(message, ToastKind.Warning, 8);
         }
         ui.EndDisabled();
-        if (session.Song is { } playing && session.Entry is { } entry && ui.Button(shell.T("pause.details")))
-            shell.Screens.Push(new SongDetailsScreen(shell, entry, playing));
-        if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (take && ui.Button(first.RecordingTake ? _takeStop : _takeStart))
         {
             if (first.RecordingTake)
@@ -133,14 +171,8 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
                 if (first.RecordingTake) ui.Toast(shell.T("pause.take.running"), ToastKind.Info, 6);
             }
         }
+        if (session.Song is { } playing && session.Entry is { } entry && ui.Button(shell.T("pause.details")))
+            shell.Screens.Push(new SongDetailsScreen(shell, entry, playing));
         if (ui.Button(shell.T("pause.settings"))) shell.Screens.Push(new SettingsScreen(shell));
-        if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(2); // this menu and the Play screen
-        ui.EndScroll();
-        ui.EndPanel();
-        ui.HintBar(Hints);
-        if (active && !ended && ui.Back()) resume = true;
-        if (!resume) return;
-        clock?.Play();
-        shell.Screens.Pop();
     }
 }

@@ -164,4 +164,66 @@ public unsafe class PlaybackTests
         }
         finally { stream.Free(); }
     }
+
+    /// <summary>A fake audio thread that keeps running, as the engine's does.</summary>
+    private sealed class RunningEngine : IDisposable
+    {
+        private readonly Thread _thread;
+        private volatile bool _stop;
+
+        public RunningEngine(SongStream stream)
+        {
+            _thread = new Thread(() =>
+            {
+                float* l = stackalloc float[Block], r = stackalloc float[Block];
+                while (!_stop)
+                {
+                    stream.Mix(l, r, Block, Rate, Monotonic.NowNs());
+                    Thread.Sleep(2);
+                }
+            });
+            _thread.Start();
+        }
+
+        public void Dispose()
+        {
+            _stop = true;
+            _thread.Join();
+        }
+    }
+
+    /// <summary>
+    /// The stream is the engine's and outlives the players: practice at another speed, left near the end, then a
+    /// preview from the middle that is cut off, then the song again. Each one starts where it is told to, not
+    /// where the one before it stopped.
+    /// </summary>
+    [Fact]
+    public void A_new_player_on_a_used_stream_starts_at_the_top()
+    {
+        var stream = SongStream.Allocate(Rate);
+        using (var engine = new RunningEngine(stream))
+        {
+            using (var practice = new SongPlayer(stream, () => new FakeReader(Rate, Rate * 10)) { Speed = 0.7 })
+            {
+                practice.Seek(8);
+                practice.Play();
+                WaitFor(() => !practice.IsSeeking && practice.Position(Monotonic.NowNs(), 0) > 8.05, "practice plays");
+                practice.Pause();
+                practice.Speed = 1; // leaving the Play screen
+            }
+            using (var preview = new SongPlayer(stream, () => new FakeReader(Rate, Rate * 10), 10))
+            {
+                preview.Seek(3.3);
+                preview.Play();
+                WaitFor(() => !preview.IsSeeking && preview.Position(Monotonic.NowNs(), 0) > 3.35, "preview plays");
+            }
+            using var song = new SongPlayer(stream, () => new FakeReader(Rate, Rate * 10), 10) { Speed = 1 };
+            Assert.Equal(0, song.Position(Monotonic.NowNs(), 0), 3);
+            song.Play();
+            WaitFor(() => stream.Playing, "song plays");
+            Thread.Sleep(150);
+            Assert.InRange(song.Position(Monotonic.NowNs(), 0), 0.02, 0.6);
+        }
+        stream.Free();
+    }
 }

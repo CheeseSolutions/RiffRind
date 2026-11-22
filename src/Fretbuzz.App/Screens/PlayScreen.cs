@@ -16,14 +16,18 @@ internal sealed class Practice
     public Practice(Song song, PartProgress? progress = null)
     {
         Sections = song.Sections.Count > 0 ? song.Sections : [new Section("Song", 0, song.Length)];
-        Names = [.. Sections.Select((s, i) => $"{i + 1}. {s.Name}  {(int)s.Start / 60}:{(int)s.Start % 60:00}"
-            + (progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? $"  ·  {done.Best * 100:0} %" : ""))];
+        Blocks = [.. Sections.Select(s => new StripBlock(s.Name, (float)s.Start, (float)s.End,
+            progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? (float)done.Best : -1))];
         To = Sections.Count - 1;
     }
 
     public IReadOnlyList<Section> Sections { get; }
-    public string[] Names { get; }
+    /// <summary>The sections as the practice menu's strip shows them, with the first player's best of each.</summary>
+    public StripBlock[] Blocks { get; }
+    /// <summary>The stretch: sections <see cref="From"/> to <see cref="To"/>; the whole song at first.</summary>
     public int From, To;
+    /// <summary>The section the strip's cursor is on.</summary>
+    public int Cursor;
     public bool Loop = true;
     /// <summary>A missed note stops the song until it is played.</summary>
     public bool Wait;
@@ -129,7 +133,11 @@ internal sealed class PlayScreen : IScreen
             session.Loop = null;
             session.Clock?.Play();
         }
-        else _practice.Apply(session);
+        else
+        {
+            _practice.Apply(session);
+            if (_practice.Loop) session.SeekChart(_practice.Start - SongSession.LoopLeadIn); // ready at the start of the stretch
+        }
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         if (session.Entry is not { } entry) return;
         var open = 0;
@@ -212,8 +220,9 @@ internal sealed class PlayScreen : IScreen
             return;
         }
         _first = false;
-        if (ui.Input.Take(NavAction.Left)) clock.Seek(Math.Max(0, session.AudioTime - 5));
-        if (ui.Input.Take(NavAction.Right)) clock.Seek(session.AudioTime + 5);
+        // A step back or on; in practice it stays inside the stretch that repeats.
+        if (ui.Input.Take(NavAction.Left)) session.Seek(session.AudioTime - 5);
+        if (ui.Input.Take(NavAction.Right)) session.Seek(session.AudioTime + 5);
         if (ui.Input.KeyPressed(Key.V))
             for (var k = 0; k < count; k++)
             {
