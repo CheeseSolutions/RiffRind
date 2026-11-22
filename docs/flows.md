@@ -64,8 +64,9 @@ Pause: resume, restart, position, song volume, tones, record, tuner, about the s
 
 ### Practice mode
 
-The play screen, opened on its menu: **section from – to** (the chart's sections, repeated), **speed** 50–100 %
-(pitch kept), seek.
+The play screen, opened on its menu: **the stretch to repeat**, chosen on a strip of the chart's sections (the
+song as one bar; select a section, select another to extend to it), **speed** 50–100 % (pitch kept), seek. Seeking
+stays inside the stretch; only choosing another stretch moves the song.
 
 - **Faster after a good round**: when a round of the repeating stretch was played 90 % right, the next one is 5 %
   faster, up to full speed.

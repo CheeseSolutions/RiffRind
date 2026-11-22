@@ -471,16 +471,23 @@ public class UiTests
     }
 
     [Fact]
-    public void Long_text_is_clipped_to_its_place()
+    public void Long_text_ends_in_dots_inside_its_place()
     {
+        const string full = "A text much longer than sixty units";
         Frame(ui =>
         {
             ui.BeginPanel(new RectF(0, 0, 60, 100));
-            ui.Label("A text much longer than sixty units");
+            ui.Label(full);
             ui.EndPanel();
         });
-        var text = Find("A text much longer than sixty units");
-        Assert.Equal(60, text.Clip.W);
+        var dots = Find("...");
+        Assert.Equal(60, dots.Clip.W);
+        // What is shown is a beginning of the text, and it leaves room for the dots.
+        var shown = "";
+        foreach (var c in _ui.Draw.Commands)
+            if (c.Kind == DrawKind.Text && !_ui.Draw.TextOf(c).SequenceEqual("...")) shown = _ui.Draw.TextOf(c).ToString();
+        Assert.True(shown.Length > 0 && shown.Length < full.Length && full.StartsWith(shown), shown);
+        Assert.True(dots.Rect.X + _ui.TextWidth("...") <= 60 + 1);
     }
 
     [Fact]

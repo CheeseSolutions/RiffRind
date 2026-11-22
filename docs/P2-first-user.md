@@ -1,0 +1,26 @@
+# P2: the first outside user's feedback
+
+Branch `p2-first-user`, 2026-11-22. The first person other than the user played Fretbuzz; this is what she
+reported and what was done about it. The general look of the app is a separate pass: `docs/P2-ui-pass.md`.
+
+| She said | Cause | Now |
+|---|---|---|
+| No way to tell whether the chosen output is the right one | The sound step only had a small status line; the proof was hearing your own guitar | A chime (`TestSound`: left, right, middle) plays by itself when an output is chosen in the setup, and from "Play a test sound" there and in Settings. The output level shows beside it, the setup asks "Did you hear the chime?" and says what to check when not. The audio state is a row with a light. Buffer, audio system and the rest of the step fold away under "More sound settings" |
+| The highway made her nauseous: it moves for every chord | The camera eased towards every hand position, and Rocksmith charts anchor per chord | `HighwayCamera`: frames what is played in the next 4 s and stays put; moves only when notes would come in outside the picture (critically damped, never overshoots), narrows again only after 3 s of not needing the width. The zoom pulls back less per fret |
+| Fret markers are missing | Only a faint tint on the marker frets' lanes | Inlays on the floor in front of the strings (3, 5, 7, 9, 15, …; two on 12 and 24), the lanes stay |
+| The things under the notes (screenshot) | A translucent plate on the floor under each gem; at the strings it read as a second note | A thin faint line while the gem flies, nothing at the strings |
+| A song opened in Play went on where practice had stopped; one song always started at its end | **Not reproduced** (a player-level test with a used stream, and two scripted runs practice → leave → play, all start at 0) | A song that is opened is seeked to its top explicitly (`ShellContext.Update`); tests pin it for the player (`A_new_player_on_a_used_stream_starts_at_the_top`) and the session. If it happens again: how the song was left and opened is what is needed |
+| Couldn't seek back at the end | The "Song finished" menu had no position slider | It has; seeking back brings Resume back |
+| Seeking doesn't work in practice | A seek outside the stretch that repeats jumped to its start, and every change in the menu (the speed too) did as well | `SongSession.Seek` keeps seeks inside the stretch (lead-in to just before its end); only a new stretch moves the song. The position slider covers the stretch |
+| Choosing what to practice is awful | Two From/To rows stepping through 20 section names | `Ui.SectionStrip`: the song as one bar, a block per section (best score as a coloured edge, the play position as a line). Left/Right move, Select on a section inside the stretch makes it the stretch, on one outside extends to it; "Whole song" resets. The line under the bar says what Select will do |
+
+Also: the pause menu's rarely used rows (record, detection take, about the song, settings) are under "More".
+
+## To check with the guitar
+
+- The setup from an empty configuration (`fretbuzz --config <empty folder>`): choose the output, hear the chime.
+- Practice: pick a stretch on the strip, seek with Left/Right and the slider, change the speed while in it.
+- Let a song end, seek back from the "Song finished" menu.
+- The camera on a chord-heavy rhythm part: it should hardly move. `HighwayCamera`'s constants (`Lookahead`,
+  `MaxKept`, `NarrowAfter`, the smoothing time) are the knobs.
+- Leave practice, open the same song in Play: it must start at 0:00.

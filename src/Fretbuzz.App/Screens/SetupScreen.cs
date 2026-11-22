@@ -123,7 +123,7 @@ internal sealed class SetupScreen : IScreen
         if (_only is null) back = ui.Button(_backLabel); else ui.Reserve();
         ui.Reserve();
         ui.FocusByDefault();
-        var next = ui.Button(_nextLabel);
+        var next = ui.Button(_nextLabel, primary: true);
         ui.EndDisabled();
         ui.EndRow();
         ui.EndPanel();

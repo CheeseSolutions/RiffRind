@@ -65,7 +65,7 @@ internal sealed class PlayScreen : IScreen
     {
         public readonly int Index = index;
         public readonly RenderTarget HighwayTarget = new(shell.Window.Renderer, samples: 4), TabTarget = new(shell.Window.Renderer, samples: 4);
-        public readonly HighwayView Highway = new(shell.Window.Renderer, shell.Font);
+        public readonly HighwayView Highway = new(shell.Window.Renderer, shell.Font) { ShowSongInfo = false }; // the bar says the part and the time
         public readonly TabView Tab = new(shell.Window.Renderer, shell.Font);
         public readonly PlayDetection Detection = new(shell.App.Engine.Engine, shell.App.Session, () => shell.App.Engine.Status,
             shell.App.Settings.Session, shell.App.Settings.Player(index), index);

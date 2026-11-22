@@ -35,6 +35,8 @@ public sealed class HighwayView : IDisposable
     public ViewSettings Settings { get; set; } = new();
     /// <summary>The strings' colours (the theme's).</summary>
     public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
+    /// <summary>Whether the part's name and the time are written into the picture (off where a bar around the view says them already).</summary>
+    public bool ShowSongInfo { get; set; } = true;
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
@@ -98,8 +100,9 @@ public sealed class HighwayView : IDisposable
         _camWidth = _camera.Width;
         // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
         var zoom = 0.9f + _camWidth * 0.05f;
-        var eye = new Vector3(_camX, 3.4f * zoom, 6.6f * zoom);
-        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -6.5f), Vector3.UnitY);
+        var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
+        // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
+        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 46 / 180, aspect, 0.1f, 120f);
         _viewProj = view * proj;
     }
@@ -454,12 +457,12 @@ public sealed class HighwayView : IDisposable
                 _text.AddCentered(span[..n], _width / 2f, 58 * s, 15 * s, dim);
         }
         var length = chart.Song.Length;
-        if (_buffer.AsSpan().TryWrite($"{(int)Math.Max(0, time) / 60}:{(int)Math.Max(0, time) % 60:00} / {(int)length / 60}:{(int)length % 60:00}", out var m))
+        if (ShowSongInfo && _buffer.AsSpan().TryWrite($"{(int)Math.Max(0, time) / 60}:{(int)Math.Max(0, time) % 60:00} / {(int)length / 60}:{(int)length % 60:00}", out var m))
         {
             var w = _text.Font.Width(_buffer.AsSpan(0, m), 16 * s);
             _text.Add(_buffer.AsSpan(0, m), _width - w - 16 * s, 14 * s, 16 * s, dim);
         }
-        _text.Add(chart.Track.Name, 16 * s, 14 * s, 16 * s, dim, face: 1);
+        if (ShowSongInfo) _text.Add(chart.Track.Name, 16 * s, 14 * s, 16 * s, dim, face: 1);
         if (Results is { } results && ReferenceEquals(results.Chart, chart)) DrawScore(chart, results, time);
         var firstNote = chart.Notes.Length > 0 ? chart.Notes[0].Time : 0;
         if (time < firstNote - 0.5 && _buffer.AsSpan().TryWrite($"first note in {firstNote - time:0.0}s", out var k))

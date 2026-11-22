@@ -171,7 +171,7 @@ internal sealed class SongsScreen : IScreen
             }
         ui.BeginDisabled(_shell.Opening || _partNames.Length == 0);
         ui.BeginRow([0, 0]);
-        if (ui.Button(_shell.Opening ? T("songs.loading") : T("songs.play"))) Open(song, practice: false);
+        if (ui.Button(_shell.Opening ? T("songs.loading") : T("songs.play"), primary: true)) Open(song, practice: false);
         if (ui.Button(T("songs.practice"))) Open(song, practice: true);
         ui.EndRow();
         ui.EndDisabled();
