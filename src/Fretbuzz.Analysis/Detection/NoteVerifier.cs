@@ -309,6 +309,53 @@ public sealed class NoteVerifier
     /// <summary>Nothing strung lower sounds on the instruments of the plan (an 8-string's F♯1 is 30, a 5-string bass's B0 23).</summary>
     private const int LowestNote = 23;
 
+    private readonly double[] _rises = new double[8];
+
+    /// <summary>
+    /// How much a pitch's partials rose from just before the attack to after it (dB): the second biggest rise of its
+    /// first eight partials (one may be another note's). +∞ when none of them sounds.
+    /// </summary>
+    private double PartialRise(double f0, double floor)
+    {
+        var n = 0;
+        for (var h = 1; h <= _rises.Length && h * f0 < 5000; h++)
+        {
+            double a = _spectrum.PeakAt(_after, h * f0), b = _spectrum.PeakAt(_before, h * f0);
+            if (a <= 0 && b <= 0) continue;
+            _rises[n++] = 20 * Math.Log10((a + floor) / (b + floor));
+        }
+        if (n == 0) return double.PositiveInfinity;
+        Array.Sort(_rises, 0, n);
+        return n >= 2 ? _rises[n - 2] : _rises[0];
+    }
+
+    /// <summary>
+    /// <see cref="NoteFeatures.Fresh"/>: the pitch's partial rise against the biggest rise of any other pitch sounding
+    /// after the attack (its fundamental or second partial within 20 dB of the strongest peak; not the group's other
+    /// notes, which are struck with it, nor the octaves, twelfths and so on of its notes, which share their partials).
+    /// +∞ when nothing else sounds.
+    /// </summary>
+    private double Fresh(int midi, int[] set, double cents, double floor, double strongest)
+    {
+        var own = PartialRise(Music.Notes.Frequency(midi + cents / 100), floor);
+        if (double.IsPositiveInfinity(own)) return own;
+        var loud = strongest * 0.1;
+        var rival = double.NegativeInfinity;
+        for (var p = FreshLow; p <= FreshHigh; p++)
+        {
+            var related = false;
+            foreach (var m in set) related |= Math.Abs(p - m) is 0 or 12 or 19 or 24 or 28 or 31;
+            if (related) continue;
+            var f = Music.Notes.Frequency(p + cents / 100);
+            if (_spectrum.PeakAt(_after, f) < loud && _spectrum.PeakAt(_after, 2 * f) < loud) continue;
+            rival = Math.Max(rival, PartialRise(f, floor));
+        }
+        return double.IsNegativeInfinity(rival) ? double.PositiveInfinity : own - rival;
+    }
+
+    /// <summary>The pitches <see cref="Fresh"/> compares with: a 7-string's B1 to the 24th fret of a high E.</summary>
+    private const int FreshLow = 35, FreshHigh = 88;
+
     private void Judge(ExpectedGroup expected, List<Verdict> verdicts)
     {
         // Anchor on the player's attack: the detected onset nearest the expected time, within the timing window.
@@ -397,7 +444,8 @@ public sealed class NoteVerifier
                 sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents, others));
                 subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
             }
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore);
+            var fresh = Fresh(midi, set, cents, floor, strongest);
+            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh);
             var accepted = thresholds.Accept(features) && struck && (!g.Deliberate || level >= Thresholds.DeliberateLevel);
             verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }

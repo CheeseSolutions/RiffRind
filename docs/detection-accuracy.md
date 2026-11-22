@@ -17,6 +17,7 @@ streaming, anchored on the player's onset within 100 ms, told which chart notes 
 | `other` | the pitch 3 to 9 semitones off | reject | playing something else |
 | `over` | the pitch an octave or a twelfth above | reject | a ringing low string has these as partials |
 | `notstruck` | the same notes 250 ms later, nothing played near | reject | a note that only rings on |
+| `rings` | a note from the 0.65 s before (not struck again) at the next group's attack | reject | a skipped note of an arpeggio, still ringing |
 
 Each rate is the percent of right decisions, per strictness (lenient, normal, strict) and group size (single note,
 dyad, chord of three or more). A kind with fewer than 20 checks is left out.
@@ -50,22 +51,28 @@ FRETBUZZ_UPDATE_BASELINE=1 dotnet test tests/Fretbuzz.Detection.Tests         # 
   spread of every feature (`EVERY=4` for every fourth take, `RING=seconds` for the look-back of ringing notes), and
   `tools/Fretbuzz.Takes` replays the user's own recordings (`--wait`, `--follow`, `--transcribe`, `--levels`).
 
-## Where it stands (2026-11-20, the baseline)
+## Where it stands (2026-11-22, the baseline)
 
 Lenient rules on the GuitarSet subset, percent of right decisions:
 
-| | played | played, quick | fret off (±1 / ±2) | other note | overtone | not struck |
-|---|---|---|---|---|---|---|
-| single notes | 92.2 | 86.5 | 97.1 / 97.8 | 90.2 | 78.6 | 85.7 |
-| dyads | 77.6 | 67.5 | 96.2 / 96.2 | 85.5 | 79.5 | 81.8 |
-| chord notes | 85.6 | 76.2 | 96.1 / 95.1 | 81.8 | 78.3 | 78.3 |
+| | played | played, quick | fret off (±1 / ±2) | other note | overtone | not struck | skipped, ringing |
+|---|---|---|---|---|---|---|---|
+| single notes | 90.9 | 83.8 | 97.6 / 98.2 | 93.0 | 79.9 | 89.2 | 89.6 |
+| dyads | 75.6 | 64.7 | 96.4 / 96.5 | 87.1 | 80.0 | 84.8 | 66.4 |
+| chord notes | 84.9 | 76.0 | 96.3 / 95.2 | 82.5 | 78.5 | 84.6 | 61.8 |
 
-The weak spots are plain: true notes in quick passages, and dyads and chord notes altogether. Tried and not
-adopted: telling the verifier which chart notes still ring (`ExpectedGroup.Ringing`, `Checks.DefaultRing`): 1-2
-points more true notes for 5-6 fewer rejected wrong ones.
+2026-11-22: the `rings` check was added after the user's arpeggio let skipped notes through: before the `Fresh`
+rule a still-ringing note was accepted at any other string's attack about half the time under every preset. `Fresh`
+(the pitch's partials must rise at the attack nearly as much as those of the most-risen other pitch sounding; -25 dB
+lenient, -20 normal, -15 strict, dyads 5 dB looser) cost 1.3 points of true single notes and 4 of dyads (dyads then
+got the looser value) for 40 points of skipped notes. The weak spots stay: quick passages, dyads, chord notes.
+
+Tried and not adopted: telling the verifier which chart notes still ring (`ExpectedGroup.Ringing`,
+`Checks.DefaultRing`): 1-2 points more true notes for 5-6 fewer rejected wrong ones.
 
 The tests take about 75 s. The project references the detection code as its Release build whatever the
-configuration (unoptimized, the same run takes over six minutes).
+configuration (`AdditionalProperties`, which also holds in a whole-solution build; unoptimized, the run takes over
+six minutes).
 
 ## What it does not cover
 

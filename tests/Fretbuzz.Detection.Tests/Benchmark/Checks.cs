@@ -6,10 +6,12 @@ namespace Fretbuzz.Detection.Benchmark;
 /// <param name="Kind">
 /// "pos" the note as played (should be accepted); the rest should be rejected: "w1"/"w2" the pitch a semitone or two
 /// off (a wrong fret), "other" 3 to 9 semitones off (playing something else), "over" an octave or twelfth above (a
-/// ringing low string has these as partials), "notstruck" the same notes 250 ms later with nothing played near.
+/// ringing low string has these as partials), "notstruck" the same notes 250 ms later with nothing played near,
+/// "rings" a note of the groups just before (still ringing, not played again) at the next group's attack: a note the
+/// player skipped in an arpeggio.
 /// </param>
 /// <param name="Gap">Seconds to the nearest other group: how quick the passage is.</param>
-public sealed record Row(string Player, string Style, string Kind, int Size, int Midi, NoteFeatures F, double Gap = 99);
+public sealed record Row(string Player, string Style, string Kind, int Size, int Midi, NoteFeatures F, double Gap = 99, bool Repeat = false);
 
 /// <summary>
 /// Turns an annotated take into checks and runs them through the game's verifier as the game does (streaming,
@@ -26,7 +28,7 @@ public static class Checks
     /// </summary>
     public const double DefaultRing = 0;
 
-    public static readonly string[] Kinds = ["pos", "w1", "w2", "other", "over", "notstruck"];
+    public static readonly string[] Kinds = ["pos", "w1", "w2", "other", "over", "notstruck", "rings"];
     public static readonly (string Name, Func<Row, bool> Is)[] Sizes = [("single", r => r.Size == 1), ("dyad", r => r.Size == 2), ("chord", r => r.Size >= 3)];
 
     /// <summary>
@@ -66,6 +68,7 @@ public static class Checks
         var starts = groups.Select(g => g[0].Time).ToArray();
         var verifier = new NoteVerifier(rate, historySeconds: 6) { TimingWindow = 0.1 };
         var meaning = new Dictionary<long, (string Kind, int Midi, int Size, double Gap)>();
+        var groupTimes = new List<double>();
         long id = 0;
         long S(double t) => (long)Math.Round(t * rate);
         // A pitch counts as sounding when a note of it was annotated shortly before or at the time: no fair negative.
@@ -82,6 +85,7 @@ public static class Checks
             // What a chart would tell the game: the notes of the groups just before.
             int[] ringing = [.. groups.Take(g).Where(x => x[0].Time > t - ring).SelectMany(x => x).Select(n => n.Midi).Distinct().Where(m => !set.Contains(m))];
             verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set) { Ringing = ringing });
+            while (groupTimes.Count <= id) groupTimes.Add(t);
             meaning[id++] = ("pos", -1, set.Length, gap);
             void Negative(string kind, int m, int d)
             {
@@ -98,6 +102,16 @@ public static class Checks
                 Negative("over", m, 12);
                 Negative("over", m, 19);
             }
+            // A note from the 0.65 s before that isn't struck again near now: it may ring, but it wasn't played now.
+            var skipped = groups.Take(g).Where(x => x[0].Time > t - 0.65).SelectMany(x => x).Select(n => n.Midi).Distinct()
+                .Where(m => !set.Contains(m) && !notes.Any(n => n.Midi == m && Math.Abs(n.Time - t) < 0.15)).ToArray();
+            if (skipped.Length > 0)
+            {
+                var m = skipped[g % skipped.Length];
+                var swap = set[g % set.Length];
+                verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, [.. set.Select(x => x == swap ? m : x)]) { Ringing = [.. ringing.Where(x => x != m)] });
+                meaning[id++] = ("rings", m, set.Length, gap);
+            }
             var later = t + 0.25;
             if (later + 0.1 < take.Audio.Length / (double)rate && starts.All(x => Math.Abs(x - later) > 0.2))
             {
@@ -112,7 +126,9 @@ public static class Checks
         {
             var (kind, midi, size, gap) = meaning[v.GroupId];
             if (midi >= 0 && v.Midi != midi) continue; // only the substituted note is the negative
-            yield return new Row(take.Player, take.Style, kind, size, v.Midi, v.Features, gap);
+            var t = v.GroupId < groupTimes.Count ? groupTimes[(int)v.GroupId] : 0;
+            var repeat = notes.Any(n => n.Midi == v.Midi && n.Time < t - 0.03 && n.Time > t - 0.65);
+            yield return new Row(take.Player, take.Style, kind, size, v.Midi, v.Features, gap, repeat);
         }
     }
 }

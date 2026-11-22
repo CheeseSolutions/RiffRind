@@ -34,6 +34,7 @@ public sealed class AccuracyTests(ITestOutputHelper output)
     private static readonly (string Key, double AtLeast)[] Floors =
     [
         ("Lenient/single/pos", 90), ("Lenient/single/w1", 93), ("Lenient/single/w2", 93), ("Lenient/single/other", 85), ("Lenient/single/over", 70), ("Lenient/single/notstruck", 80),
+        ("Lenient/single/rings", 80), // a skipped note of an arpeggio, still ringing, isn't played
         ("Lenient/chord/pos", 83), ("Lenient/chord/other", 75), ("Lenient/chord/over", 70),
         ("Normal/single/pos", 88), ("Normal/single/other", 88),
         ("Strict/single/w1", 97), ("Strict/single/w2", 97), ("Strict/single/other", 95),

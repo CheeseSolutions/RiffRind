@@ -28,7 +28,7 @@ public static class Study
         Console.WriteLine($"{names.Length} takes, {all.Length} checks");
         var test = all.Where(r => r.Player is not ("00" or "01" or "02")).ToArray();
         var dev = all.Where(r => r.Player is "00" or "01" or "02").ToArray();
-        string[] kinds = ["pos", "w1", "w2", "other", "over", "notstruck"];
+        var kinds = Checks.Kinds;
 
         foreach (var (label, filter) in new (string, Func<Row, bool>)[] { ("single", r => r.Size == 1), ("dyad", r => r.Size == 2), ("chord", r => r.Size >= 3) })
         {
@@ -61,7 +61,14 @@ public static class Study
                     $"attack {Share(f => !(f.Onset >= -th.Early && f.Onset <= th.Late || f.Salience - f.Before >= th.Rise || f.Strike >= th.Strike)):0} %, absolute {Share(f => f.Salience < th.Absolute):0} %, margin {Share(f => f.Salience - f.Neighbor < th.Margin):0} %, " +
                     $"relative {Share(f => f.Relative < th.Relative):0} %, sub {Share(f => !(f.Sub >= th.Sub || f.SubRise >= th.SubRise)):0} %, only sub {Share(f => (th with { Sub = -99 }).Accept(f)):0} %, only relative {Share(f => (th with { Relative = -99 }).Accept(f)):0} %, only attack {Share(f => (th with { Rise = -99 }).Accept(f)):0} %");
             }
-            foreach (var (fname, get) in new (string, Func<NoteFeatures, double>)[] { ("Relative", f => f.Relative), ("Sub", f => f.Sub), ("SubRise", f => f.SubRise), ("max(Sub,SubRise)", f => Math.Max(f.Sub, f.SubRise)), ("Margin", f => f.Salience - f.Neighbor), ("Salience", f => f.Salience), ("Rise", f => f.Salience - f.Before), ("Strike", f => f.Strike), ("|Onset|", f => Math.Abs(f.Onset)) })
+            foreach (var rep in new[] { false, true })
+            {
+                var v = rows.Where(r => r.Kind == "pos" && r.Repeat == rep).Select(r => Math.Clamp(r.F.Fresh, -99, 99)).Order().ToArray();
+                if (v.Length > 0) Console.WriteLine($"  pos repeat={rep} n={v.Length} Fresh:" + string.Join("", new[] { 0.01, 0.05, 0.1, 0.25, 0.5, 0.75 }.Select(q => $"{v[(int)(q * (v.Length - 1))],8:0.00}")));
+                var w = rows.Where(r => r.Kind == "pos" && r.Repeat == rep).ToArray();
+                if (w.Length > 0) Console.WriteLine($"     lenient accepts {100.0 * w.Count(r => DetectionPreset.Lenient.For(size).Accept(r.F)) / w.Length:0.0} %, quick share {100.0 * w.Count(r => r.Gap < 0.18) / w.Length:0} %");
+            }
+            foreach (var (fname, get) in new (string, Func<NoteFeatures, double>)[] { ("Relative", f => f.Relative), ("Sub", f => f.Sub), ("SubRise", f => f.SubRise), ("max(Sub,SubRise)", f => Math.Max(f.Sub, f.SubRise)), ("Margin", f => f.Salience - f.Neighbor), ("Salience", f => f.Salience), ("Rise", f => f.Salience - f.Before), ("Strike", f => f.Strike), ("Fresh", f => f.Fresh), ("|Onset|", f => Math.Abs(f.Onset)) })
             {
                 Console.WriteLine($"  {fname}: percentiles 1 5 10 25 50 75 90 95 99");
                 foreach (var k in kinds)
@@ -82,5 +89,8 @@ public static class Study
             var t = DetectionPreset.Of(s).For(size);
             yield return (s.ToString(), f => t.Accept(f));
         }
+        var l = DetectionPreset.Lenient.For(size);
+        foreach (var x in (Environment.GetEnvironmentVariable("FRESH_AT") ?? "-10,-5,-2,0").Split(',').Select(double.Parse))
+            yield return ($"Lenient, Fresh >= {x}", f => (l with { Fresh = x }).Accept(f));
     }
 }

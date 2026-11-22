@@ -166,3 +166,22 @@ to the chart): the noodling is followed for 5 notes (the 5 it really contains) w
 through the wait mode in a minute; of the proper take's attacks 75 % are the next charted note under the lenient
 rules. Open: a proper take recorded *with* alignment (pause, record a take) to measure the hit rate in the game on
 the user's guitar; dyads and chords lose most and deserve their own look; holds don't use the new checks yet.
+
+## Addendum (2026-11-22): a note that only rings on while another is struck
+
+The user's aligned take of an arpeggio (Wanted Dead or Alive, 12-string part) let skipped notes through. The study's
+new `rings` check asks, at a group's attack, for a note of the groups in the 0.65 s before that isn't struck again:
+every preset accepted it about half the time, because the attack test (an onset near, or the pitch's energy jumping)
+is passed by any string's attack. `NoteFeatures.Fresh` compares how much the pitch's partials rose (second biggest
+of its first eight, after vs. before the attack) with the most any other sounding pitch rose (not the group's notes
+or their octaves and twelfths). Lenient single notes, players 03-05, every fourth take:
+
+| Fresh ≥ | true notes | other note rejected | skipped, ringing, rejected |
+|---|---|---|---|
+| (none) | 90.4 | 85.4 | 49.1 |
+| -30 | 87.6 | 88.5 | 63.7 |
+| -25 | 86.4 | 89.8 | 69.9 |
+| -20 | 84.7 | 91.0 | 77.1 |
+
+The absolute rise alone (without the rival) separated worse: at the same cost in true notes it rejected 15-20 points
+fewer skipped notes. On the user's take, -25 rejected 88.5 % of skipped notes (was 34.6 %) and kept every true note.
