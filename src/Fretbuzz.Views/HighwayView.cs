@@ -8,8 +8,9 @@ namespace Fretbuzz.Views;
 
 /// <summary>
 /// The 3D note highway (M8): the neck lies on the floor (frets across, time running away from the player), notes
-/// fly toward the now line at their string's height and fret. The camera shows the frets played in the next seconds
-/// and moves as little as it can (<see cref="HighwayCamera"/>). Draws into a
+/// fly toward the now line at their string's height and fret. The camera frames the frets of the passage being played,
+/// close in where the hand stays put and pulled back where the notes wander, and has moved before the notes arrive
+/// (<see cref="HighwayCamera"/>). Draws into a
 /// <see cref="RenderTarget"/>; nothing allocates per frame.
 /// </summary>
 public sealed class HighwayView : IDisposable
@@ -22,6 +23,9 @@ public sealed class HighwayView : IDisposable
     /// <summary>The fretboard in front of the strings, from just behind them to past the fret numbers. The distances in front
     /// of the strings are times the camera's zoom, so the board ends at the picture's edge however wide the picture is.</summary>
     private const float BoardNear = 0.84f, BoardFar = -0.06f;
+    /// <summary>Neck shown on each side of the framed frets (world units), and how close and how far the camera may go.
+    /// The closest still keeps the strings and the labels above the notes clear of the picture's middle.</summary>
+    private const float FrameMargin = 0.55f, MinZoom = 0.6f, MaxZoom = 3f;
     private static ReadOnlySpan<int> MarkerFrets => [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
     private static readonly Vector3 Background = ViewColors.Background;
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
@@ -30,8 +34,6 @@ public sealed class HighwayView : IDisposable
     private readonly BoxBatch _opaque, _translucent;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[128];
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private double _lastDraw;
     private readonly HighwayCamera _camera = new();
     private float _camX, _camWidth = 4, _zoom = 1.1f;
     private Matrix4x4 _viewProj;
@@ -72,15 +74,12 @@ public sealed class HighwayView : IDisposable
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time)
     {
-        var now = _clock.Elapsed.TotalSeconds;
-        var dt = (float)Math.Clamp(now - _lastDraw, 0, 0.1);
-        _lastDraw = now;
         _width = width;
         _height = height;
         _textScale = height / 720f;
         target.Begin(width, height, Background);
 
-        UpdateCamera(chart, time, dt, (float)width / Math.Max(1, height));
+        UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();
         DrawNeck(chart, time);
@@ -98,20 +97,22 @@ public sealed class HighwayView : IDisposable
 
     // ---------------- camera ----------------
 
-    private void UpdateCamera(ChartData chart, double time, float dt, float aspect)
+    private void UpdateCamera(ChartData chart, double time, float aspect)
     {
-        // Which frets are in the picture is the camera's business: it keeps still while it can (HighwayCamera).
-        _camera.Update(chart, time, dt);
+        // Which frets are in the picture is the camera's business: a path planned for the chart (HighwayCamera).
+        _camera.Update(chart, time);
         // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
-        float low = FretScale.Wire(_camera.Center - _camera.Width / 2), high = FretScale.Wire(_camera.Center + _camera.Width / 2);
+        float low = FretScale.Wire(_camera.Low), high = FretScale.Wire(_camera.High);
         _camX = Mirror * (low + high) / 2;
         _camWidth = high - low;
-        // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
-        var zoom = _zoom = 0.9f + _camWidth * 0.05f;
+        // Close enough that the framed frets (and a little neck on both sides) fill the picture's width at the strings.
+        var wanted = _camWidth / 2 + FrameMargin;
+        var zoom = wanted / HalfView(1, aspect);
+        for (var i = 0; i < 3; i++) zoom *= wanted / HalfView(zoom, aspect);
+        zoom = _zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
         // Never show empty space past the nut (or past the neck's end): slide the picture along the neck instead, which
-        // shows more frets at once low on the neck. The picture's half width at the strings, from its depth there.
-        var depth = Vector3.Dot(new Vector3(0, BaseY - 4.5f * zoom, -6.2f * zoom), Vector3.Normalize(new Vector3(0, 0.3f - 4.5f * zoom, -13.4f * zoom)));
-        var halfView = depth * MathF.Tan(Fov / 2) * aspect;
+        // shows more frets at once low on the neck.
+        var halfView = HalfView(zoom, aspect);
         var along = Mirror * _camX;
         along = MathF.Min(along, FretScale.Wire(NeckFrets(chart)) + EdgeMargin - halfView);
         along = MathF.Max(along, halfView - EdgeMargin);
@@ -121,6 +122,13 @@ public sealed class HighwayView : IDisposable
         var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(Fov, aspect, 0.1f, 120f);
         _viewProj = view * proj;
+    }
+
+    /// <summary>Half the picture's width at the strings for a zoom: from the strings' depth in front of the camera.</summary>
+    private static float HalfView(float zoom, float aspect)
+    {
+        var depth = Vector3.Dot(new Vector3(0, BaseY - 4.5f * zoom, -6.2f * zoom), Vector3.Normalize(new Vector3(0, 0.3f - 4.5f * zoom, -13.4f * zoom)));
+        return depth * MathF.Tan(Fov / 2) * aspect;
     }
 
     /// <summary>The frets the neck has: a whole guitar neck (24), or more when the chart goes higher.</summary>
