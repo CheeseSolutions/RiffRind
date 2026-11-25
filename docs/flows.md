@@ -26,10 +26,12 @@ older builds are simply not read.
 
 ## Main menu
 
-Left: **Play · Continue (last song, next to Play) · Studio · Tuner · Profiles · Gear · Settings · Quit**.
+Left: **Play · Studio · Tuner · Profiles · Gear · Settings · Quit**. (A "Continue" with the last song was removed
+at the user's request, 2026-11-25: picking a song or a practice stretch should be quick from Play itself.)
 
-Right, always: the seats. Per seat the gear's name, a level meter and the profile (press to change; it swaps when
-taken). Strum to see which seat is yours. With no gear plugged in it says how to get one.
+Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken), the instrument (the
+gears on that input; picking another puts the current one on standby), its tone and a level meter. The choices
+are dropdowns. Strum to see which seat is yours. With no gear plugged in it says how to get one.
 
 Every seat's gear plays its tone, so a plugged-in guitar is heard at once.
 

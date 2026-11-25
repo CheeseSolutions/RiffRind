@@ -5,7 +5,6 @@ internal static class Texts
 {
     public static readonly Dictionary<string, string> English = new()
     {
-        ["menu.continue"] = "Continue",
         ["menu.settings"] = "Settings",
         ["menu.quit"] = "Quit",
         ["menu.audio.off"] = "Audio is off. Choose the output in Settings.",
@@ -336,7 +335,9 @@ internal static class Texts
         ["menu.gear"] = "Gear",
         ["seats.title"] = "Who plays",
         ["seats.level"] = "Level",
-        ["seats.profile"] = "Profile",
+        ["seats.profile"] = "Player",
+        ["seats.gear"] = "Instrument",
+        ["seats.tone"] = "Tone",
         ["seats.none"] = "No guitar is plugged in.",
         ["seats.none.audio"] = "The audio is off: no guitar is heard.",
         ["seats.none.how"] = "Plug in a Real Tone Cable, or add your input under Gear.",

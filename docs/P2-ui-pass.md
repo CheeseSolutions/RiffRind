@@ -36,7 +36,7 @@ foundations, and what is proposed per screen. **The per-screen work waits for th
 | Screen | Proposal |
 |---|---|
 | All | One page frame: title top left at one size, content in a column or list + detail with fixed proportions, the same margins. Section headings inside long forms. Help text at body size where it explains the screen |
-| Main menu | Centre it; bigger name, the audio state as the row with a light (as in Settings); the seats panel as cards with the level; "Continue" as a second line under Play with the song's name |
+| Main menu | Centre it; bigger name, the audio state as the row with a light (as in Settings); the seats panel as cards with the level. *Done 2026-11-25 (user): Continue removed; per seat player · instrument · tone dropdowns + level* |
 | Songs | Rows with artist under the title; part, tuning and best score in the details as labelled facts, not three dim lines; "Import songs" out of the list's footer into the title row |
 | Play | The bar: title left, score middle, time right, no key hints (they go to the pause menu); progress line thicker with section ticks; countdown before the first note and after a seek |
 | Pause / practice | Practice controls and the menu as two columns on wide windows, so nothing scrolls |
