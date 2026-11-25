@@ -27,8 +27,8 @@ internal sealed class Practice
     public StripBlock[] Blocks { get; }
     /// <summary>The stretch: sections <see cref="From"/> to <see cref="To"/>; the whole song at first.</summary>
     public int From, To;
-    /// <summary>The section the strip's cursor is on.</summary>
-    public int Cursor;
+    /// <summary>Which end of the stretch the strip's Left and Right move (0: the start, 1: the end).</summary>
+    public int Handle;
     public bool Loop = true;
     /// <summary>A missed note stops the song until it is played.</summary>
     public bool Wait;

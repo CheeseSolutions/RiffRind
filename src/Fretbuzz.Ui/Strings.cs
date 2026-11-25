@@ -14,8 +14,8 @@ public sealed class Strings
         ["ui.hint.change"] = "Change",
         ["ui.hint.select"] = "Select",
         ["ui.hint.back"] = "Back",
-        ["ui.strip.extend"] = "Select: extend to here",
-        ["ui.strip.only"] = "Select: only this section",
+        ["ui.strip.start"] = "Left / Right: start  ·  Select: move the end",
+        ["ui.strip.end"] = "Left / Right: end  ·  Select: move the start",
     };
 
     public string this[string key] => _texts.TryGetValue(key, out var text) ? text : key;

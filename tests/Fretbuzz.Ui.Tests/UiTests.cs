@@ -666,43 +666,38 @@ public class UiTests
     }
 
     [Fact]
-    public void A_section_strip_picks_one_section_and_extends_to_another()
+    public void A_section_strip_moves_one_end_then_the_other()
     {
-        int from = 0, to = 3, cursor = 0;
-        Strip(ref from, ref to, ref cursor); // takes the focus
+        int from = 0, to = 3, handle = 0;
+        Strip(ref from, ref to, ref handle); // takes the focus
+        // The start moves a section at a time and never past the end.
         Key(Render.Key.Right);
-        Assert.False(Strip(ref from, ref to, ref cursor));
-        Assert.Equal(1, cursor);
-        // Inside the stretch: that section alone.
-        Key(Render.Key.Enter);
-        Assert.True(Strip(ref from, ref to, ref cursor));
-        Assert.Equal((1, 1), (from, to));
-        // Outside it: the stretch reaches there.
-        Key(Render.Key.Right);
-        Strip(ref from, ref to, ref cursor);
-        Key(Render.Key.Right);
-        Strip(ref from, ref to, ref cursor);
-        Assert.Equal(3, cursor);
-        Key(Render.Key.Enter);
-        Assert.True(Strip(ref from, ref to, ref cursor));
+        Assert.True(Strip(ref from, ref to, ref handle));
         Assert.Equal((1, 3), (from, to));
-        // The cursor stops at the ends, and picking the only section of the stretch changes nothing.
-        Key(Render.Key.Right);
-        Strip(ref from, ref to, ref cursor);
-        Assert.Equal(3, cursor);
-        Find("Verse");
+        // Select switches to the end.
+        Key(Render.Key.Enter);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal(1, handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal((1, 1), (from, to));
+        Find("2. Verse   0:10 – 0:30");
     }
 
     [Fact]
-    public void A_click_on_a_section_strip_picks_the_section_under_the_pointer()
+    public void A_pointer_drags_the_nearer_end_of_a_section_strip()
     {
-        int from = 0, to = 3, cursor = 0;
-        Strip(ref from, ref to, ref cursor);
-        // The bar is the panel's width: 40 of 60 seconds in is the chorus.
-        Click(Area.X + Area.W * 40 / 60, Area.Y + 20);
-        Strip(ref from, ref to, ref cursor);
-        Strip(ref from, ref to, ref cursor);
-        Assert.Equal((2, 2), (from, to));
+        int from = 0, to = 3, handle = 0;
+        Strip(ref from, ref to, ref handle);
+        // 40 of 60 seconds in: nearer the end, whose nearest section edge is the chorus's end at 50.
+        Click(Area.X + Area.W * 46 / 60, Area.Y + 20);
+        Strip(ref from, ref to, ref handle);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal((0, 2), (from, to));
     }
 }
 

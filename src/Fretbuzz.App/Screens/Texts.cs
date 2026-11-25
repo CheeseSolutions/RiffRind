@@ -353,7 +353,7 @@ internal static class Texts
         ["practice.to"] = "To",
         ["practice.speed"] = "Speed",
         ["practice.loop"] = "Repeat",
-        ["practice.what"] = "What to practice: move over the sections, select one, select another to extend to it",
+        ["practice.what"] = "What to practice: move the two ends of the bar over the sections",
         ["practice.all"] = "Whole song",
         ["pause.more"] = "More (record, about the song, settings)",
         ["pause.less"] = "Less",

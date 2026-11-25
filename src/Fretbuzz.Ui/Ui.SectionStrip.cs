@@ -9,50 +9,60 @@ public readonly record struct StripBlock(string Name, float Start, float End, fl
 public sealed partial class Ui
 {
     /// <summary>
-    /// A song as one bar, a block per section as wide as it is long, for choosing the stretch to practice
-    /// (<paramref name="from"/> to <paramref name="to"/>, both included). Left and Right move over the sections;
-    /// Confirm (or a click) on a section outside the stretch extends the stretch to it, on one inside it makes
-    /// that section alone the stretch. The line under the bar names the section the cursor is on and says what
-    /// Confirm would do. True when the stretch changed.
+    /// A song as one bar, a block per section as wide as it is long, with two handles that choose the stretch to
+    /// practice (<paramref name="from"/> to <paramref name="to"/>, both included). The handles snap to the sections'
+    /// edges. Left and Right move the active handle a section; Confirm switches to the other handle; a pointer drags
+    /// whichever handle is nearer. The line under the bar names the stretch and says which handle moves. True when
+    /// the stretch changed.
     /// </summary>
-    /// <param name="cursor">The section the cursor is on; the caller keeps it between frames.</param>
+    /// <param name="handle">0: the start handle moves, 1: the end handle; the caller keeps it between frames.</param>
     /// <param name="position">Where the song is, in the blocks' time; outside every block for none.</param>
-    public bool SectionStrip(ReadOnlySpan<char> id, ReadOnlySpan<StripBlock> blocks, ref int from, ref int to, ref int cursor, float position = float.NaN)
+    public bool SectionStrip(ReadOnlySpan<char> id, ReadOnlySpan<StripBlock> blocks, ref int from, ref int to, ref int handle, float position = float.NaN)
     {
-        const float barHeight = 44, captionHeight = 22;
+        const float barHeight = 44, captionHeight = 22, knobWidth = 10;
         var rect = Reserve(barHeight + captionHeight);
         if (blocks.Length == 0) return false;
-        var bar = rect with { H = barHeight };
-        var i = Interact(Id(id), bar);
-        cursor = Math.Clamp(cursor, 0, blocks.Length - 1);
-        int a = Math.Clamp(Math.Min(from, to), 0, blocks.Length - 1), b = Math.Clamp(Math.Max(from, to), 0, blocks.Length - 1);
+        var bar = rect with { X = rect.X + knobWidth / 2, W = rect.W - knobWidth, H = barHeight };
+        var i = Interact(Id(id), rect with { H = barHeight });
+        handle = Math.Clamp(handle, 0, 1);
+        var last = blocks.Length - 1;
+        int a = Math.Clamp(Math.Min(from, to), 0, last), b = Math.Clamp(Math.Max(from, to), 0, last);
+        int oldA = a, oldB = b;
 
         float start = blocks[0].Start, length = Math.Max(1e-3f, blocks[^1].End - start);
         float X(float time) => bar.X + bar.W * Math.Clamp((time - start) / length, 0, 1);
 
-        var pick = false;
         if (i.Focused)
         {
-            if (Input.Take(NavAction.Left)) cursor = Math.Max(0, cursor - 1);
-            if (Input.Take(NavAction.Right)) cursor = Math.Min(blocks.Length - 1, cursor + 1);
+            var step = (Input.Take(NavAction.Left) ? -1 : 0) + (Input.Take(NavAction.Right) ? 1 : 0);
+            if (handle == 0) a = Math.Clamp(a + step, 0, b);
+            else b = Math.Clamp(b + step, a, last);
+            if (i.Activated && !i.ByPointer) handle = 1 - handle;
         }
-        if (i.Hovered || i.ByPointer)
-            for (var k = 0; k < blocks.Length; k++)
-                if (_pointer.X >= X(blocks[k].Start) && _pointer.X < X(blocks[k].End)) { if (i.ByPointer || Input.PointerPressed) cursor = k; break; }
-        if (i.Activated) pick = true;
-
-        var changed = false;
-        if (pick)
+        // The handle nearer to where the pointer went down follows it from edge to edge.
+        if (i.Hovered && Input.PointerPressed) handle = MathF.Abs(_pointer.X - X(blocks[a].Start)) <= MathF.Abs(_pointer.X - X(blocks[b].End)) ? 0 : 1;
+        if (i.Held || i.ByPointer)
         {
-            var (na, nb) = cursor < a ? (cursor, b) : cursor > b ? (a, cursor) : (cursor, cursor);
-            changed = na != a || nb != b;
-            (a, b) = (na, nb);
-            (from, to) = (a, b);
+            if (handle == 0)
+            {
+                var best = 0;
+                for (var k = 1; k <= b; k++)
+                    if (MathF.Abs(_pointer.X - X(blocks[k].Start)) < MathF.Abs(_pointer.X - X(blocks[best].Start))) best = k;
+                a = best;
+            }
+            else
+            {
+                var best = last;
+                for (var k = a; k < last; k++)
+                    if (MathF.Abs(_pointer.X - X(blocks[k].End)) < MathF.Abs(_pointer.X - X(blocks[best].End))) best = k;
+                b = best;
+            }
         }
+        var changed = a != oldA || b != oldB;
+        if (changed) (from, to) = (a, b);
 
-        // The bar.
+        // The bar: the sections, those in the stretch lit.
         Draw.Rect(Px(bar), Theme.Inset, Theme.Radius * Unit);
-        var showCursor = i.Focused || i.Hovered;
         for (var k = 0; k < blocks.Length; k++)
         {
             var block = blocks[k];
@@ -68,28 +78,29 @@ public sealed partial class Ui
             }
             if (cell.W >= TextWidth(block.Name, TextStyle.Small) + 8)
                 TextIn(cell, block.Name, Disabled ? Theme.TextDisabled : inside ? Theme.Text : Theme.TextDim, TextStyle.Small, Align.Center);
-            if (showCursor && k == cursor && !Disabled)
-                Draw.Border(Px(cell), i.Focused && FocusVisible ? Theme.Text : Theme.TextDim, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), 3 * Unit);
         }
         if (position >= start && position <= start + length)
             Draw.Rect(Px(new RectF(X(position) - 1, bar.Y, 2, bar.H)), Theme.Text);
-        FocusMark(bar, i);
+        // The two handles at the stretch's edges; the one that moves is the brighter.
+        var active = (i.Focused || i.Hovered || i.Held) && !Disabled;
+        for (var h = 0; h < 2; h++)
+        {
+            var x = h == 0 ? X(blocks[a].Start) : X(blocks[b].End);
+            var color = Disabled ? Theme.TextDisabled : active && h == handle ? Theme.Text : Vector4.Lerp(Theme.TextDim, Theme.Accent, 0.5f);
+            Draw.Rect(Px(new RectF(x - knobWidth / 2, bar.Y - 3, knobWidth, bar.H + 6)), color, knobWidth / 2 * Unit);
+        }
+        FocusMark(rect with { H = barHeight }, i);
 
-        // Under it: the stretch, or the section under the cursor and what Confirm does with it.
+        // Under it: the stretch, and which handle Left and Right move.
         var caption = new RectF(rect.X + 2, bar.Bottom, rect.W - 4, captionHeight);
         Span<char> text = stackalloc char[160];
-        var n = 0;
-        if (showCursor && !Disabled)
-        {
-            var c = blocks[cursor];
-            text.TryWrite($"{cursor + 1}. {c.Name}  {(int)c.Start / 60}:{(int)c.Start % 60:00}", out n);
-            if (c.Score >= 0 && text[n..].TryWrite($"  ·  {c.Score * 100:0} %", out var more)) n += more;
-            var what = cursor < a || cursor > b ? "ui.strip.extend" : a != b ? "ui.strip.only" : "";
-            if (what.Length > 0) TextIn(caption, Strings[what], Theme.TextDim, TextStyle.Small, Align.Right);
-        }
-        else if (a == b) text.TryWrite($"{a + 1}. {blocks[a].Name}", out n);
-        else text.TryWrite($"{a + 1}. {blocks[a].Name}  →  {b + 1}. {blocks[b].Name}", out n);
+        int n;
+        int s0 = (int)blocks[a].Start, s1 = (int)blocks[b].End;
+        if (a == b) text.TryWrite($"{a + 1}. {blocks[a].Name}   {s0 / 60}:{s0 % 60:00} – {s1 / 60}:{s1 % 60:00}", out n);
+        else text.TryWrite($"{a + 1}. {blocks[a].Name}  →  {b + 1}. {blocks[b].Name}   {s0 / 60}:{s0 % 60:00} – {s1 / 60}:{s1 % 60:00}", out n);
         TextIn(caption, text[..n], Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small);
+        if (i.Focused && !Disabled)
+            TextIn(caption, Strings[handle == 0 ? "ui.strip.start" : "ui.strip.end"], Theme.TextDim, TextStyle.Small, Align.Right);
         return changed;
     }
 }

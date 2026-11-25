@@ -68,7 +68,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             ui.Label(shell.T("practice.what"), TextStyle.Small, dim: true);
             ui.BeginDisabled(!practice.Loop);
             var position = (float)(session.ChartTime);
-            var stretch = ui.SectionStrip("sections", practice.Blocks, ref practice.From, ref practice.To, ref practice.Cursor, position);
+            var stretch = ui.SectionStrip("sections", practice.Blocks, ref practice.From, ref practice.To, ref practice.Handle, position);
             ui.EndDisabled();
             ui.BeginRow([0, 0]);
             var loop = ui.Toggle(shell.T("practice.loop"), ref practice.Loop);
