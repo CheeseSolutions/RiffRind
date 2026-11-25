@@ -16,7 +16,8 @@ internal sealed class Practice
     public Practice(Song song, PartProgress? progress = null)
     {
         Sections = song.Sections.Count > 0 ? song.Sections : [new Section("Song", 0, song.Length)];
-        Blocks = [.. Sections.Select(s => new StripBlock(s.Name, (float)s.Start, (float)s.End,
+        // The first block reaches back to the song's top: what sounds before the first marker belongs to it.
+        Blocks = [.. Sections.Select((s, k) => new StripBlock(s.Name, k == 0 ? 0 : (float)s.Start, (float)s.End,
             progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? (float)done.Best : -1))];
         To = Sections.Count - 1;
     }
@@ -38,7 +39,11 @@ internal sealed class Practice
     /// <summary>Percent of the recorded speed.</summary>
     public float Speed = 100;
 
-    public double Start => Sections[Math.Min(From, To)].Start;
+    /// <summary>
+    /// Where the stretch starts. From the first section on it is the song's very top: charts mark their first section
+    /// at the first note, and a run of the whole song must not skip what the band plays before it.
+    /// </summary>
+    public double Start => Math.Min(From, To) == 0 ? Math.Min(0, Sections[0].Start) : Sections[Math.Min(From, To)].Start;
     public double End => Sections[Math.Max(From, To)].End;
 
     /// <summary>Puts the choice on the session.</summary>

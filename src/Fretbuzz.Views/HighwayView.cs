@@ -16,7 +16,11 @@ public sealed class HighwayView : IDisposable
 {
     private const float FretWidth = 1f, StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
     /// <summary>Where the fret markers lie: on the floor between the strings and the fret numbers.</summary>
-    private const float MarkerZ = 0.5f;
+    private const float MarkerZ = 0.3f, NumberZ = 0.64f;
+    /// <summary>The fretboard in front of the strings, from just behind them to past the fret numbers. The distances in front
+    /// of the strings are times the camera's zoom, so the board ends at the picture's edge however wide the picture is.</summary>
+    private const float BoardNear = 0.84f, BoardFar = -0.06f;
+    private static ReadOnlySpan<int> MarkerFrets => [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
     private static readonly Vector3 Background = ViewColors.Background;
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
@@ -27,7 +31,7 @@ public sealed class HighwayView : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _lastDraw;
     private readonly HighwayCamera _camera = new();
-    private float _camX, _camWidth = 4;
+    private float _camX, _camWidth = 4, _zoom = 1.1f;
     private Matrix4x4 _viewProj;
     private int _width, _height;
     private float _textScale;
@@ -99,7 +103,7 @@ public sealed class HighwayView : IDisposable
         _camX = FretLineX(0) + Mirror * _camera.Center * FretWidth;
         _camWidth = _camera.Width;
         // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
-        var zoom = 0.9f + _camWidth * 0.05f;
+        var zoom = _zoom = 0.9f + _camWidth * 0.05f;
         var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
         // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
         var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
@@ -133,20 +137,36 @@ public sealed class HighwayView : IDisposable
             var c = f == 0 ? new Vector4(0.75f, 0.72f, 0.62f, 1) : f % 12 == 0 ? new Vector4(0.6f, 0.6f, 0.7f, 1) : new Vector4(0.32f, 0.32f, 0.4f, 1);
             _opaque.Add(new Vector3(FretLineX(f), -0.02f, mid), new Vector3(f == 0 ? 0.05f : 0.015f, 0.012f, half), c);
         }
-        // The fret markers, as on a neck: a faint lane on the usual frets and, in front of the strings where the
-        // hand is looked for, the inlay itself (two on the octaves).
-        var inlay = new Vector4(0.62f, 0.62f, 0.7f, 1);
-        foreach (var f in (ReadOnlySpan<int>)[3, 5, 7, 9, 12, 15, 17, 19, 21, 24])
+        // The fret markers: a faint lane on the usual frets all the way down the highway.
+        foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
             _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretWidth / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+        }
+        // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
+        // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar.
+        float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
+        float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
+        var top = BaseY + (chart.Strings - 1) * StringGap + 0.09f;
+        Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
+        _opaque.Add(new Vector3(neckCenter, -0.03f, boardZ), new Vector3(neckHalf, 0.03f, boardHalf), wood);
+        for (var f = 0; f <= frets; f++)
+        {
+            var w = f == 0 ? 0.05f : 0.022f;
+            _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
+            _opaque.Add(new Vector3(FretLineX(f), top / 2, 0), new Vector3(w * 0.7f, top / 2, 0.014f), f == 0 ? bone : wire);
+        }
+        foreach (var f in MarkerFrets)
+        {
+            if (f > frets) break;
             var x = FretX(f);
+            var size = new Vector3(0.12f, 0.004f, 0.12f);
             if (f % 12 == 0)
             {
-                _opaque.Add(new Vector3(x - 0.2f, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
-                _opaque.Add(new Vector3(x + 0.2f, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
+                _opaque.Add(new Vector3(x - 0.22f, 0.002f, markerZ), size, inlay);
+                _opaque.Add(new Vector3(x + 0.22f, 0.002f, markerZ), size, inlay);
             }
-            else _opaque.Add(new Vector3(x, -0.02f, MarkerZ), new Vector3(0.085f, 0.006f, 0.085f), inlay);
+            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay);
         }
         // The strings at the now line.
         for (var s = 0; s < chart.Strings; s++)
@@ -435,11 +455,11 @@ public sealed class HighwayView : IDisposable
         var hand = chart.HandAt(time);
         for (var f = 1; f <= chart.MaxFret; f++)
         {
-            if (!Project(new Vector3(FretX(f), -0.05f, 1.0f), out var p, out var scale)) continue;
+            if (!Project(new Vector3(FretX(f), 0.01f, NumberZ * _zoom), out var p, out var scale)) continue;
             var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);
             f.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(13 * scale, 9, 26) * _textScale,
-                inHand ? new Vector4(1, 1, 1, 1) : new Vector4(0.55f, 0.55f, 0.62f, 1), face: inHand ? 1 : 0);
+                inHand ? new Vector4(1, 1, 1, 1) : new Vector4(0.72f, 0.7f, 0.68f, 1), face: inHand ? 1 : 0);
         }
     }
 

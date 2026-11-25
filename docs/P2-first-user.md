@@ -24,3 +24,12 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 - The camera on a chord-heavy rhythm part: it should hardly move. `HighwayCamera`'s constants (`Lookahead`,
   `MaxKept`, `NarrowAfter`, the smoothing time) are the knobs.
 - Leave practice, open the same song in Play: it must start at 0:00.
+
+## Second round (user, 2026-11-25)
+
+- **A whole-song practice run skipped the song's intro.** Rocksmith charts mark their first section just before the
+  first note (Hurricane: 17 s in), and the stretch started 2 s before its first section. A stretch that begins with
+  the first section now starts at the song's top (`Practice.Start`); the strip's first block reaches back to 0.
+- **The neck at the strings is a neck** (`HighwayView.DrawNeck`): a fretboard in front of the strings with fret
+  wires, inlays (two on 12 and 24) and the fret numbers on it, and every wire stands up behind the strings as a fret
+  bar. Its depth follows the camera's zoom, so the numbers are no longer cut off in the narrow picture.
