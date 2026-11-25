@@ -9,9 +9,8 @@ namespace Fretbuzz.App.Screens;
 /// <summary>
 /// Profiles (docs/flows.md): the humans playing. The list on the left; on the right the focused profile: its name,
 /// how it sees charts, how strictly it is judged, how it drives the menus. One profile always stays.
-/// Opened with <paramref name="edit"/>, it starts on that profile's name (a player just added from the main menu).
 /// </summary>
-internal sealed class ProfilesScreen(ShellContext shell, string? edit = null) : IScreen
+internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 {
     private static readonly NavHint[] Hints =
     [
@@ -29,13 +28,6 @@ internal sealed class ProfilesScreen(ShellContext shell, string? edit = null) : 
     {
         var settings = shell.App.Settings;
         var profiles = settings.Profiles;
-        var enter = false;
-        if (edit is not null)
-        {
-            for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == edit) _selected = i;
-            edit = null;
-            enter = true;
-        }
         _selected = Math.Clamp(_selected, 0, profiles.Count - 1);
         var profile = profiles[_selected];
         if (profile.Id != _focused)
@@ -69,7 +61,7 @@ internal sealed class ProfilesScreen(ShellContext shell, string? edit = null) : 
             _selected = settings.Profiles.Count - 1;
         }
         ui.EndPanel();
-        if (activated >= 0 || enter) ui.FocusNext();
+        if (activated >= 0) ui.FocusNext();
 
         ui.BeginPanel(new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H), frame: true);
         ui.BeginFocusGroup();

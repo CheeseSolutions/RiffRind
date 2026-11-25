@@ -336,7 +336,6 @@ internal static class Texts
         ["seats.title"] = "Who plays",
         ["seats.level"] = "Level",
         ["seats.profile"] = "Player",
-        ["seats.profile.new"] = "New player...",
         ["seats.gear"] = "Instrument",
         ["seats.tone"] = "Tone",
         ["seats.none"] = "No guitar is plugged in.",
