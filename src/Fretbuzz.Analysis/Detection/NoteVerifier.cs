@@ -77,6 +77,8 @@ public sealed class NoteVerifier
     private readonly double[] _energies = new double[512];
     private readonly Action<long> _addOnset;
     private long _position;
+    // The latest attack a note played on purpose was anchored on (ExpectedGroup.Deliberate).
+    private long _claimed = long.MinValue;
     // The input's noise floor: RMS of 10 ms blocks over the last 30 s, their 1st percentile (playing rarely stops
     // for long, so a short window measures the quiet ends of notes instead).
     private readonly double[] _blockRms = new double[3000], _sortedRms = new double[3000];
@@ -261,12 +263,15 @@ public sealed class NoteVerifier
     }
 
     /// <summary>The offset (samples) of the detected onset nearest <paramref name="start"/> within ±<paramref name="window"/>, if any.</summary>
-    private long? NearestOnset(long start, long window)
+    /// <param name="after">Onsets at or before this sample are not looked at (taken by an earlier note).</param>
+    private long? NearestOnset(long start, long window, long after = long.MinValue)
     {
         long? best = null;
         for (var k = 0; k < _onsetCount; k++)
         {
-            var d = _onsets[(_onsetHead + k) % _onsets.Length] - start;
+            var at = _onsets[(_onsetHead + k) % _onsets.Length];
+            if (at <= after) continue;
+            var d = at - start;
             if (Math.Abs(d) <= window && (best is null || Math.Abs(d) < Math.Abs(best.Value))) best = d;
         }
         return best;
@@ -361,10 +366,12 @@ public sealed class NoteVerifier
         // Anchor on the player's attack: the detected onset nearest the expected time, within the timing window.
         var shift = 0L;
         var timing = double.NaN;
-        if (TimingWindow > 0 && NearestOnset(expected.Start, (long)(TimingWindow * _rate)) is { } best)
+        // A note played on purpose takes its attack for itself: one pluck doesn't play the notes around it as well.
+        if (TimingWindow > 0 && NearestOnset(expected.Start, (long)(TimingWindow * _rate), expected.Deliberate ? _claimed : long.MinValue) is { } best)
         {
             shift = best;
             timing = best / (double)_rate;
+            if (expected.Deliberate) _claimed = Math.Max(_claimed, expected.Start + best);
         }
         Remember(expected.Id, shift);
         var g = shift == 0 ? expected : expected with { Start = expected.Start + shift, Last = expected.Last + shift, Next = expected.Next == long.MaxValue ? long.MaxValue : expected.Next + shift };

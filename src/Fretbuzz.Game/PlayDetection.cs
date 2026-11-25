@@ -52,7 +52,8 @@ public sealed class PlayDetection : IDisposable
 
     /// <summary>
     /// Practice: a missed note stops the song there until it is played (<see cref="Holding"/>). The miss is known a
-    /// moment after the note, so the song steps back to it; notes played in time pass without a stop.
+    /// moment after the note, so the song steps back to it; notes played in time pass without a stop. Every note is
+    /// judged as played on purpose (<see cref="ExpectedGroup.Deliberate"/>): its own attack, at least the normal rules.
     /// </summary>
     public bool WaitForNotes { get; set; }
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
@@ -160,7 +161,10 @@ public sealed class PlayDetection : IDisposable
             if (start is null) break;
             long next = long.MaxValue;
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
-            if (g.Time >= chartTime - 0.05) _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+            // Waiting for notes is for learning them: every note must be played on purpose, each with its own attack
+            // (a pluck doesn't carry the notes after it, a string ringing on doesn't count).
+            if (g.Time >= chartTime - 0.05)
+                _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = WaitForNotes });
             _nextGroup++;
         }
     }

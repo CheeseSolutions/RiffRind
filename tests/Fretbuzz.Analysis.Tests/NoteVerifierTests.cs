@@ -113,6 +113,21 @@ public class NoteVerifierTests
         Assert.False(v.Single().Hit, v.Single().Features.ToString());
     }
 
+    [Fact]
+    public void One_pluck_plays_one_note_played_on_purpose()
+    {
+        // A quick run, struck once: the second note is 80 ms later, within the first's timing window.
+        var audio = new float[Rate * 2];
+        Pluck(audio, 0.5, 57, 0.3);
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient, KnownNoiseFloor = 0.0005 };
+        verifier.Expect(At(1, 0.5, 57) with { Deliberate = true });
+        verifier.Expect(At(2, 0.58, 57) with { Deliberate = true });
+        var v = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 480) verifier.Push(audio.AsSpan(i, Math.Min(480, audio.Length - i)), v);
+        Assert.True(v.Single(x => x.GroupId == 1).Hit, v.Single(x => x.GroupId == 1).Features.ToString());
+        Assert.False(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
+    }
+
     [Theory]
     [InlineData(40)]   // low E
     [InlineData(52)]
