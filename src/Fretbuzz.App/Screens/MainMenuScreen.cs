@@ -61,7 +61,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
 /// <summary>
 /// Who plays (docs/flows.md), from the player's side: per seat who they are (the profile), what they play (the gear
 /// on that input), the tone it plays and how loud it is being played right now. Each choice is a dropdown. Changing
-/// the profile to one that sits elsewhere swaps the two; choosing another instrument puts the current one on standby.
+/// the profile to one that sits elsewhere swaps the two, and the last entry adds a new player; choosing another instrument puts the current one on standby.
 /// Strum to see which seat is yours.
 /// </summary>
 internal sealed class SeatsPanel(ShellContext shell)
@@ -109,7 +109,17 @@ internal sealed class SeatsPanel(ShellContext shell)
 
             var profile = 0;
             for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) profile = i;
-            if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames)) settings.Assign(k, profiles[profile].Id);
+            if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames))
+            {
+                if (profile < profiles.Count) settings.Assign(k, profiles[profile].Id);
+                else
+                {
+                    // The last entry: a new player sits down here and goes to Profiles to get a name.
+                    var added = settings.AddProfile();
+                    settings.Assign(k, added.Id);
+                    shell.Screens.Push(new ProfilesScreen(shell, added.Id));
+                }
+            }
 
             var gears = _gears[k];
             var gear = Math.Max(0, Array.FindIndex(gears, g => g.Id == seat.Gear.Id));
@@ -138,7 +148,7 @@ internal sealed class SeatsPanel(ShellContext shell)
         _seatsSeen = seats;
         _machineSeen = settings.Machine;
         _toneVersion = library.Version;
-        _profileNames = [.. profiles.Select(p => p.Name)];
+        _profileNames = [.. profiles.Select(p => p.Name), shell.T("seats.profile.new")];
         var tones = library.All;
         _toneNames = [$"{shell.T("gear.tone.default")} ({settings.Machine.DefaultTone})", .. tones.Select(t => t.Name)];
         foreach (var seat in seats)

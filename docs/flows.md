@@ -29,7 +29,8 @@ older builds are simply not read.
 Left: **Play · Studio · Tuner · Profiles · Gear · Settings · Quit**. (A "Continue" with the last song was removed
 at the user's request, 2026-11-25: picking a song or a practice stretch should be quick from Play itself.)
 
-Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken), the instrument (the
+Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken; "New player..." adds one,
+seats it and opens Profiles on its name), the instrument (the
 gears on that input; picking another puts the current one on standby), its tone and a level meter. The choices
 are dropdowns. Strum to see which seat is yours. With no gear plugged in it says how to get one.
 
