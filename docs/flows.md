@@ -93,10 +93,16 @@ stays inside the stretch; only choosing another stretch moves the song.
 
 ## Studio
 
-The tone library: built-in and own tones, each named, each heard at once on every seat while it is focused.
-New, duplicate, rename, delete; edit (the pedalboard); "use as <gear>'s tone"; record (DI, processed or both).
-Edits are saved as they are made; an edited built-in tone becomes an own tone of the same name ("Reset" brings the
-built-in one back).
+The tone library: built-in and own tones, each named, the chosen one heard at once on every seat.
+Left: the tone as a dropdown, then new, clone, rename, delete; "use as <gear>'s tone"; the DSP load; record (DI,
+processed or both). Right: the tone itself as a pedalboard, edited in place (user's layout, 2026-11-25; the separate
+tone editor screen is gone). Pedals in signal order from IN to OUT, joined by cables, wrapping into rows; an effect
+is a pedal with knobs (Confirm grabs one, the arrows turn it; dragging up and down, the wheel), selectors for its
+choices and a footswitch with an LED for bypass. Amp and cabinet are heads with their model / IR as a dropdown (the
+searchable picker), Rename and Folder. A CLAP/VST3 plugin is a box that opens its own window and its parameter
+list (`PluginParamsScreen`). Over every pedal: move left, move right, reset, remove. "Add an effect" appends.
+Edits are saved as they are made; an edited built-in tone becomes an own tone of the same name ("Reset to built-in"
+brings the built-in one back).
 
 Amp models, cabinet IRs and plugins are shown by name (the model's own metadata, else a cleaned file name; the
 folder as group), not as file paths, and can be given another name.

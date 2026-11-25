@@ -41,7 +41,7 @@ foundations, and what is proposed per screen. **The per-screen work waits for th
 | Play | The bar: title left, score middle, time right, no key hints (they go to the pause menu); progress line thicker with section ticks; countdown before the first note and after a seek |
 | Pause / practice | Practice controls and the menu as two columns on wide windows, so nothing scrolls |
 | Tuner | The needle and the note name much bigger; strings as a row under it; the tuning controls in a side column |
-| Studio / tone editor | The chain as blocks in signal order with on/off visible; the focused block's controls beside it |
+| Studio / tone editor | **Done (2026-11-25, the user's layout):** tone dropdown + actions + recording on the left, the chain as a pedalboard on the right (`Pedalboard`, `Ui.Knob`/`Footswitch`/`Selector`) |
 | Profiles / Gear | Group the rows (View · Detection · Controls); destructive actions apart and red |
 | Settings / Details | Tabs or a section list on the left instead of one long scroll; Details as a table |
 | Setup | The other three steps like the sound step: one thing to do, one confirmation, the rest folded |
