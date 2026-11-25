@@ -282,7 +282,8 @@ public sealed class PlayDetection : IDisposable
         {
             var groups = chart.Groups;
             if (_followNotes is null || _followNotes.Length != groups.Length)
-                _followNotes = [.. groups.Select((g, k) => new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch))];
+                _followNotes = [.. groups.Select((g, k) => DetectionPlan.BendRange(chart, k) is var (low, high)
+                    ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default)];
             var (from, to) = JudgedRange(chart);
             var start = 0;
             while (start < groups.Length && (groups[start].Time < chartTime - 0.05 || groups[start].Time < from)) start++;

@@ -40,6 +40,26 @@ public static class DetectionPlan
         return pitch;
     }
 
+    /// <summary>
+    /// How far a group's attack may sound from its <see cref="NoteGroup.Midis"/> because of bends (semitones): a
+    /// bend may be on its way up during the attack (up to the bend's top), a pre-bend may be picked unbent and pushed
+    /// up at once (down to the fretted pitch). (0, 0) without bends.
+    /// </summary>
+    public static (double Low, double High) BendRange(ChartData chart, int group)
+    {
+        double low = 0, high = 0;
+        var g = chart.Groups[group];
+        for (var i = g.First; i < g.First + g.Count; i++)
+        {
+            if (chart.GroupOfNote[i] != group || chart.Notes[i].Bend is not { Length: > 0 } bend) continue;
+            var n = chart.Notes[i];
+            var pre = bend[0].Time <= n.Time + 0.01 && bend[0].Semitones > 0 ? Math.Round(bend[0].Semitones) : 0;
+            low = Math.Min(low, -pre);
+            high = Math.Max(high, n.MaxBend - pre);
+        }
+        return (low, high);
+    }
+
     private static bool Unpitched(in Note n) => n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic);
 
     internal static (NoteGroup[], int[], NoteHold[], int[]) Build(Note[] notes, Track track)

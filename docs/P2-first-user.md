@@ -95,6 +95,13 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   recording this way. Synthesized bad take of the test chart: 32 notes played by the right pluck, 96 wrong plucks
   rejected. The user's Hurricane recordings: each E4 pluck plays one note; extra attacks between plucks are rejected.
   Seen there: some real E4+B4 strums count one string of two, so the song waits a moment (strict, not lenient).
+- **The high e's fret-22 bends could not be got past** (Hurricane's Riff: D6 bent a whole tone, there 0.12 s after
+  the pick, and a pre-bend sounding E6). The attack window (15-60 ms after the pick) catches a fast bend on its way
+  up, where neither pitch matches: synthesized, a bend reaching the tone in 60 ms was refused. A bent note is now
+  tried along its bend, every half semitone (`ExpectedGroup.BendLow`/`BendHigh`, `FollowNote`, from
+  `DetectionPlan.BendRange`: up to the bend's top, down to the fretted pitch for a pre-bend). Bends reaching the tone
+  in 0, 30, 60 and 120 ms are followed; a note two or five frets low or an octave below is not.
+  `--chart` shows bend points.
 - The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).

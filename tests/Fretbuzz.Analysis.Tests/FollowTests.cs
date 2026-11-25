@@ -38,4 +38,49 @@ public class FollowTests
         Assert.Equal([(0L, 0.3), (1L, 1.3), (2L, 2.3)], played);
         Assert.Equal(3, verifier.FollowPosition);
     }
+
+    /// <summary>A pluck whose pitch bends up by <paramref name="semitones"/> over <paramref name="bendSeconds"/> from the attack.</summary>
+    private static void BentPluck(float[] x, double time, int midi, double semitones, double bendSeconds, double amplitude = 0.3)
+    {
+        var start = (int)(time * Rate);
+        var random = new Random(midi);
+        double phase = 0;
+        for (var i = 0; start + i < x.Length && i < Rate; i++)
+        {
+            var t = i / (double)Rate;
+            var f0 = Fretbuzz.Music.Notes.Frequency(midi + semitones * (bendSeconds <= 0 ? 1 : Math.Min(1, t / bendSeconds)));
+            phase += 2 * Math.PI * f0 / Rate;
+            double v = 0;
+            for (var h = 1; h <= 14 && h * f0 < 8000; h++) v += Math.Exp(-t * (2 + 0.8 * h)) * Math.Sin(h * phase + h) / h;
+            var click = i < Rate / 400 ? (random.NextDouble() * 2 - 1) * Math.Exp(-t * 3000) : 0;
+            x[start + i] += (float)(amplitude * v + 0.3 * click);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.12)]  // picked, then bent up a whole tone, there 0.12 s later (Hurricane's high D6 bends)
+    [InlineData(0.06)]
+    [InlineData(0.03)]
+    [InlineData(0.0)]   // bent before the pick
+    public void A_bent_note_is_followed(double bendSeconds)
+    {
+        var audio = Noise(2);
+        BentPluck(audio, 0.4, 86, 2, bendSeconds);
+        // As the chart has it: a bend up from D6, or a pre-bend sounding E6 at the attack.
+        var note = bendSeconds <= 0 ? new FollowNote(0, [88]) { BendLow = -2 } : new FollowNote(0, [86]) { BendHigh = 2 };
+        var verdicts = Run(audio, [note], out var verifier);
+        Assert.True(verifier.FollowPosition == 1, string.Join("\n", verdicts.Select(v => v.ToString())));
+    }
+
+    [Theory]
+    [InlineData(84)]  // two frets low
+    [InlineData(81)]
+    [InlineData(74)]  // the octave below
+    public void A_wrong_note_does_not_play_a_bend(int played)
+    {
+        var audio = Noise(2);
+        NoteVerifierTests.Pluck(audio, 0.4, played);
+        var verdicts = Run(audio, [new FollowNote(0, [86]) { BendHigh = 2 }], out var verifier);
+        Assert.True(verifier.FollowPosition == 0, string.Join("\n", verdicts.Select(v => v.ToString())));
+    }
 }

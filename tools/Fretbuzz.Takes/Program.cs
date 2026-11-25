@@ -49,7 +49,7 @@ if (args.Contains("--chart"))
         var g = chart.Groups[gi];
         if (g.Time < from || g.Time > to) continue;
         var notes = string.Join(" ", Enumerable.Range(g.First, g.Count).Where(i => chart.GroupOfNote[i] == gi).Select(i => chart.Notes[i])
-            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}"));
+            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}{(n.Bend is { Length: > 0 } b ? " bend[" + string.Join(" ", b.Select(p => $"{p.Time - n.Time:0.00}:{p.Semitones:0.#}")) + "]" : "")}"));
         Console.WriteLine($"  #{gi,-4} {g.Time,8:0.000}  {notes,-40} {(g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))))}");
     }
     return;
@@ -441,7 +441,8 @@ static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyLi
     Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
     var groups = chart.Groups;
-    var notes = groups.Select((g, k) => new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch)).ToArray();
+    var notes = groups.Select((g, k) => DetectionPlan.BendRange(chart, k) is var (low, high)
+        ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default).ToArray();
     var first = 0;
     while (first < groups.Length && groups[first].Time < from - 0.01) first++;
     // As the game: every attack judged against the next note to play; the song (simulated from the recording's

@@ -21,6 +21,15 @@ public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, in
     public bool Deliberate { get; init; }
 
     /// <summary>
+    /// A bent note: the attack may sound anywhere from <see cref="BendLow"/> to <see cref="BendHigh"/> semitones off
+    /// <see cref="Midis"/> (a bend on its way up during the attack window, a pre-bend picked unbent and pushed up at
+    /// once). Each half semitone of the range is tried; the note is played when one of them passes.
+    /// </summary>
+    public double BendLow { get; init; }
+    /// <inheritdoc cref="BendLow"/>
+    public double BendHigh { get; init; }
+
+    /// <summary>
     /// Notes the chart had just before (not in <see cref="Midis"/>) that probably still ring. They are not held
     /// against this group: a ringing note a fret or two away is no "stronger neighbour", and its partials are no
     /// sign of a lower note that this pitch would only be an overtone of. In a quick run the note before always rings.
@@ -52,7 +61,13 @@ public enum VerdictKind { Attack, Hold }
 public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError, VerdictKind Kind = VerdictKind.Attack, long Attack = -1);
 
 /// <summary>A note group to play in turn (<see cref="NoteVerifier.Follow"/>): its id for the verdicts, its pitches, whether it is unpitched.</summary>
-public readonly record struct FollowNote(long Id, int[] Midis, GroupKind Kind = GroupKind.Pitch);
+public readonly record struct FollowNote(long Id, int[] Midis, GroupKind Kind = GroupKind.Pitch)
+{
+    /// <summary>The bend range (semitones from <see cref="Midis"/>; see <see cref="ExpectedGroup.BendLow"/>).</summary>
+    public double BendLow { get; init; }
+    /// <inheritdoc cref="BendLow"/>
+    public double BendHigh { get; init; }
+}
 
 /// <summary>
 /// Score-informed note verification on a stream (M9, from S4). Push the input as it arrives and <see cref="Expect"/>
@@ -243,7 +258,7 @@ public sealed class NoteVerifier
             var attack = _attacks[0];
             var target = notes[_followAt];
             var next = _attacks.Count > 1 ? _attacks[1] : long.MaxValue;
-            var group = new ExpectedGroup(target.Id, attack, attack, next, target.Midis, _followCents, target.Kind) { Deliberate = true };
+            var group = new ExpectedGroup(target.Id, attack, attack, next, target.Midis, _followCents, target.Kind) { Deliberate = true, BendLow = target.BendLow, BendHigh = target.BendHigh };
             if (attack + Math.Max(early, AttackWindow(group) + (long)(0.02 * _rate)) > _position) return;
             _attacks.RemoveAt(0);
             if (attack <= _claimed || attack - _lastAccepted < (long)(MinAttackGap * _rate)) continue;
@@ -496,40 +511,49 @@ public sealed class NoteVerifier
         var strongest = _spectrum.Strongest(_after);
         foreach (var midi in set)
         {
-            var cents = g.Cents;
-            var salience = _spectrum.Salience(_after, midi, floor, set, cents: cents);
-            double neighbor = 0;
-            for (var d = -2; d <= 2; d++)
-                if (d != 0 && Array.IndexOf(set, midi + d) < 0 && Array.IndexOf(g.Ringing, midi + d) < 0)
-                    neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set, cents: cents));
-            var before = _spectrum.Salience(_before, midi, floor, set, cents: cents);
-            double strike = 0;
-            for (var i = 0; i < frames; i++)
+            // A bent note is tried along its bend, half a semitone at a time; the unbent pitch's features are reported when none passes.
+            NoteFeatures features = default, reported = default;
+            var accepted = false;
+            for (var bent = g.BendLow; ; bent = Math.Min(bent + 0.5, g.BendHigh))
             {
-                _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set, cents: cents);
-                if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
+                var cents = g.Cents + 100 * bent;
+                var salience = _spectrum.Salience(_after, midi, floor, set, cents: cents);
+                double neighbor = 0;
+                for (var d = -2; d <= 2; d++)
+                    if (d != 0 && Array.IndexOf(set, midi + d) < 0 && Array.IndexOf(g.Ringing, midi + d) < 0)
+                        neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set, cents: cents));
+                var before = _spectrum.Salience(_before, midi, floor, set, cents: cents);
+                double strike = 0;
+                for (var i = 0; i < frames; i++)
+                {
+                    _energies[i] = _spectrum.Energy(_frames[i], midi, frameFloor, set, cents: cents);
+                    if (i >= 4) strike = Math.Max(strike, _energies[i] - Math.Min(Math.Min(_energies[i - 4], _energies[i - 3]), _energies[i - 2]));
+                }
+                // Against the loudest thing sounding, and against lower notes this pitch is an overtone of.
+                var f0 = Music.Notes.Frequency(midi + cents / 100);
+                double low = 0;
+                for (var h = 1; h <= 3; h++) low = Math.Max(low, _spectrum.PeakAt(_after, h * f0));
+                var relative = 20 * Math.Log10(Math.Max(low, 1e-12) / strongest);
+                double sub = double.PositiveInfinity, subBefore = double.PositiveInfinity;
+                double own = _spectrum.Own(_after, midi, floor, cents), ownBefore = _spectrum.Own(_before, midi, floor, cents);
+                for (var k = 0; k < SubIntervals.Length; k++)
+                {
+                    if (midi - SubIntervals[k] < LowestNote || Array.IndexOf(set, midi - SubIntervals[k]) >= 0) continue;
+                    // The lower note itself rang on from the chart: only striking this pitch over it tells (SubRise).
+                    var others = Array.IndexOf(g.Ringing, midi - SubIntervals[k]) >= 0 ? default : g.Ringing.AsSpan();
+                    sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents, others));
+                    subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
+                }
+                var rise = PartialRise(f0, floor);
+                var fresh = Fresh(midi, set, cents, floor, strongest, rise);
+                var super = double.PositiveInfinity;
+                for (var k = 2; k <= 4; k++) super = Math.Min(super, _spectrum.Unshared(_after, midi, k, floor, cents, set));
+                features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh, super, rise);
+                if (bent == 0 || bent == g.BendLow) reported = features;
+                accepted = thresholds.Accept(features) && struck;
+                if (accepted || bent >= g.BendHigh) break;
             }
-            // Against the loudest thing sounding, and against lower notes this pitch is an overtone of.
-            var f0 = Music.Notes.Frequency(midi + cents / 100);
-            double low = 0;
-            for (var h = 1; h <= 3; h++) low = Math.Max(low, _spectrum.PeakAt(_after, h * f0));
-            var relative = 20 * Math.Log10(Math.Max(low, 1e-12) / strongest);
-            double sub = double.PositiveInfinity, subBefore = double.PositiveInfinity;
-            double own = _spectrum.Own(_after, midi, floor, cents), ownBefore = _spectrum.Own(_before, midi, floor, cents);
-            for (var k = 0; k < SubIntervals.Length; k++)
-            {
-                if (midi - SubIntervals[k] < LowestNote || Array.IndexOf(set, midi - SubIntervals[k]) >= 0) continue;
-                // The lower note itself rang on from the chart: only striking this pitch over it tells (SubRise).
-                var others = Array.IndexOf(g.Ringing, midi - SubIntervals[k]) >= 0 ? default : g.Ringing.AsSpan();
-                sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents, others));
-                subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
-            }
-            var rise = PartialRise(f0, floor);
-            var fresh = Fresh(midi, set, cents, floor, strongest, rise);
-            var super = double.PositiveInfinity;
-            for (var k = 2; k <= 4; k++) super = Math.Min(super, _spectrum.Unshared(_after, midi, k, floor, cents, set));
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh, super, rise);
-            var accepted = thresholds.Accept(features) && struck;
+            if (!accepted) features = reported;
             verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }
     }
