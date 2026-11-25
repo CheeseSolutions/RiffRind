@@ -6,8 +6,9 @@ using Fretbuzz.Game;
 namespace Fretbuzz.AppCore;
 
 /// <summary>
-/// The current <see cref="MachineSettings"/> (with the gears), the <see cref="Profile"/>s and the <see cref="Seats"/>
-/// worked out from them and the devices that are plugged in (docs/flows.md), and their files. Changes replace a
+/// The current <see cref="MachineSettings"/> (with the gears), the <see cref="Profile"/>s, the <see cref="Seats"/>
+/// worked out from them and the devices that are plugged in, the <see cref="Guests"/> added by hand and so the
+/// <see cref="Players"/> (docs/flows.md), and their files. Changes replace a
 /// whole record, raise <see cref="Changed"/> and are saved shortly after (<see cref="SaveIfDue"/>). One thread (the UI's).
 /// </summary>
 public sealed class SettingsStore
@@ -19,6 +20,8 @@ public sealed class SettingsStore
     private readonly PlayerSettings[] _players = new PlayerSettings[EngineAbi.MaxInputs];
     private List<(string Id, string Description)>? _inputs; // null: not listed yet, every gear counts as plugged in
     private IReadOnlyList<Seat> _seats = [];
+    private List<string> _guestIds = []; // the session only: not saved
+    private IReadOnlyList<Profile> _guests = [], _playing = [];
     private bool _machineDirty, _frozen;
     private double _saveAt = double.PositiveInfinity;
 
@@ -39,12 +42,53 @@ public sealed class SettingsStore
     public IReadOnlyList<Profile> Profiles => _profiles;
     /// <summary>The gears that are plugged in with the profiles playing them; seat k is engine input k. A new list whenever anything about them changes.</summary>
     public IReadOnlyList<Seat> Seats => _seats;
+    /// <summary>
+    /// Profiles added to the session by hand that have no input (yet): they get a part and a view, nothing is heard
+    /// or judged. An instrument plugged in goes to the first of them. Not saved. A new list whenever it changes.
+    /// </summary>
+    public IReadOnlyList<Profile> Guests => _guests;
+    /// <summary>
+    /// Everyone in the session: player k is seat k's profile, then the guests; at most
+    /// <see cref="EngineAbi.MaxInputs"/>. Player k has engine input k only while k &lt; <see cref="Seats"/>.Count.
+    /// A new list whenever it changes.
+    /// </summary>
+    public IReadOnlyList<Profile> Players => _playing;
+    /// <summary>Whether another player can join (<see cref="AddGuest"/>).</summary>
+    public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && _profiles.Any(p => _playing.All(x => x.Id != p.Id));
     /// <summary>What playing a song reads every frame, for everyone.</summary>
     public ISessionSettings Session { get; }
     /// <summary>What playing a song reads every frame for one seat (also for a seat that isn't taken: no input, no detection).</summary>
     public IPlayerSettings Player(int seat) => _players[Math.Clamp(seat, 0, _players.Length - 1)];
-    /// <summary>The profile of a seat, or the first profile when the seat isn't taken (someone watching without a gear).</summary>
-    public Profile ProfileOf(int seat) => (uint)seat < (uint)_seats.Count ? _seats[seat].Profile : _profiles[0];
+    /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
+    public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
+
+    /// <summary>Adds a profile that isn't playing to the session, without an input (<see cref="Guests"/>).</summary>
+    public void AddGuest(string profileId)
+    {
+        if (_frozen || !CanAddPlayer || FindProfile(profileId) is null || _playing.Any(p => p.Id == profileId)) return;
+        _guestIds = [.. _guestIds, profileId];
+        if (Reseat()) Touch(Machine);
+    }
+
+    /// <summary>
+    /// Puts another profile where a guest is: one that sits on a seat or is another guest swaps with it, one that
+    /// isn't playing takes its place.
+    /// </summary>
+    public void SetGuest(string guestId, string profileId)
+    {
+        if (_frozen || guestId == profileId || !_guestIds.Contains(guestId) || FindProfile(profileId) is null) return;
+        if (_seats.FirstOrDefault(s => s.Profile.Id == profileId) is { } seat) { Assign(seat.Index, guestId); return; }
+        _guestIds = [.. _guestIds.Select(id => id == guestId ? profileId : id == profileId ? guestId : id)];
+        if (Reseat()) Touch(Machine);
+    }
+
+    /// <summary>Takes a guest out of the session.</summary>
+    public void RemoveGuest(string profileId)
+    {
+        if (_frozen || !_guestIds.Contains(profileId)) return;
+        _guestIds = [.. _guestIds.Where(id => id != profileId)];
+        if (Reseat()) Touch(Machine);
+    }
 
     /// <summary>
     /// While set, plugging and unplugging doesn't change who sits where (a song is being played: the engine would
@@ -185,13 +229,16 @@ public sealed class SettingsStore
     private static bool SameInput(Gear a, Gear b) => a.Device == b.Device && a.Channel == b.Channel;
 
     /// <summary>
-    /// Puts a profile on a seat. A profile that sits on another seat swaps with this seat's (profiles are exclusive).
+    /// Puts a profile on a seat. A profile that sits on another seat, or is a guest, swaps with this seat's (profiles
+    /// are exclusive).
     /// </summary>
     public void Assign(int seat, string profileId)
     {
         if ((uint)seat >= (uint)_seats.Count || FindProfile(profileId) is null) return;
         var mine = _seats[seat];
         if (mine.Profile.Id == profileId) return;
+        // A guest takes the seat; whoever sat there waits as a guest in their place.
+        if (_guestIds.Contains(profileId)) _guestIds = [.. _guestIds.Select(id => id == profileId ? mine.Profile.Id : id)];
         var gears = Machine.Gears.Select(g => g.Id == mine.Gear.Id ? g with { Profile = profileId } : g).ToList();
         foreach (var other in _seats)
             if (other.Index != seat && other.Profile.Id == profileId)
@@ -243,12 +290,17 @@ public sealed class SettingsStore
             }
         }
 
-        // A profile each: the one the gear had, unless an earlier seat has it; else one nobody sits with; else a new one.
+        // A profile each: the one the gear had, unless an earlier seat has it; else a guest waiting for an input; else
+        // one nobody sits with; else a new one.
         var seats = new List<Seat>(sitting.Count);
         var created = false;
+        var guestIds = _guestIds;
         foreach (var g in sitting)
         {
             var profile = FindProfile(g.Profile) is { } own && seats.All(s => s.Profile.Id != own.Id) ? own : null;
+            if (profile is null && !_frozen)
+                foreach (var id in guestIds)
+                    if (FindProfile(id) is { } guest && seats.All(s => s.Profile.Id != id)) { profile = guest; break; }
             profile ??= _profiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id) && sitting.All(o => o.Profile != p.Id));
             profile ??= _profiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id));
             if (profile is null) { profile = NewProfile(null); created = true; }
@@ -257,10 +309,22 @@ public sealed class SettingsStore
             seats.Add(new Seat(seats.Count, gear, profile));
         }
 
+        // The guests: those that exist and didn't get a seat.
+        guestIds = [.. guestIds.Where(id => FindProfile(id) is not null && seats.All(s => s.Profile.Id != id))];
+        var guests = guestIds.Take(Math.Max(0, EngineAbi.MaxInputs - seats.Count)).Select(id => FindProfile(id)!).ToList();
+        var guestsChanged = !guestIds.SequenceEqual(_guestIds) || guests.Count != _guests.Count
+            || guests.Where((p, i) => !ReferenceEquals(p, _guests[i])).Any();
+        if (guestsChanged)
+        {
+            _guestIds = guestIds;
+            _guests = guests;
+        }
+
         var changed = created || !ReferenceEquals(gears, machine.Gears) || seats.Count != _seats.Count;
         for (var k = 0; !changed && k < seats.Count; k++)
             changed = !ReferenceEquals(seats[k].Gear, _seats[k].Gear) || !ReferenceEquals(seats[k].Profile, _seats[k].Profile);
-        if (!changed) return false;
+        if (changed || guestsChanged) _playing = [.. seats.Select(s => s.Profile), .. _guests];
+        if (!changed) return guestsChanged;
         if (!ReferenceEquals(gears, machine.Gears))
         {
             Machine = machine with { Gears = gears };

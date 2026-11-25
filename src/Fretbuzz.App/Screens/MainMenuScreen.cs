@@ -62,7 +62,8 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
 /// Who plays (docs/flows.md), from the player's side: per seat who they are (the profile), what they play (the gear
 /// on that input), the tone it plays and how loud it is being played right now. Each choice is a dropdown. Changing
 /// the profile to one that sits elsewhere swaps the two; choosing another instrument puts the current one on standby.
-/// Strum to see which seat is yours.
+/// Strum to see which seat is yours. Under the seats the guests (players added by hand without an input: they get a
+/// part and a view; an instrument plugged in goes to them) and "Add player".
 /// </summary>
 internal sealed class SeatsPanel(ShellContext shell)
 {
@@ -77,6 +78,8 @@ internal sealed class SeatsPanel(ShellContext shell)
     private readonly Gear[][] _gears = new Gear[EngineAbi.MaxInputs][];
     private readonly string[][] _gearNames = new string[EngineAbi.MaxInputs][];
     private readonly int[] _tone = new int[EngineAbi.MaxInputs];
+    private IReadOnlyList<Profile>? _guestsSeen;
+    private static readonly string[] NoGear = ["-"];
 
     public void Draw(Ui.Ui ui, RectF area)
     {
@@ -87,12 +90,13 @@ internal sealed class SeatsPanel(ShellContext shell)
         var profiles = settings.Profiles;
         var library = app.Tones.Library;
         if (!ReferenceEquals(profiles, _profilesSeen) || profiles.Count != _profileCount || !ReferenceEquals(seats, _seatsSeen)
-            || !ReferenceEquals(settings.Machine, _machineSeen) || library.Version != _toneVersion)
+            || !ReferenceEquals(settings.Machine, _machineSeen) || library.Version != _toneVersion || !ReferenceEquals(settings.Guests, _guestsSeen))
             Describe(settings, seats, profiles, library);
 
         ui.BeginPanel(area);
         ui.Label(shell.T("seats.title"), TextStyle.Heading);
-        if (seats.Count == 0)
+        var guests = settings.Guests;
+        if (seats.Count == 0 && guests.Count == 0)
         {
             ui.Label(shell.T(app.Engine.IsRunning || !settings.Machine.IsConfigured ? "seats.none" : "seats.none.audio"), TextStyle.Small, dim: true);
             ui.Label(shell.T("seats.none.how"), TextStyle.Small, dim: true);
@@ -128,12 +132,45 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.Meter(shell.T("seats.level"), level, warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
+        for (var i = 0; i < guests.Count; i++)
+        {
+            var k = seats.Count + i;
+            var guest = guests[i];
+            ui.PushId(k);
+            ui.Space(10);
+            var rule = ui.Reserve(4);
+            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.Strings.Color(k, EngineAbi.MaxInputs), 2 * ui.Unit);
+            var profile = 0;
+            for (var p = 0; p < profiles.Count; p++) if (profiles[p].Id == guest.Id) profile = p;
+            if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames)) settings.SetGuest(guest.Id, profiles[profile].Id);
+            var none = 0;
+            ui.BeginDisabled(true);
+            ui.Dropdown(shell.T("seats.gear"), ref none, NoGear);
+            ui.EndDisabled();
+            ui.Label(shell.T("seats.guest.how"), TextStyle.Small, dim: true);
+            if (ui.Button(shell.T("seats.guest.remove"))) settings.RemoveGuest(guest.Id);
+            ui.PopId();
+        }
+        ui.Space(10);
+        ui.BeginDisabled(!settings.CanAddPlayer || settings.SeatsFrozen);
+        if (ui.Button(shell.T("seats.add"))) AddPlayer(settings);
+        ui.EndDisabled();
         ui.EndPanel();
+    }
+
+    /// <summary>The profiles not playing yet, to pick one that joins.</summary>
+    private void AddPlayer(SettingsStore settings)
+    {
+        var free = settings.Profiles.Where(p => settings.Players.All(x => x.Id != p.Id)).ToList();
+        if (free.Count == 0) return;
+        shell.Screens.Push(new PickerScreen(shell, shell.T("seats.add"), [.. free.Select(p => new PickItem(p.Name))],
+            (i, _) => { if (i >= 0 && i < free.Count) settings.AddGuest(free[i].Id); }));
     }
 
     private void Describe(SettingsStore settings, IReadOnlyList<Seat> seats, IReadOnlyList<Profile> profiles, ToneLibrary library)
     {
         _profilesSeen = profiles;
+        _guestsSeen = settings.Guests;
         _profileCount = profiles.Count;
         _seatsSeen = seats;
         _machineSeen = settings.Machine;

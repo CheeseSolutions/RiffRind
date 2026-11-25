@@ -28,6 +28,7 @@ internal sealed class SongsScreen : IScreen
     private int _songsVersion = -1, _selected, _sort, _tuningFilter;
     private (int Sort, int Filter) _orderSeen = (-1, -1);
     private IReadOnlyList<Seat>? _seatsSeen;
+    private IReadOnlyList<Profile>? _playersSeen;
     private string _filterSeen = "\0";
     private uint _listId;
 
@@ -112,7 +113,7 @@ internal sealed class SongsScreen : IScreen
         if (activated >= 0) ui.FocusNext(); // into the song's panel
 
         var selected = _selected >= 0 && _selected < _shown.Count ? _shown[_selected] : null;
-        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen)) Select(selected, seats);
+        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Players, _playersSeen)) Select(selected, seats);
         Load(selected, active);
 
         ui.BeginPanel(new RectF(content.X + listWidth + 24, content.Y, content.W - listWidth - 24, content.H), frame: true);
@@ -145,24 +146,25 @@ internal sealed class SongsScreen : IScreen
             _progressVersion = App.Progress.Version;
             Array.Fill(_progressOf, -1);
         }
-        // A part per seat (one to watch when nobody is plugged in).
+        // A part per player (one to watch when nobody plays).
+        var players = App.Settings.Players;
         if (_partNames.Length > 0)
-            for (var k = 0; k < Math.Max(1, seats.Count); k++)
+            for (var k = 0; k < Math.Max(1, players.Count); k++)
             {
                 ui.PushId(k);
-                if (ui.Choice(k < seats.Count ? seats[k].Profile.Name : T("songs.part"), ref _parts[k], _partNames))
+                if (ui.Choice(k < players.Count ? players[k].Name : T("songs.part"), ref _parts[k], _partNames))
                 {
                     _tonesOpen = -1;
                     _progressOf[k] = -1;
                 }
                 ui.PopId();
                 // How this profile has done on that part before.
-                if (k < seats.Count && _parts[k] < song.Tracks.Count)
+                if (k < players.Count && _parts[k] < song.Tracks.Count)
                 {
                     if (_progressOf[k] != _parts[k])
                     {
                         _progressOf[k] = _parts[k];
-                        var done = App.Progress.Of(seats[k].Profile.Id, SongTones.Key(song, song.Tracks[_parts[k]].Name));
+                        var done = App.Progress.Of(players[k].Id, SongTones.Key(song, song.Tracks[_parts[k]].Name));
                         _progress[k] = done is not { Plays: > 0 } ? ""
                             : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
                     }
@@ -203,7 +205,7 @@ internal sealed class SongsScreen : IScreen
     private void Open(LibraryEntry song, bool practice)
     {
         _preview.Stop();
-        var seats = Math.Max(1, App.Settings.Seats.Count);
+        var seats = Math.Max(1, App.Settings.Players.Count);
         for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Tracks.Count ? song.Tracks[_parts[k]].Name : null;
         _shell.Open(song, new ArraySegment<string?>(_partsChosen, 0, seats).ToArray(), practice, _song);
     }
@@ -212,7 +214,7 @@ internal sealed class SongsScreen : IScreen
     private List<Track> Tracks(Song song, IReadOnlyList<Seat> seats)
     {
         var tracks = new List<Track>();
-        for (var k = 0; k < Math.Max(1, seats.Count); k++)
+        for (var k = 0; k < Math.Max(1, App.Settings.Players.Count); k++)
             if (_parts[k] < song.Tracks.Count && !tracks.Contains(song.Tracks[_parts[k]])) tracks.Add(song.Tracks[_parts[k]]);
         return tracks;
     }
@@ -296,6 +298,7 @@ internal sealed class SongsScreen : IScreen
         var same = ReferenceEquals(entry, _details);
         _details = entry;
         _seatsSeen = seats;
+        _playersSeen = App.Settings.Players;
         if (!same)
         {
             _rested = 0;

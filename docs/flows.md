@@ -19,6 +19,12 @@ older builds are simply not read.
   device list every couple of seconds; while a song is played they are frozen.
 - Profiles are exclusive: a seat has one profile, a profile sits on one seat. A gear remembers its profile. A
   second gear gets "Player 2" created for it. Choosing a taken profile on a seat swaps the two.
+- A **guest** is a profile added to the session by hand ("Add player" on the main menu) without an input
+  (user's decision, 2026-11-25: seats stay automatic, but players can also be added explicitly, which a
+  microphone-based input will need later). A guest gets a part and a view; nothing is heard or judged. An
+  instrument plugged in goes to the first guest before a new profile is created. Guests last for the run of the
+  app. The **players** are the seats' profiles, then the guests, four at most; Songs and Play have one part and
+  one view per player.
 - Tones are a library of named chains (Studio), independent of profiles. A gear's tone outside songs is the
   machine's default (clean) unless the gear names another one.
 - Latency is measured per output. The strum calibration measures the whole loop (cable in → speaker out); the
@@ -31,7 +37,8 @@ at the user's request, 2026-11-25: picking a song or a practice stretch should b
 
 Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken), the instrument (the
 gears on that input; picking another puts the current one on standby), its tone and a level meter. The choices
-are dropdowns. Strum to see which seat is yours. With no gear plugged in it says how to get one.
+are dropdowns. Under them the guests (player dropdown, no instrument, Remove) and "Add player" (the profiles not
+playing). Strum to see which seat is yours. With no gear plugged in it says how to get one.
 
 Every seat's gear plays its tone, so a plugged-in guitar is heard at once.
 

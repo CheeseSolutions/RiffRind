@@ -124,6 +124,42 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Players_added_by_hand_join_without_an_input_and_get_the_next_one()
+    {
+        var store = new SettingsStore(_paths);
+        store.SetInputs([("a", "A")]);
+        store.AddGear("a", 0);
+        var seated = store.Seats[0].Profile.Id;
+        var anna = store.AddProfile("Anna");
+        var ben = store.AddProfile("Ben");
+        Assert.True(store.CanAddPlayer);
+
+        store.AddGuest(anna.Id);
+        store.AddGuest(seated); // already playing: nothing happens
+        Assert.Equal([anna.Id], store.Guests.Select(p => p.Id));
+        Assert.Equal([seated, anna.Id], store.Players.Select(p => p.Id));
+        Assert.Equal(-1, store.Player(1).Input); // nothing heard, nothing judged
+        Assert.Equal("Anna", store.ProfileOf(1).Name);
+
+        // A guest swaps with a seat or takes the place of someone not playing.
+        store.Assign(0, anna.Id);
+        Assert.Equal([anna.Id, seated], store.Players.Select(p => p.Id));
+        store.SetGuest(seated, ben.Id);
+        Assert.Equal([anna.Id, ben.Id], store.Players.Select(p => p.Id));
+
+        // An instrument plugged in goes to the guest waiting for one.
+        store.AddGear("b", 0);
+        store.SetInputs([("a", "A"), ("b", "B")]);
+        Assert.Equal([anna.Id, ben.Id], store.Seats.Select(s => s.Profile.Id));
+        Assert.Empty(store.Guests);
+
+        store.AddGuest(seated);
+        store.RemoveGuest(seated);
+        Assert.Equal(2, store.Players.Count);
+        Assert.Empty(Reloaded(store).Guests); // the session only
+    }
+
+    [Fact]
     public void Profiles_round_trip_and_feed_the_play_settings()
     {
         var store = new SettingsStore(_paths);

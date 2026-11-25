@@ -76,14 +76,14 @@ public sealed class AppHost : IDisposable
     });
 
     /// <summary>
-    /// Makes a loaded song the one being played. <paramref name="parts"/>: the track's name per seat (missing or
-    /// unknown: the part that seat's profile played last, else the song's default for the gear). With no seat there
-    /// is one part, to watch. Remembered as the last song and, per profile, the part.
+    /// Makes a loaded song the one being played. <paramref name="parts"/>: the track's name per player
+    /// (<see cref="SettingsStore.Players"/>; missing or unknown: the part that profile played last, else the song's
+    /// default for the gear). With no player there is one part, to watch. Remembered as the last song and, per profile, the part.
     /// </summary>
     public void OpenSong(LibraryEntry entry, Song song, IReadOnlyList<string?>? parts = null)
     {
-        var seats = Settings.Seats;
-        var tracks = new int[Math.Max(1, seats.Count)];
+        var players = Settings.Players;
+        var tracks = new int[Math.Max(1, players.Count)];
         for (var k = 0; k < tracks.Length; k++)
         {
             var name = parts is not null && k < parts.Count ? parts[k] : null;
@@ -92,9 +92,9 @@ public sealed class AppHost : IDisposable
         }
         Session.Open(entry, song, tracks);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
-        for (var k = 0; k < seats.Count && k < Session.Parts.Count; k++)
+        for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {
-            var profile = Settings.Seats[k].Profile;
+            var profile = players[k];
             var track = Session.Parts[k].Track.Name;
             if (profile.Parts.TryGetValue(entry.Key, out var had) && had == track) continue;
             Settings.Set(profile with { Parts = new Dictionary<string, string>(profile.Parts) { [entry.Key] = track } });
@@ -102,13 +102,14 @@ public sealed class AppHost : IDisposable
     }
 
     /// <summary>
-    /// The part a seat starts on for a song: what its profile played last, else the first bass part for a bass,
+    /// The part player k starts on for a song: what its profile played last, else the first bass part for a bass,
     /// else the first lead part, else the first part. −1 without tracks.
     /// </summary>
     public int DefaultPart(LibraryEntry entry, IReadOnlyList<string> names, IReadOnlyList<TrackRole> roles, int seat)
     {
         var seats = Settings.Seats;
-        if (seat < seats.Count && seats[seat].Profile.Parts.TryGetValue(entry.Key, out var last))
+        var players = Settings.Players;
+        if (seat < players.Count && players[seat].Parts.TryGetValue(entry.Key, out var last))
             for (var i = 0; i < names.Count; i++) if (names[i] == last) return i;
         var bass = seat < seats.Count && seats[seat].Gear.Instrument == Music.Instrument.Bass;
         for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == TrackRole.Bass : roles[i] == TrackRole.Lead) return i;
