@@ -70,6 +70,10 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   single ringing notes rejected 77.8 -> 86.9 % (synthesized), not struck 97 -> 99 %; played notes -0.3 (single),
   -1 (dyads), -0.3 (chords). `tools/Fretbuzz.Takes --chart <song> [track] --from s --to s` lists a passage's notes;
   `--wait` now judges the flowing notes as deliberate, like the game.
+- **After Restart in the pause menu the song never stopped again** (user, wait on). If the song was waiting at a
+  note when the menu opened, the wait stayed set after the song was started again, and `PlayDetection.Update`
+  returned early while waiting: nothing was queued or judged for the rest of the run. Starting the song (Resume,
+  Restart, a seek) now ends the wait; the notes from there, the waited-for one included, are judged again.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).
 

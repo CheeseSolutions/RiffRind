@@ -129,7 +129,13 @@ public sealed class PlayDetection : IDisposable
         var chartTime = _session.ChartTime;
         // A seek, a pause or a jump: drop what's queued and judge again from here.
         var jumped = !double.IsNaN(_lastChartTime) && Math.Abs(chartTime - _lastChartTime) > 0.5;
-        if (playing != _wasPlaying || jumped) Restart(chart, chartTime, resetScore: false);
+        if (playing != _wasPlaying || jumped)
+        {
+            // Someone started the song while it waited (the pause menu's Resume or Restart, a seek): the wait is
+            // over, and the notes from here are judged again; the held note too, if the song starts from it.
+            if (playing) _holdGroup = -1;
+            Restart(chart, chartTime, resetScore: false);
+        }
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
         if (!playing)
@@ -137,7 +143,6 @@ public sealed class PlayDetection : IDisposable
             if (_holdGroup >= 0) ExpectAttempts(chart, now);
             return;
         }
-        if (_holdGroup >= 0) return; // someone started the song although the note wasn't played: stopped again below
         if (_takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _detector.SampleAt(now) is { } anchor)
         {
             _anchors.Add((chartTime, anchor));
