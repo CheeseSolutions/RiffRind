@@ -14,7 +14,7 @@ namespace Fretbuzz.Views;
 /// </summary>
 public sealed class HighwayView : IDisposable
 {
-    private const float FretWidth = 1f, StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
+    private const float StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
     /// <summary>Where the fret markers lie: on the floor between the strings and the fret numbers.</summary>
     private const float MarkerZ = 0.3f, NumberZ = 0.64f;
     /// <summary>The fretboard in front of the strings, from just behind them to past the fret numbers. The distances in front
@@ -53,13 +53,13 @@ public sealed class HighwayView : IDisposable
     public HighwayView(Renderer renderer, Font font)
     {
         _opaque = new BoxBatch(renderer);
-        _translucent = new BoxBatch(renderer, 8192);
+        _translucent = new BoxBatch(renderer, 16384);
         _text = new TextBatch(renderer, font);
     }
 
     private float Mirror => Settings.LeftHanded ? -1f : 1f;
-    private float FretX(float fret) => Mirror * (fret - 0.5f) * FretWidth;   // the middle of a fret's space
-    private float FretLineX(int fret) => Mirror * fret * FretWidth;          // the fret wire (0 = nut)
+    private float FretX(float fret) => Mirror * FretScale.Middle(fret);   // the middle of a fret's space
+    private float FretLineX(float fret) => Mirror * FretScale.Wire(fret); // the fret wire (0 = nut)
     private float Speed => Math.Max(2f, Settings.NoteSpeed);
     private float Z(double noteTime, double now) => -(float)(noteTime - now) * Speed;
     private double Ahead => Length / Speed;
@@ -100,8 +100,10 @@ public sealed class HighwayView : IDisposable
     {
         // Which frets are in the picture is the camera's business: it keeps still while it can (HighwayCamera).
         _camera.Update(chart, time, dt);
-        _camX = FretLineX(0) + Mirror * _camera.Center * FretWidth;
-        _camWidth = _camera.Width;
+        // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
+        float low = FretScale.Wire(_camera.Center - _camera.Width / 2), high = FretScale.Wire(_camera.Center + _camera.Width / 2);
+        _camX = Mirror * (low + high) / 2;
+        _camWidth = high - low;
         // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
         var zoom = _zoom = 0.9f + _camWidth * 0.05f;
         var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
@@ -130,7 +132,7 @@ public sealed class HighwayView : IDisposable
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
         var neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
-        var neckHalf = frets * FretWidth / 2 + 0.25f;
+        var neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
         _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
         for (var f = 0; f <= frets; f++)
         {
@@ -141,10 +143,11 @@ public sealed class HighwayView : IDisposable
         foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
-            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretWidth / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
         }
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
-        // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar.
+        // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar, with the inlays
+        // between the strings as on a real fretboard.
         float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
         var top = BaseY + (chart.Strings - 1) * StringGap + 0.09f;
@@ -156,17 +159,30 @@ public sealed class HighwayView : IDisposable
             _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
             _opaque.Add(new Vector3(FretLineX(f), top / 2, 0), new Vector3(w * 0.7f, top / 2, 0.014f), f == 0 ? bone : wire);
         }
+        // Gaps between strings for the inlays: the middle one, and a quarter in from each side for the octaves' pairs.
+        var gaps = chart.Strings - 2;
+        int single = gaps / 2, pair = (int)Math.Round(gaps * 0.25, MidpointRounding.ToZero);
         foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
             var x = FretX(f);
-            var size = new Vector3(0.12f, 0.004f, 0.12f);
+            var w = FretScale.Width(f);
+            var r = 0.12f * MathF.Min(1, w);
+            var size = new Vector3(r, 0.004f, r);
             if (f % 12 == 0)
             {
-                _opaque.Add(new Vector3(x - 0.22f, 0.002f, markerZ), size, inlay);
-                _opaque.Add(new Vector3(x + 0.22f, 0.002f, markerZ), size, inlay);
+                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay);
+                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay);
             }
             else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay);
+            if (gaps < 0) continue;
+            var dot = MathF.Min(0.065f, 0.09f * w);
+            if (f % 12 == 0)
+            {
+                Dot(x, GapY(pair, chart.Strings), dot, inlay);
+                Dot(x, GapY(gaps - pair, chart.Strings), dot, inlay);
+            }
+            else Dot(x, GapY(single, chart.Strings), dot, inlay);
         }
         // The strings at the now line.
         for (var s = 0; s < chart.Strings; s++)
@@ -174,6 +190,18 @@ public sealed class HighwayView : IDisposable
             var thick = 0.010f + 0.010f * (chart.Strings - 1 - s) / Math.Max(1, chart.Strings - 1) * (chart.Strings > 1 ? 1 : 0) + 0.004f;
             _opaque.Add(new Vector3(neckCenter, StringY(s, chart.Strings), 0), new Vector3(neckHalf, thick, thick), StringColor(s, chart.Strings), glow: 0.35f);
         }
+    }
+
+    /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
+    private float GapY(int gap, int strings) => (StringY(gap, strings) + StringY(gap + 1, strings)) / 2;
+
+    /// <summary>A round inlay standing just behind the strings (an octagon of three thin boxes).</summary>
+    private void Dot(float x, float y, float r, Vector4 color)
+    {
+        const float Z = -0.03f, Depth = 0.004f;
+        _opaque.Add(new Vector3(x, y, Z), new Vector3(r, r * 0.41f, Depth), color);
+        _opaque.Add(new Vector3(x, y, Z), new Vector3(r * 0.41f, r, Depth), color);
+        _opaque.Add(new Vector3(x, y, Z), new Vector3(r * 0.71f, r * 0.71f, Depth), color);
     }
 
     private void DrawHandPositions(ChartData chart, double time)
@@ -201,7 +229,7 @@ public sealed class HighwayView : IDisposable
     {
         var frets = chart.MaxFret + 1;
         var neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
-        var neckHalf = frets * FretWidth / 2 + 0.25f;
+        var neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
         for (var i = chart.FirstBeat(time); i < chart.Beats.Length; i++)
         {
             var b = chart.Beats[i];
@@ -296,7 +324,7 @@ public sealed class HighwayView : IDisposable
             else
             {
                 x = FretX(note.Fret);
-                halfX = FretWidth * 0.4f;
+                halfX = FretScale.Width(note.Fret) * 0.4f;
             }
 
             if (note.Sustain >= 0.05 && end > time)
@@ -350,12 +378,12 @@ public sealed class HighwayView : IDisposable
             }
             _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), HitColor with { W = 0.85f * fade }, glow: 1);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * (1.2f + 0.6f * k), 0.006f, 0.3f + 0.4f * k), HitColor with { W = 0.6f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX + FretWidth * 0.1f, 0.03f, 0.03f), Vector4.Lerp(HitColor, color, k), glow: 1 - k);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(HitColor, color, k), glow: 1 - k);
         }
         else
         {
             _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), MissFlash with { W = 0.9f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX + FretWidth * 0.1f, 0.03f, 0.03f), MissFlash, glow: 1 - k);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), MissFlash, glow: 1 - k);
             _opaque.Add(new Vector3(x, y - 0.4f * k * k, (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), MissColor);
         }
     }
@@ -397,59 +425,111 @@ public sealed class HighwayView : IDisposable
         if (bend.Length > 0) _text.AddCentered(bend, p.X, y2, px * 0.85f, new Vector4(0.6f, 0.9f, 1f, 1), face: 1);
     }
 
+    /// <summary>
+    /// A sustained note's tail: one continuous path from the gem back along the sustain, drawn as boxes laid end to
+    /// end and sheared so each one ends where the next begins. Slides ease out of the fret and into the target along
+    /// the (narrowing) neck, bends lift the tail along their curve, vibrato swells into a smooth wave, tremolo breaks
+    /// the tail into dashes. A soft glow runs under it.
+    /// </summary>
     private void DrawTail(in Note note, float x, float y, Vector4 color, double time)
     {
         var from = Math.Max(note.Time, time);
         var to = Math.Min(note.Time + note.Sustain, time + Ahead);
         if (to <= from) return;
         var tailColor = color * new Vector4(0.75f, 0.75f, 0.75f, 1);
-        var slideTo = note.SlideTo >= 0 ? note.SlideTo : note.UnpitchedSlideTo;
-        var wavy = note.MaxBend > 0 || note.Has(Technique.Vibrato) || note.Has(Technique.Tremolo);
-        if (!wavy)
+        var halo = color with { W = 0.16f };
+        var slides = (note.SlideTo >= 0 ? note.SlideTo : note.UnpitchedSlideTo) > 0;
+        var vibrato = note.Has(Technique.Vibrato);
+        var tremolo = note.Has(Technique.Tremolo);
+        var curved = slides || note.MaxBend > 0 || vibrato;
+        // Short enough pieces that a curve looks like one: ~18 to a vibrato's wave, 50 a second on a bend or a slide.
+        var step = vibrato ? 0.01 : curved ? 0.02 : tremolo ? TremoloDash / 2 : to - from;
+        var count = (int)Math.Ceiling((to - from) / step - 1e-6);
+        if (count > MaxTailPieces) step = (to - from) / (count = MaxTailPieces);
+        var t0 = from;
+        var p0 = TailPoint(note, x, y, t0);
+        var z0 = Z(t0, time);
+        for (var k = 0; k < count; k++)
         {
-            var z0 = Z(from, time);
-            var z1 = Z(to, time);
-            var skew = 0f;
-            var cx = x;
-            if (slideTo > 0)
-            {
-                // x moves linearly from the fret to the slide target over the sustain.
-                var x1 = FretX(slideTo);
-                var mid = (from + to) / 2;
-                cx = x + (x1 - x) * (float)((mid - note.Time) / note.Sustain);
-                skew = (x1 - x) / (-(float)note.Sustain * Speed);
-            }
-            _opaque.Add(new Vector3(cx, y, (z0 + z1) / 2), new Vector3(0.07f, 0.03f, (z0 - z1) / 2), tailColor, skew);
-            return;
-        }
-        // Bends lift the tail by the bent amount, vibrato wiggles it, tremolo breaks it into dashes.
-        const double Step = 0.035;
-        var k = 0;
-        for (var t = from; t < to; t += Step, k++)
-        {
-            var t1 = Math.Min(to, t + Step);
-            if (note.Has(Technique.Tremolo) && k % 2 == 1) continue;
-            var tm = (t + t1) / 2;
-            var lift = (float)BendAt(note, tm) * 0.16f;
-            var wiggle = note.Has(Technique.Vibrato) ? MathF.Sin((float)(tm * Math.PI * 2 * 5.5)) * 0.09f : 0;
-            var cx = x;
-            if (slideTo > 0) cx = x + (FretX(slideTo) - x) * (float)((tm - note.Time) / note.Sustain);
-            var z0 = Z(t, time);
+            var t1 = k == count - 1 ? to : from + (k + 1) * step;
+            var p1 = TailPoint(note, x, y, t1);
             var z1 = Z(t1, time);
-            _opaque.Add(new Vector3(cx + wiggle, y + lift, (z0 + z1) / 2), new Vector3(0.07f, 0.03f, (z0 - z1) / 2 + 0.005f), tailColor);
+            // Tremolo: dashes fixed to the note, so they scroll with it.
+            if (!tremolo || (int)(((t0 + t1) / 2 - note.Time) / TremoloDash) % 2 == 0)
+            {
+                var dz = MathF.Min(-1e-4f, z1 - z0);
+                var skewX = (p1.X - p0.X) / dz;
+                var skewY = (p1.Y - p0.Y) / dz;
+                // A box sheared sideways is thinner across its path: widen it back (up to a point).
+                var width = 0.07f * MathF.Min(2.5f, MathF.Sqrt(1 + skewX * skewX));
+                var center = new Vector3((p0 + p1) / 2, (z0 + z1) / 2);
+                var half = -dz / 2;
+                _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), tailColor, skewX, skewY: skewY);
+                _translucent.Add(center with { Y = center.Y - 0.02f }, new Vector3(width * 2.2f, 0.008f, half), halo, skewX, glow: 0.6f, skewY: skewY);
+            }
+            (t0, p0, z0) = (t1, p1, z1);
         }
     }
 
-    private static double BendAt(in Note note, double time)
+    private const double TremoloDash = 0.045;
+    private const int MaxTailPieces = 600;
+
+    /// <summary>Where a tail is (x, y) at chart time <paramref name="t"/>: the gem's place, moved by the slide, the bend and the vibrato.</summary>
+    private Vector2 TailPoint(in Note note, float x, float y, double t)
     {
-        if (note.Bend is not { Length: > 0 } bend) return note.MaxBend > 0 && time > note.Time ? note.MaxBend : 0;
-        if (time <= bend[0].Time) return bend[0].Time <= note.Time ? bend[0].Semitones : 0;
+        var since = t - note.Time;
+        var slideTo = note.SlideTo >= 0 ? note.SlideTo : note.UnpitchedSlideTo;
+        if (slideTo > 0 && note.Sustain > 0)
+        {
+            var e = (float)SlideEase(since / note.Sustain);
+            // Along the neck in frets, so the slide covers the wide low frets as a real one does.
+            x = note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
+        }
+        if (note.Has(Technique.Vibrato))
+        {
+            // Swells in over a fifth of a second, as a hand starts shaking.
+            var swell = (float)Ease(since / 0.2);
+            x += Mirror * swell * 0.075f * MathF.Sin((float)(since * Math.PI * 2 * 5.5));
+        }
+        return new Vector2(x, y + (float)BendAt(note, t) * 0.16f);
+    }
+
+    /// <summary>A slide's progress (0 → 1) over its sustain: a moment on the fret, a smooth glide, a moment on the target.</summary>
+    internal static double SlideEase(double u)
+    {
+        var v = Math.Clamp((u - 0.08) / 0.84, 0, 1);
+        return v * v * v * (v * (6 * v - 15) + 10);
+    }
+
+    /// <summary>Smoothstep: 0 → 1 easing in and out, flat at both ends.</summary>
+    private static double Ease(double u)
+    {
+        u = Math.Clamp(u, 0, 1);
+        return u * u * (3 - 2 * u);
+    }
+
+    /// <summary>
+    /// The bend in semitones at <paramref name="time"/>: eased between the chart's points (a string rises and settles,
+    /// it doesn't move in straight lines). A bend whose first point comes after the attack rises to it over a moment
+    /// before; a bend without a curve rises to its largest value early in the sustain.
+    /// </summary>
+    internal static double BendAt(in Note note, double time)
+    {
+        if (note.Bend is not { Length: > 0 } bend)
+            return note.MaxBend <= 0 ? 0 : note.MaxBend * Ease((time - note.Time) / Math.Max(1e-3, Math.Min(0.15, note.Sustain / 3)));
+        var first = bend[0];
+        if (time <= first.Time)
+        {
+            if (first.Time <= note.Time + 1e-3) return first.Semitones;
+            var rise = Math.Min(0.12, first.Time - note.Time);
+            return first.Semitones * Ease((time - (first.Time - rise)) / rise);
+        }
         for (var i = 1; i < bend.Length; i++)
             if (time <= bend[i].Time)
             {
                 var a = bend[i - 1];
                 var b = bend[i];
-                return a.Semitones + (b.Semitones - a.Semitones) * (time - a.Time) / Math.Max(1e-6, b.Time - a.Time);
+                return a.Semitones + (b.Semitones - a.Semitones) * Ease((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
             }
         return bend[^1].Semitones;
     }

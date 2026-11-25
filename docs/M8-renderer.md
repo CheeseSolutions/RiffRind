@@ -47,13 +47,17 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
 ## Highway
 
 - **Neck:** frets, inlay lanes, strings at the now line, the hand-position zone, beat and bar lines with bar numbers.
+  Since 2026-11-25 (`ux-cleanup`, asked for by the user) the frets narrow up the neck like a guitar's (`FretScale`:
+  80 % of a real neck's 2^(−1/12) per fret, so the 24th is still a third of the 1st and readable), and the inlays are
+  also on the neck itself: round dots between the middle strings (pairs on the octaves) just behind them.
 - **Notes:** gems, open-string bars, chord frames with names (repeats unnamed), high-density chords.
-- **Tails:**
+- **Tails:** one continuous path of boxes laid end to end (`BoxBatch` shears in x and y, so each box ends where the
+  next starts), with a soft glow under it:
   - sustains;
-  - slides, which angle across to the target fret;
-  - bends, which lift the tail by the bend;
-  - vibrato, which wiggles it;
-  - tremolo, which dashes it.
+  - slides, which rest on the fret, glide (smootherstep, in frets, so along the narrowing neck) and settle on the target;
+  - bends, which lift the tail along the bend's curve, eased between its points (a late first point rises to it);
+  - vibrato, a smooth wave (~18 pieces per period) that swells in over 0.2 s;
+  - tremolo, which dashes it (dashes fixed to the note).
 - **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
 - **HUD:** section, next section, time, track. The camera follows the hand position.
 

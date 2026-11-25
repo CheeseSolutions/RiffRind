@@ -102,3 +102,56 @@ public class HighwayCameraTests
         Assert.Equal((2, 6), camera.Target);
     }
 }
+
+public class FretScaleTests
+{
+    [Fact]
+    public void Frets_narrow_up_the_neck_like_a_guitars_but_less()
+    {
+        Assert.Equal(0, FretScale.Wire(0), 5);
+        Assert.Equal(FretScale.First, FretScale.Width(1), 4);
+        for (var f = 2; f <= 24; f++) Assert.True(FretScale.Width(f) < FretScale.Width(f - 1));
+        // A real neck halves the space every octave; the highway keeps the high frets wider than that.
+        var octave = FretScale.Width(13) / FretScale.Width(1);
+        Assert.InRange(octave, 0.5f, 0.65f);
+        Assert.InRange(FretScale.Width(24) / FretScale.Width(1), 0.3f, 0.45f);
+        Assert.Equal((FretScale.Wire(4) + FretScale.Wire(5)) / 2, FretScale.Middle(5), 5);
+    }
+}
+
+public class TailCurveTests
+{
+    private static Fretbuzz.Songs.Note Bent(params (double Time, double Semitones)[] points) =>
+        new(1, 2, 7) { Sustain = 1, MaxBend = points.Max(p => p.Semitones), Bend = [.. points.Select(p => new Fretbuzz.Songs.BendPoint(p.Time, p.Semitones))] };
+
+    [Fact]
+    public void Bends_ease_between_their_points()
+    {
+        var note = Bent((1, 0), (1.5, 2));
+        Assert.Equal(0, HighwayView.BendAt(note, 1), 6);
+        Assert.Equal(1, HighwayView.BendAt(note, 1.25), 6);
+        Assert.Equal(2, HighwayView.BendAt(note, 1.5), 6);
+        // Eased: slower than a straight line near the ends.
+        Assert.True(HighwayView.BendAt(note, 1.05) < 0.2 * 0.5);
+        Assert.True(HighwayView.BendAt(note, 1.45) > 2 - 0.2 * 0.5);
+    }
+
+    [Fact]
+    public void A_bend_whose_first_point_comes_late_rises_to_it_instead_of_jumping()
+    {
+        var note = Bent((1.6, 2), (1.9, 0));
+        Assert.Equal(0, HighwayView.BendAt(note, 1.3), 6);
+        var before = HighwayView.BendAt(note, 1.54);
+        Assert.InRange(before, 0.1, 1.9);
+        Assert.Equal(2, HighwayView.BendAt(note, 1.6), 6);
+    }
+
+    [Fact]
+    public void Slides_rest_on_both_frets_and_glide_between()
+    {
+        Assert.Equal(0, HighwayView.SlideEase(0.05));
+        Assert.Equal(1, HighwayView.SlideEase(0.95));
+        Assert.Equal(0.5, HighwayView.SlideEase(0.5), 6);
+        for (var u = 0.0; u < 1; u += 0.01) Assert.True(HighwayView.SlideEase(u + 0.01) >= HighwayView.SlideEase(u));
+    }
+}
