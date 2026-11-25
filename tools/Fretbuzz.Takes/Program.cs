@@ -43,6 +43,7 @@ if (args.Contains("--chart"))
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");
     for (var gi = 0; gi < chart.Groups.Length; gi++)
     {
         var g = chart.Groups[gi];

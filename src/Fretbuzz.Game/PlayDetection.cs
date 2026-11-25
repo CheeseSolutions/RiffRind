@@ -151,11 +151,14 @@ public sealed class PlayDetection : IDisposable
 
         var holds = chart.Holds;
         var cents = chart.Track.CentOffset + _tuningOffset;
+        // Practice judges only the stretch that repeats: its lead-in is for getting ready, and what comes after its
+        // end is never reached (a miss there stopped the song outside the stretch).
+        var (from, to) = _session.Loop is { } loop ? (loop.Start - 0.01, loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
         while (_nextHold < holds.Length && holds[_nextHold].Time < chartTime + Lookahead)
         {
             var h = holds[_nextHold];
             if (SampleAt(now, chartTime, h.Time) is not { } at) break;
-            if (h.Time >= chartTime - 0.05) _detector.Expect(new ExpectedHold(_nextHold, h.Group, at, h.Midi, h.Others, cents));
+            if (h.Time >= chartTime - 0.05 && h.Time >= from && h.Time < to) _detector.Expect(new ExpectedHold(_nextHold, h.Group, at, h.Midi, h.Others, cents));
             _nextHold++;
         }
         var groups = chart.Groups;
@@ -168,7 +171,7 @@ public sealed class PlayDetection : IDisposable
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
             // Waiting for notes is for learning them: every note must be played on purpose, each with its own attack
             // (a pluck doesn't carry the notes after it, a string ringing on doesn't count).
-            if (g.Time >= chartTime - 0.05)
+            if (g.Time >= chartTime - 0.05 && g.Time >= from && g.Time < to)
                 _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = WaitForNotes });
             _nextGroup++;
         }

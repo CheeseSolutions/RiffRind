@@ -74,6 +74,12 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   note when the menu opened, the wait stayed set after the song was started again, and `PlayDetection.Update`
   returned early while waiting: nothing was queued or judged for the rest of the run. Starting the song (Resume,
   Restart, a seek) now ends the wait; the notes from there, the waited-for one included, are judged again.
+- **Practising a section dropped the player into the part before it** (Hurricane's "Riff" at 75 %, wait on). The
+  stretch starts 2 s early (`SongSession.LoopLeadIn`) and the Riff starts mid-run, so the lead-in held the E4+B4
+  strums; they were judged, and a miss stopped the song there, before the stretch. Practice now judges only the
+  stretch (`PlayDetection`: groups and holds in [`Loop.Start`, `Loop.End`)); the lead-in is for getting ready, and
+  nothing after the end is judged either. `--chart` also lists the sections.
+- The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).
 
