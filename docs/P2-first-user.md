@@ -79,6 +79,9 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   strums; they were judged, and a miss stopped the song there, before the stretch. Practice now judges only the
   stretch (`PlayDetection`: groups and holds in [`Loop.Start`, `Loop.End`)); the lead-in is for getting ready, and
   nothing after the end is judged either. `--chart` also lists the sections.
+  That let the run's first notes (11-12-11-9, before the marker) pass unplayed (user): a stretch that starts inside a
+  quick run is judged from the run's start (`PlayDetection.JudgedFrom`: notes at most 0.15 s apart, begun at most
+  1 s before; a longer passage the stretch cuts is judged from the section's start).
 - The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).

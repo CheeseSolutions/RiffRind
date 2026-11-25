@@ -153,7 +153,7 @@ public sealed class PlayDetection : IDisposable
         var cents = chart.Track.CentOffset + _tuningOffset;
         // Practice judges only the stretch that repeats: its lead-in is for getting ready, and what comes after its
         // end is never reached (a miss there stopped the song outside the stretch).
-        var (from, to) = _session.Loop is { } loop ? (loop.Start - 0.01, loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
+        var (from, to) = _session.Loop is { } loop ? (JudgedFrom(chart.Groups, loop.Start), loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
         while (_nextHold < holds.Length && holds[_nextHold].Time < chartTime + Lookahead)
         {
             var h = holds[_nextHold];
@@ -176,6 +176,25 @@ public sealed class PlayDetection : IDisposable
             _nextGroup++;
         }
     }
+
+    /// <summary>
+    /// Where practice starts judging a stretch that starts at <paramref name="start"/>: there, or at the start of a quick
+    /// run that leads into it (notes at most <see cref="PickupGap"/> apart, begun at most <see cref="PickupLength"/>
+    /// before). Charts may mark a section in the middle of its pickup (Hurricane's Riff: on the fifth note of the run
+    /// into it); the run belongs to the stretch, what comes before it is the lead-in.
+    /// </summary>
+    internal static double JudgedFrom(NoteGroup[] groups, double start)
+    {
+        var i = 0;
+        while (i < groups.Length && groups[i].Time < start - 0.01) i++;
+        var j = i;
+        while (j > 0 && j < groups.Length && groups[j].Time - groups[j - 1].Time <= PickupGap && start - groups[j - 1].Time <= PickupLength) j--;
+        // A run going on further back is a passage the stretch cuts, not a pickup: judged from the section's start.
+        var pickup = j < i && (j == 0 || groups[j].Time - groups[j - 1].Time > PickupGap);
+        return (pickup ? groups[j].Time : start) - 0.01;
+    }
+
+    private const double PickupGap = 0.15, PickupLength = 1.0;
 
     /// <summary>The detector's sample index for chart time <paramref name="t"/>, heard (and played) at now + (t − chartTime).</summary>
     private long? SampleAt(long nowNs, double chartTime, double t) =>

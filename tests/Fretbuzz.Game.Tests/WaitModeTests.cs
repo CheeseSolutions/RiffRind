@@ -16,4 +16,22 @@ public sealed class WaitModeTests
     [InlineData(4, 6, false)]
     public void A_group_counts_as_played_when_enough_of_its_strings_were_heard(int hits, int strings, bool played) =>
         Assert.Equal(played, PlayDetection.Enough(hits, strings));
+
+    private static NoteGroup[] Groups(params double[] times) => [.. times.Select(t => new NoteGroup(t, 0, 1, [60]))];
+
+    [Fact]
+    public void A_stretch_that_starts_inside_its_pickup_is_judged_from_the_pickup()
+    {
+        // Hurricane's lead: E4+B4 strums, then the run 11-12-11-9-... whose fifth note starts the Riff section.
+        var groups = Groups(28.326, 28.567, 28.808, 28.888, 28.968, 29.048, 29.169, 29.289, 29.409);
+        Assert.Equal(28.798, PlayDetection.JudgedFrom(groups, 29.289), 3);
+    }
+
+    [Fact]
+    public void A_stretch_that_starts_after_a_rest_or_inside_a_long_passage_is_judged_from_its_start()
+    {
+        Assert.Equal(9.99, PlayDetection.JudgedFrom(Groups(8, 9, 10, 10.1), 10), 3);
+        // Notes every 0.1 s for 3 s: no pickup, the stretch cuts the passage.
+        Assert.Equal(9.99, PlayDetection.JudgedFrom(Groups([.. Enumerable.Range(0, 40).Select(k => 7 + k * 0.1)]), 10), 3);
+    }
 }
