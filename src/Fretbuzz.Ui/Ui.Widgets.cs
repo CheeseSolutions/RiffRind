@@ -31,11 +31,23 @@ public sealed partial class Ui
 
     // ---- Controls ------------------------------------------------------------------------------------------------
 
-    /// <summary>A button; true in the frame it is activated.</summary>
-    public bool Button(ReadOnlySpan<char> label)
+    /// <summary>
+    /// A button; true in the frame it is activated. <paramref name="primary"/>: the one thing a screen is there for
+    /// (Play, Start, Next), filled in the accent colour; at most one per screen.
+    /// </summary>
+    public bool Button(ReadOnlySpan<char> label, bool primary = false)
     {
         var rect = Reserve();
         var i = Interact(Id(label), rect);
+        if (primary && !Disabled)
+        {
+            var accent = Theme.Accent;
+            var fill = i.Held ? Vector4.Lerp(accent, Theme.Background, 0.25f) : i.Hovered || (i.Focused && FocusVisible) ? Vector4.Lerp(accent, Theme.Text, 0.18f) : Vector4.Lerp(accent, Theme.Background, 0.12f);
+            Draw.Rect(Px(rect), fill, Theme.Radius * Unit);
+            TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Theme.Background, TextStyle.Body, Align.Center);
+            if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Text, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
+            return i.Activated;
+        }
         Draw.Rect(Px(rect), Fill(i), Theme.Radius * Unit);
         TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Center);
         FocusMark(rect, i);
@@ -350,7 +362,10 @@ public sealed partial class Ui
 
     private readonly (string Text, ToastKind Kind, float Left)[] _toasts = new (string, ToastKind, float)[4];
 
-    /// <summary>Shows a short message in a corner for a few seconds (the oldest gives way when there are too many).</summary>
+    /// <summary>
+    /// Shows a short message for a few seconds (the oldest gives way when there are too many). Toasts stack up from
+    /// the bottom right, above the hint bar: titles, scores and the time live at the top of the screens.
+    /// </summary>
     public void Toast(string text, ToastKind kind = ToastKind.Info, float seconds = 4)
     {
         var count = Toasts; // the showing ones are at the front, oldest first
@@ -370,7 +385,7 @@ public sealed partial class Ui
     private void DrawToasts()
     {
         const float width = 460, height = 44;
-        var y = Theme.Padding;
+        var y = Height - Theme.HintBarHeight - Theme.Padding - height;
         for (var i = 0; i < _toasts.Length; i++)
         {
             ref var t = ref _toasts[i];
@@ -381,7 +396,7 @@ public sealed partial class Ui
             Draw.Rect(Px(rect), Theme.ControlActive with { W = alpha }, Theme.Radius * Unit);
             Draw.Rect(Px(new RectF(rect.X + 6, rect.Y + 8, 4, rect.H - 16)), color with { W = alpha }, 2 * Unit);
             TextIn(new RectF(rect.X + 20, rect.Y, rect.W - 20 - Theme.Padding, rect.H), t.Text, Theme.Text with { W = alpha });
-            y += height + Theme.Gap;
+            y -= height + Theme.Gap;
             t.Left -= _dt;
             if (t.Left <= 0) t.Text = ""; // let the string go
         }

@@ -38,14 +38,17 @@ public static class Checks
     public static SortedDictionary<string, double> Rates(IReadOnlyCollection<Row> rows)
     {
         var rates = new SortedDictionary<string, double>(StringComparer.Ordinal);
-        foreach (var strictness in Enum.GetValues<Strictness>())
+        // "Wait": practice waiting for the note (ExpectedGroup.Deliberate), which also needs an attack of its own.
+        var presets = Enum.GetValues<Strictness>().Select(s => (s.ToString(), DetectionPreset.Of(s), false)).Append(("Wait", DetectionPreset.Normal.Deliberate, true));
+        foreach (var (name, preset, struck) in presets)
             foreach (var (size, isSize) in Sizes)
             {
-                var th = DetectionPreset.Of(strictness).For(size == "single" ? 1 : size == "dyad" ? 2 : 3);
+                var th = preset.For(size == "single" ? 1 : size == "dyad" ? 2 : 3);
                 var ofSize = rows.Where(isSize).ToArray();
+                bool Accepted(Row r) => th.Accept(r.F) && (!struck || Math.Abs(r.F.Onset) <= 0.1);
                 void Add(string kind, Row[] of, bool accept)
                 {
-                    if (of.Length >= 20) rates[$"{strictness}/{size}/{kind}"] = Math.Round(100.0 * of.Count(r => th.Accept(r.F) == accept) / of.Length, 1);
+                    if (of.Length >= 20) rates[$"{name}/{size}/{kind}"] = Math.Round(100.0 * of.Count(r => Accepted(r) == accept) / of.Length, 1);
                 }
                 foreach (var kind in Kinds) Add(kind, [.. ofSize.Where(r => r.Kind == kind)], kind == "pos");
                 Add("pos-quick", [.. ofSize.Where(r => r.Kind == "pos" && r.Gap < 0.18)], true);

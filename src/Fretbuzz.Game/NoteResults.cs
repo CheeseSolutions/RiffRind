@@ -77,6 +77,30 @@ public sealed class NoteResults
 
     public NoteState this[int note] => State[note];
 
+    /// <summary>
+    /// Practice waiting for the notes: the group (<see cref="ChartData.Groups"/>) to play next, which the views show
+    /// clearly instead of misses; −1 when the song doesn't wait for notes.
+    /// </summary>
+    public int Next { get; set; } = -1;
+    /// <summary>The song stands still at <see cref="Next"/> until it is played.</summary>
+    public bool Waiting { get; set; }
+    /// <summary>
+    /// When the latest wrong attack at <see cref="Next"/> came, in <see cref="WallNow"/> seconds (the song's time
+    /// stands still while it waits); NaN when none.
+    /// </summary>
+    public double WrongAt { get; private set; } = double.NaN;
+
+    /// <summary>Seconds on a steady clock, for effects that run while the song stands still.</summary>
+    public static double WallNow => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    /// <summary>A wrong attack while waiting for <see cref="Next"/>: a miss in the score, shown on the note to play (not as a "miss").</summary>
+    public void Wrong()
+    {
+        Judged++;
+        Streak = 0;
+        WrongAt = WallNow;
+    }
+
     /// <summary>Records the verdict on one pitch of a group (every note of the group with that pitch).</summary>
     public void Set(int note, bool hit, double timing, double at)
     {
@@ -117,5 +141,6 @@ public sealed class NoteResults
         for (var h = 0; h < HoldState.Length; h++)
             if (Chart.Holds[h].Time >= time - 0.001) HoldState[h] = NoteState.Pending;
         LastAt = double.NaN;
+        WrongAt = double.NaN;
     }
 }

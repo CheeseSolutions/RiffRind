@@ -471,16 +471,23 @@ public class UiTests
     }
 
     [Fact]
-    public void Long_text_is_clipped_to_its_place()
+    public void Long_text_ends_in_dots_inside_its_place()
     {
+        const string full = "A text much longer than sixty units";
         Frame(ui =>
         {
             ui.BeginPanel(new RectF(0, 0, 60, 100));
-            ui.Label("A text much longer than sixty units");
+            ui.Label(full);
             ui.EndPanel();
         });
-        var text = Find("A text much longer than sixty units");
-        Assert.Equal(60, text.Clip.W);
+        var dots = Find("...");
+        Assert.Equal(60, dots.Clip.W);
+        // What is shown is a beginning of the text, and it leaves room for the dots.
+        var shown = "";
+        foreach (var c in _ui.Draw.Commands)
+            if (c.Kind == DrawKind.Text && !_ui.Draw.TextOf(c).SequenceEqual("...")) shown = _ui.Draw.TextOf(c).ToString();
+        Assert.True(shown.Length > 0 && shown.Length < full.Length && full.StartsWith(shown), shown);
+        Assert.True(dots.Rect.X + _ui.TextWidth("...") <= 60 + 1);
     }
 
     [Fact]
@@ -636,6 +643,126 @@ public class UiTests
         Key(Render.Key.V, KeyMods.Ctrl);
         Screen();
         Assert.Equal("/tmp/a b.nam", text.ToString());
+    }
+
+    private static readonly StripBlock[] Blocks =
+    [
+        new("Intro", 0, 10), new("Verse", 10, 30, 0.95f), new("Chorus", 30, 50, 0.5f), new("Outro", 50, 60),
+    ];
+
+    private bool Strip(ref int from, ref int to, ref int cursor)
+    {
+        var changed = false;
+        int f = from, t = to, c = cursor;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.FocusByDefault();
+            changed = ui.SectionStrip("sections", Blocks, ref f, ref t, ref c);
+            ui.EndPanel();
+        });
+        (from, to, cursor) = (f, t, c);
+        return changed;
+    }
+
+    [Fact]
+    public void A_section_strip_moves_one_end_then_the_other()
+    {
+        int from = 0, to = 3, handle = 0;
+        Strip(ref from, ref to, ref handle); // takes the focus
+        // The start moves a section at a time and never past the end.
+        Key(Render.Key.Right);
+        Assert.True(Strip(ref from, ref to, ref handle));
+        Assert.Equal((1, 3), (from, to));
+        // Select switches to the end.
+        Key(Render.Key.Enter);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal(1, handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Key(Render.Key.Left);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal((1, 1), (from, to));
+        Find("2. Verse   0:10 – 0:30");
+    }
+
+    [Fact]
+    public void A_pointer_drags_the_nearer_end_of_a_section_strip()
+    {
+        int from = 0, to = 3, handle = 0;
+        Strip(ref from, ref to, ref handle);
+        // 40 of 60 seconds in: nearer the end, whose nearest section edge is the chorus's end at 50.
+        Click(Area.X + Area.W * 46 / 60, Area.Y + 20);
+        Strip(ref from, ref to, ref handle);
+        Strip(ref from, ref to, ref handle);
+        Assert.Equal((0, 2), (from, to));
+    }
+
+    private static readonly string[] Tones = ["Clean", "Crunch", "Lead", "Fuzz"];
+
+    private bool Drop(ref int index, out bool back)
+    {
+        var changed = false;
+        var i = index;
+        var b = false;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.FocusByDefault();
+            changed = ui.Dropdown("Tone", ref i, Tones);
+            ui.Button("Below");
+            ui.EndPanel();
+            b = ui.Back();
+        });
+        index = i;
+        back = b;
+        return changed;
+    }
+
+    [Fact]
+    public void A_dropdown_opens_a_list_to_pick_from()
+    {
+        var index = 0;
+        Drop(ref index, out _);
+        Key(Render.Key.Enter);
+        Drop(ref index, out _);
+        Find("Lead"); // the list is open
+        // Down moves in the list, not to the button below; Enter picks.
+        Key(Render.Key.Down);
+        Assert.False(Drop(ref index, out _));
+        Key(Render.Key.Down);
+        Drop(ref index, out _);
+        Key(Render.Key.Enter);
+        Assert.True(Drop(ref index, out _));
+        Assert.Equal(2, index);
+        // Back closes an open list without a change, and the screen doesn't see it.
+        Key(Render.Key.Enter);
+        Drop(ref index, out _);
+        Key(Render.Key.Down);
+        Drop(ref index, out _);
+        Key(Render.Key.Escape);
+        Drop(ref index, out var back);
+        Assert.False(back);
+        Assert.Equal(2, index);
+        Assert.Throws<Xunit.Sdk.XunitException>(() => Find("Fuzz"));
+    }
+
+    [Fact]
+    public void A_click_on_a_dropdowns_list_picks_and_doesnt_reach_what_is_under_it()
+    {
+        var index = 0;
+        Drop(ref index, out _);
+        Click(Area.X + Area.W / 2, Area.Y + 20);
+        Drop(ref index, out _);
+        // The list is under the row: its fourth entry is where the button and more would be.
+        var fuzz = Find("Fuzz").Rect;
+        var unit = 1f; // 720 px high: a unit is a pixel
+        Click(fuzz.X / unit + 4, fuzz.Y / unit + fuzz.H / unit / 2);
+        Drop(ref index, out _);
+        Drop(ref index, out _);
+        Assert.Equal(3, index);
     }
 }
 

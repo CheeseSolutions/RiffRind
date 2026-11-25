@@ -283,6 +283,16 @@ public sealed class TabView : IDisposable
             var ago = (float)(_now - r.JudgedAt[i]);
             if (ago is >= 0 and < 0.4f) patch = Vector4.Lerp((labelColor * 0.45f) with { W = 1 }, _bg, ago / 0.4f);
         }
+        else if (Results is { Next: >= 0 } waiting && ReferenceEquals(waiting.Chart, chart) && chart.GroupOfNote[i] == waiting.Next)
+        {
+            // The note to play while the song waits for it: a bright box around it (a wrong attack makes it flare).
+            var wrong = NoteResults.WallNow - waiting.WrongAt is var ago and >= 0 and < 0.5 ? (float)(1 - ago / 0.5) : 0;
+            var frame = Vector4.Lerp(new Vector4(1, 1, 1, 0.9f), new Vector4(1f, 0.8f, 0.3f, 1), wrong);
+            var pad = _gap * (0.12f + 0.1f * wrong);
+            _shapes.Rect(x - half - pad, y - _gap * 0.42f - pad, (half + pad) * 2, _gap * 0.84f + 2 * pad, frame);
+            patch = Vector4.Lerp(_bg, (color * 0.5f) with { W = 1 }, 0.6f);
+            labelColor = new Vector4(1, 1, 1, 1);
+        }
         _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, patch);
         _text.AddCentered(label, x, y, _fretPx, labelColor, face: 1);
         if (_technical && Settings.ShowFingers && note.Finger >= 0)

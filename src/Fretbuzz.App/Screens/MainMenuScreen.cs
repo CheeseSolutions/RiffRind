@@ -45,13 +45,13 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
         {
             // The last song next to Play: one press and it starts.
             ui.BeginRow([MathF.Round(left * 0.36f), 0]);
-            if (ui.Button(shell.T("menu.play"))) shell.Screens.Push(new SongsScreen(shell));
+            if (ui.Button(shell.T("menu.play"), primary: true)) shell.Screens.Push(new SongsScreen(shell));
             ui.BeginDisabled(shell.Opening);
             if (ui.Button(_continue)) shell.Open(_last);
             ui.EndDisabled();
             ui.EndRow();
         }
-        else if (ui.Button(shell.T("menu.play"))) shell.Screens.Push(new SongsScreen(shell));
+        else if (ui.Button(shell.T("menu.play"), primary: true)) shell.Screens.Push(new SongsScreen(shell));
         if (ui.Button(shell.T("menu.studio"))) shell.Screens.Push(new StudioScreen(shell));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (ui.Button(shell.T("menu.profiles"))) shell.Screens.Push(new ProfilesScreen(shell));

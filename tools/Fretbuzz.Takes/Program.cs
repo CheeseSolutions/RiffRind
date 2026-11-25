@@ -32,15 +32,39 @@ if (args.Contains("--open-strings"))
     return;
 }
 
-// --wait <DI wav> <song file> [track] [--speed 1] [--old] [--list]: plays a plain recording through the practice mode's
-// "wait for the right note" as the game does it, starting stopped at the first note: which notes passed in time,
-// which the song waited for and what released it. --old: the rules before the releasing note had to be deliberate.
+// --chart <song file> [track] [--from seconds] [--to seconds]: the chart's note groups as the detection sees them
+// (time, notes per string and fret, techniques, the pitches judged), to see what a passage asks for.
+if (args.Contains("--chart"))
+{
+    var rest = args.SkipWhile(a => a != "--chart").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
+    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(rest[0], [])[0], rest[0], Fretbuzz.Songs.Sync.AddedAudioFile.Load(rest[0], 0));
+    var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
+    var chart = new ChartData(song, track);
+    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
+    double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");
+    for (var gi = 0; gi < chart.Groups.Length; gi++)
+    {
+        var g = chart.Groups[gi];
+        if (g.Time < from || g.Time > to) continue;
+        var notes = string.Join(" ", Enumerable.Range(g.First, g.Count).Where(i => chart.GroupOfNote[i] == gi).Select(i => chart.Notes[i])
+            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}{(n.Bend is { Length: > 0 } b ? " bend[" + string.Join(" ", b.Select(p => $"{p.Time - n.Time:0.00}:{p.Semitones:0.#}")) + "]" : "")}"));
+        Console.WriteLine($"  #{gi,-4} {g.Time,8:0.000}  {notes,-40} {(g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))))}");
+    }
+    return;
+}
+
+// --wait <DI wav> <song file> [track] [--speed 1] [--from seconds] [--list]: plays a plain recording through the
+// practice mode's "wait for the right note" as the game does it (every attack judged against the next note to play),
+// starting stopped at the first note from --from: which attacks played which note, which were wrong, where the song waited.
 if (args.Contains("--wait"))
 {
     var rest = args.SkipWhile(a => a != "--wait").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     var speedAt = Array.IndexOf(args, "--speed");
+    var fromAt = Array.IndexOf(args, "--from");
     WaitMode(rest[0], rest[1], rest.Length > 2 ? rest[2] : null, formats, speedAt >= 0 ? double.Parse(args[speedAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 1,
-        args.Contains("--old"), args.Contains("--list"), Enum.Parse<Strictness>(args.FirstOrDefault(a => a.StartsWith("--strictness="))?[13..] ?? "Lenient", true));
+        fromAt >= 0 ? double.Parse(args[fromAt + 1], System.Globalization.CultureInfo.InvariantCulture) : 0, args.Contains("--list"), Enum.Parse<Strictness>(args.FirstOrDefault(a => a.StartsWith("--strictness="))?[13..] ?? "Lenient", true));
     return;
 }
 
@@ -388,7 +412,7 @@ static void Follow(string wav, string songPath, string? trackName, IReadOnlyList
         bool Played(int a, int g)
         {
             var (s0, h0) = seen.GetValueOrDefault((long)a * span + g);
-            return s0 > 0 && Enough(h0, s0);
+            return s0 > 0 && NoteVerifier.Enough(h0, s0);
         }
         int at = 0, matched = 0, skipped = 0, extra = 0;
         var line = new System.Text.StringBuilder();
@@ -408,104 +432,72 @@ static void Follow(string wav, string songPath, string? trackName, IReadOnlyList
     }
 }
 
-static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double speed, bool old, bool list, Strictness strictness)
+static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double speed, double from, bool list, Strictness strictness)
 {
     var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(songPath, [])[0], songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
-    song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(song, songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
     var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
     var chart = new ChartData(song, track);
     var audio = ReadMono(wav, out var rate);
-    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {(old ? "old rules" : "deliberate")}, {strictness}, speed {speed}");
+    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
     var groups = chart.Groups;
-    var cents = track.CentOffset;
-    const long attemptBase = 1L << 40;
-    var step = (long)(0.2 * rate);
-    int hold = 0, next = 0, inTime = 0, waited = 0, doneThrough = -1;
-    long attemptNext = 0, attemptId = attemptBase, judging = -1, heldSince = 0, resumeSample = 0;
-    int hits = 0, seen = 0;
-    double resumeChart = 0, waitedSeconds = 0;
+    var notes = groups.Select((g, k) => DetectionPlan.BendRange(chart, k) is var (low, high)
+        ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default).ToArray();
+    var first = 0;
+    while (first < groups.Length && groups[first].Time < from - 0.01) first++;
+    // As the game: every attack judged against the next note to play; the song (simulated from the recording's
+    // clock) plays on up to that note and waits there, starting stopped at the first one.
+    verifier.Follow(notes, first, groups.Length, track.CentOffset);
+    int next = first, stops = 1, wrong = 0;
+    var waiting = true;
+    long resumeSample = 0, heldSince = 0, attackKey = -1, attackGroup = -1;
+    int seen = 0, hits = 0;
+    double resumeChart = groups[first].Time, waitedSeconds = 0;
     var verdicts = new List<Verdict>();
-    var perGroup = new Dictionary<long, (int Seen, int Hits)>();
-    string Name(NoteGroup g) => g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m)));
-    long SampleOf(double t) => resumeSample + (long)((t - resumeChart) / speed * rate);
-
+    string Name(int k) => groups[k].Unpitched ? "dead" : string.Join("+", groups[k].Midis.Select(m => Fretbuzz.Music.Notes.Name(m)));
     for (var pos = 0; pos < audio.Length; pos += 512)
     {
-        if (hold >= 0)
-        {
-            var g = groups[hold];
-            if (attemptNext < pos) attemptNext = pos + step / 2;
-            while (attemptNext < pos + 2 * step)
-            {
-                verifier.Expect(new ExpectedGroup(attemptId++, attemptNext, attemptNext, attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = !old });
-                attemptNext += step;
-            }
-        }
-        else
-        {
-            var chartTime = resumeChart + (pos - resumeSample) / (double)rate * speed;
-            while (next < groups.Length && groups[next].Time < chartTime + 0.6)
-            {
-                var g = groups[next];
-                var after = next + 1 < groups.Length ? SampleOf(groups[next + 1].Time) : long.MaxValue;
-                verifier.Expect(new ExpectedGroup(next, SampleOf(g.Time), SampleOf(g.Time), after, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
-                next++;
-            }
-        }
         verdicts.Clear();
         verifier.Push(audio.AsSpan(pos, Math.Min(512, audio.Length - pos)), verdicts);
         foreach (var v in verdicts)
         {
-            if (v.Kind != VerdictKind.Attack) continue;
-            if (v.GroupId >= attemptBase)
+            if (v.Attack < 0 || v.Kind != VerdictKind.Attack) continue;
+            if (v.Attack != attackKey || v.GroupId != attackGroup) { (attackKey, attackGroup, seen, hits) = (v.Attack, v.GroupId, 0, 0); }
+            seen++;
+            if (v.Hit) hits++;
+            if (seen < (v.Midi < 0 ? 1 : Math.Max(1, v.GroupSize))) continue;
+            var played = v.Midi < 0 ? hits > 0 : NoteVerifier.Enough(hits, seen);
+            var at = v.Attack / (double)rate;
+            if (!played)
             {
-                if (hold < 0) continue;
-                if (v.GroupId != judging) { judging = v.GroupId; hits = seen = 0; }
-                seen++;
-                if (v.Hit) hits++;
-                var enough = old
-                    ? seen >= Math.Max(1, v.GroupSize) && 2 * hits >= seen && hits > 0
-                    : seen >= Math.Max(1, v.GroupSize) && Enough(hits, seen);
-                if (!enough) continue;
+                wrong++;
+                if (list) Console.WriteLine($"  {at,6:0.00} s  wrong attack for #{v.GroupId} {Name((int)v.GroupId)} ({hits}/{seen})  {v.Features}");
+                continue;
+            }
+            if (list) Console.WriteLine($"  {at,6:0.00} s  played #{v.GroupId} {Name((int)v.GroupId)} (chart {groups[v.GroupId].Time:0.00}){(waiting ? $", the song waited {(pos - heldSince) / (double)rate:0.0} s" : "")}");
+            next = (int)v.GroupId + 1;
+            if (waiting)
+            {
                 waitedSeconds += (pos - heldSince) / (double)rate;
-                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  released after {(pos - heldSince) / (double)rate:0.0} s: {Name(groups[hold])} ({hits}/{seen})  {v.Features}");
-                doneThrough = hold;
+                waiting = false;
                 resumeSample = pos;
-                resumeChart = groups[hold].Time;
-                next = hold + 1;
-                hold = -1;
-                perGroup.Clear();
-                verifier.Clear();
-                break;
+                resumeChart = groups[(int)v.GroupId].Time;
             }
-            if (hold >= 0 || v.GroupId <= doneThrough) continue;
-            var (s0, h0) = perGroup.GetValueOrDefault(v.GroupId);
-            perGroup[v.GroupId] = (s0 + 1, h0 + (v.Hit ? 1 : 0));
-            if (perGroup[v.GroupId].Seen < Math.Max(1, v.GroupSize)) continue;
-            if (old ? perGroup[v.GroupId].Hits < perGroup[v.GroupId].Seen : !Enough(perGroup[v.GroupId].Hits, perGroup[v.GroupId].Seen))
+        }
+        if (!waiting && next < groups.Length)
+        {
+            var chartTime = resumeChart + (pos - resumeSample) / (double)rate * speed;
+            if (chartTime >= groups[next].Time + 0.15 * speed)
             {
-                hold = (int)v.GroupId;
-                waited++;
+                waiting = true;
+                stops++;
                 heldSince = pos;
-                attemptNext = 0;
-                judging = -1;
-                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  stopped at {groups[hold].Time,6:0.00} #{hold} {Name(groups[hold])}: {Fretbuzz.Music.Notes.Name(v.Midi < 0 ? 0 : v.Midi)} missed  {v.Features}");
-                verifier.Clear();
-                break;
-            }
-            {
-                inTime++;
-                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  in time    {groups[(int)v.GroupId].Time,6:0.00} #{v.GroupId} {Name(groups[(int)v.GroupId])}  {v.Features}");
+                if (list) Console.WriteLine($"  {pos / (double)rate,6:0.00} s  waits at #{next} {Name(next)} (chart {groups[next].Time:0.00})");
             }
         }
     }
-    var reached = hold >= 0 ? hold : next;
-    Console.WriteLine($"  reached note {reached} of {groups.Length} (chart {groups[Math.Min(reached, groups.Length - 1)].Time:0.0} s): {inTime} passed in time, {waited + 1} stops, {waitedSeconds:0.0} s waiting; noise floor {verifier.NoiseFloor:0.00000}");
+    Console.WriteLine($"  reached note {next} of {groups.Length} (chart {groups[Math.Min(next, groups.Length - 1)].Time:0.0} s): {next - first} played, {wrong} wrong attacks, {stops} stops, {waitedSeconds:0.0} s waiting; noise floor {verifier.NoiseFloor:0.00000}");
 }
-
-// As PlayDetection.Enough: what counts as a group played, for waiting.
-static bool Enough(int hits, int strings) => strings <= 2 ? hits == strings : strings <= 4 ? hits >= strings - 1 : 4 * hits >= 3 * strings;
 
 static long Key(long group, int midi) => group * 256 + midi + 1;
 

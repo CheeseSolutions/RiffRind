@@ -1,5 +1,6 @@
 using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
+using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 
@@ -88,9 +89,94 @@ internal sealed class AudioSection
     /// <summary>Applies what is waiting now (the screen is being left).</summary>
     public void Flush()
     {
+        StopTest();
         if (_draft is null) return;
-        App.Settings.Set(_draft);
+        Apply();
+    }
+
+    private void Apply()
+    {
+        if (_draft is not { } draft) return;
+        // Another output: the test sound says by itself whether it is the right one (where that is asked for).
+        if (TestOnChange && draft.OutputDevice.Length > 0 && draft.OutputDevice != App.Settings.Machine.OutputDevice) _testWhenRunning = 0.6f;
+        App.Settings.Set(draft);
         _draft = null;
+        _heard = null;
+    }
+
+    // ---- "Is this the right output?" -----------------------------------------------------------------------------
+
+    /// <summary>Play the test sound by itself once the audio runs on a newly chosen output (the first-run setup).</summary>
+    public bool TestOnChange { get; set; }
+    private SongPlayer? _test;
+    private float _testWhenRunning = -1;
+    /// <summary>The answer to "did you hear it?": null while it wasn't asked or answered.</summary>
+    private bool? _heard;
+    private bool _asked;
+
+    /// <summary>The test sound can't play over a song that is open (it uses the song's way into the engine).</summary>
+    private bool CanTest => App.Engine.IsRunning && App.Session.Song is null;
+
+    private void StartTest()
+    {
+        StopTest();
+        if (!CanTest) return;
+        _test = App.Session.StartAudio(() => new TestSound(), TestSound.Seconds);
+        if (_test is null) return;
+        _test.Volume = 1; // the song volume is for songs: this is to be heard
+        _test.Play();
+        _asked = true;
+        _heard = null;
+    }
+
+    private void StopTest()
+    {
+        if (_test is null) return;
+        _test = null;
+        App.Session.Close();
+    }
+
+    /// <summary>
+    /// The rows that answer "is this the right output?": a button that plays a short chime, the output's level,
+    /// and after the chime the question whether it was heard, with what to check when it wasn't.
+    /// </summary>
+    public void DrawSoundCheck(Ui.Ui ui)
+    {
+        var engine = App.Engine;
+        if (_test is { } playing && (playing.Ended || playing.Error is not null)) StopTest();
+        if (_testWhenRunning >= 0 && engine.IsRunning && _draft is null && (_testWhenRunning -= _shell.Dt) < 0)
+        {
+            _testWhenRunning = -1;
+            StartTest();
+        }
+        ui.BeginDisabled(!CanTest || _test is not null);
+        if (ui.Button(_shell.T(_test is not null ? "sound.test.playing" : "sound.test"))) StartTest();
+        ui.EndDisabled();
+        DrawOutputLevel(ui);
+        if (!_asked) return;
+        if (_heard is null)
+        {
+            ui.BeginRow([0, 120, 120]);
+            ui.TextIn(ui.Reserve(), _shell.T("sound.heard.ask"), ui.Theme.Text);
+            if (ui.Button(_shell.T("sound.heard.yes"))) _heard = true;
+            if (ui.Button(_shell.T("sound.heard.no"))) _heard = false;
+            ui.EndRow();
+        }
+        else if (_heard == true) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("sound.heard.good"), ui.Theme.Good);
+        else
+        {
+            ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("sound.heard.bad"), ui.Theme.Warn);
+            ui.Label(_shell.T("sound.heard.bad.1"), TextStyle.Small, dim: true);
+            ui.Label(_shell.T(Shown.Mute ? "sound.heard.bad.mute" : "sound.heard.bad.2"), TextStyle.Small, dim: true);
+        }
+    }
+
+    /// <summary>What goes out to the speakers right now.</summary>
+    private void DrawOutputLevel(Ui.Ui ui)
+    {
+        var engine = App.Engine;
+        _outPeak = Math.Max(engine.IsRunning ? engine.Status.OutputPeak : 0, _outPeak * 0.92f);
+        ui.Meter(_shell.T("settings.outlevel"), _outPeak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_outPeak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
     }
 
     /// <summary>
@@ -99,17 +185,38 @@ internal sealed class AudioSection
     /// </summary>
     public void Draw(Ui.Ui ui, bool levels = true)
     {
-        if (_draft is not null && (_settle -= _shell.Dt) <= 0) Flush();
+        DrawOutput(ui, choice: false);
+        DrawDetails(ui, output: true);
+        if (levels) DrawLevels(ui);
+    }
+
+    /// <summary>The state of the audio and, with <paramref name="choice"/>, where it is heard: what a first run needs.</summary>
+    public void DrawOutput(Ui.Ui ui, bool choice = true)
+    {
+        if (_draft is not null && (_settle -= _shell.Dt) <= 0) Apply();
         RefreshDevices();
+        DrawStatus(ui);
+        if (choice) OutputChoice(ui);
+    }
+
+    private void OutputChoice(Ui.Ui ui)
+    {
+        var m = Shown;
+        var output = Math.Max(0, Array.IndexOf(_outputIds, m.OutputDevice));
+        if (ui.Choice(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
+    }
+
+    /// <summary>On/off, the audio system, the buffer, looking for devices again, crackles; with <paramref name="output"/> the output too.</summary>
+    public void DrawDetails(Ui.Ui ui, bool output = false)
+    {
         var engine = App.Engine;
         var m = Shown;
-        DrawStatus(ui);
-
         var on = engine.Started;
         ui.BeginDisabled(!m.IsConfigured && !on);
         if (ui.Toggle(_shell.T("settings.audio.on"), ref on))
         {
-            Flush();
+            StopTest();
+            Apply();
             if (on) engine.Start(); else engine.Stop();
             Now(Stored with { AutoStart = on });
         }
@@ -121,8 +228,7 @@ internal sealed class AudioSection
             if (ui.Choice(_shell.T("settings.backend"), ref backend, _backendNames))
                 Later(m with { Backend = _backends[backend], OutputDevice = "" }); // its devices have other names
         }
-        var output = Math.Max(0, Array.IndexOf(_outputIds, m.OutputDevice));
-        if (ui.Choice(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
+        if (output) OutputChoice(ui);
         var buffer = Array.IndexOf(Buffers, m.Frames);
         if (ui.Choice(_shell.T("settings.buffer"), ref buffer, BufferNames)) Later(m with { Frames = Buffers[buffer] });
         if (m.Backend == BackendKind.Wasapi)
@@ -132,9 +238,12 @@ internal sealed class AudioSection
         }
         if (ui.Button(_shell.T("settings.devices.refresh"))) engine.RefreshDevices();
         DrawHealth(ui);
+    }
 
-        if (!levels) return;
-        ref readonly var status = ref engine.Status;
+    /// <summary>The volumes, mute and the sound check.</summary>
+    private void DrawLevels(Ui.Ui ui)
+    {
+        var m = Shown;
         var volume = m.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) Now(Stored with { OutputVolumeDb = volume });
         var songVolume = m.SongVolumeDb;
@@ -145,8 +254,7 @@ internal sealed class AudioSection
         }
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
-        _outPeak = Math.Max(engine.IsRunning ? status.OutputPeak : 0, _outPeak * 0.92f);
-        ui.Meter(_shell.T("settings.outlevel"), _outPeak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_outPeak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+        DrawSoundCheck(ui);
     }
 
     private void DrawStatus(Ui.Ui ui)
@@ -164,8 +272,12 @@ internal sealed class AudioSection
                 : engine.Error is { } error ? $"{_shell.T("toast.audio.failed")}: {error}"
                 : !Shown.IsConfigured ? _shell.T("settings.status.unconfigured") : _shell.T("settings.status.stopped");
         }
+        // The state as a row of its own with a light: green runs, red failed, amber waits for a choice.
         var color = engine.IsRunning ? ui.Theme.Good : engine.Error is not null ? ui.Theme.Bad : !Shown.IsConfigured ? ui.Theme.Warn : ui.Theme.TextDim;
-        ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.6f), _status, color, TextStyle.Small);
+        var row = ui.Reserve();
+        ui.Draw.Rect(ui.Px(row), ui.Theme.Inset, ui.Theme.Radius * ui.Unit);
+        ui.Draw.Rect(ui.Px(new RectF(row.X + ui.Theme.Padding, row.CenterY - 6, 12, 12)), color, 6 * ui.Unit);
+        ui.TextIn(new RectF(row.X + ui.Theme.Padding + 22, row.Y, row.W - 2 * ui.Theme.Padding - 22, row.H), _status, color);
     }
 
     /// <summary>Crackles the engine noticed since it started, and a way to count again.</summary>

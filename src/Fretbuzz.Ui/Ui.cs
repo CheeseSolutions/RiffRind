@@ -116,6 +116,7 @@ public sealed partial class Ui
     {
         if (_layoutDepth != 0) throw new InvalidOperationException("A panel, row, scroll area or list wasn't ended.");
         MoveFocus();
+        DrawPopup();
         DrawToasts();
         if (!Input.PointerDown) _active = 0;
         if (!_editingSeen) _editing = 0;
@@ -305,7 +306,7 @@ public sealed partial class Ui
     // ---- Pointer and focus ---------------------------------------------------------------------------------------
 
     /// <summary>Whether the pointer is over <paramref name="rect"/> (and inside the scroll area it belongs to).</summary>
-    private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y)
+    private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y) && !OverPopup
         && (_clipDepth == 0 || _clips[_clipDepth - 1].Contains(_pointer.X, _pointer.Y));
 
     private readonly record struct Interaction(bool Focused, bool Hovered, bool Held, bool Activated, bool ByPointer);
@@ -422,7 +423,10 @@ public sealed partial class Ui
     public float TextWidth(ReadOnlySpan<char> text, TextStyle style = TextStyle.Body) =>
         Font.Width(text, MathF.Round(Theme.Size(style) * Unit), Theme.Face(style)) / Unit;
 
-    /// <summary>A line of text inside <paramref name="rect"/>, centred vertically, cut off at the rectangle's edges.</summary>
+    /// <summary>
+    /// A line of text inside <paramref name="rect"/>, centred vertically. Text that is too long ends in "..." where
+    /// the rectangle ends, so it is seen to go on instead of looking like a word that was cut.
+    /// </summary>
     public void TextIn(RectF rect, ReadOnlySpan<char> text, Vector4 color, TextStyle style = TextStyle.Body, Align align = Align.Left)
     {
         if (text.IsEmpty) return;
@@ -430,17 +434,32 @@ public sealed partial class Ui
         var face = Theme.Face(style);
         var width = Font.Width(text, px, face);
         var r = Px(rect);
-        var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };
-        if (width > r.W) x = r.X;
-        var y = r.CenterY - px * 0.62f;
-        var clip = width > r.W;
-        if (clip) Draw.PushClip(r);
-        Draw.Text(text, MathF.Round(x), MathF.Round(y), px, color, face);
-        if (clip) Draw.PopClip();
+        var y = MathF.Round(r.CenterY - px * 0.62f);
+        if (width <= r.W)
+        {
+            var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };
+            Draw.Text(text, MathF.Round(x), y, px, color, face);
+            return;
+        }
+        // The longest beginning that fits together with the dots.
+        const string dots = "...";
+        var room = r.W - Font.Width(dots, px, face);
+        int low = 0, high = text.Length;
+        while (low < high)
+        {
+            var mid = (low + high + 1) / 2;
+            if (Font.Width(text[..mid], px, face) <= room) low = mid; else high = mid - 1;
+        }
+        var shown = text[..low].TrimEnd();
+        Draw.PushClip(r);
+        Draw.Text(shown, MathF.Round(r.X), y, px, color, face);
+        Draw.Text(dots, MathF.Round(r.X + Font.Width(shown, px, face)), y, px, color, face);
+        Draw.PopClip();
     }
 
     /// <summary>The background of a control in its current state.</summary>
-    private Vector4 Fill(in Interaction i) => i.Held ? Theme.ControlActive : i.Hovered ? Theme.ControlHover : Theme.Control;
+    /// <summary>The background of a control: the focused one is lighter as well as outlined, so it is found at a glance.</summary>
+    private Vector4 Fill(in Interaction i) => i.Held ? Theme.ControlActive : i.Hovered || (i.Focused && FocusVisible) ? Theme.ControlHover : Theme.Control;
 
     private void FocusMark(RectF rect, in Interaction i)
     {

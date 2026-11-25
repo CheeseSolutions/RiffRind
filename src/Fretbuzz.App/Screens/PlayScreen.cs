@@ -16,14 +16,19 @@ internal sealed class Practice
     public Practice(Song song, PartProgress? progress = null)
     {
         Sections = song.Sections.Count > 0 ? song.Sections : [new Section("Song", 0, song.Length)];
-        Names = [.. Sections.Select((s, i) => $"{i + 1}. {s.Name}  {(int)s.Start / 60}:{(int)s.Start % 60:00}"
-            + (progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? $"  ·  {done.Best * 100:0} %" : ""))];
+        // The first block reaches back to the song's top: what sounds before the first marker belongs to it.
+        Blocks = [.. Sections.Select((s, k) => new StripBlock(s.Name, k == 0 ? 0 : (float)s.Start, (float)s.End,
+            progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? (float)done.Best : -1))];
         To = Sections.Count - 1;
     }
 
     public IReadOnlyList<Section> Sections { get; }
-    public string[] Names { get; }
+    /// <summary>The sections as the practice menu's strip shows them, with the first player's best of each.</summary>
+    public StripBlock[] Blocks { get; }
+    /// <summary>The stretch: sections <see cref="From"/> to <see cref="To"/>; the whole song at first.</summary>
     public int From, To;
+    /// <summary>Which end of the stretch the strip's Left and Right move (0: the start, 1: the end).</summary>
+    public int Handle;
     public bool Loop = true;
     /// <summary>A missed note stops the song until it is played.</summary>
     public bool Wait;
@@ -34,7 +39,11 @@ internal sealed class Practice
     /// <summary>Percent of the recorded speed.</summary>
     public float Speed = 100;
 
-    public double Start => Sections[Math.Min(From, To)].Start;
+    /// <summary>
+    /// Where the stretch starts. From the first section on it is the song's very top: charts mark their first section
+    /// at the first note, and a run of the whole song must not skip what the band plays before it.
+    /// </summary>
+    public double Start => Math.Min(From, To) == 0 ? Math.Min(0, Sections[0].Start) : Sections[Math.Min(From, To)].Start;
     public double End => Sections[Math.Max(From, To)].End;
 
     /// <summary>Puts the choice on the session.</summary>
@@ -61,7 +70,7 @@ internal sealed class PlayScreen : IScreen
     {
         public readonly int Index = index;
         public readonly RenderTarget HighwayTarget = new(shell.Window.Renderer, samples: 4), TabTarget = new(shell.Window.Renderer, samples: 4);
-        public readonly HighwayView Highway = new(shell.Window.Renderer, shell.Font);
+        public readonly HighwayView Highway = new(shell.Window.Renderer, shell.Font) { ShowSongInfo = false }; // the bar says the part and the time
         public readonly TabView Tab = new(shell.Window.Renderer, shell.Font);
         public readonly PlayDetection Detection = new(shell.App.Engine.Engine, shell.App.Session, () => shell.App.Engine.Status,
             shell.App.Settings.Session, shell.App.Settings.Player(index), index);
@@ -129,7 +138,11 @@ internal sealed class PlayScreen : IScreen
             session.Loop = null;
             session.Clock?.Play();
         }
-        else _practice.Apply(session);
+        else
+        {
+            _practice.Apply(session);
+            if (_practice.Loop) session.SeekChart(_practice.Start - SongSession.LoopLeadIn); // ready at the start of the stretch
+        }
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         if (session.Entry is not { } entry) return;
         var open = 0;
@@ -212,8 +225,9 @@ internal sealed class PlayScreen : IScreen
             return;
         }
         _first = false;
-        if (ui.Input.Take(NavAction.Left)) clock.Seek(Math.Max(0, session.AudioTime - 5));
-        if (ui.Input.Take(NavAction.Right)) clock.Seek(session.AudioTime + 5);
+        // A step back or on; in practice it stays inside the stretch that repeats.
+        if (ui.Input.Take(NavAction.Left)) session.Seek(session.AudioTime - 5);
+        if (ui.Input.Take(NavAction.Right)) session.Seek(session.AudioTime + 5);
         if (ui.Input.KeyPressed(Key.V))
             for (var k = 0; k < count; k++)
             {
