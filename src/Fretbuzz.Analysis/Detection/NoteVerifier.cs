@@ -15,7 +15,8 @@ public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, in
     /// <summary>
     /// Played on purpose, with time to get it right (practice waiting for a note): it needs its own detected attack,
     /// <see cref="Thresholds.DeliberateLevel"/> over the noise floor and at least the normal strictness's pitch rules,
-    /// so a string brushed in passing doesn't count.
+    /// tightened against an octave, fifth or fourth (<see cref="DetectionPreset.Deliberate"/>), so a string brushed in
+    /// passing or another note of the scale doesn't count.
     /// </summary>
     public bool Deliberate { get; init; }
 
@@ -389,7 +390,7 @@ public sealed class NoteVerifier
             return;
         }
         var set = g.Midis;
-        var thresholds = (g.Deliberate && Preset != DetectionPreset.Strict ? DetectionPreset.Normal : Preset).For(set.Length);
+        var thresholds = (g.Deliberate ? Preset.Deliberate : Preset).For(set.Length);
         var struck = !g.Deliberate || !double.IsNaN(timing);
         // After the attack (until the next expected onset), and the same length just before the onset.
         var start = g.Last + (long)(0.015 * _rate);
@@ -452,8 +453,10 @@ public sealed class NoteVerifier
                 subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
             }
             var fresh = Fresh(midi, set, cents, floor, strongest);
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh);
-            var accepted = thresholds.Accept(features) && struck && (!g.Deliberate || level >= Thresholds.DeliberateLevel);
+            var super = double.PositiveInfinity;
+            for (var k = 2; k <= 4; k++) super = Math.Min(super, _spectrum.Unshared(_after, midi, k, floor, cents, set));
+            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh, super);
+            var accepted = thresholds.Accept(features) && struck;
             verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }
     }

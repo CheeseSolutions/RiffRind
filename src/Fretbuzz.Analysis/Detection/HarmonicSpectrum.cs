@@ -167,6 +167,28 @@ public sealed class HarmonicSpectrum
     }
 
     /// <summary>
+    /// How much stronger <paramref name="midi"/>'s partials that are no multiple of <paramref name="divisor"/> are than
+    /// those that are (log-compressed like <see cref="Salience"/>, the first <paramref name="partials"/> under 5 kHz).
+    /// Very negative: only every <paramref name="divisor"/>-th partial sounds, which is what a higher note sounds like
+    /// (2: the octave above or the fifth below; 3: the fifth or twelfth above, the fourth below; 4: the fourth above).
+    /// Partials an expected note of <paramref name="others"/> shares are left out. +∞ when either side has none.
+    /// </summary>
+    public double Unshared(ReadOnlySpan<double> m, double midi, int divisor, double floor, double cents = 0, ReadOnlySpan<int> others = default, int partials = 8)
+    {
+        var f0 = Notes.Frequency(midi + cents / 100);
+        double sumOwn = 0, sumShared = 0;
+        int nOwn = 0, nShared = 0;
+        for (var h = 1; h <= partials && h * f0 <= MaxPartialHz; h++)
+        {
+            if (h * f0 < 60 || !others.IsEmpty && Shared(midi, h, others, 12, cents)) continue;
+            var a = Math.Log(1 + PeakAt(m, h * f0) / floor);
+            if (h % divisor == 0) { sumShared += a; nShared++; }
+            else { sumOwn += a; nOwn++; }
+        }
+        return nOwn > 0 && nShared > 0 ? sumOwn / nOwn - sumShared / nShared : double.PositiveInfinity;
+    }
+
+    /// <summary>
     /// Energy at <paramref name="midi"/>'s unshared partials (strongest bin within ±50 cents, at least ±1 bin), for
     /// timing changes rather than telling pitches apart, so a short window's smear is fine.
     /// </summary>

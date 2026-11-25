@@ -46,3 +46,21 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   and its share of the notes, **Listen** (the song from where the tone is first used, up to 20 s, with the guitar
   through the chosen tone; from the pause menu the song goes back to where it was), and a **Done** button.
 - **Cloning tones**: the Studio's "Duplicate" is now "Clone", next to Edit.
+
+## Fourth round (user, 2026-11-25)
+
+- **Waiting for the right note still took other notes of the scale.** Measured per interval (single notes, the
+  chart asking for X while something else is played): the octave above X passed the wait rules 78 % of the time
+  (GuitarSet) / 88 % (synthesized plucks), the fifth above 13 %, the octave below 12-21 %, a fourth or sixth up to
+  18 %. Their partials are a subset of X's, which the salience and the neighbour margin don't tell apart. New
+  feature `NoteFeatures.Super` (`HarmonicSpectrum.Unshared`): X's partials that a higher note lacks (the odd ones
+  for the octave, those off every 3rd for the fifth, every 4th for the fourth) against those it shares. The wait
+  rules (`DetectionPreset.Deliberate`, `Thresholds.Deliberately`) want `Super` >= -2 and `Sub` >= 0.5 (or struck over
+  the octave below by 2): the octave above now passes under 1 %, the fifth 1 %, the octave below 4-10 %; true notes
+  lose 0.4-1.5 points. The other presets are unchanged. The benchmark has a "Wait" row (`Checks.Rates`).
+- Replayed (`tools/Fretbuzz.Takes --wait`) on a synthesized bad take of the test chart (each note answered with the
+  next scale note, the octave up, the fifth up, then the right note): before, every note was released by the octave;
+  now by the right note.
+- Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
+  beats at 80 bpm, a click track as its audio; generated, not in the repository).
+

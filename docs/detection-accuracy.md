@@ -19,7 +19,8 @@ streaming, anchored on the player's onset within 100 ms, told which chart notes 
 | `notstruck` | the same notes 250 ms later, nothing played near | reject | a note that only rings on |
 | `rings` | a note from the 0.65 s before (not struck again) at the next group's attack | reject | a skipped note of an arpeggio, still ringing |
 
-Each rate is the percent of right decisions, per strictness (lenient, normal, strict) and group size (single note,
+Each rate is the percent of right decisions, per strictness (lenient, normal, strict, and "Wait": practice waiting
+for the note, `DetectionPreset.Deliberate`, which also needs an attack within 100 ms) and group size (single note,
 dyad, chord of three or more). A kind with fewer than 20 checks is left out.
 
 ## The two tests
@@ -66,6 +67,12 @@ rule a still-ringing note was accepted at any other string's attack about half t
 (the pitch's partials must rise at the attack nearly as much as those of the most-risen other pitch sounding; -25 dB
 lenient, -20 normal, -15 strict, dyads 5 dB looser) cost 1.3 points of true single notes and 4 of dyads (dyads then
 got the looser value) for 40 points of skipped notes. The weak spots stay: quick passages, dyads, chord notes.
+
+2026-11-25: the wait rules took other notes of a scale: the octave above passed 78-88 % of the time, the fifth above
+13 %. `NoteFeatures.Super` (the note's partials a higher note lacks, against those it shares) and a firmer `Sub`
+for the wait rules only: octave above under 1 %, fifth 1 %, true single notes 0.4-1.5 points fewer (P2, fourth
+round). The "Wait" rows' true-note rates on GuitarSet are low (single 75 %, dyads 39 %) because its takes are quiet
+for the 25 dB level a deliberate note needs, not because of the pitch rules.
 
 Tried and not adopted: telling the verifier which chart notes still ring (`ExpectedGroup.Ringing`,
 `Checks.DefaultRing`): 1-2 points more true notes for 5-6 fewer rejected wrong ones.
