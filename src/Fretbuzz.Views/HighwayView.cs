@@ -17,6 +17,8 @@ public sealed class HighwayView : IDisposable
     private const float StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
     /// <summary>Where the fret markers lie: on the floor between the strings and the fret numbers.</summary>
     private const float MarkerZ = 0.3f, NumberZ = 0.64f;
+    /// <summary>The camera's vertical field of view, and how much room is left past the nut at the picture's edge (for the bar numbers).</summary>
+    private const float Fov = MathF.PI * 46 / 180, EdgeMargin = 0.45f;
     /// <summary>The fretboard in front of the strings, from just behind them to past the fret numbers. The distances in front
     /// of the strings are times the camera's zoom, so the board ends at the picture's edge however wide the picture is.</summary>
     private const float BoardNear = 0.84f, BoardFar = -0.06f;
@@ -106,12 +108,23 @@ public sealed class HighwayView : IDisposable
         _camWidth = high - low;
         // Some neck on both sides of what is played; a wider stretch pulls back only a little, so the zoom stays calm too.
         var zoom = _zoom = 0.9f + _camWidth * 0.05f;
+        // Never show empty space past the nut (or past the neck's end): slide the picture along the neck instead, which
+        // shows more frets at once low on the neck. The picture's half width at the strings, from its depth there.
+        var depth = Vector3.Dot(new Vector3(0, BaseY - 4.5f * zoom, -6.2f * zoom), Vector3.Normalize(new Vector3(0, 0.3f - 4.5f * zoom, -13.4f * zoom)));
+        var halfView = depth * MathF.Tan(Fov / 2) * aspect;
+        var along = Mirror * _camX;
+        along = MathF.Min(along, FretScale.Wire(NeckFrets(chart)) + EdgeMargin - halfView);
+        along = MathF.Max(along, halfView - EdgeMargin);
+        _camX = Mirror * along;
         var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
         // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
         var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
-        var proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 46 / 180, aspect, 0.1f, 120f);
+        var proj = Matrix4x4.CreatePerspectiveFieldOfView(Fov, aspect, 0.1f, 120f);
         _viewProj = view * proj;
     }
+
+    /// <summary>The frets the neck has: a whole guitar neck (24), or more when the chart goes higher.</summary>
+    private static int NeckFrets(ChartData chart) => Math.Max(24, chart.MaxFret + 1);
 
     private bool Project(Vector3 world, out Vector2 screen, out float scale)
     {
@@ -128,7 +141,7 @@ public sealed class HighwayView : IDisposable
 
     private void DrawNeck(ChartData chart, double time)
     {
-        var frets = chart.MaxFret + 1;
+        var frets = NeckFrets(chart);
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
         var neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
@@ -227,7 +240,7 @@ public sealed class HighwayView : IDisposable
 
     private void DrawBeats(ChartData chart, double time)
     {
-        var frets = chart.MaxFret + 1;
+        var frets = NeckFrets(chart);
         var neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
         var neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
         for (var i = chart.FirstBeat(time); i < chart.Beats.Length; i++)
@@ -578,7 +591,7 @@ public sealed class HighwayView : IDisposable
     private void DrawFretNumbers(ChartData chart, double time)
     {
         var hand = chart.HandAt(time);
-        for (var f = 1; f <= chart.MaxFret; f++)
+        for (var f = 1; f <= NeckFrets(chart); f++)
         {
             if (!Project(new Vector3(FretX(f), 0.01f, NumberZ * _zoom), out var p, out var scale)) continue;
             var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);

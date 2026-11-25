@@ -50,6 +50,8 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   Since 2026-11-25 (`ux-cleanup`, asked for by the user) the frets narrow up the neck like a guitar's (`FretScale`:
   80 % of a real neck's 2^(−1/12) per fret, so the 24th is still a third of the 1st and readable), and the inlays are
   also on the neck itself: round dots between the middle strings (pairs on the octaves) just behind them.
+  The neck always has 24 frets (more if the chart goes higher), and the picture never shows empty space past the nut
+  or the neck's end: it slides along the neck instead, so low on the neck it shows as many frets as fit.
 - **Notes:** gems, open-string bars, chord frames with names (repeats unnamed), high-density chords.
 - **Tails:** one continuous path of boxes laid end to end (`BoxBatch` shears in x and y, so each box ends where the
   next starts), with a soft glow under it:
