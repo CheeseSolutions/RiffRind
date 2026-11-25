@@ -31,6 +31,14 @@ foundations, and what is proposed per screen. **The per-screen work waits for th
 - Play screen: the highway no longer repeats the part and the time (`HighwayView.ShowSongInfo`), and its camera
   looks further down the neck from higher up, so the picture is used to its bottom edge.
 
+- `Ui.Fretboard` (2026-11-25, asked for by the user: the tuner's small texts changing were barely noticeable): a
+  neck seen from the player, headstock and pegs with the note names, real fret spacing, inlays; the caller draws
+  strings (`FretboardString`: lit, glowing while it rings), pegs (`FretboardPeg`, with a mark: ▲ ▼ ✓) and dots
+  (`FretboardDot`, a ring off the nut for an open string). Follows the profile's left-handed and low-string-on-top
+  settings; staggers the pegs when the strings are close. Used by the tuner (the string to tune lit and, before a
+  song, the next one still out of tune breathing; chromatic: where the heard note is on 12 frets) and the set-up
+  check (open string or 12th fret, which way the saddle goes). **Not yet tried with a guitar.**
+
 ## Proposed per screen (to be agreed)
 
 | Screen | Proposal |

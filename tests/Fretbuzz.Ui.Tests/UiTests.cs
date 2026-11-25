@@ -858,6 +858,29 @@ public class UiTests
         Screen();
         Assert.Equal(2, index);
     }
+
+    [Fact]
+    public void A_fretboard_places_frets_like_a_real_neck_and_follows_the_player()
+    {
+        FretboardLayout right = default, left = default, tight = default;
+        Frame(ui =>
+        {
+            right = ui.Fretboard(new RectF(0, 0, 1000, 180), strings: 6, frets: 12);
+            left = ui.Fretboard(new RectF(0, 0, 1000, 180), strings: 6, frets: 12, mirrored: true, lowStringOnTop: true);
+            tight = ui.Fretboard(new RectF(0, 0, 1000, 96), strings: 6, frets: 5);
+        });
+        // The 12th fret ends the neck; the 7th is past its middle (frets close up toward the body).
+        Assert.Equal(right.Neck.Right, right.FretX(12), 2);
+        Assert.True(right.FretX(7) - right.FretX(0) > right.Neck.W / 2);
+        Assert.True(right.FretX(1) - right.FretX(0) > right.FretX(12) - right.FretX(11));
+        // Right-handed: headstock left, low string at the bottom. Left-handed and low on top: the other way.
+        Assert.True(right.PegX(0) < right.FretX(0) && right.StringY(0) > right.StringY(5));
+        Assert.True(left.PegX(0) > left.FretX(0) && left.StringY(0) < left.StringY(5));
+        Assert.True(right.SpotX(0) < right.FretX(0) && left.SpotX(0) > left.FretX(0));
+        // Strings too close for a peg each in a line: two columns, every peg still big enough for its name.
+        Assert.False(right.Staggered);
+        Assert.True(tight.Staggered && tight.Peg >= 22 && tight.PegX(0) != tight.PegX(1));
+    }
 }
 
 public class SupportTests
