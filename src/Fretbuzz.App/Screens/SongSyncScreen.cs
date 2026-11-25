@@ -1,23 +1,29 @@
 using System.Numerics;
 using Fretbuzz.AppCore;
+using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Ui;
+using Fretbuzz.Views;
 
 namespace Fretbuzz.App.Screens;
 
 /// <summary>
-/// Music for a chart that has none: choose the audio file, then line the chart up with it. The strip on top shows
-/// the music's waveform around what is being heard, with the chart's bars, beats and notes where the sync puts them;
-/// a metronome clicks on the chart's beats. "Sync by listening" finds the chart in the recording; a bar that is
-/// still off is moved by hand (a sync point), and the chart follows the recording from point to point.
-/// Going back saves. The work is <see cref="SongSyncEditor"/>'s.
+/// Music for a chart that has none: choose the audio file, then line the chart up with it. On top, the part as the
+/// game shows it (the highway and/or the tab of the first seat's view), drawn where the sync puts it now: what reaches
+/// the line is what the game will show with that music. Under it the music's waveform around what is heard, with the
+/// chart's bars, beats and notes; a metronome clicks on the chart's beats. "Auto sync" finds the chart in the
+/// recording. By hand the chart is moved while it plays or stands: drag the waveform, the slider, the wheel over the
+/// waveform, or , and . — and "What moves" says whether that moves everything, the rest of the song from this bar on,
+/// or only this bar. Going back saves. The work is <see cref="SongSyncEditor"/>'s.
 /// </summary>
 internal sealed class SongSyncScreen : IScreen
 {
-    private const float StripHeight = 190, StripSeconds = 6;
+    private const float StripHeight = 130, StripSeconds = 6;
+    /// <summary>A step of , and . (and of the wheel), and with Shift (seconds).</summary>
+    private const double Step = 0.005, BigStep = 0.05;
     private static readonly NavHint[] Hints =
     [
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "sync.hint.back"),
@@ -26,14 +32,22 @@ internal sealed class SongSyncScreen : IScreen
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
     private readonly string _title;
+    private readonly RenderTarget _highwayTarget, _tabTarget;
+    private readonly HighwayView _highway;
+    private readonly TabView _tab;
     private Task<(Song? Song, string? Error)>? _loading;
     private SongSyncEditor? _edit;
-    private Track? _part;
+    private Track[] _tracks = [];
+    private string[] _trackNames = [], _scopes = [];
+    private int _track = -1, _scope;
+    private ChartData? _chart;
     private string? _error;
     private bool _wasAligning;
     private Task? _saving;
+    /// <summary>The bar the pointer grabbed on the waveform while it drags, else -1.</summary>
+    private int _dragBar = -1;
     // Texts that change now and then, kept so that a frame builds none.
-    private int _bar = -1, _points = -1;
+    private int _bar = -1, _points = -1, _scopeOf = -1;
     private float _base;
     private string _moveLabel = "", _removeLabel = "", _status = "", _file = "", _pitch = "";
     private string? _fileOf = "\0";
@@ -45,11 +59,26 @@ internal sealed class SongSyncScreen : IScreen
         _entry = entry;
         _loading = loading;
         _title = $"{shell.T("sync.title")}: {(entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title)}";
+        var renderer = shell.Window.Renderer;
+        _highwayTarget = new RenderTarget(renderer, samples: 4);
+        _tabTarget = new RenderTarget(renderer, samples: 4);
+        _highway = new HighwayView(renderer, shell.Font) { ShowSongInfo = false };
+        _tab = new TabView(renderer, shell.Font);
+        _scopes = [shell.T("sync.scope.all"), shell.T("sync.scope.on"), shell.T("sync.scope.bar")];
     }
 
     private string T(string key) => _shell.T(key);
 
-    public void Leave() => _edit?.Dispose();
+    public void Leave()
+    {
+        _edit?.Dispose();
+        _highway.Dispose();
+        _tab.Dispose();
+        _highwayTarget.Dispose();
+        _tabTarget.Dispose();
+    }
+
+    private SyncScope Scope => (SyncScope)_scope;
 
     public void Draw(Ui.Ui ui, bool active)
     {
@@ -62,12 +91,15 @@ internal sealed class SongSyncScreen : IScreen
             {
                 var app = _shell.App;
                 _edit = new SongSyncEditor(app.Session, app.Songs, () => SongSyncEditor.MusicFolders(app.Settings), _entry, song);
-                // The notes drawn under the waveform: the first lead part, else the first part with notes.
-                _part = song.Tracks.FirstOrDefault(t => t.Role == TrackRole.Lead && !t.IsAlternate && t.Notes.Count > 0) ?? song.Tracks.FirstOrDefault(t => t.Notes.Count > 0);
+                // The parts to watch: the first lead part first, else the first with notes.
+                _tracks = [.. song.Tracks.Where(t => t.Notes.Count > 0)];
+                _trackNames = [.. _tracks.Select(t => t.Name.Length > 0 ? t.Name : t.Role.ToString())];
+                var lead = Array.FindIndex(_tracks, t => t.Role == TrackRole.Lead && !t.IsAlternate);
+                ShowTrack(song, Math.Max(0, lead));
             }
         }
         _shell.GuitarBusy = true; // the guitar would play along here, not press buttons
-        var content = ui.Content.Inset(24, 16);
+        var content = ui.Content.Inset(24, 12);
         ui.BeginPanel(content);
         ui.Label(_title, TextStyle.Heading);
         if (_edit is not { } edit)
@@ -83,28 +115,87 @@ internal sealed class SongSyncScreen : IScreen
         edit.Update();
         Notice(ui, edit);
         var position = edit.Position;
-        var bar = edit.BarAt(position);
+        var bar = _dragBar >= 0 ? _dragBar : edit.BarAt(position);
         Refresh(edit, bar);
 
+        // Under the views: the waveform, a status line, three rows of controls and the help.
+        var theme = ui.Theme;
+        var line = theme.SmallSize * 1.4f;
+        var below = StripHeight + line + 3 * theme.RowHeight + line * 2 + 6 * theme.Gap;
+        DrawViews(ui, ui.Reserve(Math.Max(60, ui.Remaining - below)));
         DrawStrip(ui, edit, ui.Reserve(StripHeight), bar);
-        ui.Label(_status, TextStyle.Small, dim: true);
-        var columns = ui.Reserve(ui.Remaining);
-        ui.EndPanel();
+        var status = ui.Reserve(line);
+        ui.TextIn(status, _status, theme.TextDim, TextStyle.Small);
+        if (_pitch.Length > 0) ui.TextIn(status, _pitch, theme.Warn, TextStyle.Small, Align.Right);
 
-        var half = (columns.W - 24) / 2;
         var leave = false;
-        ui.BeginPanel(new RectF(columns.X, columns.Y, half, columns.H), frame: true);
-        DrawMusic(ui, edit, position, ref leave);
-        ui.EndPanel();
-        ui.BeginPanel(new RectF(columns.X + half + 24, columns.Y, half, columns.H), frame: true);
-        DrawSync(ui, edit, position, bar);
+        var has = edit.AudioPath is not null;
+        // The music: play, where, metronome, take it off, done.
+        ui.BeginRow([130, 0, 250, 200, 200]);
+        ui.BeginDisabled(!has);
+        if (ui.Button(T(edit.Playing ? "sync.pause" : "sync.play"))) PlayPause(edit);
+        var duration = (float)edit.Duration;
+        Span<char> text = stackalloc char[48];
+        var at = (float)Math.Clamp(position, 0, Math.Max(duration, 0.01f));
+        text.TryWrite($"{(int)at / 60}:{(int)at % 60:00} / {(int)duration / 60}:{(int)duration % 60:00}", out var n);
+        if (ui.Slider(T("pause.position"), ref at, 0, Math.Max(duration, 0.01f), 0.5f, 2, text[..n])) edit.Seek(at);
+        var click = edit.Click;
+        if (ui.Toggle(T("sync.click"), ref click)) edit.Click = click;
+        if (ui.Button(T("sync.remove"))) edit.RemoveAudio();
+        ui.EndDisabled();
+        if (ui.Button(T("sync.done"))) leave = true;
+        ui.EndRow();
+
+        // The sync: listen, what moves, move it.
+        ui.BeginRow([230, -0.8f, -1.2f]);
+        ui.BeginDisabled(!has || edit.Aligning || edit.Reading);
+        if (edit.Aligning || edit.Reading)
+        {
+            text.TryWrite($"{T(edit.Reading ? "sync.reading" : "sync.auto.running")} {edit.Progress * 100:0} %##auto", out n);
+            ui.Button(text[..n]);
+        }
+        else if (ui.Button(T("sync.auto"))) edit.AutoSync();
+        ui.EndDisabled();
+        ui.BeginDisabled(!has);
+        ui.Choice(T("sync.scope"), ref _scope, _scopes);
+        // This bar, earlier or later: a window of a second each way around where it was.
+        var offset = (float)edit.OffsetAt(bar);
+        if (Math.Abs(offset - _base) > 0.98f) _base = offset;
+        text.TryWrite($"{offset:+0.000;-0.000;0.000} s", out n);
+        ui.FocusByDefault();
+        if (ui.Slider(_moveLabel, ref offset, _base - 1, _base + 1, 0.005f, 0.005f, text[..n])) edit.SetOffset(bar, offset, Scope);
+        ui.EndDisabled();
+        ui.EndRow();
+
+        // The rest: the file, the part to watch, and the rarer moves.
+        ui.BeginRow([0, 0, 220, 230, 200]);
+        if (ui.Button(_file)) ChooseFile(edit);
+        if (ui.Choice(T("sync.part"), ref _track, _trackNames)) ShowTrack(edit.Chart, _track);
+        ui.BeginDisabled(!has);
+        if (ui.Button(T("sync.first"))) edit.StartAt(position);
+        ui.BeginDisabled(!edit.HasPoint(bar));
+        if (ui.Button(_removeLabel)) edit.RemovePoint(bar);
+        ui.EndDisabled();
+        ui.BeginDisabled(edit.Map.IsIdentity);
+        if (ui.Button(T("sync.clear"))) edit.Clear();
+        ui.EndDisabled();
+        ui.EndDisabled();
+        ui.EndRow();
+        if (edit.Error is { } problem) ui.TextIn(ui.Reserve(line), problem, theme.Bad, TextStyle.Small);
+        else ui.Label(T("sync.help"), TextStyle.Small, dim: true);
+        ui.Label(T("sync.help.keys"), TextStyle.Small, dim: true);
         ui.EndPanel();
 
         ui.HintBar(Hints);
         if (!active) return;
-        if (ui.Input.KeyPressed(Key.Space) && !ui.WantsText && edit.AudioPath is not null)
+        if (!ui.WantsText && has)
         {
-            if (edit.Playing) edit.Pause(); else edit.Play();
+            if (ui.Input.KeyPressed(Key.Space)) PlayPause(edit);
+            if (ui.Input.KeyPressed(Key.PageUp)) edit.Seek(position - 5);
+            if (ui.Input.KeyPressed(Key.PageDown)) edit.Seek(position + 5);
+            var shift = ui.Input.KeyPressed(Key.Comma, KeyMods.Shift) ? -BigStep : ui.Input.KeyPressed(Key.Period, KeyMods.Shift) ? BigStep : 0;
+            if (shift == 0) shift = ui.Input.KeyPressed(Key.Comma) ? -Step : ui.Input.KeyPressed(Key.Period) ? Step : 0;
+            if (shift != 0) edit.Move(bar, shift, Scope);
         }
         if (ui.Back()) leave = true;
         if (_saving is { IsCompleted: true }) _saving = null;
@@ -112,15 +203,28 @@ internal sealed class SongSyncScreen : IScreen
         // Going back keeps what was done.
         if (edit.Dirty)
         {
-            _saving = edit.Save(out var error);
-            if (error is not null)
+            _saving = edit.Save(out var failed);
+            if (failed is not null)
             {
-                ui.Toast($"{T("sync.save.failed")}: {error}", ToastKind.Error, 8);
+                ui.Toast($"{T("sync.save.failed")}: {failed}", ToastKind.Error, 8);
                 return;
             }
             ui.Toast(T(edit.AudioPath is null ? "sync.removed" : "sync.saved"), ToastKind.Good);
         }
         _shell.Screens.Pop();
+    }
+
+    private static void PlayPause(SongSyncEditor edit)
+    {
+        if (edit.Playing) edit.Pause(); else edit.Play();
+    }
+
+    /// <summary>Prepares part <paramref name="index"/> for the views (once per choice, not per frame).</summary>
+    private void ShowTrack(Song song, int index)
+    {
+        if (index < 0 || index >= _tracks.Length) return;
+        _track = index;
+        _chart = new ChartData(song, _tracks[index]);
     }
 
     /// <summary>Says once what the listening found.</summary>
@@ -142,71 +246,54 @@ internal sealed class SongSyncScreen : IScreen
             _file = edit.AudioPath is null ? T("sync.file.none") : Path.GetFileName(edit.AudioPath);
         }
         var points = edit.Map.Points.Count;
-        if (bar == _bar && points == _points) return;
+        if (bar == _bar && points == _points && _scope == _scopeOf) return;
         if (bar != _bar) _base = (float)edit.OffsetAt(bar);
         _bar = bar;
         _points = points;
-        _moveLabel = $"{T("sync.move")} {bar + 1}##move";
+        _scopeOf = _scope;
+        _moveLabel = Scope switch
+        {
+            SyncScope.Everything => $"{T("sync.move.all")}##move",
+            SyncScope.FromHere => $"{T("sync.move.on")} {bar + 1} {T("sync.move.on.end")}##move",
+            _ => $"{T("sync.move")} {bar + 1}##move",
+        };
         _removeLabel = $"{T("sync.point.remove")} {bar + 1}##remove";
         _status = $"{T("sync.bar")} {bar + 1} / {edit.Bars.Count}  ·  {points} {T("sync.points")}";
         var semitones = Math.Abs(edit.Semitones);
         _pitch = semitones == 0 ? "" : $"{T("sync.pitch")} {(semitones == 1 ? T("sync.pitch.one") : $"{semitones} {T("sync.pitch.many")}")} {T(edit.Semitones < 0 ? "sync.pitch.lower" : "sync.pitch.higher")}";
     }
 
-    private void DrawMusic(Ui.Ui ui, SongSyncEditor edit, double position, ref bool leave)
+    /// <summary>
+    /// The part as the game draws it, in the first seat's view. Drawn at the chart time the sync maps to what is seen
+    /// now, so a note reaches the line when the game would show it with this sync.
+    /// </summary>
+    private void DrawViews(Ui.Ui ui, RectF cell)
     {
-        ui.Label(T("sync.music"), TextStyle.Small, dim: true);
-        ui.FocusByDefault();
-        if (ui.Button(_file)) ChooseFile(edit);
-        if (edit.Error is { } error) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), error, ui.Theme.Bad, TextStyle.Small);
-        var has = edit.AudioPath is not null;
-        ui.BeginDisabled(!has);
-        if (ui.Button(T(edit.Playing ? "sync.pause" : "sync.play")))
+        if (_chart is not { } chart || _edit is not { } edit) return;
+        var profile = _shell.App.Settings.ProfileOf(0);
+        var view = profile.View;
+        _highway.Settings = _tab.Settings = view;
+        _highway.Palette = _tab.Palette = profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+        var area = ui.Px(cell);
+        var tabHeight = view.Mode switch
         {
-            if (edit.Playing) edit.Pause(); else edit.Play();
-        }
-        var duration = (float)edit.Duration;
-        Span<char> text = stackalloc char[32];
-        var at = (float)Math.Clamp(position, 0, Math.Max(duration, 0.01f));
-        text.TryWrite($"{(int)at / 60}:{(int)at % 60:00} / {(int)duration / 60}:{(int)duration % 60:00}", out var n);
-        if (ui.Slider(T("pause.position"), ref at, 0, Math.Max(duration, 0.01f), 0.5f, 2, text[..n])) edit.Seek(at);
-        var click = edit.Click;
-        if (ui.Toggle(T("sync.click"), ref click)) edit.Click = click;
-        if (ui.Button(T("sync.remove"))) edit.RemoveAudio();
-        ui.EndDisabled();
-        if (ui.Button(T("sync.done"))) leave = true;
-    }
-
-    private void DrawSync(Ui.Ui ui, SongSyncEditor edit, double position, int bar)
-    {
-        ui.Label(T("sync.sync"), TextStyle.Small, dim: true);
-        var has = edit.AudioPath is not null;
-        ui.BeginDisabled(!has || edit.Aligning || edit.Reading);
-        Span<char> text = stackalloc char[48];
-        if (edit.Aligning || edit.Reading)
+            ViewMode.Highway => 0,
+            ViewMode.HighwayAndTab => MathF.Round(Math.Clamp(area.H * 0.36f, 100, 420)),
+            _ => area.H,
+        };
+        var time = edit.ViewChartTime;
+        var highway = new RectF(area.X, area.Y, area.W, area.H - tabHeight);
+        var tab = new RectF(area.X, area.Bottom - tabHeight, area.W, tabHeight);
+        if (highway.H >= 16)
         {
-            text.TryWrite($"{T(edit.Reading ? "sync.reading" : "sync.auto.running")} {edit.Progress * 100:0} %##auto", out var n);
-            ui.Button(text[..n]);
+            _highway.Draw(_highwayTarget, (int)highway.W, (int)highway.H, chart, time);
+            ui.Draw.Image(_highwayTarget.Texture, highway, Vector4.One);
         }
-        else if (ui.Button(T("sync.auto"))) edit.AutoSync();
-        ui.EndDisabled();
-
-        ui.BeginDisabled(!has);
-        // This bar, earlier or later: a window of a second each way around where it was, in steps of 10 ms.
-        var offset = (float)edit.OffsetAt(bar);
-        if (Math.Abs(offset - _base) > 0.98f) _base = offset;
-        text.TryWrite($"{offset:+0.00;-0.00} s", out var written);
-        if (ui.Slider(_moveLabel, ref offset, _base - 1, _base + 1, 0.01f, 0.01f, text[..written])) edit.SetOffset(bar, offset);
-        if (ui.Button(T("sync.first"))) edit.StartAt(position);
-        ui.BeginDisabled(!edit.HasPoint(bar));
-        if (ui.Button(_removeLabel)) edit.RemovePoint(bar);
-        ui.EndDisabled();
-        ui.BeginDisabled(edit.Map.IsIdentity);
-        if (ui.Button(T("sync.clear"))) edit.Clear();
-        ui.EndDisabled();
-        ui.EndDisabled();
-        if (_pitch.Length > 0) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), _pitch, ui.Theme.Warn, TextStyle.Small);
-        ui.Label(T("sync.help"), TextStyle.Small, dim: true);
+        if (tab.H >= 16)
+        {
+            _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Mode == ViewMode.TechnicalTab);
+            ui.Draw.Image(_tabTarget.Texture, tab, Vector4.One);
+        }
     }
 
     private void ChooseFile(SongSyncEditor edit)
@@ -224,7 +311,8 @@ internal sealed class SongSyncScreen : IScreen
     /// <summary>
     /// The music around what is heard (the middle), <see cref="StripSeconds"/> wide: the waveform, the chart's bars
     /// (numbered) and beats where the sync puts them, sync points as squares on their bars, the part's notes along
-    /// the bottom in their strings' colours.
+    /// the bottom in their strings' colours. The pointer grabs the bar nearest to it and drags it (with what
+    /// "What moves" says); the wheel moves the bar at the line.
     /// </summary>
     private void DrawStrip(Ui.Ui ui, SongSyncEditor edit, RectF area, int selected)
     {
@@ -236,12 +324,20 @@ internal sealed class SongSyncScreen : IScreen
             ui.TextIn(area, T("sync.none"), theme.TextDim, TextStyle.Body, Align.Center);
             return;
         }
-        draw.PushClip(ui.Px(area));
         var now = edit.ViewPosition;
         var perSecond = area.W / StripSeconds;
         double from = now - StripSeconds / 2, to = now + StripSeconds / 2;
         float X(double audio) => area.X + (float)((audio - from) * perSecond);
-        const float notesHeight = 44;
+
+        // Dragging: the bar the pointer grabbed follows it.
+        var held = ui.DragArea("##strip", area, out var pointer, out var dx, out var wheel);
+        if (held && _dragBar < 0) _dragBar = edit.BarAt(from + (pointer - area.X) / perSecond);
+        else if (!held) _dragBar = -1;
+        if (_dragBar >= 0 && dx != 0) edit.Move(_dragBar, dx / perSecond, Scope);
+        if (wheel != 0) edit.Move(selected, wheel * Step, Scope);
+
+        draw.PushClip(ui.Px(area));
+        const float notesHeight = 36;
         var wave = new RectF(area.X, area.Y + 22, area.W, area.H - 22 - notesHeight);
 
         // The waveform, a column every two units.
@@ -296,7 +392,7 @@ internal sealed class SongSyncScreen : IScreen
             if (p.Audio >= from && p.Audio <= to) draw.Rect(ui.Px(new RectF(X(p.Audio) - 5, area.Y + 20, 10, 10)), theme.Accent, 2 * ui.Unit);
 
         // The part's notes, by string (the lowest at the bottom).
-        if (_part is { } part && part.StringCount > 0)
+        if (_track >= 0 && _track < _tracks.Length && _tracks[_track] is { StringCount: > 0 } part)
         {
             var lane = notesHeight / part.StringCount;
             var notes = part.Notes;

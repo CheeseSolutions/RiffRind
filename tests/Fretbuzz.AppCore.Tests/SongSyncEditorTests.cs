@@ -128,6 +128,54 @@ public sealed class SongSyncEditorTests : IDisposable
     }
 
     [Fact]
+    public void Moving_by_hand_moves_what_the_scope_says_and_nothing_else()
+    {
+        using var editor = Editor();
+        double[] Offsets() => [.. Enumerable.Range(0, editor.Bars.Count).Select(b => Math.Round(editor.OffsetAt(b), 6))];
+
+        // Everything: one shift, however many points there are.
+        Assert.True(editor.Move(4, 0.3, SyncScope.Everything));
+        Assert.All(Offsets(), o => Assert.Equal(0.3, o));
+        editor.SetOffset(6, 0.5);   // a second point: the chart stretches
+        var before = Offsets();
+        Assert.True(editor.Move(2, -0.1, SyncScope.Everything));
+        Assert.Equal(before.Select(o => Math.Round(o - 0.1, 6)), Offsets());
+
+        // From here on: bar 5 and later move, bars 0-4 stay where they are heard.
+        editor.Clear();
+        Assert.True(editor.Move(5, 0.2, SyncScope.FromHere));
+        Assert.Equal([0, 0, 0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2], Offsets());
+        Assert.Equal(0, editor.Map.Map(0.5) - 0.5, 6);   // before the first bar too
+        Assert.Equal(0.2, editor.Map.Map(25) - 25, 6);   // and past the last one
+        // Again further on, on top of that.
+        Assert.True(editor.Move(8, -0.05, SyncScope.FromHere));
+        Assert.Equal([0, 0, 0, 0, 0, 0.2, 0.2, 0.2, 0.15, 0.15], Offsets());
+        // From the first bar on is everything.
+        var points = editor.Map.Points.Count;
+        Assert.True(editor.Move(0, 0.1, SyncScope.FromHere));
+        Assert.Equal([0.1, 0.1, 0.1, 0.1, 0.1, 0.3, 0.3, 0.3, 0.25, 0.25], Offsets());
+        Assert.Equal(points, editor.Map.Points.Count);
+
+        // Only this bar: its neighbours stay.
+        editor.Clear();
+        Assert.True(editor.Move(4, 0.15, SyncScope.Bar));
+        Assert.Equal([0, 0, 0, 0, 0.15, 0, 0, 0, 0, 0], Offsets());
+        Assert.True(editor.Move(4, 0.05, SyncScope.Bar));   // the same point moves on
+        Assert.Equal(0.2, editor.OffsetAt(4), 6);
+        Assert.True(editor.HasPoint(4));
+
+        // A move that would run the music backwards is refused and changes nothing.
+        before = Offsets();
+        Assert.False(editor.Move(4, -3, SyncScope.Bar));
+        Assert.Equal(before, Offsets());
+
+        // While the music plays, the views are drawn where the sync puts the chart.
+        editor.Clear();
+        editor.Move(0, 0.5, SyncScope.Everything);
+        Assert.Equal(editor.ViewPosition - 0.5, editor.ViewChartTime, 6);
+    }
+
+    [Fact]
     public async Task Music_is_read_saved_next_to_the_chart_and_opened_again()
     {
         using (var editor = Editor())

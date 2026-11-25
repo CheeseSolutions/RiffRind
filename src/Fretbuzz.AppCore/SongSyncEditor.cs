@@ -10,6 +10,17 @@ namespace Fretbuzz.AppCore;
 /// <summary>An audio file that could be a song's music, and how well its name fits the song (higher is better).</summary>
 public readonly record struct AudioCandidate(string Path, int Fit);
 
+/// <summary>What moves with a bar that is moved by hand (<see cref="SongSyncEditor.Move"/>).</summary>
+public enum SyncScope
+{
+    /// <summary>The whole chart: the same shift everywhere.</summary>
+    Everything,
+    /// <summary>This bar and everything after it; what comes before stays.</summary>
+    FromHere,
+    /// <summary>Only this bar line; the bars around it stay.</summary>
+    Bar,
+}
+
 /// <summary>
 /// Adding music to a chart that has none, and syncing the two, without a screen. The music plays through the engine
 /// with a click on every beat of the chart; the sync is a <see cref="SyncMap"/> changed bar by bar
@@ -231,6 +242,68 @@ public sealed class SongSyncEditor : IDisposable
     /// The first point moves the whole chart; more make it follow the recording from point to point.
     /// </summary>
     public void SetOffset(int bar, double offset) => Change(_map.With(_bars[bar], _bars[bar] + offset));
+
+    /// <summary>
+    /// Moves bar <paramref name="bar"/> <paramref name="offset"/> seconds after its chart time, and with it what
+    /// <paramref name="scope"/> says (<see cref="Move"/>).
+    /// </summary>
+    public bool SetOffset(int bar, double offset, SyncScope scope) => Move(bar, offset - OffsetAt(bar), scope);
+
+    /// <summary>
+    /// Moves the music's time of bar <paramref name="bar"/> by <paramref name="seconds"/> (later when positive), and
+    /// with it: <see cref="SyncScope.Everything"/> the whole chart; <see cref="SyncScope.FromHere"/> the rest of the
+    /// song (what comes before stays where it is heard); <see cref="SyncScope.Bar"/> only that bar line (its
+    /// neighbours stay). The bars that must stay get sync points where they are now, so that nothing else moves.
+    /// False when the move would make the music run backwards or absurdly fast (nothing changes then).
+    /// </summary>
+    public bool Move(int bar, double seconds, SyncScope scope)
+    {
+        if (seconds == 0) return true;
+        const double near = 1e-3;
+        var at = _bars[bar];
+        if (scope == SyncScope.Everything || (scope == SyncScope.FromHere && bar == 0))
+        {
+            Change(_map.IsIdentity ? new SyncMap([new SyncPoint(at, at + seconds)]) : new SyncMap(_map.Points.Select(p => p with { Audio = p.Audio + seconds })));
+            return true;
+        }
+        var points = _map.Points.ToList();
+        bool Any(Func<double, bool> where) => points.Exists(p => where(p.Chart));
+        // A point where the map has it already changes nothing by itself.
+        void Pin(double chart)
+        {
+            if (!Any(c => Math.Abs(c - chart) < near)) points.Add(new SyncPoint(chart, _map.Map(chart)));
+        }
+        // What comes before stays: a point on the bar before, and one further back so that the stretch before the
+        // first point (which carries on at the first stretch's tempo) doesn't tilt with it.
+        if (bar > 0)
+        {
+            var before = _bars[bar - 1];
+            if (!Any(c => c >= before - near && c < at - near)) Pin(before);
+            if (bar > 1 && !Any(c => c < before - near)) Pin(_bars[0]);
+        }
+        var last = _bars.Length - 1;
+        if (scope == SyncScope.Bar && bar < last)
+        {
+            var after = _bars[bar + 1];
+            if (!Any(c => c > at + near && c <= after + near)) Pin(after);
+            if (bar + 1 < last && !Any(c => c > after + near)) Pin(_bars[last]);
+        }
+        // From here on: the rest moves as one, so it needs a point after this one to keep its tempo.
+        if (scope == SyncScope.FromHere && bar < last && !Any(c => c > at + near)) Pin(_bars[last]);
+        Pin(at);
+        for (var i = 0; i < points.Count; i++)
+        {
+            var c = points[i].Chart;
+            if (scope == SyncScope.Bar ? Math.Abs(c - at) < near : c >= at - near) points[i] = points[i] with { Audio = points[i].Audio + seconds };
+        }
+        var moved = new SyncMap(points);
+        if (moved.Points.Count != points.Count) return false; // a stretch would have run backwards
+        Change(moved);
+        return true;
+    }
+
+    /// <summary>The chart time to draw the chart's views at now (<see cref="ViewPosition"/> through the sync).</summary>
+    public double ViewChartTime => _map.Inverse(ViewPosition);
 
     /// <summary>Removes bar <paramref name="bar"/>'s sync point: the bar goes back onto the line between its neighbours.</summary>
     public void RemovePoint(int bar)

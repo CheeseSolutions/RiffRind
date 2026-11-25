@@ -23,6 +23,34 @@ public sealed partial class Ui
     }
 
     /// <summary>
+    /// An area at <paramref name="rect"/> that the pointer grabs and drags sideways, and the wheel turns (not
+    /// focusable: keys are the caller's). <paramref name="x"/> is where the pointer is (units),
+    /// <paramref name="dx"/> how far it moved since the last frame while it holds the area, <paramref name="wheel"/>
+    /// the wheel's steps over it. True while it is held.
+    /// </summary>
+    public bool DragArea(ReadOnlySpan<char> id, RectF rect, out float x, out float dx, out float wheel)
+    {
+        var uid = Id(id);
+        var i = Interact(uid, rect, focusable: false);
+        x = _pointer.X;
+        dx = wheel = 0;
+        if (Disabled) return false;
+        ref var state = ref State(uid);
+        if (i.Hovered && Input.PointerPressed) state.Offset = _pointer.X;
+        if (i.Held)
+        {
+            dx = _pointer.X - state.Offset;
+            state.Offset = _pointer.X;
+        }
+        if (i.Hovered && Input.Wheel != 0)
+        {
+            wheel = Input.Wheel;
+            Input.Wheel = 0;
+        }
+        return i.Held;
+    }
+
+    /// <summary>
     /// A knob over 0..1 (<paramref name="value"/>) in <paramref name="rect"/>: its name above, <paramref name="text"/>
     /// (the value as the caller words it) below. Confirm grabs it, then any arrow turns it by
     /// <paramref name="keyStep"/> until Confirm or Back lets go; the pointer drags it up and down, the wheel turns it.

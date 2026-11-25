@@ -114,13 +114,15 @@ See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's reco
 
 - [ ] Songs → a song without audio → **Add music**: the list shows the audio files, the fitting name first; a
       pasted path works too.
-- [ ] After choosing: the waveform appears, "Listening" runs, then a toast says it synced (or that the recording
+- [ ] After choosing: the waveform appears, "Auto syncing" runs, then a toast says it synced (or that the recording
       doesn't seem to be this chart, for a wrong file).
-- [ ] Play: **the metronome's clicks fall on the music's beats**, at the start, in the middle and at the end.
-      Bars and notes in the strip sit on what is heard.
-- [ ] Where it is off: pause, "Move bar N" with Left/Right until the clicks fit; the bar gets a square. "Remove
-      the sync point of bar N" undoes it.
-- [ ] "Remove every sync point", then "The first note is here" at the first note: the whole chart moves there.
+- [ ] Play: **the notes on the highway reach the line as they sound, and the metronome's clicks fall on the music's
+      beats**, at the start, in the middle and at the end. "Part" switches the part shown.
+- [ ] What moves = Everything, then , and . while it plays: the whole chart moves 5 ms at a time (Shift: 50 ms).
+- [ ] What moves = From this bar on: drag the waveform at a later bar; the bars before it don't move.
+- [ ] What moves = Only this bar: the slider moves the bar line, its neighbours stay; "Remove point at bar N"
+      undoes it.
+- [ ] "Remove all points", then "First note is here" at the first note: the whole chart moves there.
 - [ ] Esc saves; the song list now says nothing about "no audio", the button reads **Music and sync**, and Play
       plays the chart to the music, in sync, with detection.
 - [ ] A recording in another tuning (a semitone down): the screen says so; with the guitar tuned to the record,

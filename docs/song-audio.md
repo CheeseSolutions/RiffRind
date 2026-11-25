@@ -8,15 +8,26 @@ Part of P1; decided in [ADR 0015](adr/0015-added-music-and-sync.md).
 
 1. **Choose the music file**: MP3, M4A (AAC), Ogg Vorbis or WAV. The list shows audio files next to the chart, in the song
    folders and in the music folder, the names that fit the song first. A path can be pasted into the search.
-2. Fretbuzz **listens** where the recording plays the chart's notes ("Sync by listening" does it again). It says
-   so when the recording doesn't seem to be this chart; then nothing is changed.
-3. **Check it**: Play (or Space). The strip shows the waveform around what is heard (the green line), the chart's
-   bars (numbered) and beats, the first lead part's notes along the bottom, and sync points as squares on their
-   bars. A metronome clicks on the chart's beats: the clicks should fall on the music's beats.
-4. **Fix what is off**: pause where it drifts and move the bar ("Move bar N", Left/Right in steps of 10 ms). That
-   bar gets a sync point. The first point moves the whole chart; with more, the chart follows the recording from
-   point to point. "The first note is here" moves everything so that the chart's first note is at the green line.
-5. **Save and go back** (Esc does the same). "Remove the music from this song" takes it off again.
+2. Fretbuzz **auto syncs**: it listens where the recording plays the chart's notes ("Auto sync" does it again). It
+   says so when the recording doesn't seem to be this chart; then nothing is changed.
+3. **Check it**: Play (or Space). On top is the part as the game will show it with this music (the highway and/or
+   tab of the first seat's view; "Part" chooses which): the notes should reach the line as they sound. Under it the
+   strip shows the waveform around what is heard (the green line), the chart's bars (numbered) and beats, the
+   part's notes along the bottom, and sync points as squares. A metronome clicks on the chart's beats: the clicks
+   should fall on the music's beats. The clicks are mixed into the music, so they don't depend on the latency
+   calibration; the notes on the highway do (Settings → latency), exactly as in the game.
+4. **Move what is off**, while it plays or paused. "What moves" says what a move takes along:
+   - **Everything**: the whole chart, the same shift everywhere (auto sync a few ms early or late all along).
+   - **From this bar on**: this bar and the rest of the song; what comes before stays where it is heard (a live
+     recording that drifts after a pause).
+   - **Only this bar**: that bar line; the bars around it stay.
+
+   Ways to move: drag the waveform (the bar nearest to where it is grabbed follows the pointer), the slider
+   (Left/Right, 5 ms), the wheel over the waveform, or , and . anywhere (5 ms; with Shift 50 ms). PageUp/PageDown
+   skip 5 s. The bars that must stay get sync points where they are, so nothing else moves (`SongSyncEditor.Move`).
+   "Remove point at bar N" puts that bar back onto the line between its neighbours; "First note is here" moves
+   everything so that the chart's first note is at the green line.
+5. **Save and go back** (Esc does the same). "Remove the music" takes it off again.
 
 If the recording is tuned differently from the chart (a band that tuned down to E♭ for it), the screen says so.
 The song's parts then carry that as their cent offset: tune to the recording, and detection listens there.
@@ -116,8 +127,8 @@ chart 4.1–5.0 s into the recording.
 | `Fretbuzz.Formats.Mp3`, `Fretbuzz.Formats.Aac` | `Mp3Reader`, `M4aReader` |
 | `Fretbuzz.Game/Sync` | `AudioFeatures`, `AudioAligner` |
 | `Fretbuzz.Game/Playback` | `ClickOverlay` + `ClickPlan` (a metronome over audio, moved while it plays), `SongAudioDecoder.ReadMono`, `SongSession.StartAudio` |
-| `Fretbuzz.AppCore/SongSyncEditor.cs` | the work without a screen: file search, playing, sync points, listening, saving |
-| `Fretbuzz.App/Screens/SongSyncScreen.cs` | the screen (`--screen sync`: the last song's) |
+| `Fretbuzz.AppCore/SongSyncEditor.cs` | the work without a screen: file search, playing, sync points, moves by scope (`SyncScope`), listening, saving |
+| `Fretbuzz.App/Screens/SongSyncScreen.cs` | the screen (`--screen sync`: the last song's): the game's views at the synced time, the draggable waveform (`Ui.DragArea`) |
 | `tools/Fretbuzz.Sync` | measures the aligner; `--export-xml` writes a chart without audio to try the screen on |
 
 ## Tests
@@ -128,8 +139,9 @@ chart 4.1–5.0 s into the recording.
 - `Songs.Tests/AudioTests`: an MP3 and an M4A decode and seek to the exact frame; what isn't one is rejected.
 - `Game.Tests/SyncTests`: clicks at their times whatever the block size; the aligner on a synthesized tab
   (later + slower, a tempo change, a semitone down, another song refused).
-- `AppCore.Tests/SongSyncEditorTests`: file search order, sync points bar by bar, reading → saving → opening again
-  → removing.
+- `AppCore.Tests/SongSyncEditorTests`: file search order, sync points bar by bar, moves by scope (everything, from a
+  bar on, one bar; what must stay stays; a move that would run backwards is refused), reading → saving → opening
+  again → removing.
 
 ## Checked here
 
