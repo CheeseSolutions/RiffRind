@@ -699,6 +699,71 @@ public class UiTests
         Strip(ref from, ref to, ref handle);
         Assert.Equal((0, 2), (from, to));
     }
+
+    private static readonly string[] Tones = ["Clean", "Crunch", "Lead", "Fuzz"];
+
+    private bool Drop(ref int index, out bool back)
+    {
+        var changed = false;
+        var i = index;
+        var b = false;
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.FocusByDefault();
+            changed = ui.Dropdown("Tone", ref i, Tones);
+            ui.Button("Below");
+            ui.EndPanel();
+            b = ui.Back();
+        });
+        index = i;
+        back = b;
+        return changed;
+    }
+
+    [Fact]
+    public void A_dropdown_opens_a_list_to_pick_from()
+    {
+        var index = 0;
+        Drop(ref index, out _);
+        Key(Render.Key.Enter);
+        Drop(ref index, out _);
+        Find("Lead"); // the list is open
+        // Down moves in the list, not to the button below; Enter picks.
+        Key(Render.Key.Down);
+        Assert.False(Drop(ref index, out _));
+        Key(Render.Key.Down);
+        Drop(ref index, out _);
+        Key(Render.Key.Enter);
+        Assert.True(Drop(ref index, out _));
+        Assert.Equal(2, index);
+        // Back closes an open list without a change, and the screen doesn't see it.
+        Key(Render.Key.Enter);
+        Drop(ref index, out _);
+        Key(Render.Key.Down);
+        Drop(ref index, out _);
+        Key(Render.Key.Escape);
+        Drop(ref index, out var back);
+        Assert.False(back);
+        Assert.Equal(2, index);
+        Assert.Throws<Xunit.Sdk.XunitException>(() => Find("Fuzz"));
+    }
+
+    [Fact]
+    public void A_click_on_a_dropdowns_list_picks_and_doesnt_reach_what_is_under_it()
+    {
+        var index = 0;
+        Drop(ref index, out _);
+        Click(Area.X + Area.W / 2, Area.Y + 20);
+        Drop(ref index, out _);
+        // The list is under the row: its fourth entry is where the button and more would be.
+        var fuzz = Find("Fuzz").Rect;
+        var unit = 1f; // 720 px high: a unit is a pixel
+        Click(fuzz.X / unit + 4, fuzz.Y / unit + fuzz.H / unit / 2);
+        Drop(ref index, out _);
+        Drop(ref index, out _);
+        Assert.Equal(3, index);
+    }
 }
 
 public class SupportTests

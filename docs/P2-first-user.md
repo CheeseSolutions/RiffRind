@@ -33,3 +33,16 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 - **The neck at the strings is a neck** (`HighwayView.DrawNeck`): a fretboard in front of the strings with fret
   wires, inlays (two on 12 and 24) and the fret numbers on it, and every wire stands up behind the strings as a fret
   bar. Its depth follows the camera's zoom, so the numbers are no longer cut off in the narrow picture.
+
+## Third round (user, 2026-11-25)
+
+- **Waiting for the right note was far too lenient** (a pluck carried the notes after it): with "Wait for the
+  right note" on, every note is judged as played on purpose (`ExpectedGroup.Deliberate`: its own attack, at least
+  the normal rules, loud enough), and an attack anchors only one note (`NoteVerifier` hands each attack to one
+  deliberate note). A hammer-on or pull-off whose attack isn't heard stops the song too; plucking it moves on.
+- **The practice stretch is a two-handled range** over the sections (`Ui.SectionStrip`): Left/Right move one end,
+  Select switches ends, a pointer drags the nearer end.
+- **Song tones** (`SongTonesScreen`): a dropdown per tone (`Ui.Dropdown`, new), the part and sections that use it
+  and its share of the notes, **Listen** (the song from where the tone is first used, up to 20 s, with the guitar
+  through the chosen tone; from the pause menu the song goes back to where it was), and a **Done** button.
+- **Cloning tones**: the Studio's "Duplicate" is now "Clone", next to Edit.

@@ -193,7 +193,7 @@ internal sealed class SongsScreen : IScreen
             if (_tonesOpen >= 0)
             {
                 if (_tonesOpen > 0) ui.TextIn(ui.Reserve(theme.SmallSize * 1.4f), _tonesLabel, theme.Warn, TextStyle.Small);
-                if (ui.Button(T("songs.tones"))) _shell.Screens.Push(new SongTonesScreen(_shell, song, Tracks(loaded, seats)));
+                if (ui.Button(T("songs.tones"))) _shell.Screens.Push(new SongTonesScreen(_shell, song, loaded, Tracks(loaded, seats)));
             }
         }
         if (ui.Button(T("songs.details"))) _shell.Screens.Push(new SongDetailsScreen(_shell, song, App.LoadSong(song)));

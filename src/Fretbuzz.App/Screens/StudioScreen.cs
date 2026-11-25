@@ -147,7 +147,17 @@ internal sealed class StudioScreen : IScreen
         if (App.Tones.Message is { } message) ui.TextIn(ui.Reserve(theme.SmallSize * 1.4f), message, theme.Warn, TextStyle.Small);
         ui.Space(8);
         ui.BeginScroll("tone", ui.Remaining);
-        if (ui.Button(T("studio.edit"))) _shell.Screens.Push(new ToneScreen(_shell, tone.Name));
+        ui.BeginRow([0, 0]);
+        if (ui.Button(T("studio.edit"), primary: true)) _shell.Screens.Push(new ToneScreen(_shell, tone.Name));
+        if (ui.Button(T("studio.duplicate")))
+        {
+            // A copy to change without losing the original: the list moves onto it.
+            var copy = Library.FreeName(tone.Name);
+            Library.Set(new Tone(copy, ToneService.Clone(tone.Chain)));
+            Focus(copy);
+            ui.Toast($"{T("studio.cloned")} {copy}", ToastKind.Good);
+        }
+        ui.EndRow();
 
         // Whose tone it is outside songs.
         foreach (var seat in seats)
@@ -178,13 +188,6 @@ internal sealed class StudioScreen : IScreen
         }
         ui.EndDisabled();
         ui.EndRow();
-        ui.BeginRow([0, 0]);
-        if (ui.Button(T("studio.duplicate")))
-        {
-            var copy = Library.FreeName(tone.Name);
-            Library.Set(new Tone(copy, ToneService.Clone(tone.Chain)));
-            Focus(copy);
-        }
         var own = Library.IsUser(tone.Name);
         ui.BeginDisabled(!own);
         if (ui.Button(T(own && ToneLibrary.IsFactory(tone.Name) ? "studio.reset" : "studio.delete")))
@@ -194,7 +197,6 @@ internal sealed class StudioScreen : IScreen
             ui.Focus = _listId;
         }
         ui.EndDisabled();
-        ui.EndRow();
 
         DrawRecord(ui);
         ui.EndScroll();

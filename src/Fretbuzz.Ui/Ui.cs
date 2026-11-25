@@ -116,6 +116,7 @@ public sealed partial class Ui
     {
         if (_layoutDepth != 0) throw new InvalidOperationException("A panel, row, scroll area or list wasn't ended.");
         MoveFocus();
+        DrawPopup();
         DrawToasts();
         if (!Input.PointerDown) _active = 0;
         if (!_editingSeen) _editing = 0;
@@ -305,7 +306,7 @@ public sealed partial class Ui
     // ---- Pointer and focus ---------------------------------------------------------------------------------------
 
     /// <summary>Whether the pointer is over <paramref name="rect"/> (and inside the scroll area it belongs to).</summary>
-    private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y)
+    private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y) && !OverPopup
         && (_clipDepth == 0 || _clips[_clipDepth - 1].Contains(_pointer.X, _pointer.Y));
 
     private readonly record struct Interaction(bool Focused, bool Hovered, bool Held, bool Activated, bool ByPointer);
