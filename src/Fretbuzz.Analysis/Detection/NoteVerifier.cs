@@ -341,9 +341,8 @@ public sealed class NoteVerifier
     /// notes, which are struck with it, nor the octaves, twelfths and so on of its notes, which share their partials).
     /// +∞ when nothing else sounds.
     /// </summary>
-    private double Fresh(int midi, int[] set, double cents, double floor, double strongest)
+    private double Fresh(int midi, int[] set, double cents, double floor, double strongest, double own)
     {
-        var own = PartialRise(Music.Notes.Frequency(midi + cents / 100), floor);
         if (double.IsPositiveInfinity(own)) return own;
         var loud = strongest * 0.1;
         var rival = double.NegativeInfinity;
@@ -452,10 +451,11 @@ public sealed class NoteVerifier
                 sub = Math.Min(sub, own - _spectrum.Between(_after, midi, k + 2, floor, cents, others));
                 subBefore = Math.Min(subBefore, ownBefore - _spectrum.Between(_before, midi, k + 2, floor, cents, others));
             }
-            var fresh = Fresh(midi, set, cents, floor, strongest);
+            var rise = PartialRise(f0, floor);
+            var fresh = Fresh(midi, set, cents, floor, strongest, rise);
             var super = double.PositiveInfinity;
             for (var k = 2; k <= 4; k++) super = Math.Min(super, _spectrum.Unshared(_after, midi, k, floor, cents, set));
-            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh, super);
+            var features = new NoteFeatures(onset, salience, neighbor, before, strike, level, relative, sub, double.IsPositiveInfinity(sub) ? sub : sub - subBefore, fresh, super, rise);
             var accepted = thresholds.Accept(features) && struck;
             verdicts.Add(new Verdict(g.Id, midi, accepted, features, set.Length, timing));
         }

@@ -12,9 +12,10 @@ namespace Fretbuzz.Analysis.Detection;
 /// <param name="Sub">How far the pitch's own partials stand out over those of a lower note it could be an overtone of (the octave, twelfth or two octaves below, unless expected too); large when no lower note sounds.</param>
 /// <param name="SubRise">How much <paramref name="Sub"/> rose from just before the onset: the pitch was struck over a lower note that already rang.</param>
 /// <param name="Fresh">dB the pitch's partials rose at the attack, against the most any other sounding pitch rose (0 = as much; very negative: it only rang on while something else was struck); large when nothing else sounds.</param>
+/// <param name="Rise">dB the pitch's own partials rose from just before the attack to after it (the second biggest rise of its first eight); +∞ when none sounds.</param>
 /// <param name="Super">How much the pitch's partials that a higher note lacks stand out over those it shares with it (every 2nd, 3rd or 4th partial: the octave or fifth above and the like; the least of the three); very negative when only the higher note sounds.</param>
 public readonly record struct NoteFeatures(double Onset, double Salience, double Neighbor, double Before, double Strike, double Level = double.PositiveInfinity,
-    double Relative = 0, double Sub = double.PositiveInfinity, double SubRise = double.PositiveInfinity, double Fresh = double.PositiveInfinity, double Super = double.PositiveInfinity);
+    double Relative = 0, double Sub = double.PositiveInfinity, double SubRise = double.PositiveInfinity, double Fresh = double.PositiveInfinity, double Super = double.PositiveInfinity, double Rise = double.PositiveInfinity);
 
 /// <summary>
 /// Accept a note when it was struck now (an onset within [-Early, Late], or its salience rose by Rise, or its
@@ -52,13 +53,18 @@ public sealed record Thresholds(double Early, double Late, double Absolute, doub
     /// note's even ones), and the fifth or fourth above often does.
     /// </summary>
     public double Super { get; init; } = -99;
+    /// <summary>
+    /// The pitch's own partials rose at least this many dB at the attack (<see cref="NoteFeatures.Rise"/>). Without
+    /// it a note still ringing passes for a new one at any small attack nearby (fret noise, a brushed string).
+    /// </summary>
+    public double PartialRise { get; init; } = -99;
     /// <summary>dB over the input's noise floor the signal must have after the attack.</summary>
     public double Level { get; init; } = MinLevel;
 
     public bool Accept(in NoteFeatures f) =>
         (Untimed || f.Onset >= -Early && f.Onset <= Late || f.Salience - f.Before >= Rise || f.Strike >= Strike)
         && f.Strike >= MinStrike && f.Salience - f.Before >= MinRise && f.Salience >= Absolute && f.Salience - f.Neighbor >= Margin
-        && f.Relative >= Relative && (f.Sub >= Sub || f.SubRise >= SubRise) && f.Fresh >= Fresh && f.Super >= Super
+        && f.Relative >= Relative && (f.Sub >= Sub || f.SubRise >= SubRise) && f.Fresh >= Fresh && f.Super >= Super && f.Rise >= PartialRise
         && f.Level >= Level;
 
     /// <summary>
@@ -69,12 +75,15 @@ public sealed record Thresholds(double Early, double Late, double Absolute, doub
     /// passed 78 % (GuitarSet) / 88 % (synthesized) under the normal rules, now under 1 %; the fifth above 13 % → 1 %,
     /// the octave below 12 → 4 % / 21 → 10 %; true notes 0.4-1.5 points fewer.
     /// </summary>
-    public Thresholds Deliberately() => this with
+    /// <param name="partialRise">The <see cref="PartialRise"/> to ask for: 3 dB for a single note, less for a
+    /// strummed dyad or chord, whose strings rise less when strummed again while they ring.</param>
+    public Thresholds Deliberately(double partialRise = 3) => this with
     {
         Level = Math.Max(Level, DeliberateLevel),
         Super = Math.Max(Super, -2),
         Sub = Math.Max(Sub, 0.5),
         SubRise = Math.Max(SubRise, 2),
+        PartialRise = Math.Max(PartialRise, partialRise),
     };
 
     public const double MinLevel = 6;
@@ -138,5 +147,5 @@ public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresho
 
     // Declared after the presets they are made from (static fields initialize in order).
     private static readonly DetectionPreset NormalDeliberate = Deliberately(Normal), StrictDeliberate = Deliberately(Strict);
-    private static DetectionPreset Deliberately(DetectionPreset p) => new(p.Single.Deliberately(), p.Dyad.Deliberately(), p.Chord.Deliberately(), p.Hold);
+    private static DetectionPreset Deliberately(DetectionPreset p) => new(p.Single.Deliberately(), p.Dyad.Deliberately(-1), p.Chord.Deliberately(-1), p.Hold);
 }

@@ -58,6 +58,33 @@ public class NoteVerifierTests
         Assert.True(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
     }
 
+    [Theory]
+    [InlineData(0.08)]
+    [InlineData(0.3)]
+    [InlineData(0.6)]
+    public void A_note_still_ringing_is_not_played_again_by_a_click(double after)
+    {
+        // Practice waiting for the note: the note rings from before, and a little fret noise lands where it's asked
+        // for again (Hurricane's lead: the song ran past notes that weren't played).
+        var audio = new float[Rate * 3];
+        var random = new Random(3);
+        for (var i = 0; i < audio.Length; i++) audio[i] = (float)((random.NextDouble() * 2 - 1) * 0.0005);
+        Pluck(audio, 0.5, 66);
+        var click = (int)((0.5 + after) * Rate);
+        for (var i = 0; i < Rate / 200; i++) audio[click + i] += (float)(0.05 * (random.NextDouble() * 2 - 1) * Math.Exp(-i / (double)Rate * 800));
+        Pluck(audio, 2.2, 66);
+        var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient, KnownNoiseFloor = 0.0005 / Math.Sqrt(3) };
+        long S(double t) => (long)(t * Rate);
+        verifier.Expect(new ExpectedGroup(1, S(0.5), S(0.5), S(0.5 + after), [66]) { Deliberate = true });
+        verifier.Expect(new ExpectedGroup(2, S(0.5 + after), S(0.5 + after), S(2.2), [66]) { Deliberate = true });
+        verifier.Expect(new ExpectedGroup(3, S(2.2), S(2.2), long.MaxValue, [66]) { Deliberate = true });
+        var v = new List<Verdict>();
+        for (var i = 0; i < audio.Length; i += 480) verifier.Push(audio.AsSpan(i, Math.Min(480, audio.Length - i)), v);
+        Assert.True(v.Single(x => x.GroupId == 1).Hit, v.Single(x => x.GroupId == 1).Features.ToString());
+        Assert.False(v.Single(x => x.GroupId == 2).Hit, v.Single(x => x.GroupId == 2).Features.ToString());
+        Assert.True(v.Single(x => x.GroupId == 3).Hit, v.Single(x => x.GroupId == 3).Features.ToString()); // played again: it counts
+    }
+
     private static List<Verdict> Lenient(float[] audio, params ExpectedGroup[] groups)
     {
         var verifier = new NoteVerifier(Rate) { Preset = DetectionPreset.Lenient };

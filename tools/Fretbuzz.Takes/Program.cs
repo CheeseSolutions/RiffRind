@@ -32,6 +32,28 @@ if (args.Contains("--open-strings"))
     return;
 }
 
+// --chart <song file> [track] [--from seconds] [--to seconds]: the chart's note groups as the detection sees them
+// (time, notes per string and fret, techniques, the pitches judged), to see what a passage asks for.
+if (args.Contains("--chart"))
+{
+    var rest = args.SkipWhile(a => a != "--chart").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
+    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(rest[0], [])[0], rest[0], Fretbuzz.Songs.Sync.AddedAudioFile.Load(rest[0], 0));
+    var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
+    var chart = new ChartData(song, track);
+    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
+    double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    for (var gi = 0; gi < chart.Groups.Length; gi++)
+    {
+        var g = chart.Groups[gi];
+        if (g.Time < from || g.Time > to) continue;
+        var notes = string.Join(" ", Enumerable.Range(g.First, g.Count).Where(i => chart.GroupOfNote[i] == gi).Select(i => chart.Notes[i])
+            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}"));
+        Console.WriteLine($"  #{gi,-4} {g.Time,8:0.000}  {notes,-40} {(g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))))}");
+    }
+    return;
+}
+
 // --wait <DI wav> <song file> [track] [--speed 1] [--old] [--list]: plays a plain recording through the practice mode's
 // "wait for the right note" as the game does it, starting stopped at the first note: which notes passed in time,
 // which the song waited for and what released it. --old: the rules before the releasing note had to be deliberate.
@@ -449,7 +471,7 @@ static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyLi
             {
                 var g = groups[next];
                 var after = next + 1 < groups.Length ? SampleOf(groups[next + 1].Time) : long.MaxValue;
-                verifier.Expect(new ExpectedGroup(next, SampleOf(g.Time), SampleOf(g.Time), after, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+                verifier.Expect(new ExpectedGroup(next, SampleOf(g.Time), SampleOf(g.Time), after, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = !old });
                 next++;
             }
         }

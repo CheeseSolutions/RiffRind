@@ -74,6 +74,10 @@ for the wait rules only: octave above under 1 %, fifth 1 %, true single notes 0.
 round). The "Wait" rows' true-note rates on GuitarSet are low (single 75 %, dyads 39 %) because its takes are quiet
 for the 25 dB level a deliberate note needs, not because of the pitch rules.
 
+2026-11-25, later: the wait rules took a note still ringing as played again at any small attack (a click of fret
+noise). `NoteFeatures.Rise` (its own partials' rise at the attack) must be >= 3 dB for single notes, >= -1 for dyads
+and chords (`Thresholds.PartialRise`).
+
 Tried and not adopted: telling the verifier which chart notes still ring (`ExpectedGroup.Ringing`,
 `Checks.DefaultRing`): 1-2 points more true notes for 5-6 fewer rejected wrong ones.
 

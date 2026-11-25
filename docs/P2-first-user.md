@@ -61,6 +61,15 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 - Replayed (`tools/Fretbuzz.Takes --wait`) on a synthesized bad take of the test chart (each note answered with the
   next scale note, the octave up, the fifth up, then the right note): before, every note was released by the octave;
   now by the right note.
+- **The song ran past notes that weren't played** (Hurricane's lead, practice wait, ~0:29: after the E4+B4 strums,
+  the run 11-12-11-9 at 80 ms a note). A note still ringing passed for a new one at any small attack near it (fret
+  noise, a brushed string): the anchored onset satisfied the timing rule, and with nothing else rising `Fresh` said
+  nothing. Reproduced: F#4 ringing, a faint click 0.6 s later, accepted. New feature `NoteFeatures.Rise` (dB the
+  note's own partials rose at the attack; a ringing note measured about -2) and `Thresholds.PartialRise` in the wait
+  rules: 3 dB for single notes, -1 for dyads and chords (their strings rise less when strummed again). Wait rows:
+  single ringing notes rejected 77.8 -> 86.9 % (synthesized), not struck 97 -> 99 %; played notes -0.3 (single),
+  -1 (dyads), -0.3 (chords). `tools/Fretbuzz.Takes --chart <song> [track] --from s --to s` lists a passage's notes;
+  `--wait` now judges the flowing notes as deliberate, like the game.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).
 
