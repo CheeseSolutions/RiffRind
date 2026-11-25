@@ -122,7 +122,8 @@ See [song-audio.md](song-audio.md). Needs a tab (Guitar Pro) and the song's reco
 - [ ] What moves = From this bar on: drag the waveform at a later bar; the bars before it don't move.
 - [ ] What moves = Only this bar: the slider moves the bar line, its neighbours stay; "Remove point at bar N"
       undoes it.
-- [ ] "Remove all points", then "First note is here" at the first note: the whole chart moves there.
+- [ ] "Remove all points", then "Part's first note is here" at the shown part's first note: the whole chart moves
+      there (also for a part that comes in later than the others).
 - [ ] Esc saves; the song list now says nothing about "no audio", the button reads **Music and sync**, and Play
       plays the chart to the music, in sync, with detection.
 - [ ] A recording in another tuning (a semitone down): the screen says so; with the guitar tuned to the record,

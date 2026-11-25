@@ -125,6 +125,13 @@ public sealed class SongSyncEditorTests : IDisposable
         Assert.True(editor.Map.IsIdentity);
         editor.StartAt(4);
         Assert.Equal(3, editor.OffsetAt(5), 9);
+
+        // A part that comes in later: its own first note goes to the line.
+        var late = new Track { Notes = [new Note(7.5, 1, 5), new Note(9, 0, 3)] };
+        Assert.Equal(7.5, editor.FirstNoteOf(late));
+        editor.StartAt(20, editor.FirstNoteOf(late));
+        Assert.Equal(20, editor.Map.Map(7.5), 9);
+        Assert.Equal(12.5, editor.OffsetAt(0), 9);
     }
 
     [Fact]

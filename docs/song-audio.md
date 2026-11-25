@@ -25,8 +25,8 @@ Part of P1; decided in [ADR 0015](adr/0015-added-music-and-sync.md).
    Ways to move: drag the waveform (the bar nearest to where it is grabbed follows the pointer), the slider
    (Left/Right, 5 ms), the wheel over the waveform, or , and . anywhere (5 ms; with Shift 50 ms). PageUp/PageDown
    skip 5 s. The bars that must stay get sync points where they are, so nothing else moves (`SongSyncEditor.Move`).
-   "Remove point at bar N" puts that bar back onto the line between its neighbours; "First note is here" moves
-   everything so that the chart's first note is at the green line.
+   "Remove point at bar N" puts that bar back onto the line between its neighbours; "Part's first note is here"
+   moves everything so that the first note of the part shown is at the green line.
 5. **Save and go back** (Esc does the same). "Remove the music" takes it off again.
 
 If the recording is tuned differently from the chart (a band that tuned down to E♭ for it), the screen says so.

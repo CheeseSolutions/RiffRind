@@ -312,11 +312,20 @@ public sealed class SongSyncEditor : IDisposable
     }
 
     /// <summary>Moves the whole chart so that its first note is at <paramref name="audio"/> seconds (every sync point with it).</summary>
-    public void StartAt(double audio)
+    public void StartAt(double audio) => StartAt(audio, FirstNote);
+
+    /// <summary>
+    /// Moves the whole chart so that chart time <paramref name="first"/> (a part's first note) is at
+    /// <paramref name="audio"/> seconds (every sync point with it).
+    /// </summary>
+    public void StartAt(double audio, double first)
     {
-        var shift = audio - _map.Map(FirstNote);
-        Change(_map.IsIdentity ? new SyncMap([new SyncPoint(FirstNote, audio)]) : new SyncMap(_map.Points.Select(p => p with { Audio = p.Audio + shift })));
+        var shift = audio - _map.Map(first);
+        Change(_map.IsIdentity ? new SyncMap([new SyncPoint(first, audio)]) : new SyncMap(_map.Points.Select(p => p with { Audio = p.Audio + shift })));
     }
+
+    /// <summary>The chart time of <paramref name="track"/>'s first note (<see cref="FirstNote"/> when it has none).</summary>
+    public double FirstNoteOf(Track track) => track.Notes.Count == 0 ? FirstNote : track.Notes.Min(n => n.Time);
 
     /// <summary>Forgets every sync point.</summary>
     public void Clear() => Change(SyncMap.Identity);

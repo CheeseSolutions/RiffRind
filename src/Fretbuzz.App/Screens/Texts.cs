@@ -141,7 +141,7 @@ internal static class Texts
         ["sync.scope.on"] = "From this bar on",
         ["sync.scope.bar"] = "Only this bar",
         ["sync.part"] = "Part",
-        ["sync.first"] = "First note is here",
+        ["sync.first"] = "Part's first note is here",
         ["sync.point.remove"] = "Remove point at bar",
         ["sync.clear"] = "Remove all points",
         ["sync.bar"] = "Bar",

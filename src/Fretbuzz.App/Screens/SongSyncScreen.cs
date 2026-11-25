@@ -41,6 +41,8 @@ internal sealed class SongSyncScreen : IScreen
     private string[] _trackNames = [], _scopes = [];
     private int _track = -1, _scope;
     private ChartData? _chart;
+    /// <summary>The chart time of the shown part's first note ("First note is here" puts it at the line).</summary>
+    private double _first;
     private string? _error;
     private bool _wasAligning;
     private Task? _saving;
@@ -172,7 +174,7 @@ internal sealed class SongSyncScreen : IScreen
         if (ui.Button(_file)) ChooseFile(edit);
         if (ui.Choice(T("sync.part"), ref _track, _trackNames)) ShowTrack(edit.Chart, _track);
         ui.BeginDisabled(!has);
-        if (ui.Button(T("sync.first"))) edit.StartAt(position);
+        if (ui.Button(T("sync.first"))) edit.StartAt(position, _first);
         ui.BeginDisabled(!edit.HasPoint(bar));
         if (ui.Button(_removeLabel)) edit.RemovePoint(bar);
         ui.EndDisabled();
@@ -225,6 +227,7 @@ internal sealed class SongSyncScreen : IScreen
         if (index < 0 || index >= _tracks.Length) return;
         _track = index;
         _chart = new ChartData(song, _tracks[index]);
+        _first = _edit?.FirstNoteOf(_tracks[index]) ?? 0;
     }
 
     /// <summary>Says once what the listening found.</summary>
