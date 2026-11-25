@@ -102,6 +102,13 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   `DetectionPlan.BendRange`: up to the bend's top, down to the fretted pitch for a pre-bend). Bends reaching the tone
   in 0, 30, 60 and 120 ms are followed; a note two or five frets low or an octave below is not.
   `--chart` shows bend points.
+- **Waiting for the notes shows the note to play, not misses** (user: the ghost notes and "miss" labels confused).
+  `NoteResults.Next`/`Waiting` name the group to play; a wrong attack is `NoteResults.Wrong` (a miss in the score,
+  timed on `WallNow` since the song's time stands still) and shows no "MISS". The highway keeps the note to play at
+  the line, bigger, pulsing while the song waits, with a ring of light, its fret lit and its fret number and
+  techniques above it; a wrong attack makes it flare amber (`HighwayView.ExpectedNote`). Notes the song passes
+  without judging them leave at once instead of lingering 0.35 s. The tab boxes the note to play (amber on a wrong
+  attack). Not yet seen by the user.
 - The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).

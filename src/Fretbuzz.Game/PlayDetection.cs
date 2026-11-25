@@ -135,8 +135,14 @@ public sealed class PlayDetection : IDisposable
         if (_following)
         {
             if (playing && !_waiting && _next < _followEnd && chartTime >= chart.Groups[_next].Time + WaitGrace * _session.Speed) Wait(chart);
+            if (Results is { } results)
+            {
+                results.Next = _next < _followEnd ? _next : -1;
+                results.Waiting = _waiting;
+            }
             return;
         }
+        if (Results is { Next: >= 0 } shown) (shown.Next, shown.Waiting) = (-1, false);
         if (!playing) return;
 
         var holds = chart.Holds;
@@ -250,7 +256,7 @@ public sealed class PlayDetection : IDisposable
         var at = _session.ViewTime;
         if (!played)
         {
-            Results?.Count(false, double.NaN, at); // a wrong note: the song keeps waiting
+            Results?.Wrong(); // a wrong note: the song keeps waiting, the views show the note to play
             return;
         }
         var group = (int)v.GroupId;

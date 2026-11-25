@@ -270,10 +270,13 @@ public sealed class HighwayView : IDisposable
             var state = results?.State[i];
             var age = time - note.Time;
             var judgedAge = results is null ? double.NaN : time - results.JudgedAt[i];
+            // Waiting for the notes: the note to play stays at the line until it is played; nothing else lingers
+            // there (notes the song passes without judging them are no misses).
+            var expected = results is { Next: >= 0 } && chart.GroupOfNote[i] == results.Next && state == NoteState.Pending;
             var keep = state switch
             {
                 null => 0.12,
-                NoteState.Pending => Wait,
+                NoteState.Pending => expected ? double.MaxValue : results!.Next >= 0 ? 0.12 : Wait,
                 _ => judgedAge < Effect ? double.MaxValue : 0,
             };
             if (age > keep && (note.Sustain < 0.05 || end < time)) continue;
@@ -310,6 +313,11 @@ public sealed class HighwayView : IDisposable
             if (state is NoteState.Hit or NoteState.Miss && age >= 0)
             {
                 if (judgedAge is >= 0 and < Effect) JudgedEffect(state == NoteState.Hit, x, y, halfX, color, (float)(judgedAge / Effect), age);
+                continue;
+            }
+            if (expected)
+            {
+                ExpectedNote(note, results!, x, y, halfX, color, time);
                 continue;
             }
             if (dense || age > keep) continue;
@@ -350,6 +358,43 @@ public sealed class HighwayView : IDisposable
             _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX + FretWidth * 0.1f, 0.03f, 0.03f), MissFlash, glow: 1 - k);
             _opaque.Add(new Vector3(x, y - 0.4f * k * k, (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), MissColor);
         }
+    }
+
+    /// <summary>
+    /// The note to play while the song waits for it: on the line once the song reaches it, bigger, pulsing while the
+    /// song stands still, its fret number and techniques above it; a wrong attack makes it flare (instead of a "miss").
+    /// </summary>
+    private void ExpectedNote(in Note note, NoteResults r, float x, float y, float halfX, Vector4 color, double time)
+    {
+        var z = Z(Math.Max(note.Time, time), time);
+        var atLine = note.Time <= time + 0.02;
+        // The song's time stands still while it waits: the pulse runs on the wall clock.
+        var pulse = r.Waiting ? 0.5f + 0.5f * MathF.Sin((float)(Stopwatch.GetTimestamp() % Stopwatch.Frequency / (double)Stopwatch.Frequency * Math.PI * 2)) : 0;
+        var wrong = NoteResults.WallNow - r.WrongAt is var ago and >= 0 and < 0.5 ? (float)(1 - ago / 0.5) : 0;
+        var grow = atLine ? 1.15f + 0.1f * pulse + 0.25f * wrong : 1;
+        var halfY = note.Has(Technique.Harmonic) || note.Has(Technique.PinchHarmonic) ? 0.13f : 0.085f;
+        if (note.Fret == 0) halfY *= 0.6f;
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * grow, halfY * grow, 0.14f), Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.25f * pulse), glow: atLine ? 0.6f + 0.4f * pulse : 0.3f);
+        if (atLine)
+        {
+            // A ring of light around it, and the fret under it lit, so the eye finds where to play.
+            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.35f + 0.15f * pulse), halfY * 2.2f, 0.16f), Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.4f) with { W = 0.35f + 0.25f * pulse }, glow: 1);
+            if (wrong > 0) _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.5f + 0.5f * (1 - wrong)), halfY * 3f, 0.2f), new Vector4(1f, 0.8f, 0.3f, 0.7f * wrong), glow: 1);
+            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.5f + 0.3f * pulse }, glow: 1);
+        }
+        if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;
+        var px = Math.Clamp(26 * scale, 14, 40) * _textScale * (atLine ? 1.2f : 1);
+        var white = new Vector4(1, 1, 1, 1);
+        if (note.Fret > 0 || atLine)
+        {
+            note.Fret.TryFormat(_buffer, out var n);
+            _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
+        }
+        var mark = Mark(note);
+        var bend = BendLabel(note.MaxBend);
+        var y2 = p.Y - px * 1.05f;
+        if (mark.Length > 0) { _text.AddCentered(mark, p.X, y2, px * 0.85f, new Vector4(1f, 0.85f, 0.35f, 1), face: 1); y2 -= px * 0.95f; }
+        if (bend.Length > 0) _text.AddCentered(bend, p.X, y2, px * 0.85f, new Vector4(0.6f, 0.9f, 1f, 1), face: 1);
     }
 
     private void DrawTail(in Note note, float x, float y, Vector4 color, double time)
