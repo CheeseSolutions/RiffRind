@@ -82,6 +82,19 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   That let the run's first notes (11-12-11-9, before the marker) pass unplayed (user): a stretch that starts inside a
   quick run is judged from the run's start (`PlayDetection.JudgedFrom`: notes at most 0.15 s apart, begun at most
   1 s before; a longer passage the stretch cuts is judged from the section's start).
+- **Waiting for the note, rebuilt** (user: "I pluck something random and we advance a few notes"). The old design
+  let the song play on and stopped it only once a miss was known (0.2-0.35 s later: three or four notes of a quick
+  run), stepped back, then judged 0.2 s windows against the clock; every stop, seek and restart put the expected
+  times out of step with what was shown. Now the game follows the notes: every attack heard is judged against the
+  next note to play, in turn, whenever it comes (`NoteVerifier.Follow`, `LiveDetector.Follow`, `FollowNote`;
+  `Verdict.Attack` says which attack), with the deliberate rules; a right one makes the following note the one to
+  play, a wrong one changes nothing but the score. The song plays on up to the note to play and stops there
+  (`PlayDetection.Wait`, 0.15 s of grace for the verdict of a note played on time); notes may be played ahead. An
+  attack within 40 ms of an accepted one plays nothing (one pluck heard twice). `NoteVerifier.Enough` holds the
+  "group played" rule. `tools/Fretbuzz.Takes --wait <wav> <song> [track] --from s --speed x` replays a plain
+  recording this way. Synthesized bad take of the test chart: 32 notes played by the right pluck, 96 wrong plucks
+  rejected. The user's Hurricane recordings: each E4 pluck plays one note; extra attacks between plucks are rejected.
+  Seen there: some real E4+B4 strums count one string of two, so the song waits a moment (strict, not lenient).
 - The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
 - Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).

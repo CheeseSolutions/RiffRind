@@ -48,7 +48,11 @@ public enum VerdictKind { Attack, Hold }
 /// </summary>
 /// <see cref="Kind"/> <see cref="VerdictKind.Hold"/>: <see cref="GroupId"/> is the hold's id; an onset-only group
 /// gives one verdict with <see cref="Midi"/> −1.
-public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError, VerdictKind Kind = VerdictKind.Attack);
+/// <see cref="Attack"/>: for a note followed (<see cref="NoteVerifier.Follow"/>), the sample of the attack it was judged on; −1 otherwise.
+public readonly record struct Verdict(long GroupId, int Midi, bool Hit, NoteFeatures Features, int GroupSize, double TimingError, VerdictKind Kind = VerdictKind.Attack, long Attack = -1);
+
+/// <summary>A note group to play in turn (<see cref="NoteVerifier.Follow"/>): its id for the verdicts, its pitches, whether it is unpitched.</summary>
+public readonly record struct FollowNote(long Id, int[] Midis, GroupKind Kind = GroupKind.Pitch);
 
 /// <summary>
 /// Score-informed note verification on a stream (M9, from S4). Push the input as it arrives and <see cref="Expect"/>
@@ -80,6 +84,14 @@ public sealed class NoteVerifier
     private long _position;
     // The latest attack a note played on purpose was anchored on (ExpectedGroup.Deliberate).
     private long _claimed = long.MinValue;
+    // Following (practice waiting for the notes): the notes in turn, the next one to play, the attacks heard and not judged yet.
+    private FollowNote[]? _follow;
+    private int _followAt, _followEnd;
+    private double _followCents;
+    private long _lastAccepted = long.MinValue / 2; // halved: attack − this must not overflow
+    private readonly List<long> _attacks = [];
+    /// <summary>One pluck may be heard as two attacks: one this close after an accepted attack plays no other note.</summary>
+    private const double MinAttackGap = 0.04;
     // The input's noise floor: RMS of 10 ms blocks over the last 30 s, their 1st percentile (playing rarely stops
     // for long, so a short window measures the quiet ends of notes instead).
     private readonly double[] _blockRms = new double[3000], _sortedRms = new double[3000];
@@ -146,7 +158,36 @@ public sealed class NoteVerifier
     {
         _queue.Clear();
         _holds.Clear();
+        _follow = null;
+        _attacks.Clear();
     }
+
+    /// <summary>
+    /// Practice waiting for the notes: from now on every attack heard is judged, in order, against the next of
+    /// <paramref name="notes"/>[<paramref name="from"/>..<paramref name="to"/>) to play (as played on purpose,
+    /// <see cref="ExpectedGroup.Deliberate"/>), whenever it comes: no time window, nothing about the song's clock. A
+    /// group played well enough (<see cref="Enough"/>) makes the next one the one to play; a wrong attack changes
+    /// nothing. Each attack's verdicts carry it in <see cref="Verdict.Attack"/>. Null stops following.
+    /// </summary>
+    public void Follow(FollowNote[]? notes, int from, int to, double cents = 0)
+    {
+        _follow = notes;
+        _followAt = from;
+        _followEnd = notes is null ? 0 : Math.Min(to, notes.Length);
+        _followCents = cents;
+        _attacks.Clear();
+        // Attacks before now were for something else.
+        _claimed = Math.Max(_claimed, _position);
+    }
+
+    /// <summary>The index of the next note to play while following.</summary>
+    public int FollowPosition => _followAt;
+
+    /// <summary>
+    /// Whether a group counts as played: every string of a single note or dyad, all but one of three or four strings,
+    /// three quarters of a bigger chord (a chord's strings are heard less surely than a single note).
+    /// </summary>
+    public static bool Enough(int hits, int strings) => strings <= 2 ? hits == strings : strings <= 4 ? hits >= strings - 1 : 4 * hits >= 3 * strings;
 
     public int PendingHolds => _holds.Count;
 
@@ -188,7 +229,38 @@ public sealed class NoteVerifier
             if (_position - group.Start + (long)(0.1 * _rate) > _history.Length) { Remember(group.Id, 0); continue; } // too old to judge
             Judge(group, verdicts);
         }
+        JudgeFollowed(verdicts);
         JudgeHolds(verdicts);
+    }
+
+    /// <summary>Judges the attacks heard while following, oldest first, once each one's window has arrived.</summary>
+    private void JudgeFollowed(List<Verdict> verdicts)
+    {
+        var early = (long)(DecisionDelay * _rate);
+        while (_follow is { } notes && _attacks.Count > 0)
+        {
+            if (_followAt >= _followEnd) { _attacks.Clear(); return; }
+            var attack = _attacks[0];
+            var target = notes[_followAt];
+            var next = _attacks.Count > 1 ? _attacks[1] : long.MaxValue;
+            var group = new ExpectedGroup(target.Id, attack, attack, next, target.Midis, _followCents, target.Kind) { Deliberate = true };
+            if (attack + Math.Max(early, AttackWindow(group) + (long)(0.02 * _rate)) > _position) return;
+            _attacks.RemoveAt(0);
+            if (attack <= _claimed || attack - _lastAccepted < (long)(MinAttackGap * _rate)) continue;
+            if (_position - attack + (long)(0.1 * _rate) > _history.Length) continue;
+            var first = verdicts.Count;
+            Judge(group, verdicts);
+            var hits = 0;
+            for (var k = first; k < verdicts.Count; k++)
+            {
+                verdicts[k] = verdicts[k] with { Attack = attack };
+                if (verdicts[k].Hit) hits++;
+            }
+            var played = target.Kind == GroupKind.Onset ? hits > 0 : Enough(hits, verdicts.Count - first);
+            if (!played) continue;
+            _followAt++;
+            _lastAccepted = attack;
+        }
     }
 
     /// <summary>The analysis window after a group's attack: 46 ms, or <see cref="MinPeriods"/> of its lowest note.</summary>
@@ -293,6 +365,7 @@ public sealed class NoteVerifier
 
     private void AddOnset(long index)
     {
+        if (_follow is not null && index > _claimed) _attacks.Add(index);
         _onsets[(_onsetHead + _onsetCount) % _onsets.Length] = index;
         if (_onsetCount < _onsets.Length) _onsetCount++;
         else _onsetHead = (_onsetHead + 1) % _onsets.Length;

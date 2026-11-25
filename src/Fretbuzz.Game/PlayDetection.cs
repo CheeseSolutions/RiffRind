@@ -51,21 +51,24 @@ public sealed class PlayDetection : IDisposable
     private SongPart? Part => _part < _session.Parts.Count ? _session.Parts[_part] : null;
 
     /// <summary>
-    /// Practice: a missed note stops the song there until it is played (<see cref="Holding"/>). The miss is known a
-    /// moment after the note, so the song steps back to it; notes played in time pass without a stop. Every note is
-    /// judged as played on purpose (<see cref="ExpectedGroup.Deliberate"/>): its own attack, at least the normal rules.
+    /// Practice, for learning the notes: the song waits at the next note this player has yet to play. Every attack
+    /// heard is judged against that note, in turn and whenever it comes (<see cref="NoteVerifier.Follow"/>; as played
+    /// on purpose, <see cref="ExpectedGroup.Deliberate"/>): the right one makes the following note the one to play, a
+    /// wrong one changes nothing (it counts as a miss in the score). The song plays on up to the note to play and
+    /// stops there (<see cref="Holding"/>) until it is played; notes may be played ahead of the song.
     /// </summary>
     public bool WaitForNotes { get; set; }
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
-    public bool Holding => _holdGroup >= 0;
-    // Attempts at the held note are expected back to back, each with its own id from here up.
-    private const long AttemptBase = 1L << 40;
-    private const double AttemptSeconds = 0.2;
-    private int _holdGroup = -1, _doneThrough = -1, _attemptHits, _attemptSeen;
-    private long _attemptId = AttemptBase, _attemptNext, _attemptJudging = -1;
-    // The group whose verdicts are coming in (a group's strings arrive together).
-    private long _judging = -1;
-    private int _judgedSeen, _judgedHits;
+    public bool Holding => _waiting;
+    /// <summary>How far (seconds of playing) the song may pass the note to play before it stops there: a note played on time is confirmed about a tenth of a second after its attack.</summary>
+    private const double WaitGrace = 0.15;
+    private bool _waiting, _following;
+    private FollowNote[]? _followNotes;
+    // The next group to play and the end of what is followed (the stretch's end, or the song's).
+    private int _next, _followStart, _followEnd;
+    // The attack whose verdicts are coming in (a group's strings arrive together).
+    private long _attackKey = -1, _attackGroup = -1;
+    private int _attackSeen, _attackHits;
 
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
@@ -96,6 +99,7 @@ public sealed class PlayDetection : IDisposable
         if (!ReferenceEquals(chart, _chart))
         {
             _chart = chart;
+            _followNotes = null;
             Results = new NoteResults(chart);
             Restart(chart, _session.ChartTime, resetScore: true);
         }
@@ -103,57 +107,43 @@ public sealed class PlayDetection : IDisposable
         // Verdicts first (they belong to groups queued earlier).
         while (_detector.TryTake(out var v))
         {
-            if (v.GroupId >= AttemptBase) { Attempt(chart, v); continue; }
-            if (_holdGroup >= 0) continue; // from before the stop
-            Apply(chart, v);
-            // A missed note stops the song: a group's strings are judged together, and it is missed as it would not
-            // release the song either (see Enough).
-            if (WaitForNotes && v.Kind == VerdictKind.Attack && v.GroupId > _doneThrough && v.GroupId < chart.Groups.Length)
-            {
-                if (v.GroupId != _judging) (_judging, _judgedSeen, _judgedHits) = (v.GroupId, 0, 0);
-                _judgedSeen++;
-                if (v.Hit) _judgedHits++;
-                if (_judgedSeen >= Math.Max(1, v.GroupSize) && !Enough(_judgedHits, _judgedSeen))
-                {
-                    Hold(chart, (int)v.GroupId);
-                    continue;
-                }
-            }
             if (_takePath is not null) _takeVerdicts.Add(v);
+            if (v.Attack >= 0) { if (_following) Followed(chart, v); continue; }
+            if (_following) continue; // from before the song waited for notes
+            Apply(chart, v);
         }
-        if (!WaitForNotes && _holdGroup >= 0) _holdGroup = -1;
 
         var clock = _session.Clock;
         var playing = clock is { IsPlaying: true } && !(clock is SongPlayer { IsSeeking: true });
         var now = Monotonic.NowNs();
         var chartTime = _session.ChartTime;
-        // A seek, a pause or a jump: drop what's queued and judge again from here.
+        // A seek, a pause or a jump: drop what's queued and judge again from here. Waiting for notes goes on through a
+        // pause that leaves the song where the next note to play is (the song's own stops, the pause menu).
         var jumped = !double.IsNaN(_lastChartTime) && Math.Abs(chartTime - _lastChartTime) > 0.5;
-        if (playing != _wasPlaying || jumped)
-        {
-            // Someone started the song while it waited (the pause menu's Resume or Restart, a seek): the wait is
-            // over, and the notes from here are judged again; the held note too, if the song starts from it.
-            if (playing) _holdGroup = -1;
+        var toggled = playing != _wasPlaying;
+        if (WaitForNotes != _following || jumped || toggled && !(_following && OnTrack(chart, chartTime)))
             Restart(chart, chartTime, resetScore: false);
-        }
+        // Started by whoever owns the clock: it stops again at the note to play if that still isn't played.
+        if (toggled && playing) _waiting = false;
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
-        if (!playing)
-        {
-            if (_holdGroup >= 0) ExpectAttempts(chart, now);
-            return;
-        }
-        if (_takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _detector.SampleAt(now) is { } anchor)
+        if (playing && _takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _detector.SampleAt(now) is { } anchor)
         {
             _anchors.Add((chartTime, anchor));
             _lastAnchorNs = now;
         }
+        if (_following)
+        {
+            if (playing && !_waiting && _next < _followEnd && chartTime >= chart.Groups[_next].Time + WaitGrace * _session.Speed) Wait(chart);
+            return;
+        }
+        if (!playing) return;
 
         var holds = chart.Holds;
         var cents = chart.Track.CentOffset + _tuningOffset;
         // Practice judges only the stretch that repeats: its lead-in is for getting ready, and what comes after its
-        // end is never reached (a miss there stopped the song outside the stretch).
-        var (from, to) = _session.Loop is { } loop ? (JudgedFrom(chart.Groups, loop.Start), loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
+        // end is never reached.
+        var (from, to) = JudgedRange(chart);
         while (_nextHold < holds.Length && holds[_nextHold].Time < chartTime + Lookahead)
         {
             var h = holds[_nextHold];
@@ -169,10 +159,8 @@ public sealed class PlayDetection : IDisposable
             if (start is null) break;
             long next = long.MaxValue;
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
-            // Waiting for notes is for learning them: every note must be played on purpose, each with its own attack
-            // (a pluck doesn't carry the notes after it, a string ringing on doesn't count).
             if (g.Time >= chartTime - 0.05 && g.Time >= from && g.Time < to)
-                _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = WaitForNotes });
+                _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
             _nextGroup++;
         }
     }
@@ -195,6 +183,10 @@ public sealed class PlayDetection : IDisposable
     }
 
     private const double PickupGap = 0.15, PickupLength = 1.0;
+
+    /// <summary>The chart times judged: in practice the stretch (from its pickup, <see cref="JudgedFrom"/>), otherwise everything.</summary>
+    private (double From, double To) JudgedRange(ChartData chart) =>
+        _session.Loop is { } loop ? (JudgedFrom(chart.Groups, loop.Start), loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
 
     /// <summary>The detector's sample index for chart time <paramref name="t"/>, heard (and played) at now + (t − chartTime).</summary>
     private long? SampleAt(long nowNs, double chartTime, double t) =>
@@ -223,78 +215,83 @@ public sealed class PlayDetection : IDisposable
         }
     }
 
-    /// <summary>Stops the song at a missed group and steps back to it.</summary>
-    /// <summary>
-    /// Whether a group counts as played for waiting: every string of a single note or dyad, all but one of three or
-    /// four strings, three quarters of a bigger chord (a chord's strings are heard less surely than a single note).
-    /// </summary>
-    internal static bool Enough(int hits, int strings) => strings <= 2 ? hits == strings : strings <= 4 ? hits >= strings - 1 : 4 * hits >= 3 * strings;
+    /// <summary>Whether a group counts as played while waiting (<see cref="NoteVerifier.Enough"/>).</summary>
+    internal static bool Enough(int hits, int strings) => NoteVerifier.Enough(hits, strings);
 
-    private void Hold(ChartData chart, int group)
+    /// <summary>The song stands where the note to play is (between the note before it and just after it): waiting goes on.</summary>
+    private bool OnTrack(ChartData chart, double chartTime)
     {
-        _holdGroup = group;
-        _attemptNext = 0;
-        _attemptJudging = -1;
+        if (_next >= _followEnd) return _next > _followStart && chartTime >= chart.Groups[_next - 1].Time - 0.3;
+        return chartTime <= chart.Groups[_next].Time + 0.3 && (_next == _followStart || chartTime >= chart.Groups[_next - 1].Time - 0.3);
+    }
+
+    /// <summary>Stops the song at the note to play.</summary>
+    private void Wait(ChartData chart)
+    {
+        _waiting = true;
         _session.Clock?.Pause();
-        _session.SeekChart(chart.Groups[group].Time);
-        _detector.Clear();
+        _session.SeekChart(chart.Groups[_next].Time);
     }
 
-    /// <summary>While the song is stopped at a note: the note is expected again and again, a fifth of a second each.</summary>
-    private void ExpectAttempts(ChartData chart, long nowNs)
+    /// <summary>A verdict on an attack while following: once all of its strings are in, it played the group or it didn't.</summary>
+    private void Followed(ChartData chart, in Verdict v)
     {
-        if (_detector.SampleAt(nowNs) is not { } nowSample) return;
-        var g = chart.Groups[_holdGroup];
-        var step = (long)(AttemptSeconds * _rate);
-        if (_attemptNext < nowSample) _attemptNext = nowSample + step / 2;
-        var cents = chart.Track.CentOffset + _tuningOffset;
-        while (_attemptNext < nowSample + 2 * step)
+        if (v.Kind != VerdictKind.Attack || v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
+        if (v.Attack != _attackKey || v.GroupId != _attackGroup)
         {
-            _detector.Expect(new ExpectedGroup(_attemptId++, _attemptNext, _attemptNext, _attemptNext + step, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { Deliberate = true });
-            _attemptNext += step;
+            (_attackKey, _attackGroup) = (v.Attack, v.GroupId);
+            _attackSeen = _attackHits = 0;
         }
-    }
-
-    /// <summary>A verdict on an attempt at the held note: when its strings were played on purpose, the song may go on.</summary>
-    private void Attempt(ChartData chart, in Verdict v)
-    {
-        if (_holdGroup < 0 || v.Kind != VerdictKind.Attack) return;
-        if (v.GroupId != _attemptJudging)
-        {
-            _attemptJudging = v.GroupId;
-            _attemptHits = _attemptSeen = 0;
-        }
-        _attemptSeen++;
-        if (v.Hit) _attemptHits++;
-        if (_attemptSeen < Math.Max(1, v.GroupSize) || !Enough(_attemptHits, _attemptSeen)) return;
-        var g = chart.Groups[_holdGroup];
+        _attackSeen++;
+        if (v.Hit) _attackHits++;
+        var unpitched = v.Midi < 0;
+        if (_attackSeen < (unpitched ? 1 : Math.Max(1, v.GroupSize))) return;
+        var played = unpitched ? _attackHits > 0 : Enough(_attackHits, _attackSeen);
         var at = _session.ViewTime;
+        if (!played)
+        {
+            Results?.Count(false, double.NaN, at); // a wrong note: the song keeps waiting
+            return;
+        }
+        var group = (int)v.GroupId;
         if (Results is { } results)
         {
+            var g = chart.Groups[group];
             for (var i = g.First; i < g.First + g.Count; i++)
-                if (chart.GroupOfNote[i] == _holdGroup) results.Set(i, true, double.NaN, at);
+                if (chart.GroupOfNote[i] == group) results.Set(i, true, double.NaN, at);
             results.Count(true, double.NaN, at);
         }
-        _doneThrough = _holdGroup;
-        _holdGroup = -1;
-        _detector.Clear();
+        _next = Math.Max(_next, group + 1);
+        _waiting = false;
     }
 
     private void Restart(ChartData chart, double chartTime, bool resetScore)
     {
         _detector.Clear();
-        // The note the song just waited for was played (its time is where the song stands): it stays as it is.
-        var waited = _doneThrough >= 0 && _doneThrough < chart.Groups.Length && Math.Abs(chart.Groups[_doneThrough].Time - chartTime) < 0.3;
-        if (!waited) _doneThrough = -1;
-        Results?.ResetFrom(waited ? chart.Groups[_doneThrough].Time + 0.002 : chartTime);
+        _following = WaitForNotes;
+        _waiting = false;
+        Results?.ResetFrom(chartTime);
         var i = 0;
         while (i < chart.Groups.Length && chart.Groups[i].Time < chartTime) i++;
-        if (waited) i = Math.Max(i, _doneThrough + 1);
         _nextGroup = i;
         i = 0;
         while (i < chart.Holds.Length && chart.Holds[i].Time < chartTime) i++;
         _nextHold = i;
         _lastChartTime = double.NaN;
+        if (_following)
+        {
+            var groups = chart.Groups;
+            if (_followNotes is null || _followNotes.Length != groups.Length)
+                _followNotes = [.. groups.Select((g, k) => new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch))];
+            var (from, to) = JudgedRange(chart);
+            var start = 0;
+            while (start < groups.Length && (groups[start].Time < chartTime - 0.05 || groups[start].Time < from)) start++;
+            var end = start;
+            while (end < groups.Length && groups[end].Time < to) end++;
+            (_next, _followStart, _followEnd) = (start, start, end);
+            _attackKey = _attackGroup = -1;
+            _detector.Follow(_followNotes, start, end, chart.Track.CentOffset + _tuningOffset);
+        }
         if (resetScore) ResetScore();
     }
 

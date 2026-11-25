@@ -13,6 +13,7 @@ public sealed class LiveDetector : IDisposable
     private readonly ConcurrentQueue<ExpectedGroup> _expected = new();
     private readonly ConcurrentQueue<ExpectedHold> _expectedHolds = new();
     private readonly ConcurrentQueue<Verdict> _verdicts = new();
+    private readonly ConcurrentQueue<(FollowNote[]? Notes, int From, int To, double Cents)> _follow = new();
     private readonly float[] _chunk = new float[512];
     private NoteVerifier? _verifier;
     private NativeFloatRing _tap;
@@ -83,6 +84,7 @@ public sealed class LiveDetector : IDisposable
         _thread = null;
         _expected.Clear();
         _expectedHolds.Clear();
+        _follow.Clear();
         _verdicts.Clear();
     }
 
@@ -105,6 +107,12 @@ public sealed class LiveDetector : IDisposable
     public void Expect(ExpectedGroup group) => _expected.Enqueue(group);
     public void Expect(ExpectedHold hold) => _expectedHolds.Enqueue(hold);
 
+    /// <summary>
+    /// Judges every attack from now on against the next of <paramref name="notes"/> to play, in turn
+    /// (<see cref="NoteVerifier.Follow"/>). Applied after a <see cref="Clear"/> asked for before it; Clear stops it.
+    /// </summary>
+    public void Follow(FollowNote[]? notes, int from, int to, double cents) => _follow.Enqueue((notes, from, to, cents));
+
     /// <summary>Drops every expectation not judged yet (seek, pause, track change).</summary>
     public void Clear() => _clear = true;
 
@@ -126,6 +134,7 @@ public sealed class LiveDetector : IDisposable
                 _expected.Clear();
                 _expectedHolds.Clear();
             }
+            while (_follow.TryDequeue(out var f)) verifier.Follow(f.Notes, f.From, f.To, f.Cents);
             while (_expected.TryDequeue(out var g)) verifier.Expect(g);
             while (_expectedHolds.TryDequeue(out var h)) verifier.Expect(h);
             verifier.Preset = DetectionPreset.Of(_strictness);
