@@ -20,10 +20,27 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
   meters and before its chain, so whatever the input plays (NAM, IRs, CLAP/VST3, C# plugins) shapes it. The taps don't
   hear it: no detection, no tuner, no button presses, not in recordings. Published by pointer like the song stream;
   destroy waits for the callback boundary. The native engine is republished (`scripts/publish-engine.sh`).
-- `PartSynth` (Game/Playback): a part's notes as a dry pickup signal. One Karplus-Strong string per note with a
-  fractional delay, so the pitch follows bends, slides and vibrato. A new note on a string stops the one ringing there.
-  Hammer-ons, pull-offs and taps sound softer, without a fresh pick. Dead notes are a thud, palm mutes die quickly.
-  Chords are strummed (6 ms per string). Normalized to a 0.4 peak. Rendered offline: a 20 s stretch at once.
+- `PartSynth` (Game/Playback): a part's notes as a dry pickup signal. One plucked string (digital waveguide) per note
+  with a fractional delay, so the pitch follows bends, slides and vibrato. A new note on a string stops the one ringing
+  there. Hammer-ons, pull-offs and taps sound softer, without a pick. Dead notes thud, palm mutes die quickly.
+  Normalized to a 0.4 peak. Rendered offline: a 20 s stretch at once. Tuned against a real take, below.
+- **Sounding like a guitar** (user: "extremely synthetic"). Measured against an E4 from her DI take (harmonics in a
+  60 ms window after the attack, dB against the fundamental; the 1 ms envelope around each pick):
+
+  | | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9-h12 |
+  |---|---|---|---|---|---|---|---|---|
+  | Her DI | -2 | -13 | -35 | -20 | -21 | -36 | -53 | -56 to -82 |
+  | First synth (white-noise burst) | -3 to -6 | -2 to -9 | -4 to -9 | ... flat to h12 at about -5 to -16 |||||
+  | Now | -4 | -11 | -44 | -25 | -32 | -36 | -62 | -45 to -78 |
+
+  What changed: the pluck is the string's shape when the pick lets go (a triangle with its apex where it is struck,
+  rounded by the pick, 3 % noise) instead of noise; a one-pole loop filter and cubic interpolation (brightness no
+  longer depends on the pitch); a second, detuned and longer loop (the string's other plane); the pickup as a comb at a
+  quarter of the string (a neck pickup: her take has no 4th and 8th harmonic) and a 2 kHz low-pass; the pick's scrape
+  added after the pickup filter. Between quick picks a short note is let go and dies over 50 ms (her take falls 20-35 dB
+  before each pick; the first synth rang on, then dropped to silence like a gate), a ringing note dips under the pick.
+  Timing ±4 ms, force ±10 %, chords strummed down or up over 5 ms a string, bends eased. The transcriber now hears every
+  pick of the E4 run and the dyads (it missed most of them on the first version).
 - `PartAudition` (AppCore, `AppHost.Audition`): renders the stretch, hands it to a feed on the part's seat and says
   when it has drained; the engine stopping ends it.
 - `SongTonesScreen`: Listen auditions the chosen tone (for "my own tone", the seat's gear tone) and plays the part from
