@@ -2,11 +2,14 @@
   <!-- Replays takes recorded in the Play tab through note detection and reports per technique (M9 stage 4). Development tool. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
   </ItemGroup>
 </Project>

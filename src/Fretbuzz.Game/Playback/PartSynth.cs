@@ -21,20 +21,20 @@ public static class PartSynth
     /// <summary>Peak level of the result: a real DI take's level (its notes sit about 23 dB under full scale, rms).</summary>
     public const float Peak = 0.53f;
     /// <summary>How long a note without a sustain rings at most (it stops earlier at the next note on its string).</summary>
-    private const double Ring = 2.5;
+    private const double Ring = 1.2;
     /// <summary>
     /// After its charted sustain a string isn't stopped dead: it rings out over this long (T60). Real takes ring into
     /// the next note; a synth that went silent between notes sounded "very clean".
     /// </summary>
-    private const double RingOut = 8;
+    private const double RingOut = 1.0;
     /// <summary>A ringing string the pick strikes again: it dips under the pick (decaying this fast) for <see cref="Contact"/>.</summary>
     private const double Repick = 0.012, Contact = 0.004;
     /// <summary>
-    /// A short note (no sustain in the chart) followed by another on its string: the finger lets go after this share of
-    /// the gap and the string dies over <see cref="LetGo"/> (players damp short notes; a real take falls 20-35 dB
-    /// between quick picks).
+    /// Quick repeats on a string (a short note, the next under <see cref="Quick"/> later): the finger lets go after
+    /// <see cref="Held"/> of the gap and the string dies over <see cref="LetGo"/> (a beginner's DI falls 20-35 dB
+    /// between quick picks). Slower notes ring up to the next pick (a lesson take: -25 dB 1.7 s on).
     /// </summary>
-    private const double Held = 0.75, LetGo = 0.05;
+    private const double Quick = 0.5, Held = 0.75, LetGo = 0.05;
     /// <summary>The attack's rise (a pick lets go of the string over a few milliseconds: 5 ms in real takes, no click).</summary>
     private const double RiseMin = 0.002, RiseMax = 0.0045;
     /// <summary>
@@ -50,6 +50,8 @@ public static class PartSynth
     /// <summary>Slow pitch drift of a held string, cents rms (a real take: 0.3).</summary>
     private const double Drift = 0.3;
     private const double LowestHz = 25;
+    /// <summary>The open strings ringing along (<see cref="Sympathetic"/>): how long they ring, how much of the bridge they hear, how loud.</summary>
+    private const double SympatheticT60 = 3, SympatheticCoupling = 0.02, SympatheticLevel = 0.5;
     /// <summary>Where the pickup sits, as a fraction of the string from the bridge (a neck pickup: a quarter; matched to a real DI take, whose 4th and 8th harmonics are missing).</summary>
     private const double PickupAt = 0.25;
     private const double PickupHz = 1600, PickupQ = 0.8;
@@ -68,6 +70,7 @@ public static class PartSynth
         if (notes.Length == 0) return output;
         var random = new Random(seed);
         var voice = new Voice(sampleRate);
+        var busy = new List<(int String, int From, int To)>();
         for (var i = 0; i < notes.Length; i++)
         {
             var note = notes[i];
@@ -80,13 +83,15 @@ public static class PartSynth
                     if (notes[j].Time > stop) break;
                     var legatoNext = notes[j].Has(Technique.HammerOn) || notes[j].Has(Technique.PullOff) || notes[j].Has(Technique.Tap);
                     if (legatoNext) (stop, release) = (notes[j].Time, Repick); // the other finger takes over at once
-                    else if (note.Sustain < 0.05) (stop, release) = (note.Time + Held * (notes[j].Time - note.Time), LetGo);
-                    else (stop, release) = (notes[j].Time - Contact, Repick);
+                    else if (note.Sustain < 0.05 && notes[j].Time - note.Time < Quick) (stop, release) = (note.Time + Held * (notes[j].Time - note.Time), LetGo);
+                    else (stop, release) = (notes[j].Time - Contact, Repick); // rings up to the pick, which stops it
                     break;
                 }
             var start = note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004;
             voice.Pluck(track, note, start - from, stop - from, release, output, random);
+            busy.Add((note.String, (int)((start - from) * sampleRate), (int)((stop - from + release * 0.3) * sampleRate)));
         }
+        Sympathetic(track, output, busy, sampleRate);
         PickupResonance(output, sampleRate);
         var peak = 0f;
         foreach (var x in output) peak = MathF.Max(peak, MathF.Abs(x));
@@ -94,6 +99,47 @@ public static class PartSynth
             for (var i = 0; i < output.Length; i++) output[i] *= Peak / peak;
         AddFloor(output, sampleRate, random);
         return output;
+    }
+
+    /// <summary>
+    /// The strings nobody plays ring along: each open string is a loop the bridge feeds with what sounds (it answers
+    /// where its own harmonics meet the notes'), damped by the hand while a note plays on it. A real take is never
+    /// silent between notes (26 dB under the note before each pick on a slow lesson, 14 dB through a fuzz); without
+    /// this the synth was 65 dB under (53 through the fuzz), and a drive gated it.
+    /// </summary>
+    private static void Sympathetic(Track track, float[] output, List<(int String, int From, int To)> busy, int rate)
+    {
+        var drive = (float[])output.Clone();
+        var line = new float[(int)(rate / LowestHz) + 4];
+        for (var str = 0; str < track.Tuning.Length; str++)
+        {
+            var hz = Hz(track.Pitch(new Note(0, str, 0)) + track.CentOffset / 100);
+            var period = rate / hz;
+            var size = (int)Math.Ceiling(period) + 2;
+            Array.Clear(line);
+            var free = Math.Pow(10, -3 / (SympatheticT60 * hz));
+            var held = Math.Pow(10, -3 / (0.05 * hz));
+            var mutes = busy.Where(b => b.String == str).OrderBy(b => b.From).ToArray();
+            int write = 0, m = 0;
+            double lp = 0, gain = free;
+            for (var i = 0; i < output.Length; i++)
+            {
+                while (m < mutes.Length && mutes[m].To < i) m++;
+                var target = m < mutes.Length && mutes[m].From <= i ? held : free;
+                gain += (target - gain) * 0.01;
+                // A fractional read a period back (linear), a gentle loop low-pass.
+                var back = write - period;
+                while (back < 0) back += size;
+                var i0 = (int)back;
+                var frac = back - i0;
+                var read = line[i0 % size] * (1 - frac) + line[(i0 + 1) % size] * frac;
+                lp = 0.7 * read + 0.3 * lp;
+                var y = gain * lp + SympatheticCoupling * drive[i];
+                line[write] = (float)y;
+                write = (write + 1) % size;
+                output[i] += (float)(y * SympatheticLevel);
+            }
+        }
     }
 
     /// <summary>A chord's strings are struck one after the other: low to high on a down strum, high to low on an up strum.</summary>
@@ -169,7 +215,7 @@ public static class PartSynth
             var legato = note.Has(Technique.HammerOn) || note.Has(Technique.PullOff) || note.Has(Technique.Tap);
             var level = (dead ? 0.4 : legato ? 0.5 : note.Has(Technique.Accent) ? 1.25 : 1) * (0.9 + 0.2 * random.NextDouble());
             // Lower strings ring longer; a palm mute or a dead note hardly at all.
-            var t60 = dead ? 0.04 : palm ? 0.25 : 12 - 1.2 * note.String; // a real take: the fundamental loses 3 dB in 0.6 s
+            var t60 = dead ? 0.04 : palm ? 1.5 : 12 - 1.2 * note.String; // a real take: the fundamental loses 3 dB in 0.6 s
             // The loop filter: how much darker each trip round the string makes it.
             var damping = dead ? 0.85 : palm ? 0.6 : 0.12 + 0.03 * Math.Max(0, 3 - note.String);
             var hz0 = Hz(basePitch);
@@ -237,6 +283,11 @@ public static class PartSynth
                 var k = s - first;
                 if (k < rise) sample *= 0.5 - 0.5 * Math.Cos(Math.PI * k / rise);
                 output[s] += (float)sample;
+                // Gone after its end: no need to run the loops on (a whole song's notes would cost seconds).
+                if (released && (s - stopAt) % 256 == 255)
+                {
+                    if (Math.Abs(sample) < 1e-6 && Math.Abs(_a[(write + size / 2) % size]) < 1e-6 && Math.Abs(_b[(write + size / 2) % size]) < 1e-6) break;
+                }
             }
         }
 

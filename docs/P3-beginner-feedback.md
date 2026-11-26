@@ -63,8 +63,29 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
   12 s on the low E, the real fundamental loses 3 dB in 0.6 s), a deep pickup comb (now half the reflection) and a
   2 kHz low-pass (now 1.6 kHz, Q 0.8). Every note's pitch drifts by 0.3 cents. The wait replay of the synthesized
   lead now reaches note 84 (was 43).
-- `PartAudition` (AppCore, `AppHost.Audition`): renders the stretch, hands it to a feed on the part's seat and says
-  when it has drained; the engine stopping ends it.
+- **Third round** (user: "still feels very synth-like, push it and my dry sound through the built-in fuzz or a lead";
+  and Listen locked the UI for seconds). `--compare <take.json> --through fuzz|lead|crunch [--out <folder>]` runs both
+  through built-in chains offline (`Through.cs`: fuzz into the first IR; overdrive into the JCM2000 NAM capture and
+  the IR; the capture alone) and writes `real-*.wav` / `synth-*.wav` to A/B. Isolated notes already measured close
+  through both (timbre 3.0 / 5.9 dB), so it now also measures what sounds **before each attack** and **how a note
+  dies**. Technique tour, played notes only:
+
+  | | real | before | now |
+  |---|---|---|---|
+  | a note left alone, dB at 0.6 / 1.0 / 1.5 s | -4 / -11 / -29 | -4 / -8 / -13 (rang on 2.5 s, then 8 s) | -3 / -6 / -16 |
+  | before each attack, dB under the note, dry / fuzz | -26 / -14 | -63 / -52 (gated: silent between notes) | -46 / -28 |
+
+  Notes without a charted length ring 1.2 s, then the hand damps them (T60 1 s; a sustain ends the same way); slower
+  repeats on a string ring up to the pick, quick ones (under 0.5 s) are let go as before; palm mutes hum on (T60 1.5
+  s); the open strings ring along through the bridge (`Sympathetic`, muted while their own string plays): without
+  them the synth was 65 dB under the note before an attack (53 through the fuzz). The rest of the difference is
+  partly the player between lessons (hands, playing along with the demo). Known: an open string in unison with a
+  note just played rings on under the next one (pulls the pitch ~10 cents; a player's hand would mute it).
+  **Lockup**: with the long ring every voice ran to the end of the buffer, on the UI thread. Voices now stop once
+  silent, and `PartAudition.Play` renders on a background task (the feed is handed to the engine when it's ready, as
+  `Playing` is polled).
+- `PartAudition` (AppCore, `AppHost.Audition`): renders the stretch in the background, hands it to a feed on the
+  part's seat and says when it has drained; the engine stopping ends it.
 - `SongTonesScreen`: Listen auditions the chosen tone (for "my own tone", the seat's gear tone) and plays the part from
   just before the tone's first note, up to 20 s or the tone's end. Changing the dropdown while it plays is heard at
   once. From the pause menu the song stays paused where it was. No song audio is needed any more.

@@ -100,7 +100,8 @@ if (args.Contains("--chart"))
 // --compare <take.json>: the synthesized guitar against the real DI take of the same chart (Compare.cs).
 if (args.Contains("--compare"))
 {
-    if (Take.Load(args[Array.IndexOf(args, "--compare") + 1], formats) is { } compared) Compare.Run(compared);
+    string? Opt(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    if (Take.Load(args[Array.IndexOf(args, "--compare") + 1], formats) is { } compared) Compare.Run(compared, Opt("--through"), Opt("--out"));
     return;
 }
 

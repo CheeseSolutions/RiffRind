@@ -55,8 +55,9 @@ public sealed class PartSynthTests
     public void The_next_note_on_a_string_stops_the_one_ringing_there()
     {
         var x = PartSynth.Render(Guitar(new Note(0.1, 3, 9), new Note(0.6, 3, 7) { Sustain = 0.1 }), 0, 1.5, Rate);
-        Assert.Equal(62, Pitch(x, 0.65), 1); // D4, not E4 underneath
+        // D4, not E4 underneath (the open strings ringing along pull the estimate by a few cents).
+        Assert.InRange(Pitch(x, 0.65), 61.8, 62.2);
         // After its sustain the string rings out (as a real one does), still D4: the E4 doesn't come back.
-        Assert.Equal(62, Pitch(x, 1.0), 1);
+        Assert.InRange(Pitch(x, 1.0), 61.8, 62.2);
     }
 }
