@@ -182,8 +182,11 @@ internal static class RocksmithConvert
         song.Beats = [.. sng.Beats.Select(b => new Beat(b.Time, b.Beat == 0 ? b.Measure : -1))];
         song.Tempos = SongTiming.TemposFromBeats(song.Beats);
         song.TimeSignatures = SongTiming.SignaturesFromBeats(song.Beats);
-        song.Sections = [.. sng.Sections.Select(s => new Section(Pretty(s.Name), s.Start, s.End))];
+        song.Sections = Sections(sng);
     }
+
+    /// <summary>An arrangement's sections, named for people.</summary>
+    public static List<Section> Sections(Sng sng) => [.. sng.Sections.Select(s => new Section(Pretty(s.Name), s.Start, s.End))];
 
     /// <summary>"chorus" → "Chorus", "preverse" → "Pre-verse" (Rocksmith's section names are fixed lowercase words).</summary>
     public static string Pretty(string name)

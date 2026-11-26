@@ -112,7 +112,7 @@ internal sealed class SongTonesScreen : IScreen
             if (!spans.Exists(s => note.Time >= s.From && note.Time < s.To)) continue;
             notes++;
             if (_song is null) continue;
-            var section = _song.Sections.FindLast(s => s.Start <= note.Time + 0.01);
+            var section = _song.SectionsOf(track).FindLast(s => s.Start <= note.Time + 0.01);
             if (section is not null && !sections.Contains(section.Name)) sections.Add(section.Name);
         }
         var parts = new List<string> { track.Name };

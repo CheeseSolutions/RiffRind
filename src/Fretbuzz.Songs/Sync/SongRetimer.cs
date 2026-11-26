@@ -39,6 +39,7 @@ public static class SongRetimer
             {
                 Name = track.Name, Role = track.Role, Instrument = track.Instrument, Tuning = track.Tuning, CentOffset = track.CentOffset,
                 Capo = track.Capo, IsAlternate = track.IsAlternate, Shapes = track.Shapes, BaseTone = track.BaseTone,
+                Sections = track.Sections is null ? null : [.. track.Sections.Select(s => s with { Start = T(s.Start), End = T(s.End) })],
                 Notes = [.. track.Notes.Select(Map)],
                 Chords = [.. track.Chords.Select(c => c with { Time = T(c.Time), Sustain = Span(c.Time, c.Sustain) })],
                 HandPositions = [.. track.HandPositions.Select(h => h with { Time = T(h.Time) })],

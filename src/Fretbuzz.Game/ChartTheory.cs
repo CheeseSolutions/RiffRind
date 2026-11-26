@@ -55,12 +55,14 @@ public sealed class ChartTheory
     /// </summary>
     public string[] Progressions { get; }
 
-    public ChartTheory(Song song, Track track) : this(song, track, SongKeys.Find(song)) { }
+    public ChartTheory(Song song, Track track) : this(song, track, SongKeys.Find(song, song.SectionsOf(track))) { }
 
-    /// <param name="keys">The song's keys (<see cref="SongKeys.Find"/>), when they are already known: every part shares them.</param>
+    /// <param name="keys">The song's keys (<see cref="SongKeys.Find"/>), when they are already known: every part shares them
+    /// (a part with sections of its own has its section keys worked out again).</param>
     public ChartTheory(Song song, Track track, (MusicalKey? Song, MusicalKey?[] Sections) keys)
     {
-        _sections = [.. song.Sections];
+        _sections = [.. song.SectionsOf(track)];
+        if (track.Sections is { Count: > 0 }) keys = SongKeys.Find(song, track.Sections);
         (Key, SectionKeys) = keys;
         SectionTitles = new string[_sections.Length];
         KeyChanges = new bool[_sections.Length];
