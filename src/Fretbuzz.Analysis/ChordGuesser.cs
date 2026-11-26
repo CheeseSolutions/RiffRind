@@ -19,7 +19,7 @@ public sealed class ChordGuesser
     public const int Size = 8192;
     private const int LowestMidi = 28, HighestMidi = 88, Harmonics = 6, MaxNotes = 6;
 
-    private static readonly IReadOnlyList<ChordQuality> Shapes = ChordQuality.All;
+    private static readonly IReadOnlyList<ChordQuality> Shapes = ChordQuality.Common;
 
     private readonly FftDouble _fft = new(Size);
     private readonly double[] _re = new double[Size], _im = new double[Size], _magnitude = new double[Size / 2], _window = new double[Size];

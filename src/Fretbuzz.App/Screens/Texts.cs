@@ -420,6 +420,7 @@ internal static class Texts
         ["profiles.delete"] = "Delete this profile",
         ["profiles.name"] = "Name",
         ["profiles.fingers"] = "Fingers in the technical tab",
+        ["profiles.theory"] = "Music theory",
         ["gear.title"] = "Gear",
         ["gear.help"] = "A gear is an instrument on an input.",
         ["gear.none"] = "No gear yet. A Real Tone Cable gets one by itself when it is plugged in.",

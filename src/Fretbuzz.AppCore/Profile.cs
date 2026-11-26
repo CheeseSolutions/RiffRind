@@ -48,7 +48,7 @@ public sealed record Profile
     internal Profile Normalized() => this with
     {
         Name = string.IsNullOrWhiteSpace(Name) ? "Player" : Name,
-        View = View ?? new(),
+        View = View is null ? new() : Enum.IsDefined(View.Theory) ? View : View with { Theory = TheoryLabels.NamesAndNumerals },
         Strictness = Enum.IsDefined(Strictness) ? Strictness : Strictness.Lenient,
         Parts = Parts ?? new(),
     };

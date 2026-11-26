@@ -32,6 +32,41 @@ if (args.Contains("--open-strings"))
     return;
 }
 
+// --theory <song file>: the key the game finds for the song and each section, and every part's chord changes with
+// their names and degrees as the views show them (docs/theory-labels.md).
+if (args.Contains("--theory"))
+{
+    var file = args.SkipWhile(a => a != "--theory").Skip(1).First();
+    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(file, [])[0], file, Fretbuzz.Songs.Sync.AddedAudioFile.Load(file, 0));
+    foreach (var track in song.Tracks)
+    {
+        var chart = new ChartData(song, track);
+        Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Key?.Name() ?? "no key"}");
+        var section = -2;
+        string? last = null;
+        var line = new System.Text.StringBuilder();
+        void Flush() { if (line.Length > 0) Console.WriteLine("      " + line); line.Clear(); }
+        for (var c = 0; c < chart.Chords.Length; c++)
+        {
+            var at = chart.SectionAt(chart.Chords[c].Time);
+            if (at != section)
+            {
+                Flush();
+                section = at;
+                last = null;
+                Console.WriteLine($"  {(at >= 0 ? chart.SectionTitles[at] : "(before the first section)")}");
+            }
+            var label = chart.ChordNames[c] is { Length: > 0 } n ? chart.ChordNumerals[c] is { Length: > 0 } r ? $"{n} {r}" : n : "?";
+            if (label == last) continue;
+            last = label;
+            if (line.Length > 90) Flush();
+            line.Append(label).Append(" | ");
+        }
+        Flush();
+    }
+    return;
+}
+
 // --chart <song file> [track] [--from seconds] [--to seconds]: the chart's note groups as the detection sees them
 // (time, notes per string and fret, techniques, the pitches judged), to see what a passage asks for.
 if (args.Contains("--chart"))

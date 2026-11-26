@@ -45,6 +45,7 @@ public sealed class HighwayView : IDisposable
     public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
     /// <summary>Whether the part's name and the time are written into the picture (off where a bar around the view says them already).</summary>
     public bool ShowSongInfo { get; set; } = true;
+    private static readonly Vector4 NumeralColor = new(1f, 0.85f, 0.4f, 1);
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
@@ -301,9 +302,14 @@ public sealed class HighwayView : IDisposable
             var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
             _opaque.Add(center with { Y = center.Y - half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
             _opaque.Add(center with { Y = center.Y + half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
-            if (!chart.ChordRepeats[c] && chord.Time > time && chart.ShapeName(c) is { Length: > 0 } name
+            if (Settings.Theory != TheoryLabels.Off && !chart.ChordRepeats[c] && chord.Time > time && chart.ChordNames[c] is { Length: > 0 } name
                 && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
-                _text.AddCentered(name, p.X, p.Y, Math.Clamp(26 * scale, 10, 40) * _textScale, new Vector4(1, 1, 1, 1), face: 1);
+            {
+                var size = Math.Clamp(26 * scale, 10, 40) * _textScale;
+                _text.AddCentered(name, p.X, p.Y, size, new Vector4(1, 1, 1, 1), face: 1);
+                if (Settings.Theory == TheoryLabels.NamesAndNumerals && chart.ChordNumerals[c] is { Length: > 0 } numeral)
+                    _text.Add(numeral, p.X + _text.Font.Width(name, size, 1) / 2 + size * 0.2f, p.Y - size * 0.4f, size * 0.62f, NumeralColor, face: 1);
+            }
         }
     }
 
@@ -614,7 +620,7 @@ public sealed class HighwayView : IDisposable
         var s = _textScale;
         var dim = new Vector4(0.7f, 0.7f, 0.78f, 1);
         var section = chart.SectionAt(time);
-        if (section >= 0) _text.AddCentered(chart.Sections[section].Name, _width / 2f, 30 * s, 26 * s, new Vector4(1, 1, 1, 0.95f), face: 1);
+        if (section >= 0) _text.AddCentered(Settings.Theory != TheoryLabels.Off ? chart.SectionTitles[section] : chart.Sections[section].Name, _width / 2f, 30 * s, 26 * s, new Vector4(1, 1, 1, 0.95f), face: 1);
         if (section + 1 < chart.Sections.Length)
         {
             var next = chart.Sections[section + 1];

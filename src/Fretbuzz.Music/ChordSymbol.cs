@@ -1,14 +1,33 @@
 namespace Fretbuzz.Music;
 
-/// <summary>A kind of chord: what is written after the root ("m7") and its notes as semitones above the root.</summary>
-public sealed record ChordQuality(string Suffix, int[] Tones)
+/// <summary>
+/// A kind of chord: what is written after the root ("m7"), its notes as semitones above the root and what follows a
+/// Roman numeral ("7", "°", "ø7"; a numeral's case already says major or minor).
+/// </summary>
+public sealed record ChordQuality(string Suffix, int[] Tones, string NumeralSuffix)
 {
-    /// <summary>The kinds the application knows, plainest first.</summary>
+    /// <summary>The kinds the application knows, plainest first: naming a chord from its notes picks the first that fits.</summary>
     public static readonly IReadOnlyList<ChordQuality> All =
     [
-        new("", [0, 4, 7]), new("m", [0, 3, 7]), new("5", [0, 7]), new("7", [0, 4, 7, 10]), new("m7", [0, 3, 7, 10]),
-        new("maj7", [0, 4, 7, 11]), new("sus4", [0, 5, 7]), new("sus2", [0, 2, 7]), new("dim", [0, 3, 6]), new("aug", [0, 4, 8]),
+        new("", [0, 4, 7], ""), new("m", [0, 3, 7], ""), new("5", [0, 7], "5"), new("7", [0, 4, 7, 10], "7"),
+        new("m7", [0, 3, 7, 10], "7"), new("maj7", [0, 4, 7, 11], "maj7"), new("sus4", [0, 5, 7], "sus4"),
+        new("sus2", [0, 2, 7], "sus2"), new("dim", [0, 3, 6], "°"), new("aug", [0, 4, 8], "+"),
+        new("6", [0, 4, 7, 9], "6"), new("m6", [0, 3, 7, 9], "6"), new("add9", [0, 4, 7, 2], "add9"),
+        new("madd9", [0, 3, 7, 2], "add9"), new("9", [0, 4, 7, 10, 2], "9"), new("7sus4", [0, 5, 7, 10], "7sus4"),
+        new("m7b5", [0, 3, 6, 10], "ø7"), new("dim7", [0, 3, 6, 9], "°7"),
     ];
+
+    /// <summary>
+    /// The first ten of <see cref="All"/>: what the tuner guesses from sound, where a rarer kind would more often be a
+    /// stray overtone than meant.
+    /// </summary>
+    public static readonly IReadOnlyList<ChordQuality> Common = [.. All.Take(10)];
+
+    /// <summary>Whether the chord has a third at all (power chords and sus chords don't).</summary>
+    public bool HasThird => Array.IndexOf(Tones, 3) >= 0 || Array.IndexOf(Tones, 4) >= 0;
+
+    /// <summary>Whether the chord has a minor third and no major one: its Roman numeral is lower case.</summary>
+    public bool IsMinor => Array.IndexOf(Tones, 3) >= 0 && Array.IndexOf(Tones, 4) < 0;
 
     public static ChordQuality Major => All[0];
 

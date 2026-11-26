@@ -152,25 +152,35 @@ public sealed class TabView : IDisposable
         {
             var section = chart.Sections[i];
             if (section.Start > to) break;
+            // The key where it is set or changes ("Verse · G major").
+            var title = Settings.Theory != TheoryLabels.Off && chart.KeyChanges[i] ? chart.SectionTitles[i] : section.Name;
             var x = Math.Max(X(section.Start), _left + 4);
             // The current section sticks to the left until the next one pushes it out.
             if (i + 1 < chart.Sections.Length)
-                x = Math.Min(x, X(chart.Sections[i + 1].Start) - _text.Font.Width(section.Name, _gap * 0.6f, 1) - _gap);
+                x = Math.Min(x, X(chart.Sections[i + 1].Start) - _text.Font.Width(title, _gap * 0.6f, 1) - _gap);
             if (section.Start >= from) _shapes.Rect(X(section.Start) - 1, _sectionY - _gap * 0.4f, 2, _staffTop - _sectionY, Mark with { W = 0.5f });
-            _text.Add(section.Name, x + 4, _sectionY - _gap * 0.38f, _gap * 0.6f, Mark, face: 1);
+            _text.Add(title, x + 4, _sectionY - _gap * 0.38f, _gap * 0.6f, Mark, face: 1);
         }
     }
 
     private void DrawChordNames(ChartData chart)
     {
+        if (Settings.Theory == TheoryLabels.Off) return;
+        var numerals = Settings.Theory == TheoryLabels.NamesAndNumerals;
+        var size = _gap * 0.68f;
         var from = TimeAt(_left);
         var to = TimeAt(_width + 100);
         for (var c = ChartData.LowerBound(chart.Chords, from, static ch => ch.Time); c < chart.Chords.Length; c++)
         {
             var chord = chart.Chords[c];
             if (chord.Time > to) break;
-            if (chart.ChordRepeats[c] || chart.ShapeName(c) is not { Length: > 0 } name) continue;
-            _text.AddCentered(name, X(chord.Time), _chordY, _gap * 0.68f, Fade(White, Past(chord.Time)), face: 1);
+            if (chart.ChordRepeats[c] || chart.ChordNames[c] is not { Length: > 0 } name) continue;
+            var past = Past(chord.Time);
+            var x = X(chord.Time);
+            _text.AddCentered(name, x, _chordY, size, Fade(White, past), face: 1);
+            // The degree after the name, smaller and in the section colour: "Em vi".
+            if (numerals && chart.ChordNumerals[c] is { Length: > 0 } numeral)
+                _text.Add(numeral, x + _text.Font.Width(name, size, 1) / 2 + _gap * 0.2f, _chordY - _gap * 0.3f, _gap * 0.5f, Fade(Mark, past), face: 1);
         }
     }
 
