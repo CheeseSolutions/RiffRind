@@ -52,6 +52,11 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   also on the neck itself: round dots between the middle strings (pairs on the octaves) just behind them.
   The neck always has 24 frets (more if the chart goes higher), and the picture never shows empty space past the nut
   or the neck's end: it slides along the neck instead, so low on the neck it shows as many frets as fit.
+  Since 2026-11-26 (user: "any reason we are doing pixely things?") the inlays are truly round: `BoxBatch` cuts a box
+  to `BoxShape.Disc` (standing) or `FloorDisc` (lying), smoothed over a pixel (alpha to coverage on opaque boxes).
+- **Technique marks** over a gem (2D, `ShapeBatch`, under the text): the letter mark (PM, h, p, /, ...), a drawn bend
+  arrow with the amount ("full", "½"), a vibrato wave, tremolo slashes; they used to be text only ("↑full", nothing
+  for vibrato).
 - **Notes:** gems, open-string bars, chord frames with names (repeats unnamed), high-density chords.
 - **Tails:** one continuous path of boxes laid end to end (`BoxBatch` shears in x and y, so each box ends where the
   next starts), with a soft glow under it:

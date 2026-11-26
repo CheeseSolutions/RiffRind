@@ -424,6 +424,7 @@ internal static class Texts
         ["profiles.name"] = "Name",
         ["profiles.fingers"] = "Fingers in the technical tab",
         ["profiles.theory"] = "Music theory",
+        ["profiles.scalepositions"] = "Scale positions on the highway",
         ["gear.title"] = "Gear",
         ["gear.help"] = "A gear is an instrument on an input.",
         ["gear.none"] = "No gear yet. A Real Tone Cable gets one by itself when it is plugged in.",
