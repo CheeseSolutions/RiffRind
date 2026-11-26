@@ -107,7 +107,7 @@ internal sealed class PlayScreen : IScreen
         {
             _players[k] = new Player(shell, k)
             {
-                Name = k < app.Settings.Seats.Count ? app.Settings.Seats[k].Profile.Name : "",
+                Name = k < app.Settings.Players.Count ? app.Settings.Players[k].Name : "",
                 Part = k < session.Parts.Count ? session.Parts[k].Track.Name : "",
             };
         }
@@ -115,8 +115,8 @@ internal sealed class PlayScreen : IScreen
         if (session.Song is { Lyrics.Count: > 0 } sung) _lyrics = new LyricLines(sung.Lyrics);
         if (practice && session.Song is { } song)
         {
-            var progress = entry is not null && app.Settings.Seats.Count > 0 && session.Parts.Count > 0
-                ? app.Progress.Of(app.Settings.Seats[0].Profile.Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
+            var progress = entry is not null && app.Settings.Players.Count > 0 && session.Parts.Count > 0
+                ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
             _practice = new Practice(song, progress);
         }
         _title = entry is null ? "" : entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
@@ -156,8 +156,8 @@ internal sealed class PlayScreen : IScreen
         // What everyone played goes into their progress.
         if (app.Session is { Song: { } song, Entry: { } entry } session)
             foreach (var p in _players)
-                if (p.Index < app.Settings.Seats.Count && p.Index < session.Parts.Count && p.Detection.Results is { } results)
-                    app.Progress.Record(app.Settings.Seats[p.Index].Profile.Id, SongTones.Key(entry, session.Parts[p.Index].Track), song, results, DateTime.Now);
+                if (p.Index < app.Settings.Players.Count && p.Index < session.Parts.Count && p.Detection.Results is { } results)
+                    app.Progress.Record(app.Settings.Players[p.Index].Id, SongTones.Key(entry, session.Parts[p.Index].Track), song, results, DateTime.Now);
         foreach (var p in _players)
         {
             var recording = p.Detection.RecordingTake;
@@ -232,7 +232,7 @@ internal sealed class PlayScreen : IScreen
             for (var k = 0; k < count; k++)
             {
                 // Everyone's view steps on (who wants another one sets it in their profile).
-                if (k >= app.Settings.Seats.Count && k > 0) break;
+                if (k >= app.Settings.Players.Count && k > 0) break;
                 var profile = app.Settings.ProfileOf(k);
                 app.Settings.Set(profile with { View = profile.View with { Mode = (ViewMode)(((int)profile.View.Mode + 1) % Modes) } });
             }

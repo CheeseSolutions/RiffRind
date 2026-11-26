@@ -21,8 +21,8 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 - The setup from an empty configuration (`fretbuzz --config <empty folder>`): choose the output, hear the chime.
 - Practice: pick a stretch on the strip, seek with Left/Right and the slider, change the speed while in it.
 - Let a song end, seek back from the "Song finished" menu.
-- The camera on a chord-heavy rhythm part: it should hardly move. `HighwayCamera`'s constants (`Lookahead`,
-  `MaxKept`, `NarrowAfter`, the smoothing time) are the knobs.
+- The camera on a chord-heavy rhythm part: it should hardly move. (Since reworked into a planned path that zooms,
+  `docs/M8-renderer.md`; its constants `MaxKept`, `MinSteady`, `NarrowSteady`, `Ready` are the knobs.)
 - Leave practice, open the same song in Play: it must start at 0:00.
 
 ## Second round (user, 2026-11-25)

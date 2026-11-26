@@ -1,0 +1,247 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Fretbuzz.Music;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Game;
+
+/// <summary>
+/// A single-note passage (a riff, a lick, a solo run) and the scale it comes from: "A minor pentatonic",
+/// <see cref="Detail"/> "A4 down to E3 · frets 5–8". <see cref="Repeats"/>: the same scale as the passage just before
+/// (the tab names it once).
+/// </summary>
+public sealed record ScalePhrase(double Start, double End, string Name, string Detail, bool Repeats);
+
+/// <summary>
+/// What a part is made of, in music theory: chord names and their degrees, the key per section, the scale of each
+/// single-note passage and each section's chord progression (docs/theory-labels.md). Built once per part (every
+/// <see cref="ChartData"/> has one; the song details build it alone); the views only read the strings.
+/// </summary>
+public sealed class ChartTheory
+{
+    /// <summary>Notes closer than this (end of one to the start of the next) belong to one passage.</summary>
+    private const double PhraseGap = 1.0;
+    private const int PhraseMinimum = 6;
+
+    private readonly Section[] _sections;
+
+    /// <summary>The song's key (all its parts together, <see cref="SongKeys"/>); null when nothing sounds.</summary>
+    public MusicalKey? Key { get; }
+    /// <summary>Per section: its key (the song's unless the section changes key).</summary>
+    public MusicalKey?[] SectionKeys { get; }
+    /// <summary>Per section: "Verse · G major" (the name alone when there is no key).</summary>
+    public string[] SectionTitles { get; }
+    /// <summary>Per section: whether its key differs from the section before it (the first section's always does).</summary>
+    public bool[] KeyChanges { get; }
+    /// <summary>
+    /// Per chord of <see cref="Track.Chords"/>: its name as shown ("Em", "D/F♯"): the chart's own when it fits the
+    /// frets, else worked out from them (<see cref="ChordNamer"/>), spelt in the key; "" when it has none.
+    /// </summary>
+    public string[] ChordNames { get; }
+    /// <summary>Per chord: its degree in the key at its time ("vi", "♭VII", "V7"); "" when it has no chord or key.</summary>
+    public string[] ChordNumerals { get; }
+    /// <summary>Single-note passages with their scales, in time order.</summary>
+    public ScalePhrase[] Phrases { get; }
+    /// <summary>
+    /// Per section: its chords in order, a repeating pattern once with how often it comes ("G Em C D (I vi IV V) ×4");
+    /// "" when the part plays no chords there.
+    /// </summary>
+    public string[] Progressions { get; }
+
+    public ChartTheory(Song song, Track track) : this(song, track, SongKeys.Find(song)) { }
+
+    /// <param name="keys">The song's keys (<see cref="SongKeys.Find"/>), when they are already known: every part shares them.</param>
+    public ChartTheory(Song song, Track track, (MusicalKey? Song, MusicalKey?[] Sections) keys)
+    {
+        _sections = [.. song.Sections];
+        (Key, SectionKeys) = keys;
+        SectionTitles = new string[_sections.Length];
+        KeyChanges = new bool[_sections.Length];
+        for (var i = 0; i < _sections.Length; i++)
+        {
+            SectionTitles[i] = SectionKeys[i] is { } k ? $"{_sections[i].Name} · {k.Name()}" : _sections[i].Name;
+            KeyChanges[i] = SectionKeys[i] is not null && (i == 0 || SectionKeys[i] != SectionKeys[i - 1]);
+        }
+
+        var chords = track.Chords;
+        ChordNames = new string[chords.Count];
+        ChordNumerals = new string[chords.Count];
+        var pitches = new List<int>(8);
+        for (var c = 0; c < chords.Count; c++)
+            (ChordNames[c], ChordNumerals[c]) = Label(track, chords[c], KeyAt(chords[c].Time), pitches);
+
+        Phrases = FindPhrases(track);
+        Progressions = new string[_sections.Length];
+        for (var s = 0; s < _sections.Length; s++) Progressions[s] = Progression(chords, s);
+    }
+
+    /// <summary>The key at <paramref name="time"/>: its section's, else the song's.</summary>
+    public MusicalKey? KeyAt(double time)
+    {
+        var s = SectionAt(time);
+        return s >= 0 ? SectionKeys[s] : SectionKeys.Length > 0 ? SectionKeys[0] : Key;
+    }
+
+    /// <summary>The passage sounding at <paramref name="time"/> or starting within <paramref name="ahead"/> seconds, or -1.</summary>
+    public int PhraseAt(double time, double ahead = 0)
+    {
+        for (var i = 0; i < Phrases.Length; i++)
+        {
+            if (Phrases[i].Start > time + ahead) break;
+            if (Phrases[i].End >= time) return i;
+        }
+        return -1;
+    }
+
+    private int SectionAt(double time)
+    {
+        for (var i = _sections.Length - 1; i >= 0; i--) if (_sections[i].Start <= time) return i;
+        return -1;
+    }
+
+    /// <summary>The name and numeral of one chord (see <see cref="ChordNames"/>).</summary>
+    private static (string Name, string Numeral) Label(Track track, Chord chord, MusicalKey? key, List<int> pitches)
+    {
+        if (chord.Shape < 0 || chord.Shape >= track.Shapes.Count) return ("", "");
+        var shape = track.Shapes[chord.Shape];
+        pitches.Clear();
+        for (var s = 0; s < shape.Frets.Length && s < track.Tuning.Length; s++)
+            if (shape.Frets[s] >= 0) pitches.Add(track.Tuning[s] + shape.Frets[s]);
+        var span = CollectionsMarshal.AsSpan(pitches);
+        // A muted strum has no harmony to name; the chart may still call it something.
+        var muted = (chord.Style & ChordStyle.Mute) != 0;
+        ChordSymbol? symbol = ChordSymbol.Parse(shape.Name) is { } written && ChordNamer.Fits(written, span) ? written : null;
+        if (symbol is null && !muted) symbol = ChordNamer.FromPitches(span);
+        if (symbol is not { } chordSymbol) return (shape.Name.Trim(), "");
+        var name = chordSymbol.Name(key?.PrefersFlats ?? false);
+        return (name, key is { } k && !muted ? k.Numeral(chordSymbol) : "");
+    }
+
+    /// <summary>
+    /// Runs of single notes (and double stops) outside chords, cut where the player rests a second or a section
+    /// begins, each with at least <see cref="PhraseMinimum"/> pitched notes, named by <see cref="ScaleFinder"/>.
+    /// </summary>
+    private ScalePhrase[] FindPhrases(Track track)
+    {
+        var notes = track.Notes.OrderBy(n => n.Time).ThenBy(n => n.String).ToArray();
+        var phrases = new List<ScalePhrase>();
+        var run = new List<Note>();
+        var end = double.MinValue;
+        var section = int.MinValue;
+
+        void Close()
+        {
+            if (run.Count >= PhraseMinimum && Name(track, run) is { } named)
+            {
+                var previous = phrases.Count > 0 ? phrases[^1] : null;
+                var repeats = previous is not null && previous.Name == named.Name && run[0].Time - previous.End < 8;
+                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Detail, repeats));
+            }
+            run.Clear();
+        }
+
+        for (var i = 0; i < notes.Length;)
+        {
+            // Notes struck together.
+            var j = i;
+            while (j < notes.Length && notes[j].Time - notes[i].Time < 1e-4) j++;
+            var time = notes[i].Time;
+            var chord = j - i > 2;
+            for (var k = i; k < j && !chord; k++) chord = notes[k].Chord >= 0 && !notes[k].Has(Technique.Arpeggio) && j - i > 1;
+            var here = SectionAt(time);
+            if (chord || time - end > PhraseGap || here != section) Close();
+            section = here;
+            if (!chord)
+                for (var k = i; k < j; k++)
+                {
+                    if (!Pitched(notes[k])) continue;
+                    run.Add(notes[k]);
+                    end = Math.Max(end, notes[k].Time + notes[k].Sustain);
+                }
+            else end = time;
+            end = Math.Max(end, time);
+            i = j;
+        }
+        Close();
+        return [.. phrases];
+    }
+
+    private (string Name, string Detail)? Name(Track track, List<Note> run)
+    {
+        Span<double> weights = stackalloc double[12];
+        for (var i = 0; i < run.Count; i++)
+        {
+            var note = run[i];
+            var next = i + 1 < run.Count ? run[i + 1].Time - note.Time : note.Sustain;
+            var pitch = track.Pitch(note);
+            weights[(pitch % 12 + 12) % 12] += Math.Clamp(Math.Max(note.Sustain, next), 0.05, 1.0);
+        }
+        var key = KeyAt(run[0].Time);
+        if (ScaleFinder.Best(weights, key) is not { } found) return null;
+        var flats = key?.PrefersFlats ?? false;
+        var name = $"{Notes.PitchClass(found.Root, flats, signs: true)} {found.Scale.Name}";
+
+        int first = track.Pitch(run[0]), last = track.Pitch(run[^1]), low = int.MaxValue, high = int.MinValue;
+        int lowFret = int.MaxValue, highFret = int.MinValue;
+        foreach (var n in run)
+        {
+            var p = track.Pitch(n);
+            low = Math.Min(low, p);
+            high = Math.Max(high, p);
+            if (n.Fret <= track.Capo) continue;
+            lowFret = Math.Min(lowFret, n.Fret);
+            highFret = Math.Max(highFret, n.Fret);
+        }
+        string Note(int midi) => Notes.Name(midi, flats, signs: true);
+        var range = last < first ? $"{Note(first)} down to {Note(last)}"
+            : last > first ? $"{Note(first)} up to {Note(last)}"
+            : $"{Note(low)} to {Note(high)}";
+        // Where the hand is, when it stays in one place (open strings don't move it).
+        var frets = lowFret <= highFret && highFret - lowFret <= 5
+            ? lowFret == highFret ? $" · fret {lowFret}" : $" · frets {lowFret}–{highFret}" : "";
+        return (name, range + frets);
+    }
+
+    private static bool Pitched(Note n) =>
+        !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
+
+    /// <summary>A section's chords: names without immediate repeats, the shortest pattern that repeats through them.</summary>
+    private string Progression(List<Chord> chords, int section)
+    {
+        double from = _sections[section].Start, to = section + 1 < _sections.Length ? _sections[section + 1].Start : double.MaxValue;
+        var names = new List<int>();
+        for (var c = 0; c < chords.Count; c++)
+        {
+            if (chords[c].Time < from - 1e-6 || chords[c].Time >= to - 1e-6 || ChordNames[c].Length == 0) continue;
+            if (names.Count > 0 && ChordNames[names[^1]] == ChordNames[c]) continue;
+            names.Add(c);
+        }
+        if (names.Count == 0) return "";
+
+        // The shortest period the whole run follows (a last round may stop early).
+        var period = names.Count;
+        for (var p = 1; p <= names.Count / 2 && period == names.Count; p++)
+        {
+            var fits = true;
+            for (var i = p; i < names.Count && fits; i++) fits = ChordNames[names[i]] == ChordNames[names[i % p]];
+            if (fits) period = p;
+        }
+        const int Longest = 12;
+        var shown = Math.Min(period, Longest);
+        var text = new StringBuilder();
+        for (var i = 0; i < shown; i++) text.Append(i > 0 ? " " : "").Append(ChordNames[names[i]]);
+        if (period > Longest) text.Append(" …");
+        if (ChordNumerals[names[0]].Length > 0)
+        {
+            text.Append(" (");
+            for (var i = 0; i < shown; i++) text.Append(i > 0 ? " " : "").Append(ChordNumerals[names[i]].Length > 0 ? ChordNumerals[names[i]] : "?");
+            text.Append(period > Longest ? " …)" : ")");
+        }
+        if (period < names.Count)
+        {
+            var rounds = names.Count / period;
+            text.Append($" ×{rounds}").Append(names.Count % period != 0 ? "+" : "");
+        }
+        return text.ToString();
+    }
+}

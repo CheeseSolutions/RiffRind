@@ -37,21 +37,23 @@ public class HighwayCameraTests
             Notes = [.. notes.Select(n => new Fretbuzz.Songs.Note(n.Time, 2, n.Fret))],
             HandPositions = [.. hands],
         };
-        var song = new Fretbuzz.Songs.Song { Info = new Fretbuzz.Songs.SongInfo { Title = "Test", Length = 60 }, Tracks = [track] };
+        var song = new Fretbuzz.Songs.Song { Info = new Fretbuzz.Songs.SongInfo { Title = "Test", Length = 120 }, Tracks = [track] };
         return new Fretbuzz.Game.ChartData(song, track);
     }
 
-    /// <summary>Runs the camera from <paramref name="from"/> to <paramref name="to"/> at 60 frames a second; returns how far its middle moved in all.</summary>
-    private static float Run(HighwayCamera camera, Fretbuzz.Game.ChartData chart, double from, double to)
+    /// <summary>Runs the camera from <paramref name="from"/> to <paramref name="to"/> at 60 frames a second; returns how far each edge moved in all.</summary>
+    private static (float Low, float High) Run(HighwayCamera camera, Fretbuzz.Game.ChartData chart, double from, double to)
     {
-        var moved = 0f;
-        for (var t = from; t < to; t += 1 / 60.0)
+        float low = 0, high = 0;
+        camera.Update(chart, from);
+        for (var t = from + 1 / 60.0; t < to; t += 1 / 60.0)
         {
-            var before = camera.Center;
-            camera.Update(chart, t, 1 / 60f);
-            if (t > from) moved += Math.Abs(camera.Center - before);
+            float l = camera.Low, h = camera.High;
+            camera.Update(chart, t);
+            low += Math.Abs(camera.Low - l);
+            high += Math.Abs(camera.High - h);
         }
-        return moved;
+        return (low, high);
     }
 
     [Fact]
@@ -62,10 +64,17 @@ public class HighwayCameraTests
         var notes = Enumerable.Range(0, 80).Select(i => (i * 0.5, i % 2 == 0 ? 5 : 9));
         var chart = Chart(notes, hands);
         var camera = new HighwayCamera();
-        Run(camera, chart, 0, 2);
-        Assert.Equal(0, Run(camera, chart, 2, 30), 3);
-        Assert.Equal((4, 10), camera.Target);
-        Assert.Equal(7, camera.Center, 3);
+        Assert.Equal((0f, 0f), Run(camera, chart, -5, 45));
+        Assert.Equal((4f, 10f), (camera.Low, camera.High));
+    }
+
+    [Fact]
+    public void A_hand_that_stays_put_is_framed_closely()
+    {
+        var notes = Enumerable.Range(0, 40).Select(i => (i * 0.25, 7 + i % 3));
+        var camera = new HighwayCamera();
+        camera.Update(Chart(notes, [new(0, 7, 4)]), 5);
+        Assert.Equal((6f, 10f), (camera.Low, camera.High));
     }
 
     [Fact]
@@ -75,30 +84,135 @@ public class HighwayCameraTests
         var chart = Chart(notes, [new(0, 2, 4), new(10, 14, 4)]);
         var camera = new HighwayCamera();
         Run(camera, chart, 0, 5);
-        Assert.Equal(3, camera.Center, 3);
-        // While both positions are in sight the picture holds both; then it goes on to the new one. No way is
-        // travelled twice: it never overshoots or swings back.
-        var moved = Run(camera, chart, 5, 10);
-        Assert.Equal((1, 17), camera.Target);
-        Assert.Equal(9, camera.Center, 1);
-        moved += Run(camera, chart, 10, 17);
-        Assert.Equal(15, camera.Center, 1);
-        Assert.Equal(4, camera.Width, 1);
-        Assert.Equal(12, moved, 1);
+        Assert.Equal((1f, 5f), (camera.Low, camera.High));
+        // Before the first note up there reaches the strings, its frets are in the picture, and the old ones too
+        // while their last note sounds.
+        camera.Update(chart, 9.5);
+        Assert.True(camera.Low <= 1 && camera.High >= 17, $"{camera.Low}..{camera.High}");
+        // Then it closes in on the new position. No way is travelled twice: each edge moves one way only.
+        var moved = Run(camera, chart, 5, 15);
+        Assert.Equal((13f, 17f), (camera.Low, camera.High));
+        Assert.Equal(12, moved.Low, 2);
+        Assert.Equal(12, moved.High, 2);
     }
 
     [Fact]
-    public void The_picture_narrows_only_after_the_wider_one_was_not_needed_for_a_while()
+    public void Notes_that_wander_get_one_wide_picture_instead_of_a_chase()
     {
-        // Frets 3 to 9 for five seconds, then only the 3rd position.
-        var notes = Enumerable.Range(0, 10).Select(i => (i * 0.5, i % 2 == 0 ? 3 : 9)).Concat(Enumerable.Range(0, 40).Select(i => (5 + i * 0.5, 3)));
-        var chart = Chart(notes, [new(0, 3, 4)]);
+        // Four seconds at the 3rd position, then a second each at the 10th, the 3rd, the 15th, the 3rd, the 10th (too
+        // short to move for each one), then eight seconds at the 3rd again.
+        int[] positions = [3, 3, 3, 3, 10, 3, 15, 3, 10, 3, 3, 3, 3, 3, 3, 3, 3];
+        var notes = positions.SelectMany((p, k) => Enumerable.Range(0, 4).Select(i => (k * 1.0 + i * 0.25, p)));
+        var hands = positions.Select((p, k) => new Fretbuzz.Songs.HandPosition(k * 1.0, p, 4));
+        var chart = Chart(notes, hands);
         var camera = new HighwayCamera();
-        Run(camera, chart, 0, 4);
-        Assert.Equal((2, 9), camera.Target);
-        Run(camera, chart, 4, 6);  // the 9th fret is behind us, but not for long yet
-        Assert.Equal((2, 9), camera.Target);
-        Run(camera, chart, 6, 12);
-        Assert.Equal((2, 6), camera.Target);
+        // Close in on the steady parts, one wide picture for the whole wander, held still.
+        camera.Update(chart, 2);
+        Assert.Equal((2f, 6f), (camera.Low, camera.High));
+        Assert.Equal((0f, 0f), Run(camera, chart, 4, 8.7));
+        Assert.Equal((2f, 18f), (camera.Low, camera.High));
+        camera.Update(chart, 12);
+        Assert.Equal((2f, 6f), (camera.Low, camera.High));
+    }
+
+    [Fact]
+    public void The_picture_zooms_into_part_of_itself_only_when_that_lasts()
+    {
+        // Frets 3 to 9 for eight seconds with two seconds on the 3rd alone in the middle; then the 3rd for good.
+        var wide = Enumerable.Range(0, 6).Select(i => (i * 0.5, i % 2 == 0 ? 3 : 9))
+            .Concat(Enumerable.Range(0, 4).Select(i => (3 + i * 0.5, 3)))
+            .Concat(Enumerable.Range(0, 6).Select(i => (5 + i * 0.5, i % 2 == 0 ? 3 : 9)));
+        var notes = wide.Concat(Enumerable.Range(0, 40).Select(i => (8 + i * 0.5, 3)));
+        var chart = Chart(notes, [new(0, 3, 1)]);
+        var camera = new HighwayCamera();
+        Assert.Equal((0f, 0f), Run(camera, chart, -2, 6.5));
+        Assert.Equal((2f, 9f), (camera.Low, camera.High));
+        // The 3rd alone is padded to four frets around it.
+        camera.Update(chart, 10);
+        Assert.Equal((0.5f, 4.5f), (camera.Low, camera.High));
+    }
+
+    [Fact]
+    public void Every_note_is_in_the_picture_while_it_is_played()
+    {
+        var random = new Random(7);
+        var notes = new List<(double, int)>();
+        var hands = new List<Fretbuzz.Songs.HandPosition>();
+        var t = 0.0;
+        for (var phrase = 0; phrase < 60; phrase++)
+        {
+            var hand = random.Next(1, 19);
+            hands.Add(new(t, hand, 4));
+            for (var n = random.Next(1, 16); n > 0; n--)
+            {
+                notes.Add((t, random.Next(0, 4) == 0 ? 0 : hand + random.Next(0, 4)));
+                t += random.Next(1, 5) * 0.125;
+            }
+        }
+        var chart = Chart(notes, hands);
+        var camera = new HighwayCamera();
+        foreach (var (time, fret) in notes)
+        {
+            camera.Update(chart, time);
+            var hand = chart.HandAt(time)!.Value;
+            float low = fret > 0 ? fret - 1 : hand.Fret - 1, high = fret > 0 ? fret : hand.Fret + 3;
+            Assert.True(camera.Low <= Math.Min(low, hand.Fret - 1) + 1e-4 && camera.High >= high - 1e-4,
+                $"{time:0.00}: fret {fret} (hand {hand.Fret}) outside {camera.Low}..{camera.High}");
+        }
+        var keys = camera.Keys;
+        for (var i = 1; i < keys.Length; i++) Assert.True(keys[i].Time >= keys[i - 1].Time);
+    }
+}
+
+public class FretScaleTests
+{
+    [Fact]
+    public void Frets_narrow_up_the_neck_like_a_guitars_but_less()
+    {
+        Assert.Equal(0, FretScale.Wire(0), 5);
+        Assert.Equal(FretScale.First, FretScale.Width(1), 4);
+        for (var f = 2; f <= 24; f++) Assert.True(FretScale.Width(f) < FretScale.Width(f - 1));
+        // A real neck halves the space every octave; the highway keeps the high frets wider than that.
+        var octave = FretScale.Width(13) / FretScale.Width(1);
+        Assert.InRange(octave, 0.5f, 0.65f);
+        Assert.InRange(FretScale.Width(24) / FretScale.Width(1), 0.3f, 0.45f);
+        Assert.Equal((FretScale.Wire(4) + FretScale.Wire(5)) / 2, FretScale.Middle(5), 5);
+    }
+}
+
+public class TailCurveTests
+{
+    private static Fretbuzz.Songs.Note Bent(params (double Time, double Semitones)[] points) =>
+        new(1, 2, 7) { Sustain = 1, MaxBend = points.Max(p => p.Semitones), Bend = [.. points.Select(p => new Fretbuzz.Songs.BendPoint(p.Time, p.Semitones))] };
+
+    [Fact]
+    public void Bends_ease_between_their_points()
+    {
+        var note = Bent((1, 0), (1.5, 2));
+        Assert.Equal(0, HighwayView.BendAt(note, 1), 6);
+        Assert.Equal(1, HighwayView.BendAt(note, 1.25), 6);
+        Assert.Equal(2, HighwayView.BendAt(note, 1.5), 6);
+        // Eased: slower than a straight line near the ends.
+        Assert.True(HighwayView.BendAt(note, 1.05) < 0.2 * 0.5);
+        Assert.True(HighwayView.BendAt(note, 1.45) > 2 - 0.2 * 0.5);
+    }
+
+    [Fact]
+    public void A_bend_whose_first_point_comes_late_rises_to_it_instead_of_jumping()
+    {
+        var note = Bent((1.6, 2), (1.9, 0));
+        Assert.Equal(0, HighwayView.BendAt(note, 1.3), 6);
+        var before = HighwayView.BendAt(note, 1.54);
+        Assert.InRange(before, 0.1, 1.9);
+        Assert.Equal(2, HighwayView.BendAt(note, 1.6), 6);
+    }
+
+    [Fact]
+    public void Slides_rest_on_both_frets_and_glide_between()
+    {
+        Assert.Equal(0, HighwayView.SlideEase(0.05));
+        Assert.Equal(1, HighwayView.SlideEase(0.95));
+        Assert.Equal(0.5, HighwayView.SlideEase(0.5), 6);
+        for (var u = 0.0; u < 1; u += 0.01) Assert.True(HighwayView.SlideEase(u + 0.01) >= HighwayView.SlideEase(u));
     }
 }

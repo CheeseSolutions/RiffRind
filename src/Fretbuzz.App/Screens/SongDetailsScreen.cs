@@ -1,3 +1,4 @@
+using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -108,6 +109,15 @@ internal sealed class SongDetailsScreen : IScreen
         var bars = song.Beats.Count(b => b.IsDownbeat);
         string[] facts = [Time(song.Length), tempo, meter, bars > 0 ? $"{bars} {T("songdetails.bars")}" : "", T(song.Audio is null ? "songs.noaudio" : song.Audio.Added ? "songdetails.audio.added" : "songdetails.audio")];
         Line(string.Join(" · ", facts.Where(f => f.Length > 0)));
+        var keys = SongKeys.Find(song);
+        if (keys.Song is { } key)
+        {
+            // The key, and where sections leave it.
+            var changes = keys.Sections.Select((k, i) => (Key: k, Index: i))
+                .Where(x => x.Key is { } k && k != key && (x.Index == 0 || keys.Sections[x.Index - 1] != k))
+                .Select(x => $"{x.Key!.Value.Name()} {T("songdetails.keyin")} {song.Sections[x.Index].Name} {Time(song.Sections[x.Index].Start)}");
+            Wrapped($"{T("songdetails.key")}: {key.Name()}; ", changes.DefaultIfEmpty(T("songdetails.nokeychange")));
+        }
         foreach (var warning in _entry.Warnings) Line(warning);
 
         if (song.Sections.Count > 0)
@@ -130,7 +140,25 @@ internal sealed class SongDetailsScreen : IScreen
             Wrapped("", Enum.GetValues<Technique>().Where(x => x is not Technique.None and not Technique.ChordNote)
                 .Select(x => (Technique: x, Count: t.Notes.Count(n => n.Has(x)))).Where(x => x.Count > 0).Select(x => $"{x.Technique} {x.Count}"));
             if (t.ToneNames.Count > 0) Wrapped($"{T("songdetails.tones")}: ", t.ToneNames);
+            Theory(new ChartTheory(song, t, keys), song);
         }
         _selected = Math.Clamp(_selected, 0, Math.Max(0, _lines.Count - 1));
+
+        // Per section the part's chords and the scales of its single-note passages; a section that plays what an
+        // earlier one of the same name played isn't listed again.
+        void Theory(ChartTheory theory, Song song)
+        {
+            var seen = new HashSet<string>();
+            for (var i = 0; i < song.Sections.Count; i++)
+            {
+                var section = song.Sections[i];
+                var next = i + 1 < song.Sections.Count ? song.Sections[i + 1].Start : double.MaxValue;
+                var scales = theory.Phrases.Where(p => p.Start >= section.Start - 1e-6 && p.Start < next).Select(p => p.Name).Distinct().ToList();
+                if (theory.Progressions[i].Length == 0 && scales.Count == 0) continue;
+                List<string> items = theory.Progressions[i].Length > 0 ? [theory.Progressions[i], .. scales] : scales;
+                if (!seen.Add(section.Name + "|" + string.Join("|", items))) continue;
+                Wrapped($"  {section.Name}: ", items);
+            }
+        }
     }
 }

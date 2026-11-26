@@ -17,6 +17,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
     private static readonly string[] ViewNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
+    private static readonly string[] TheoryNames = ["Off", "Chord names and keys", "Names, keys and degrees (I IV V)"];
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
     private readonly TextBuffer _name = new(48);
@@ -98,6 +99,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Toggle(shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var fingers = view.ShowFingers;
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
+        var theory = (int)view.Theory;
+        if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) Set(view with { Theory = (TheoryLabels)theory });
         var colorBlind = p.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { ColorBlindStrings = colorBlind });
 

@@ -31,17 +31,25 @@ foundations, and what is proposed per screen. **The per-screen work waits for th
 - Play screen: the highway no longer repeats the part and the time (`HighwayView.ShowSongInfo`), and its camera
   looks further down the neck from higher up, so the picture is used to its bottom edge.
 
+- `Ui.Fretboard` (2026-11-25, asked for by the user: the tuner's small texts changing were barely noticeable): a
+  neck seen from the player, headstock and pegs with the note names, real fret spacing, inlays; the caller draws
+  strings (`FretboardString`: lit, glowing while it rings), pegs (`FretboardPeg`, with a mark: ▲ ▼ ✓) and dots
+  (`FretboardDot`, a ring off the nut for an open string). Follows the profile's left-handed and low-string-on-top
+  settings; staggers the pegs when the strings are close. Used by the tuner (the string to tune lit and, before a
+  song, the next one still out of tune breathing; chromatic: where the heard note is on 12 frets) and the set-up
+  check (open string or 12th fret, which way the saddle goes). **Not yet tried with a guitar.**
+
 ## Proposed per screen (to be agreed)
 
 | Screen | Proposal |
 |---|---|
 | All | One page frame: title top left at one size, content in a column or list + detail with fixed proportions, the same margins. Section headings inside long forms. Help text at body size where it explains the screen |
-| Main menu | Centre it; bigger name, the audio state as the row with a light (as in Settings); the seats panel as cards with the level; "Continue" as a second line under Play with the song's name |
+| Main menu | Centre it; bigger name, the audio state as the row with a light (as in Settings); the seats panel as cards with the level. *Done 2026-11-25 (user): Continue removed; per seat player · instrument · tone dropdowns + level* |
 | Songs | Rows with artist under the title; part, tuning and best score in the details as labelled facts, not three dim lines; "Import songs" out of the list's footer into the title row |
 | Play | The bar: title left, score middle, time right, no key hints (they go to the pause menu); progress line thicker with section ticks; countdown before the first note and after a seek |
 | Pause / practice | Practice controls and the menu as two columns on wide windows, so nothing scrolls |
 | Tuner | The needle and the note name much bigger; strings as a row under it; the tuning controls in a side column |
-| Studio / tone editor | The chain as blocks in signal order with on/off visible; the focused block's controls beside it |
+| Studio / tone editor | **Done (2026-11-25, the user's layout):** tone dropdown + actions + recording on the left, the chain as a pedalboard on the right (`Pedalboard`, `Ui.Knob`/`Footswitch`/`Selector`) |
 | Profiles / Gear | Group the rows (View · Detection · Controls); destructive actions apart and red |
 | Settings / Details | Tabs or a section list on the left instead of one long scroll; Details as a table |
 | Setup | The other three steps like the sound step: one thing to do, one confirmation, the rest folded |

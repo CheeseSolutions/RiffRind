@@ -19,6 +19,12 @@ older builds are simply not read.
   device list every couple of seconds; while a song is played they are frozen.
 - Profiles are exclusive: a seat has one profile, a profile sits on one seat. A gear remembers its profile. A
   second gear gets "Player 2" created for it. Choosing a taken profile on a seat swaps the two.
+- A **guest** is a profile added to the session by hand ("Add player" on the main menu) without an input
+  (user's decision, 2026-11-25: seats stay automatic, but players can also be added explicitly, which a
+  microphone-based input will need later). A guest gets a part and a view; nothing is heard or judged. An
+  instrument plugged in goes to the first guest before a new profile is created. Guests last for the run of the
+  app. The **players** are the seats' profiles, then the guests, four at most; Songs and Play have one part and
+  one view per player.
 - Tones are a library of named chains (Studio), independent of profiles. A gear's tone outside songs is the
   machine's default (clean) unless the gear names another one.
 - Latency is measured per output. The strum calibration measures the whole loop (cable in → speaker out); the
@@ -26,10 +32,13 @@ older builds are simply not read.
 
 ## Main menu
 
-Left: **Play · Continue (last song, next to Play) · Studio · Tuner · Profiles · Gear · Settings · Quit**.
+Left: **Play · Studio · Tuner · Profiles · Gear · Settings · Quit**. (A "Continue" with the last song was removed
+at the user's request, 2026-11-25: picking a song or a practice stretch should be quick from Play itself.)
 
-Right, always: the seats. Per seat the gear's name, a level meter and the profile (press to change; it swaps when
-taken). Strum to see which seat is yours. With no gear plugged in it says how to get one.
+Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken), the instrument (the
+gears on that input; picking another puts the current one on standby), its tone and a level meter. The choices
+are dropdowns. Under them the guests (player dropdown, no instrument, Remove) and "Add player" (the profiles not
+playing). Strum to see which seat is yours. With no gear plugged in it says how to get one.
 
 Every seat's gear plays its tone, so a plugged-in guitar is heard at once.
 
@@ -84,10 +93,16 @@ stays inside the stretch; only choosing another stretch moves the song.
 
 ## Studio
 
-The tone library: built-in and own tones, each named, each heard at once on every seat while it is focused.
-New, duplicate, rename, delete; edit (the pedalboard); "use as <gear>'s tone"; record (DI, processed or both).
-Edits are saved as they are made; an edited built-in tone becomes an own tone of the same name ("Reset" brings the
-built-in one back).
+The tone library: built-in and own tones, each named, the chosen one heard at once on every seat.
+Left: the tone as a dropdown, then new, clone, rename, delete; "use as <gear>'s tone"; the DSP load; record (DI,
+processed or both). Right: the tone itself as a pedalboard, edited in place (user's layout, 2026-11-25; the separate
+tone editor screen is gone). A guitar, the pedals in signal order and a speaker, joined by cables, wrapping into rows; an effect
+is a pedal with knobs (Confirm grabs one, the arrows turn it; dragging up and down, the wheel), selectors for its
+choices and a footswitch with an LED for bypass. Amp and cabinet are heads with their model / IR as a dropdown (the
+searchable picker), Rename and Folder. A CLAP/VST3 plugin is a box that opens its own window and its parameter
+list (`PluginParamsScreen`). Over every pedal: move left, move right, reset, remove. "Add an effect" appends.
+Edits are saved as they are made; an edited built-in tone becomes an own tone of the same name ("Reset to built-in"
+brings the built-in one back).
 
 Amp models, cabinet IRs and plugins are shown by name (the model's own metadata, else a cleaned file name; the
 folder as group), not as file paths, and can be given another name.

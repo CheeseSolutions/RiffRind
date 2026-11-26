@@ -22,7 +22,7 @@ internal sealed class IntonationScreen : IScreen
     private readonly Tuning _tuning;
     private readonly string _title;
     private readonly double[] _open, _fretted;
-    private readonly string[] _rows;
+    private readonly string[] _rows, _names;
     private readonly double[] _collected = new double[Readings];
     private int _count, _string, _lastFrequencyHash;
     private bool _atTwelfth;
@@ -40,6 +40,7 @@ internal sealed class IntonationScreen : IScreen
         Array.Fill(_open, double.NaN);
         Array.Fill(_fretted, double.NaN);
         _rows = new string[_tuning.StringCount];
+        _names = [.. _tuning.Strings.Select(m => Notes.Name(m, _tuning.PrefersFlats, signs: true))];
         for (var i = 0; i < _rows.Length; i++) Describe(i);
         Prompt();
     }
@@ -83,6 +84,8 @@ internal sealed class IntonationScreen : IScreen
         ui.TextIn(ui.Reserve(theme.HeadingSize * 1.6f), _prompt, Done ? theme.Good : theme.Text, TextStyle.Heading);
         ui.Meter(T("intonation.hearing"), Done ? 1 : (float)_count / Readings, warn: 2, bad: 2);
         ui.Space(8);
+        DrawGuitar(ui);
+        ui.Space(8);
         for (var i = _tuning.StringCount - 1; i >= 0; i--)
         {
             var measured = !double.IsNaN(_fretted[i]);
@@ -114,6 +117,40 @@ internal sealed class IntonationScreen : IScreen
         ui.EndPanel();
         ui.HintBar(Hints);
         if (leave || (active && ui.Back())) _shell.Screens.Pop();
+    }
+
+    /// <summary>
+    /// The neck up to the 12th fret: the string to play lit, with a ring off the nut (open) or a dot at the 12th
+    /// fret; the strings measured carry a tick when fine and an arrow which way the saddle goes when not.
+    /// </summary>
+    private void DrawGuitar(Ui.Ui ui)
+    {
+        var theme = ui.Theme;
+        var n = _tuning.StringCount;
+        var view = _shell.App.Settings.ProfileOf(_tuner.Seat).View;
+        var area = ui.Reserve(Ui.Ui.FretboardHeight(n));
+        var neck = ui.Fretboard(area.Inset(4, 6), n, 12, view.LeftHanded, view.LowStringOnTop);
+        var heard = _tuner.Live ? (float)Math.Clamp(_tuner.Reading.Rms / 0.08, 0, 1) : 0;
+        for (var i = 0; i < n; i++)
+        {
+            var c = theme.Strings.Color(i, n);
+            if (i == _string) ui.FretboardString(neck, i, c, 1, heard);
+            else ui.FretboardString(neck, i, Done ? c : c with { W = 0.5f });
+        }
+        for (var i = 0; i < n; i++)
+        {
+            ReadOnlySpan<char> mark = default;
+            var markColor = theme.Good;
+            if (!double.IsNaN(_fretted[i]))
+            {
+                var off = _fretted[i] - _open[i];
+                // Sharp at the 12th: the saddle goes back (away from the neck); flat: forward.
+                mark = Math.Abs(off) <= FineCents ? "✓" : off > 0 ? (view.LeftHanded ? "←" : "→") : (view.LeftHanded ? "→" : "←");
+                if (Math.Abs(off) > FineCents) markColor = theme.Warn;
+            }
+            ui.FretboardPeg(neck, i, _names[i], theme.Strings.Color(i, n), i == _string, mark, markColor);
+        }
+        if (!Done) ui.FretboardDot(neck, _string, _atTwelfth ? 12 : 0, theme.Strings.Color(_string, n), _atTwelfth ? "12" : default);
     }
 
     /// <summary>Collects steady readings near the note asked for; enough of them make the measurement (their median).</summary>

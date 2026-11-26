@@ -37,7 +37,7 @@ public class ChartDataTests
         Assert.Equal((2, 2, 1, 3), c.ChordFrames[0]);     // A5: fretted 2-2, strings 1..3
         Assert.Equal((2, 2, 0, 1), c.ChordFrames[2]);     // E5
         Assert.Equal([false, true, false], c.ChordRepeats);
-        Assert.Equal("A5", c.ShapeName(0));
+        Assert.Equal("A5", c.Theory.ChordNames[0]);
     }
 
     [Fact]

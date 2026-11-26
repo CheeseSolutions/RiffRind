@@ -35,6 +35,8 @@ public sealed class ChartData
     public NoteHold[] Holds { get; }
     /// <summary>Per note: how many of <see cref="Holds"/> are its.</summary>
     public int[] HoldCount { get; }
+    /// <summary>Chord names and degrees, keys, scales and progressions (<see cref="ChartTheory"/>).</summary>
+    public ChartTheory Theory { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -71,9 +73,9 @@ public sealed class ChartData
             ChordFrames[c] = (maxF < 0 ? -1 : minF, maxF, minS == int.MaxValue ? 0 : minS, Math.Max(0, maxS));
             ChordRepeats[c] = c > 0 && Chords[c - 1].Shape == Chords[c].Shape && Chords[c].Time - Chords[c - 1].Time < 2.5;
         }
-    }
 
-    public string ShapeName(int chord) => Chords[chord].Shape >= 0 && Chords[chord].Shape < Track.Shapes.Count ? Track.Shapes[Chords[chord].Shape].Name : "";
+        Theory = new ChartTheory(song, track);
+    }
 
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>
     public int FirstNote(double time) => LowerBound(Notes, time - LongestSustain - 0.25, static n => n.Time);

@@ -764,6 +764,123 @@ public class UiTests
         Drop(ref index, out _);
         Assert.Equal(3, index);
     }
+
+    [Fact]
+    public void A_knob_lets_the_arrows_move_the_focus_until_confirm_grabs_it()
+    {
+        var value = 0.5f;
+        var changed = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            changed = ui.Knob(new RectF(100, 100, 80, 90), "Drive", ref value, 0.1f, "50 %", Vector4.One);
+            ui.Knob(new RectF(200, 100, 80, 90), "Tone", ref value, 0.1f, "", Vector4.One);
+            ui.EndPanel();
+        });
+        Screen();
+        Assert.Equal(_ui.Id("Drive"), _ui.Focus);
+        Key(Render.Key.Right); // not grabbed: moves to the next knob
+        Screen();
+        Assert.Equal(0.5f, value);
+        Assert.Equal(_ui.Id("Tone"), _ui.Focus);
+        Key(Render.Key.Left);
+        Screen();
+        Key(Render.Key.Enter); // grabs it
+        Screen();
+        Key(Render.Key.Up);
+        Screen();
+        Assert.True(changed);
+        Assert.Equal(0.6f, value, 4);
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(0.7f, value, 4);
+        Assert.Equal(_ui.Id("Drive"), _ui.Focus);
+        Key(Render.Key.Escape); // lets go, and Back isn't left for the screen
+        Screen();
+        Assert.False(_ui.Back());
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(_ui.Id("Tone"), _ui.Focus);
+        Find("50 %");
+    }
+
+    [Fact]
+    public void A_knob_turns_up_when_dragged_up()
+    {
+        var value = 0.2f;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Knob(new RectF(100, 100, 80, 90), "Drive", ref value, 0.05f, "", Vector4.One);
+            ui.EndPanel();
+        });
+        Screen();
+        Pointer(InputKind.PointerMove, 140, 150);
+        Pointer(InputKind.PointerDown, 140, 150);
+        Screen();
+        Pointer(InputKind.PointerMove, 140, 70);
+        Screen();
+        Assert.Equal(0.7f, value, 3);
+        Pointer(InputKind.PointerMove, 140, 400); // far down: stops at the end
+        Screen();
+        Assert.Equal(0f, value);
+    }
+
+    [Fact]
+    public void A_footswitch_flips_and_a_selector_goes_around()
+    {
+        var on = true;
+        var index = 1;
+        string[] options = ["A", "B", "C"];
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Footswitch(new RectF(100, 100, 70, 70), "Stomp", ref on, Vector4.One);
+            ui.Selector(new RectF(100, 200, 80, 56), "Mode", ref index, options);
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Assert.False(on);
+        Click(130, 130);
+        Screen();
+        Assert.True(on);
+        Key(Render.Key.Down);
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Assert.Equal(0, index); // around the end
+        Find("A");
+        Click(110, 230); // the left half turns it back
+        Screen();
+        Assert.Equal(2, index);
+    }
+
+    [Fact]
+    public void A_fretboard_places_frets_like_a_real_neck_and_follows_the_player()
+    {
+        FretboardLayout right = default, left = default, tight = default;
+        Frame(ui =>
+        {
+            right = ui.Fretboard(new RectF(0, 0, 1000, 180), strings: 6, frets: 12);
+            left = ui.Fretboard(new RectF(0, 0, 1000, 180), strings: 6, frets: 12, mirrored: true, lowStringOnTop: true);
+            tight = ui.Fretboard(new RectF(0, 0, 1000, 96), strings: 6, frets: 5);
+        });
+        // The 12th fret ends the neck; the 7th is past its middle (frets close up toward the body).
+        Assert.Equal(right.Neck.Right, right.FretX(12), 2);
+        Assert.True(right.FretX(7) - right.FretX(0) > right.Neck.W / 2);
+        Assert.True(right.FretX(1) - right.FretX(0) > right.FretX(12) - right.FretX(11));
+        // Right-handed: headstock left, low string at the bottom. Left-handed and low on top: the other way.
+        Assert.True(right.PegX(0) < right.FretX(0) && right.StringY(0) > right.StringY(5));
+        Assert.True(left.PegX(0) > left.FretX(0) && left.StringY(0) < left.StringY(5));
+        Assert.True(right.SpotX(0) < right.FretX(0) && left.SpotX(0) > left.FretX(0));
+        // Strings too close for a peg each in a line: two columns, every peg still big enough for its name.
+        Assert.False(right.Staggered);
+        Assert.True(tight.Staggered && tight.Peg >= 22 && tight.PegX(0) != tight.PegX(1));
+    }
 }
 
 public class SupportTests
@@ -819,4 +936,5 @@ public class SupportTests
         text.Cursor = 0;
         Assert.False(text.Remove(before: true));
     }
+
 }

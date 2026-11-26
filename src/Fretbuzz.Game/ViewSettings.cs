@@ -2,6 +2,12 @@ namespace Fretbuzz.Game;
 
 public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 
+/// <summary>
+/// What the views say about the music: nothing, chord names and keys, or those and each chord's degree in the key
+/// (Roman numerals), for learning what a progression is.
+/// </summary>
+public enum TheoryLabels { Off, Names, NamesAndNumerals }
+
 /// <summary>How a player wants to see the chart (saved per player in the app's settings).</summary>
 public sealed record ViewSettings
 {
@@ -17,4 +23,5 @@ public sealed record ViewSettings
     public float TabSpeed { get; set; } = 220f;
     /// <summary>Technical tab: show fretting fingers next to the fret numbers.</summary>
     public bool ShowFingers { get; set; } = true;
+    public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
 }

@@ -27,7 +27,7 @@ internal sealed class TunerPanel : IDisposable
     private ChordSymbol? _chordShown;
     private Tuning? _chordTuning;
     private IReadOnlyList<ChordFingering> _fingerings = [];
-    private double _strobe;
+    private double _strobe, _pulse;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
     private float[] _held = [];
@@ -80,6 +80,8 @@ internal sealed class TunerPanel : IDisposable
         DrawReadout(ui, ui.Reserve(104), tuning, _tuner.Chromatic, color);
         DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
         DrawStrobe(ui, ui.Reserve(36), _tuner.Live && _tuner.Reading.Refined, cents);
+        ui.Space(6);
+        DrawGuitar(ui, tuning, color);
         if (!_tuner.Chromatic) DrawStrings(ui, tuning);
         if (Checking) return;
         // Strum a chord: a best guess at its name.
@@ -180,20 +182,60 @@ internal sealed class TunerPanel : IDisposable
         ui.Draw.PopClip();
     }
 
-    /// <summary>A button per string, lowest on the left, under a mark in the string's colour: lit for the one being tuned.</summary>
+    /// <summary>
+    /// The neck with the string to tune lit and glowing while it sounds, an arrow at its peg saying which way to
+    /// turn it (a tick when in tune), ticks on the strings already in tune before a song. Chromatic, the places on
+    /// the neck where the heard note is.
+    /// </summary>
+    private void DrawGuitar(Ui.Ui ui, Tuning tuning, Vector4 color)
+    {
+        var theme = ui.Theme;
+        var n = tuning.StringCount;
+        var view = _shell.App.Settings.ProfileOf(Seat).View;
+        var chromatic = _tuner.Chromatic;
+        var live = _tuner.Live;
+        var height = Ui.Ui.FretboardHeight(n);
+        // Before a song there is no scrolling: the neck gives up height so the string buttons still fit.
+        if (Checking) height = Math.Clamp(ui.Remaining - theme.RowHeight - theme.BodySize * 1.5f - 3 * theme.Gap, 16 * n, height);
+        var area = ui.Reserve(height);
+        var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.LeftHanded, view.LowStringOnTop);
+        // The string to tune: the locked one, else the one heard, else (before a song) the next still out of tune.
+        int? active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
+        if (active is null && Checking && !chromatic) active = Array.IndexOf(_done, false) is var next and >= 0 ? next : null;
+        var ringing = live ? (float)Math.Clamp(_tuner.Reading.Rms / 0.08, 0, 1) : 0;
+        var heard = live && _tuner.String == active;
+        // Not sounding yet: the string to play breathes, asking to be plucked.
+        _pulse = (_pulse + _shell.Dt) % 1.6;
+        var waiting = 0.5f + 0.5f * MathF.Sin((float)(_pulse / 1.6 * 2 * Math.PI));
+        for (var i = 0; i < n; i++)
+        {
+            var c = theme.Strings.Color(i, n);
+            if (i == active) ui.FretboardString(neck, i, c, 1, heard ? ringing : waiting * 0.6f);
+            else ui.FretboardString(neck, i, active is null ? c : c with { W = 0.5f });
+        }
+        for (var i = 0; i < n; i++)
+        {
+            ReadOnlySpan<char> mark = default;
+            var markColor = color;
+            if (i == active && heard)
+                mark = Math.Abs(_tuner.Cents) <= TunerSession.InTuneCents ? "✓" : _tuner.Cents < 0 ? "▲" : "▼";
+            else if (Checking && i < _done.Length && _done[i])
+            {
+                mark = "✓";
+                markColor = theme.Good;
+            }
+            ui.FretboardPeg(neck, i, _stringNames[i], theme.Strings.Color(i, n), i == active, mark, markColor);
+        }
+        if (!chromatic || !live) return;
+        for (var i = 0; i < n; i++)
+            if (_tuner.TargetMidi - tuning.Strings[i] is var fret and >= 0) ui.FretboardDot(neck, i, fret, color);
+    }
+
+    /// <summary>A button per string, lowest on the left: one locks the tuner to that string.</summary>
     private void DrawStrings(Ui.Ui ui, Tuning tuning)
     {
         var n = tuning.StringCount;
         var locked = _tuner.LockedString;
-        var strip = ui.Reserve(6);
-        var gap = ui.Theme.Gap;
-        var cell = (strip.W - gap * (n - 1)) / n;
-        for (var i = 0; i < n; i++)
-        {
-            var lit = locked == i || (locked is null && _tuner.Live && _tuner.String == i);
-            var color = Checking && _done[i] ? ui.Theme.Good : ui.Theme.Strings.Color(i, n) with { W = lit ? 1 : 0.25f };
-            ui.Draw.Rect(ui.Px(new RectF(strip.X + i * (cell + gap), strip.Y, cell, strip.H)), color, 3 * ui.Unit);
-        }
         Span<float> widths = stackalloc float[n];
         widths.Clear();
         ui.BeginRow(widths);

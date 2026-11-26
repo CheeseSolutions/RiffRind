@@ -3,141 +3,296 @@ using Fretbuzz.Game;
 namespace Fretbuzz.Views;
 
 /// <summary>
-/// Which frets the highway shows. A camera that follows every hand position of a chart pans and zooms at every
-/// chord change, which is tiring to look at and makes some people sick. This one frames everything that is played
-/// in the next few seconds and then stays put: it moves only when notes would come in outside the picture, glides
-/// there without overshooting, and narrows the picture again only after the wider one has been unnecessary for a
-/// while. Positions are fret wires: 0 is the nut, fret n lies between n − 1 and n. Nothing allocates.
+/// Which frets the highway shows, planned once for the whole chart (a path in chart time, so seeks, pauses, waiting
+/// for a note and practice speeds need nothing of their own). The chart is cut into stretches whose notes stay in one
+/// place on the neck; the picture frames such a stretch tightly and keeps still while it lasts, however often the
+/// chords change inside it. Where the notes wander (the picture would stand still on a
+/// stretch for less than <see cref="MinSteady"/> between moving there and moving on), neighbouring stretches are
+/// merged and the picture pulls back to hold them all. A narrower picture inside a wider one is zoomed into only when
+/// it would stand still there for <see cref="NarrowSteady"/>: a picture that breathes in and out is tiring to watch.
+/// <para>
+/// A move goes through what both pictures hold: the edges that open up move first, so the frets of the coming notes
+/// are in the picture <see cref="Ready"/> seconds before the first of them reaches the strings; the edges that close
+/// in move only once the old stretch's last note is over. No note is ever outside the picture while it is played,
+/// and every edge moves one way only (no overshoot, no swinging back).
+/// </para>
+/// Positions are fret wires: 0 is the nut, fret n lies between n − 1 and n. Only <see cref="Update"/> with a new chart
+/// allocates (the plan); a frame doesn't.
 /// </summary>
 internal sealed class HighwayCamera
 {
-    /// <summary>How far ahead the notes are looked at (seconds of the chart).</summary>
-    public const double Lookahead = 4;
-    /// <summary>The fewest frets shown.</summary>
+    /// <summary>The fewest frets framed.</summary>
     public const float MinWidth = 4;
-    /// <summary>Frets are kept in the picture together up to this width; a jump further than that moves the picture instead of widening it.</summary>
-    public const float MaxKept = 9;
-    /// <summary>How long the picture has to be wider than needed (by <see cref="Slack"/> frets) before it narrows (seconds).</summary>
-    public const float NarrowAfter = 3;
-    private const float Slack = 2;
-    /// <summary>About how long a move takes (seconds; the smoothing time of a critically damped spring).</summary>
-    private const float SmoothTime = 0.55f;
+    /// <summary>Stretches are the same picture (merged without further ado) only up to this many frets.</summary>
+    public const float MaxKept = 7;
+    /// <summary>A stretch the picture would stand still on for less than this (seconds, between its moves) isn't worth the moves: it is merged into a neighbour.</summary>
+    public const double MinSteady = 1.5;
+    /// <summary>A narrower picture inside a neighbour's is zoomed into only when it would stand still there this long (seconds).</summary>
+    public const double NarrowSteady = 3;
+    /// <summary>Two stretches whose pictures together are at most this much wider (frets) than the wider one are the same picture.</summary>
+    public const float Slack = 1;
+    /// <summary>The frets of the next stretch are in the picture this long before its first note reaches the strings.</summary>
+    public const double Ready = 0.6;
+    /// <summary>How long a phase of a move takes: a base and a little more per fret an edge travels, up to a limit (seconds).</summary>
+    private const double MoveBase = 0.55, MovePerFret = 0.04, MoveMax = 1.2, MoveMin = 0.3;
 
-    private float _targetLow = float.NaN, _targetHigh;
-    private float _center, _width, _centerSpeed, _widthSpeed;
-    private float _looseFor;
-    private double _lastTime = double.NaN;
+    /// <summary>A framed picture at a time: <see cref="Time"/>'s frame is (<see cref="Low"/>, <see cref="High"/>), eased edge by edge to the next key.</summary>
+    internal readonly record struct Key(double Time, float Low, float High);
 
-    /// <summary>The middle of the picture and how many frets it spans, as shown now.</summary>
-    public float Center => _center;
-    public float Width => _width;
-    /// <summary>The frets the picture is heading for.</summary>
-    public (float Low, float High) Target => (_targetLow, _targetHigh);
+    private ChartData? _chart;
+    private Key[] _keys = [];
+    private float _low, _high;
 
-    /// <summary>Every frame: <paramref name="time"/> is the chart time drawn, <paramref name="dt"/> the seconds since the last frame.</summary>
-    public void Update(ChartData chart, double time, float dt)
+    /// <summary>The frets shown now: the lower and upper fret wire, the middle and the span.</summary>
+    public float Low => _low;
+    public float High => _high;
+    public float Center => (_low + _high) / 2;
+    public float Width => _high - _low;
+    /// <summary>The planned path (for tests).</summary>
+    internal ReadOnlySpan<Key> Keys => _keys;
+
+    /// <summary>Every frame: <paramref name="time"/> is the chart time drawn.</summary>
+    public void Update(ChartData chart, double time)
     {
-        var jumped = double.IsNaN(_lastTime) || Math.Abs(time - _lastTime) > 1.5; // the first frame, or a seek
-        _lastTime = time;
-        var any = Needed(chart, time, out var low, out var high);
-        if (float.IsNaN(_targetLow))
+        if (!ReferenceEquals(chart, _chart))
         {
-            if (!any) (low, high) = (0, MinWidth);
-            (_targetLow, _targetHigh) = (low, high);
+            _chart = chart;
+            _keys = Plan(chart);
         }
-        else if (any)
-        {
-            float unionLow = Math.Min(low, _targetLow), unionHigh = Math.Max(high, _targetHigh);
-            if (low < _targetLow || high > _targetHigh)
-            {
-                // Notes come in outside the picture: widen it while that stays readable, else go to them.
-                (_targetLow, _targetHigh) = unionHigh - unionLow <= MaxKept ? (unionLow, unionHigh) : (low, high);
-                _looseFor = 0;
-            }
-            else if (_targetHigh - _targetLow - (high - low) >= Slack)
-            {
-                // Wider than needed: only when that lasts, so the picture doesn't breathe with the chart.
-                _looseFor += dt;
-                if (_looseFor >= NarrowAfter || jumped)
-                {
-                    (_targetLow, _targetHigh) = (low, high);
-                    _looseFor = 0;
-                }
-            }
-            else _looseFor = 0;
-        }
-
-        float center = (_targetLow + _targetHigh) / 2, width = _targetHigh - _targetLow;
-        if (jumped)
-        {
-            (_center, _width, _centerSpeed, _widthSpeed) = (center, width, 0, 0);
-            return;
-        }
-        _center = Smooth(_center, center, ref _centerSpeed, dt);
-        _width = Smooth(_width, width, ref _widthSpeed, dt);
+        (_low, _high) = At(_keys, time);
     }
 
+    /// <summary>The frame at <paramref name="time"/> on a planned path.</summary>
+    internal static (float Low, float High) At(ReadOnlySpan<Key> keys, double time)
+    {
+        if (keys.Length == 0) return (0, MinWidth);
+        if (time <= keys[0].Time) return (keys[0].Low, keys[0].High);
+        if (time >= keys[^1].Time) return (keys[^1].Low, keys[^1].High);
+        int lo = 0, hi = keys.Length - 1; // keys[lo].Time < time <= keys[hi].Time
+        while (hi - lo > 1)
+        {
+            var mid = (lo + hi) / 2;
+            if (keys[mid].Time < time) lo = mid; else hi = mid;
+        }
+        var a = keys[lo];
+        var b = keys[hi];
+        var u = (float)Ease((time - a.Time) / (b.Time - a.Time));
+        return (a.Low + (b.Low - a.Low) * u, a.High + (b.High - a.High) * u);
+    }
+
+    // ---------------- the plan ----------------
+
+    /// <summary>A stretch of the chart: its notes' first time and last end, and the frets they need.</summary>
+    internal struct Stretch
+    {
+        public double Start, End;
+        public float Low, High;
+        public float Width => High - Low;
+    }
+
+    internal static Key[] Plan(ChartData chart)
+    {
+        var stretches = Stretches(chart);
+        if (stretches.Count == 0) return [new Key(0, 0, MinWidth)];
+        Merge(stretches);
+        var neck = Math.Max(24, chart.MaxFret + 1);
+        for (var i = 0; i < stretches.Count; i++) stretches[i] = Padded(stretches[i], neck);
+
+        var keys = new List<Key>(stretches.Count * 4);
+        var first = stretches[0];
+        keys.Add(new Key(first.Start - Ready, first.Low, first.High));
+        for (var i = 1; i < stretches.Count; i++)
+        {
+            var a = stretches[i - 1];
+            var b = stretches[i];
+            float uLow = Math.Min(a.Low, b.Low), uHigh = Math.Max(a.High, b.High);
+            // Opening: the edges that move out, done by Ready before the stretch's first note; it starts no earlier
+            // than the picture got here.
+            var open = Duration(Math.Max(a.Low - uLow, uHigh - a.High));
+            var openEnd = Math.Max(b.Start - Ready, keys[^1].Time + MoveMin);
+            var openStart = Math.Max(keys[^1].Time, openEnd - open);
+            // Closing: the edges that move in, once the old stretch's notes are over (and not before the opening is done).
+            var close = Duration(Math.Max(b.Low - uLow, uHigh - b.High));
+            var closeStart = Math.Max(openEnd, a.End);
+            var opens = uLow < a.Low || uHigh > a.High;
+            var closes = uLow < b.Low || uHigh > b.High;
+            if (opens)
+            {
+                keys.Add(new Key(openStart, a.Low, a.High));
+                keys.Add(new Key(openEnd, uLow, uHigh));
+            }
+            if (closes)
+            {
+                keys.Add(new Key(closeStart, uLow, uHigh));
+                keys.Add(new Key(closeStart + close, b.Low, b.High));
+            }
+        }
+        return [.. keys];
+    }
+
+    private static double Duration(float frets) => Math.Clamp(MoveBase + MovePerFret * frets, MoveMin, MoveMax);
+
     /// <summary>
-    /// The frets the notes of the next <see cref="Lookahead"/> seconds need (and those still ringing): each fretted
-    /// note's fret and where it slides to, and the hand position at every note, since open strings and chord frames
-    /// are drawn across it. At least <see cref="MinWidth"/> frets, on the neck. False when no note is in sight.
+    /// Every note as a stretch of its own, in time order (<see cref="Merge"/> makes passages of them). A note needs
+    /// its fret and where it slides to, and the hand position at it, since open strings and chord frames are drawn
+    /// across that.
     /// </summary>
-    internal static bool Needed(ChartData chart, double time, out float low, out float high)
+    internal static List<Stretch> Stretches(ChartData chart)
+    {
+        var list = new List<Stretch>();
+        foreach (ref readonly var note in chart.Notes.AsSpan())
+            if (Needs(chart, note, out var low, out var high))
+                list.Add(new Stretch { Start = note.Time, End = note.Time + note.Sustain, Low = low, High = high });
+        return list;
+    }
+
+    /// <summary>The frets one note needs; false when it needs none (an open string without a hand position).</summary>
+    private static bool Needs(ChartData chart, in Fretbuzz.Songs.Note note, out float low, out float high)
     {
         low = float.MaxValue;
         high = float.MinValue;
-        var notes = chart.Notes;
-        for (var i = chart.FirstNote(time); i < notes.Length; i++)
+        if (note.Fret > 0)
         {
-            ref readonly var note = ref notes[i];
-            if (note.Time > time + Lookahead) break;
-            if (note.Time + note.Sustain < time - 0.25) continue;
-            if (note.Fret > 0)
+            low = note.Fret - 1;
+            high = note.Fret;
+            var slide = Math.Max(note.SlideTo, note.UnpitchedSlideTo);
+            if (slide > 0)
             {
-                low = Math.Min(low, note.Fret - 1);
-                high = Math.Max(high, note.Fret);
-                var slide = Math.Max(note.SlideTo, note.UnpitchedSlideTo);
-                if (slide > 0)
-                {
-                    low = Math.Min(low, slide - 1);
-                    high = Math.Max(high, slide);
-                }
-            }
-            if (chart.HandAt(note.Time) is { } hand)
-            {
-                low = Math.Min(low, hand.Fret - 1);
-                high = Math.Max(high, hand.Fret - 1 + Math.Max(1, hand.Width));
+                low = Math.Min(low, slide - 1);
+                high = Math.Max(high, slide);
             }
         }
-        if (low > high) return false;
-        // At least the smallest picture, around what is needed, without leaving the neck.
-        var missing = MinWidth - (high - low);
-        if (missing > 0)
+        if (chart.HandAt(note.Time) is { } hand)
         {
-            low -= missing / 2;
-            high += missing / 2;
+            low = Math.Min(low, hand.Fret - 1);
+            // Open strings are drawn across at least four frets of the hand.
+            high = Math.Max(high, hand.Fret - 1 + Math.Max(note.Fret == 0 ? 4 : 1, hand.Width));
         }
-        if (low < 0) (low, high) = (0, high - low);
-        return true;
+        return low <= high;
     }
 
-    /// <summary>A critically damped spring towards <paramref name="target"/>: eases in and out and doesn't overshoot.</summary>
-    private static float Smooth(float current, float target, ref float speed, float dt)
+    /// <summary>
+    /// Merges stretches until every one is worth its moves: nearly the same picture as a neighbour (within
+    /// <see cref="Slack"/>, up to <see cref="MaxKept"/>), too short a stand (<see cref="MinSteady"/>), or a short zoom
+    /// into a neighbour's picture (<see cref="NarrowSteady"/>). The worst offender goes first, into the neighbour
+    /// where it costs the least (<see cref="Cost"/>).
+    /// </summary>
+    internal static void Merge(List<Stretch> s)
     {
-        if (dt <= 0) return current;
-        var omega = 2 / SmoothTime;
-        var x = omega * dt;
-        var exp = 1 / (1 + x + 0.48f * x * x + 0.235f * x * x * x);
-        var change = current - target;
-        var temp = (speed + omega * change) * dt;
-        speed = (speed - omega * temp) * exp;
-        var result = target + (change + temp) * exp;
-        // Never past the target.
-        if (target - current > 0 == result > target)
+        SamePictures(s, 0);
+        while (s.Count > 1)
         {
-            result = target;
-            speed = 0;
+            int worst = -1;
+            var worstRatio = 1.0;
+            for (var i = 0; i < s.Count; i++)
+            {
+                var needed = (i > 0 && Inside(s[i], s[i - 1])) || (i + 1 < s.Count && Inside(s[i], s[i + 1])) ? NarrowSteady : MinSteady;
+                var ratio = Steady(s, i) / needed;
+                if (ratio < worstRatio)
+                {
+                    worstRatio = ratio;
+                    worst = i;
+                }
+            }
+            if (worst < 0) break;
+            var into = worst == 0 ? 1 : worst == s.Count - 1 ? worst - 1
+                : Cost(s, worst, worst - 1) <= Cost(s, worst, worst + 1) ? worst - 1 : worst + 1;
+            var (first, second) = into < worst ? (into, worst) : (worst, into);
+            s[first] = Union(s[first], s[second]);
+            s.RemoveAt(second);
+            // A merge can make a stretch the same picture as the next one.
+            SamePictures(s, Math.Max(0, first - 1));
         }
-        return result;
+    }
+
+    /// <summary>Merges neighbours from <paramref name="from"/> on that are the same picture: together hardly wider than either alone.</summary>
+    private static void SamePictures(List<Stretch> s, int from)
+    {
+        for (var i = from; i + 1 < s.Count;)
+        {
+            var union = Union(s[i], s[i + 1]);
+            if (union.Width <= Math.Max(MaxKept, Math.Max(s[i].Width, s[i + 1].Width)) && union.Width <= Math.Min(s[i].Width, s[i + 1].Width) + Slack)
+            {
+                s[i] = union;
+                s.RemoveAt(i + 1);
+                if (i > from) i--;
+            }
+            else i++;
+        }
+    }
+
+    /// <summary>How long stretch <paramref name="i"/> is in the picture: up to the next one's first note, the last one a while after its notes.</summary>
+    private static double Held(List<Stretch> s, int i) => i + 1 < s.Count ? s[i + 1].Start - s[i].Start : s[i].End - s[i].Start + MinSteady;
+
+    /// <summary>
+    /// How long the picture would stand still on stretch <paramref name="i"/>, as <see cref="Plan"/> moves it: from
+    /// closing in on it (after the previous stretch's notes) to opening up for the next one (<see cref="Ready"/>
+    /// before its first note). The first stretch is in the picture from the song's start, the last to its end.
+    /// </summary>
+    private static double Steady(List<Stretch> s, int i)
+    {
+        var arrive = s[i].Start - NarrowSteady;
+        if (i > 0)
+        {
+            var union = Union(s[i - 1], s[i]);
+            arrive = Math.Max(s[i].Start - Ready, s[i - 1].End) + Travel(union, s[i]);
+        }
+        var leave = s[i].End + MinSteady;
+        if (i + 1 < s.Count)
+        {
+            var union = Union(s[i], s[i + 1]);
+            leave = s[i + 1].Start - Ready - Travel(union, s[i]);
+        }
+        return leave - arrive;
+    }
+
+    /// <summary>How long it takes the picture's edges to move between <paramref name="s"/> and a wider <paramref name="union"/> (0 when they don't).</summary>
+    private static double Travel(Stretch union, Stretch s)
+    {
+        var frets = Math.Max(s.Low - union.Low, union.High - s.High);
+        return frets > 0 ? Duration(frets) : 0;
+    }
+
+    /// <summary>
+    /// What merging stretch <paramref name="i"/> into <paramref name="n"/> costs: the frets each of them is shown
+    /// wider than it needs, times how long. A short wander goes with its short neighbours, not into a long, steady
+    /// passage, which would be shown wide all along.
+    /// </summary>
+    private static double Cost(List<Stretch> s, int i, int n)
+    {
+        var union = Union(s[i], s[n]).Width;
+        return (union - s[i].Width) * Held(s, i) + (union - s[n].Width) * Held(s, n);
+    }
+
+    /// <summary>Whether <paramref name="s"/>'s picture lies within <paramref name="other"/>'s (give or take <see cref="Slack"/>).</summary>
+    private static bool Inside(Stretch s, Stretch o) => s.Low >= o.Low - Slack && s.High <= o.High + Slack && s.Width < o.Width;
+
+    private static Stretch Union(Stretch a, Stretch b) => new()
+    {
+        Start = Math.Min(a.Start, b.Start),
+        End = Math.Max(a.End, b.End),
+        Low = Math.Min(a.Low, b.Low),
+        High = Math.Max(a.High, b.High),
+    };
+
+    /// <summary>At least <see cref="MinWidth"/> frets around what is needed, on the neck.</summary>
+    private static Stretch Padded(Stretch s, int neck)
+    {
+        var missing = MinWidth - s.Width;
+        if (missing > 0)
+        {
+            s.Low -= missing / 2;
+            s.High += missing / 2;
+        }
+        if (s.Low < 0) (s.Low, s.High) = (0, s.High - s.Low);
+        if (s.High > neck) (s.Low, s.High) = (Math.Max(0, s.Low - (s.High - neck)), neck);
+        return s;
+    }
+
+    /// <summary>Smootherstep: 0 → 1, flat (in speed and acceleration) at both ends.</summary>
+    private static double Ease(double u)
+    {
+        u = Math.Clamp(u, 0, 1);
+        return u * u * u * (u * (6 * u - 15) + 10);
     }
 }

@@ -5,12 +5,12 @@ namespace Fretbuzz.Render;
 
 /// <summary>
 /// Axis-aligned or skewed boxes drawn instanced in one call, with simple directional light and distance fog.
-/// A box can be sheared along x over its depth (<c>skew</c>: x offset per unit z), which draws slides and
-/// lanes that move with the camera. Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
+/// A box can be sheared along x and y over its depth (<c>skew</c>, <c>skewY</c>: offset per unit z), so boxes laid
+/// end to end draw a continuous curve: slides, bends and vibrato tails. Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
 /// </summary>
 public sealed class BoxBatch : IDisposable
 {
-    private const int Floats = 12; // center xyz, half xyz, rgba, skew, glow
+    private const int Floats = 13; // center xyz, half xyz, rgba, skew x, glow, skew y
     private readonly GL _gl;
     private readonly uint _program, _vao, _cube, _instances;
     private readonly int _uViewProj, _uLight, _uFog, _uFogColor;
@@ -30,12 +30,13 @@ public sealed class BoxBatch : IDisposable
             layout(location = 2) in vec3 iCenter;
             layout(location = 3) in vec3 iHalf;
             layout(location = 4) in vec4 iColor;
-            layout(location = 5) in vec2 iSkewGlow;
+            layout(location = 5) in vec3 iSkewGlow; // x skew, glow, y skew
             uniform mat4 uViewProj;
             out vec3 vNormal; out vec4 vColor; out float vDepth; out float vGlow;
             void main() {
                 vec3 world = iCenter + aPos * iHalf;
                 world.x += (world.z - iCenter.z) * iSkewGlow.x;
+                world.y += (world.z - iCenter.z) * iSkewGlow.z;
                 gl_Position = uViewProj * vec4(world, 1.0);
                 vNormal = aNormal; vColor = iColor; vDepth = -world.z; vGlow = iSkewGlow.y;
             }
@@ -78,7 +79,7 @@ public sealed class BoxBatch : IDisposable
         _instances = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _data, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
-        uint[] sizes = [3, 3, 4, 2];
+        uint[] sizes = [3, 3, 4, 3];
         var offset = 0;
         for (uint a = 0; a < 4; a++)
         {
@@ -93,14 +94,14 @@ public sealed class BoxBatch : IDisposable
     public int Count => _count;
     public void Clear() => _count = 0;
 
-    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0)
+    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0, float skewY = 0)
     {
         if (_count >= _max) return;
         var d = _data.AsSpan(_count++ * Floats, Floats);
         d[0] = center.X; d[1] = center.Y; d[2] = center.Z;
         d[3] = half.X; d[4] = half.Y; d[5] = half.Z;
         d[6] = color.X; d[7] = color.Y; d[8] = color.Z; d[9] = color.W;
-        d[10] = skew; d[11] = glow;
+        d[10] = skew; d[11] = glow; d[12] = skewY;
     }
 
     /// <summary>
