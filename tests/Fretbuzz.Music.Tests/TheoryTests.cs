@@ -106,3 +106,38 @@ public class TheoryTests
         Assert.Null(KeyFinder.Best(new double[12]));
     }
 }
+
+public class ScaleTests
+{
+    private static double[] Weights(params int[] pitchClasses)
+    {
+        var w = new double[12];
+        foreach (var pc in pitchClasses) w[pc] += 1;
+        return w;
+    }
+
+    private static string Name((int Root, Scale Scale)? found) => found is { } f ? $"{Notes.PitchClass(f.Root)} {f.Scale.Name}" : "none";
+
+    [Fact]
+    public void Picks_the_smallest_scale_on_the_tonic()
+    {
+        var aMinor = new MusicalKey(9, true);
+        Assert.Equal("A minor pentatonic", Name(ScaleFinder.Best(Weights(9, 0, 2, 4, 7), aMinor)));
+        Assert.Equal("A blues", Name(ScaleFinder.Best(Weights(9, 0, 2, 3, 4, 7), aMinor)));
+        Assert.Equal("A natural minor", Name(ScaleFinder.Best(Weights(9, 11, 0, 2, 4, 5, 7), aMinor)));
+        // The same notes in C major are C major pentatonic.
+        Assert.Equal("C major pentatonic", Name(ScaleFinder.Best(Weights(9, 0, 2, 4, 7), new MusicalKey(0, false))));
+        Assert.Equal("G mixolydian", Name(ScaleFinder.Best(Weights(7, 9, 11, 0, 2, 4, 5), new MusicalKey(7, false))));
+    }
+
+    [Fact]
+    public void A_passing_note_is_allowed_but_too_few_notes_name_nothing()
+    {
+        // E minor pentatonic with a short F♯ passing note.
+        var w = Weights(4, 7, 9, 11, 2, 4, 7, 9, 11, 2, 4, 7, 9, 11, 2);
+        w[6] = 0.5;
+        Assert.Equal("E minor pentatonic", Name(ScaleFinder.Best(w, new MusicalKey(4, true))));
+        Assert.Null(ScaleFinder.Best(Weights(4, 7, 9), new MusicalKey(4, true)));
+        Assert.Null(ScaleFinder.Best(Weights(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), null));
+    }
+}

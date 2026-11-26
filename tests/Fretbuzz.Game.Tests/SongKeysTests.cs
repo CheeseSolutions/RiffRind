@@ -44,11 +44,11 @@ public class SongKeysTests
     {
         var song = Strummed(("Verse", ["G", "Em", "C", "D"], 4), ("Chorus", ["C", "G", "D", "G"], 4));
         var chart = new ChartData(song, song.Tracks[0]);
-        Assert.Equal("G major", chart.Key!.Value.Name());
-        Assert.Equal(["G", "Em", "C", "D"], chart.ChordNames.Take(4));
-        Assert.Equal(["I", "vi", "IV", "V"], chart.ChordNumerals.Take(4));
-        Assert.Equal("Verse · G major", chart.SectionTitles[0]);
-        Assert.Equal([true, false], chart.KeyChanges);
+        Assert.Equal("G major", chart.Theory.Key!.Value.Name());
+        Assert.Equal(["G", "Em", "C", "D"], chart.Theory.ChordNames.Take(4));
+        Assert.Equal(["I", "vi", "IV", "V"], chart.Theory.ChordNumerals.Take(4));
+        Assert.Equal("Verse · G major", chart.Theory.SectionTitles[0]);
+        Assert.Equal([true, false], chart.Theory.KeyChanges);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class SongKeysTests
     {
         var song = Strummed(("Verse", ["Am", "F", "C", "G"], 4), ("Outro", ["Am"], 4));
         var chart = new ChartData(song, song.Tracks[0]);
-        Assert.Equal("A minor", chart.Key!.Value.Name());
-        Assert.Equal(["i", "VI", "III", "VII"], chart.ChordNumerals.Take(4));
+        Assert.Equal("A minor", chart.Theory.Key!.Value.Name());
+        Assert.Equal(["i", "VI", "III", "VII"], chart.Theory.ChordNumerals.Take(4));
     }
 
     [Fact]
@@ -69,11 +69,11 @@ public class SongKeysTests
             ("Chorus", ["A", "D", "E", "A"], 4),
             ("Outro", ["G", "C", "D", "G"], 4));
         var chart = new ChartData(song, song.Tracks[0]);
-        Assert.Equal(["G major", "G major", "A major", "G major"], chart.SectionKeys.Select(k => k!.Value.Name()));
-        Assert.Equal([true, false, true, true], chart.KeyChanges);
+        Assert.Equal(["G major", "G major", "A major", "G major"], chart.Theory.SectionKeys.Select(k => k!.Value.Name()));
+        Assert.Equal([true, false, true, true], chart.Theory.KeyChanges);
         var chorus = song.Sections[2].Start;
         var first = Array.FindIndex(chart.Chords, c => c.Time >= chorus);
-        Assert.Equal(["I", "IV", "V"], chart.ChordNumerals.Skip(first).Take(3));
+        Assert.Equal(["I", "IV", "V"], chart.Theory.ChordNumerals.Skip(first).Take(3));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class SongKeysTests
         track.Shapes[1] = track.Shapes[1] with { Name = "E5" };    // a shape named for another tuning: doesn't fit
         track.Shapes[2] = track.Shapes[2] with { Name = "Dsus" };  // unknown to the app: named from the frets
         var chart = new ChartData(song, track);
-        Assert.Equal(["G/B", "C", "D"], chart.ChordNames.Take(3));
+        Assert.Equal(["G/B", "C", "D"], chart.Theory.ChordNames.Take(3));
     }
 
     [Fact]
@@ -93,7 +93,54 @@ public class SongKeysTests
     {
         var song = new Song { Tracks = [new Track { Tuning = Standard }], Sections = [new Section("Intro", 0, 4)] };
         var chart = new ChartData(song, song.Tracks[0]);
-        Assert.Null(chart.Key);
-        Assert.Equal("Intro", chart.SectionTitles[0]);
+        Assert.Null(chart.Theory.Key);
+        Assert.Equal("Intro", chart.Theory.SectionTitles[0]);
+    }
+}
+
+public class ChartTheoryTests
+{
+    private static readonly int[] Standard = [40, 45, 50, 55, 59, 64];
+
+    [Fact]
+    public void A_lick_between_chords_is_named_by_its_scale_with_range_and_frets()
+    {
+        // Am strummed, then an A minor pentatonic lick in the 5th position going down, then Am again.
+        var track = new Track { Tuning = Standard, Shapes = [new ChordShape("", [-1, 0, 2, 2, 1, 0], new int[6])] };
+        void Strum(double t)
+        {
+            track.Chords.Add(new Chord(t, 0, ChordStyle.None, 1));
+            foreach (var (s, f) in new[] { (1, 0), (2, 2), (3, 2), (4, 1), (5, 0) }) track.Notes.Add(new Note(t, s, f) { Chord = track.Chords.Count - 1 });
+        }
+        Strum(0);
+        (int String, int Fret)[] lick = [(5, 8), (5, 5), (4, 8), (4, 5), (3, 7), (3, 5), (2, 7), (2, 5), (1, 7), (1, 5)];
+        for (var i = 0; i < lick.Length; i++) track.Notes.Add(new Note(2 + i * 0.25, lick[i].String, lick[i].Fret));
+        Strum(5);
+        var song = new Song { Tracks = [track], Sections = [new Section("Verse", 0, 6)] };
+
+        var theory = new ChartTheory(song, track);
+        Assert.Equal("A minor", theory.Key!.Value.Name());
+        var phrase = Assert.Single(theory.Phrases);
+        Assert.Equal("A minor pentatonic", phrase.Name);
+        Assert.Equal("C5 down to D3 · frets 5–8", phrase.Detail);
+        Assert.Equal(0, theory.PhraseAt(2.5));
+        Assert.Equal(0, theory.PhraseAt(1.0, ahead: 2));
+        Assert.Equal(-1, theory.PhraseAt(5.5));
+    }
+
+    [Fact]
+    public void A_progression_is_shown_once_with_its_rounds()
+    {
+        var track = new Track { Tuning = Standard };
+        int[][] shapes = [[3, 2, 0, 0, 0, 3], [0, 2, 2, 0, 0, 0], [-1, 3, 2, 0, 1, 0], [-1, -1, 0, 2, 3, 2]]; // G Em C D
+        foreach (var f in shapes) track.Shapes.Add(new ChordShape("", f, new int[6]));
+        for (var i = 0; i < 17; i++) // ends on G, the tonic
+        {
+            track.Chords.Add(new Chord(i, i % 4, ChordStyle.None, 0.9));
+            for (var s = 0; s < 6; s++)
+                if (shapes[i % 4][s] >= 0) track.Notes.Add(new Note(i, s, shapes[i % 4][s]) { Sustain = 0.9, Chord = i });
+        }
+        var song = new Song { Tracks = [track], Sections = [new Section("Verse", 0, 17)] };
+        Assert.Equal("G Em C D (I vi IV V) ×4+", new ChartTheory(song, track).Progressions[0]);
     }
 }

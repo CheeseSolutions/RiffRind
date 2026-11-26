@@ -1,4 +1,3 @@
-using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Game;
@@ -36,21 +35,8 @@ public sealed class ChartData
     public NoteHold[] Holds { get; }
     /// <summary>Per note: how many of <see cref="Holds"/> are its.</summary>
     public int[] HoldCount { get; }
-    /// <summary>The song's key (all its parts together, <see cref="SongKeys"/>); null when nothing sounds.</summary>
-    public MusicalKey? Key { get; }
-    /// <summary>Per section: its key (the song's unless the section changes key).</summary>
-    public MusicalKey?[] SectionKeys { get; }
-    /// <summary>Per section: "Verse · G major" (the name alone when there is no key).</summary>
-    public string[] SectionTitles { get; }
-    /// <summary>Per section: whether its key differs from the section before it (the first section's always does).</summary>
-    public bool[] KeyChanges { get; }
-    /// <summary>
-    /// Per chord: its name as shown ("Em", "D/F♯"): the chart's own when it fits the frets, else worked out from
-    /// them (<see cref="ChordNamer"/>), spelt in the key; "" when it has none.
-    /// </summary>
-    public string[] ChordNames { get; }
-    /// <summary>Per chord: its degree in the key at its time ("vi", "♭VII", "V7"); "" when it has no chord or key.</summary>
-    public string[] ChordNumerals { get; }
+    /// <summary>Chord names and degrees, keys, scales and progressions (<see cref="ChartTheory"/>).</summary>
+    public ChartTheory Theory { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -88,44 +74,7 @@ public sealed class ChartData
             ChordRepeats[c] = c > 0 && Chords[c - 1].Shape == Chords[c].Shape && Chords[c].Time - Chords[c - 1].Time < 2.5;
         }
 
-        (Key, SectionKeys) = SongKeys.Find(song);
-        SectionTitles = new string[Sections.Length];
-        KeyChanges = new bool[Sections.Length];
-        for (var i = 0; i < Sections.Length; i++)
-        {
-            SectionTitles[i] = SectionKeys[i] is { } k ? $"{Sections[i].Name} · {k.Name()}" : Sections[i].Name;
-            KeyChanges[i] = SectionKeys[i] is not null && (i == 0 || SectionKeys[i] != SectionKeys[i - 1]);
-        }
-        ChordNames = new string[Chords.Length];
-        ChordNumerals = new string[Chords.Length];
-        var pitches = new List<int>(8);
-        for (var c = 0; c < Chords.Length; c++)
-            (ChordNames[c], ChordNumerals[c]) = Label(track, Chords[c], KeyAt(Chords[c].Time), pitches);
-    }
-
-    /// <summary>The name and numeral of one chord (see <see cref="ChordNames"/>).</summary>
-    private static (string Name, string Numeral) Label(Track track, Chord chord, MusicalKey? key, List<int> pitches)
-    {
-        if (chord.Shape < 0 || chord.Shape >= track.Shapes.Count) return ("", "");
-        var shape = track.Shapes[chord.Shape];
-        pitches.Clear();
-        for (var s = 0; s < shape.Frets.Length && s < track.Tuning.Length; s++)
-            if (shape.Frets[s] >= 0) pitches.Add(track.Tuning[s] + shape.Frets[s]);
-        var span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(pitches);
-        // A muted strum has no harmony to name; the chart may still call it something.
-        var muted = (chord.Style & ChordStyle.Mute) != 0;
-        ChordSymbol? symbol = ChordSymbol.Parse(shape.Name) is { } written && ChordNamer.Fits(written, span) ? written : null;
-        if (symbol is null && !muted) symbol = ChordNamer.FromPitches(span);
-        if (symbol is not { } chordSymbol) return (shape.Name.Trim(), "");
-        var name = chordSymbol.Name(key?.PrefersFlats ?? false);
-        return (name, key is { } k && !muted ? k.Numeral(chordSymbol) : "");
-    }
-
-    /// <summary>The key at <paramref name="time"/>: its section's, else the song's.</summary>
-    public MusicalKey? KeyAt(double time)
-    {
-        var s = SectionAt(time);
-        return s >= 0 ? SectionKeys[s] : SectionKeys.Length > 0 ? SectionKeys[0] : Key;
+        Theory = new ChartTheory(song, track);
     }
 
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>

@@ -32,8 +32,8 @@ if (args.Contains("--open-strings"))
     return;
 }
 
-// --theory <song file>: the key the game finds for the song and each section, and every part's chord changes with
-// their names and degrees as the views show them (docs/theory-labels.md).
+// --theory <song file> [--progressions]: the key the game finds for the song and each section, every part's chord
+// changes with their names and degrees as the views show them, and the scales of its single-note passages (~) (docs/theory-labels.md).
 if (args.Contains("--theory"))
 {
     var file = args.SkipWhile(a => a != "--theory").Skip(1).First();
@@ -41,7 +41,7 @@ if (args.Contains("--theory"))
     foreach (var track in song.Tracks)
     {
         var chart = new ChartData(song, track);
-        Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Key?.Name() ?? "no key"}");
+        Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Theory.Key?.Name() ?? "no key"}");
         var section = -2;
         string? last = null;
         var line = new System.Text.StringBuilder();
@@ -54,15 +54,20 @@ if (args.Contains("--theory"))
                 Flush();
                 section = at;
                 last = null;
-                Console.WriteLine($"  {(at >= 0 ? chart.SectionTitles[at] : "(before the first section)")}");
+                Console.WriteLine($"  {(at >= 0 ? chart.Theory.SectionTitles[at] : "(before the first section)")}");
             }
-            var label = chart.ChordNames[c] is { Length: > 0 } n ? chart.ChordNumerals[c] is { Length: > 0 } r ? $"{n} {r}" : n : "?";
+            var label = chart.Theory.ChordNames[c] is { Length: > 0 } n ? chart.Theory.ChordNumerals[c] is { Length: > 0 } r ? $"{n} {r}" : n : "?";
             if (label == last) continue;
             last = label;
             if (line.Length > 90) Flush();
             line.Append(label).Append(" | ");
         }
         Flush();
+        if (args.Contains("--progressions"))
+            for (var i = 0; i < chart.Sections.Length; i++)
+                if (chart.Theory.Progressions[i].Length > 0) Console.WriteLine($"  = {chart.Sections[i].Name}: {chart.Theory.Progressions[i]}");
+        foreach (var phrase in chart.Theory.Phrases)
+            Console.WriteLine($"  ~ {phrase.Start,7:0.00}-{phrase.End,7:0.00} {(phrase.Repeats ? "(again) " : "")}{phrase.Name} · {phrase.Detail}");
     }
     return;
 }

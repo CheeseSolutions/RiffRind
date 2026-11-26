@@ -51,6 +51,7 @@ public sealed class TabView : IDisposable
         DrawGrid(chart);
         if (_technical) DrawRhythm(chart);
         DrawChordNames(chart);
+        DrawScales(chart);
         DrawNotes(chart);
         DrawSections(chart);
         DrawGutter(chart);
@@ -153,7 +154,7 @@ public sealed class TabView : IDisposable
             var section = chart.Sections[i];
             if (section.Start > to) break;
             // The key where it is set or changes ("Verse · G major").
-            var title = Settings.Theory != TheoryLabels.Off && chart.KeyChanges[i] ? chart.SectionTitles[i] : section.Name;
+            var title = Settings.Theory != TheoryLabels.Off && chart.Theory.KeyChanges[i] ? chart.Theory.SectionTitles[i] : section.Name;
             var x = Math.Max(X(section.Start), _left + 4);
             // The current section sticks to the left until the next one pushes it out.
             if (i + 1 < chart.Sections.Length)
@@ -174,13 +175,36 @@ public sealed class TabView : IDisposable
         {
             var chord = chart.Chords[c];
             if (chord.Time > to) break;
-            if (chart.ChordRepeats[c] || chart.ChordNames[c] is not { Length: > 0 } name) continue;
+            if (chart.ChordRepeats[c] || chart.Theory.ChordNames[c] is not { Length: > 0 } name) continue;
             var past = Past(chord.Time);
             var x = X(chord.Time);
             _text.AddCentered(name, x, _chordY, size, Fade(White, past), face: 1);
             // The degree after the name, smaller and in the section colour: "Em vi".
-            if (numerals && chart.ChordNumerals[c] is { Length: > 0 } numeral)
+            if (numerals && chart.Theory.ChordNumerals[c] is { Length: > 0 } numeral)
                 _text.Add(numeral, x + _text.Font.Width(name, size, 1) / 2 + _gap * 0.2f, _chordY - _gap * 0.3f, _gap * 0.5f, Fade(Mark, past), face: 1);
+        }
+    }
+
+    /// <summary>
+    /// Each single-note passage's scale over it, in the chord name lane, with a thin line along the passage; a passage
+    /// in the same scale as the one just before gets the line only.
+    /// </summary>
+    private void DrawScales(ChartData chart)
+    {
+        if (Settings.Theory == TheoryLabels.Off) return;
+        var from = TimeAt(_left);
+        var to = TimeAt(_width + 100);
+        var phrases = chart.Theory.Phrases;
+        var y = _chordY + _gap * 0.42f;
+        foreach (var phrase in phrases)
+        {
+            if (phrase.End < from) continue;
+            if (phrase.Start > to) break;
+            var past = Past(phrase.End);
+            float x0 = Math.Max(_left, X(phrase.Start)), x1 = Math.Min(_width, X(phrase.End));
+            if (x1 > x0) _shapes.Rect(x0, y, x1 - x0, 1.5f, Fade(BendColor with { W = 0.6f }, past));
+            if (!phrase.Repeats)
+                _text.Add(phrase.Name, X(phrase.Start), _chordY - _gap * 0.3f, _gap * 0.55f, Fade(BendColor, past), face: 1);
         }
     }
 

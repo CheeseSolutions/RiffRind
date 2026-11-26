@@ -45,7 +45,7 @@ public sealed class HighwayView : IDisposable
     public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
     /// <summary>Whether the part's name and the time are written into the picture (off where a bar around the view says them already).</summary>
     public bool ShowSongInfo { get; set; } = true;
-    private static readonly Vector4 NumeralColor = new(1f, 0.85f, 0.4f, 1);
+    private static readonly Vector4 NumeralColor = new(1f, 0.85f, 0.4f, 1), ScaleColor = new(0.6f, 0.88f, 1f, 1);
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
@@ -302,12 +302,12 @@ public sealed class HighwayView : IDisposable
             var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
             _opaque.Add(center with { Y = center.Y - half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
             _opaque.Add(center with { Y = center.Y + half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
-            if (Settings.Theory != TheoryLabels.Off && !chart.ChordRepeats[c] && chord.Time > time && chart.ChordNames[c] is { Length: > 0 } name
+            if (Settings.Theory != TheoryLabels.Off && !chart.ChordRepeats[c] && chord.Time > time && chart.Theory.ChordNames[c] is { Length: > 0 } name
                 && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
             {
                 var size = Math.Clamp(26 * scale, 10, 40) * _textScale;
                 _text.AddCentered(name, p.X, p.Y, size, new Vector4(1, 1, 1, 1), face: 1);
-                if (Settings.Theory == TheoryLabels.NamesAndNumerals && chart.ChordNumerals[c] is { Length: > 0 } numeral)
+                if (Settings.Theory == TheoryLabels.NamesAndNumerals && chart.Theory.ChordNumerals[c] is { Length: > 0 } numeral)
                     _text.Add(numeral, p.X + _text.Font.Width(name, size, 1) / 2 + size * 0.2f, p.Y - size * 0.4f, size * 0.62f, NumeralColor, face: 1);
             }
         }
@@ -620,13 +620,26 @@ public sealed class HighwayView : IDisposable
         var s = _textScale;
         var dim = new Vector4(0.7f, 0.7f, 0.78f, 1);
         var section = chart.SectionAt(time);
-        if (section >= 0) _text.AddCentered(Settings.Theory != TheoryLabels.Off ? chart.SectionTitles[section] : chart.Sections[section].Name, _width / 2f, 30 * s, 26 * s, new Vector4(1, 1, 1, 0.95f), face: 1);
+        if (section >= 0) _text.AddCentered(Settings.Theory != TheoryLabels.Off ? chart.Theory.SectionTitles[section] : chart.Sections[section].Name, _width / 2f, 30 * s, 26 * s, new Vector4(1, 1, 1, 0.95f), face: 1);
+        // The scale of the passage being played (or coming within two seconds) under the section.
+        var nextY = 58 * s;
+        if (Settings.Theory != TheoryLabels.Off && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
+        {
+            var phrase = chart.Theory.Phrases[p];
+            var size = 20 * s;
+            var gap = 8 * s;
+            var nameWidth = _text.Font.Width(phrase.Name, size, 1);
+            var x = _width / 2f - (nameWidth + gap + _text.Font.Width(phrase.Detail, size * 0.85f)) / 2;
+            _text.Add(phrase.Name, x, nextY - size * 0.62f, size, ScaleColor, face: 1);
+            _text.Add(phrase.Detail, x + nameWidth + gap, nextY - size * 0.85f * 0.62f, size * 0.85f, dim);
+            nextY += 28 * s;
+        }
         if (section + 1 < chart.Sections.Length)
         {
             var next = chart.Sections[section + 1];
             var span = _buffer.AsSpan();
             if (span.TryWrite($"next: {next.Name} in {Math.Max(0, next.Start - time):0}s", out var n))
-                _text.AddCentered(span[..n], _width / 2f, 58 * s, 15 * s, dim);
+                _text.AddCentered(span[..n], _width / 2f, nextY, 15 * s, dim);
         }
         var length = chart.Song.Length;
         if (ShowSongInfo && _buffer.AsSpan().TryWrite($"{(int)Math.Max(0, time) / 60}:{(int)Math.Max(0, time) % 60:00} / {(int)length / 60}:{(int)length % 60:00}", out var m))
