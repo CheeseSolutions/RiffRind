@@ -249,10 +249,10 @@ public sealed class HighwayView : IDisposable
     }
 
     /// <summary>
-    /// The scale of the passage being played, ghosted on the strings where the hand is (<see cref="ScalePhrase.Positions"/>):
-    /// a dot on every fret of the scale, bigger and gold on its root. Fades in a second before the passage. A passage that
-    /// moves along the neck shows the frets around the hand only (the hand position a moment ahead, so the dots are
-    /// there before the notes).
+    /// The scale of the passage being played, on the strings at the now line (<see cref="ScalePhrase.Positions"/>): a
+    /// dashed outline of a note on every fret of the scale (gold on its root), so a note of the scale lands inside one.
+    /// Fades in a second before the passage. A passage that moves along the neck shows the frets around the hand only
+    /// (the hand position a moment ahead, so the outlines are there before the notes).
     /// </summary>
     private void DrawScalePositions(ChartData chart, double time)
     {
@@ -274,15 +274,43 @@ public sealed class HighwayView : IDisposable
         {
             if (position.String >= chart.Strings) continue;
             if (position.Fret > capo && (position.Fret < from || position.Fret > to)) continue;
-            // An open string: just behind the nut (or the capo).
-            var x = position.Fret > capo ? FretX(position.Fret) : FretLineX(capo) - Mirror * 0.1f;
-            var r = (position.Root ? 0.095f : 0.068f) * MathF.Min(1, FretScale.Width(Math.Max(1, position.Fret)) * 1.4f);
-            var color = position.Root ? new Vector4(NumeralColor.X, NumeralColor.Y, NumeralColor.Z, 0.95f * fade) : new Vector4(ScaleColor.X, ScaleColor.Y, ScaleColor.Z, 0.8f * fade);
-            var y = StringY(position.String, chart.Strings);
-            const float Z = 0.03f, Depth = 0.004f, Glow = 0.8f;
-            _translucent.Add(new Vector3(x, y, Z), new Vector3(r, r * 0.41f, Depth), color, glow: Glow);
-            _translucent.Add(new Vector3(x, y, Z), new Vector3(r * 0.41f, r, Depth), color, glow: Glow);
-            _translucent.Add(new Vector3(x, y, Z), new Vector3(r * 0.71f, r * 0.71f, Depth), color, glow: Glow);
+            // A note's size, a little bigger so the note fits inside; an open string: a short one just behind the nut.
+            const float Margin = 0.02f;
+            float x, halfX;
+            if (position.Fret > capo)
+            {
+                x = FretX(position.Fret);
+                halfX = FretScale.Width(position.Fret) * 0.4f + Margin;
+            }
+            else
+            {
+                x = FretLineX(capo) - Mirror * 0.14f;
+                halfX = 0.1f;
+            }
+            var color = position.Root ? new Vector4(NumeralColor.X, NumeralColor.Y, NumeralColor.Z, 0.95f * fade) : new Vector4(1, 1, 1, 0.7f * fade);
+            DashedOutline(x, StringY(position.String, chart.Strings), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+        }
+    }
+
+    /// <summary>A dashed rectangle standing across the strings at the now line, in front of where the notes land.</summary>
+    private void DashedOutline(float x, float y, float halfX, float halfY, Vector4 color)
+    {
+        const float Z = 0.16f, Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
+        // Across: dashes with gaps as long, starting and ending on a dash so the corners are drawn.
+        var across = Math.Max(2, (int)MathF.Round(halfX * 2 / (Dash * 2))) * 2 - 1;
+        var piece = halfX * 2 / across;
+        for (var i = 0; i < across; i += 2)
+        {
+            var cx = x - halfX + piece * (i + 0.5f);
+            _translucent.Add(new Vector3(cx, y + halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(cx, y - halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+        }
+        // Up the sides: a dash at each corner (the middle left open).
+        var side = halfY * 0.6f;
+        foreach (var sx in (ReadOnlySpan<float>)[x - halfX, x + halfX])
+        {
+            _translucent.Add(new Vector3(sx, y + halfY - side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(sx, y - halfY + side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
         }
     }
 

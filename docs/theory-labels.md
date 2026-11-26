@@ -14,8 +14,9 @@ the song details. Branch `theory-labels`.
   passage (a passage in the same scale right after another gets the line only). The highway shows the passage
   being played, or coming within 2 s, under the section heading: "E minor pentatonic  A5 down to G3 · frets 12–15".
 - **Scale positions** (branch `scale-positions`, asked for by the user 2026-11-26): while a passage plays (from a second
-  before it), the highway ghosts its scale on the strings at the now line: a light blue dot on every fret of the scale,
-  a bigger gold one on the root, over the frets the passage uses (at least a 4-fret box; open strings behind the nut
+  before it), the highway shows its scale on the strings at the now line: a white dashed outline of a note on every
+  fret of the scale (gold on the root), so a note of the scale lands inside one (the user's idea; round dots got mixed
+  up with the inlays), over the frets the passage uses (at least a 4-fret box; open strings behind the nut
   when it plays them). A passage that moves further than a hand spans (more than 5 frets) shows only the frets around
   the hand position half a second ahead. Profiles → "Scale positions on the highway" (on by default,
   `ViewSettings.ScalePositions`; greyed out when Music theory is off). Data: `ScalePhrase.Positions`/`Wanders`.
