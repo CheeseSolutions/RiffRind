@@ -30,7 +30,7 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
   | | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9-h12 |
   |---|---|---|---|---|---|---|---|---|
   | Her DI | -2 | -13 | -35 | -20 | -21 | -36 | -53 | -56 to -82 |
-  | First synth (white-noise burst) | -3 to -6 | -2 to -9 | -4 to -9 | ... flat to h12 at about -5 to -16 |||||
+  | First synth (white-noise burst) | -3 to -6 | -2 to -9 | -4 to -9 | -4 to -9 | 0 to -16 | 4 to -12 | -3 to -15 | 1 to -16 |
   | Now | -4 | -11 | -44 | -25 | -32 | -36 | -62 | -45 to -78 |
 
   What changed: the pluck is the string's shape when the pick lets go (a triangle with its apex where it is struck,
