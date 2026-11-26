@@ -330,6 +330,7 @@ internal sealed class SetupScreen : IScreen
                 }
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
+                DrawPluckNeck(ui, run);
                 ui.Meter(_shell.T("settings.level"), (float)Math.Clamp((run.LevelDb + 60) / 60, 0, 1), warn: 0.8f, bad: 0.98f);
                 Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
                 ui.BeginRow([0, 0]);
@@ -368,6 +369,44 @@ internal sealed class SetupScreen : IScreen
                 ui.EndRow();
                 break;
         }
+    }
+
+    /// <summary>
+    /// Where to pick, on the tuner's neck: the string breathes, a dot on the fret to hold (a ring off the nut for the
+    /// open string), and a tick on every string that is done.
+    /// </summary>
+    private static readonly string FrettedLabel = GuitarCalibrationRun.Fretted.ToString();
+    private Tuning? _neckTuning;
+    private string[] _neckNames = [];
+
+    private void DrawPluckNeck(Ui.Ui ui, GuitarCalibrationRun run)
+    {
+        var tuning = run.Tuning;
+        var n = tuning.StringCount;
+        if (run.Target >= run.Targets.Count) return;
+        if (!ReferenceEquals(tuning, _neckTuning))
+        {
+            _neckTuning = tuning;
+            _neckNames = [.. tuning.Strings.Select(m => Notes.Name(m, tuning.PrefersFlats, signs: true))];
+        }
+        var (target, fret) = run.Targets[run.Target];
+        var view = App.Settings.ProfileOf(run.Seat).View;
+        var theme = ui.Theme;
+        var neck = ui.Fretboard(ui.Reserve(Ui.Ui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
+        var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
+        for (var i = 0; i < n; i++)
+        {
+            var c = theme.Strings.Color(i, n);
+            if (i == target) ui.FretboardString(neck, i, c, 1, breath * 0.6f);
+            else ui.FretboardString(neck, i, c with { W = 0.45f });
+        }
+        for (var i = 0; i < n; i++)
+        {
+            // Both of a string's picks (open, then fretted) come before the next string's.
+            var done = run.Target >= 2 * i + 2;
+            ui.FretboardPeg(neck, i, _neckNames[i], theme.Strings.Color(i, n), i == target, done ? "✓" : default, theme.Good);
+        }
+        ui.FretboardDot(neck, target, fret, theme.Strings.Color(target, n), fret > 0 ? FrettedLabel : default);
     }
 
     /// <summary>The calibration's last finding in words.</summary>

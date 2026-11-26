@@ -51,6 +51,9 @@ public sealed class HighwayView : IDisposable
     /// <summary>Detection results to show (hit flashes, missed notes greyed); null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
 
+    /// <summary>Seconds between the rings the note to play sends out while the song waits; how long a wrong attack flashes.</summary>
+    private const double RingPeriod = 1.1, WrongFlash = 0.6;
+    private float _neckCenter, _neckHalf = 10;
     private static readonly Vector4 HitColor = new(0.45f, 1f, 0.55f, 1), MissColor = new(0.55f, 0.16f, 0.15f, 1), MissFlash = new(1f, 0.15f, 0.1f, 1);
     /// <summary>How long a hit or miss effect lasts, from its verdict.</summary>
     private const double Effect = 0.45;
@@ -158,8 +161,8 @@ public sealed class HighwayView : IDisposable
         var frets = NeckFrets(chart);
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
-        var neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
-        var neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
+        var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
+        var neckHalf = _neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
         _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
         for (var f = 0; f <= frets; f++)
         {
@@ -438,7 +441,7 @@ public sealed class HighwayView : IDisposable
             }
             if (expected)
             {
-                ExpectedNote(note, results!, x, y, halfX, color, time);
+                ExpectedNote(i, note, results!, x, y, halfX, color, time);
                 continue;
             }
             if (dense || age > keep) continue;
@@ -482,26 +485,40 @@ public sealed class HighwayView : IDisposable
     }
 
     /// <summary>
-    /// The note to play while the song waits for it: on the line once the song reaches it, bigger, pulsing while the
-    /// song stands still, its fret number and techniques above it; a wrong attack makes it flare (instead of a "miss").
+    /// The note to play while the song waits for it: its own colour and size (a washed-out, swollen gem hid which string
+    /// it was on), a crisp outline that sends rings outward while the song stands still, and its whole string lit at
+    /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
+    /// is missing), the others stay calm. Its fret number and techniques above it.
     /// </summary>
-    private void ExpectedNote(in Note note, NoteResults r, float x, float y, float halfX, Vector4 color, double time)
+    private void ExpectedNote(int index, in Note note, NoteResults r, float x, float y, float halfX, Vector4 color, double time)
     {
         var z = Z(Math.Max(note.Time, time), time);
         var atLine = note.Time <= time + 0.02;
-        // The song's time stands still while it waits: the pulse runs on the wall clock.
-        var pulse = r.Waiting ? 0.5f + 0.5f * MathF.Sin((float)(Stopwatch.GetTimestamp() % Stopwatch.Frequency / (double)Stopwatch.Frequency * Math.PI * 2)) : 0;
-        var wrong = NoteResults.WallNow - r.WrongAt is var ago and >= 0 and < 0.5 ? (float)(1 - ago / 0.5) : 0;
-        var grow = atLine ? 1.15f + 0.1f * pulse + 0.25f * wrong : 1;
+        // The song's time stands still while it waits: the rings run on the wall clock.
+        var wall = NoteResults.WallNow;
+        var phase = (float)(wall % RingPeriod / RingPeriod);
+        var wrongAgo = wall - r.WrongAt;
+        var wrong = wrongAgo is >= 0 and < WrongFlash && !r.HeardInWrong(index) ? (float)(1 - wrongAgo / WrongFlash) : 0;
         var halfY = note.Has(Technique.Harmonic) || note.Has(Technique.PinchHarmonic) ? 0.13f : 0.085f;
         if (note.Fret == 0) halfY *= 0.6f;
-        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * grow, halfY * grow, 0.14f), Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.25f * pulse), glow: atLine ? 0.6f + 0.4f * pulse : 0.3f);
+        // Saturated: lighter shades of the string colours look alike (pale orange, pale yellow, pale pink).
+        var bright = color with { W = 1 };
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.25f); // glow whitens: little of it
         if (atLine)
         {
-            // A ring of light around it, and the fret under it lit, so the eye finds where to play.
-            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.35f + 0.15f * pulse), halfY * 2.2f, 0.16f), Vector4.Lerp(color, new Vector4(1, 1, 1, 1), 0.4f) with { W = 0.35f + 0.25f * pulse }, glow: 1);
-            if (wrong > 0) _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.5f + 0.5f * (1 - wrong)), halfY * 3f, 0.2f), new Vector4(1f, 0.8f, 0.3f, 0.7f * wrong), glow: 1);
-            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.5f + 0.3f * pulse }, glow: 1);
+            // The string to play on, lit end to end, and the fret under the note.
+            _opaque.Add(new Vector3(_neckCenter, y, 0.001f), new Vector3(_neckHalf, 0.032f, 0.032f), bright, glow: 0.2f);
+            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.55f }, glow: 0.3f);
+            // The outline, and while the song waits a ring leaving it every RingPeriod.
+            Outline(x, y, 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f);
+            if (r.Waiting)
+                Outline(x, y, 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f);
+            if (wrong > 0)
+            {
+                var amber = new Vector4(1f, 0.62f, 0.12f, 1);
+                Outline(x, y, 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, amber with { W = wrong }, _translucent, 0.4f);
+                _translucent.Add(new Vector3(_neckCenter, y, 0.002f), new Vector3(_neckHalf, 0.045f, 0.045f), amber with { W = 0.8f * wrong }, glow: 0.4f);
+            }
         }
         if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;
         var px = Math.Clamp(26 * scale, 14, 40) * _textScale * (atLine ? 1.2f : 1);
@@ -512,6 +529,16 @@ public sealed class HighwayView : IDisposable
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
         }
         TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
+    }
+
+    /// <summary>A rectangle's outline in the strings' plane: four thin bars <paramref name="pad"/> outside the box.</summary>
+    private static void Outline(float x, float y, float z, float halfX, float halfY, float pad, float thick, Vector4 color, BoxBatch batch, float glow)
+    {
+        float w = halfX + pad, h = halfY + pad;
+        batch.Add(new Vector3(x, y + h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
+        batch.Add(new Vector3(x, y - h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
+        batch.Add(new Vector3(x - w, y, z), new Vector3(thick, h, thick), color, glow: glow);
+        batch.Add(new Vector3(x + w, y, z), new Vector3(thick, h, thick), color, glow: glow);
     }
 
     /// <summary>

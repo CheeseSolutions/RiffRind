@@ -69,6 +69,7 @@ public sealed class PlayDetection : IDisposable
     // The attack whose verdicts are coming in (a group's strings arrive together).
     private long _attackKey = -1, _attackGroup = -1;
     private int _attackSeen, _attackHits;
+    private readonly int[] _attackHeard = new int[16]; // the pitches of the current attack that sounded
 
     public NoteResults? Results { get; private set; }
     public bool Listening => _detector.Running;
@@ -256,6 +257,7 @@ public sealed class PlayDetection : IDisposable
             _attackSeen = _attackHits = 0;
         }
         _attackSeen++;
+        if (v.Hit && _attackHits < _attackHeard.Length) _attackHeard[_attackHits] = v.Midi;
         if (v.Hit) _attackHits++;
         var unpitched = v.Midi < 0;
         if (_attackSeen < (unpitched ? 1 : Math.Max(1, v.GroupSize))) return;
@@ -263,7 +265,7 @@ public sealed class PlayDetection : IDisposable
         var at = _session.ViewTime;
         if (!played)
         {
-            Results?.Wrong(); // a wrong note: the song keeps waiting, the views show the note to play
+            Results?.Wrong(_attackHeard.AsSpan(0, Math.Min(_attackHits, _attackHeard.Length))); // the song keeps waiting, the views show what is missing
             return;
         }
         var group = (int)v.GroupId;

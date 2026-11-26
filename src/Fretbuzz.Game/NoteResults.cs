@@ -93,12 +93,28 @@ public sealed class NoteResults
     /// <summary>Seconds on a steady clock, for effects that run while the song stands still.</summary>
     public static double WallNow => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
 
-    /// <summary>A wrong attack while waiting for <see cref="Next"/>: a miss in the score, shown on the note to play (not as a "miss").</summary>
-    public void Wrong()
+    private readonly int[] _heard = new int[16];
+    private int _heardCount;
+
+    /// <summary>
+    /// A wrong attack while waiting for <see cref="Next"/>: a miss in the score, shown on the note to play (not as a
+    /// "miss"). <paramref name="heard"/>: the group's pitches that did sound (a chord with a string missing), so the
+    /// views can point at the ones that didn't.
+    /// </summary>
+    public void Wrong(ReadOnlySpan<int> heard = default)
     {
         Judged++;
         Streak = 0;
         WrongAt = WallNow;
+        _heardCount = Math.Min(heard.Length, _heard.Length);
+        heard[.._heardCount].CopyTo(_heard);
+    }
+
+    /// <summary>Whether note <paramref name="note"/> (of <see cref="Next"/>) sounded in the latest wrong attack.</summary>
+    public bool HeardInWrong(int note)
+    {
+        if (DetectionPlan.AttackPitch(Chart.Notes[note], Chart.Track) is not { } midi) return false;
+        return _heard.AsSpan(0, _heardCount).Contains(midi);
     }
 
     /// <summary>Records the verdict on one pitch of a group (every note of the group with that pitch).</summary>
