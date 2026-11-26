@@ -73,4 +73,4 @@ Unit tests (`Fretbuzz.Music.Tests/TheoryTests`, `Fretbuzz.Game.Tests/SongKeysTes
 
 - The player can't correct a key yet (planned: kept in `<chart>.fretbuzz.json`, set from the song details).
 - Scale positions ghosted on the highway's neck.
-- Not tried by the user in the game.
+- Checked by the user in the game (2026-11-26): "look ok".
