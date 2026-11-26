@@ -17,8 +17,10 @@ public static class EngineAbi
     /// 7: the song stream (fb_song_create, fb_song_destroy; <see cref="SongStream"/> layout).
     /// 8: taps carry the timing of their last block (<see cref="NativeFloatRing.ReadTime"/>), for input timestamps.
     /// 9: fb_native_request speaks <see cref="NativePluginRequest"/> / <see cref="NativePluginResponse"/> (instance details under "info").
+    /// 10: input feeds (fb_feed_create, fb_feed_destroy): a mono <see cref="NativeFloatRing"/> added to an input before
+    ///     its chain (a synthesized part heard through a tone).
     /// </summary>
-    public const int Version = 9;
+    public const int Version = 10;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
     /// <summary>Devices one <see cref="IEngine.ListDevices"/> call returns at most.</summary>

@@ -19,7 +19,7 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(9, EngineAbi.Version);
+        Assert.Equal(10, EngineAbi.Version);
         Assert.Equal(0x31534246, SongStream.Magic); // "FBS1": bump it (and the version) when the SongStream layout changes
         Assert.Equal(64, Unsafe.SizeOf<BridgeHeader>());   // PluginBridge's slot offset depends on it
         Assert.Equal(32, Unsafe.SizeOf<BridgeSlot>());
@@ -84,6 +84,8 @@ public class EngineAbiTests
         public EngineStatus GetStatus() => default;
         public SongStream CreateSongStream(int frames) => default;
         public void DestroySongStream(SongStream stream) { }
+        public NativeFloatRing CreateFeed(int input, int frames) => default;
+        public void DestroyFeed(NativeFloatRing feed) { }
         public string? SetChain(int input, ChainSpec chain) => null;
         public void SetBlockParam(int input, int block, int param, float value) { }
         public void SetBlockEnabled(int input, int block, bool enabled) { }

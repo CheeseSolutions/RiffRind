@@ -94,6 +94,11 @@ public static class EngineApi
 
     public static void DestroySongStream(nint stream) => EngineCore.DestroySongStream(new SongStream(stream));
 
+    /// <summary>Creates an input feed (a <see cref="NativeFloatRing"/>); 0 if the input has one already.</summary>
+    public static nint CreateFeed(int input, int frames) => EngineCore.CreateFeed(input, frames).Pointer;
+
+    public static void DestroyFeed(nint feed) => EngineCore.DestroyFeed(new NativeFloatRing(feed));
+
     /// <summary>Installs an input's chain from <see cref="ChainSpec"/> JSON (UTF-8). Null on success, else the error.</summary>
     public static string? SetChain(int input, ReadOnlySpan<byte> json)
     {

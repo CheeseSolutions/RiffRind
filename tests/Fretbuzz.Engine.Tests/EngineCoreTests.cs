@@ -359,6 +359,38 @@ public unsafe class EngineCoreTests
         Assert.True(callbacks > 100, $"{callbacks} callbacks");
     }
 
+    // ---------------- input feeds ----------------
+
+    [Fact]
+    public void A_feed_plays_into_its_input_before_the_chain_and_the_input_tap_does_not_hear_it()
+    {
+        var feed = EngineCore.CreateFeed(0, 4096);
+        var tap = EngineCore.CreateTap(TapSpec.Of(4096, TapSource.Input(0)));
+        try
+        {
+            Assert.True(EngineCore.CreateFeed(0, 4096).IsNull); // one per input
+            Array.Fill(_in, 0.25f);
+            var samples = new float[N + N / 2];
+            Array.Fill(samples, 0.5f);
+            Assert.Equal(samples.Length, feed.Write(samples));
+            Run();
+            Assert.All(_l, v => Assert.Equal(0.75f, v, 5)); // the guitar and the feed
+            Run();
+            Assert.Equal(0.75f, _l[N / 2 - 1], 5);
+            Assert.Equal(0.25f, _l[N / 2], 5); // the feed ran dry: the guitar alone
+            var heard = new float[2 * N];
+            Assert.Equal(2 * N, tap.Read(heard));
+            Assert.All(heard, v => Assert.Equal(0.25f, v, 5));
+        }
+        finally
+        {
+            EngineCore.DestroyTap(tap);
+            EngineCore.DestroyFeed(feed);
+        }
+        Run();
+        Assert.All(_l, v => Assert.Equal(0.25f, v, 5));
+    }
+
     // ---------------- song stream ----------------
 
     /// <summary>Writes stereo frames: left = value, right = -value.</summary>

@@ -81,6 +81,9 @@ public static unsafe class EngineCore
     // The song's backing audio (M8): one stream, published by pointer like a tap.
     private static nint _song;
     private static readonly Lock SongLock = new(); // control threads only
+    // Input feeds: mono rings added to an input before its chain, published by pointer like the song.
+    private static readonly nint[] Feeds = new nint[MaxInputs];
+    private static readonly float* FeedBuffer = Alloc();
 
     /// <summary>Odd while a callback is running; lets <see cref="DestroyTap"/> wait until no callback still uses a ring.</summary>
     private static long _callbackGeneration;
@@ -189,6 +192,39 @@ public static unsafe class EngineCore
             Volatile.Write(ref _song, 0);
             WaitForCallbackBoundary();
             stream.Free();
+        }
+    }
+
+    // ---------------- input feeds ----------------
+
+    /// <summary>
+    /// A feed for input <paramref name="input"/>: mono samples at the device rate (at least <paramref name="frames"/> of
+    /// buffer) that the audio thread adds to the input after its gain and before its chain, as if the guitar played
+    /// them. The taps (tuner, detection, recordings) don't hear them. Null if the input has one already. Control thread.
+    /// </summary>
+    public static NativeFloatRing CreateFeed(int input, int frames)
+    {
+        if (input is < 0 or >= MaxInputs) return default;
+        lock (SongLock)
+        {
+            if (Feeds[input] != 0) return default;
+            var ring = NativeFloatRing.Allocate(Math.Clamp(frames, 1024, 1 << 24));
+            Volatile.Write(ref Feeds[input], ring.Pointer);
+            return ring;
+        }
+    }
+
+    /// <summary>Stops reading a feed and frees it once no callback can still be using it. Control thread.</summary>
+    public static void DestroyFeed(NativeFloatRing feed)
+    {
+        if (feed.IsNull) return;
+        lock (SongLock)
+        {
+            var input = Array.IndexOf(Feeds, feed.Pointer);
+            if (input < 0) return;
+            Volatile.Write(ref Feeds[input], 0);
+            WaitForCallbackBoundary();
+            feed.Free();
         }
     }
 
@@ -321,6 +357,13 @@ public static unsafe class EngineCore
                 }
             }
             else new Span<float>(ChainL, frames).Clear();
+            // A feed plays into the input (after the meters: they show the guitar).
+            var feed = Volatile.Read(ref Feeds[k]);
+            if (feed != 0)
+            {
+                var fed = new NativeFloatRing(feed).Read(new Span<float>(FeedBuffer, frames));
+                for (var i = 0; i < fed; i++) ChainL[i] += FeedBuffer[i];
+            }
             CurrentInGains[k] = target;
             if (clipped) InClips[k]++;
             if (peak > Volatile.Read(ref InPeaks[k])) Volatile.Write(ref InPeaks[k], peak);
