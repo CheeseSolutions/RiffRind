@@ -4,16 +4,23 @@ using Silk.NET.OpenGL;
 namespace Fretbuzz.Render;
 
 /// <summary>
+/// What a box of <see cref="BoxBatch"/> is cut to. <see cref="Disc"/>: round across x and y (a coin standing up,
+/// facing the camera); <see cref="FloorDisc"/>: round across x and z (lying flat). The edge is smoothed over a pixel.
+/// </summary>
+public enum BoxShape { Box, Disc, FloorDisc }
+
+/// <summary>
 /// Axis-aligned or skewed boxes drawn instanced in one call, with simple directional light and distance fog.
 /// A box can be sheared along x and y over its depth (<c>skew</c>, <c>skewY</c>: offset per unit z), so boxes laid
-/// end to end draw a continuous curve: slides, bends and vibrato tails. Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
+/// end to end draw a continuous curve: slides, bends and vibrato tails. A box can also be cut round (<see cref="BoxShape"/>).
+/// Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
 /// </summary>
 public sealed class BoxBatch : IDisposable
 {
-    private const int Floats = 13; // center xyz, half xyz, rgba, skew x, glow, skew y
+    private const int Floats = 14; // center xyz, half xyz, rgba, skew x, glow, skew y, shape
     private readonly GL _gl;
     private readonly uint _program, _vao, _cube, _instances;
-    private readonly int _uViewProj, _uLight, _uFog, _uFogColor;
+    private readonly int _uViewProj, _uLight, _uFog, _uFogColor, _uOpaque;
     private readonly float[] _data;
     private readonly int _max;
     private int _count;
@@ -31,30 +38,43 @@ public sealed class BoxBatch : IDisposable
             layout(location = 3) in vec3 iHalf;
             layout(location = 4) in vec4 iColor;
             layout(location = 5) in vec3 iSkewGlow; // x skew, glow, y skew
+            layout(location = 6) in float iShape;
             uniform mat4 uViewProj;
-            out vec3 vNormal; out vec4 vColor; out float vDepth; out float vGlow;
+            out vec3 vNormal; out vec4 vColor; out float vDepth; out float vGlow; out vec3 vLocal; flat out int vShape;
             void main() {
                 vec3 world = iCenter + aPos * iHalf;
                 world.x += (world.z - iCenter.z) * iSkewGlow.x;
                 world.y += (world.z - iCenter.z) * iSkewGlow.z;
                 gl_Position = uViewProj * vec4(world, 1.0);
                 vNormal = aNormal; vColor = iColor; vDepth = -world.z; vGlow = iSkewGlow.y;
+                vLocal = aPos; vShape = int(iShape + 0.5);
             }
             """, """
             #version 330 core
-            in vec3 vNormal; in vec4 vColor; in float vDepth; in float vGlow;
-            uniform vec3 uLight; uniform vec2 uFog; uniform vec3 uFogColor;
+            in vec3 vNormal; in vec4 vColor; in float vDepth; in float vGlow; in vec3 vLocal; flat in int vShape;
+            uniform vec3 uLight; uniform vec2 uFog; uniform vec3 uFogColor; uniform int uOpaque;
             out vec4 color;
             void main() {
+                // Round shapes: how much of the pixel lies inside the circle (smooth over one pixel).
+                float cover = 1.0;
+                if (vShape != 0) {
+                    vec2 p = vShape == 1 ? vLocal.xy : vLocal.xz;
+                    float r = length(p);
+                    cover = clamp((1.0 - r) / max(fwidth(r), 1e-4) + 0.5, 0.0, 1.0);
+                    if (cover <= 0.0) discard;
+                }
                 float l = mix(0.5 + 0.5 * max(dot(normalize(vNormal), uLight), 0.0), 1.0, vGlow);
                 float fog = clamp((vDepth - uFog.x) / max(uFog.y - uFog.x, 0.001), 0.0, 1.0);
-                color = vec4(mix(vColor.rgb * l + vGlow * 0.35, uFogColor, fog), vColor.a * (1.0 - fog * 0.6));
+                // Opaque boxes: alpha is the coverage only (alpha to coverage smooths the round edges).
+                float a = uOpaque != 0 ? cover : vColor.a * (1.0 - fog * 0.6) * cover;
+                color = vec4(mix(vColor.rgb * l + vGlow * 0.35, uFogColor, fog), a);
             }
             """);
         _uViewProj = gl.GetUniformLocation(_program, "uViewProj");
         _uLight = gl.GetUniformLocation(_program, "uLight");
         _uFog = gl.GetUniformLocation(_program, "uFog");
         _uFogColor = gl.GetUniformLocation(_program, "uFogColor");
+        _uOpaque = gl.GetUniformLocation(_program, "uOpaque");
 
         var cube = new List<float>();
         void Face(Vector3 n, Vector3 u, Vector3 v)
@@ -79,9 +99,9 @@ public sealed class BoxBatch : IDisposable
         _instances = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _data, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
-        uint[] sizes = [3, 3, 4, 3];
+        uint[] sizes = [3, 3, 4, 3, 1];
         var offset = 0;
-        for (uint a = 0; a < 4; a++)
+        for (uint a = 0; a < 5; a++)
         {
             gl.EnableVertexAttribArray(2 + a);
             gl.VertexAttribPointer(2 + a, (int)sizes[a], VertexAttribPointerType.Float, false, Floats * 4, offset * 4);
@@ -94,14 +114,14 @@ public sealed class BoxBatch : IDisposable
     public int Count => _count;
     public void Clear() => _count = 0;
 
-    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0, float skewY = 0)
+    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0, float skewY = 0, BoxShape shape = BoxShape.Box)
     {
         if (_count >= _max) return;
         var d = _data.AsSpan(_count++ * Floats, Floats);
         d[0] = center.X; d[1] = center.Y; d[2] = center.Z;
         d[3] = half.X; d[4] = half.Y; d[5] = half.Z;
         d[6] = color.X; d[7] = color.Y; d[8] = color.Z; d[9] = color.W;
-        d[10] = skew; d[11] = glow; d[12] = skewY;
+        d[10] = skew; d[11] = glow; d[12] = skewY; d[13] = (float)shape;
     }
 
     /// <summary>
@@ -119,18 +139,24 @@ public sealed class BoxBatch : IDisposable
             _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
             _gl.DepthMask(false);
         }
-        else _gl.Disable(EnableCap.Blend);
+        else
+        {
+            _gl.Disable(EnableCap.Blend);
+            _gl.Enable(EnableCap.SampleAlphaToCoverage);
+        }
         _gl.UseProgram(_program);
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11); // the 16 floats, row-major, from the first one
         _gl.Uniform3(_uLight, light.X, light.Y, light.Z);
         _gl.Uniform2(_uFog, fogStart, fogEnd);
         _gl.Uniform3(_uFogColor, fogColor.X, fogColor.Y, fogColor.Z);
+        _gl.Uniform1(_uOpaque, translucent ? 0 : 1);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));
         _gl.BindVertexArray(_vao);
         _gl.DrawArraysInstanced(PrimitiveType.Triangles, 0, 36, (uint)_count);
         _gl.BindVertexArray(0);
         _gl.DepthMask(true);
+        _gl.Disable(EnableCap.SampleAlphaToCoverage);
         _gl.Disable(EnableCap.DepthTest);
     }
 

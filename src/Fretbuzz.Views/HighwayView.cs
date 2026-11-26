@@ -33,6 +33,8 @@ public sealed class HighwayView : IDisposable
 
     private readonly BoxBatch _opaque, _translucent;
     private readonly TextBatch _text;
+    /// <summary>Technique marks drawn over the picture (bend arrows, vibrato waves), under the text.</summary>
+    private readonly ShapeBatch _shapes;
     private readonly char[] _buffer = new char[128];
     private readonly HighwayCamera _camera = new();
     private float _camX, _camWidth = 4, _zoom = 1.1f;
@@ -60,6 +62,7 @@ public sealed class HighwayView : IDisposable
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
         _text = new TextBatch(renderer, font);
+        _shapes = new ShapeBatch(renderer, 4096);
     }
 
     private float Mirror => Settings.LeftHanded ? -1f : 1f;
@@ -93,6 +96,7 @@ public sealed class HighwayView : IDisposable
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
+        _shapes.Flush(width, height);
         _text.Flush(width, height);
         target.End();
     }
@@ -194,10 +198,10 @@ public sealed class HighwayView : IDisposable
             var size = new Vector3(r, 0.004f, r);
             if (f % 12 == 0)
             {
-                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay);
-                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay);
+                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
             }
-            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay);
+            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
             if (gaps < 0) continue;
             var dot = MathF.Min(0.065f, 0.09f * w);
             if (f % 12 == 0)
@@ -218,14 +222,9 @@ public sealed class HighwayView : IDisposable
     /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
     private float GapY(int gap, int strings) => (StringY(gap, strings) + StringY(gap + 1, strings)) / 2;
 
-    /// <summary>A round inlay standing just behind the strings (an octagon of three thin boxes).</summary>
-    private void Dot(float x, float y, float r, Vector4 color)
-    {
-        const float Z = -0.03f, Depth = 0.004f;
-        _opaque.Add(new Vector3(x, y, Z), new Vector3(r, r * 0.41f, Depth), color);
-        _opaque.Add(new Vector3(x, y, Z), new Vector3(r * 0.41f, r, Depth), color);
-        _opaque.Add(new Vector3(x, y, Z), new Vector3(r * 0.71f, r * 0.71f, Depth), color);
-    }
+    /// <summary>A round inlay standing just behind the strings.</summary>
+    private void Dot(float x, float y, float r, Vector4 color) =>
+        _opaque.Add(new Vector3(x, y, -0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
 
     private void DrawHandPositions(ChartData chart, double time)
     {
@@ -512,11 +511,7 @@ public sealed class HighwayView : IDisposable
             note.Fret.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
         }
-        var mark = Mark(note);
-        var bend = BendLabel(note.MaxBend);
-        var y2 = p.Y - px * 1.05f;
-        if (mark.Length > 0) { _text.AddCentered(mark, p.X, y2, px * 0.85f, new Vector4(1f, 0.85f, 0.35f, 1), face: 1); y2 -= px * 0.95f; }
-        if (bend.Length > 0) _text.AddCentered(bend, p.X, y2, px * 0.85f, new Vector4(0.6f, 0.9f, 1f, 1), face: 1);
+        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
     }
 
     /// <summary>
@@ -640,14 +635,67 @@ public sealed class HighwayView : IDisposable
             note.Fret.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
         }
-        var mark = Mark(note);
-        var bend = BendLabel(note.MaxBend);
-        if (mark.Length == 0 && bend.Length == 0) return;
-        var y2 = p.Y - px * 1.05f;
-        var yellow = new Vector4(1f, 0.85f, 0.35f, 1);
-        if (mark.Length > 0) { _text.AddCentered(mark, p.X, y2, px * 0.85f, yellow, face: 1); y2 -= px * 0.95f; }
-        if (bend.Length > 0) _text.AddCentered(bend, p.X, y2, px * 0.85f, new Vector4(0.6f, 0.9f, 1f, 1), face: 1);
+        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
     }
+
+    private static readonly Vector4 MarkColor = new(1f, 0.85f, 0.35f, 1), BendColor = new(0.6f, 0.9f, 1f, 1);
+
+    /// <summary>
+    /// A note's technique marks stacked upward from <paramref name="y"/> (centre of the lowest row) over
+    /// <paramref name="x"/>: its letter mark (PM, h, /...), a bend arrow with the amount ("full", "½"), a vibrato
+    /// wave, tremolo slashes. <paramref name="px"/>: the fret number's size.
+    /// </summary>
+    private void TechniqueMarks(in Note note, float x, float y, float px)
+    {
+        var size = px * 0.85f;
+        var row = px * 0.95f;
+        var thick = MathF.Max(1.5f, size * 0.12f);
+        var mark = Mark(note);
+        if (mark.Length > 0) { _text.AddCentered(mark, x, y, size, MarkColor, face: 1); y -= row; }
+        if (note.MaxBend > 0)
+        {
+            var amount = BendAmount(note.MaxBend);
+            var textWidth = _text.Font.Width(amount, size, 1);
+            float icon = size * 0.7f, gap = size * 0.12f;
+            var left = x - (icon + gap + textWidth) / 2;
+            // A string pushed up: right along the fret, then curving up into the head.
+            float x0 = left, y0 = y + size * 0.42f, x1 = left + icon * 0.75f, y1 = y - size * 0.2f, head = size * 0.3f;
+            float px0 = x0, py0 = y0;
+            for (var i = 1; i <= 8; i++)
+            {
+                var t = i / 8f;
+                var u = 1 - t;
+                float qx = u * u * x0 + 2 * u * t * x1 + t * t * x1, qy = u * u * y0 + 2 * u * t * y0 + t * t * y1;
+                _shapes.Line(px0, py0, qx, qy, thick, BendColor);
+                (px0, py0) = (qx, qy);
+            }
+            _shapes.Quad(new(x1, y1 - head), new(x1 + head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), BendColor);
+            _text.Add(amount, left + icon + gap, y - size * 0.62f, size, BendColor, face: 1);
+            y -= row;
+        }
+        if (note.Has(Technique.Vibrato))
+        {
+            // A smooth wave, two periods.
+            float width = size * 1.5f, amp = size * 0.16f, left = x - width / 2, prevX = left, prevY = y;
+            for (var i = 1; i <= 16; i++)
+            {
+                var t = i / 16f;
+                float wx = left + width * t, wy = y - amp * MathF.Sin(t * MathF.PI * 4);
+                _shapes.Line(prevX, prevY, wx, wy, thick, MarkColor);
+                (prevX, prevY) = (wx, wy);
+            }
+            y -= row;
+        }
+        if (note.Has(Technique.Tremolo))
+            for (var k = -1; k <= 1; k++)
+            {
+                var tx = x + k * size * 0.28f;
+                _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, MarkColor);
+            }
+    }
+
+    /// <summary>A bend's amount in steps without the arrow ("full", "½"): the highway draws the arrow.</summary>
+    internal static string BendAmount(double semitones) => BendLabel(semitones) is { Length: > 1 } label ? label[1..] : "";
 
     private static string Mark(in Note n) =>
         n.Has(Technique.Mute) ? "X" : n.Has(Technique.PalmMute) ? "PM" : n.Has(Technique.PinchHarmonic) ? "PH" :
@@ -754,5 +802,6 @@ public sealed class HighwayView : IDisposable
         _opaque.Dispose();
         _translucent.Dispose();
         _text.Dispose();
+        _shapes.Dispose();
     }
 }
