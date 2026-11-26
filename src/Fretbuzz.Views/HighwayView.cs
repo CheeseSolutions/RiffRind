@@ -85,6 +85,7 @@ public sealed class HighwayView : IDisposable
         _translucent.Clear();
         DrawNeck(chart, time);
         DrawHandPositions(chart, time);
+        DrawScalePositions(chart, time);
         DrawBeats(chart, time);
         DrawChords(chart, time);
         DrawNotes(chart, time);
@@ -244,6 +245,44 @@ public sealed class HighwayView : IDisposable
             var x1 = FretLineX(h.Fret - 1 + Math.Max(1, h.Width));
             _translucent.Add(new Vector3((x0 + x1) / 2, -0.012f, (z0 + z1) / 2), new Vector3(MathF.Abs(x1 - x0) / 2, 0.004f, (z0 - z1) / 2),
                 new Vector4(0.35f, 0.55f, 1f, 0.16f));
+        }
+    }
+
+    /// <summary>
+    /// The scale of the passage being played, ghosted on the strings where the hand is (<see cref="ScalePhrase.Positions"/>):
+    /// a dot on every fret of the scale, bigger and gold on its root. Fades in a second before the passage. A passage that
+    /// moves along the neck shows the frets around the hand only (the hand position a moment ahead, so the dots are
+    /// there before the notes).
+    /// </summary>
+    private void DrawScalePositions(ChartData chart, double time)
+    {
+        const double FadeIn = 1.0, FadeOut = 0.4;
+        if (Settings.Theory == TheoryLabels.Off || !Settings.ScalePositions) return;
+        var p = chart.Theory.PhraseAt(time - FadeOut, ahead: FadeIn + FadeOut);
+        if (p < 0) return;
+        var phrase = chart.Theory.Phrases[p];
+        var fade = (float)Math.Clamp(Math.Min((time - phrase.Start + FadeIn) / 0.5, (phrase.End + FadeOut - time) / FadeOut), 0, 1);
+        if (fade <= 0) return;
+        var capo = chart.Track.Capo;
+        int from = 0, to = int.MaxValue;
+        if (phrase.Wanders && chart.HandAt(time + 0.5) is { } hand)
+        {
+            from = hand.Fret - 1;
+            to = hand.Fret + Math.Max(4, hand.Width);
+        }
+        foreach (var position in phrase.Positions)
+        {
+            if (position.String >= chart.Strings) continue;
+            if (position.Fret > capo && (position.Fret < from || position.Fret > to)) continue;
+            // An open string: just behind the nut (or the capo).
+            var x = position.Fret > capo ? FretX(position.Fret) : FretLineX(capo) - Mirror * 0.1f;
+            var r = (position.Root ? 0.095f : 0.068f) * MathF.Min(1, FretScale.Width(Math.Max(1, position.Fret)) * 1.4f);
+            var color = position.Root ? new Vector4(NumeralColor.X, NumeralColor.Y, NumeralColor.Z, 0.95f * fade) : new Vector4(ScaleColor.X, ScaleColor.Y, ScaleColor.Z, 0.8f * fade);
+            var y = StringY(position.String, chart.Strings);
+            const float Z = 0.03f, Depth = 0.004f, Glow = 0.8f;
+            _translucent.Add(new Vector3(x, y, Z), new Vector3(r, r * 0.41f, Depth), color, glow: Glow);
+            _translucent.Add(new Vector3(x, y, Z), new Vector3(r * 0.41f, r, Depth), color, glow: Glow);
+            _translucent.Add(new Vector3(x, y, Z), new Vector3(r * 0.71f, r * 0.71f, Depth), color, glow: Glow);
         }
     }
 

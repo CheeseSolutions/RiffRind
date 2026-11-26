@@ -24,4 +24,6 @@ public sealed record ViewSettings
     /// <summary>Technical tab: show fretting fingers next to the fret numbers.</summary>
     public bool ShowFingers { get; set; } = true;
     public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
+    /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="Theory"/> on).</summary>
+    public bool ScalePositions { get; set; } = true;
 }

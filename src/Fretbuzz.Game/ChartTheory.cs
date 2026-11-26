@@ -8,9 +8,14 @@ namespace Fretbuzz.Game;
 /// <summary>
 /// A single-note passage (a riff, a lick, a solo run) and the scale it comes from: "A minor pentatonic",
 /// <see cref="Detail"/> "A4 down to E3 · frets 5–8". <see cref="Repeats"/>: the same scale as the passage just before
-/// (the tab names it once).
+/// (the tab names it once). <see cref="Positions"/>: the scale's frets over the part of the neck the passage uses (the
+/// highway shows them on the strings); <see cref="Wanders"/>: the passage moves along the neck, more than a hand spans,
+/// so only the frets around the hand are worth showing at any time.
 /// </summary>
-public sealed record ScalePhrase(double Start, double End, string Name, string Detail, bool Repeats);
+public sealed record ScalePhrase(double Start, double End, string Name, string Detail, bool Repeats, ScalePosition[] Positions, bool Wanders);
+
+/// <summary>A fret of the passage's scale on one string; <see cref="Root"/>: the scale's root note.</summary>
+public readonly record struct ScalePosition(int String, int Fret, bool Root);
 
 /// <summary>
 /// What a part is made of, in music theory: chord names and their degrees, the key per section, the scale of each
@@ -22,6 +27,8 @@ public sealed class ChartTheory
     /// <summary>Notes closer than this (end of one to the start of the next) belong to one passage.</summary>
     private const double PhraseGap = 1.0;
     private const int PhraseMinimum = 6;
+    /// <summary>A scale shape spans at least this many frets (a box); a passage wider than a hand spans wanders.</summary>
+    private const int BoxFrets = 4, HandSpan = 5;
 
     private readonly Section[] _sections;
 
@@ -135,7 +142,7 @@ public sealed class ChartTheory
             {
                 var previous = phrases.Count > 0 ? phrases[^1] : null;
                 var repeats = previous is not null && previous.Name == named.Name && run[0].Time - previous.End < 8;
-                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Detail, repeats));
+                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Detail, repeats, named.Positions, named.Wanders));
             }
             run.Clear();
         }
@@ -166,7 +173,7 @@ public sealed class ChartTheory
         return [.. phrases];
     }
 
-    private (string Name, string Detail)? Name(Track track, List<Note> run)
+    private (string Name, string Detail, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
     {
         Span<double> weights = stackalloc double[12];
         for (var i = 0; i < run.Count; i++)
@@ -183,12 +190,13 @@ public sealed class ChartTheory
 
         int first = track.Pitch(run[0]), last = track.Pitch(run[^1]), low = int.MaxValue, high = int.MinValue;
         int lowFret = int.MaxValue, highFret = int.MinValue;
+        var open = false;
         foreach (var n in run)
         {
             var p = track.Pitch(n);
             low = Math.Min(low, p);
             high = Math.Max(high, p);
-            if (n.Fret <= track.Capo) continue;
+            if (n.Fret <= track.Capo) { open = true; continue; }
             lowFret = Math.Min(lowFret, n.Fret);
             highFret = Math.Max(highFret, n.Fret);
         }
@@ -197,9 +205,30 @@ public sealed class ChartTheory
             : last > first ? $"{Note(first)} up to {Note(last)}"
             : $"{Note(low)} to {Note(high)}";
         // Where the hand is, when it stays in one place (open strings don't move it).
-        var frets = lowFret <= highFret && highFret - lowFret <= 5
+        var wanders = lowFret <= highFret && highFret - lowFret > HandSpan;
+        var frets = lowFret <= highFret && !wanders
             ? lowFret == highFret ? $" · fret {lowFret}" : $" · frets {lowFret}–{highFret}" : "";
-        return (name, range + frets);
+        return (name, range + frets, Positions(track, found.Root, found.Scale, lowFret, highFret, open), wanders);
+    }
+
+    /// <summary>
+    /// The scale's frets on every string where the passage is played: its frets, widened to a box of at least
+    /// <see cref="BoxFrets"/>; the open strings when it plays them.
+    /// </summary>
+    private static ScalePosition[] Positions(Track track, int root, Scale scale, int lowFret, int highFret, bool open)
+    {
+        var capo = track.Capo;
+        if (lowFret > highFret) (lowFret, highFret) = (capo + 1, capo + BoxFrets);   // open strings only
+        highFret = Math.Max(highFret, lowFret + BoxFrets - 1);
+        var positions = new List<ScalePosition>();
+        for (var s = 0; s < track.Tuning.Length; s++)
+            for (var f = open ? capo : lowFret; f <= highFret; f++)
+            {
+                if (f > capo && f < lowFret) continue;
+                var interval = track.Tuning[s] + f - root;
+                if (scale.Has(interval)) positions.Add(new ScalePosition(s, f, (interval % 12 + 12) % 12 == 0));
+            }
+        return [.. positions];
     }
 
     private static bool Pitched(Note n) =>

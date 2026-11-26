@@ -101,6 +101,10 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
         var theory = (int)view.Theory;
         if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) Set(view with { Theory = (TheoryLabels)theory });
+        ui.BeginDisabled(view.Theory == TheoryLabels.Off);
+        var scales = view.ScalePositions;
+        if (ui.Toggle(shell.T("profiles.scalepositions"), ref scales)) Set(view with { ScalePositions = scales });
+        ui.EndDisabled();
         var colorBlind = p.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { ColorBlindStrings = colorBlind });
 

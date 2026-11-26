@@ -13,6 +13,12 @@ the song details. Branch `theory-labels`.
 - **Scales:** the tab names each single-note passage's scale in light blue over it, with a thin line along the
   passage (a passage in the same scale right after another gets the line only). The highway shows the passage
   being played, or coming within 2 s, under the section heading: "E minor pentatonic  A5 down to G3 · frets 12–15".
+- **Scale positions** (branch `scale-positions`, asked for by the user 2026-11-26): while a passage plays (from a second
+  before it), the highway ghosts its scale on the strings at the now line: a light blue dot on every fret of the scale,
+  a bigger gold one on the root, over the frets the passage uses (at least a 4-fret box; open strings behind the nut
+  when it plays them). A passage that moves further than a hand spans (more than 5 frets) shows only the frets around
+  the hand position half a second ahead. Profiles → "Scale positions on the highway" (on by default,
+  `ViewSettings.ScalePositions`; greyed out when Music theory is off). Data: `ScalePhrase.Positions`/`Wanders`.
 - **Song details** (song list → Details, pause → About this song): the key and where sections leave it, and per
   part and section its chord progression ("E5 G5 A5 C5 D5 (i5 III5 iv5 VI5 VII5) ×4"; "×4+" when the last round
   stops early; longer than 12 chords is cut with "…") and the scales played. A section listed already with the
@@ -72,5 +78,5 @@ Unit tests (`Fretbuzz.Music.Tests/TheoryTests`, `Fretbuzz.Game.Tests/SongKeysTes
 ## Open
 
 - The player can't correct a key yet (planned: kept in `<chart>.fretbuzz.json`, set from the song details).
-- Scale positions ghosted on the highway's neck.
+- Scale positions: not yet seen by the user in the game.
 - Checked by the user in the game (2026-11-26): "look ok".
