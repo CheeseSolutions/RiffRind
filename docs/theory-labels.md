@@ -79,5 +79,5 @@ Unit tests (`Fretbuzz.Music.Tests/TheoryTests`, `Fretbuzz.Game.Tests/SongKeysTes
 ## Open
 
 - The player can't correct a key yet (planned: kept in `<chart>.fretbuzz.json`, set from the song details).
-- Scale positions: not yet seen by the user in the game.
+- Scale positions: checked by the user (2026-11-26).
 - Checked by the user in the game (2026-11-26): "look ok".
