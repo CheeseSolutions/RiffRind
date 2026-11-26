@@ -224,11 +224,18 @@ public sealed class PlayDetection : IDisposable
     /// <summary>Whether a group counts as played while waiting (<see cref="NoteVerifier.Enough"/>).</summary>
     internal static bool Enough(int hits, int strings) => NoteVerifier.Enough(hits, strings);
 
-    /// <summary>The song stands where the note to play is (between the note before it and just after it): waiting goes on.</summary>
-    private bool OnTrack(ChartData chart, double chartTime)
+    private bool OnTrack(ChartData chart, double chartTime) => OnTrack(chart.Groups, _next, _followEnd, chartTime);
+
+    /// <summary>
+    /// The song stands where the note to play (<paramref name="next"/>) is: between the note before it in the chart and
+    /// just after it, so waiting goes on. Anywhere else (Restart, a seek while paused) following starts again from
+    /// there. The note before counts even when following started at <paramref name="next"/>: a song moved back to the
+    /// top must not go on waiting at a note far ahead, with everything before it let through.
+    /// </summary>
+    internal static bool OnTrack(NoteGroup[] groups, int next, int end, double chartTime)
     {
-        if (_next >= _followEnd) return _next > _followStart && chartTime >= chart.Groups[_next - 1].Time - 0.3;
-        return chartTime <= chart.Groups[_next].Time + 0.3 && (_next == _followStart || chartTime >= chart.Groups[_next - 1].Time - 0.3);
+        if (next >= end) return next > 0 && chartTime >= groups[next - 1].Time - 0.3;
+        return chartTime <= groups[next].Time + 0.3 && (next == 0 || chartTime >= groups[next - 1].Time - 0.3);
     }
 
     /// <summary>Stops the song at the note to play.</summary>

@@ -34,4 +34,21 @@ public sealed class WaitModeTests
         // Notes every 0.1 s for 3 s: no pickup, the stretch cuts the passage.
         Assert.Equal(9.99, PlayDetection.JudgedFrom(Groups([.. Enumerable.Range(0, 40).Select(k => 7 + k * 0.1)]), 10), 3);
     }
+
+    [Fact]
+    public void Waiting_goes_on_only_where_the_note_to_play_is()
+    {
+        var groups = Groups(1, 2, 3, 60, 61);
+        // Waiting at the note at 60 s (wait mode switched on while paused there).
+        Assert.True(PlayDetection.OnTrack(groups, 3, 5, 59.9));
+        Assert.True(PlayDetection.OnTrack(groups, 3, 5, 60.1));
+        // Restart: the song is back at the top. Following must start again there, not wait at 60 s.
+        Assert.False(PlayDetection.OnTrack(groups, 3, 5, 0));
+        Assert.False(PlayDetection.OnTrack(groups, 3, 5, 2.5));
+        // The first note of the chart: anywhere before it.
+        Assert.True(PlayDetection.OnTrack(groups, 0, 5, 0));
+        // Everything played: at the end, not back at the top.
+        Assert.True(PlayDetection.OnTrack(groups, 5, 5, 61.5));
+        Assert.False(PlayDetection.OnTrack(groups, 5, 5, 0));
+    }
 }
