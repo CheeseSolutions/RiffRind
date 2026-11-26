@@ -97,6 +97,13 @@ if (args.Contains("--chart"))
 
 // --synth <song file> [track] <out.wav> [--from s] [--to s]: the part played by the synthesized guitar of the song
 // tones' Listen (PartSynth), as a dry DI recording at 48 kHz starting at --from (to replay with --wait or --transcribe).
+// --compare <take.json>: the synthesized guitar against the real DI take of the same chart (Compare.cs).
+if (args.Contains("--compare"))
+{
+    if (Take.Load(args[Array.IndexOf(args, "--compare") + 1], formats) is { } compared) Compare.Run(compared);
+    return;
+}
+
 if (args.Contains("--synth"))
 {
     var rest = args.SkipWhile(a => a != "--synth").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();

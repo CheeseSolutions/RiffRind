@@ -18,12 +18,15 @@ namespace Fretbuzz.Game.Playback;
 /// </summary>
 public static class PartSynth
 {
-    /// <summary>Peak level of the result: about what a guitar's pickup brings in.</summary>
-    public const float Peak = 0.4f;
+    /// <summary>Peak level of the result: a real DI take's level (its notes sit about 23 dB under full scale, rms).</summary>
+    public const float Peak = 0.53f;
     /// <summary>How long a note without a sustain rings at most (it stops earlier at the next note on its string).</summary>
     private const double Ring = 2.5;
-    /// <summary>How long a released string takes to fall silent (a finger damping it, not a fade).</summary>
-    private const double Release = 0.03;
+    /// <summary>
+    /// After its charted sustain a string isn't stopped dead: it rings out over this long (T60). Real takes ring into
+    /// the next note; a synth that went silent between notes sounded "very clean".
+    /// </summary>
+    private const double RingOut = 8;
     /// <summary>A ringing string the pick strikes again: it dips under the pick (decaying this fast) for <see cref="Contact"/>.</summary>
     private const double Repick = 0.012, Contact = 0.004;
     /// <summary>
@@ -32,12 +35,24 @@ public static class PartSynth
     /// between quick picks).
     /// </summary>
     private const double Held = 0.75, LetGo = 0.05;
-    /// <summary>The pick scraping the string: a burst of a couple of milliseconds the pickup hears past its own low-pass.</summary>
-    private const double ClickSeconds = 0.0025, ClickLevel = 0.12;
+    /// <summary>The attack's rise (a pick lets go of the string over a few milliseconds: 5 ms in real takes, no click).</summary>
+    private const double RiseMin = 0.002, RiseMax = 0.0045;
+    /// <summary>
+    /// The string's stiffness: allpass stages in the loop make higher partials go round faster, so they sit sharp of
+    /// exact multiples as on a real string (a real take: +2 cents at the 3rd partial to +25 at the 12th, against the 2nd).
+    /// </summary>
+    private const int Stiffness = 8;
+    private const double StiffnessCoefficient = -0.5;
+    /// <summary>How much of the wave's reflection the pickup hears: a real pickup is wide, its notches are shallow.</summary>
+    private const double PickupDepth = 0.5;
+    /// <summary>The floor of a real input: 50 Hz hum and its odd harmonics, and hiss (measured on DI takes, about -85 dBFS).</summary>
+    private const double HumDb = -92, HissDb = -92;
+    /// <summary>Slow pitch drift of a held string, cents rms (a real take: 0.3).</summary>
+    private const double Drift = 0.3;
     private const double LowestHz = 25;
     /// <summary>Where the pickup sits, as a fraction of the string from the bridge (a neck pickup: a quarter; matched to a real DI take, whose 4th and 8th harmonics are missing).</summary>
     private const double PickupAt = 0.25;
-    private const double PickupHz = 2000, PickupQ = 1.0;
+    private const double PickupHz = 1600, PickupQ = 0.8;
     /// <summary>Noise in the pick's shape (a real pick isn't a clean triangle).</summary>
     private const double Noise = 0.03;
 
@@ -53,13 +68,12 @@ public static class PartSynth
         if (notes.Length == 0) return output;
         var random = new Random(seed);
         var voice = new Voice(sampleRate);
-        var clicks = new float[output.Length];
         for (var i = 0; i < notes.Length; i++)
         {
             var note = notes[i];
             // The string stops at the next note on it (or after its sustain, a moment after it for a short note).
             var stop = note.Time + Math.Max(note.Sustain + 0.05, note.Sustain > 0 ? 0 : Ring);
-            var release = Release;
+            var release = RingOut;
             for (var j = i + 1; j < notes.Length; j++)
                 if (notes[j].String == note.String && notes[j].Time > note.Time + 1e-4)
                 {
@@ -71,14 +85,14 @@ public static class PartSynth
                     break;
                 }
             var start = note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004;
-            voice.Pluck(track, note, start - from, stop - from, release, output, clicks, random);
+            voice.Pluck(track, note, start - from, stop - from, release, output, random);
         }
         PickupResonance(output, sampleRate);
-        for (var i = 0; i < output.Length; i++) output[i] += clicks[i];
         var peak = 0f;
         foreach (var x in output) peak = MathF.Max(peak, MathF.Abs(x));
         if (peak > 1e-6f)
             for (var i = 0; i < output.Length; i++) output[i] *= Peak / peak;
+        AddFloor(output, sampleRate, random);
         return output;
     }
 
@@ -116,13 +130,34 @@ public static class PartSynth
 
     private static double Hz(double midi) => 440 * Math.Pow(2, (midi - 69) / 12);
 
+    /// <summary>A real input's floor: mains hum (50 Hz, odd harmonics weaker) and a little hiss, never digital silence.</summary>
+    private static void AddFloor(float[] x, int rate, Random random)
+    {
+        var hum = Math.Pow(10, HumDb / 20);
+        var hiss = Math.Pow(10, HissDb / 20) * Math.Sqrt(3);
+        for (var i = 0; i < x.Length; i++)
+        {
+            var t = i / (double)rate;
+            var h = Math.Sin(2 * Math.PI * 50 * t) + 0.2 * Math.Sin(2 * Math.PI * 150 * t + 1) + 0.3 * Math.Sin(2 * Math.PI * 250 * t + 2);
+            x[i] += (float)(hum * h + hiss * (random.NextDouble() * 2 - 1));
+        }
+    }
+
+    /// <summary>The phase delay in samples, at <paramref name="w"/> rad/sample, of a first-order allpass (a + z⁻¹)/(1 + a z⁻¹).</summary>
+    private static double AllpassDelay(double a, double w)
+    {
+        var phase = Math.Atan2(-Math.Sin(w), a + Math.Cos(w)) - Math.Atan2(-a * Math.Sin(w), 1 + a * Math.Cos(w));
+        return -phase / w;
+    }
+
     /// <summary>One string sounding (both planes of motion); reused from note to note.</summary>
     private sealed class Voice(int rate)
     {
         private readonly float[] _a = new float[(int)(rate / LowestHz) + 8], _b = new float[(int)(rate / LowestHz) + 8];
         private readonly float[] _burst = new float[(int)(rate / LowestHz) + 8];
+        private readonly double[] _stiffA = new double[2 * Stiffness], _stiffB = new double[2 * Stiffness];
 
-        public void Pluck(Track track, in Note note, double start, double stop, double release, float[] output, float[] clicks, Random random)
+        public void Pluck(Track track, in Note note, double start, double stop, double release, float[] output, Random random)
         {
             var first = (int)Math.Round(start * rate);
             if (first < 0 || first >= output.Length || stop <= start) return;
@@ -134,7 +169,7 @@ public static class PartSynth
             var legato = note.Has(Technique.HammerOn) || note.Has(Technique.PullOff) || note.Has(Technique.Tap);
             var level = (dead ? 0.4 : legato ? 0.5 : note.Has(Technique.Accent) ? 1.25 : 1) * (0.9 + 0.2 * random.NextDouble());
             // Lower strings ring longer; a palm mute or a dead note hardly at all.
-            var t60 = dead ? 0.04 : palm ? 0.25 : 5.5 - 0.6 * note.String;
+            var t60 = dead ? 0.04 : palm ? 0.25 : 12 - 1.2 * note.String; // a real take: the fundamental loses 3 dB in 0.6 s
             // The loop filter: how much darker each trip round the string makes it.
             var damping = dead ? 0.85 : palm ? 0.6 : 0.12 + 0.03 * Math.Max(0, 3 - note.String);
             var hz0 = Hz(basePitch);
@@ -175,33 +210,32 @@ public static class PartSynth
             }
             var write = n;
             double lpA = 0, lpB = 0;
+            Array.Clear(_stiffA);
+            Array.Clear(_stiffB);
+            var rise = (int)((RiseMin + (RiseMax - RiseMin) * random.NextDouble()) * rate);
+            double drift = 0, driftTarget = 0;
             var detune = Math.Pow(2, (0.6 + 0.6 * random.NextDouble()) / 1200);
-            // The pick's scrape at the start (not on legato notes; a dead note is mostly scrape).
-            var click = legato ? 0 : ClickLevel * level * (dead ? 1.5 : 1) * (0.7 + 0.6 * random.NextDouble());
-            var clickLength = (int)(ClickSeconds * rate);
-            double clickState = 0;
 
             for (var s = first; s < last; s++)
             {
                 var t = note.Time + (s - first) / (double)rate;
-                var hz = Hz(basePitch + Offset(note, t));
+                // A held string drifts a little (a new target every 50 ms, followed smoothly).
+                if ((s - first) % (rate / 20) == 0) driftTarget = Drift * 1.7 * (random.NextDouble() * 2 - 1);
+                drift += (driftTarget - drift) * 0.0005;
+                var hz = Hz(basePitch + Offset(note, t) + drift / 100);
                 // Released: the finger lifts and damps the string within a few hundredths of a second.
                 var released = s >= stopAt;
                 var gainScale = released ? Math.Pow(10, -3 / (release * hz)) : 1;
-                var yA = Step(_a, ref lpA, ref write, hz, t60, damping, gainScale, advance: false);
-                var yB = Step(_b, ref lpB, ref write, hz * detune, t60 * 1.6, damping, gainScale, advance: true);
-                // The pickup hears the string at one point: the wave and its reflection from the bridge (a comb).
+                var yA = Step(_a, ref lpA, _stiffA, ref write, hz, t60, damping, gainScale, advance: false);
+                var yB = Step(_b, ref lpB, _stiffB, ref write, hz * detune, t60 * 1.6, damping, gainScale, advance: true);
+                // The pickup hears the string around one point: the wave and part of its reflection (a shallow comb).
                 var p = Math.Max(1, (int)Math.Round(rate / hz * PickupAt));
-                var outA = yA - _a[(write - 1 - p + size) % size];
-                var outB = yB - _b[(write - 1 - p + size) % size];
+                var outA = yA - PickupDepth * _a[(write - 1 - p + size) % size];
+                var outB = yB - PickupDepth * _b[(write - 1 - p + size) % size];
                 var sample = outA + outB;
-                if (click > 0 && s - first < clickLength)
-                {
-                    // High-passed noise under a quick decay.
-                    var white = random.NextDouble() * 2 - 1;
-                    clickState += 0.3 * (white - clickState);
-                    clicks[s] += (float)(click * (white - clickState) * (1 - (s - first) / (double)clickLength));
-                }
+                // The pick lets go over a few milliseconds.
+                var k = s - first;
+                if (k < rise) sample *= 0.5 - 0.5 * Math.Cos(Math.PI * k / rise);
                 output[s] += (float)sample;
             }
         }
@@ -210,14 +244,15 @@ public static class PartSynth
         /// One sample of a loop: read the string a fractional length back (cubic Lagrange), filter, attenuate, write.
         /// The length leaves room for the filter's phase delay at the pitch, so the pitch stays true.
         /// </summary>
-        private double Step(float[] line, ref double lp, ref int write, double hz, double t60, double p, double gainScale, bool advance)
+        private double Step(float[] line, ref double lp, double[] stiff, ref int write, double hz, double t60, double p, double gainScale, bool advance)
         {
             var size = line.Length;
             var w = 2 * Math.PI * hz / rate;
             var filterDelay = Math.Atan2(p * Math.Sin(w), 1 - p * Math.Cos(w)) / w;
             var magnitude = (1 - p) / Math.Sqrt(1 - 2 * p * Math.Cos(w) + p * p);
             var loss = Math.Pow(10, -3 / (t60 * hz)) / magnitude * gainScale;
-            var length = Math.Clamp(rate / hz - filterDelay, 3, size - 4);
+            var stiffDelay = Stiffness * AllpassDelay(StiffnessCoefficient, w);
+            var length = Math.Clamp(rate / hz - filterDelay - stiffDelay, 3, size - 4);
             var back = write - length;
             while (back < 1) back += size;
             var i = (int)back;
@@ -226,7 +261,16 @@ public static class PartSynth
             var read = xm * (-f * (f - 1) * (f - 2) / 6) + x0 * ((f + 1) * (f - 1) * (f - 2) / 2)
                      + x1 * (-(f + 1) * f * (f - 2) / 2) + x2 * ((f + 1) * f * (f - 1) / 6);
             lp = (1 - p) * read + p * lp;
-            var y = Math.Clamp(loss, 0, 0.99999) * lp;
+            // The stiffness: allpass stages (state: input, output per stage).
+            var v = lp;
+            for (var st = 0; st < Stiffness; st++)
+            {
+                var o = StiffnessCoefficient * v + stiff[2 * st] - StiffnessCoefficient * stiff[2 * st + 1];
+                stiff[2 * st] = v;
+                stiff[2 * st + 1] = o;
+                v = o;
+            }
+            var y = Math.Clamp(loss, 0, 0.99999) * v;
             line[write] = (float)y;
             if (advance) write = (write + 1) % size;
             return y;

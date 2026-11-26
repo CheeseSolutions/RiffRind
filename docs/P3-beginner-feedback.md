@@ -23,7 +23,7 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
 - `PartSynth` (Game/Playback): a part's notes as a dry pickup signal. One plucked string (digital waveguide) per note
   with a fractional delay, so the pitch follows bends, slides and vibrato. A new note on a string stops the one ringing
   there. Hammer-ons, pull-offs and taps sound softer, without a pick. Dead notes thud, palm mutes die quickly.
-  Normalized to a 0.4 peak. Rendered offline: a 20 s stretch at once. Tuned against a real take, below.
+  Normalized to a 0.53 peak (a real take's level). Rendered offline: a 20 s stretch at once. Tuned against a real take, below.
 - **Sounding like a guitar** (user: "extremely synthetic"). Measured against an E4 from her DI take (harmonics in a
   60 ms window after the attack, dB against the fundamental; the 1 ms envelope around each pick):
 
@@ -41,6 +41,28 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
   before each pick; the first synth rang on, then dropped to silence like a gate), a ringing note dips under the pick.
   Timing ±4 ms, force ±10 %, chords strummed down or up over 5 ms a string, bends eased. The transcriber now hears every
   pick of the E4 run and the dyads (it missed most of them on the first version).
+- **Second round** (user: "very clean and plasticky"; compare with any of my dry inputs). `tools/Fretbuzz.Takes
+  --compare <take.json>` renders the chart of an aligned take and measures both, note by note, on single notes that
+  ring alone: harmonics at 20, 250 and 600 ms (how they decay), partials off exact multiples, the attack, the
+  harmonics-to-noise ratio, pitch wobble, the floor before each note, the level. On the 2026-11-17 technique tour
+  take (14 notes):
+
+  | | real | before | now |
+  |---|---|---|---|
+  | timbre distance (mean dB over h2..h12 and the three times) | | 6.9 at its best fit | 4.9 |
+  | 12th partial against exact, cents | +33 | 0 | +21 |
+  | attack 10-90 % | 5 ms | 1 ms | 6 ms |
+  | pitch wobble | 0.3 cents | 0 | 0.3 |
+  | floor before a note | -52 dBFS | -178 (digital silence) | -56 |
+
+  The "clean" was mostly that last row: a real guitar is never silent. Strings ring on after their charted sustain
+  (T60 8 s; the next note on the string, or a short note's let-go, still stops them), so every note sits on what came
+  before. Under it, mains hum (50 Hz and odd harmonics) and hiss at about -90 dBFS, as on the DI takes. "Plasticky":
+  the 1 ms attack with a click (now the pick lets go over 2-4.5 ms, no click: real attacks have no burst of highs),
+  exact harmonics (now 8 allpass stages in the loop make the string stiff), a fundamental that decayed too fast (T60
+  12 s on the low E, the real fundamental loses 3 dB in 0.6 s), a deep pickup comb (now half the reflection) and a
+  2 kHz low-pass (now 1.6 kHz, Q 0.8). Every note's pitch drifts by 0.3 cents. The wait replay of the synthesized
+  lead now reaches note 84 (was 43).
 - `PartAudition` (AppCore, `AppHost.Audition`): renders the stretch, hands it to a feed on the part's seat and says
   when it has drained; the engine stopping ends it.
 - `SongTonesScreen`: Listen auditions the chosen tone (for "my own tone", the seat's gear tone) and plays the part from

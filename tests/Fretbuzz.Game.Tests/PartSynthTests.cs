@@ -56,7 +56,7 @@ public sealed class PartSynthTests
     {
         var x = PartSynth.Render(Guitar(new Note(0.1, 3, 9), new Note(0.6, 3, 7) { Sustain = 0.1 }), 0, 1.5, Rate);
         Assert.Equal(62, Pitch(x, 0.65), 1); // D4, not E4 underneath
-        var tail = x.AsSpan((int)(1.0 * Rate), Rate / 10).ToArray().Max(MathF.Abs);
-        Assert.True(tail < 1e-4f, $"rings on after its sustain: {tail}");
+        // After its sustain the string rings out (as a real one does), still D4: the E4 doesn't come back.
+        Assert.Equal(62, Pitch(x, 1.0), 1);
     }
 }
