@@ -144,3 +144,40 @@ package below is one commit. Nothing here changes what the player sees or hears,
   - all tests, Detection.Tests included
   - screenshots of play, settings, songs, studio, gear and profiles: pixel-identical
   - the NativeAOT engine republished, and a native probe with every effect in the chain
+
+## 8. Names and structure
+
+- **`Gui`.** `Fretbuzz.Ui.Ui` was named after its namespace (ADR 0011 principle 5), so the screens wrote `Ui.Ui`.
+- **App folders.**
+  - `Screens/` has the screens, one per file (`TunerScreen.cs` held five types; `TuneUpScreen` and `TuningEditScreen` have their own files now).
+  - `Panels/` has what screens share: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel` (was in `MainMenuScreen.cs`) and `TunerPanel`. Its namespace is `Fretbuzz.App.Panels`.
+- **Shell names.**
+  - `ShellApp` → `AppWindow` (the window and its loop).
+  - `Shell` → `FileManager` (`OpenFolder`).
+  - `ShellContext` stays: it is what every screen is given.
+- **Files.**
+  - `AppCore/Profile.cs` → `Profile`, `Tone`, `CustomTuningData`, `AppCoreJson`.
+  - `Music/Theory.cs` → `MusicalKey`, `ChordNamer`, `KeyFinder`, `ScaleFinder` (with `Scale`).
+  - `Ui/Theme.cs` → `Theme` (with `TextStyle`), `StringPalette`.
+- **Player, seat, input.**
+  - `SettingsStore.Player(k)` takes a player index (guests included), not a seat.
+  - `ToneEditor.Player` was an engine input and is now `Input`.
+  - `SongTones` already counted players (part k is player k's) and keeps its names.
+- **Hosting.**
+  - `NativePluginDescription` moved to `NativePlugin.cs`, since it is not CLAP's.
+  - `NativeLog`, `Utf8` and `HostStrings` have their own files.
+  - VST3's vtable indices are named constants (`Slot`), so `Com.Call(_view, Slot.OnSize, &rect)` replaces `Com.Call(_view, 10, &rect); // onSize`.
+  - The `Vst3Hosting` facade is gone; `NativePlugins` calls `Vst3Module`/`Vst3Plugin` like it calls the CLAP classes.
+  - `PluginHost`'s static `ByBridge` array is now `BridgeTable`, which also holds the inline callback.
+  - `EngineAbi.Read` and `Utf8.Read` stay separate because the projects don't reference each other.
+- **`Lyric.FromRocksmith`** → `Formats.Rocksmith.RocksmithVocals.Lyric` (with a test). The views' test builds lyrics directly.
+- **Section strip.**
+  - `StripBlock` carries a `StripMark` instead of a score with thresholds inside Ui.
+  - `Practice.GradeOf` decides it (`FairAccuracy` 0.7, `SpeedUpAccuracy` 0.9).
+- **Internal.**
+  - Dsp's building blocks: `Svf`, `DelayLine`, `Halfband*`, `Oversampler4x`, `Lfo`, `Envelope`, `NativeArena`/`NativeBuffer`, `SincResampler`.
+  - Dsp's effect classes: `Gate`, `Compressor`, `Wah`, `Equalizer`, `Phaser`, `Flanger`, `Reverb`.
+  - `Effect.AllocNative` is `private protected`.
+  - Nothing outside Dsp used them; the catalog builds the effects.
+- **Already gone** (package 1): `PluginLibrary.DefaultFolder`, `Ui.ActionName`, `ToneService.Auditioned`. `EngineCore.ChainOf` and `DriftCompensator.CorrectionPpm` stay, for the tests.
+

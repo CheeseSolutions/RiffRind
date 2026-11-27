@@ -13,7 +13,7 @@ namespace Fretbuzz.Dsp.Primitives;
 /// and is gone the moment the old chain is disposed (ADR 0005). The memory is handed out as <see cref="NativeBuffer"/>s
 /// and used through spans; only kernels inside this assembly take the pointer.
 /// </summary>
-public sealed unsafe class NativeArena : IDisposable
+internal sealed unsafe class NativeArena : IDisposable
 {
     private readonly List<nint> _blocks = [];
 
@@ -38,7 +38,7 @@ public sealed unsafe class NativeArena : IDisposable
 /// <summary>
 /// Floats owned by a <see cref="NativeArena"/>: a span that can live in a field. Valid until the arena is disposed.
 /// </summary>
-public readonly unsafe struct NativeBuffer
+internal readonly unsafe struct NativeBuffer
 {
     private readonly float* _p;
 

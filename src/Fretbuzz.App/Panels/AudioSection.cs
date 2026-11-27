@@ -3,8 +3,9 @@ using Fretbuzz.Engine;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Screens;
 
-namespace Fretbuzz.App.Screens;
+namespace Fretbuzz.App.Panels;
 
 /// <summary>
 /// The audio rows of the settings and of the first-run setup: on/off and state, audio system, output, guitar input
@@ -139,7 +140,7 @@ internal sealed class AudioSection
     /// The rows that answer "is this the right output?": a button that plays a short chime, the output's level,
     /// and after the chime the question whether it was heard, with what to check when it wasn't.
     /// </summary>
-    public void DrawSoundCheck(Ui.Ui ui)
+    public void DrawSoundCheck(Gui ui)
     {
         var engine = App.Engine;
         if (_test is { } playing && (playing.Ended || playing.Error is not null)) StopTest();
@@ -171,18 +172,18 @@ internal sealed class AudioSection
     }
 
     /// <summary>What goes out to the speakers right now.</summary>
-    private void DrawOutputLevel(Ui.Ui ui)
+    private void DrawOutputLevel(Gui ui)
     {
         var engine = App.Engine;
         _outPeak = Math.Max(engine.IsRunning ? engine.Status.OutputPeak : 0, _outPeak * 0.92f);
-        ui.Meter(_shell.T("settings.outlevel"), Ui.Ui.MeterOf(_outPeak), warn: 0.8f, bad: 0.97f);
+        ui.Meter(_shell.T("settings.outlevel"), Gui.MeterOf(_outPeak), warn: 0.8f, bad: 0.97f);
     }
 
     /// <summary>
     /// Draws the rows into the current column: the state, on/off, devices, buffer, input level and gain, and with
     /// <paramref name="levels"/> the volumes and mute. Call every frame the section shows.
     /// </summary>
-    public void Draw(Ui.Ui ui, bool levels = true)
+    public void Draw(Gui ui, bool levels = true)
     {
         DrawOutput(ui, choice: false);
         DrawDetails(ui, output: true);
@@ -190,7 +191,7 @@ internal sealed class AudioSection
     }
 
     /// <summary>The state of the audio and, with <paramref name="choice"/>, where it is heard: what a first run needs.</summary>
-    public void DrawOutput(Ui.Ui ui, bool choice = true)
+    public void DrawOutput(Gui ui, bool choice = true)
     {
         if (_draft is not null && (_settle -= _shell.Dt) <= 0) Apply();
         RefreshDevices();
@@ -198,7 +199,7 @@ internal sealed class AudioSection
         if (choice) OutputChoice(ui);
     }
 
-    private void OutputChoice(Ui.Ui ui)
+    private void OutputChoice(Gui ui)
     {
         var m = Shown;
         var output = Math.Max(0, Array.IndexOf(_outputIds, m.OutputDevice));
@@ -206,7 +207,7 @@ internal sealed class AudioSection
     }
 
     /// <summary>On/off, the audio system, the buffer, looking for devices again, crackles; with <paramref name="output"/> the output too.</summary>
-    public void DrawDetails(Ui.Ui ui, bool output = false)
+    public void DrawDetails(Gui ui, bool output = false)
     {
         var engine = App.Engine;
         var m = Shown;
@@ -240,7 +241,7 @@ internal sealed class AudioSection
     }
 
     /// <summary>The volumes, mute and the sound check.</summary>
-    private void DrawLevels(Ui.Ui ui)
+    private void DrawLevels(Gui ui)
     {
         var m = Shown;
         var volume = m.OutputVolumeDb;
@@ -252,7 +253,7 @@ internal sealed class AudioSection
         DrawSoundCheck(ui);
     }
 
-    private void DrawStatus(Ui.Ui ui)
+    private void DrawStatus(Gui ui)
     {
         var engine = App.Engine;
         ref readonly var s = ref engine.Status;
@@ -276,7 +277,7 @@ internal sealed class AudioSection
     }
 
     /// <summary>Crackles the engine noticed since it started, and a way to count again.</summary>
-    private void DrawHealth(Ui.Ui ui)
+    private void DrawHealth(Gui ui)
     {
         var engine = App.Engine;
         if (!engine.IsRunning)

@@ -3,6 +3,7 @@ using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -54,7 +55,7 @@ internal sealed class StudioScreen : IScreen
 
     public void Leave() => App.Tones.Audition(null);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (active) _shell.GuitarBusy = true;
         var settings = App.Settings;
@@ -122,7 +123,7 @@ internal sealed class StudioScreen : IScreen
     }
 
     /// <summary>The tone to play and edit, and what can be done with it.</summary>
-    private void DrawLibrary(Ui.Ui ui, Tone? tone, IReadOnlyList<Seat> seats)
+    private void DrawLibrary(Gui ui, Tone? tone, IReadOnlyList<Seat> seats)
     {
         var settings = App.Settings;
         var theme = ui.Theme;
@@ -196,7 +197,7 @@ internal sealed class StudioScreen : IScreen
         _selected = Math.Max(0, Array.FindIndex(_names, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private void DrawLoad(Ui.Ui ui)
+    private void DrawLoad(Gui ui)
     {
         ui.Space(6);
         ref readonly var s = ref App.Engine.Status;
@@ -211,7 +212,7 @@ internal sealed class StudioScreen : IScreen
         ui.Meter(T("tone.dsp"), _load, warn: 0.5f, bad: 0.7f, hold: _peak);
     }
 
-    private void DrawRecord(Ui.Ui ui)
+    private void DrawRecord(Gui ui)
     {
         var theme = ui.Theme;
         var take = App.Recording;
@@ -239,7 +240,7 @@ internal sealed class StudioScreen : IScreen
             else take.Start();
         }
         ui.EndDisabled();
-        if (ui.Button(T("record.open.short")) && Shell.OpenFolder(machine.RecordingFolder) is { } failed) ui.Toast(failed, ToastKind.Error);
+        if (ui.Button(T("record.open.short")) && FileManager.OpenFolder(machine.RecordingFolder) is { } failed) ui.Toast(failed, ToastKind.Error);
         ui.EndRow();
         if (take.Problem is { } problem) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), _shell.Say(problem), theme.Warn, TextStyle.Small);
         else if (!recording && take.Last is { } last)

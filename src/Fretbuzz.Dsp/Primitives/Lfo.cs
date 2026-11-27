@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Fretbuzz.Dsp.Primitives;
 
 /// <summary>Sine LFO with a phase accumulator.</summary>
-public struct Lfo
+internal struct Lfo
 {
     public float Phase; // 0..1
 

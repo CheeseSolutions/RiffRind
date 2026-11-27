@@ -2,7 +2,8 @@ using System.Diagnostics;
 
 namespace Fretbuzz.App;
 
-internal static class Shell
+/// <summary>The desktop's file manager.</summary>
+internal static class FileManager
 {
     /// <summary>Creates <paramref name="folder"/> if needed and opens it in the file manager. Returns an error or null.</summary>
     public static string? OpenFolder(string folder)

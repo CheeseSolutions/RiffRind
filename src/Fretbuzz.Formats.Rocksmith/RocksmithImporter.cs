@@ -47,7 +47,7 @@ public static class RocksmithImporter
                 {
                     var sung = Sng.Parse(Sng.Unpack(archive.Read(entry), key)).Vocals;
                     lyrics.Add(((string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))],
-                        [.. sung.Select(v => Lyric.FromRocksmith(v.Time, v.Length, v.Lyric))]));
+                        [.. sung.Select(v => RocksmithVocals.Lyric(v.Time, v.Length, v.Lyric))]));
                 }
                 catch (InvalidDataException) { } // the words are an extra: a song plays the same without them
                 continue;

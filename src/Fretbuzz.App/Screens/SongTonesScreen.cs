@@ -78,7 +78,7 @@ internal sealed class SongTonesScreen : IScreen
 
     public void Leave() => StopListening();
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         UpdateListening();
         var theme = ui.Theme;

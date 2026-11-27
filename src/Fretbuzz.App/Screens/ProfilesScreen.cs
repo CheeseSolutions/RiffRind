@@ -25,7 +25,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
     private string _focused = "\0";
     private uint _listId;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         var settings = shell.App.Settings;
         var profiles = settings.Profiles;
@@ -79,7 +79,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         else shell.Screens.Pop();
     }
 
-    private void DrawProfile(Ui.Ui ui, SettingsStore settings, Profile p)
+    private void DrawProfile(Gui ui, SettingsStore settings, Profile p)
     {
         if (ui.TextField(shell.T("profiles.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(p with { Name = name });
 

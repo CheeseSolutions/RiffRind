@@ -25,7 +25,7 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
     private PickItem? _typed;
     private int _selected;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         Refresh();
         ui.BeginPanel(ui.Column(760));

@@ -12,7 +12,7 @@ namespace Fretbuzz.App;
 /// The app's window: the screens (main menu → songs → play, settings) drawn with <see cref="Fretbuzz.Ui"/>
 /// (ADR 0012). F11 switches fullscreen.
 /// </summary>
-internal static class ShellApp
+internal static class AppWindow
 {
     /// <summary>Sends the window's events to the screens, except the keys that are the window's own.</summary>
     private sealed class Events(NavInput screens) : IWindowEvents
@@ -34,7 +34,7 @@ internal static class ShellApp
         using var window = new GameWindow("Fretbuzz", 1280, 720, vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Ui.Ui(font);
+        var ui = new Gui(font);
         ui.Strings.Add(Texts.English);
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
@@ -159,7 +159,7 @@ internal static class ShellApp
     }
 
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>
-    private sealed class Notices(AppHost app, Ui.Ui ui)
+    private sealed class Notices(AppHost app, Gui ui)
     {
         private string? _engineError, _songError;
         private Problem? _saveProblem, _loadProblem;

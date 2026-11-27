@@ -210,10 +210,6 @@ internal unsafe struct ClapPluginGui
     public delegate* unmanaged<ClapPluginStruct*, byte> Hide;
 }
 
-/// <summary>A plugin a CLAP file offers (from a scan).</summary>
-public sealed record NativePluginDescription(PluginFormat Format, string Path, string Id, string Name, string Vendor,
-    string Version, string[] Features, bool IsEffect);
-
 /// <summary>A loaded <c>.clap</c> file. Stays loaded until the engine shuts down (unloading plugin code is unsafe).</summary>
 internal sealed unsafe class ClapModule
 {
@@ -799,56 +795,4 @@ internal static unsafe class HostExtensions
     [UnmanagedCallersOnly] private static byte GuiRequestShow(ClapHost* h) => 1;
     [UnmanagedCallersOnly] private static byte GuiRequestHide(ClapHost* h) => 1;
     [UnmanagedCallersOnly] private static void GuiClosed(ClapHost* h, byte destroyed) { try { ClapPlugin.GuiClosed(h, destroyed); } catch { } }
-}
-
-internal static unsafe class HostStrings
-{
-    public static readonly byte* Name = Utf8.Alloc("Fretbuzz");
-    public static readonly byte* Vendor = Utf8.Alloc("Fretbuzz");
-    public static readonly byte* Url = Utf8.Alloc("https://codeberg.org/fretbuzz");
-    public static readonly byte* Version = Utf8.Alloc("0.6");
-}
-
-/// <summary>Messages plugins logged (warnings and errors), for the UI. Control thread.</summary>
-public static class NativeLog
-{
-    private static readonly Queue<string> Lines = new();
-    public static void Add(string line)
-    {
-        lock (Lines)
-        {
-            Lines.Enqueue(line);
-            while (Lines.Count > 50) Lines.Dequeue();
-        }
-    }
-    public static string[] Take()
-    {
-        lock (Lines)
-        {
-            var all = Lines.ToArray();
-            Lines.Clear();
-            return all;
-        }
-    }
-}
-
-internal static unsafe class Utf8
-{
-    public static byte* Alloc(string s)
-    {
-        var bytes = Encoding.UTF8.GetBytes(s);
-        var p = (byte*)NativeMemory.Alloc((nuint)bytes.Length + 1);
-        bytes.AsSpan().CopyTo(new Span<byte>(p, bytes.Length));
-        p[bytes.Length] = 0;
-        return p;
-    }
-
-    public static string Read(byte* p) => p == null ? "" : Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(p));
-
-    public static string Read(byte* p, int capacity)
-    {
-        var span = new ReadOnlySpan<byte>(p, capacity);
-        var end = span.IndexOf((byte)0);
-        return Encoding.UTF8.GetString(end < 0 ? span : span[..end]);
-    }
 }

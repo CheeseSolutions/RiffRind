@@ -3,10 +3,13 @@ using Fretbuzz.Render;
 
 namespace Fretbuzz.Ui;
 
-/// <summary>One block of a <see cref="Ui.SectionStrip"/>: a named stretch of time and how well it went (0–1; below 0: not played yet).</summary>
-public readonly record struct StripBlock(string Name, float Start, float End, float Score = -1);
+/// <summary>One block of a <see cref="Gui.SectionStrip"/>: a named stretch of time and a mark under it (how well it went).</summary>
+public readonly record struct StripBlock(string Name, float Start, float End, StripMark Mark = StripMark.None);
 
-public sealed partial class Ui
+/// <summary>The bar under a <see cref="StripBlock"/>: none, or the theme's good, warning or bad colour.</summary>
+public enum StripMark { None, Bad, Warn, Good }
+
+public sealed partial class Gui
 {
     /// <summary>
     /// A song as one bar, a block per section as wide as it is long, with two handles that choose the stretch to
@@ -71,9 +74,9 @@ public sealed partial class Ui
             var inside = k >= a && k <= b;
             var fill = inside ? Vector4.Lerp(Theme.Control, Theme.Accent, Disabled ? 0.2f : 0.6f) : Theme.Control;
             Draw.Rect(Px(cell), fill, 3 * Unit);
-            if (block.Score >= 0)
+            if (block.Mark != StripMark.None)
             {
-                var color = block.Score >= 0.9f ? Theme.Good : block.Score >= 0.7f ? Theme.Warn : Theme.Bad;
+                var color = block.Mark switch { StripMark.Good => Theme.Good, StripMark.Warn => Theme.Warn, _ => Theme.Bad };
                 Draw.Rect(Px(new RectF(cell.X, cell.Bottom - 4, cell.W, 4)), color, 2 * Unit);
             }
             if (cell.W >= TextWidth(block.Name, TextStyle.Small) + 8)

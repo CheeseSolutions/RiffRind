@@ -4,6 +4,7 @@ using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -82,7 +83,7 @@ internal sealed class SetupScreen : IScreen
         _audio.Flush();
     }
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (Busy) _shell.GuitarBusy = true; // strums and plucks are the test's, not button presses
         // While a test takes key taps, Space and Enter are taps, not "press the focused button".
@@ -138,16 +139,16 @@ internal sealed class SetupScreen : IScreen
         else if (back) Go(_step - 1);
     }
 
-    private void Text(Ui.Ui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
+    private void Text(Gui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
 
-    private void Note(Ui.Ui ui, string text, Vector4 color)
+    private void Note(Gui ui, string text, Vector4 color)
     {
         if (text.Length > 0) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), text, color);
     }
 
     // ---- 1: sound ------------------------------------------------------------------------------------------------
 
-    private void DrawSound(Ui.Ui ui)
+    private void DrawSound(Gui ui)
     {
         Text(ui, "setup.sound.1");
         ui.Space(4);
@@ -174,7 +175,7 @@ internal sealed class SetupScreen : IScreen
             }
             ui.PushId(seat.Index);
             ui.Meter(_guitarHeard[seat.Index] == seat.Gear.Name ? _guitarLabel[seat.Index] : seat.Gear.Name,
-                Ui.Ui.MeterOf(level), warn: 0.8f, bad: 0.97f);
+                Gui.MeterOf(level), warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
         // What is rarely touched on a first run stays folded away.
@@ -191,7 +192,7 @@ internal sealed class SetupScreen : IScreen
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
-    private void DrawLatency(Ui.Ui ui)
+    private void DrawLatency(Gui ui)
     {
         var test = _latency.Test;
         if (test == LatencyTest.None)
@@ -259,7 +260,7 @@ internal sealed class SetupScreen : IScreen
     }
 
     /// <summary>Blocks falling onto a line on every pulse (picture test and check) and a light that shows a tap was caught.</summary>
-    private void DrawLane(Ui.Ui ui, LatencyTest test)
+    private void DrawLane(Gui ui, LatencyTest test)
     {
         var area = ui.Reserve(test == LatencyTest.Audio ? 60 : 240);
         var theme = ui.Theme;
@@ -289,7 +290,7 @@ internal sealed class SetupScreen : IScreen
 
     // ---- 3: guitar -----------------------------------------------------------------------------------------------
 
-    private void DrawGuitar(Ui.Ui ui)
+    private void DrawGuitar(Gui ui)
     {
         var run = _guitar;
         if (run.Feedback != _feedbackOf)
@@ -329,7 +330,7 @@ internal sealed class SetupScreen : IScreen
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
                 DrawPluckNeck(ui, run);
-                ui.Meter(_shell.T("settings.level"), Ui.Ui.MeterOfDb(run.LevelDb), warn: 0.8f, bad: 0.98f);
+                ui.Meter(_shell.T("settings.level"), Gui.MeterOfDb(run.LevelDb), warn: 0.8f, bad: 0.98f);
                 Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
                 ui.BeginRow([0, 0]);
                 if (ui.Button(_shell.T("setup.guitar.skip"))) run.Skip();
@@ -375,7 +376,7 @@ internal sealed class SetupScreen : IScreen
     private Tuning? _neckTuning;
     private string[] _neckNames = [];
 
-    private void DrawPluckNeck(Ui.Ui ui, GuitarCalibrationRun run)
+    private void DrawPluckNeck(Gui ui, GuitarCalibrationRun run)
     {
         var tuning = run.Tuning;
         var n = tuning.StringCount;
@@ -388,7 +389,7 @@ internal sealed class SetupScreen : IScreen
         var (target, fret) = run.Targets[run.Target];
         var view = App.Settings.ProfileOf(run.Seat).View;
         var theme = ui.Theme;
-        var neck = ui.Fretboard(ui.Reserve(Ui.Ui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
+        var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
         var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
         for (var i = 0; i < n; i++)
         {
@@ -412,7 +413,7 @@ internal sealed class SetupScreen : IScreen
 
     // ---- 4: songs ------------------------------------------------------------------------------------------------
 
-    private void DrawSongs(Ui.Ui ui)
+    private void DrawSongs(Gui ui)
     {
         var library = App.Songs;
         Text(ui, "setup.songs.1");

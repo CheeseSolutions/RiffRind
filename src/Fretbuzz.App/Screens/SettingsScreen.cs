@@ -2,6 +2,7 @@ using Fretbuzz.Analysis.Recording;
 using Fretbuzz.AppCore;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -42,7 +43,7 @@ internal sealed class SettingsScreen : IScreen
 
     public void Leave() => _audio.Flush();
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         ui.BeginPanel(ui.Column(760));
         ui.Label(T("settings.title"), TextStyle.Title);
@@ -61,7 +62,7 @@ internal sealed class SettingsScreen : IScreen
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 
-    private void DrawDisplay(Ui.Ui ui)
+    private void DrawDisplay(Gui ui)
     {
         ui.Space(8);
         ui.Label(T("settings.display"), TextStyle.Heading);
@@ -73,7 +74,7 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Toggle(T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
     }
 
-    private void DrawPlaying(Ui.Ui ui)
+    private void DrawPlaying(Gui ui)
     {
         ui.Space(8);
         ui.Label(T("settings.playing"), TextStyle.Heading);
@@ -82,7 +83,7 @@ internal sealed class SettingsScreen : IScreen
         ui.Label(T("settings.playing.help"), TextStyle.Small, dim: true);
     }
 
-    private void DrawRecording(Ui.Ui ui)
+    private void DrawRecording(Gui ui)
     {
         ui.Space(8);
         ui.Label(T("record.title"), TextStyle.Heading);
@@ -103,7 +104,7 @@ internal sealed class SettingsScreen : IScreen
         ui.Label(_goesTo, TextStyle.Small, dim: true);
     }
 
-    private void DrawLibrary(Ui.Ui ui)
+    private void DrawLibrary(Gui ui)
     {
         ui.Space(8);
         ui.Label(T("settings.library"), TextStyle.Heading);
@@ -123,7 +124,7 @@ internal sealed class SettingsScreen : IScreen
         ui.BeginDisabled(catalog.Scanning);
         if (ui.Button(T("settings.plugins.rescan"))) catalog.Rescan(full: true);
         ui.EndDisabled();
-        if (ui.Button(T("settings.plugins.folder")) && Shell.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
+        if (ui.Button(T("settings.plugins.folder")) && FileManager.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
         ui.EndRow();
         if (ui.Button(T("settings.setup"))) _shell.Screens.Push(new SetupScreen(_shell));
         if (ui.Button(T("settings.details"))) _shell.Screens.Push(new DetailsScreen(_shell));

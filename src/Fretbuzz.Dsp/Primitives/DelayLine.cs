@@ -7,7 +7,7 @@ namespace Fretbuzz.Dsp.Primitives;
 /// sample rate; <see cref="Configure"/> picks the power-of-two length the current rate needs, so clearing it on the
 /// audio thread stays cheap. Reads index the pointer: the mask keeps them in the buffer, a bounds check can't know that.
 /// </summary>
-public unsafe struct DelayLine
+internal unsafe struct DelayLine
 {
     private float* _buffer;
     private int _capacity, _mask, _write;

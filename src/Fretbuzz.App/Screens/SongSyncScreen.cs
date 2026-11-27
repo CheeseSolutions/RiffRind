@@ -7,6 +7,7 @@ using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -72,7 +73,7 @@ internal sealed class SongSyncScreen : IScreen
 
     private SyncScope Scope => (SyncScope)_scope;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out var song, out var error))
         {
@@ -218,7 +219,7 @@ internal sealed class SongSyncScreen : IScreen
     }
 
     /// <summary>Says once what the listening found.</summary>
-    private void Notice(Ui.Ui ui, SongSyncEditor edit)
+    private void Notice(Gui ui, SongSyncEditor edit)
     {
         if (_wasAligning && !edit.Aligning && edit.Aligned is { } found)
         {
@@ -257,7 +258,7 @@ internal sealed class SongSyncScreen : IScreen
     /// The part as the game draws it, in the first seat's view. Drawn at the chart time the sync maps to what is seen
     /// now, so a note reaches the line when the game would show it with this sync.
     /// </summary>
-    private void DrawViews(Ui.Ui ui, RectF cell)
+    private void DrawViews(Gui ui, RectF cell)
     {
         if (_chart is not { } chart || _edit is not { } edit) return;
         _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0));
@@ -280,7 +281,7 @@ internal sealed class SongSyncScreen : IScreen
     /// the bottom in their strings' colours. The pointer grabs the bar nearest to it and drags it (with what
     /// "What moves" says); the wheel moves the bar at the line.
     /// </summary>
-    private void DrawStrip(Ui.Ui ui, SongSyncEditor edit, RectF area, int selected)
+    private void DrawStrip(Gui ui, SongSyncEditor edit, RectF area, int selected)
     {
         var theme = ui.Theme;
         var draw = ui.Draw;

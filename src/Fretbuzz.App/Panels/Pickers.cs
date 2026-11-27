@@ -1,6 +1,7 @@
 using Fretbuzz.AppCore;
+using Fretbuzz.App.Screens;
 
-namespace Fretbuzz.App.Screens;
+namespace Fretbuzz.App.Panels;
 
 /// <summary>Pickers more than one screen opens.</summary>
 internal static class Pickers

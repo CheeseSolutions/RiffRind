@@ -63,7 +63,7 @@ public sealed class Chorus : Effect
 }
 
 /// <summary>Stereo flanger: short modulated delay with feedback (negative feedback = hollow sound).</summary>
-public sealed class Flanger : Effect
+internal sealed class Flanger : Effect
 {
     public static readonly EffectInfo Type = new("flanger", "Flanger", "Modulation",
     [
@@ -128,7 +128,7 @@ public sealed class Flanger : Effect
 }
 
 /// <summary>Phaser: 4–12 first-order allpass stages swept together, with feedback.</summary>
-public sealed class Phaser : Effect
+internal sealed class Phaser : Effect
 {
     public static readonly EffectInfo Type = new("phaser", "Phaser", "Modulation",
     [

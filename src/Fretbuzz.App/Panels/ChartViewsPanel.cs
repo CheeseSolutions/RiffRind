@@ -4,8 +4,9 @@ using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
+using Fretbuzz.App.Screens;
 
-namespace Fretbuzz.App.Screens;
+namespace Fretbuzz.App.Panels;
 
 /// <summary>
 /// A part as one player sees it: the highway and/or the tab as their view settings say (<see cref="ViewSettings"/>),
@@ -43,7 +44,7 @@ internal sealed class ChartViewsPanel : IDisposable
     }
 
     /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for <paramref name="profile"/>.</summary>
-    public void Draw(Ui.Ui ui, RectF pixels, ChartData chart, double time, Profile profile)
+    public void Draw(Gui ui, RectF pixels, ChartData chart, double time, Profile profile)
     {
         var view = profile.View;
         Apply(view, ShellContext.PaletteOf(profile));

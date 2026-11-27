@@ -7,7 +7,7 @@ namespace Fretbuzz.Dsp.Primitives;
 /// under fast coefficient modulation. One coefficient set (<see cref="Svf"/>) can run several states (channels).
 /// Output = m0·input + m1·band + m2·low, which covers every RBJ response.
 /// </summary>
-public struct Svf
+internal struct Svf
 {
     private float _a1, _a2, _a3, _k, _m0, _m1, _m2;
 

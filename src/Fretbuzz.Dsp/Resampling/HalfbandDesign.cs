@@ -6,7 +6,7 @@ namespace Fretbuzz.Dsp.Resampling;
 /// and transition bandwidth, after the elliptic design used by Laurent de Soras' HIIR (WTFPL).
 /// Very low latency (a few samples) compared to an FIR of the same attenuation.
 /// </summary>
-public static class HalfbandDesign
+internal static class HalfbandDesign
 {
     /// <param name="transition">Transition width relative to the higher sample rate (0..0.5): passband ends at (0.25 − t)·Fs.</param>
     public static float[] Coefficients(int count, double transition)

@@ -73,18 +73,7 @@ public readonly record struct Beat(double Time, int Measure)
 /// One sung syllable or word. <see cref="JoinsNext"/>: the next one continues the same word (no space between them);
 /// <see cref="EndsLine"/>: the line ends after it.
 /// </summary>
-public readonly record struct Lyric(double Time, double Length, string Text, bool JoinsNext = false, bool EndsLine = false)
-{
-    /// <summary>From a Rocksmith vocal: a trailing "-" joins the next syllable, a trailing "+" ends the line.</summary>
-    public static Lyric FromRocksmith(double time, double length, string text)
-    {
-        var ends = text.EndsWith('+');
-        if (ends) text = text[..^1];
-        var joins = text.EndsWith('-') && text.Length > 1;
-        if (joins) text = text[..^1];
-        return new Lyric(time, length, text, joins, ends);
-    }
-}
+public readonly record struct Lyric(double Time, double Length, string Text, bool JoinsNext = false, bool EndsLine = false);
 
 public readonly record struct TempoChange(double Time, double Bpm);
 

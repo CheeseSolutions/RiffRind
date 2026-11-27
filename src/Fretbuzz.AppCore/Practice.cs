@@ -12,6 +12,8 @@ public sealed class Practice
     public const float MinSpeed = 50, MaxSpeed = 100, SpeedStep = 5;
     /// <summary>The share of the notes a round must hit for the next one to be faster.</summary>
     public const double SpeedUpAccuracy = 0.9;
+    /// <summary>A section played at least this well is getting there (and from <see cref="SpeedUpAccuracy"/> on, done).</summary>
+    public const double FairAccuracy = 0.7;
     /// <summary>A player with fewer judged notes in a round neither speeds it up nor holds it back.</summary>
     private const int CountsFrom = 4;
 
@@ -31,6 +33,15 @@ public sealed class Practice
     public IReadOnlyList<Section> Sections { get; }
     /// <summary>The first player's best accuracy per section (0 to 1), −1 where it was never played.</summary>
     public IReadOnlyList<double> Best { get; }
+
+    /// <summary>How section <paramref name="k"/> went at best: <see cref="BestGrade.None"/> when it was never played.</summary>
+    public BestGrade GradeOf(int k) => Best[k] switch
+    {
+        < 0 => BestGrade.None,
+        >= SpeedUpAccuracy => BestGrade.Good,
+        >= FairAccuracy => BestGrade.Fair,
+        _ => BestGrade.Poor,
+    };
     /// <summary>The stretch: sections <see cref="From"/> to <see cref="To"/> (either way round); the whole song at first.</summary>
     public int From, To;
     /// <summary>Which end of the stretch the menu's strip moves (0: the start, 1: the end).</summary>
@@ -102,3 +113,6 @@ public sealed class Practice
         return true;
     }
 }
+
+/// <summary>A section's best round in practice (<see cref="Practice.GradeOf"/>).</summary>
+public enum BestGrade { None, Poor, Fair, Good }

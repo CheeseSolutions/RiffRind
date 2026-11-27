@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Fretbuzz.Dsp.Primitives;
 
 /// <summary>Peak envelope follower with separate attack and release.</summary>
-public struct Envelope
+internal struct Envelope
 {
     public float Value;
     private float _attack, _release;

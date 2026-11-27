@@ -5,8 +5,9 @@ using Fretbuzz.Engine;
 using Fretbuzz.Plugins;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Screens;
 
-namespace Fretbuzz.App.Screens;
+namespace Fretbuzz.App.Panels;
 
 /// <summary>
 /// A tone's chain drawn as a pedalboard (docs/flows.md, Studio): the blocks in signal order from IN to OUT, joined by
@@ -68,7 +69,7 @@ internal sealed class Pedalboard
     private string T(string key) => _shell.T(key);
 
     /// <summary>Draws the board into the rest of the current column (it scrolls when the pedals don't fit).</summary>
-    public void Draw(Ui.Ui ui)
+    public void Draw(Gui ui)
     {
         var chain = _edit.Chain;
         if (!ReferenceEquals(chain, _chainSeen) || (_retitle += _shell.Dt) > 1) Retitle(chain);
@@ -227,7 +228,7 @@ internal sealed class Pedalboard
     private float JackY(Pedal p) => p.Y + Strip + 46;
 
     /// <summary>The cables from the guitar through every pedal to the speaker.</summary>
-    private void DrawCables(Ui.Ui ui, RectF o, float width)
+    private void DrawCables(Gui ui, RectF o, float width)
     {
         for (var k = 0; k + 1 < Count; k++)
         {
@@ -256,7 +257,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>A straight piece of cable from (x0, y0) to (x1, y1), across or down.</summary>
-    private static void Wire(Ui.Ui ui, float x0, float y0, float x1, float y1)
+    private static void Wire(Gui ui, float x0, float y0, float x1, float y1)
     {
         const float thick = 6;
         var r = new RectF(Math.Min(x0, x1) - thick / 2, Math.Min(y0, y1) - thick / 2, Math.Abs(x1 - x0) + thick, Math.Abs(y1 - y0) + thick);
@@ -264,7 +265,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>The plugs where the cables go in and out, over the enclosures.</summary>
-    private void DrawPlugs(Ui.Ui ui, RectF o)
+    private void DrawPlugs(Gui ui, RectF o)
     {
         for (var k = 0; k < Count; k++)
         {
@@ -280,7 +281,7 @@ internal sealed class Pedalboard
     private static RectF Rect(float cx, float cy, float w, float h) => new(cx - w / 2, cy - h / 2, w, h);
 
     /// <summary>A sunburst guitar lying down, neck to the left, its output jack where the first cable starts.</summary>
-    private void DrawGuitar(Ui.Ui ui, RectF o)
+    private void DrawGuitar(Gui ui, RectF o)
     {
         var p = _guitar;
         var x0 = o.X + p.X;
@@ -320,7 +321,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>A speaker cabinet where the last cable ends.</summary>
-    private void DrawSpeaker(Ui.Ui ui, RectF o)
+    private void DrawSpeaker(Gui ui, RectF o)
     {
         var p = _speaker;
         var x = o.X + p.X;
@@ -346,7 +347,7 @@ internal sealed class Pedalboard
     // ---- Pedals ----------------------------------------------------------------------------------------------------
 
     /// <summary>The buttons over a pedal; true when the chain changed.</summary>
-    private bool DrawStrip(Ui.Ui ui, RectF r, ChainSpec chain, int index)
+    private bool DrawStrip(Gui ui, RectF r, ChainSpec chain, int index)
     {
         const float small = 30, gap = 4;
         var reset = 64f;
@@ -372,7 +373,7 @@ internal sealed class Pedalboard
         return false;
     }
 
-    private void DrawPedal(Ui.Ui ui, RectF r, BlockSpec block, int index, Pedal p)
+    private void DrawPedal(Gui ui, RectF r, BlockSpec block, int index, Pedal p)
     {
         var on = block.Enabled;
         var color = on ? p.Color : Vector4.Lerp(p.Color, new Vector4(0, 0, 0, 1), 0.4f);
@@ -408,7 +409,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>The knobs, then the selectors (and a C# plugin's own lines); returns where the name goes.</summary>
-    private float DrawControls(Ui.Ui ui, RectF r, float y, BlockSpec block, int index, Pedal p)
+    private float DrawControls(Gui ui, RectF r, float y, BlockSpec block, int index, Pedal p)
     {
         if (p.Info is not { } info) return y;
         var arc = new Vector4(1, 0.92f, 0.7f, 1);
@@ -481,7 +482,7 @@ internal sealed class Pedalboard
         return n;
     }
 
-    private float DrawPluginStatus(Ui.Ui ui, RectF r, float y, PluginInstance? instance)
+    private float DrawPluginStatus(Gui ui, RectF r, float y, PluginInstance? instance)
     {
         var theme = ui.Theme;
         var line = new RectF(r.X + Pad, y, r.W - 2 * Pad, 20);
@@ -500,7 +501,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>An amp's model or a cabinet's IR, as a dropdown, and the buttons to name it and open its folder; returns what comes next.</summary>
-    private float DrawHeadFile(Ui.Ui ui, RectF r, float y, BlockSpec block, int index, Pedal p)
+    private float DrawHeadFile(Gui ui, RectF r, float y, BlockSpec block, int index, Pedal p)
     {
         var kind = p.Info!.Resource;
         var row = new RectF(r.X + Pad, y, r.W - 2 * Pad, 30);
@@ -530,12 +531,12 @@ internal sealed class Pedalboard
             _shownAs.Set(App.Resources.Name(named));
         }
         ui.EndDisabled();
-        if (ui.Button(new RectF(row.X + half + 6, y, half, 28), _folder, TextStyle.Small) && Shell.OpenFolder(_edit.Folder(kind)) is { } error) ui.Toast(error, ToastKind.Error);
+        if (ui.Button(new RectF(row.X + half + 6, y, half, 28), _folder, TextStyle.Small) && FileManager.OpenFolder(_edit.Folder(kind)) is { } error) ui.Toast(error, ToastKind.Error);
         return y + 34 + 6;
     }
 
     /// <summary>The band where an amp has its logo and a cabinet its grille cloth.</summary>
-    private void DrawHeadBadge(Ui.Ui ui, RectF r, string title, bool cab, bool on)
+    private void DrawHeadBadge(Gui ui, RectF r, string title, bool cab, bool on)
     {
         if (cab)
         {
@@ -547,7 +548,7 @@ internal sealed class Pedalboard
         ui.TextIn(r, title, Gold with { W = on ? 1 : 0.5f }, TextStyle.Heading, Align.Center);
     }
 
-    private void DrawNative(Ui.Ui ui, RectF r, float y, BlockSpec block, Pedal p)
+    private void DrawNative(Gui ui, RectF r, float y, BlockSpec block, Pedal p)
     {
         var instance = _edit.NativeOf(block);
         ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), instance?.Name ?? p.Title, Vector4.One with { W = 0.95f }, TextStyle.Heading, Align.Center);

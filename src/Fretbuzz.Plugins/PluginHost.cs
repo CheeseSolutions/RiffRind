@@ -10,9 +10,6 @@ namespace Fretbuzz.Plugins;
 /// </summary>
 public sealed unsafe class PluginHost : IDisposable
 {
-    /// <summary>Instances by bridge id, read by the worker and the inline callback (one host per process).</summary>
-    private static readonly PluginInstance?[] ByBridge = new PluginInstance?[EngineAbi.MaxBridges];
-
     private readonly IEnginePluginBridges _engine;
     private readonly PluginLibrary _library;
     private readonly Dictionary<(int Input, string Block), PluginInstance> _instances = [];
@@ -28,7 +25,7 @@ public sealed unsafe class PluginHost : IDisposable
         _engine = engine;
         _library = library;
         _library.Reloaded += OnReloaded;
-        engine.SetPluginCallback((nint)(delegate* unmanaged<int, float*, float*, int, int>)&Inline);
+        engine.SetPluginCallback(BridgeTable.Callback);
         _worker = new Thread(Work) { IsBackground = true, Name = "Fretbuzz plugins" };
         _worker.Start();
     }
@@ -93,7 +90,7 @@ public sealed unsafe class PluginHost : IDisposable
                 _orphans.Add(instance);
             }
         if (_orphans.Count == 0) return;
-        foreach (var instance in _orphans) Volatile.Write(ref ByBridge[instance.BridgeId], null);
+        foreach (var instance in _orphans) BridgeTable.Set(instance.BridgeId, null);
         WaitForWorker();
         foreach (var instance in _orphans)
         {
@@ -110,7 +107,7 @@ public sealed unsafe class PluginHost : IDisposable
         var effect = NewEffect(type, null, errors, blockId);
         if (effect is null) { _engine.DestroyBridge(id); return null; }
         var instance = new PluginInstance(type, id, _engine.GetBridge(id), effect) { PreparedRate = _rate };
-        Volatile.Write(ref ByBridge[id], instance);
+        BridgeTable.Set(id, instance);
         return instance;
     }
 
@@ -181,14 +178,6 @@ public sealed unsafe class PluginHost : IDisposable
 
     // ---------------- processing ----------------
 
-    [UnmanagedCallersOnly]
-    private static int Inline(int bridge, float* left, float* right, int frames)
-    {
-        if ((uint)bridge < (uint)ByBridge.Length)
-            Volatile.Read(ref ByBridge[bridge])?.Run(new Span<float>(left, frames), right == null ? default : new Span<float>(right, frames));
-        return 0;
-    }
-
     private struct Processor(PluginInstance instance) : IBridgeProcessor
     {
         public readonly void Process(Span<float> left, Span<float> right) => instance.Run(left, right);
@@ -203,9 +192,9 @@ public sealed unsafe class PluginHost : IDisposable
         {
             var seen = Volatile.Read(ref signal->Counter);
             var served = false;
-            for (var id = 0; id < ByBridge.Length; id++)
+            for (var id = 0; id < EngineAbi.MaxBridges; id++)
             {
-                var instance = Volatile.Read(ref ByBridge[id]);
+                var instance = BridgeTable.Get(id);
                 if (instance is null || instance.Mode != BridgeMode.Isolated) continue;
                 var processor = new Processor(instance);
                 served |= instance.Bridge.ServeLatest(ref instance.Served, ref processor);
@@ -238,7 +227,7 @@ public sealed unsafe class PluginHost : IDisposable
         foreach (var u in _used) u.Clear();
         foreach (var instance in _orphans)
         {
-            Volatile.Write(ref ByBridge[instance.BridgeId], null);
+            BridgeTable.Set(instance.BridgeId, null);
             _engine.DestroyBridge(instance.BridgeId);
             instance.DisposeAll();
         }

@@ -30,7 +30,7 @@ public static unsafe class NativePlugins
     public static List<NativePluginDescription> Describe(string path)
     {
         if (path.EndsWith(".clap", StringComparison.OrdinalIgnoreCase)) return ClapModule.Load(path).Describe(path);
-        if (path.EndsWith(".vst3", StringComparison.OrdinalIgnoreCase)) return Vst3Hosting.Describe(path);
+        if (path.EndsWith(".vst3", StringComparison.OrdinalIgnoreCase)) return Vst3Module.Load(path).Describe(path);
         throw new ArgumentException($"{Path.GetFileName(path)} is neither a .clap nor a .vst3");
     }
 
@@ -45,7 +45,7 @@ public static unsafe class NativePlugins
             plugin = format switch
             {
                 PluginFormat.Clap => ClapPlugin.Create(path, pluginId, out error),
-                _ => Vst3Hosting.Create(path, pluginId, out error),
+                _ => Vst3Plugin.Create(path, pluginId, out error),
             };
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException)

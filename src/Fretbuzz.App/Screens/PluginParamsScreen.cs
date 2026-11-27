@@ -46,7 +46,7 @@ internal sealed class PluginParamsScreen : IScreen
     private AppHost App => _shell.App;
     private string T(string key) => _shell.T(key);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (active) _shell.GuitarBusy = true;
         App.Tones.Audition(_edit.Name);
@@ -114,7 +114,7 @@ internal sealed class PluginParamsScreen : IScreen
         _texts = new string?[_shown.Count];
     }
 
-    private void DrawParam(Ui.Ui ui, NativeInstance instance, int k)
+    private void DrawParam(Gui ui, NativeInstance instance, int k)
     {
         var p = _shown[k];
         var value = _edit.GetParam(instance, p.Index);

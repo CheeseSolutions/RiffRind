@@ -24,7 +24,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     private readonly string _moreShow = $"{shell.T("pause.more")}##more", _moreHide = $"{shell.T("pause.less")}##more";
     /// <summary>The practice sections as the strip shows them, with the first player's best of each.</summary>
     private readonly StripBlock[] _blocks = play.Practice is { } p
-        ? [.. p.Sections.Select((s, k) => new StripBlock(s.Name, (float)p.StartOf(k), (float)s.End, (float)p.Best[k]))]
+        ? [.. p.Sections.Select((s, k) => new StripBlock(s.Name, (float)p.StartOf(k), (float)s.End, MarkOf(p.GradeOf(k))))]
         : [];
     /// <summary>The song is at its end: there is nothing to resume until the player seeks back.</summary>
     private bool _ended = ended;
@@ -32,7 +32,15 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
 
     public bool DrawsOver => true;
 
-    public void Draw(Ui.Ui ui, bool active)
+    private static StripMark MarkOf(BestGrade grade) => grade switch
+    {
+        BestGrade.Good => StripMark.Good,
+        BestGrade.Fair => StripMark.Warn,
+        BestGrade.Poor => StripMark.Bad,
+        _ => StripMark.None,
+    };
+
+    public void Draw(Gui ui, bool active)
     {
         var app = shell.App;
         var session = app.Session;
@@ -142,7 +150,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     }
 
     /// <summary>What is needed now and then: recording, the detection take, about the song, the settings.</summary>
-    private void DrawMore(Ui.Ui ui, bool take)
+    private void DrawMore(Gui ui, bool take)
     {
         var app = shell.App;
         var session = app.Session;

@@ -57,8 +57,8 @@
 | `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, where recordings and takes go, `AppHost` | Engine, Plugins, Songs, Songs.Audio, Game, Analysis, Formats.Wav |
 | `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
 | `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |
-| `Views` | Highway and tab views | Render, Game, Ui (string colours) |
-| `App` | Composition root: the screens, which formats are offered | everything above it |
+| `Views` | Highway and tab views (geometry only; the colours they are handed) | Render, Game |
+| `App` | Composition root: `Screens/` (one `IScreen` per file), `Panels/` (what several screens draw), `AppWindow`, which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 
@@ -126,3 +126,26 @@ How audio files are composed (`docs/cleanup-2.md` §6):
 - **Analysis writes no files.** `TakeRecorder` gets a `TakePlan` (the tap and its tracks) and opens its sinks through the caller (`WavWriter.InFolder`). `LiveDetector.StartRecording` gets a sink opener. File names and folders belong to AppCore (`TakeRecording`, `AppHost.StartTake`). Both writers stop at a full sink and say so.
 - **One tap-consumer loop** (`TapLoop`, internal to Analysis) runs the tuner, the detector and the recorder.
 - **`Songs.Audio`** holds the offline audio made from a chart (`PartSynth`) or matched against one (`AudioAligner`). `Track.AttackPitch`/`HarmonicInterval` (Songs) are the chart facts that both detection and the synth use.
+
+## Amendment (2026-11-27, branch `cleanup-2`, package 8)
+
+Names and structure (`docs/cleanup-2.md` §8):
+
+- **Principle 5 applied to the UI.** `Fretbuzz.Ui.Ui` is `Gui` (files `Gui*.cs`).
+- **App.**
+  - `Screens/` holds only screens, one per file.
+  - What several screens draw is in `Panels/`: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel`, `TunerPanel`.
+  - `ShellApp` is `AppWindow`, and `Shell` (it opened folders) is `FileManager`. `ShellContext` is the screens' context and keeps its name.
+- **One type per file where the file name lied.** For example, `Profile.cs` no longer holds `Tone`, `CustomTuningData` and the JSON context, and `Music/Theory.cs` is now `MusicalKey`, `ChordNamer`, `KeyFinder` and `ScaleFinder`.
+- **Vocabulary.** A *player* is anyone in the session (`SettingsStore.Players`, guests included). A *seat* is a plugged-in gear with its profile. An *input* is the engine's. `SettingsStore.Player(int player)`, `ToneEditor.Input`.
+- **Hosting.**
+  - Format-neutral helpers have their own files: `NativePluginDescription`, `NativeLog`, `Utf8`, `HostStrings`.
+  - VST3 vtable slots are named (`Slot.CreateView`).
+  - The `Vst3Hosting` facade is gone.
+  - The C# plugin bridges' process-wide instance table is `BridgeTable`; the engine's inline callback has no context.
+  - `EngineAbi.Read` and `Utf8.Read` stay apart on purpose: neither project references the other.
+- **Formats own their parsing.** Rocksmith's vocal markers are read in `Formats.Rocksmith` (`RocksmithVocals`). `Lyric` is plain data.
+- **Ui draws, AppCore grades.** The section strip shows a `StripMark`, and practice decides it (`Practice.GradeOf`).
+- **Narrower surface.**
+  - Dsp's building blocks (filters, delay lines, oversamplers, arenas) and its effect classes are internal. The `EffectCatalog` and `Effect` are the way in.
+

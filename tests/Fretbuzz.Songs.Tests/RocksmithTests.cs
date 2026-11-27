@@ -233,4 +233,12 @@ public sealed class RocksmithTests : IDisposable
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
     }
+
+    [Fact]
+    public void A_vocal_joins_the_next_syllable_with_a_dash_and_ends_the_line_with_a_plus()
+    {
+        Assert.Equal(new Lyric(1, 0.5, "am", JoinsNext: true), RocksmithVocals.Lyric(1, 0.5, "am-"));
+        Assert.Equal(new Lyric(1, 0.5, "gain", EndsLine: true), RocksmithVocals.Lyric(1, 0.5, "gain+"));
+        Assert.Equal(new Lyric(1, 0.5, "-"), RocksmithVocals.Lyric(1, 0.5, "-")); // a lone dash is sung
+    }
 }

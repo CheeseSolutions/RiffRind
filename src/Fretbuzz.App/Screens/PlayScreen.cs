@@ -6,6 +6,7 @@ using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -111,7 +112,7 @@ internal sealed class PlayScreen : IScreen
         foreach (var p in _players) p.Dispose();
     }
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         var app = _shell.App;
         var session = app.Session;
@@ -191,7 +192,7 @@ internal sealed class PlayScreen : IScreen
         }
     }
 
-    private void DrawPlayer(Ui.Ui ui, Player p, SongPart part, RectF cell, double time, bool head)
+    private void DrawPlayer(Gui ui, Player p, SongPart part, RectF cell, double time, bool head)
     {
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
@@ -219,7 +220,7 @@ internal sealed class PlayScreen : IScreen
     }
 
     /// <summary>The words, once for everyone: the line being sung, what was sung of it already in the brighter colour.</summary>
-    private static void DrawLyrics(Ui.Ui ui, LyricLines lyrics, double time)
+    private static void DrawLyrics(Gui ui, LyricLines lyrics, double time)
     {
         var theme = ui.Theme;
         var strip = new RectF(0, BarHeight, ui.Width, LyricsHeight);
@@ -233,7 +234,7 @@ internal sealed class PlayScreen : IScreen
         if (sung > 0) ui.TextIn(line, text.AsSpan(0, sung), theme.Text);
     }
 
-    private void DrawBar(Ui.Ui ui, SongSession session, bool holding)
+    private void DrawBar(Gui ui, SongSession session, bool holding)
     {
         var theme = ui.Theme;
         var bar = new RectF(0, 0, ui.Width, BarHeight);

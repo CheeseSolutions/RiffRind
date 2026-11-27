@@ -45,7 +45,7 @@ internal sealed class SongDetailsScreen : IScreen
 
     private string T(string key) => _shell.T(key);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
         var column = ui.Column(900);
@@ -77,7 +77,7 @@ internal sealed class SongDetailsScreen : IScreen
 
     private static string Time(double seconds) => Format.Clock(seconds);
 
-    private void Build(Ui.Ui ui, Song song, float width)
+    private void Build(Gui ui, Song song, float width)
     {
         _lines.Clear();
         void Heading(string text) => _lines.Add((text, true));

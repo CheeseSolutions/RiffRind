@@ -11,7 +11,7 @@ public enum ToastKind { Info, Good, Warning, Error }
 /// <summary>An entry of the hint bar: what <see cref="Action"/> does on this screen (<see cref="Text"/> is a string table key).</summary>
 public readonly record struct NavHint(NavAction Action, string Text);
 
-public sealed partial class Ui
+public sealed partial class Gui
 {
     // ---- Text ----------------------------------------------------------------------------------------------------
 

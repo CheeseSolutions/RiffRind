@@ -296,3 +296,7 @@ public abstract unsafe class NativePlugin : IDisposable
 
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct ParamChange(uint Id, double Value);
+
+/// <summary>A plugin a CLAP or VST3 file offers (from a scan).</summary>
+public sealed record NativePluginDescription(PluginFormat Format, string Path, string Id, string Name, string Vendor,
+    string Version, string[] Features, bool IsEffect);

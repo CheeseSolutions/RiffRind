@@ -57,8 +57,11 @@ public sealed class SettingsStore
     public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && _profiles.Any(p => _playing.All(x => x.Id != p.Id));
     /// <summary>What playing a song reads every frame, for everyone.</summary>
     public ISessionSettings Session { get; }
-    /// <summary>What playing a song reads every frame for one seat (also for a seat that isn't taken: no input, no detection).</summary>
-    public IPlayerSettings Player(int seat) => _players[Math.Clamp(seat, 0, _players.Length - 1)];
+    /// <summary>
+    /// What playing a song reads every frame for player k (<see cref="Players"/>); a guest or a place nobody takes has
+    /// no input and no detection.
+    /// </summary>
+    public IPlayerSettings Player(int player) => _players[Math.Clamp(player, 0, _players.Length - 1)];
     /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
     public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
 

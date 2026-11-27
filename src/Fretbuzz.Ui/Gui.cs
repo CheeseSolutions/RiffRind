@@ -19,7 +19,7 @@ public enum Align { Left, Center, Right }
 /// order; Confirm activates it. The pointer works alongside: hovering highlights, clicking activates.
 /// </para>
 /// </summary>
-public sealed partial class Ui
+public sealed partial class Gui
 {
     /// <summary>Units in the window's height at scale 1.</summary>
     public const float ReferenceHeight = 720;
@@ -62,7 +62,7 @@ public sealed partial class Ui
     private Vector2 _pointer;
     private float _dt;
 
-    public Ui(Font font, NavInput? input = null)
+    public Gui(Font font, NavInput? input = null)
     {
         Font = font;
         Input = input ?? new NavInput();

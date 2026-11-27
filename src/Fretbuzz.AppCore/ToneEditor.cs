@@ -23,7 +23,7 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
     public string Name { get; set; } = "";
 
     /// <summary>The first input that plays the tone (its plugin instances are the ones shown), or 0.</summary>
-    public int Player
+    public int Input
     {
         get
         {
@@ -52,17 +52,17 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
     {
         if (block.Type == BlockTypes.Native)
         {
-            var name = Native.Find(Player, block.Id)?.Name ?? Native.Catalog.Find(block.Plugin ?? "")?.Name ?? block.Plugin ?? "Plugin";
+            var name = Native.Find(Input, block.Id)?.Name ?? Native.Catalog.Find(block.Plugin ?? "")?.Name ?? block.Plugin ?? "Plugin";
             return $"{name} [{(block.Plugin ?? "").Split(':')[0].ToUpperInvariant()}]";
         }
         return InfoOf(block)?.Name ?? (block.Type == BlockTypes.Plugin ? block.Plugin ?? "Plugin" : block.Type);
     }
 
     /// <summary>The running C# plugin of a block, if it is one.</summary>
-    public PluginInstance? PluginOf(BlockSpec block) => block.Type == BlockTypes.Plugin ? Plugins.Find(Player, block.Id) : null;
+    public PluginInstance? PluginOf(BlockSpec block) => block.Type == BlockTypes.Plugin ? Plugins.Find(Input, block.Id) : null;
 
     /// <summary>The running CLAP/VST3 plugin of a block, if it is one.</summary>
-    public NativeInstance? NativeOf(BlockSpec block) => block.Type == BlockTypes.Native ? Native.Find(Player, block.Id) : null;
+    public NativeInstance? NativeOf(BlockSpec block) => block.Type == BlockTypes.Native ? Native.Find(Input, block.Id) : null;
 
     /// <summary>A parameter's value in the tone (its default when the tone doesn't set it).</summary>
     public static float Value(BlockSpec block, ParamInfo param) => block.Params.TryGetValue(param.Id, out var v) ? param.Clamp(v) : param.Default;

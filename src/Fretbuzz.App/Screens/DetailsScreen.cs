@@ -22,7 +22,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
     private float _age = 1;
     private (string, Tone)? _keys;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         var app = shell.App;
         if ((_age += shell.Dt) >= 0.5f)
@@ -62,7 +62,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         ui.Space(8);
         ui.Label(shell.T("details.files"), TextStyle.Heading);
         Lines(ui, _files);
-        if (ui.Button(shell.T("details.files.open")) && Shell.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
+        if (ui.Button(shell.T("details.files.open")) && FileManager.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
@@ -70,7 +70,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         if (active && ui.Back()) shell.Screens.Pop();
     }
 
-    private static void Lines(Ui.Ui ui, List<(string Text, Tone Tone)> lines)
+    private static void Lines(Gui ui, List<(string Text, Tone Tone)> lines)
     {
         var theme = ui.Theme;
         foreach (var (text, tone) in lines)

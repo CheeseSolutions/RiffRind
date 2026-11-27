@@ -6,9 +6,9 @@ public sealed class LyricLinesTests
 {
     private static readonly Lyric[] Sung =
     [
-        Lyric.FromRocksmith(10, 0.4, "Here"), Lyric.FromRocksmith(10.5, 0.4, "I"), Lyric.FromRocksmith(11, 0.3, "am-"),
-        Lyric.FromRocksmith(11.4, 0.6, "gain+"), Lyric.FromRocksmith(13, 0.5, "rock"), Lyric.FromRocksmith(13.6, 0.5, "you+"),
-        Lyric.FromRocksmith(40, 1, "later"),
+        new(10, 0.4, "Here"), new(10.5, 0.4, "I"), new(11, 0.3, "am", JoinsNext: true),
+        new(11.4, 0.6, "gain", EndsLine: true), new(13, 0.5, "rock"), new(13.6, 0.5, "you", EndsLine: true),
+        new(40, 1, "later"),
     ];
 
     [Fact]

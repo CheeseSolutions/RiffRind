@@ -2,7 +2,7 @@ using Fretbuzz.Render;
 
 namespace Fretbuzz.Ui;
 
-public sealed partial class Ui
+public sealed partial class Gui
 {
     /// <summary>
     /// A chord box as chord books draw it: the strings stand upright (lowest on the left; on the right when

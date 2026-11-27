@@ -4,7 +4,7 @@ using Fretbuzz.Render;
 namespace Fretbuzz.Ui;
 
 /// <summary>
-/// Where things are on a fretboard drawn by <see cref="Ui.Fretboard"/>, in units: a string's line, a fret's wire,
+/// Where things are on a fretboard drawn by <see cref="Gui.Fretboard"/>, in units: a string's line, a fret's wire,
 /// the middle of a fret's space (where a finger goes) and the peg a string is wound on. When the strings are too
 /// close for a peg each in a line, the pegs stand in two staggered columns.
 /// </summary>
@@ -45,7 +45,7 @@ public readonly record struct FretboardLayout(RectF Area, RectF Neck, int String
     public float SpotX(int f) => f <= 0 ? FretX(0) + (Mirrored ? 1 : -1) * Math.Max(Gap * 0.6f, 11) : (FretX(f - 1) + FretX(f)) / 2;
 }
 
-public sealed partial class Ui
+public sealed partial class Gui
 {
     /// <summary>The height a fretboard of <paramref name="strings"/> strings wants, in units.</summary>
     public static float FretboardHeight(int strings) => 28 * strings + 12;

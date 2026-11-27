@@ -50,4 +50,4 @@ double? seek = double.TryParse(Option("--seek"), System.Globalization.CultureInf
 
 // The application without its screens, then the window with the screens.
 using var app = new AppHost(engine, paths, SongSources.Formats, StandardFormats.Audio, SongSources.RocksmithFolders, engineNote);
-ShellApp.Run(app, Option("--screen"), seek);
+AppWindow.Run(app, Option("--screen"), seek);

@@ -12,7 +12,7 @@ public class ScreenStackTests
         public void Leave() => log.Add($"leave {name}");
         public bool DrawsOver => over;
 
-        public void Draw(Ui ui, bool active)
+        public void Draw(Gui ui, bool active)
         {
             WasActive = active;
             log.Add($"draw {name}");
@@ -24,7 +24,7 @@ public class ScreenStackTests
         }
     }
 
-    private readonly Ui _ui = new(new Font());
+    private readonly Gui _ui = new(new Font());
     private readonly ScreenStack _stack = new();
     private readonly List<string> _log = [];
 
@@ -115,7 +115,7 @@ public class GuitarButtonTests
     [Fact]
     public void A_slider_is_adjusted_with_up_and_down_after_confirm()
     {
-        var ui = new Ui(new Font());
+        var ui = new Gui(new Font());
         var value = 0f;
         void Frame(NavAction? action)
         {
@@ -143,7 +143,7 @@ public class GuitarButtonTests
     [Fact]
     public void The_hint_bar_shows_the_strings_in_their_colours()
     {
-        var ui = new Ui(new Font()) { GuitarStrings = ["E", "A", "D", "G", "B", "E"] };
+        var ui = new Gui(new Font()) { GuitarStrings = ["E", "A", "D", "G", "B", "E"] };
         NavHint[] hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select")];
         ui.Input.Push(NavAction.Down);
         ui.Begin(1280, 720, 1 / 60f);

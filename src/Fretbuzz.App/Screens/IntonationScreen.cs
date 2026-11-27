@@ -53,7 +53,7 @@ internal sealed class IntonationScreen : IScreen
         _prompt = Done ? T("intonation.done") : $"{StringName(_check.String)}: {T(_check.AtTwelfth ? "intonation.play.12" : "intonation.play.open")}";
     }
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (active) _shell.GuitarBusy = true; // the strings are being measured, not pressing buttons
         if (_check.Update()) Describe();
@@ -99,12 +99,12 @@ internal sealed class IntonationScreen : IScreen
     /// The neck up to the 12th fret: the string to play lit, with a ring off the nut (open) or a dot at the 12th
     /// fret; the strings measured carry a tick when fine and an arrow which way the saddle goes when not.
     /// </summary>
-    private void DrawGuitar(Ui.Ui ui)
+    private void DrawGuitar(Gui ui)
     {
         var theme = ui.Theme;
         var n = _tuning.StringCount;
         var view = _shell.App.Settings.ProfileOf(_check.Seat).View;
-        var area = ui.Reserve(Ui.Ui.FretboardHeight(n));
+        var area = ui.Reserve(Gui.FretboardHeight(n));
         var neck = ui.Fretboard(area.Inset(4, 6), n, 12, view.LeftHanded, view.LowStringOnTop);
         var heard = _check.Level;
         for (var i = 0; i < n; i++)

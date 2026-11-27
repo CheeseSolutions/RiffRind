@@ -3,6 +3,7 @@ using Fretbuzz.Engine;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -36,7 +37,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     private AppHost App => shell.App;
     private string T(string key) => shell.T(key);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         var settings = App.Settings;
         var gears = settings.Machine.Gears;
@@ -154,7 +155,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         return T(devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Device) ? "gear.state.waiting" : "gear.state.out");
     }
 
-    private void DrawGear(Ui.Ui ui, Gear gear, IReadOnlyList<Seat> seats)
+    private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
     {
         var settings = App.Settings;
         var seat = SeatOf(seats, gear);
@@ -180,7 +181,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
             _peak = Math.Max(App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0, _peak * 0.92f);
-            ui.Meter(T("settings.level"), Ui.Ui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
+            ui.Meter(T("settings.level"), Gui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
         }
         var gain = gear.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear with { GainDb = gain });

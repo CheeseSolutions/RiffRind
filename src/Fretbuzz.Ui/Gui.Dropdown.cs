@@ -2,7 +2,7 @@ using Fretbuzz.Render;
 
 namespace Fretbuzz.Ui;
 
-public sealed partial class Ui
+public sealed partial class Gui
 {
     // The open dropdown's list, drawn over everything at the end of the frame.
     private uint _popup;

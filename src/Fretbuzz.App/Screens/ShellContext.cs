@@ -18,7 +18,7 @@ internal sealed class ShellContext
     private IReadOnlyList<string?>? _loadingParts;
     private bool _loadingPractice;
 
-    public ShellContext(AppHost app, Ui.Ui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
+    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
     {
         Keys = keys;
         App = app;
@@ -30,7 +30,7 @@ internal sealed class ShellContext
     }
 
     public AppHost App { get; }
-    public Ui.Ui Ui { get; }
+    public Gui Ui { get; }
     public ScreenStack Screens { get; }
     public GameWindow Window { get; }
     public Font Font { get; }

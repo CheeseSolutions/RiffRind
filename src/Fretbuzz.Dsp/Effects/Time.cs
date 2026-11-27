@@ -112,7 +112,7 @@ public sealed partial class Delay
 /// Algorithmic stereo reverb: pre-delay, four input diffusers, an 8-line feedback delay network with a Hadamard
 /// matrix, per-line damping and slow modulation against metallic ringing.
 /// </summary>
-public sealed class Reverb : Effect
+internal sealed class Reverb : Effect
 {
     public static readonly EffectInfo Type = new("reverb", "Reverb", "Time",
     [

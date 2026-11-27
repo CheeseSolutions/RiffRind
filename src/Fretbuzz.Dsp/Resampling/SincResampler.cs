@@ -1,7 +1,7 @@
 namespace Fretbuzz.Dsp.Resampling;
 
 /// <summary>Offline band-limited resampling of a whole signal (impulse responses).</summary>
-public static class SincResampler
+internal static class SincResampler
 {
     /// <summary>
     /// Band-limited resampling (Blackman-windowed sinc, 32 zero crossings per side) for offline use, e.g. bringing an

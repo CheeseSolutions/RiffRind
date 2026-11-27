@@ -8,7 +8,7 @@ namespace Fretbuzz.Ui;
 /// the caller lays out, for screens drawn as objects rather than forms (the pedalboard). Arrows move the focus
 /// between them as between any widgets, so a knob is turned after Confirm grabs it.
 /// </summary>
-public sealed partial class Ui
+public sealed partial class Gui
 {
     /// <summary>
     /// A button at <paramref name="rect"/> instead of the next place in the layout; true in the frame it is activated.

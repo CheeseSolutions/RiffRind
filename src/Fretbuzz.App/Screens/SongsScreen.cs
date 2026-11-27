@@ -62,7 +62,7 @@ internal sealed class SongsScreen : IScreen
 
     public void Leave() => _preview.Stop();
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         Refresh();
         var seats = App.Settings.Seats;
@@ -129,7 +129,7 @@ internal sealed class SongsScreen : IScreen
         else _shell.Screens.Pop();
     }
 
-    private void DrawSong(Ui.Ui ui, LibraryEntry song, IReadOnlyList<Seat> seats)
+    private void DrawSong(Gui ui, LibraryEntry song, IReadOnlyList<Seat> seats)
     {
         var theme = ui.Theme;
         ui.Label(song.Title, TextStyle.Heading);
@@ -317,14 +317,14 @@ internal sealed class SongsScreen : IScreen
         _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Tracks.Count} {T("songs.parts")}";
     }
 
-    private void DrawEmpty(Ui.Ui ui)
+    private void DrawEmpty(Gui ui)
     {
         if (_shell.Songs.Count > 0) { ui.Label(T("songs.nomatch"), dim: true); return; }
         ui.Label(T("songs.none"), dim: true);
         ui.Label(AppPaths.DefaultSongsFolder);
     }
 
-    private void DrawCount(Ui.Ui ui)
+    private void DrawCount(Gui ui)
     {
         var library = App.Songs;
         var (done, total) = library.Progress;

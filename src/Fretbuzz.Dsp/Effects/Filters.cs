@@ -3,7 +3,7 @@ using Fretbuzz.Dsp.Primitives;
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Guitar EQ: low cut, low shelf, parametric mid, high shelf, high cut.</summary>
-public sealed class Equalizer : Effect
+internal sealed class Equalizer : Effect
 {
     public static readonly EffectInfo Type = new("eq", "Equalizer", "Filter",
     [
@@ -79,7 +79,7 @@ public sealed class Equalizer : Effect
 }
 
 /// <summary>Wah: a resonant band-pass swept by a pedal position or the playing envelope (auto-wah).</summary>
-public sealed class Wah : Effect
+internal sealed class Wah : Effect
 {
     public static readonly EffectInfo Type = new("wah", "Wah", "Filter",
     [

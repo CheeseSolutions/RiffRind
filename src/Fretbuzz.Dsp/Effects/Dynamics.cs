@@ -3,7 +3,7 @@ using Fretbuzz.Dsp.Primitives;
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Noise gate with hysteresis and hold; stereo-linked.</summary>
-public sealed class Gate : Effect
+internal sealed class Gate : Effect
 {
     public static readonly EffectInfo Type = new("gate", "Noise gate", "Dynamics",
     [
@@ -62,7 +62,7 @@ public sealed class Gate : Effect
 }
 
 /// <summary>Feed-forward compressor with soft knee, makeup gain and parallel mix; stereo-linked.</summary>
-public sealed class Compressor : Effect
+internal sealed class Compressor : Effect
 {
     public static readonly EffectInfo Type = new("compressor", "Compressor", "Dynamics",
     [
