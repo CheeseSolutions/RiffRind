@@ -11,6 +11,12 @@ public sealed class ViewOptions
 {
     /// <summary>World units per second the highway's notes travel; higher spreads them out.</summary>
     public float NoteSpeed { get; set; } = 9f;
+    /// <summary>The neck's shape: how the strings fan out toward the bridge and the board's radius.</summary>
+    public NeckShape Neck { get; set; } = NeckShape.LesPaul;
+    /// <summary>How many frets the highway's neck has (a chart that goes higher gets more).</summary>
+    public int Frets { get; set; } = Views.Neck.DefaultFrets;
+    /// <summary>The curved fretboard bends with its middle toward the player instead of its edges.</summary>
+    public bool MiddleForward { get; set; }
     /// <summary>Mirror the neck: low frets on the right.</summary>
     public bool LeftHanded { get; set; }
     /// <summary>Draw the lowest-pitched string on top instead of at the bottom.</summary>

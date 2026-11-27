@@ -63,14 +63,45 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - sustains;
   - slides, which rest on the fret, glide (smootherstep, in frets, so along the narrowing neck) and settle on the target;
   - bends, which lift the tail along the bend's curve, eased between its points (a late first point rises to it);
-  - vibrato, a smooth wave (~18 pieces per period) that swells in over 0.2 s, and lifts the tail a little (up and back, a string is pushed one way only);
+  - vibrato, small bends: the tail rises and falls (~18 pieces per period), swelling in over 0.2 s (up and back, a string is pushed one way only; it used to wave along the neck too);
   - tremolo, which dashes it (dashes fixed to the note).
 - **Strings follow the hand** (2026-11-27, asked for by the user): while a fretted note bends or shakes, its string at
   the now line runs straight from the nut to the finger and from the finger to the bridge (past the neck's end), the
   corner where the note's tail is at the line (`StringPulls`, drawn with `BoxBatch`'s `slopeY`, a shear of y along x).
   A string in the way of a bend is pushed along to 0.06 below it, which may push the next. After the note the string
   settles over 80 ms. Open strings aren't pushed.
-- **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
+- **Gems ride their tails** (2026-11-27, asked for by the user): once a sustained note is struck, its gem stays at
+  the now line for the whole sustain where its tail is (`Ride`, `RidingGem`): along the slide (as wide as the fret it
+  passes), up with the bend and the vibrato. The hit/miss effect and the note to play follow it too. Notes without a
+  sustain leave the line after their linger.
+- **Gem faces** (2026-11-27, asked for by the user, after Rocksmith's notehead conventions): techniques are symbols on
+  the gem (`HighwayView.Faces.cs`, 2D over the projected face, larger than the flat gem is tall, fading with the fog):
+  ▼ hammer-on, ▲ pull-off, ▼ under a bar tap, a light X dead note, a dark X edged light palm mute, a ring harmonic,
+  two rings pinch harmonic, S/P slap and pop, chevrons for a bend (one per half step, up, or down for a released
+  pre-bend), an arrow toward a slide's target (dashed: unpitched). An accent is a white frame around the gem.
+- **Neck shape** (2026-11-27, asked for by the user; presets and inlay styles later): `NeckShape` holds a real
+  neck's measures (string gap at the nut and the bridge, radius at the nut and the bridge, so compound radii work),
+  `ViewOptions.Neck` picks it (`NeckShape.LesPaul` by default: 7.0 → 10.4 mm, 12"; `NeckShape.Flat` is the old
+  highway). `NeckGeometry` maps it onto the highway: the gap at the nut stays 0.2, grows by the share of the way to
+  the bridge, and the bottom row keeps its height (the strings fan upward); the radius bends the board with its edges
+  toward the player (the middle further away) or, Profiles → Fretboard curve (`ViewSettings.Curve` →
+  `ViewOptions.MiddleForward`), with its middle toward the player as on a guitar you look down at; 4× deeper than real (`ArchScale`; a real 12" board drops them half a millimetre). Everything on
+  the strings goes through `StringY(s, strings, x)` and `LineZ(x, y)`: strings are drawn a fret per piece
+  (`DrawString`), fret bars lean along the curve (`BoxBatch`'s new `slopeZ`, depth per unit height), tails, gems,
+  chord frames, scale outlines and effects sit at their depth, and whatever lies along a string tilts with it
+  (`StringSlope` → `slopeY`: gems, open-string bars, chord frame edges, outlines, hit effects, scale outlines).
+- **The neck's ends** (2026-11-27, asked for by the user): the neck has `ViewOptions.Frets` frets (Profiles → Frets on
+  the neck, `ViewSettings.Frets`, 22 by default; a chart that goes higher gets more, `Neck.Frets(chart, frets)`,
+  and the camera re-plans when it changes). Behind the strings where no notes pass (`HighwayView.Ends.cs`): past the
+  nut an open-book headstock, the strings fanning out at one slope to 3+3 tuner posts (`Post`; they never cross);
+  past the last fret the board ends (`Overhang`) and the strings run on out of the picture (`StringsPastBoard`); the
+  bridge isn't drawn, it stays at `FretScale.Bridge`, where a bent string's straight line ends (a drawn bridge just past
+  the board made bent strings kink there). No body: a Les Paul body with pickups was tried and dropped, a coloured body
+  draws the eye from the notes (user's call). The camera shows up to 1.0 past the nut (`EdgeMargin`) and may slide
+  right as far as just past the board's end (`BoardMargin`).
+- **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
+  at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
+- **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.
 - **HUD:** section, next section, time, track.
 - **Camera** (`HighwayCamera`, reworked on `ux-cleanup`, 2026-11-25, after the user asked for a Rocksmith-like zoom):
   a path planned once per chart, so seeks, pauses, waiting and practice speeds need nothing of their own.

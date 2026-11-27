@@ -497,6 +497,8 @@ internal static class Texts
         ["profiles.fingers"] = "Fingers in the technical tab",
         ["profiles.theory"] = "Music theory",
         ["profiles.scalepositions"] = "Scale positions on the highway",
+        ["profiles.curve"] = "Fretboard curve",
+        ["profiles.frets"] = "Frets on the neck",
         ["gear.title"] = "Gear",
         ["gear.help"] = "A gear is an instrument on an input.",
         ["gear.none"] = "No gear yet. A Real Tone Cable gets one by itself when it is plugged in.",

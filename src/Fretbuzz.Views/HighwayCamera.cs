@@ -40,6 +40,7 @@ internal sealed class HighwayCamera
     internal readonly record struct Key(double Time, float Low, float High);
 
     private ChartData? _chart;
+    private int _frets;
     private Key[] _keys = [];
     private float _low, _high;
 
@@ -52,12 +53,13 @@ internal sealed class HighwayCamera
     internal ReadOnlySpan<Key> Keys => _keys;
 
     /// <summary>Every frame: <paramref name="time"/> is the chart time drawn.</summary>
-    public void Update(ChartData chart, double time)
+    public void Update(ChartData chart, double time, int frets = Neck.DefaultFrets)
     {
-        if (!ReferenceEquals(chart, _chart))
+        if (!ReferenceEquals(chart, _chart) || frets != _frets)
         {
             _chart = chart;
-            _keys = Plan(chart);
+            _frets = frets;
+            _keys = Plan(chart, frets);
         }
         (_low, _high) = At(_keys, time);
     }
@@ -90,12 +92,12 @@ internal sealed class HighwayCamera
         public float Width => High - Low;
     }
 
-    internal static Key[] Plan(ChartData chart)
+    internal static Key[] Plan(ChartData chart, int frets = Neck.DefaultFrets)
     {
         var stretches = Stretches(chart);
         if (stretches.Count == 0) return [new Key(0, 0, MinWidth)];
         Merge(stretches);
-        var neck = Neck.Frets(chart);
+        var neck = Neck.Frets(chart, frets);
         for (var i = 0; i < stretches.Count; i++) stretches[i] = Padded(stretches[i], neck);
 
         var keys = new List<Key>(stretches.Count * 4);

@@ -3,7 +3,7 @@ using Fretbuzz.Songs;
 namespace Fretbuzz.Views;
 
 /// <summary>
-/// How the views write a note's techniques. The highway puts short letters over a gem (PM, PH); the tab writes them
+/// How the views write a note's techniques. The highway draws them as symbols on the gem (HighwayView.GemFace); the tab writes them
 /// as tab notation in the lane above the staff (P.M., P.H.). Bends are said the same way in both.
 /// </summary>
 internal static class NoteMarks
@@ -19,13 +19,6 @@ internal static class NoteMarks
         < 4.5 => "2",
         _ => "2½",
     };
-
-    /// <summary>The highway's letter over a gem: the most telling of its techniques, or a slide's direction.</summary>
-    public static string Letter(in Note n) =>
-        n.Has(Technique.Mute) ? "X" : n.Has(Technique.PalmMute) ? "PM" : n.Has(Technique.PinchHarmonic) ? "PH" :
-        n.Has(Technique.Harmonic) ? "<>" : n.Has(Technique.Tap) ? "T" : n.Has(Technique.HammerOn) ? "h" :
-        n.Has(Technique.PullOff) ? "p" : n.Has(Technique.Slap) ? "S" : n.Has(Technique.Pop) ? "P" :
-        n.Has(Technique.Accent) ? ">" : n.SlideTarget >= 0 ? (n.SlideTarget > n.Fret ? "/" : "\\") : "";
 
     /// <summary>
     /// The tab's mark for an onset's techniques other than the spans (P.M., let ring), bends, vibrato and tremolo,

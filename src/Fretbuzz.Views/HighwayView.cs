@@ -15,8 +15,9 @@ namespace Fretbuzz.Views;
 public sealed partial class HighwayView : IDisposable
 {
     private const float StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
-    /// <summary>The camera's vertical field of view, and how much room is left past the nut at the picture's edge (for the bar numbers).</summary>
-    private const float Fov = MathF.PI * 46 / 180, EdgeMargin = 0.45f;
+    /// <summary>The camera's vertical field of view, how much room is left past the nut at the picture's edge (the bar
+    /// numbers and the start of the headstock), and past the board's end.</summary>
+    private const float Fov = MathF.PI * 46 / 180, EdgeMargin = 1.0f, BoardMargin = 0.45f;
     /// <summary>Neck shown on each side of the framed frets (world units), and how close and how far the camera may go.
     /// The closest still keeps the strings and the labels above the notes clear of the picture's middle.</summary>
     private const float FrameMargin = 0.55f, MinZoom = 0.6f, MaxZoom = 3f;
@@ -43,7 +44,7 @@ public sealed partial class HighwayView : IDisposable
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
         _text = new TextBatch(renderer, font);
-        _shapes = new ShapeBatch(renderer, 4096);
+        _shapes = new ShapeBatch(renderer, 16384);
     }
 
     private float Mirror => Options.LeftHanded ? -1f : 1f;
@@ -53,7 +54,19 @@ public sealed partial class HighwayView : IDisposable
     private float Z(double noteTime, double now) => -(float)(noteTime - now) * Speed;
     private double Ahead => Length / Speed;
 
-    private float StringY(int s, int strings) => BaseY + (Options.LowStringOnTop ? strings - 1 - s : s) * StringGap;
+    /// <summary>The neck's shape this frame (<see cref="ViewOptions.Neck"/> for the chart's strings), and their count.</summary>
+    private NeckGeometry _shape;
+    private int _strings = 6;
+    private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
+    /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
+    private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
+    /// <summary>Where the board's curve puts a point at (x, y) in depth: 0 in the middle, behind it toward the edges.</summary>
+    private float LineZ(float x, float y) => _shape.ArchZ(y, Mirror * x);
+    /// <summary>The slope of string <paramref name="s"/> across the neck at <paramref name="x"/> (height per unit x):
+    /// the strings fan out, so anything lying along a string tilts with it.</summary>
+    private float StringSlope(int s, int strings, float x) => StringY(s, strings, x + 0.5f) - StringY(s, strings, x - 0.5f);
+    /// <summary>The space between two strings at <paramref name="x"/>.</summary>
+    private float GapAt(float x) => _shape.Gap(Mirror * x);
     private Vector4 StringColor(int s, int strings) => Options.StringColor(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
@@ -64,6 +77,10 @@ public sealed partial class HighwayView : IDisposable
         _textScale = height / 720f;
         target.Begin(width, height, Background);
 
+        _strings = chart.Strings;
+        _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.MiddleForward);
+        _frets = Neck.Frets(chart, Options.Frets);
+        PlaceEnds(_frets);
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();
@@ -87,7 +104,7 @@ public sealed partial class HighwayView : IDisposable
     private void UpdateCamera(ChartData chart, double time, float aspect)
     {
         // Which frets are in the picture is the camera's business: a path planned for the chart (HighwayCamera).
-        _camera.Update(chart, time);
+        _camera.Update(chart, time, Options.Frets);
         // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
         float low = FretScale.Wire(_camera.Low), high = FretScale.Wire(_camera.High);
         _camX = Mirror * (low + high) / 2;
@@ -97,11 +114,11 @@ public sealed partial class HighwayView : IDisposable
         var zoom = wanted / HalfView(1, aspect);
         for (var i = 0; i < 3; i++) zoom *= wanted / HalfView(zoom, aspect);
         zoom = _zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
-        // Never show empty space past the nut (or past the neck's end): slide the picture along the neck instead, which
+        // Never show empty space past the nut (or past the board's end): slide the picture along the neck instead, which
         // shows more frets at once low on the neck.
         var halfView = HalfView(zoom, aspect);
         var along = Mirror * _camX;
-        along = MathF.Min(along, FretScale.Wire(Neck.Frets(chart)) + EdgeMargin - halfView);
+        along = MathF.Min(along, _boardEnd + BoardMargin - halfView);
         along = MathF.Max(along, halfView - EdgeMargin);
         _camX = Mirror * along;
         var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);

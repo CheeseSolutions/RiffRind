@@ -8,6 +8,10 @@ public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 /// </summary>
 public enum TheoryLabels { Off, Names, NamesAndNumerals }
 
+/// <summary>Which way the highway's curved fretboard bends: its edges toward the player (the middle further away),
+/// or its middle toward the player, as on a guitar you look down at.</summary>
+public enum FretboardCurve { EdgesForward, MiddleForward }
+
 /// <summary>
 /// How a player wants to see the chart (saved in their profile). The screens turn it into the views' own options
 /// (<c>Fretbuzz.Views.ViewOptions</c>) and the split between highway and tab (<see cref="Mode"/>).
@@ -29,4 +33,8 @@ public sealed record ViewSettings
     public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
     /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="Theory"/> on).</summary>
     public bool ScalePositions { get; set; } = true;
+    /// <summary>Highway: the neck's frets (a chart that goes higher gets more).</summary>
+    public int Frets { get; set; } = 22;
+    /// <summary>Highway: which way the fretboard's radius bends.</summary>
+    public FretboardCurve Curve { get; set; } = FretboardCurve.EdgesForward;
 }
