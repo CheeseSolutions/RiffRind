@@ -90,6 +90,15 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   (`DrawString`), fret bars lean along the curve (`BoxBatch`'s new `slopeZ`, depth per unit height), tails, gems,
   chord frames, scale outlines and effects sit at their depth, and whatever lies along a string tilts with it
   (`StringSlope` → `slopeY`: gems, open-string bars, chord frame edges, outlines, hit effects, scale outlines).
+- **The neck's ends** (2026-11-27, asked for by the user): the neck has `ViewOptions.Frets` frets (Profiles → Frets on
+  the neck, `ViewSettings.Frets`, 22 by default; a chart that goes higher gets more, `Neck.Frets(chart, frets)`,
+  and the camera re-plans when it changes). Behind the strings where no notes pass (`HighwayView.Ends.cs`): past the
+  nut an open-book headstock, the strings fanning out at one slope to 3+3 tuner posts (`Post`; they never cross);
+  past the last fret the board ends (`Overhang`), then a Les Paul body in strips (cutaway horn, rounded end, cream
+  binding along the edge, a sunburst along it), two humbuckers (cream ring, bobbins, a pole piece per string), a
+  Tune-o-matic with a saddle per string (`_bridge`, where a bent string's line ends too) and a stop tailpiece where
+  the strings end. The camera shows up to 1.0 past the nut (`EdgeMargin`) and may slide right as far as the body's
+  end (`BodyMargin`). The board's widening still runs to `FretScale.Bridge`, not to the drawn bridge.
 - **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
   at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
 - **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.

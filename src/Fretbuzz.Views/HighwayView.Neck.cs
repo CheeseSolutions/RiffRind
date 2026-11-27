@@ -21,7 +21,7 @@ public sealed partial class HighwayView
 
     private void DrawNeck(ChartData chart, double time)
     {
-        var frets = _frets = Neck.Frets(chart);
+        var frets = _frets;
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
         var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
@@ -44,7 +44,8 @@ public sealed partial class HighwayView
         float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
         Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
-        _opaque.Add(new Vector3(neckCenter, -0.03f, boardZ), new Vector3(neckHalf, 0.03f, boardHalf), wood);
+        // The board in front, from the nut to its end past the last fret.
+        _opaque.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, -0.03f, boardZ), new Vector3((_boardEnd + 0.05f) / 2, 0.03f, boardHalf), wood);
         for (var f = 0; f <= frets; f++)
         {
             var w = f == 0 ? 0.05f : 0.022f;
@@ -76,6 +77,7 @@ public sealed partial class HighwayView
             }
             else Dot(x, GapY(single, chart.Strings, x), dot, inlay);
         }
+        DrawEnds(chart.Strings);
         // The strings at the now line, pulled where a bend or a vibrato pushes them.
         Span<Vector2> pulls = stackalloc Vector2[chart.Strings];
         StringPulls(chart, time, pulls);
@@ -94,12 +96,14 @@ public sealed partial class HighwayView
     /// </summary>
     private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front = 0)
     {
-        float start = -0.25f, end = FretScale.Wire(_frets) + 0.25f;
         var row = RowOf(s, strings);
-        var prev = start;
-        for (var k = 0; k <= _frets + 1; k++)
+        // From its tuner post to the nut, then a fret at a time to the bridge and on to the tailpiece.
+        var post = Post(row, strings);
+        StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
+        var prev = 0f;
+        for (var k = 1; k <= _frets + 2; k++)
         {
-            var next = k <= _frets ? FretScale.Wire(k) : end;
+            var next = k <= _frets ? FretScale.Wire(k) : k == _frets + 1 ? _bridge : _tail;
             if (lift != 0 && finger > prev && finger < next)
             {
                 StringPiece(row, prev, finger, finger, lift, thick, deep, color, batch, glow, front);
@@ -113,22 +117,29 @@ public sealed partial class HighwayView
     /// <summary>A straight piece of a string on row <paramref name="row"/> between two places along the neck (from the nut).</summary>
     private void StringPiece(int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front)
     {
+        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift), y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift);
+        var y = (y0 + y1) / 2;
+        StringPiece(along0, y0, along1, y1, thick, deep, color, batch, glow, front, _shape.ArchZ(y, (along0 + along1) / 2));
+    }
+
+    /// <summary>A straight piece of string from (along0, y0) to (along1, y1) at depth <paramref name="z"/>.</summary>
+    private void StringPiece(float along0, float y0, float along1, float y1, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front, float z)
+    {
         var half = (along1 - along0) / 2;
         if (half <= 0) return;
-        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift), y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift);
         var slope = (y1 - y0) / (along1 - along0);
         var along = along0 + half;
         var y = (y0 + y1) / 2;
         // The slope is per unit along the neck; a left-handed neck runs the other way in x. A tilted box is thinner
         // across its path: thicken it back (the slopes are gentle, this only matters at the first fret).
-        batch.Add(new Vector3(Mirror * along, y, _shape.ArchZ(y, along) + front), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), deep),
+        batch.Add(new Vector3(Mirror * along, y, z + front), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), deep),
             color, glow: glow, slopeY: Mirror * slope);
     }
 
     /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
     /// straight from the nut to the finger and from the finger to the bridge.</summary>
-    private static float Pushed(float along, float finger, float lift) =>
-        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, FretScale.Bridge - along) / (FretScale.Bridge - finger);
+    private float Pushed(float along, float finger, float lift) =>
+        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, _bridge - along) / (_bridge - finger);
 
     /// <summary>A fret wire standing up behind the strings at <paramref name="x"/>, from the floor to above the top
     /// string: in pieces leaning along the board's curve.</summary>
@@ -338,7 +349,7 @@ public sealed partial class HighwayView
     private void DrawFretNumbers(ChartData chart, double time)
     {
         var hand = chart.HandAt(time);
-        for (var f = 1; f <= Neck.Frets(chart); f++)
+        for (var f = 1; f <= _frets; f++)
         {
             if (!Project(new Vector3(FretX(f), 0.01f, NumberZ * _zoom), out var p, out var scale)) continue;
             var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);

@@ -33,6 +33,8 @@ public sealed record ViewSettings
     public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
     /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="Theory"/> on).</summary>
     public bool ScalePositions { get; set; } = true;
+    /// <summary>Highway: the neck's frets (a chart that goes higher gets more).</summary>
+    public int Frets { get; set; } = 22;
     /// <summary>Highway: which way the fretboard's radius bends.</summary>
     public FretboardCurve Curve { get; set; } = FretboardCurve.EdgesForward;
 }

@@ -6,8 +6,11 @@ namespace Fretbuzz.Views;
 /// <summary>What the highway's neck and its camera agree on.</summary>
 internal static class Neck
 {
-    /// <summary>The frets the neck has: a whole guitar neck (24), or more when the chart goes higher.</summary>
-    public static int Frets(ChartData chart) => Math.Max(24, chart.MaxFret + 1);
+    /// <summary>The frets a neck has unless the player chooses otherwise: the common 22.</summary>
+    public const int DefaultFrets = 22;
+
+    /// <summary>The frets the neck has: the player's <paramref name="frets"/>, or more when the chart goes higher.</summary>
+    public static int Frets(ChartData chart, int frets = DefaultFrets) => Math.Max(frets, chart.MaxFret);
 
     /// <summary>Open strings and chords without fretted notes are drawn across at least this many frets of the hand.</summary>
     public const int OpenWidth = 4;

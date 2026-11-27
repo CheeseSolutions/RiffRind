@@ -96,6 +96,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Slider(shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) Set(view with { NoteSpeed = speed });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
+        float frets = view.Frets;
+        if (ui.Slider(shell.T("profiles.frets"), ref frets, 19, 27, 1, "0")) Set(view with { Frets = (int)MathF.Round(frets) });
         var curve = (int)view.Curve;
         if (ui.Choice(shell.T("profiles.curve"), ref curve, CurveNames)) Set(view with { Curve = (FretboardCurve)curve });
         var numbers = view.ShowFretNumbersOnNotes;
