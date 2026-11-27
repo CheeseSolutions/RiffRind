@@ -72,7 +72,7 @@ public sealed partial class HighwayView
         }
         var ago = time - r.LastAt;
         if (!(ago is >= 0 and < VerdictWord)) return;
-        var top = StringY(Options.LowStringOnTop ? 0 : chart.Strings - 1, chart.Strings);
+        var top = StringY(Options.LowStringOnTop ? 0 : chart.Strings - 1, chart.Strings, _camX);
         if (!Project(new Vector3(_camX, top + 0.55f, 0), out var p, out _)) return;
         var alpha = (float)Math.Clamp((VerdictWord - ago) / 0.25, 0, 1);
         var rise = (float)ago * 40 * s;

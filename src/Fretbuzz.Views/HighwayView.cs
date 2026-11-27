@@ -53,7 +53,16 @@ public sealed partial class HighwayView : IDisposable
     private float Z(double noteTime, double now) => -(float)(noteTime - now) * Speed;
     private double Ahead => Length / Speed;
 
-    private float StringY(int s, int strings) => BaseY + (Options.LowStringOnTop ? strings - 1 - s : s) * StringGap;
+    /// <summary>The neck's shape this frame (<see cref="ViewOptions.Neck"/> for the chart's strings), and their count.</summary>
+    private NeckGeometry _shape;
+    private int _strings = 6;
+    private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
+    /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
+    private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
+    /// <summary>Where the board's curve puts a point at (x, y) in depth: 0 in the middle, behind it toward the edges.</summary>
+    private float LineZ(float x, float y) => _shape.ArchZ(y, Mirror * x);
+    /// <summary>The space between two strings at <paramref name="x"/>.</summary>
+    private float GapAt(float x) => _shape.Gap(Mirror * x);
     private Vector4 StringColor(int s, int strings) => Options.StringColor(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
@@ -64,6 +73,8 @@ public sealed partial class HighwayView : IDisposable
         _textScale = height / 720f;
         target.Begin(width, height, Background);
 
+        _strings = chart.Strings;
+        _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings);
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();

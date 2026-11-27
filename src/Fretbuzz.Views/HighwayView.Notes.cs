@@ -29,18 +29,23 @@ public sealed partial class HighwayView
             if (chord.Time < time - 0.1) continue;
             var (minF, maxF, minS, maxS) = chart.ChordFrames[c];
             var (fromFret, toFret) = maxF < 0 ? Neck.OpenSpan(chart, chord.Time) : (minF - 1, maxF);
-            float x0 = FretLineX(fromFret), x1 = FretLineX(toFret);
-            var y0 = StringY(minS, chart.Strings);
-            var y1 = StringY(maxS, chart.Strings);
+            float x0 = FretLineX(fromFret), x1 = FretLineX(toFret), cx = (x0 + x1) / 2;
+            var y0 = StringY(minS, chart.Strings, cx);
+            var y1 = StringY(maxS, chart.Strings, cx);
             var z = Z(chord.Time, time);
             var dense = (chord.Style & ChordStyle.HighDensity) != 0;
-            var center = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, z);
-            var half = new Vector3(MathF.Abs(x1 - x0) / 2 + 0.06f, MathF.Abs(y1 - y0) / 2 + 0.12f, 0.05f);
+            // On the board's curve: deep enough to hold its outer gems, which lie behind the middle ones.
+            var cy = (y0 + y1) / 2;
+            float zMiddle = LineZ(cx, cy), zEdge = MathF.Min(LineZ(cx, y0), LineZ(cx, y1));
+            var center = new Vector3(cx, cy, z + (zMiddle + zEdge) / 2);
+            var half = new Vector3(MathF.Abs(x1 - x0) / 2 + 0.06f, MathF.Abs(y1 - y0) / 2 + 0.12f, 0.05f + (zMiddle - zEdge) / 2);
             _translucent.Add(center, half, dense ? new Vector4(0.85f, 0.85f, 1f, 0.22f) : new Vector4(0.9f, 0.9f, 1f, 0.1f));
-            // Frame edges.
+            // Frame edges, each at its string's depth.
             var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
-            _opaque.Add(center with { Y = center.Y - half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
-            _opaque.Add(center with { Y = center.Y + half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
+            var low = center.Y - half.Y;
+            var high = center.Y + half.Y;
+            _opaque.Add(new Vector3(cx, low, z + LineZ(cx, low)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
+            _opaque.Add(new Vector3(cx, high, z + LineZ(cx, high)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
             if (Options.Theory && !chart.ChordRepeats[c] && chord.Time > time && chart.Theory.ChordNames[c] is { Length: > 0 } name
                 && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
             {
@@ -74,7 +79,6 @@ public sealed partial class HighwayView
             var dense = note.Chord >= 0 && note.Chord < chart.Chords.Length && (chart.Chords[note.Chord].Style & ChordStyle.HighDensity) != 0;
             var color = note.Has(Technique.Mute) ? ViewColors.Muted : StringColor(note.String, strings);
             if (look.State == NoteState.Miss) color = ViewColors.Missed;
-            var y = StringY(note.String, strings);
             float x, halfX;
             if (note.Fret == 0)
             {
@@ -88,6 +92,7 @@ public sealed partial class HighwayView
                 x = FretX(note.Fret);
                 halfX = FretScale.Width(note.Fret) * 0.4f;
             }
+            var y = StringY(note.String, strings, x);
 
             var tail = color;
             if (note.Sustain >= 0.05 && end > time)
@@ -99,32 +104,33 @@ public sealed partial class HighwayView
                     NoteState.Hit => Vector4.Lerp(color, ViewColors.Hit, 0.6f),
                     _ => color,
                 };
-                DrawTail(note, x, y, tail, time);
+                DrawTail(note, x, tail, time);
             }
             // A sustained note: once struck, its gem rides the head of the tail at the line for the whole sustain,
             // where the finger is (along a slide, up with a bend or a vibrato).
             var riding = age >= 0 && end > time && note.Sustain >= 0.05;
             if (riding) Ride(note, ref x, ref y, ref halfX, time);
             else y += (float)PreBend(note) * BendLift; // a pre-bent note flies in at the height it is struck at
+            var lineZ = LineZ(x, y); // where the board's curve puts it
             if (look.Judged && age >= 0)
             {
-                if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, halfX, color, (float)(look.JudgedAge / Effect), age);
-                if (riding && look.State != NoteState.Miss) RidingGem(note, x, y, halfX, tail);
+                if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, lineZ, halfX, color, (float)(look.JudgedAge / Effect), age);
+                if (riding && look.State != NoteState.Miss) RidingGem(note, x, y, lineZ, halfX, tail);
                 continue;
             }
             if (look.Expected)
             {
-                ExpectedNote(note, look, x, y, halfX, color, time);
+                ExpectedNote(note, look, x, y, lineZ, halfX, color, time);
                 continue;
             }
             if (riding)
             {
-                RidingGem(note, x, y, halfX, tail);
+                RidingGem(note, x, y, lineZ, halfX, tail);
                 continue;
             }
             if (dense || age > keep) continue;
 
-            var z = Z(Math.Max(note.Time, time), time);
+            var z = Z(Math.Max(note.Time, time), time) + lineZ;
             var glow = MathF.Max(0, 1 - MathF.Abs((float)(note.Time - time)) / 0.12f);
             var halfY = Neck.GemHalfHeight(note);
             if (note.Has(Technique.Ghost)) halfX *= 0.7f;
@@ -141,7 +147,7 @@ public sealed partial class HighwayView
     /// at the line: along the slide, as wide as the fret it is passing, and up with the bend and the vibrato.</summary>
     private void Ride(in Note note, ref float x, ref float y, ref float halfX, double time)
     {
-        var p = TailPoint(note, x, y, time);
+        var p = TailPoint(note, x, time);
         if (note.SlideTarget > 0 && note.Fret > 0)
         {
             var e = (float)Easing.Slide((time - note.Time) / note.Sustain);
@@ -151,13 +157,13 @@ public sealed partial class HighwayView
     }
 
     /// <summary>The gem of a sounding sustained note, at the line where its tail is (<see cref="Ride"/>).</summary>
-    private void RidingGem(in Note note, float x, float y, float halfX, Vector4 color)
+    private void RidingGem(in Note note, float x, float y, float z, float halfX, Vector4 color)
     {
         var halfY = Neck.GemHalfHeight(note);
         if (note.Fret == 0) halfY *= 0.6f;
         if (note.Has(Technique.Ghost)) halfX *= 0.7f;
-        _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f);
-        GemFace(note, x, y, 0, halfX, halfY, moving: true);
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f);
+        GemFace(note, x, y, z, halfX, halfY, moving: true);
     }
 
     /// <summary>
@@ -165,7 +171,7 @@ public sealed partial class HighwayView
     /// flares white in its string colour and a green burst grows from its fret, the string lights up. A miss: a red
     /// flash and the gem, dimmed, slides on past the line.
     /// </summary>
-    private void JudgedEffect(bool hit, float x, float y, float halfX, Vector4 color, float k, double age)
+    private void JudgedEffect(bool hit, float x, float y, float z, float halfX, Vector4 color, float k, double age)
     {
         var fade = (1 - k) * (1 - k);
         if (hit)
@@ -173,17 +179,17 @@ public sealed partial class HighwayView
             if (k < 0.35f)
             {
                 var g = k / 0.35f;
-                _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1);
+                _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1);
             }
-            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), ViewColors.Hit with { W = 0.85f * fade }, glow: 1);
+            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), ViewColors.Hit with { W = 0.85f * fade }, glow: 1);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * (1.2f + 0.6f * k), 0.006f, 0.3f + 0.4f * k), ViewColors.Hit with { W = 0.6f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(ViewColors.Hit, color, k), glow: 1 - k);
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(ViewColors.Hit, color, k), glow: 1 - k);
         }
         else
         {
-            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), ViewColors.Miss with { W = 0.9f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), ViewColors.Miss, glow: 1 - k);
-            _opaque.Add(new Vector3(x, y - 0.4f * k * k, (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), ViewColors.Missed);
+            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), ViewColors.Miss with { W = 0.9f * fade }, glow: 1);
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), ViewColors.Miss, glow: 1 - k);
+            _opaque.Add(new Vector3(x, y - 0.4f * k * k, z + (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), ViewColors.Missed);
         }
     }
 
@@ -193,9 +199,9 @@ public sealed partial class HighwayView
     /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
     /// is missing), the others stay calm. Its fret number and techniques above it.
     /// </summary>
-    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float halfX, Vector4 color, double time)
+    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float lineZ, float halfX, Vector4 color, double time)
     {
-        var z = Z(Math.Max(note.Time, time), time);
+        var z = Z(Math.Max(note.Time, time), time) + lineZ;
         var atLine = note.Time <= time + 0.02;
         // The song's time stands still while it waits: the rings run on a steady clock.
         var phase = (float)(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency % RingPeriod / RingPeriod);
@@ -209,16 +215,16 @@ public sealed partial class HighwayView
         if (atLine)
         {
             // The string to play on, lit end to end, and the fret under the note.
-            _opaque.Add(new Vector3(_neckCenter, y, 0.001f), new Vector3(_neckHalf, 0.032f, 0.032f), bright, glow: 0.2f);
+            DrawString(note.String, _strings, 0, 0, 0.032f, 0.032f, bright, _opaque, 0.2f, front: 0.001f);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.55f }, glow: 0.3f);
             // The outline, and while the song waits a ring leaving it every RingPeriod.
-            Outline(x, y, 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f);
+            Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f);
             if (look.Waiting)
-                Outline(x, y, 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f);
+                Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f);
             if (wrong > 0)
             {
-                Outline(x, y, 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f);
-                _translucent.Add(new Vector3(_neckCenter, y, 0.002f), new Vector3(_neckHalf, 0.045f, 0.045f), ViewColors.Wrong with { W = 0.8f * wrong }, glow: 0.4f);
+                Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f);
+                DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, ViewColors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f);
             }
         }
         if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;
@@ -248,7 +254,7 @@ public sealed partial class HighwayView
     /// the (narrowing) neck, bends lift the tail along their curve, vibrato swells into a smooth wave, tremolo breaks
     /// the tail into dashes. A soft glow runs under it.
     /// </summary>
-    private void DrawTail(in Note note, float x, float y, Vector4 color, double time)
+    private void DrawTail(in Note note, float x, Vector4 color, double time)
     {
         var from = Math.Max(note.Time, time);
         var to = Math.Min(note.Time + note.Sustain, time + Ahead);
@@ -264,13 +270,13 @@ public sealed partial class HighwayView
         var count = (int)Math.Ceiling((to - from) / step - 1e-6);
         if (count > MaxTailPieces) step = (to - from) / (count = MaxTailPieces);
         var t0 = from;
-        var p0 = TailPoint(note, x, y, t0);
-        var z0 = Z(t0, time);
+        var p0 = TailPoint(note, x, t0);
+        var z0 = Z(t0, time) + p0.Z;
         for (var k = 0; k < count; k++)
         {
             var t1 = k == count - 1 ? to : from + (k + 1) * step;
-            var p1 = TailPoint(note, x, y, t1);
-            var z1 = Z(t1, time);
+            var p1 = TailPoint(note, x, t1);
+            var z1 = Z(t1, time) + p1.Z;
             // Tremolo: dashes fixed to the note, so they scroll with it.
             if (!tremolo || (int)(((t0 + t1) / 2 - note.Time) / TremoloDash) % 2 == 0)
             {
@@ -279,7 +285,7 @@ public sealed partial class HighwayView
                 var skewY = (p1.Y - p0.Y) / dz;
                 // A box sheared sideways is thinner across its path: widen it back (up to a point).
                 var width = 0.07f * MathF.Min(2.5f, MathF.Sqrt(1 + skewX * skewX));
-                var center = new Vector3((p0 + p1) / 2, (z0 + z1) / 2);
+                var center = new Vector3((p0.X + p1.X) / 2, (p0.Y + p1.Y) / 2, (z0 + z1) / 2);
                 var half = -dz / 2;
                 _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), tailColor, skewX, skewY: skewY);
                 // Paper-thin: translucent boxes blend all their faces, and the end faces of a thicker halo showed as
@@ -290,27 +296,40 @@ public sealed partial class HighwayView
         }
     }
 
-    /// <summary>Where a tail is (x, y) at chart time <paramref name="t"/>: the gem's place, moved by the slide, the bend and the vibrato
-    /// (also where the string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
-    private Vector2 TailPoint(in Note note, float x, float y, double t)
+    /// <summary>Where a tail is at chart time <paramref name="t"/>: the gem's place (x, y and the board's depth there),
+    /// moved along the neck by the slide and lifted by the bend and the vibrato.</summary>
+    private Vector3 TailPoint(in Note note, float x, double t)
     {
-        var since = t - note.Time;
+        x = TailX(note, x, t);
+        var y = StringY(note.String, _strings, x) + Lift(note, t);
+        return new Vector3(x, y, LineZ(x, y));
+    }
+
+    /// <summary>Where along the neck (x) a note's tail is at <paramref name="t"/>: moved by the slide.</summary>
+    private float TailX(in Note note, float x, double t)
+    {
         var slideTo = note.SlideTarget;
-        if (slideTo > 0 && note.Sustain > 0)
-        {
-            var e = (float)Easing.Slide(since / note.Sustain);
-            // Along the neck in frets, so the slide covers the wide low frets as a real one does.
-            x = note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
-        }
+        if (slideTo <= 0 || note.Sustain <= 0) return x;
+        var e = (float)Easing.Slide((t - note.Time) / note.Sustain);
+        // Along the neck in frets, so the slide covers the wide low frets as a real one does.
+        return note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
+    }
+
+    /// <summary>How far a note's string is pushed at <paramref name="t"/>: the bend and the vibrato (also where the
+    /// string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
+    private static float Lift(in Note note, double t)
+    {
+        var lift = (float)BendAt(note, t) * BendLift;
         if (note.Has(Technique.Vibrato))
         {
             // Swells in over a fifth of a second, as a hand starts shaking: small bends, pushing the string up and
             // letting it back (a string is only ever pushed one way), as the string at the line shows.
+            var since = t - note.Time;
             var swell = (float)Easing.Smooth(since / 0.2);
             var phase = (float)(since * Math.PI * 2 * 5.5);
-            y += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
+            lift += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
         }
-        return new Vector2(x, y + (float)BendAt(note, t) * BendLift);
+        return lift;
     }
 
     /// <summary>

@@ -79,6 +79,15 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   ▼ hammer-on, ▲ pull-off, ▼ under a bar tap, a light X dead note, a dark X edged light palm mute, a ring harmonic,
   two rings pinch harmonic, S/P slap and pop, chevrons for a bend (one per half step, up, or down for a released
   pre-bend), an arrow toward a slide's target (dashed: unpitched). An accent is a white frame around the gem.
+- **Neck shape** (2026-11-27, asked for by the user; presets and inlay styles later): `NeckShape` holds a real
+  neck's measures (string gap at the nut and the bridge, radius at the nut and the bridge, so compound radii work),
+  `ViewOptions.Neck` picks it (`NeckShape.LesPaul` by default: 7.0 → 10.4 mm, 12"; `NeckShape.Flat` is the old
+  highway). `NeckGeometry` maps it onto the highway: the gap at the nut stays 0.2, grows by the share of the way to
+  the bridge, and the bottom row keeps its height (the strings fan upward); the radius puts the outer strings behind
+  the middle ones, 4× deeper than real (`ArchScale`; a real 12" board drops them half a millimetre). Everything on
+  the strings goes through `StringY(s, strings, x)` and `LineZ(x, y)`: strings are drawn a fret per piece
+  (`DrawString`), fret bars lean along the curve (`BoxBatch`'s new `slopeZ`, depth per unit height), tails, gems,
+  chord frames, scale outlines and effects sit at their depth.
 - **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
   at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
 - **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.

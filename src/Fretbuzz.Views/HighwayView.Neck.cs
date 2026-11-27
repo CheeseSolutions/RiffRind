@@ -16,10 +16,12 @@ public sealed partial class HighwayView
     private static ReadOnlySpan<int> MarkerFrets => [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
     /// <summary>The neck's middle and half its width this frame (set by <see cref="DrawNeck"/>).</summary>
     private float _neckCenter, _neckHalf = 10;
+    /// <summary>The neck's frets this frame (set by <see cref="DrawNeck"/>).</summary>
+    private int _frets = 24;
 
     private void DrawNeck(ChartData chart, double time)
     {
-        var frets = Neck.Frets(chart);
+        var frets = _frets = Neck.Frets(chart);
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
         var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
@@ -41,14 +43,13 @@ public sealed partial class HighwayView
         // between the strings as on a real fretboard.
         float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
-        var top = BaseY + (chart.Strings - 1) * StringGap + 0.09f;
         Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
         _opaque.Add(new Vector3(neckCenter, -0.03f, boardZ), new Vector3(neckHalf, 0.03f, boardHalf), wood);
         for (var f = 0; f <= frets; f++)
         {
             var w = f == 0 ? 0.05f : 0.022f;
             _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
-            _opaque.Add(new Vector3(FretLineX(f), top / 2, 0), new Vector3(w * 0.7f, top / 2, 0.014f), f == 0 ? bone : wire);
+            FretBar(FretLineX(f), chart.Strings, w * 0.7f, f == 0 ? bone : wire);
         }
         // Gaps between strings for the inlays: the middle one, and a quarter in from each side for the octaves' pairs.
         var gaps = chart.Strings - 2;
@@ -70,43 +71,84 @@ public sealed partial class HighwayView
             var dot = MathF.Min(0.065f, 0.09f * w);
             if (f % 12 == 0)
             {
-                Dot(x, GapY(pair, chart.Strings), dot, inlay);
-                Dot(x, GapY(gaps - pair, chart.Strings), dot, inlay);
+                Dot(x, GapY(pair, chart.Strings, x), dot, inlay);
+                Dot(x, GapY(gaps - pair, chart.Strings, x), dot, inlay);
             }
-            else Dot(x, GapY(single, chart.Strings), dot, inlay);
+            else Dot(x, GapY(single, chart.Strings, x), dot, inlay);
         }
         // The strings at the now line, pulled where a bend or a vibrato pushes them.
         Span<Vector2> pulls = stackalloc Vector2[chart.Strings];
         StringPulls(chart, time, pulls);
-        float start = -0.25f, end = FretScale.Wire(frets) + 0.25f; // along the neck from the nut, as the neck box
         for (var s = 0; s < chart.Strings; s++)
         {
             var thick = 0.010f + 0.010f * (chart.Strings - 1 - s) / Math.Max(1, chart.Strings - 1) * (chart.Strings > 1 ? 1 : 0) + 0.004f;
-            var y = StringY(s, chart.Strings);
-            var color = StringColor(s, chart.Strings);
-            var (finger, lift) = (pulls[s].X, pulls[s].Y);
-            if (lift == 0)
-            {
-                _opaque.Add(new Vector3(neckCenter, y, 0), new Vector3(neckHalf, thick, thick), color, glow: 0.35f);
-                continue;
-            }
-            // A pushed string runs straight from the nut to the finger and from the finger to the bridge (past the neck's end).
-            StringPiece(start, 0, y, 0, 0, thick, color);
-            StringPiece(0, finger, y, 0, lift, thick, color);
-            StringPiece(finger, end, y, lift, lift * (FretScale.Bridge - end) / (FretScale.Bridge - finger), thick, color);
+            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, StringColor(s, chart.Strings), _opaque, 0.35f);
         }
     }
 
-    /// <summary>A straight piece of a string between two places along the neck (from the nut), lifted <paramref name="lift0"/> → <paramref name="lift1"/>.</summary>
-    private void StringPiece(float along0, float along1, float y, float lift0, float lift1, float thick, Vector4 color)
+    /// <summary>
+    /// String <paramref name="s"/> at the now line from behind the nut to past the neck's end, <paramref name="thick"/>
+    /// high and <paramref name="deep"/> deep: fanning out toward the bridge with the neck, on the board's curve, and
+    /// pushed <paramref name="lift"/> at <paramref name="finger"/> (along the neck from the nut), from where it runs
+    /// straight to the nut and to the bridge. Drawn in pieces a fret long, each at its depth on the curve.
+    /// </summary>
+    private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front = 0)
+    {
+        float start = -0.25f, end = FretScale.Wire(_frets) + 0.25f;
+        var row = RowOf(s, strings);
+        var prev = start;
+        for (var k = 0; k <= _frets + 1; k++)
+        {
+            var next = k <= _frets ? FretScale.Wire(k) : end;
+            if (lift != 0 && finger > prev && finger < next)
+            {
+                StringPiece(row, prev, finger, finger, lift, thick, deep, color, batch, glow, front);
+                prev = finger;
+            }
+            StringPiece(row, prev, next, finger, lift, thick, deep, color, batch, glow, front);
+            prev = next;
+        }
+    }
+
+    /// <summary>A straight piece of a string on row <paramref name="row"/> between two places along the neck (from the nut).</summary>
+    private void StringPiece(int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front)
     {
         var half = (along1 - along0) / 2;
         if (half <= 0) return;
-        var slope = (lift1 - lift0) / (along1 - along0);
+        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift), y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift);
+        var slope = (y1 - y0) / (along1 - along0);
+        var along = along0 + half;
+        var y = (y0 + y1) / 2;
         // The slope is per unit along the neck; a left-handed neck runs the other way in x. A tilted box is thinner
         // across its path: thicken it back (the slopes are gentle, this only matters at the first fret).
-        _opaque.Add(new Vector3(Mirror * (along0 + half), y + (lift0 + lift1) / 2, 0), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), thick),
-            color, glow: 0.35f, slopeY: Mirror * slope);
+        batch.Add(new Vector3(Mirror * along, y, _shape.ArchZ(y, along) + front), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), deep),
+            color, glow: glow, slopeY: Mirror * slope);
+    }
+
+    /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
+    /// straight from the nut to the finger and from the finger to the bridge.</summary>
+    private static float Pushed(float along, float finger, float lift) =>
+        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, FretScale.Bridge - along) / (FretScale.Bridge - finger);
+
+    /// <summary>A fret wire standing up behind the strings at <paramref name="x"/>, from the floor to above the top
+    /// string: in pieces leaning along the board's curve.</summary>
+    private void FretBar(float x, int strings, float halfWidth, Vector4 color)
+    {
+        var prev = 0f;
+        for (var row = 0; row <= strings; row++)
+        {
+            var next = row < strings ? _shape.RowY(row, Mirror * x) : _shape.RowY(strings - 1, Mirror * x) + 0.09f;
+            // Two leaning pieces per gap, ending where the next begins, so the bar follows the curve.
+            const int Pieces = 2;
+            var half = (next - prev) / (2 * Pieces);
+            for (var k = 0; k < Pieces && half > 0; k++)
+            {
+                float y0 = prev + half * 2 * k, y1 = y0 + 2 * half;
+                float z0 = LineZ(x, y0), z1 = LineZ(x, y1);
+                _opaque.Add(new Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(halfWidth, half, 0.014f), color, slopeZ: (z1 - z0) / (y1 - y0));
+            }
+            prev = next;
+        }
     }
 
     /// <summary>How long a string takes to settle once a bent or shaken note ends.</summary>
@@ -145,9 +187,8 @@ public sealed partial class HighwayView
             var end = note.Time + note.Sustain;
             var settle = time <= end ? 1 : 1 - Easing.Smooth((time - end) / StringRelease);
             if (settle <= 0) continue;
-            var x = FretX(note.Fret);
-            var p = TailPoint(note, x, 0, Math.Min(time, end));
-            pulls[s] = new Vector2(Mirror * p.X, p.Y * (float)settle);
+            var t = Math.Min(time, end);
+            pulls[s] = new Vector2(Mirror * TailX(note, FretX(note.Fret), t), Lift(note, t) * (float)settle);
         }
         // A pre-bent note: the string goes up before it is struck, once the note before it on the string has ended.
         for (var s = 0; s < pulls.Length; s++)
@@ -170,7 +211,7 @@ public sealed partial class HighwayView
         for (var row = 0; row + 1 < pulls.Length; row++)
         {
             int s = RowString(row, pulls.Length), next = RowString(row + 1, pulls.Length);
-            var needed = pulls[s].Y - StringGap + PushedGap;
+            var needed = pulls[s].Y - _shape.Gap(pulls[s].X) + PushedGap;
             if (needed > 0 && needed > pulls[next].Y && pulls[next].Y == 0) pulls[next] = new Vector2(pulls[s].X, needed);
         }
     }
@@ -179,11 +220,11 @@ public sealed partial class HighwayView
     private int RowString(int row, int strings) => Options.LowStringOnTop ? strings - 1 - row : row;
 
     /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
-    private float GapY(int gap, int strings) => (StringY(gap, strings) + StringY(gap + 1, strings)) / 2;
+    private float GapY(int gap, int strings, float x) => (StringY(gap, strings, x) + StringY(gap + 1, strings, x)) / 2;
 
     /// <summary>A round inlay standing just behind the strings.</summary>
     private void Dot(float x, float y, float r, Vector4 color) =>
-        _opaque.Add(new Vector3(x, y, -0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
+        _opaque.Add(new Vector3(x, y, LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
 
     private void DrawHandPositions(ChartData chart, double time)
     {
@@ -246,29 +287,30 @@ public sealed partial class HighwayView
                 halfX = 0.1f;
             }
             var color = position.Root ? ViewColors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
-            DashedOutline(x, StringY(position.String, chart.Strings), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+            DashedOutline(x, StringY(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
         }
     }
 
     /// <summary>A dashed rectangle standing across the strings at the now line, in front of where the notes land.</summary>
     private void DashedOutline(float x, float y, float halfX, float halfY, Vector4 color)
     {
-        const float Z = 0.16f, Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
+        const float Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
+        var depth = LineZ(x, y) + 0.16f;
         // Across: dashes with gaps as long, starting and ending on a dash so the corners are drawn.
         var across = Math.Max(2, (int)MathF.Round(halfX * 2 / (Dash * 2))) * 2 - 1;
         var piece = halfX * 2 / across;
         for (var i = 0; i < across; i += 2)
         {
             var cx = x - halfX + piece * (i + 0.5f);
-            _translucent.Add(new Vector3(cx, y + halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
-            _translucent.Add(new Vector3(cx, y - halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(cx, y + halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(cx, y - halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow);
         }
         // Up the sides: a dash at each corner (the middle left open).
         var side = halfY * 0.6f;
         foreach (var sx in (ReadOnlySpan<float>)[x - halfX, x + halfX])
         {
-            _translucent.Add(new Vector3(sx, y + halfY - side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
-            _translucent.Add(new Vector3(sx, y - halfY + side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(sx, y + halfY - side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(sx, y - halfY + side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
         }
     }
 
