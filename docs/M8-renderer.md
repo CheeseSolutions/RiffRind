@@ -70,6 +70,15 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   corner where the note's tail is at the line (`StringPulls`, drawn with `BoxBatch`'s `slopeY`, a shear of y along x).
   A string in the way of a bend is pushed along to 0.06 below it, which may push the next. After the note the string
   settles over 80 ms. Open strings aren't pushed.
+- **Ringing strings** (2026-11-27, asked for by the user, subtle): while a note sounds, the part of its string that
+  speaks shimmers at the now line (`HighwayView.Ringing.cs`): a fretted note from its fret wire to the bridge (the nut
+  side under the finger stays still; mirrored for left-handed, since it is measured from the nut), an open string from
+  the nut (or the capo), a harmonic along the whole string with a still node at the touched fret, a slide from the fret
+  it is passing. The string swings (`RingSwing`, reaching it within ~a fret of a still point, since the highway's bridge
+  is far off) with a ripple along it, at a visible 9-20 Hz (higher strings and frets faster), and a faint translucent
+  blur shows its reach on both sides. Strongest at the pluck, a steady ring through the sustain, then dying away
+  (0.25 s, let ring 1.2 s, palm mute 0.06 s, dead notes barely); tied notes keep the chain's attack; the next note on
+  the string takes over. Chart-driven, not from detection. The lit string of the note to play moves with it.
 - **Gems ride their tails** (2026-11-27, asked for by the user): once a sustained note is struck, its gem stays at
   the now line for the whole sustain where its tail is (`Ride`, `RidingGem`): along the slide (as wide as the fret it
   passes), up with the bend and the vibrato. The hit/miss effect and the note to play follow it too. Notes without a
