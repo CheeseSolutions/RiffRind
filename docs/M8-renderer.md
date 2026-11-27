@@ -63,7 +63,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - sustains;
   - slides, which rest on the fret, glide (smootherstep, in frets, so along the narrowing neck) and settle on the target;
   - bends, which lift the tail along the bend's curve, eased between its points (a late first point rises to it);
-  - vibrato, a smooth wave (~18 pieces per period) that swells in over 0.2 s, and lifts the tail a little (up and back, a string is pushed one way only);
+  - vibrato, small bends: the tail rises and falls (~18 pieces per period), swelling in over 0.2 s (up and back, a string is pushed one way only; it used to wave along the neck too);
   - tremolo, which dashes it (dashes fixed to the note).
 - **Strings follow the hand** (2026-11-27, asked for by the user): while a fretted note bends or shakes, its string at
   the now line runs straight from the nut to the finger and from the finger to the bridge (past the neck's end), the

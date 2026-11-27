@@ -17,7 +17,7 @@ public sealed partial class HighwayView
     private const double Linger = 0.12, Wait = 0.35;
     private const double TremoloDash = 0.045;
     /// <summary>How far a vibrato pushes the string at its widest (a bend of a semitone lifts it 0.16).</summary>
-    private const float VibratoLift = 0.055f, BendLift = 0.16f;
+    private const float VibratoLift = 0.1f, BendLift = 0.16f;
     private const int MaxTailPieces = 600;
 
     private void DrawChords(ChartData chart, double time)
@@ -282,7 +282,9 @@ public sealed partial class HighwayView
                 var center = new Vector3((p0 + p1) / 2, (z0 + z1) / 2);
                 var half = -dz / 2;
                 _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), tailColor, skewX, skewY: skewY);
-                _translucent.Add(center with { Y = center.Y - 0.02f }, new Vector3(width * 2.2f, 0.008f, half), halo, skewX, glow: 0.6f, skewY: skewY);
+                // Paper-thin: translucent boxes blend all their faces, and the end faces of a thicker halo showed as
+                // a ladder of stripes along a curving tail.
+                _translucent.Add(center with { Y = center.Y - 0.02f }, new Vector3(width * 2.2f, 0.0005f, half), halo, skewX, glow: 0.6f, skewY: skewY);
             }
             (t0, p0, z0) = (t1, p1, z1);
         }
@@ -302,11 +304,10 @@ public sealed partial class HighwayView
         }
         if (note.Has(Technique.Vibrato))
         {
-            // Swells in over a fifth of a second, as a hand starts shaking.
+            // Swells in over a fifth of a second, as a hand starts shaking: small bends, pushing the string up and
+            // letting it back (a string is only ever pushed one way), as the string at the line shows.
             var swell = (float)Easing.Smooth(since / 0.2);
             var phase = (float)(since * Math.PI * 2 * 5.5);
-            x += Mirror * swell * 0.075f * MathF.Sin(phase);
-            // and pushes the string a little up and back (a string is only ever pushed one way), as the string at the line shows.
             y += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
         }
         return new Vector2(x, y + (float)BendAt(note, t) * BendLift);

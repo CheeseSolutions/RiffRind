@@ -37,6 +37,7 @@ public sealed partial class HighwayView
         if (!Project(new Vector3(x, y, faceZ), out var c, out _) || !Project(new Vector3(x + halfX, y + halfY, faceZ), out var corner, out _)) return;
         float hw = MathF.Abs(corner.X - c.X), hh = MathF.Abs(c.Y - corner.Y);
         if (hh < 2.5f) return;
+        if (note.Fret == 0) hh /= 0.6f; // an open string's gem is flatter: its symbols aren't
         // Fades with the fog, as the gem does.
         var alpha = Math.Clamp((Length + z) / (Length * 0.45f), 0, 1);
         if (alpha <= 0.02f) return;
@@ -60,8 +61,8 @@ public sealed partial class HighwayView
                     _shapes.Line(cx - s, cy - s * 0.85f, cx + s, cy - s * 0.85f, thick, light);
                     break;
                 case FaceMark.Mute:
-                    Cross(cx, cy, s * 0.9f, s * 0.9f, thick * 1.4f, dark);
-                    Cross(cx, cy, s * 0.9f, s * 0.9f, thick, light);
+                    Cross(cx, cy, s * 1.3f, s * 1.15f, thick * 2.6f, dark);
+                    Cross(cx, cy, s * 1.3f, s * 1.15f, thick * 1.7f, light);
                     break;
                 case FaceMark.PalmMute:
                     // The mute's X the other way round: dark, edged light (a dead note's gem is grey besides).
