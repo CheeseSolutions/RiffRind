@@ -43,7 +43,7 @@ public sealed partial class HighwayView : IDisposable
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
         _text = new TextBatch(renderer, font);
-        _shapes = new ShapeBatch(renderer, 4096);
+        _shapes = new ShapeBatch(renderer, 16384);
     }
 
     private float Mirror => Options.LeftHanded ? -1f : 1f;

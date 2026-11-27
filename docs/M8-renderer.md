@@ -74,7 +74,14 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   the now line for the whole sustain where its tail is (`Ride`, `RidingGem`): along the slide (as wide as the fret it
   passes), up with the bend and the vibrato. The hit/miss effect and the note to play follow it too. Notes without a
   sustain leave the line after their linger.
-- **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
+- **Gem faces** (2026-11-27, asked for by the user, after Rocksmith's notehead conventions): techniques are symbols on
+  the gem (`HighwayView.Faces.cs`, 2D over the projected face, larger than the flat gem is tall, fading with the fog):
+  ▼ hammer-on, ▲ pull-off, ▼ under a bar tap, a light X dead note, a dark X edged light palm mute, a ring harmonic,
+  two rings pinch harmonic, S/P slap and pop, chevrons for a bend (one per half step, up, or down for a released
+  pre-bend), an arrow toward a slide's target (dashed: unpitched). An accent is a white frame around the gem.
+- **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
+  at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
+- **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.
 - **HUD:** section, next section, time, track.
 - **Camera** (`HighwayCamera`, reworked on `ux-cleanup`, 2026-11-25, after the user asked for a Rocksmith-like zoom):
   a path planned once per chart, so seeks, pauses, waiting and practice speeds need nothing of their own.

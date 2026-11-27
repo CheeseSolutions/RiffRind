@@ -111,6 +111,8 @@ public sealed partial class HighwayView
 
     /// <summary>How long a string takes to settle once a bent or shaken note ends.</summary>
     private const double StringRelease = 0.08;
+    /// <summary>How long before a pre-bent note its string goes up (at most: not before the note before it ends).</summary>
+    private const double PreBendLead = 0.35;
     /// <summary>How close a bent string comes to the string it pushes along.</summary>
     private const float PushedGap = 0.06f;
 
@@ -124,12 +126,16 @@ public sealed partial class HighwayView
     {
         pulls.Clear();
         Span<int> latest = stackalloc int[pulls.Length];
+        Span<int> coming = stackalloc int[pulls.Length];
         latest.Fill(-1);
+        coming.Fill(-1);
         for (var i = chart.FirstNote(time); i < chart.Notes.Length; i++)
         {
             ref readonly var note = ref chart.Notes[i];
-            if (note.Time > time) break;
-            if ((uint)note.String < (uint)latest.Length) latest[note.String] = i; // notes come in time order: the last one wins
+            if (note.Time > time + PreBendLead) break;
+            if ((uint)note.String >= (uint)latest.Length) continue;
+            if (note.Time <= time) latest[note.String] = i; // notes come in time order: the last one wins
+            else if (coming[note.String] < 0) coming[note.String] = i;
         }
         for (var s = 0; s < pulls.Length; s++)
         {
@@ -142,6 +148,22 @@ public sealed partial class HighwayView
             var x = FretX(note.Fret);
             var p = TailPoint(note, x, 0, Math.Min(time, end));
             pulls[s] = new Vector2(Mirror * p.X, p.Y * (float)settle);
+        }
+        // A pre-bent note: the string goes up before it is struck, once the note before it on the string has ended.
+        for (var s = 0; s < pulls.Length; s++)
+        {
+            if (coming[s] < 0) continue;
+            ref readonly var next = ref chart.Notes[coming[s]];
+            var bend = PreBend(next);
+            if (next.Fret <= 0 || bend <= 0) continue;
+            var from = next.Time - PreBendLead;
+            if (latest[s] >= 0)
+            {
+                ref readonly var before = ref chart.Notes[latest[s]];
+                from = Math.Max(from, before.Time + before.Sustain);
+            }
+            var lift = (float)(bend * BendLift * Easing.Smooth((time - from) / Math.Max(1e-3, next.Time - from)));
+            if (lift > pulls[s].Y) pulls[s] = new Vector2(Mirror * FretX(next.Fret), lift);
         }
         // A string pushed far enough reaches the next one and takes it along (bends push up, toward the next row),
         // as the fingers behind a bend do on a guitar; that one may push the next in turn.

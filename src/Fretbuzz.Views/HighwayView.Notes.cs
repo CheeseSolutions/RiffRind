@@ -105,6 +105,7 @@ public sealed partial class HighwayView
             // where the finger is (along a slide, up with a bend or a vibrato).
             var riding = age >= 0 && end > time && note.Sustain >= 0.05;
             if (riding) Ride(note, ref x, ref y, ref halfX, time);
+            else y += (float)PreBend(note) * BendLift; // a pre-bent note flies in at the height it is struck at
             if (look.Judged && age >= 0)
             {
                 if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, halfX, color, (float)(look.JudgedAge / Effect), age);
@@ -127,7 +128,9 @@ public sealed partial class HighwayView
             var glow = MathF.Max(0, 1 - MathF.Abs((float)(note.Time - time)) / 0.12f);
             var halfY = Neck.GemHalfHeight(note);
             if (note.Has(Technique.Ghost)) halfX *= 0.7f;
-            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, note.Fret == 0 ? halfY * 0.6f : halfY, 0.14f), color, glow: glow);
+            if (note.Fret == 0) halfY *= 0.6f;
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: glow);
+            GemFace(note, x, y, z, halfX, halfY);
             if (note.Fret > 0 && note.Time > time) // a faint line on the floor ties the gem to its fret while it flies
                 _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
             if (note.Time > time) Labels(note, x, y, z, time);
@@ -154,6 +157,7 @@ public sealed partial class HighwayView
         if (note.Fret == 0) halfY *= 0.6f;
         if (note.Has(Technique.Ghost)) halfX *= 0.7f;
         _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f);
+        GemFace(note, x, y, 0, halfX, halfY, moving: true);
     }
 
     /// <summary>
@@ -201,6 +205,7 @@ public sealed partial class HighwayView
         // Saturated: lighter shades of the string colours look alike (pale orange, pale yellow, pale pink).
         var bright = color with { W = 1 };
         _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.25f); // glow whitens: little of it
+        GemFace(note, x, y, z, halfX, halfY);
         if (atLine)
         {
             // The string to play on, lit end to end, and the fret under the note.
@@ -350,7 +355,7 @@ public sealed partial class HighwayView
 
     /// <summary>
     /// A note's technique marks stacked upward from <paramref name="y"/> (centre of the lowest row) over
-    /// <paramref name="x"/>: its letter mark (PM, h, /...), a bend arrow with the amount ("full", "½"), a vibrato
+    /// <paramref name="x"/> (the gem's face carries the rest, <see cref="GemFace"/>): a bend arrow with the amount ("full", "½"), a vibrato
     /// wave, tremolo slashes. <paramref name="px"/>: the fret number's size.
     /// </summary>
     private void TechniqueMarks(in Note note, float x, float y, float px)
@@ -358,8 +363,6 @@ public sealed partial class HighwayView
         var size = px * 0.85f;
         var row = px * 0.95f;
         var thick = MathF.Max(1.5f, size * 0.12f);
-        var mark = NoteMarks.Letter(note);
-        if (mark.Length > 0) { _text.AddCentered(mark, x, y, size, ViewColors.Mark, face: 1); y -= row; }
         if (note.MaxBend > 0)
         {
             var amount = NoteMarks.BendSteps(note.MaxBend);
