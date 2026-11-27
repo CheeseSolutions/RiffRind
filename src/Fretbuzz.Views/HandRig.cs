@@ -94,6 +94,48 @@ internal static class HandRig
         return reached;
     }
 
+    /// <summary>How far a finger spreads sideways at its knuckle at most, and how far the knuckle bends back and forward (radians).</summary>
+    public const float MaxSpread = 0.42f, KnuckleExtend = 0.3f, KnuckleFlex = 1.6f;
+
+    /// <summary>
+    /// Bends a finger of a hand toward <paramref name="tip"/> as a real finger can: it leaves the
+    /// <paramref name="knuckle"/> along <paramref name="forward"/> (from the wrist to the fingers), spreads sideways along
+    /// <paramref name="across"/> by at most <see cref="MaxSpread"/>, and bends only toward <paramref name="volar"/> (the
+    /// palm's side): at the knuckle between a little backward and a right angle, at the outer joints together. The three
+    /// directions are unit vectors at right angles. A tip no such finger gets to is met as nearly as it can: false.
+    /// </summary>
+    public static bool Flex(Vector3 knuckle, Vector3 forward, Vector3 volar, Vector3 across, Vector3 tip,
+        in FingerBones bones, float scale, Span<Vector3> joints)
+    {
+        float l1 = bones.Proximal * scale, l2 = bones.Middle * scale, l3 = bones.Distal * scale;
+        var to = tip - knuckle;
+        // Sideways first: the plane the finger bends in.
+        // (A tip beside or behind the knuckle asks for no more spread than one a quarter finger ahead.)
+        var wanted = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * (l1 + l2 + l3)));
+        var spread = Math.Clamp(wanted, -MaxSpread, MaxSpread);
+        var along = forward * MathF.Cos(spread) + across * MathF.Sin(spread);
+        float u = Vector3.Dot(to, along), v = Vector3.Dot(to, volar);
+        var d = MathF.Sqrt(u * u + v * v);
+        float lo = 0, hi = MaxBend;
+        for (var i = 0; i < 18; i++)
+        {
+            var mid = (lo + hi) / 2;
+            if (Span(l1, l2, l3, mid) > d) lo = mid; else hi = mid;
+        }
+        var bend = (lo + hi) / 2;
+        // The bent finger's own turn from its first bone to its tip, and the knuckle's bend that points the tip at the target.
+        var own = MathF.Atan2(l2 * MathF.Sin(bend) + l3 * MathF.Sin(bend * (1 + EndShare)),
+            l1 + l2 * MathF.Cos(bend) + l3 * MathF.Cos(bend * (1 + EndShare)));
+        var aim = MathF.Atan2(v, u) - own;
+        var flex = Math.Clamp(aim, -KnuckleExtend, KnuckleFlex);
+        Vector3 Direction(float angle) => along * MathF.Cos(angle) + volar * MathF.Sin(angle);
+        joints[0] = knuckle;
+        joints[1] = joints[0] + Direction(flex) * l1;
+        joints[2] = joints[1] + Direction(flex + bend) * l2;
+        joints[3] = joints[2] + Direction(flex + bend * (1 + EndShare)) * l3;
+        return Vector3.Distance(joints[3], tip) < 0.02f * (l1 + l2 + l3);
+    }
+
     /// <summary>
     /// A finger curled by given angles (radians, at the knuckle, the middle and the end joint): it leaves the
     /// <paramref name="knuckle"/> along <paramref name="forward"/> and curls toward <paramref name="toward"/>

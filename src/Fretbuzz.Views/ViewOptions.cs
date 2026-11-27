@@ -35,8 +35,6 @@ public sealed class ViewOptions
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool Hands { get; set; } = true;
-    /// <summary>With <see cref="Hands"/>: the fretting hand reaches in from the player's side instead of hanging over the strings from above.</summary>
-    public bool HandsFromBelow { get; set; }
     /// <summary>
     /// The colour of string s (0 = lowest-pitched) of n: the theme's string palette, so a string looks the same in
     /// the views and the screens. Set it once, not per frame (a new delegate allocates).

@@ -12,10 +12,6 @@ public enum TheoryLabels { Off, Names, NamesAndNumerals }
 /// or its middle toward the player, as on a guitar you look down at.</summary>
 public enum FretboardCurve { EdgesForward, MiddleForward }
 
-/// <summary>Where the highway's fretting hand comes from: over the strings from above, its fingertips toward the player,
-/// or from the player's side, its fingertips away.</summary>
-public enum HandDirection { FromAbove, FromBelow }
-
 /// <summary>
 /// How a player wants to see the chart (saved in their profile). The screens turn it into the views' own options
 /// (<c>Fretbuzz.Views.ViewOptions</c>) and the split between highway and tab (<see cref="Mode"/>).
@@ -39,8 +35,6 @@ public sealed record ViewSettings
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool GhostHands { get; set; } = true;
-    /// <summary>Highway: which way the fretting ghost hand reaches over the strings.</summary>
-    public HandDirection HandDirection { get; set; } = HandDirection.FromAbove;
     /// <summary>Highway: the neck's frets (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = 22;
     /// <summary>Highway: which way the fretboard's radius bends.</summary>

@@ -68,4 +68,42 @@ public class HandRigTests
         Assert.Equal(bones.Distal * Scale, Vector3.Distance(joints[2], joints[3]), 4);
         Assert.True(joints[3].Z < Knuckle.Z); // curled toward the palm
     }
+
+    [Fact]
+    public void A_hands_finger_never_bends_as_no_finger_can()
+    {
+        // Tips all around the knuckle, also where no finger gets: the joints stay within a real finger's.
+        Vector3 forward = Vector3.UnitY, volar = -Vector3.UnitZ, across = Vector3.UnitX;
+        Span<Vector3> joints = stackalloc Vector3[HandRig.Joints];
+        var random = new Random(7);
+        for (var i = 0; i < 2000; i++)
+        {
+            var bones = HandRig.Fingers[1 + i % 4];
+            var tip = Knuckle + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * (bones.Length * Scale * 3);
+            HandRig.Flex(Knuckle, forward, volar, across, tip, bones, Scale, joints);
+            Vector3 b1 = Vector3.Normalize(joints[1] - joints[0]), b2 = Vector3.Normalize(joints[2] - joints[1]), b3 = Vector3.Normalize(joints[3] - joints[2]);
+            // Sideways only at the knuckle, and little.
+            var spread = MathF.Asin(Math.Clamp(Vector3.Dot(b1, across), -1, 1));
+            Assert.InRange(MathF.Abs(spread), 0, HandRig.MaxSpread + 1e-3f);
+            // The knuckle: from a little back to a right angle forward, toward the palm.
+            var flex = MathF.Atan2(Vector3.Dot(b1, volar), Vector3.Dot(b1, forward * MathF.Cos(spread) + across * MathF.Sin(spread)));
+            Assert.InRange(flex, -HandRig.KnuckleExtend - 1e-3f, HandRig.KnuckleFlex + 1e-3f);
+            // The outer joints bend toward the palm only, the end joint with the middle one.
+            float middle = MathF.Acos(Math.Clamp(Vector3.Dot(b1, b2), -1, 1)), end = MathF.Acos(Math.Clamp(Vector3.Dot(b2, b3), -1, 1));
+            Assert.InRange(middle, 0, HandRig.MaxBend + 1e-3f);
+            Assert.Equal(middle * HandRig.EndShare, end, 2);
+            var turn = Vector3.Cross(forward * MathF.Cos(spread) + across * MathF.Sin(spread), volar);
+            Assert.True(Vector3.Dot(Vector3.Cross(b1, b2), turn) >= -1e-3f);
+        }
+    }
+
+    [Fact]
+    public void A_hands_finger_reaches_a_tip_in_front_of_its_palm()
+    {
+        Vector3 forward = Vector3.UnitY, volar = -Vector3.UnitZ, across = Vector3.UnitX;
+        var bones = HandRig.Fingers[HandRig.Index];
+        var tip = Knuckle + (forward * 0.5f + volar * 0.4f + across * 0.1f) * (bones.Length * Scale);
+        Span<Vector3> joints = stackalloc Vector3[HandRig.Joints];
+        Assert.True(HandRig.Flex(Knuckle, forward, volar, across, tip, bones, Scale, joints));
+    }
 }

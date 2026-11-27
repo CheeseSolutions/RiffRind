@@ -44,23 +44,31 @@ preparations and strokes are G2–G4.
 thumb, fingers nearly straight and reaching in from the bottom of the picture. The user also wants the fingertips
 toward the player, as a setting.
 
-**Second try (waits for the user):**
+**Second try, rejected by the user:** one smooth body per hand, hanging over the strings from above at 60 % of
+real size, with a setting for the direction. The user couldn't tell its orientation ("upside down?") and saw joint
+angles no finger has. The user's rule: the wrist is under and behind the neck, the palm toward the neck.
 
-- **One smooth body per hand**: palm, thumb, four fingers and the start of the arm, fading out toward the wrist.
-- **Profiles → Ghost hands**: off / fingertips toward you (default) / fingertips away from you
-  (`ViewSettings.GhostHands`, `HandDirection`). Toward you, the hand hangs over the strings from above, its back to
-  the camera, and its palm lies over the near end of the highway; away from you it reaches in from the bottom of the
-  picture and covers nothing of the highway.
-- **The hands are 60 % of a real hand's size.** A real finger is as long as four frets are wide: at full size the
-  fingers were pillars from the top of the picture to the strings and no hand was to be seen.
-- **Fingers hang nearly straight down, their tips lowest in the picture.** Bent more, the middle joints came toward
-  the camera and hid the tips (claws).
-- The hand comes closer until its furthest fingertip is in reach; the other fingers curl more.
+**Third try (waits for the user):**
+
+- **The hand holds the neck as on a guitar.** The wrist lies past the highest string's edge and behind the strings,
+  the palm faces the neck's back, the fingers come around that edge toward the player and curl back onto the
+  strings. With the low string on top that edge is the bottom of the strings: the palm is under the board, hidden
+  by it as a neck hides it, and only the fingers show. With the low string at the bottom the hand comes over the
+  top and its palm lies over the near end of the highway (fading out).
+- **No direction setting**: the string order decides. Profiles → Ghost hands switches them on and off.
+- **Fingers bend only as a real hand's can** (`HandRig.Flex`): sideways at the knuckle by at most 24°, at the
+  knuckle between 17° back and a right angle toward the palm, the two outer joints together and toward the palm
+  only. A tip no such finger reaches is missed, not forced; the hand comes further around the neck until its
+  furthest fingertip is in reach.
+- **Real size again** (the fingers are 85 % as thick): with the palm hidden, the hand no longer fills the picture.
+  The hand is a quarter wider than a real one, as the highway's frets are for its string gap.
+- No thumb: it is behind the neck.
 - A pad in the string's colour marks where each finger presses, seen through the hand; the pick likewise.
 
-Known rough: the picking hand is a fist at the picture's edge, not yet a hand holding a pick one can read; a
+Known rough: the picking hand is a fist at the picture's edge, its thumb not yet bound by the joint limits; the
+fingers come up through the board in front of the strings (the highway's board lies where a neck has none); a
 chord's gems at the now line hide the pads under them; a barre is one fingertip on its furthest string; the hand
-doesn't turn (a real one rotates toward the frets it stretches for).
+doesn't turn toward the frets it stretches for.
 
 Cost: each hand is a pass over the pixels inside its bounding sphere (up to 64 steps of about 20 segments); not
 measured yet, to be measured in G3 with both hands moving and two seats.
@@ -69,7 +77,7 @@ measured yet, to be measured in G3 with both hands moving and two seats.
 
 | Stage | What | State |
 |---|---|---|
-| G1 | Look: smooth body, rig, static poses, direction setting | second try, waits for the user |
+| G1 | Look: smooth body, rig, static poses, direction setting | third try, waits for the user |
 | G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | |
 | G3 | Fretting hand in motion | |
 | G4 | Picking hand: model fields, importers, strokes | |
