@@ -219,7 +219,7 @@ public sealed partial class HighwayView
         if (atLine)
         {
             // The string to play on, lit end to end, and the fret under the note.
-            DrawString(note.String, _strings, 0, 0, 0.032f, 0.032f, bright, _opaque, 0.2f, front: 0.001f);
+            DrawString(note.String, _strings, 0, 0, 0.032f, 0.032f, bright, _opaque, 0.2f, front: 0.001f, how: Vibration.Now);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.55f }, glow: 0.3f);
             // The outline, and while the song waits a ring leaving it every RingPeriod.
             Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f, slope);
@@ -228,7 +228,7 @@ public sealed partial class HighwayView
             if (wrong > 0)
             {
                 Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f, slope);
-                DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, ViewColors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f);
+                DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, ViewColors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f, how: Vibration.Now);
             }
         }
         if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;

@@ -78,13 +78,20 @@ public sealed partial class HighwayView
             else Dot(x, GapY(single, chart.Strings, x), dot, inlay);
         }
         DrawEnds(chart.Strings);
-        // The strings at the now line, pulled where a bend or a vibrato pushes them.
+        // The strings at the now line, pulled where a bend or a vibrato pushes them, shimmering where they ring: the
+        // string as it is now, and a faint blur as far as it swings either way.
         Span<Vector2> pulls = stackalloc Vector2[chart.Strings];
         StringPulls(chart, time, pulls);
+        StringRings(chart, time);
         for (var s = 0; s < chart.Strings; s++)
         {
             var thick = 0.010f + 0.010f * (chart.Strings - 1 - s) / Math.Max(1, chart.Strings - 1) * (chart.Strings > 1 ? 1 : 0) + 0.004f;
-            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, StringColor(s, chart.Strings), _opaque, 0.35f);
+            var color = StringColor(s, chart.Strings);
+            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _opaque, 0.35f, how: Vibration.Now);
+            if (!Rings(s)) continue;
+            var blur = color with { W = 0.3f };
+            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick * 0.8f, 0.0005f, blur, _translucent, 0.5f, front: 0.02f, how: Vibration.Above);
+            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick * 0.8f, 0.0005f, blur, _translucent, 0.5f, front: 0.02f, how: Vibration.Below);
         }
     }
 
@@ -92,9 +99,11 @@ public sealed partial class HighwayView
     /// String <paramref name="s"/> at the now line from behind the nut to past the neck's end, <paramref name="thick"/>
     /// high and <paramref name="deep"/> deep: fanning out toward the bridge with the neck, on the board's curve, and
     /// pushed <paramref name="lift"/> at <paramref name="finger"/> (along the neck from the nut), from where it runs
-    /// straight to the nut and to the bridge. Drawn in pieces a fret long, each at its depth on the curve.
+    /// straight to the nut and to the bridge, and moved by its ring as <paramref name="how"/> says. Drawn in pieces a
+    /// fret long (shorter where it rings), each at its depth on the curve.
     /// </summary>
-    private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front = 0)
+    private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow,
+        float front = 0, Vibration how = Vibration.None)
     {
         var row = RowOf(s, strings);
         // From its tuner post to the nut, then a fret at a time, and past the board's end out of the picture.
@@ -106,18 +115,48 @@ public sealed partial class HighwayView
             var next = k <= _frets ? FretScale.Wire(k) : _stringsEnd;
             if (lift != 0 && finger > prev && finger < next)
             {
-                StringPiece(row, prev, finger, finger, lift, thick, deep, color, batch, glow, front);
+                StringSpan(s, row, prev, finger, finger, lift, thick, deep, color, batch, glow, front, how);
                 prev = finger;
             }
-            StringPiece(row, prev, next, finger, lift, thick, deep, color, batch, glow, front);
+            StringSpan(s, row, prev, next, finger, lift, thick, deep, color, batch, glow, front, how);
             prev = next;
         }
     }
 
-    /// <summary>A straight piece of a string on row <paramref name="row"/> between two places along the neck (from the nut).</summary>
-    private void StringPiece(int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front)
+    /// <summary>A stretch of string <paramref name="s"/> between two places along the neck: one straight piece where it is
+    /// still, short ones where it rings (broken where the ring starts and at a harmonic's node, so the corners are sharp).</summary>
+    private void StringSpan(int s, int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch,
+        float glow, float front, Vibration how)
     {
-        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift), y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift);
+        if (how == Vibration.None || !Rings(s) || along1 <= _rings[s].Start)
+        {
+            if (how is Vibration.None or Vibration.Now) StringPiece(s, row, along0, along1, finger, lift, thick, deep, color, batch, glow, front, how);
+            return;
+        }
+        ref readonly var ring = ref _rings[s];
+        var start = ring.Start;
+        if (start > along0)
+        {
+            // The still part before the ring: only the string itself, the blur has nothing to show there.
+            if (how == Vibration.Now) StringPiece(s, row, along0, start, finger, lift, thick, deep, color, batch, glow, front, how);
+            along0 = start;
+        }
+        var node = ring.Node;
+        while (along0 < along1)
+        {
+            var end = MathF.Min(along1, along0 + RingPiece);
+            if (node > along0 && node < end) end = node;
+            StringPiece(s, row, along0, end, finger, lift, thick, deep, color, batch, glow, front, how);
+            along0 = end;
+        }
+    }
+
+    /// <summary>A straight piece of string <paramref name="s"/> on row <paramref name="row"/> between two places along the neck (from the nut).</summary>
+    private void StringPiece(int s, int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch,
+        float glow, float front, Vibration how)
+    {
+        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift) + Vibrated(s, along0, how),
+            y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift) + Vibrated(s, along1, how);
         var y = (y0 + y1) / 2;
         StringPiece(along0, y0, along1, y1, thick, deep, color, batch, glow, front, _shape.ArchZ(y, (along0 + along1) / 2));
     }
