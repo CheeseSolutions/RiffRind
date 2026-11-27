@@ -154,12 +154,35 @@ Not yet: fingers held while their notes ring (a finger is free again at the next
 (`ShapeSpans`), the thumb unless the chart gives it, barres as such (a barre is one finger on several notes),
 which hand taps when the chart says (the importers drop it; G4).
 
+## Stage G3: the fretting hand in motion (2026-11-27)
+
+`Fretbuzz.Game/Hands/HandMotion` (`ChartData.Hands`), built once from the fingering; `At(time, ref HandPose)` per
+frame allocates nothing. Per finger a list of holds (start, end, string, fret, the fret a slide ends on); from them:
+
+- **A finger presses at its note** and comes down 35 ms before it.
+- **It prepares**: as soon as it is free it travels to its next note (50 ms plus 30 ms a fret and 15 ms a string,
+  280 ms at most; less only when the chart leaves less) and waits over it, off the string.
+- **It stays planted** after its note: until it must leave for its next one, a lower note on its string wants it
+  off (a pull-off), or 0.6 s have passed.
+- **It goes along with its slide**, eased as the highway draws the tail.
+- **With nothing to play for a second it relaxes** (hangs where a relaxed hand has it) and goes to its next note
+  half a second before it.
+- **The hand shifts** between the fingering's positions just before each is needed, and **fades out** when nothing
+  is played for two seconds (both hands).
+
+In the view (`HighwayView.Hands.cs`) the hand is where the pose puts it, without the first look's easing; a
+pressing finger goes with its string where a bend or a vibrato pushes it (the same `StringPulls` the string is
+drawn from).
+
+Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
+flick, the picking hand (G4). The draw cost is still unmeasured.
+
 ## Stages
 
 | Stage | What | State |
 |---|---|---|
 | G1 | Look: smooth body, rig, static poses, direction setting | perspective accepted; palm room and picking hand open |
 | G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | done |
-| G3 | Fretting hand in motion | |
+| G3 | Fretting hand in motion | done, waits for the user |
 | G4 | Picking hand: model fields, importers, strokes | |
 | G5 | Tapping, harmonics, thumb, 7–8 strings, wait mode | |
