@@ -89,10 +89,11 @@ public sealed partial class HighwayView
                 halfX = FretScale.Width(note.Fret) * 0.4f;
             }
 
+            var tail = color;
             if (note.Sustain >= 0.05 && end > time)
             {
                 var technique = Results is { } r && look.State is not null ? r.Technique[i] : NoteState.Pending;
-                var tail = technique switch
+                tail = technique switch
                 {
                     NoteState.Miss => ViewColors.Missed,
                     NoteState.Hit => Vector4.Lerp(color, ViewColors.Hit, 0.6f),
@@ -100,14 +101,24 @@ public sealed partial class HighwayView
                 };
                 DrawTail(note, x, y, tail, time);
             }
+            // A note that slides, bends or shakes: once struck, its gem rides the head of the tail at the line for the
+            // whole sustain, where the finger is, instead of staying at the fret it started on.
+            var riding = age >= 0 && end > time && Moves(note);
+            if (riding) Ride(note, ref x, ref y, ref halfX, time);
             if (look.Judged && age >= 0)
             {
                 if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, halfX, color, (float)(look.JudgedAge / Effect), age);
+                if (riding && look.State != NoteState.Miss) RidingGem(note, x, y, halfX, tail);
                 continue;
             }
             if (look.Expected)
             {
                 ExpectedNote(note, look, x, y, halfX, color, time);
+                continue;
+            }
+            if (riding)
+            {
+                RidingGem(note, x, y, halfX, tail);
                 continue;
             }
             if (dense || age > keep) continue;
@@ -121,6 +132,31 @@ public sealed partial class HighwayView
                 _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
             if (note.Time > time) Labels(note, x, y, z, time);
         }
+    }
+
+    /// <summary>Whether a sustained note moves along its tail: a slide, a bend or a vibrato.</summary>
+    private static bool Moves(in Note note) =>
+        note.Sustain >= 0.05 && (note.SlideTarget > 0 || note.MaxBend > 0 || note.Has(Technique.Vibrato));
+
+    /// <summary>Moves a struck note's gem (<paramref name="x"/>, <paramref name="y"/>, its width) to where its tail is
+    /// at the line: along the slide, as wide as the fret it is passing, and up with the bend and the vibrato.</summary>
+    private void Ride(in Note note, ref float x, ref float y, ref float halfX, double time)
+    {
+        var p = TailPoint(note, x, y, time);
+        if (note.SlideTarget > 0 && note.Fret > 0)
+        {
+            var e = (float)Easing.Slide((time - note.Time) / note.Sustain);
+            halfX = FretScale.Width(note.Fret + (note.SlideTarget - note.Fret) * e) * 0.4f;
+        }
+        (x, y) = (p.X, p.Y);
+    }
+
+    /// <summary>The gem of a sounding note that moves, at the line where its tail is (<see cref="Ride"/>).</summary>
+    private void RidingGem(in Note note, float x, float y, float halfX, Vector4 color)
+    {
+        var halfY = Neck.GemHalfHeight(note);
+        if (note.Has(Technique.Ghost)) halfX *= 0.7f;
+        _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f);
     }
 
     /// <summary>
