@@ -109,20 +109,20 @@ public readonly unsafe struct PluginBridge
         if (Volatile.Read(ref slot.InSeq) != latest) return false;
         var frames = Math.Clamp(slot.Frames, 0, MaxFrames);
         var stereo = slot.Stereo != 0;
-        var bytes = frames * sizeof(float);
-        Buffer.MemoryCopy(InL(k), OutL(k), bytes, bytes);
-        if (stereo) Buffer.MemoryCopy(InR(k), OutR(k), bytes, bytes);
+        Span<float> left = new(OutL(k), frames), right = stereo ? new(OutR(k), frames) : default;
+        new Span<float>(InL(k), frames).CopyTo(left);
+        if (stereo) new Span<float>(InR(k), frames).CopyTo(right);
         if (TakeResetRequest()) processor.Reset();
-        processor.Process(OutL(k), stereo ? OutR(k) : null, frames);
+        processor.Process(left, right);
         if (Volatile.Read(ref slot.InSeq) != latest) return false; // the engine reused the slot meanwhile: too late
         Volatile.Write(ref slot.OutSeq, latest);
         return true;
     }
 }
 
-/// <summary>What the host runs on a bridge's audio (in place). <c>right</c> is null for a mono signal.</summary>
-public unsafe interface IBridgeProcessor
+/// <summary>What the host runs on a bridge's audio (in place). <c>right</c> is empty for a mono signal.</summary>
+public interface IBridgeProcessor
 {
-    void Process(float* left, float* right, int frames);
+    void Process(Span<float> left, Span<float> right);
     void Reset();
 }

@@ -5,7 +5,7 @@ namespace Fretbuzz.Dsp.Effects;
 /// A built chain: an immutable list of effect instances. Published to the audio thread by reference; editing a chain
 /// means building a new one that keeps the instances of unchanged blocks (the engine's chain builder).
 /// </summary>
-public sealed unsafe class Chain
+public sealed class Chain
 {
     private readonly Effect[] _blocks;
 
@@ -29,21 +29,23 @@ public sealed unsafe class Chain
     public bool IsStereo => _blocks.Any(b => b.Info.MakesStereo);
 
     /// <summary>
-    /// Runs the chain in place on <paramref name="left"/> (and <paramref name="right"/> once a block made the signal
-    /// stereo). Returns whether <paramref name="right"/> holds a separate channel. Audio thread.
+    /// Runs the chain in place on <paramref name="left"/> (and <paramref name="right"/>, as long, once a block made the
+    /// signal stereo). Returns whether <paramref name="right"/> holds a separate channel. The scratch buffers are at
+    /// least as long as <paramref name="left"/>. Audio thread.
     /// </summary>
-    public bool Process(float* left, float* right, int frames, float sampleRate, float* scratchL, float* scratchR)
+    public bool Process(Span<float> left, Span<float> right, float sampleRate, Span<float> scratchL, Span<float> scratchR)
     {
+        right = right[..left.Length];
         var stereo = false;
         foreach (var block in _blocks)
         {
             if (block.SampleRate != sampleRate) block.SetSampleRate(sampleRate);
             if (!stereo && block.Info.MakesStereo)
             {
-                Buffer.MemoryCopy(left, right, frames * sizeof(float), frames * sizeof(float));
+                left.CopyTo(right);
                 stereo = true;
             }
-            block.Run(left, stereo ? right : null, frames, scratchL, scratchR);
+            block.Run(left, stereo ? right : default, scratchL, scratchR);
         }
         return stereo;
     }

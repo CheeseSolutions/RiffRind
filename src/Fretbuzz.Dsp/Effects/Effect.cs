@@ -12,7 +12,7 @@ namespace Fretbuzz.Dsp.Effects;
 /// <see cref="MaxSampleRate"/> up front (native memory, see <see cref="AllocNative"/>), so a rate change needs no
 /// allocation. Everything called from <see cref="Run"/> must be allocation-, lock- and I/O-free.
 /// </remarks>
-public abstract unsafe class Effect : IDisposable
+public abstract class Effect : IDisposable
 {
     public const int MaxSampleRate = 192000;
     public const int SubBlock = 32;                    // coefficient update granularity
@@ -143,11 +143,15 @@ public abstract unsafe class Effect : IDisposable
     }
 
     /// <summary>
-    /// Processes in place, with dry/wet handling. <paramref name="right"/> is null for a mono signal.
-    /// <paramref name="dryL"/>/<paramref name="dryR"/> are scratch buffers of at least <paramref name="frames"/>.
+    /// Processes in place, with dry/wet handling. <paramref name="right"/> is empty for a mono signal, otherwise as
+    /// long as <paramref name="left"/>. <paramref name="dryL"/>/<paramref name="dryR"/> are scratch buffers at least as long.
     /// </summary>
-    public void Run(float* left, float* right, int frames, float* dryL, float* dryR)
+    public void Run(Span<float> left, Span<float> right, Span<float> dryL, Span<float> dryR)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
+        if (stereo && right.Length != frames) throw new ArgumentException("The channels differ in length.", nameof(right));
+
         // Pick up parameter targets once per block.
         var ps = Info.Params;
         for (var i = 0; i < ps.Length; i++)
@@ -172,17 +176,22 @@ public abstract unsafe class Effect : IDisposable
         var fading = _wet.IsRamping || _wet.Value < 1;
         if (fading)
         {
-            Buffer.MemoryCopy(left, dryL, frames * sizeof(float), frames * sizeof(float));
-            if (right != null) Buffer.MemoryCopy(right, dryR, frames * sizeof(float), frames * sizeof(float));
+            dryL = dryL[..frames];
+            left.CopyTo(dryL);
+            if (stereo)
+            {
+                dryR = dryR[..frames];
+                right.CopyTo(dryR);
+            }
         }
 
         var step = MaxProcessFrames;
         for (var offset = 0; offset < frames; offset += step)
         {
             var n = Math.Min(step, frames - offset);
-            Process(left + offset, right == null ? null : right + offset, n);
+            Process(left.Slice(offset, n), stereo ? right.Slice(offset, n) : default);
         }
-        SwapResource(left, right, frames);
+        SwapResource(left, right);
 
         if (fading)
         {
@@ -190,7 +199,7 @@ public abstract unsafe class Effect : IDisposable
             {
                 var w = _wet.Next();
                 left[i] = dryL[i] + w * (left[i] - dryL[i]);
-                if (right != null) right[i] = dryR[i] + w * (right[i] - dryR[i]);
+                if (stereo) right[i] = dryR[i] + w * (right[i] - dryR[i]);
             }
             if (_wet.Value == 0 && !_wet.IsRamping && _pendingDiscrete && on)
             {
@@ -203,16 +212,17 @@ public abstract unsafe class Effect : IDisposable
     private bool _resumeAfterDip;
 
     /// <summary>A pending resource: dip the output to silence, swap at the bottom, come back.</summary>
-    private void SwapResource(float* left, float* right, int frames)
+    private void SwapResource(Span<float> left, Span<float> right)
     {
+        var stereo = !right.IsEmpty;
         var pending = Volatile.Read(ref _pendingResource) is not null;
         if (!pending && _swapGain.Value == 1 && !_swapGain.IsRamping) return;
         _swapGain.SetTarget(pending ? 0 : 1);
-        for (var i = 0; i < frames; i++)
+        for (var i = 0; i < left.Length; i++)
         {
             var g = _swapGain.Next();
             left[i] *= g;
-            if (right != null) right[i] *= g;
+            if (stereo) right[i] *= g;
         }
         if (!pending || _swapGain.Value != 0) return;
         var next = Interlocked.Exchange(ref _pendingResource, null);
@@ -251,11 +261,14 @@ public abstract unsafe class Effect : IDisposable
     /// <summary>Clears all signal state (delay lines, filters, envelopes). Audio thread; no allocation.</summary>
     public abstract void Reset();
 
-    /// <summary>One sub-block of at most <see cref="SubBlock"/> frames, in place. <paramref name="right"/> null = mono.</summary>
-    protected abstract void Process(float* left, float* right, int frames);
+    /// <summary>
+    /// One sub-block of at most <see cref="MaxProcessFrames"/> frames, in place. <paramref name="right"/> is empty for
+    /// a mono signal, otherwise as long as <paramref name="left"/>.
+    /// </summary>
+    protected abstract void Process(Span<float> left, Span<float> right);
 
     /// <summary>Zeroed native memory owned by this effect, freed in <see cref="Dispose"/>. Constructor only.</summary>
-    protected float* AllocNative(int floats) => _native.Floats(floats);
+    protected NativeBuffer AllocNative(int floats) => _native.Floats(floats);
 
     public void Dispose()
     {

@@ -11,7 +11,8 @@ namespace Fretbuzz.Dsp.Nam;
 /// four AVX vectors. Each layer processes the whole block before the next one (weights stay in L1). The history a
 /// dilated convolution looks back into is a linear buffer that's rewound (its tail copied to the front) when full,
 /// so no index is wrapped per sample. All memory is native (<see cref="NativeArena"/> says why) and allocated up front: <see cref="Process"/> doesn't
-/// allocate. Not thread-safe: one audio thread.
+/// allocate. The kernels inside index raw pointers into that memory (a layer is a dozen buffers addressed by frame and
+/// lane); the public surface is spans. Not thread-safe: one audio thread.
 /// </summary>
 public sealed unsafe class WaveNet : IDisposable
 {
@@ -163,7 +164,7 @@ public sealed unsafe class WaveNet : IDisposable
 
     private static int Pad(int channels) => (channels + Lanes - 1) / Lanes * Lanes;
 
-    private float* Alloc(int floats) => _memory.Floats(Math.Max(floats, Lanes)); // at least one whole vector
+    private float* Alloc(int floats) => _memory.Floats(Math.Max(floats, Lanes)).Pointer; // at least one whole vector
 
     /// <summary>Clears the state and prewarms on silence, like NAM: the output starts at the model's resting point.</summary>
     public void Reset()
@@ -174,17 +175,22 @@ public sealed unsafe class WaveNet : IDisposable
             new Span<float>(arr.HeadAcc, _capacity * arr.Padded).Clear();
         }
         _pos = _maxLookback;
-        var silence = stackalloc float[MaxBlock];
-        var sink = stackalloc float[MaxBlock];
-        new Span<float>(silence, MaxBlock).Clear();
-        for (var left = ReceptiveField; left > 0; left -= MaxBlock) Process(silence, sink, Math.Min(left, MaxBlock));
+        Span<float> silence = stackalloc float[MaxBlock], sink = stackalloc float[MaxBlock];
+        silence.Clear();
+        for (var left = ReceptiveField; left > 0; left -= MaxBlock) Process(silence[..Math.Min(left, MaxBlock)], sink);
     }
 
-    /// <summary>Processes <paramref name="frames"/> samples (any count; split into blocks of at most <see cref="MaxBlock"/>).</summary>
-    public void Process(float* input, float* output, int frames)
+    /// <summary>
+    /// Processes all of <paramref name="input"/> into the start of <paramref name="output"/> (may be the same
+    /// memory); any length, split into blocks of at most <see cref="MaxBlock"/>.
+    /// </summary>
+    public void Process(ReadOnlySpan<float> input, Span<float> output)
     {
-        for (var o = 0; o < frames; o += MaxBlock)
-            ProcessBlock(input + o, output + o, Math.Min(MaxBlock, frames - o));
+        var frames = input.Length;
+        if (output.Length < frames) throw new ArgumentException("The output is shorter than the input.", nameof(output));
+        fixed (float* x = input, y = output)
+            for (var o = 0; o < frames; o += MaxBlock)
+                ProcessBlock(x + o, y + o, Math.Min(MaxBlock, frames - o));
     }
 
     private void ProcessBlock(float* input, float* output, int n)

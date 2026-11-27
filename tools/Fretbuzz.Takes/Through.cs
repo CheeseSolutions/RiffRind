@@ -7,7 +7,7 @@ using Fretbuzz.Formats.Wav;
 /// heard and measured through the same gain: "fuzz" (fuzz into a 4x12 IR), "lead" (overdrive into a NAM amp capture
 /// and the IR), "crunch" (the amp alone, into the IR). Models and IRs come from ~/.config/fretbuzz/models and irs.
 /// </summary>
-static unsafe class Through
+static class Through
 {
     public static float[] Run(string chain, float[] input, int rate)
     {
@@ -58,14 +58,11 @@ static unsafe class Through
             e.SnapParams();
             e.Reset();
         }
-        fixed (float* x = output)
-        fixed (float* dl = dryL)
-        fixed (float* dr = dryR)
-            for (var i = 0; i < output.Length; i += block)
-            {
-                var frames = Math.Min(block, output.Length - i);
-                foreach (var e in effects) e.Run(x + i, null, frames, dl, dr);
-            }
+        for (var i = 0; i < output.Length; i += block)
+        {
+            var x = output.AsSpan(i, Math.Min(block, output.Length - i));
+            foreach (var e in effects) e.Run(x, default, dryL, dryR);
+        }
         foreach (var e in effects) e.Dispose();
         return output;
     }

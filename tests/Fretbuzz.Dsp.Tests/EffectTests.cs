@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Fretbuzz.Dsp.Tests;
 
 /// <summary>Properties every effect must have, checked over the whole catalog.</summary>
-public unsafe class EffectTests(ITestOutputHelper output)
+public class EffectTests(ITestOutputHelper output)
 {
     private const float Rate = 48000;
     private const int Block = 64;
@@ -33,12 +33,12 @@ public unsafe class EffectTests(ITestOutputHelper output)
         var stereo = e.Info.MakesStereo;
         var dryL = new float[Block];
         var dryR = new float[Block];
-        fixed (float* pl = l, pr = r, dl = dryL, dr = dryR)
-            for (var o = 0; o < input.Length; o += Block)
-            {
-                beforeBlock?.Invoke(o);
-                e.Run(pl + o, stereo ? pr + o : null, Math.Min(Block, input.Length - o), dl, dr);
-            }
+        for (var o = 0; o < input.Length; o += Block)
+        {
+            beforeBlock?.Invoke(o);
+            var n = Math.Min(Block, input.Length - o);
+            e.Run(l.AsSpan(o, n), stereo ? r.AsSpan(o, n) : default, dryL, dryR);
+        }
         return (l, stereo ? r : l);
     }
 
@@ -51,20 +51,17 @@ public unsafe class EffectTests(ITestOutputHelper output)
         var r = new float[Block];
         var dry = new float[Block];
         var dry2 = new float[Block];
-        fixed (float* p = buf, pr = r, d = dry, d2 = dry2)
+        for (var i = 0; i < 10; i++) e.Run(buf, r, dry, dry2);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
         {
-            for (var i = 0; i < 10; i++) e.Run(p, pr, Block, d, d2);
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 1000; i++)
-            {
-                if (i == 500) e.SetParam(0, e.Info.Params[0].Max);   // ramps too
-                if (i == 700) e.Enabled = false;
-                if (i == 800) e.Enabled = true;
-                e.Run(p, pr, Block, d, d2);
-                e.Run(p, null, Block, d, d2);
-            }
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            if (i == 500) e.SetParam(0, e.Info.Params[0].Max);   // ramps too
+            if (i == 700) e.Enabled = false;
+            if (i == 800) e.Enabled = true;
+            e.Run(buf, r, dry, dry2);
+            e.Run(buf, default, dry, dry2);
         }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Theory]

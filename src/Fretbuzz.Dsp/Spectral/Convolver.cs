@@ -13,14 +13,14 @@ public sealed unsafe class Convolver : IDisposable
 {
     public int BlockSize { get; }
     public int Partitions { get; }
-    private readonly int _n, _bins;            // FFT size 2B; bins stored (the full complex spectrum, padded to 8)
+    private readonly int _n, _bins;              // FFT size 2B; bins stored (the full complex spectrum, padded to 8)
     private readonly Fft<float> _fft;
-    private readonly float* _irRe, _irIm;      // [P][bins]
-    private readonly float* _fdlRe, _fdlIm;    // [P][bins]: spectra of the last P input frames (ring)
-    private readonly float* _re, _im;          // FFT work
-    private readonly float* _accRe, _accIm;    // [bins]
-    private readonly float* _last;             // the previous input block [B]
-    private int _head;                         // FDL slot of the newest spectrum
+    private readonly NativeBuffer _irRe, _irIm;  // [P][bins]
+    private readonly NativeBuffer _fdlRe, _fdlIm; // [P][bins]: spectra of the last P input frames (ring)
+    private readonly NativeBuffer _re, _im;      // FFT work
+    private readonly NativeBuffer _accRe, _accIm; // [bins]
+    private readonly NativeBuffer _last;         // the previous input block [B]
+    private int _head;                           // FDL slot of the newest spectrum
     private readonly NativeArena _memory = new();
 
     public Convolver(ReadOnlySpan<float> impulse, int blockSize)
@@ -31,68 +31,78 @@ public sealed unsafe class Convolver : IDisposable
         _bins = _n;
         Partitions = Math.Max(1, (impulse.Length + blockSize - 1) / blockSize);
         _fft = new Fft<float>(_n);
-        float* A(int count) => _memory.Floats(count);
-        _irRe = A(Partitions * _bins); _irIm = A(Partitions * _bins);
-        _fdlRe = A(Partitions * _bins); _fdlIm = A(Partitions * _bins);
-        _re = A(_n); _im = A(_n); _accRe = A(_bins); _accIm = A(_bins);
-        _last = A(blockSize);
+        _irRe = _memory.Floats(Partitions * _bins); _irIm = _memory.Floats(Partitions * _bins);
+        _fdlRe = _memory.Floats(Partitions * _bins); _fdlIm = _memory.Floats(Partitions * _bins);
+        _re = _memory.Floats(_n); _im = _memory.Floats(_n); _accRe = _memory.Floats(_bins); _accIm = _memory.Floats(_bins);
+        _last = _memory.Floats(blockSize);
 
         // Partition spectra: each IR slice zero-padded to 2B. 1/N of the inverse is folded in here.
         var scale = 1f / _n;
+        Span<float> re = _re, im = _im;
         for (var p = 0; p < Partitions; p++)
         {
-            new Span<float>(_re, _n).Clear();
-            new Span<float>(_im, _n).Clear();
-            for (var i = 0; i < blockSize; i++)
-            {
-                var k = p * blockSize + i;
-                if (k < impulse.Length) _re[i] = impulse[k] * scale;
-            }
-            _fft.Forward(new Span<float>(_re, _n), new Span<float>(_im, _n));
-            Buffer.MemoryCopy(_re, _irRe + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
-            Buffer.MemoryCopy(_im, _irIm + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
+            re.Clear();
+            im.Clear();
+            var slice = impulse[Math.Min(p * blockSize, impulse.Length)..Math.Min((p + 1) * blockSize, impulse.Length)];
+            for (var i = 0; i < slice.Length; i++) re[i] = slice[i] * scale;
+            _fft.Forward(re, im);
+            re[.._bins].CopyTo(Spectrum(_irRe, p));
+            im[.._bins].CopyTo(Spectrum(_irIm, p));
         }
     }
 
+    /// <summary>Partition (or FDL slot) <paramref name="p"/> of a [P][bins] buffer.</summary>
+    private Span<float> Spectrum(NativeBuffer buffer, int p) => buffer.Slice(p * _bins, _bins);
+
     public void Reset()
     {
-        new Span<float>(_fdlRe, Partitions * _bins).Clear();
-        new Span<float>(_fdlIm, Partitions * _bins).Clear();
-        new Span<float>(_last, BlockSize).Clear();
+        _fdlRe.Span.Clear();
+        _fdlIm.Span.Clear();
+        _last.Span.Clear();
     }
 
     /// <summary>Convolves one block of <see cref="BlockSize"/> frames (may be in place).</summary>
-    public void Process(float* input, float* output)
+    public void Process(ReadOnlySpan<float> input, Span<float> output)
     {
         var b = BlockSize;
+        if (input.Length != b || output.Length != b) throw new ArgumentException($"Blocks are {b} frames.");
+        Span<float> re = _re, im = _im, accRe = _accRe, accIm = _accIm;
+
         // Overlap-save input: [previous block, this block].
-        Buffer.MemoryCopy(_last, _re, b * sizeof(float), b * sizeof(float));
-        Buffer.MemoryCopy(input, _re + b, b * sizeof(float), b * sizeof(float));
-        Buffer.MemoryCopy(input, _last, b * sizeof(float), b * sizeof(float));
-        new Span<float>(_im, _n).Clear();
-        _fft.Forward(new Span<float>(_re, _n), new Span<float>(_im, _n));
+        _last.Span.CopyTo(re);
+        input.CopyTo(re[b..]);
+        input.CopyTo(_last);
+        im.Clear();
+        _fft.Forward(re, im);
 
         // Newest spectrum into the delay line.
         _head = _head == 0 ? Partitions - 1 : _head - 1;
-        Buffer.MemoryCopy(_re, _fdlRe + _head * _bins, _bins * sizeof(float), _bins * sizeof(float));
-        Buffer.MemoryCopy(_im, _fdlIm + _head * _bins, _bins * sizeof(float), _bins * sizeof(float));
+        re[.._bins].CopyTo(Spectrum(_fdlRe, _head));
+        im[.._bins].CopyTo(Spectrum(_fdlIm, _head));
 
         // acc = Σ_p X[t−p] · H[p]
-        new Span<float>(_accRe, _bins).Clear();
-        new Span<float>(_accIm, _bins).Clear();
+        accRe.Clear();
+        accIm.Clear();
+        float* xr = _fdlRe.Pointer, xi = _fdlIm.Pointer, hr = _irRe.Pointer, hi = _irIm.Pointer, ar = _accRe.Pointer, ai = _accIm.Pointer;
         for (var p = 0; p < Partitions; p++)
         {
             var slot = _head + p;
             if (slot >= Partitions) slot -= Partitions;
-            ComplexMac(_fdlRe + slot * _bins, _fdlIm + slot * _bins, _irRe + p * _bins, _irIm + p * _bins, _accRe, _accIm, _bins);
+            var x = slot * _bins;
+            var h = p * _bins;
+            ComplexMac(xr + x, xi + x, hr + h, hi + h, ar, ai, _bins);
         }
 
         // Back to time; the second half is the valid (non-aliased) part.
-        _fft.Inverse(new Span<float>(_accRe, _n), new Span<float>(_accIm, _n), scale: false);
-        Buffer.MemoryCopy(_accRe + b, output, b * sizeof(float), b * sizeof(float));
+        _fft.Inverse(accRe, accIm, scale: false);
+        accRe.Slice(b, b).CopyTo(output);
     }
 
-    /// <summary>a += x · h over split complex arrays. <see cref="Vector{T}"/> is the widest the CPU does (AVX2 or NEON).</summary>
+    /// <summary>
+    /// a += x · h over <paramref name="n"/> bins of split complex arrays. <see cref="Vector{T}"/> is the widest the CPU
+    /// does (AVX2 or NEON). Pointers into the arena's buffers: spans (per-partition slices) and refs measured 5–8 %
+    /// slower with long IRs (fbbench conv 500).
+    /// </summary>
     private static void ComplexMac(float* xr, float* xi, float* hr, float* hi, float* ar, float* ai, int n)
     {
         var i = 0;

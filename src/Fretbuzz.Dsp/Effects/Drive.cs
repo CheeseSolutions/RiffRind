@@ -12,7 +12,7 @@ public enum DriveKind { Overdrive, Distortion, Fuzz }
 /// - Distortion: full range, harder, slightly asymmetric clip.
 /// - Fuzz: biased, asymmetric hard clip with sag at high settings.
 /// </summary>
-public sealed unsafe class Drive : Effect
+public sealed class Drive : Effect
 {
     public static readonly EffectInfo OverdriveType = Make("overdrive", "Overdrive", 18);
     public static readonly EffectInfo DistortionType = Make("distortion", "Distortion", 30);
@@ -29,7 +29,7 @@ public sealed unsafe class Drive : Effect
 
     private readonly DriveKind _kind;
     private readonly Oversampler4x[] _os = [new(), new()];
-    private readonly float* _buffer;
+    private readonly NativeBuffer _buffer; // the oversampled sub-block
     private readonly Svf.State[] _pre = new Svf.State[2], _post = new Svf.State[2];
     private readonly float[] _dcX = new float[2], _dcY = new float[2];
     private Svf _preFilter, _toneFilter;
@@ -59,26 +59,30 @@ public sealed unsafe class Drive : Effect
         _sag = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
-        var gain = stackalloc float[frames];
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
+        Span<float> gain = stackalloc float[frames];
         for (var i = 0; i < frames; i++) gain[i] = DbToGain(P(DriveDb).Next());
         var tone = P(Tone).Advance(frames) * 0.01f;
         _toneFilter.Lowpass(700 * MathF.Pow(12, tone), 0.6f, SampleRate * 1f); // 700 Hz .. 8.4 kHz
-        Channel(left, frames, 0, gain);
-        if (right != null) Channel(right, frames, 1, gain);
+        Channel(left, 0, gain);
+        if (stereo) Channel(right, 1, gain);
         for (var i = 0; i < frames; i++)
         {
             var level = DbToGain(P(Level).Next()) * OutputTrim;
             left[i] *= level;
-            if (right != null) right[i] *= level;
+            if (stereo) right[i] *= level;
         }
     }
 
-    private void Channel(float* x, int frames, int ch, float* gain)
+    private void Channel(Span<float> x, int ch, ReadOnlySpan<float> gain)
     {
+        var frames = x.Length;
+        gain = gain[..frames];
         // Pre-filter: overdrive keeps the lows clean by blending them back after the clipper.
-        var clean = stackalloc float[frames];
+        Span<float> clean = stackalloc float[frames];
         for (var i = 0; i < frames; i++)
         {
             var hp = _preFilter.Process(ref _pre[ch], x[i]);
@@ -86,9 +90,9 @@ public sealed unsafe class Drive : Effect
             x[i] = hp * gain[i];
         }
 
-        var os = _buffer;
-        _os[ch].Up(x, os, frames);
-        var n = 4 * frames;
+        var os = _buffer.Slice(0, 4 * frames);
+        _os[ch].Up(x, os);
+        var n = os.Length;
         switch (_kind)
         {
             case DriveKind.Overdrive:
@@ -113,7 +117,7 @@ public sealed unsafe class Drive : Effect
                 _sag = SampleMath.Flush(_sag);
                 break;
         }
-        _os[ch].Down(os, x, frames);
+        _os[ch].Down(os, x);
 
         var keepClean = _kind == DriveKind.Overdrive ? 0.5f : 0f;
         float dcX = _dcX[ch], dcY = _dcY[ch];

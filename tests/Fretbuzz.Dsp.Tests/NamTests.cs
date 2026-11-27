@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Fretbuzz.Dsp.Tests;
 
 /// <summary>The C# WaveNet against NeuralAmpModelerCore's reference output (S3).</summary>
-public unsafe class NamTests(ITestOutputHelper output)
+public class NamTests(ITestOutputHelper output)
 {
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "nam", name);
     private static float[] Raw(string name) => MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(Fixture(name))).ToArray();
@@ -15,8 +15,7 @@ public unsafe class NamTests(ITestOutputHelper output)
     private static float[] Render(WaveNet net, float[] input, int block)
     {
         var y = new float[input.Length];
-        fixed (float* x = input, o = y)
-            for (var i = 0; i < input.Length; i += block) net.Process(x + i, o + i, Math.Min(block, input.Length - i));
+        for (var i = 0; i < input.Length; i += block) net.Process(input.AsSpan(i, Math.Min(block, input.Length - i)), y.AsSpan(i));
         return y;
     }
 
@@ -90,8 +89,7 @@ public unsafe class NamTests(ITestOutputHelper output)
         var x = input[..4800];
         var y = new float[4800];
         var before = GC.GetAllocatedBytesForCurrentThread();
-        fixed (float* px = x, py = y)
-            for (var i = 0; i < 4800; i += 64) net.Process(px + i, py + i, 64);
+        for (var i = 0; i < 4800; i += 64) net.Process(x.AsSpan(i, 64), y.AsSpan(i, 64));
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Equal(first, y);
     }

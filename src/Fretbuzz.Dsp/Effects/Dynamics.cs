@@ -3,7 +3,7 @@ using Fretbuzz.Dsp.Primitives;
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Noise gate with hysteresis and hold; stereo-linked.</summary>
-public sealed unsafe class Gate : Effect
+public sealed class Gate : Effect
 {
     public static readonly EffectInfo Type = new("gate", "Noise gate", "Dynamics",
     [
@@ -36,8 +36,10 @@ public sealed unsafe class Gate : Effect
         _holdLeft = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var openAt = DbToGain(P(Threshold).Advance(frames));
         var closeAt = openAt * DbToGain(-HysteresisDb);
         var holdSamples = P(Hold).Advance(frames) * SampleRate / 1000;
@@ -47,20 +49,20 @@ public sealed unsafe class Gate : Effect
         for (var i = 0; i < frames; i++)
         {
             var level = MathF.Abs(left[i]);
-            if (right != null) level = MathF.Max(level, MathF.Abs(right[i]));
+            if (stereo) level = MathF.Max(level, MathF.Abs(right[i]));
             var env = _detector.Next(level);
             if (env >= openAt) { _open = true; _holdLeft = holdSamples; }
             else if (env < closeAt && _open && --_holdLeft <= 0) _open = false;
             var target = _open ? 1f : floor;
             _gain += (target > _gain ? _attack : release) * (target - _gain);
             left[i] *= _gain;
-            if (right != null) right[i] *= _gain;
+            if (stereo) right[i] *= _gain;
         }
     }
 }
 
 /// <summary>Feed-forward compressor with soft knee, makeup gain and parallel mix; stereo-linked.</summary>
-public sealed unsafe class Compressor : Effect
+public sealed class Compressor : Effect
 {
     public static readonly EffectInfo Type = new("compressor", "Compressor", "Dynamics",
     [
@@ -97,8 +99,10 @@ public sealed unsafe class Compressor : Effect
         return over <= 0 ? 0 : slope * over;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var threshold = P(Threshold).Advance(frames);
         var ratio = P(Ratio).Advance(frames);
         var knee = P(Knee).Advance(frames);
@@ -108,7 +112,7 @@ public sealed unsafe class Compressor : Effect
         for (var i = 0; i < frames; i++)
         {
             var level = MathF.Abs(left[i]);
-            if (right != null) level = MathF.Max(level, MathF.Abs(right[i]));
+            if (stereo) level = MathF.Max(level, MathF.Abs(right[i]));
             var target = Reduction(20 * MathF.Log10(level + 1e-9f), threshold, ratio, knee);
             reduction += (target > reduction ? attack : release) * (target - reduction);
             var makeup = P(Makeup).Next();
@@ -116,14 +120,14 @@ public sealed unsafe class Compressor : Effect
             var g = MathF.Pow(10, (makeup - reduction) * 0.05f);
             var wet = 1 - mix + mix * g;
             left[i] *= wet;
-            if (right != null) right[i] *= wet;
+            if (stereo) right[i] *= wet;
         }
         _reductionDb = SampleMath.Flush(reduction);
     }
 }
 
 /// <summary>Volume / expression pedal.</summary>
-public sealed unsafe class Volume : Effect
+public sealed class Volume : Effect
 {
     public static readonly EffectInfo Type = new("volume", "Volume", "Utility",
     [
@@ -137,15 +141,17 @@ public sealed unsafe class Volume : Effect
 
     public override void Reset() { }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var audio = D(Taper) == 0;
         for (var i = 0; i < frames; i++)
         {
             var e = P(Expression).Next() * 0.01f;
             var g = DbToGain(P(VolumeDb).Next()) * (audio ? e * e * e : e); // cubic ≈ a log pot over 40 dB
             left[i] *= g;
-            if (right != null) right[i] *= g;
+            if (stereo) right[i] *= g;
         }
     }
 }

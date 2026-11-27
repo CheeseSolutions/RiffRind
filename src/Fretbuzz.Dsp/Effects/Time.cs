@@ -6,7 +6,7 @@ namespace Fretbuzz.Dsp.Effects;
 /// Stereo delay up to 2 s: damped feedback, light modulation, optional ping-pong. A new time is reached by
 /// crossfading to a second read head (no click and no pitch sweep).
 /// </summary>
-public sealed unsafe partial class Delay : Effect
+public sealed partial class Delay : Effect
 {
     public static readonly EffectInfo Type = new("delay", "Delay", "Time",
     [
@@ -29,7 +29,7 @@ public sealed unsafe partial class Delay : Effect
     public Delay() : base(Type)
     {
         var size = DelayLine.SizeFor(MaxSampleRate * 2 + MaxSampleRate / 50);
-        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size), size);
+        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size));
     }
 
     protected override void OnSampleRate()
@@ -51,10 +51,12 @@ public sealed unsafe partial class Delay : Effect
             ? (1 - _fade) * _lines[line].Read(_head + mod) + _fade * _lines[line].Read(_nextHead + mod)
             : _lines[line].Read(_head + mod);
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         _dampFilter.Lowpass(P(Tone).Advance(frames), 0.6f, SampleRate);
-        var pingPong = D(PingPong) == 1 && right != null;
+        var pingPong = D(PingPong) == 1 && stereo;
         var msToSamples = SampleRate / 1000;
         var fadeStep = 1 / (CrossfadeMs * msToSamples);
         for (var i = 0; i < frames; i++)
@@ -66,7 +68,7 @@ public sealed unsafe partial class Delay : Effect
             var mod = P(Modulation).Next() * 0.01f * 0.002f * SampleRate * _lfo.NextSine(0.6f, SampleRate); // ±2 ms at 100 %
             var mix = P(Mix).Next() * 0.01f;
             var wetL = _dampFilter.Process(ref _damp[0], Tap(0, mod));
-            if (right == null)
+            if (!stereo)
             {
                 _lines[0].Write(SampleMath.Flush(left[i] + feedback * wetL));
                 left[i] += mix * wetL;
@@ -94,7 +96,7 @@ public sealed unsafe partial class Delay : Effect
     }
 }
 
-public sealed unsafe partial class Delay
+public sealed partial class Delay
 {
     private void AdvanceFade(float step)
     {
@@ -110,7 +112,7 @@ public sealed unsafe partial class Delay
 /// Algorithmic stereo reverb: pre-delay, four input diffusers, an 8-line feedback delay network with a Hadamard
 /// matrix, per-line damping and slow modulation against metallic ringing.
 /// </summary>
-public sealed unsafe class Reverb : Effect
+public sealed class Reverb : Effect
 {
     public static readonly EffectInfo Type = new("reverb", "Reverb", "Time",
     [
@@ -140,15 +142,15 @@ public sealed unsafe class Reverb : Effect
         foreach (ref var line in _lines.AsSpan())
         {
             var size = DelayLine.SizeFor(MaxSampleRate * 76 / 1000);
-            line.Init(AllocNative(size), size);
+            line.Init(AllocNative(size));
         }
         foreach (ref var d in _diffusers.AsSpan())
         {
             var size = DelayLine.SizeFor(MaxSampleRate * 13 / 1000);
-            d.Init(AllocNative(size), size);
+            d.Init(AllocNative(size));
         }
         var preSize = DelayLine.SizeFor(MaxSampleRate / 5 + 64);
-        _pre.Init(AllocNative(preSize), preSize);
+        _pre.Init(AllocNative(preSize));
     }
 
     protected override void OnSampleRate()
@@ -167,8 +169,10 @@ public sealed unsafe class Reverb : Effect
         _lfo.Phase = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var rate = SampleRate;
         var decay = P(Decay).Advance(frames);
         var size = P(Size).Advance(frames) * 0.01f;
@@ -181,7 +185,7 @@ public sealed unsafe class Reverb : Effect
             var pre = P(PreDelay).Next() * msToSamples;
             var mix = P(Mix).Next() * 0.01f;
             var inL = left[i];
-            var inR = right != null ? right[i] : inL;
+            var inR = stereo ? right[i] : inL;
             _pre.Write(0.5f * (inL + inR));
             var x = _pre.Read(MathF.Max(1, pre));
 
@@ -215,7 +219,7 @@ public sealed unsafe class Reverb : Effect
             outR *= 0.35f;
             // Dry stays at full level; the reverb is added (as on a pedal).
             left[i] = inL + mix * outL;
-            if (right != null) right[i] = inR + mix * outR;
+            if (stereo) right[i] = inR + mix * outR;
         }
         for (var k = 0; k < Lines; k++) _damp[k] = SampleMath.Flush(_damp[k]);
     }

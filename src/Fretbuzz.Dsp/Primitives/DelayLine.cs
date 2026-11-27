@@ -5,7 +5,7 @@ namespace Fretbuzz.Dsp.Primitives;
 /// <summary>
 /// A circular delay line in native memory with fractional (cubic) reads. The buffer is allocated for the largest
 /// sample rate; <see cref="Configure"/> picks the power-of-two length the current rate needs, so clearing it on the
-/// audio thread stays cheap.
+/// audio thread stays cheap. Reads index the pointer: the mask keeps them in the buffer, a bounds check can't know that.
 /// </summary>
 public unsafe struct DelayLine
 {
@@ -14,9 +14,12 @@ public unsafe struct DelayLine
 
     public static int SizeFor(int maxDelaySamples) => (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(maxDelaySamples + 4));
 
-    public void Init(float* buffer, int capacity)
+    /// <summary>Takes <paramref name="buffer"/> (a power-of-two length, from <see cref="SizeFor"/>) for the line.</summary>
+    public void Init(NativeBuffer buffer)
     {
-        _buffer = buffer;
+        var capacity = buffer.Length;
+        if (!System.Numerics.BitOperations.IsPow2(capacity)) throw new ArgumentException("The buffer's length must be a power of two.", nameof(buffer));
+        _buffer = buffer.Pointer;
         _capacity = capacity;
         _mask = capacity - 1;
         _write = 0;

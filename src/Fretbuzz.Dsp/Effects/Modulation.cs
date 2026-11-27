@@ -3,7 +3,7 @@ using Fretbuzz.Dsp.Primitives;
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Stereo chorus: a modulated delay per channel, LFOs offset by up to 180° (width).</summary>
-public sealed unsafe class Chorus : Effect
+public sealed class Chorus : Effect
 {
     public static readonly EffectInfo Type = new("chorus", "Chorus", "Modulation",
     [
@@ -21,7 +21,7 @@ public sealed unsafe class Chorus : Effect
     public Chorus() : base(Type)
     {
         var size = DelayLine.SizeFor(MaxSampleRate * 41 / 1000);
-        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size), size);
+        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size));
     }
 
     protected override void OnSampleRate()
@@ -35,8 +35,10 @@ public sealed unsafe class Chorus : Effect
         _lfo.Phase = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var msToSamples = SampleRate / 1000;
         for (var i = 0; i < frames; i++)
         {
@@ -49,7 +51,7 @@ public sealed unsafe class Chorus : Effect
             var modL = _lfo.NextSine(rate, SampleRate);
             var modR = MathF.Sin(2 * MathF.PI * (phase + offset));
             left[i] = Voice(ref _lines[0], left[i], delay + depth * 0.5f * (1 + modL), mix);
-            if (right != null) right[i] = Voice(ref _lines[1], right[i], delay + depth * 0.5f * (1 + modR), mix);
+            if (stereo) right[i] = Voice(ref _lines[1], right[i], delay + depth * 0.5f * (1 + modR), mix);
         }
     }
 
@@ -61,7 +63,7 @@ public sealed unsafe class Chorus : Effect
 }
 
 /// <summary>Stereo flanger: short modulated delay with feedback (negative feedback = hollow sound).</summary>
-public sealed unsafe class Flanger : Effect
+public sealed class Flanger : Effect
 {
     public static readonly EffectInfo Type = new("flanger", "Flanger", "Modulation",
     [
@@ -81,7 +83,7 @@ public sealed unsafe class Flanger : Effect
     public Flanger() : base(Type)
     {
         var size = DelayLine.SizeFor(MaxSampleRate * 16 / 1000);
-        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size), size);
+        for (var c = 0; c < 2; c++) _lines[c].Init(AllocNative(size));
     }
 
     protected override void OnSampleRate()
@@ -96,8 +98,10 @@ public sealed unsafe class Flanger : Effect
         _lfo.Phase = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var msToSamples = SampleRate / 1000;
         for (var i = 0; i < frames; i++)
         {
@@ -110,7 +114,7 @@ public sealed unsafe class Flanger : Effect
             var modL = 0.5f * (1 + _lfo.NextSine(rate, SampleRate));
             var modR = 0.5f * (1 + MathF.Sin(2 * MathF.PI * (phase + 0.25f)));
             left[i] = Voice(0, left[i], manual + depth * modL, feedback, mix);
-            if (right != null) right[i] = Voice(1, right[i], manual + depth * modR, feedback, mix);
+            if (stereo) right[i] = Voice(1, right[i], manual + depth * modR, feedback, mix);
         }
     }
 
@@ -124,7 +128,7 @@ public sealed unsafe class Flanger : Effect
 }
 
 /// <summary>Phaser: 4–12 first-order allpass stages swept together, with feedback.</summary>
-public sealed unsafe class Phaser : Effect
+public sealed class Phaser : Effect
 {
     public static readonly EffectInfo Type = new("phaser", "Phaser", "Modulation",
     [
@@ -151,8 +155,10 @@ public sealed unsafe class Phaser : Effect
         _lfo.Phase = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var stages = StageCounts[D(Stages)];
         for (var i = 0; i < frames; i++)
         {
@@ -166,7 +172,7 @@ public sealed unsafe class Phaser : Effect
             var g = MathF.Tan(MathF.PI * MathF.Min(hz, SampleRate * 0.45f) / SampleRate);
             var gg = g / (1 + g);
             left[i] = Voice(0, left[i], gg, stages, feedback, mix);
-            if (right != null) right[i] = Voice(1, right[i], gg, stages, feedback, mix);
+            if (stereo) right[i] = Voice(1, right[i], gg, stages, feedback, mix);
         }
     }
 

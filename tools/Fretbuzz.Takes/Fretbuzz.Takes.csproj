@@ -2,7 +2,6 @@
   <!-- Replays takes recorded in the Play tab through note detection and reports per technique (M9 stage 4). Development tool. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />

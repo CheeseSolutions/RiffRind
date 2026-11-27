@@ -3,7 +3,7 @@ using Fretbuzz.Dsp.Primitives;
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>Guitar EQ: low cut, low shelf, parametric mid, high shelf, high cut.</summary>
-public sealed unsafe class Equalizer : Effect
+public sealed class Equalizer : Effect
 {
     public static readonly EffectInfo Type = new("eq", "Equalizer", "Filter",
     [
@@ -48,22 +48,24 @@ public sealed unsafe class Equalizer : Effect
         _high.HighShelf(P(HighFreq).Advance(frames), 0.7071f, P(HighGain).Advance(frames), rate);
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         // While a parameter ramps, update the coefficients every 8 samples (finer steps, no zipper noise).
         const int step = 8;
         for (var o = 0; o < frames; o += step)
         {
             var n = Math.Min(step, frames - o);
             Update(n);
-            Channel(left + o, n, 0);
-            if (right != null) Channel(right + o, n, 5);
+            Channel(left.Slice(o, n), 0);
+            if (stereo) Channel(right.Slice(o, n), 5);
         }
     }
 
-    private void Channel(float* x, int frames, int s)
+    private void Channel(Span<float> x, int s)
     {
-        for (var i = 0; i < frames; i++)
+        for (var i = 0; i < x.Length; i++)
         {
             var v = x[i];
             if (_lowCutOn) v = _lowCut.Process(ref _state[s], v);
@@ -77,7 +79,7 @@ public sealed unsafe class Equalizer : Effect
 }
 
 /// <summary>Wah: a resonant band-pass swept by a pedal position or the playing envelope (auto-wah).</summary>
-public sealed unsafe class Wah : Effect
+public sealed class Wah : Effect
 {
     public static readonly EffectInfo Type = new("wah", "Wah", "Filter",
     [
@@ -105,8 +107,10 @@ public sealed unsafe class Wah : Effect
         _env.Value = 0;
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var auto = D(Mode) == 1;
         var low = P(Low).Advance(frames);
         var high = P(High).Advance(frames);
@@ -114,14 +118,14 @@ public sealed unsafe class Wah : Effect
         for (var i = 0; i < frames; i++)
         {
             var level = MathF.Abs(left[i]);
-            if (right != null) level = MathF.Max(level, MathF.Abs(right[i]));
+            if (stereo) level = MathF.Max(level, MathF.Abs(right[i]));
             var env = _env.Next(level);
             var position = auto ? MathF.Min(1, env * (2 + 60 * sensitivity * sensitivity)) : P(Position).Next() * 0.01f;
             var hz = low * MathF.Pow(high / low, position);
             _filter.Bandpass(hz, P(Q).Next(), SampleRate);
             var (lp, bp) = _filter.ProcessLowBand(ref _state[0], left[i]);
             left[i] = 1.6f * bp + 0.2f * lp;
-            if (right != null)
+            if (stereo)
             {
                 (lp, bp) = _filter.ProcessLowBand(ref _state[1], right[i]);
                 right[i] = 1.6f * bp + 0.2f * lp;

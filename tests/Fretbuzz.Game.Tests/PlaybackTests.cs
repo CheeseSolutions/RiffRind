@@ -5,7 +5,7 @@ using Fretbuzz.Game.Playback;
 
 namespace Fretbuzz.Game.Tests;
 
-public unsafe class PlaybackTests
+public class PlaybackTests
 {
     /// <summary>A mono or stereo source whose sample value encodes its frame index (frame × 1e-6), or a sine.</summary>
     private sealed class FakeReader(int rate, long frames, int channels = 1, double sineHz = 0) : IAudioReader
@@ -82,7 +82,7 @@ public unsafe class PlaybackTests
         {
             Array.Clear(L);
             Array.Clear(R);
-            fixed (float* l = L, r = R) stream.Mix(l, r, Block, Rate, Now);
+            stream.Mix(L, R, Rate, Now);
             Now += PeriodNs;
         }
 
@@ -175,10 +175,10 @@ public unsafe class PlaybackTests
         {
             _thread = new Thread(() =>
             {
-                float* l = stackalloc float[Block], r = stackalloc float[Block];
+                Span<float> l = stackalloc float[Block], r = stackalloc float[Block];
                 while (!_stop)
                 {
-                    stream.Mix(l, r, Block, Rate, Monotonic.NowNs());
+                    stream.Mix(l, r, Rate, Monotonic.NowNs());
                     Thread.Sleep(2);
                 }
             });

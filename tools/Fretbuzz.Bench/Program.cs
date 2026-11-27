@@ -5,6 +5,8 @@ using Fretbuzz.Formats.Nam;
 
 // fbbench nam <model.nam> [block=64] [seconds=2] [repeats=15]: CPU cost of a NAM model as % of one core in real time.
 // fbbench conv <ir ms> [block=64]: CPU cost of the partitioned convolver.
+// fbbench effects [block=128] [ir.wav] [model.nam]: every built-in effect (see Effects.cs).
+if (args.Length >= 1 && args[0] == "effects") return EffectsBench.Run(args);
 if (args.Length >= 2 && args[0] == "conv") return BenchConv(double.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 64);
 if (args.Length < 2 || args[0] != "nam") { Console.Error.WriteLine("usage: fbbench nam <model.nam> [block] [seconds] [repeats] | conv <ir ms> [block]"); return 1; }
 var block = args.Length > 2 ? int.Parse(args[2]) : 64;
@@ -22,20 +24,16 @@ for (var i = 0; i < frames; i++) input[i] = (float)(Math.Sin(i * 0.05) * 0.3 + (
 
 var times = new List<double>();
 var worstBlockUs = 0.0;
-unsafe
+for (var r = 0; r < repeats + 3; r++)
 {
-    fixed (float* x = input, y = output)
-        for (var r = 0; r < repeats + 3; r++)
-        {
-            var sw = Stopwatch.StartNew();
-            for (var i = 0; i + block <= frames; i += block)
-            {
-                var t0 = Stopwatch.GetTimestamp();
-                net.Process(x + i, y, block);
-                if (r >= 3) worstBlockUs = Math.Max(worstBlockUs, Stopwatch.GetElapsedTime(t0).TotalMicroseconds);
-            }
-            if (r >= 3) times.Add(sw.Elapsed.TotalSeconds); // first 3: warm-up (and tiering under JIT)
-        }
+    var sw = Stopwatch.StartNew();
+    for (var i = 0; i + block <= frames; i += block)
+    {
+        var t0 = Stopwatch.GetTimestamp();
+        net.Process(input.AsSpan(i, block), output);
+        if (r >= 3) worstBlockUs = Math.Max(worstBlockUs, Stopwatch.GetElapsedTime(t0).TotalMicroseconds);
+    }
+    if (r >= 3) times.Add(sw.Elapsed.TotalSeconds); // first 3: warm-up (and tiering under JIT)
 }
 times.Sort();
 var median = times[times.Count / 2];
@@ -44,7 +42,7 @@ Console.WriteLine($"{Path.GetFileName(args[1])} @ {block} frames: {median / seco
     $"{blockUs:F1} µs per block of {block * 1e6 / model.SampleRate:F0} µs, worst block {worstBlockUs:F0} µs");
 return 0;
 
-static unsafe int BenchConv(double irMs, int block)
+static int BenchConv(double irMs, int block)
 {
     var ir = new float[(int)(48 * irMs)];
     var rng = new Random(1);
@@ -53,13 +51,12 @@ static unsafe int BenchConv(double irMs, int block)
     var x = new float[block];
     var blocks = 48000 * 2 / block;
     var times = new List<double>();
-    fixed (float* p = x)
-        for (var r = 0; r < 18; r++)
-        {
-            var sw = Stopwatch.StartNew();
-            for (var i = 0; i < blocks; i++) conv.Process(p, p);
-            if (r >= 3) times.Add(sw.Elapsed.TotalSeconds);
-        }
+    for (var r = 0; r < 18; r++)
+    {
+        var sw = Stopwatch.StartNew();
+        for (var i = 0; i < blocks; i++) conv.Process(x, x);
+        if (r >= 3) times.Add(sw.Elapsed.TotalSeconds);
+    }
     times.Sort();
     var median = times[times.Count / 2];
     Console.WriteLine($"convolver: IR {irMs} ms ({ir.Length} taps, {conv.Partitions} partitions) @ {block}: {median / 2 * 100:F2} % of one core, {median / blocks * 1e6:F1} µs per block");

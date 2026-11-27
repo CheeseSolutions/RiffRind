@@ -193,10 +193,11 @@ public abstract unsafe class NativePlugin : IDisposable
     // ---------------- audio thread ----------------
 
     /// <summary>
-    /// One block in place. <paramref name="right"/> is null for a mono signal; when <see cref="OutChannels"/> is 2
-    /// the block makes the signal stereo, so it is never null then.
+    /// One block in place. <paramref name="right"/> is empty for a mono signal, otherwise as long as
+    /// <paramref name="left"/>; when <see cref="OutChannels"/> is 2 the block makes the signal stereo, so it is never
+    /// empty then. Blocks longer than <see cref="MaxFrames"/> pass through after the first <see cref="MaxFrames"/>.
     /// </summary>
-    public void Process(float* left, float* right, int frames)
+    public void Process(Span<float> left, Span<float> right)
     {
         if (Interlocked.CompareExchange(ref _owner, 1, 0) != 0) return; // the control thread has it: pass through
         NativePlugins.AudioThread = true;
@@ -217,9 +218,10 @@ public abstract unsafe class NativePlugin : IDisposable
                 Started = true;
             }
             if (Interlocked.Exchange(ref _wantReset, 0) != 0) DoReset();
-            frames = Math.Min(frames, MaxFrames);
+            var frames = Math.Min(left.Length, MaxFrames);
             var n = TakeChanges(out var first);
-            DoProcess(left, right, frames, first, n);
+            // The plugin ABIs take pointers (an empty span fixes to null). The chain's buffers are native: nothing to pin.
+            fixed (float* l = left, r = right) DoProcess(l, r, frames, first, n);
         }
         finally
         {
