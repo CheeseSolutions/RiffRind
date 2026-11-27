@@ -26,39 +26,50 @@ Songs (model)  →  Game/Hands (plan, built once in ChartData)  →  Views (pose
 - **Pose** (`HandRig`, Views): a finger is three bones in one plane; its two outer joints bend together, so the
   knuckle and the tip decide the whole finger. Bones are an average adult hand's in millimetres, scaled by the
   highway's string gap (a real neck's 7 mm at the nut).
-- **Drawing** (`CapsuleBatch`, Render): rounded segments with a radius and a colour per end, instanced. The batch
-  writes its depth first and then its colour, so overlapping fingers read as one translucent body instead of
-  darkening where they cross; outlines are more opaque than faces (a rim).
+- **Drawing** (Render): `BodyBatch` draws a hand as one smooth body: rounded segments (a radius and an opacity per
+  end) that melt into each other where they meet, found per pixel by walking along the line of sight to the surface
+  of the blended segments (a distance field, one triangle over the picture, bounded by a sphere around the body).
+  Fingers grow out of the palm without seams, and a translucent body shows one surface. `CapsuleBatch` (instanced
+  rounded segments as meshes) draws what the hands press and hold: the fingertip pads and the pick, before the
+  hands, so they show through them.
 
-## Stage G1: the look (2026-11-27, waits for the user's verdict)
+## Stage G1: the look (2026-11-27)
 
-What is there: `CapsuleBatch`, `HandRig`, `HighwayView.Hands.cs`. The fretting hand takes the pose of the notes
-being played from the chart's own fingers and hand positions (a finger without one is guessed from the hand
-position) and eases between poses; the picking hand only follows the string. No planning yet: timing, preparations
-and strokes are G2–G4.
+What is there: `BodyBatch`, `CapsuleBatch`, `HandRig`, `HighwayView.Hands.cs`. The fretting hand takes the pose of
+the notes being played from the chart's own fingers and hand positions (a finger without one is guessed from the
+hand position) and eases between poses; the picking hand only follows the string. No planning yet: timing,
+preparations and strokes are G2–G4.
 
-Choices made while looking at screenshots, for the user to accept or redirect:
+**First try, rejected by the user ("very inhumane", "disjointed"):** separate tubes per finger bone, no palm, no
+thumb, fingers nearly straight and reaching in from the bottom of the picture. The user also wants the fingertips
+toward the player, as a setting.
 
-- **The fretting hand comes into the picture from below, whichever string is on top.** On a guitar the fingers come
-  over the highest string's edge. From above the strings they lay over the notes coming down the highway; from the
-  player's side nothing of the hand is over the highway, and without a thumb in the picture the two look the same.
-- **Fingers are nearly straight.** The camera looks down at the strings: a strongly bent finger hides its own tip.
-- **A pad in the string's colour marks where each finger presses**, drawn before the hand so it shows through it;
-  the pick likewise.
-- **Fingers are 60 % as thick as real ones** and the picking hand 75 % the size of the fretting hand.
-- Only the fingers and the beginning of the palm are drawn (the palm is under the neck on a guitar); no thumb yet.
+**Second try (waits for the user):**
 
-Known rough: the picking hand is a clump more than a hand; a chord's gems at the now line hide the pads under
-them; a barre is one fingertip on its furthest string.
+- **One smooth body per hand**: palm, thumb, four fingers and the start of the arm, fading out toward the wrist.
+- **Profiles → Ghost hands**: off / fingertips toward you (default) / fingertips away from you
+  (`ViewSettings.GhostHands`, `HandDirection`). Toward you, the hand hangs over the strings from above, its back to
+  the camera, and its palm lies over the near end of the highway; away from you it reaches in from the bottom of the
+  picture and covers nothing of the highway.
+- **The hands are 60 % of a real hand's size.** A real finger is as long as four frets are wide: at full size the
+  fingers were pillars from the top of the picture to the strings and no hand was to be seen.
+- **Fingers hang nearly straight down, their tips lowest in the picture.** Bent more, the middle joints came toward
+  the camera and hid the tips (claws).
+- The hand comes closer until its furthest fingertip is in reach; the other fingers curl more.
+- A pad in the string's colour marks where each finger presses, seen through the hand; the pick likewise.
 
-Cost: one more instanced draw of about 30 segments; the draw time went from about 2.4 to about 3.0 ms in a debug
-build over one short run (noisy, to be measured properly in G3).
+Known rough: the picking hand is a fist at the picture's edge, not yet a hand holding a pick one can read; a
+chord's gems at the now line hide the pads under them; a barre is one fingertip on its furthest string; the hand
+doesn't turn (a real one rotates toward the frets it stretches for).
+
+Cost: each hand is a pass over the pixels inside its bounding sphere (up to 64 steps of about 20 segments); not
+measured yet, to be measured in G3 with both hands moving and two seats.
 
 ## Stages
 
 | Stage | What | State |
 |---|---|---|
-| G1 | Look: capsule batch, rig, static poses | done, waits for the user |
+| G1 | Look: smooth body, rig, static poses, direction setting | second try, waits for the user |
 | G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | |
 | G3 | Fretting hand in motion | |
 | G4 | Picking hand: model fields, importers, strokes | |

@@ -23,6 +23,22 @@ internal static class HandRig
     public const float MaxBend = 1.92f, EndShare = 0.67f;
     /// <summary>The space between two knuckles (mm).</summary>
     public const float KnuckleGap = 20f;
+    /// <summary>From the wrist to the middle finger's knuckle (mm), and how thick the hand is there (a radius).</summary>
+    public const float PalmLength = 92f, PalmRadius = 10.5f;
+
+    /// <summary>Index to pinky: how far behind the middle finger's knuckle each knuckle lies (mm): they form an arc.</summary>
+    public static ReadOnlySpan<float> KnuckleBack => [3, 0, 5, 15];
+
+    /// <summary>
+    /// The knuckle of finger <paramref name="finger"/> (0 = index … 3 = pinky) of a hand whose knuckle row has its
+    /// middle at <paramref name="middle"/>: <paramref name="across"/> points from the index to the pinky,
+    /// <paramref name="forward"/> from the wrist to the fingers.
+    /// </summary>
+    public static Vector3 Knuckle(Vector3 middle, Vector3 across, Vector3 forward, int finger, float scale) =>
+        middle + across * ((finger - 1.5f) * KnuckleGap * scale) - forward * (KnuckleBack[finger] * scale);
+
+    /// <summary>The wrist of that hand.</summary>
+    public static Vector3 Wrist(Vector3 middle, Vector3 forward, float scale) => middle - forward * (PalmLength * scale);
 
     /// <summary>Thumb, index, middle, ring, pinky.</summary>
     public static readonly FingerBones[] Fingers =

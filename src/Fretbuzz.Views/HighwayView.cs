@@ -26,7 +26,9 @@ public sealed partial class HighwayView : IDisposable
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
-    private readonly CapsuleBatch _hands, _handMarks;
+    private readonly BodyBatch _frettingHand, _pickingHand;
+    /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
+    private readonly CapsuleBatch _handMarks;
     private readonly TextBatch _text;
     /// <summary>Technique marks drawn over the picture (bend arrows, vibrato waves), under the text.</summary>
     private readonly ShapeBatch _shapes;
@@ -46,7 +48,8 @@ public sealed partial class HighwayView : IDisposable
     {
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
-        _hands = new CapsuleBatch(renderer);
+        _frettingHand = new BodyBatch(renderer);
+        _pickingHand = new BodyBatch(renderer);
         _handMarks = new CapsuleBatch(renderer, 64);
         _text = new TextBatch(renderer, font);
         _shapes = new ShapeBatch(renderer, 16384);
@@ -100,7 +103,8 @@ public sealed partial class HighwayView : IDisposable
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
-        _hands.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background);
+        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand, HandBlend, height, Fov, Length * 0.55f, Length, Background);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
         _shapes.Flush(width, height);
@@ -159,7 +163,8 @@ public sealed partial class HighwayView : IDisposable
     {
         _opaque.Dispose();
         _translucent.Dispose();
-        _hands.Dispose();
+        _frettingHand.Dispose();
+        _pickingHand.Dispose();
         _handMarks.Dispose();
         _text.Dispose();
         _shapes.Dispose();

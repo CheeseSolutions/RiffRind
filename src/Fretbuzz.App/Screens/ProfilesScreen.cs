@@ -18,6 +18,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
     ];
     private static readonly string[] ViewNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
     private static readonly string[] CurveNames = ["Edges toward you", "Middle toward you"];
+    private static readonly string[] HandNames = ["Off", "Fingertips toward you", "Fingertips away from you"];
     private static readonly string[] TheoryNames = ["Off", "Chord names and keys", "Names, keys and degrees (I IV V)"];
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
@@ -100,6 +101,9 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Slider(shell.T("profiles.frets"), ref frets, 19, 27, 1, "0")) Set(view with { Frets = (int)MathF.Round(frets) });
         var curve = (int)view.Curve;
         if (ui.Choice(shell.T("profiles.curve"), ref curve, CurveNames)) Set(view with { Curve = (FretboardCurve)curve });
+        var hands = view.GhostHands ? 1 + (int)view.HandDirection : 0;
+        if (ui.Choice(shell.T("profiles.hands"), ref hands, HandNames))
+            Set(hands == 0 ? view with { GhostHands = false } : view with { GhostHands = true, HandDirection = (HandDirection)(hands - 1) });
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var fingers = view.ShowFingers;
