@@ -75,6 +75,21 @@ does; the thumb lay over the index; the picking hand belongs at the right extrem
 - **The picking hand is at the very edge of the picture on the bridge's side**: the pick just inside it, the hand
   mostly past it.
 
+**Fifth try (2026-11-27), after the user's photo of their own fretting hand seen from above:** the hand was the
+wrong way round in depth. The fourth try had the wrist toward the player and the fingers on the strings' far side,
+pads showing; the bright pad marks read as nails on the wrong side. Now, as in the photo:
+
+- **The palm is behind the neck** (into the picture) and faces it; the neck's highest-string edge rests where the
+  fingers begin, so the finger bases are close together at that edge.
+- **The fingers come around the edge to the front** and press the strings into the picture: their backs and nails
+  show. A nail lies on the back of the bent fingertip (worked out from the bend, not from a fixed side).
+- **The thumb lies on the neck's back** and shows past the lowest string's edge, seen through the neck.
+- The hand drops away from the edge when a pressed string is closer than a curled finger gets.
+- Less extra room under the strings is needed (`HandRoom` 0.8, `HandBoard` 0.4), so the highway's far end is back
+  under the heading's line.
+
+The description below is the fourth try's where it speaks of pads and the far side.
+
 The look as accepted:
 
 

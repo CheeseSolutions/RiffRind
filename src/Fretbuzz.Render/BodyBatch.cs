@@ -110,7 +110,7 @@ public sealed class BodyBatch : IDisposable
                 float crease = uAlpha[owner].z * (1.0 - smoothstep(0.03, 0.09, abs(fromA - 0.08))) + uAlpha[owner].z * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromA - 0.3)))
                     + uAlpha[owner].w * (1.0 - smoothstep(0.03, 0.09, abs(fromB - 0.08))) + uAlpha[owner].w * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromB - 0.3)));
                 crease = clamp(crease, 0.0, 1.0);
-                float nail = uNail[owner].w * smoothstep(0.5, 0.62, dot(n, uNail[owner].xyz)) * smoothstep(0.36, 0.44, at);
+                float nail = uNail[owner].w * smoothstep(0.5, 0.62, dot(n, uNail[owner].xyz)) * smoothstep(0.5, 0.58, at);
                 float facing = max(dot(n, -ray), 0.0);
                 float rim = pow(1.0 - facing, uRim.y);
                 float l = 0.5 + 0.5 * max(dot(n, uLight), 0.0);
