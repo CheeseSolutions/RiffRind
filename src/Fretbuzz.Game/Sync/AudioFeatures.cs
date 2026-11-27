@@ -43,7 +43,7 @@ public sealed class AudioFeatures
         var hop = sampleRate * Hop;
         var frames = (int)(mono.Length / hop) + 1;
         var bands = HighNote - LowNote + 1;
-        var fft = new FftDouble(size);
+        var fft = new Fft<double>(size);
         var window = new double[size];
         for (var i = 0; i < size; i++) window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / size);
         // Between 50 Hz and 2.2 kHz. For note starts, every bin counts towards the semitone of its centre.
@@ -75,7 +75,7 @@ public sealed class AudioFeatures
                 re[i] = at >= 0 && at < mono.Length ? mono[at] * window[i] : 0;
                 im[i] = 0;
             }
-            fft.Transform(re, im);
+            fft.Forward(re, im);
             Array.Clear(energy);
             Array.Clear(rising);
             for (var b = firstBin - 1; b <= lastBin + 1; b++)

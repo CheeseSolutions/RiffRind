@@ -6,10 +6,10 @@ namespace Fretbuzz.Dsp.Resampling;
 /// dropped, and a 32-tap windowed-sinc filter (Blackman-Harris, 512 phases, linearly interpolated) changes the
 /// rate. Equal rates pass straight through. Not thread-safe; allocates only in the constructor.
 /// </summary>
-public sealed class StereoResampler
+public sealed class StereoResampler : IAudioSource
 {
     private const int HalfTaps = 16, Taps = 2 * HalfTaps, Phases = 512;
-    private readonly IAudioReader _source;
+    private readonly IAudioSource _source;
     private readonly double _step;             // input frames per output frame
     private readonly float[]? _table;          // [Phases + 1][Taps]
     private readonly float[] _raw;             // source frames, source channel layout
@@ -19,9 +19,11 @@ public sealed class StereoResampler
     private bool _ended;
 
     public int OutputRate { get; }
+    int IAudioSource.SampleRate => OutputRate;
+    public int Channels => 2;
     public bool Passthrough => _table is null;
 
-    public StereoResampler(IAudioReader source, int outputRate)
+    public StereoResampler(IAudioSource source, int outputRate)
     {
         _source = source;
         OutputRate = outputRate;

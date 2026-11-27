@@ -1,15 +1,23 @@
 namespace Fretbuzz.Dsp;
 
-/// <summary>Decoded audio, read in interleaved float frames. Not thread-safe; one consumer.</summary>
-public interface IAudioReader : IDisposable
+/// <summary>
+/// Audio read forward in interleaved float frames: a decoder, or a stage that transforms another source (resampling,
+/// time stretching). Not thread-safe; one consumer.
+/// </summary>
+public interface IAudioSource
 {
     int Channels { get; }
     int SampleRate { get; }
+    /// <summary>Reads up to <c>buffer.Length / Channels</c> frames; returns frames read (0 at the end).</summary>
+    int Read(Span<float> buffer);
+}
+
+/// <summary>Decoded audio that knows its length and seeks. A stage on top of it is rebuilt after a seek.</summary>
+public interface IAudioReader : IAudioSource, IDisposable
+{
     /// <summary>Total frames (0 when unknown).</summary>
     long Frames { get; }
     long Position { get; set; }
-    /// <summary>Reads up to <c>buffer.Length / Channels</c> frames; returns frames read (0 at the end).</summary>
-    int Read(Span<float> buffer);
 }
 
 public static class AudioReaderExtensions

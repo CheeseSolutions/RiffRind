@@ -14,7 +14,7 @@ public sealed unsafe class Convolver : IDisposable
     public int BlockSize { get; }
     public int Partitions { get; }
     private readonly int _n, _bins;            // FFT size 2B; bins stored (the full complex spectrum, padded to 8)
-    private readonly Fft _fft;
+    private readonly Fft<float> _fft;
     private readonly float* _irRe, _irIm;      // [P][bins]
     private readonly float* _fdlRe, _fdlIm;    // [P][bins]: spectra of the last P input frames (ring)
     private readonly float* _re, _im;          // FFT work
@@ -29,7 +29,7 @@ public sealed unsafe class Convolver : IDisposable
         _n = 2 * blockSize;
         _bins = _n;
         Partitions = Math.Max(1, (impulse.Length + blockSize - 1) / blockSize);
-        _fft = new Fft(_n);
+        _fft = new Fft<float>(_n);
         float* A(int count)
         {
             var p = (float*)NativeMemory.AlignedAlloc((nuint)(count * sizeof(float)), 64);
@@ -41,7 +41,7 @@ public sealed unsafe class Convolver : IDisposable
         _re = A(_n); _im = A(_n); _accRe = A(_bins); _accIm = A(_bins);
         _last = A(blockSize);
 
-        // Partition spectra: each IR slice zero-padded to 2B. 1/N for the unscaled inverse is folded in here.
+        // Partition spectra: each IR slice zero-padded to 2B. 1/N of the inverse is folded in here.
         var scale = 1f / _n;
         for (var p = 0; p < Partitions; p++)
         {
@@ -52,7 +52,7 @@ public sealed unsafe class Convolver : IDisposable
                 var k = p * blockSize + i;
                 if (k < impulse.Length) _re[i] = impulse[k] * scale;
             }
-            _fft.Transform(_re, _im);
+            _fft.Forward(new Span<float>(_re, _n), new Span<float>(_im, _n));
             Buffer.MemoryCopy(_re, _irRe + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
             Buffer.MemoryCopy(_im, _irIm + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
         }
@@ -74,7 +74,7 @@ public sealed unsafe class Convolver : IDisposable
         Buffer.MemoryCopy(input, _re + b, b * sizeof(float), b * sizeof(float));
         Buffer.MemoryCopy(input, _last, b * sizeof(float), b * sizeof(float));
         new Span<float>(_im, _n).Clear();
-        _fft.Transform(_re, _im);
+        _fft.Forward(new Span<float>(_re, _n), new Span<float>(_im, _n));
 
         // Newest spectrum into the delay line.
         _head = _head == 0 ? Partitions - 1 : _head - 1;
@@ -92,7 +92,7 @@ public sealed unsafe class Convolver : IDisposable
         }
 
         // Back to time; the second half is the valid (non-aliased) part.
-        _fft.Transform(_accRe, _accIm, inverse: true);
+        _fft.Inverse(new Span<float>(_accRe, _n), new Span<float>(_accIm, _n), scale: false);
         Buffer.MemoryCopy(_accRe + b, output, b * sizeof(float), b * sizeof(float));
     }
 
@@ -121,7 +121,6 @@ public sealed unsafe class Convolver : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _fft.Dispose();
         foreach (var p in new[] { (nint)_irRe, (nint)_irIm, (nint)_fdlRe, (nint)_fdlIm, (nint)_re, (nint)_im, (nint)_accRe, (nint)_accIm, (nint)_last })
             NativeMemory.AlignedFree((void*)p);
     }

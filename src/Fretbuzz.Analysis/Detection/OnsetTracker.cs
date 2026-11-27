@@ -12,7 +12,7 @@ public sealed class OnsetTracker
 {
     private const int Context = 8;
     private readonly int _frame, _hop, _fftSize, _firstBin;
-    private readonly FftDouble _fft;
+    private readonly Fft<double> _fft;
     private readonly double[] _re, _im, _previous, _window;
     private readonly float[] _pending;
     private readonly double[] _flux = new double[2 * Context + 1], _sorted = new double[2 * Context + 1];
@@ -30,7 +30,7 @@ public sealed class OnsetTracker
         _frame = (int)Math.Round(0.02322 * sampleRate);
         _hop = (int)Math.Round(0.005805 * sampleRate);
         _fftSize = (int)BitOperations.RoundUpToPowerOf2((uint)_frame);
-        _fft = new FftDouble(_fftSize);
+        _fft = new Fft<double>(_fftSize);
         _re = new double[_fftSize];
         _im = new double[_fftSize];
         _previous = new double[_fftSize / 2];
@@ -66,7 +66,7 @@ public sealed class OnsetTracker
         Array.Clear(_im);
         Array.Clear(_re);
         for (var i = 0; i < _frame; i++) _re[i] = _pending[i] * _window[i];
-        _fft.Transform(_re, _im);
+        _fft.Forward(_re, _im);
         double flux = 0;
         for (var k = _firstBin; k < _fftSize / 2; k++)
         {

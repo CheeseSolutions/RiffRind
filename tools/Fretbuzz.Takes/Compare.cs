@@ -1,3 +1,4 @@
+using Fretbuzz.Dsp.Spectral;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
 
@@ -332,6 +333,8 @@ static class Compare
         return [.. db.Select(d => d - top)];
     }
 
+    private static readonly Fft<double> BandFft = new(2048);
+
     /// <summary>Third-octave band levels (dB) of a 2048-sample Hann frame.</summary>
     private static double[] Bands(float[] x, int start, int rate)
     {
@@ -339,7 +342,7 @@ static class Compare
         var re = new double[n];
         var im = new double[n];
         for (var i = 0; i < n; i++) re[i] = x[start + i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n));
-        Fft(re, im);
+        BandFft.Forward(re, im);
         var bands = new double[BandCount];
         for (var k = 1; k < n / 2; k++)
         {
@@ -348,30 +351,6 @@ static class Compare
             if (band >= 0 && band < BandCount) bands[band] += re[k] * re[k] + im[k] * im[k];
         }
         return [.. bands.Select(e => 10 * Math.Log10(e + 1e-20))];
-    }
-
-    private static void Fft(double[] re, double[] im)
-    {
-        var n = re.Length;
-        for (int i = 1, j = 0; i < n; i++)
-        {
-            var bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
-            j ^= bit;
-            if (i < j) { (re[i], re[j]) = (re[j], re[i]); (im[i], im[j]) = (im[j], im[i]); }
-        }
-        for (var len = 2; len <= n; len <<= 1)
-        {
-            var a = -2 * Math.PI / len;
-            for (var i = 0; i < n; i += len)
-                for (var k = 0; k < len / 2; k++)
-                {
-                    double wr = Math.Cos(a * k), wi = Math.Sin(a * k);
-                    double xr = re[i + k + len / 2] * wr - im[i + k + len / 2] * wi, xi = re[i + k + len / 2] * wi + im[i + k + len / 2] * wr;
-                    re[i + k + len / 2] = re[i + k] - xr; im[i + k + len / 2] = im[i + k] - xi;
-                    re[i + k] += xr; im[i + k] += xi;
-                }
-        }
     }
 
     private static double Correlation(double[] a, double[] b)

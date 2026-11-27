@@ -7,15 +7,15 @@ namespace Fretbuzz.Dsp.Spectral;
 /// keeps the stereo image. Output frame n is input time n × speed. Pull-based, for a feeder thread: it allocates
 /// only when created.
 /// </summary>
-public sealed class TimeStretcher
+public sealed class TimeStretcher : IAudioSource
 {
     /// <summary>The window: 85 ms at 48 kHz, long enough for a bass's low notes.</summary>
     public const int Size = 4096;
     private const int Hop = Size / 4, Bins = Size / 2 + 1;
 
-    private readonly Func<Span<float>, int> _read;
+    private readonly IAudioSource _source;
     private readonly double _speed;
-    private readonly FftDouble _fft = new(Size);
+    private readonly Fft<double> _fft = new(Size);
     private readonly double[] _window = new double[Size];
     private readonly double[][] _re = [new double[Size], new double[Size]], _im = [new double[Size], new double[Size]];
     private readonly double[][] _phase = [new double[Bins], new double[Bins]], _synth = [new double[Bins], new double[Bins]];
@@ -35,16 +35,19 @@ public sealed class TimeStretcher
     private int _skip = Size / 2;  // the output starts half a window before input time 0
     private long _emitted;
 
-    /// <param name="read">Reads interleaved stereo frames from the source; returns the frames read, 0 at its end.</param>
+    /// <param name="source">Stereo audio to stretch.</param>
     /// <param name="speed">0.25 to 2: below 1 is slower.</param>
-    public TimeStretcher(Func<Span<float>, int> read, double speed)
+    public TimeStretcher(IAudioSource source, double speed)
     {
-        _read = read;
+        if (source.Channels != 2) throw new ArgumentException($"Stereo only ({source.Channels} channels).", nameof(source));
+        _source = source;
         _speed = Math.Clamp(speed, 0.25, 2);
         for (var i = 0; i < Size; i++) _window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / Size);
     }
 
     public double Speed => _speed;
+    public int Channels => 2;
+    public int SampleRate => _source.SampleRate;
 
     /// <summary>Reads up to <c>buffer.Length / 2</c> interleaved stereo frames; returns the frames read, 0 at the end.</summary>
     public int Read(Span<float> buffer)
@@ -95,7 +98,7 @@ public sealed class TimeStretcher
                 re[i] = at >= 0 && at < _inputCount ? _input[2 * at + c] * _window[i] : 0;
                 im[i] = 0;
             }
-            _fft.Transform(re, im);
+            _fft.Forward(re, im);
         }
 
         for (var k = 0; k < Bins; k++)
@@ -140,7 +143,7 @@ public sealed class TimeStretcher
                 re[Size - k] = re[k];
                 im[Size - k] = -im[k];
             }
-            _fft.Transform(re, im, inverse: true);
+            _fft.Inverse(re, im);
             // Hann windows squared, overlapped four times, add up to 1.5.
             for (var i = 0; i < Size; i++) _accumulator[2 * i + c] += (float)(re[i] * _window[i] / 1.5);
         }
@@ -190,7 +193,7 @@ public sealed class TimeStretcher
         while (!_sourceEnded && _inputStart + _inputCount < end)
         {
             if (2 * (_inputCount + 1024) > _input.Length) Array.Resize(ref _input, _input.Length * 2);
-            var n = _read(_input.AsSpan(2 * _inputCount, 2 * 1024));
+            var n = _source.Read(_input.AsSpan(2 * _inputCount, 2 * 1024));
             if (n <= 0) { _sourceEnded = true; break; }
             _inputCount += n;
             _sourceFrames += n;

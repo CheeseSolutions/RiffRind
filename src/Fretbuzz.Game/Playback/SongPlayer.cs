@@ -126,8 +126,7 @@ public sealed class SongPlayer : IPlaybackClock
     private void Run()
     {
         IAudioReader? reader = null;
-        StereoResampler? resampler = null;
-        TimeStretcher? stretcher = null;
+        IAudioSource? source = null; // the reader resampled to the device, stretched when not at full speed
         var chunk = new float[2 * 1024];
         try
         {
@@ -153,11 +152,10 @@ public sealed class SongPlayer : IPlaybackClock
                     var sourceFrame = (long)Math.Round(resumeAt * reader.SampleRate);
                     if (reader.Frames > 0) sourceFrame = Math.Min(sourceFrame, reader.Frames);
                     reader.Position = sourceFrame;
-                    resampler = new StereoResampler(reader, deviceRate);
+                    source = new StereoResampler(reader, deviceRate);
                     double speed;
                     lock (_gate) speed = _speed;
-                    var source = resampler;
-                    stretcher = speed == 1 ? null : new TimeStretcher(source.Read, speed);
+                    if (speed != 1) source = new TimeStretcher(source, speed);
                     _stream.Flush();
                     Volatile.Write(ref _playingSpeed, speed);
                     Volatile.Write(ref _rate, deviceRate);
@@ -178,7 +176,7 @@ public sealed class SongPlayer : IPlaybackClock
                 var finished = false;
                 while (!_disposed && ring.Count < wanted && ring.Capacity - ring.Count >= chunk.Length)
                 {
-                    var n = stretcher?.Read(chunk) ?? resampler!.Read(chunk);
+                    var n = source!.Read(chunk);
                     if (n == 0) { finished = true; break; }
                     ring.Write(chunk.AsSpan(0, n * 2));
                 }

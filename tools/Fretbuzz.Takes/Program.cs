@@ -199,14 +199,14 @@ if (args.Contains("--onsets"))
     {
         double a = double.Parse(args[fluxAt + 1], System.Globalization.CultureInfo.InvariantCulture), b = double.Parse(args[fluxAt + 2], System.Globalization.CultureInfo.InvariantCulture);
         const int n = 1024, hop = 240;
-        var fft = new Fretbuzz.Dsp.Spectral.FftDouble(n);
+        var fft = new Fretbuzz.Dsp.Spectral.Fft<double>(n);
         var re = new double[n]; var im = new double[n]; var prev = new double[n / 2];
         for (var s = take.SampleAt(a) - hop; s < take.SampleAt(b); s += hop)
         {
             Array.Clear(im);
             double sq = 0;
             for (var k = 0; k < n; k++) { var v = s + k < take.Audio.Length ? take.Audio[s + k] : 0; sq += v * v; re[k] = v * (0.5 - 0.5 * Math.Cos(2 * Math.PI * k / (n - 1))); }
-            fft.Transform(re, im);
+            fft.Forward(re, im);
             double flux = 0;
             for (var k = 2; k < n / 2; k++) { var m = Math.Log(1 + 100 * Math.Sqrt(re[k] * re[k] + im[k] * im[k])); flux += Math.Max(0, m - prev[k]); prev[k] = m; }
             var t = ChartTime(s);
