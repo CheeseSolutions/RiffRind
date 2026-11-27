@@ -50,7 +50,9 @@ public sealed class Fingering
 public static class FingeringPlanner
 {
     private const double Together = 0.002;
-    private const float IndexStretch = 1.2f, PinkyStretch = 1.5f, PinkyUse = 0.25f, AnchorPull = 2.5f, BrokenLegato = 6f, BrokenSlide = 8f, Hop = 1.2f;
+    private const float IndexStretch = 1.2f, PinkyStretch = 1.5f, PinkyUse = 0.25f, AnchorPull = 2.5f, BrokenLegato = 6f, BrokenSlide = 8f, Hop = 1.2f,
+        ShiftBase = 1.5f, ShiftFret = 0.5f;
+    private const double ShiftTime = 0.5;
 
     /// <summary>A way to hold the notes of one event: the index finger's fret and a finger per note of the event.</summary>
     private readonly record struct Hold(int Position, sbyte[] Fingers, float Cost);
@@ -303,7 +305,8 @@ public static class FingeringPlanner
         var arrived = a.Position + from.Slide;
         var shift = Math.Abs(b.Position - arrived);
         // A shift costs more the less time there is for it.
-        var cost = shift * (1f + (float)Math.Min(4, 0.3 / dt));
+        // Lifting the hand at all is most of it (one shift of three frets, not three of one), and nearly free after a rest.
+        var cost = shift == 0 ? 0f : (ShiftBase + ShiftFret * shift) * (float)Math.Clamp(ShiftTime / dt, 0.15, 4);
         for (var k = 0; k < to.Count; k++)
         {
             var i = to.First + k;

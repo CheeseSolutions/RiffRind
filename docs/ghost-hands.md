@@ -117,7 +117,9 @@ the index finger and a finger per note) with a price, and a dynamic programme fi
 - **One or two notes**: a finger per fret from every position that reaches them; one fret below the index or above
   the pinky is a stretch (the index stretches more gladly: three notes a string with whole steps are 1-2-4).
 - **The chart's hand positions** (Rocksmith anchors) pull the hand to them.
-- **Between events**: a shift costs more the less time there is for it; a slide carries the hand along for free and
+- **Between events**: a shift costs mostly for lifting the hand at all (one shift of three frets, not three of
+  one; the first version priced only the distance and crept down the neck a fret at a time: 80-84 % agreement),
+  more the less time there is for it and nearly nothing after a rest; a slide carries the hand along for free and
   keeps its finger; hammer-ons and pull-offs stay in one position on different fingers; a finger hopping to
   another string in a hurry costs; bends and vibrato want the ring finger.
 - Tapped notes are the picking hand's; open strings take no finger.
@@ -127,11 +129,11 @@ fingers and hand positions and compares:
 
 | Song / part | Fingers as the chart's | Hand within a fret of the chart's |
 |---|---|---|
-| Rock You Like A Hurricane / Lead | 83.6 % of 836 | 96.9 % of 1344 |
-| Rock You Like A Hurricane / Rhythm | 80.3 % of 1729 | 97.8 % of 1837 |
-| Rock You Like A Hurricane / Lead 2 | 80.5 % of 704 | 96.7 % of 1228 |
+| Rock You Like A Hurricane / Lead | 89.2 % of 836 | 97.2 % of 1344 |
+| Rock You Like A Hurricane / Rhythm | 89.4 % of 1729 | 97.8 % of 1837 |
+| Rock You Like A Hurricane / Lead 2 | 87.2 % of 704 | 97.2 % of 1228 |
 | Rock You Like A Hurricane / Bass | (none in the chart) | 98.4 % of 448 |
-| Technique Tour / Lead | 96.0 % of 50 | 84.5 % of 110 |
+| Technique Tour / Lead (fingers from our own generator: a weak reference) | 80.0 % of 50 | 80.9 % of 110 |
 
 `--fingering <song> [track] [--from s] [--to s]` lists a passage: string, fret, finger (* = the chart's own) and
 the hand's shifts.
