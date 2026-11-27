@@ -121,3 +121,53 @@ public sealed class SongTones
         }
     }
 }
+
+/// <summary>
+/// Where a part uses one of its tones: the spans of the chart (chart time), a stretch to listen to it (from a moment
+/// before the first note it plays to where it stops), how many of the part's notes it plays, in which sections.
+/// </summary>
+public sealed record ToneUse(IReadOnlyList<(double From, double To)> Spans, double ListenFrom, double ListenTo, int Notes, int Total, IReadOnlyList<string> Sections)
+{
+    /// <summary>How far before the first note the listening starts.</summary>
+    private const double LeadIn = 1.5;
+
+    public static ToneUse Of(Song? song, Track track, string tone)
+    {
+        var spans = SpansOf(track, tone, Math.Max(track.End, song?.Length ?? 0));
+        (double From, double To)? listen = null;
+        foreach (var span in spans)
+        {
+            foreach (var note in track.Notes)
+                if (note.Time >= span.From && note.Time < span.To) { listen = (Math.Max(span.From, note.Time - LeadIn), span.To); break; }
+            if (listen is not null) break;
+        }
+        listen ??= spans.Count > 0 ? spans[0] : (0, 0);
+        var notes = 0;
+        var sections = new List<string>();
+        var partSections = song?.SectionsOf(track);
+        foreach (var note in track.Notes)
+        {
+            if (!spans.Exists(s => note.Time >= s.From && note.Time < s.To)) continue;
+            notes++;
+            var section = partSections?.FindLast(s => s.Start <= note.Time + 0.01);
+            if (section is not null && !sections.Contains(section.Name)) sections.Add(section.Name);
+        }
+        return new ToneUse(spans, listen.Value.From, listen.Value.To, notes, track.Notes.Count, sections);
+    }
+
+    /// <summary>The spans of the chart that use <paramref name="tone"/>, up to <paramref name="end"/>.</summary>
+    private static List<(double From, double To)> SpansOf(Track track, string tone, double end)
+    {
+        var spans = new List<(double, double)>();
+        var name = track.BaseTone;
+        var start = 0.0;
+        foreach (var change in track.Tones)
+        {
+            if (change.Name == name) continue;
+            if (name == tone && change.Time > start) spans.Add((start, change.Time));
+            (name, start) = (change.Name, change.Time);
+        }
+        if (name == tone && end > start) spans.Add((start, end));
+        return spans;
+    }
+}

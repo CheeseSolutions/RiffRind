@@ -48,3 +48,29 @@ package below is one commit. Nothing here changes what the player sees or hears,
 - The Play screen updates detection before it draws, not inside a draw method.
 - Checked: screenshots of the highway, highway + tab, tab and technical tab at the same song time are pixel for pixel
   the same before and after.
+
+## 3. Screens draw, AppCore decides
+
+- Settings that take effect by themselves: the song volume reaches the playing song and new song folders rescan the
+  library wherever they were changed (`AppHost` listens to `SettingsStore.Changed`, as `EngineSession` does for levels).
+- One rule per gear change: `Gear.WithInstrument` (standard tuning, tuner result forgotten) and `Gear.WithTuning`
+  (a preset brings its instrument along). The Gear screen's tuning picker didn't do the latter; the tuner's did.
+- Custom tunings: `MachineSettings.TuningNameTaken`, `WithCustomTuning`, `WithoutCustomTuning`; `PlaysAsTuned` for
+  the song list's "in my tuning". `TuningPresets.NameOf` (Music) replaces `SongSources.TuningName`; `MarkTuned` names
+  a new tuning itself.
+- `ToneService.Rename` / `Delete`: a renamed tone keeps its users (gears, the default, the songs' tones).
+- `ToneEditor` is the only way the screens reach the plugins: what can be added, the CLAP/VST3 editor windows and
+  parameters, restarting a C# plugin, `AmpsResampled` (the 48 kHz rule). `ToneService.Chains` and
+  `EngineSession.Engine` are internal; `AppHost.EditTone` and `AppHost.Detection` hand out the services that need
+  the engine; `EngineSession.Mode`, `IsBackendAvailable`, `ResetStats`.
+- `Practice` (AppCore): the stretch, the speed limits and steps, and the speed-up after a good round (it was in the
+  Play screen). The pause menu builds its strip from it.
+- `TuneUp` (AppCore) and `AppHost.TuneUpsNeeded` / `TunedUp` (the 3-cent rule, skipped tunings); the tuner's pass
+  rule (4 cents held 0.3 s) is `TunerSession.Check`.
+- The song's lifecycle: `AppHost.BeginPlay` / `EndPlay` (progress, song tones released, speed back, song closed,
+  seats unfrozen) instead of the Play screen doing it by hand.
+- `IntonationCheck` (AppCore): the 12th-fret measurement; the screen only words and draws it.
+- `ToneUse.Of`: where a part uses a tone (spans, the stretch to listen to, sections, share of the notes).
+- `GuitarCalibrationRun.OutOfTuneStrings` / `TooQuiet` / `TooFew`: the calibration's verdicts.
+- `SongLoad`: one way to read a song off the UI thread and ask every frame whether it is there (four hand-rolled copies before).
+- Checked: screenshots of play, practice, studio, songs and settings are the same as before.

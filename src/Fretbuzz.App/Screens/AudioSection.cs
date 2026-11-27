@@ -47,8 +47,7 @@ internal sealed class AudioSection
     public AudioSection(ShellContext shell)
     {
         _shell = shell;
-        var engine = shell.App.Engine.Engine;
-        _backends = [.. Enum.GetValues<BackendKind>().Where(engine.IsBackendAvailable)];
+        _backends = [.. Enum.GetValues<BackendKind>().Where(shell.App.Engine.IsBackendAvailable)];
         _backendNames = [.. _backends.Select(BackendLabel)];
     }
 
@@ -247,11 +246,7 @@ internal sealed class AudioSection
         var volume = m.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) Now(Stored with { OutputVolumeDb = volume });
         var songVolume = m.SongVolumeDb;
-        if (ui.Slider(_shell.T("settings.songvolume"), ref songVolume, -40, 6, 1, "0", " dB"))
-        {
-            Now(Stored with { SongVolumeDb = songVolume });
-            App.Session.VolumeDb = songVolume;
-        }
+        if (ui.Slider(_shell.T("settings.songvolume"), ref songVolume, -40, 6, 1, "0", " dB")) Now(Stored with { SongVolumeDb = songVolume });
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
         DrawSoundCheck(ui);
@@ -321,7 +316,7 @@ internal sealed class AudioSection
         ui.BeginRow([0, 120]);
         ui.TextIn(ui.Reserve(), _glitches, glitches == 0 ? ui.Theme.TextDim : ui.Theme.Warn, TextStyle.Small);
         ui.BeginDisabled(glitches == 0);
-        if (ui.Button(_shell.T("settings.glitches.reset"))) engine.Engine.ResetStats();
+        if (ui.Button(_shell.T("settings.glitches.reset"))) engine.ResetStats();
         ui.EndDisabled();
         ui.EndRow();
     }

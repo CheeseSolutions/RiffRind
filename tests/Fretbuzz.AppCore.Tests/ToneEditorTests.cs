@@ -30,6 +30,24 @@ public sealed class ToneEditorTests : IDisposable
     private string[] Types => [.. _edit.Chain.Blocks.Select(b => b.Type)];
 
     [Fact]
+    public void A_renamed_tone_keeps_its_users()
+    {
+        _settings.Set(_settings.Machine with
+        {
+            DefaultTone = "Mine",
+            SongTones = new() { ["song|Lead"] = new() { ["clean"] = "Mine", ["dist"] = "Other" } },
+        });
+        Assert.True(_tones.Rename("Mine", "  Ours "));
+        var machine = _settings.Machine;
+        Assert.Equal("Ours", machine.DefaultTone);
+        Assert.Equal("Ours", _settings.Seats[0].Gear.Tone);
+        Assert.Equal("Ours", machine.SongTones["song|Lead"]["clean"]);
+        Assert.Equal("Other", machine.SongTones["song|Lead"]["dist"]);
+        Assert.Equal("Ours", _tones.Playing(0));
+        Assert.False(_tones.Rename("Ours", ""));
+    }
+
+    [Fact]
     public void Blocks_are_added_moved_and_removed_and_the_engine_follows()
     {
         Assert.Equal(0, _edit.Add(Effect("overdrive")));

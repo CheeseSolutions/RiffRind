@@ -1,7 +1,6 @@
 using Fretbuzz.Formats.GuitarPro;
 using Fretbuzz.Formats.Rb3;
 using Fretbuzz.Formats.Rocksmith;
-using Fretbuzz.Music;
 using Fretbuzz.Songs.Library;
 
 namespace Fretbuzz.App;
@@ -27,13 +26,5 @@ internal static class SongSources
             ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam")]
             : new[] { Path.Combine(home, ".local/share/Steam"), Path.Combine(home, ".steam/steam"), Path.Combine(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam") };
         return steam.Select(s => Path.Combine(s, "steamapps", "common", "Rocksmith2014", "dlc")).Where(Directory.Exists).Distinct();
-    }
-
-    /// <summary>"Drop D", "Eb standard"... from the presets, else the notes.</summary>
-    public static string TuningName(Instrument instrument, int[] tuning)
-    {
-        var preset = TuningPresets.All.FirstOrDefault(p => p.Instrument == instrument && p.Strings.AsSpan().SequenceEqual(tuning));
-        if (preset is not null) return preset.Name;
-        return string.Join(' ', tuning.Select(n => Notes.Name(n, signs: true)));
     }
 }

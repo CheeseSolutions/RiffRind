@@ -14,8 +14,7 @@ internal sealed class ShellContext
 {
     private volatile bool _scanned = true;
     private double _sinceRefresh;
-    private Task<(Song? Song, string? Error)>? _loading;
-    private LibraryEntry? _loadingEntry;
+    private SongLoad? _loading;
     private IReadOnlyList<string?>? _loadingParts;
     private bool _loadingPractice;
 
@@ -62,10 +61,9 @@ internal sealed class ShellContext
     public void Open(LibraryEntry entry, IReadOnlyList<string?>? parts = null, bool practice = false, Song? loaded = null)
     {
         if (_loading is not null) return;
-        _loadingEntry = entry;
         _loadingParts = parts;
         _loadingPractice = practice;
-        _loading = loaded is null ? App.LoadSong(entry) : Task.FromResult<(Song?, string?)>((loaded, null));
+        _loading = loaded is null ? App.LoadSong(entry) : SongLoad.Of(entry, loaded);
     }
 
     /// <summary>The song played last, if the library still has it.</summary>
@@ -80,8 +78,6 @@ internal sealed class ShellContext
         }
     }
 
-    /// <summary>Tunings a gear's player chose not to tune to before a song (gear id + tuning): not asked again until the app restarts.</summary>
-    public HashSet<string> SkippedTunings { get; } = [];
 
     /// <summary>
     /// Set by a screen while plucked strings must not press buttons (a song is being played); asked for again every
@@ -106,21 +102,21 @@ internal sealed class ShellContext
             SongsVersion++;
         }
 
-        if (_loading is not { IsCompleted: true } done) return;
-        var (song, error) = done.Result;
+        if (_loading is null || !_loading.Finished(out var song, out var error)) return;
+        var entry = _loading.Entry;
         _loading = null;
         if (song is null)
         {
             Ui.Toast($"{T("songs.failed")}: {error}", ToastKind.Error, 8);
             return;
         }
-        App.OpenSong(_loadingEntry!, song, _loadingParts);
+        App.OpenSong(entry, song, _loadingParts);
         // A song that is opened starts at its top, whatever was played before it (--seek: from there).
         App.Session.Clock?.Seek(Seek ?? 0);
         Seek = null;
         var practice = _loadingPractice;
         void Play() => Screens.Push(new PlayScreen(this, practice));
-        if (TuneUpScreen.Needed(this) is { Count: > 0 } needs) Screens.Push(new TuneUpScreen(this, needs, Play));
+        if (App.TuneUpsNeeded() is { Count: > 0 } needs) Screens.Push(new TuneUpScreen(this, needs, Play));
         else Play();
     }
 }

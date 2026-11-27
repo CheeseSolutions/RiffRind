@@ -39,7 +39,7 @@ internal sealed class StudioScreen : IScreen
     {
         _shell = shell;
         var app = shell.App;
-        _edit = new ToneEditor(app.Tones, app.Engine.Engine, app.Paths);
+        _edit = app.EditTone();
         _board = new Pedalboard(shell, _edit);
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
         _recordStart = $"{shell.T("record.start")}##record";
@@ -152,18 +152,13 @@ internal sealed class StudioScreen : IScreen
         ui.BeginRow([0, 0]);
         var typed = _name.ToString().Trim();
         ui.BeginDisabled(typed.Length == 0 || string.Equals(typed, tone.Name, StringComparison.Ordinal) || (Library.Find(typed) is not null && !string.Equals(typed, tone.Name, StringComparison.OrdinalIgnoreCase)));
-        if (ui.Button(T("studio.rename")) && Library.Rename(tone.Name, typed))
-        {
-            Renamed(tone.Name, typed);
-            Focus(typed);
-        }
+        if (ui.Button(T("studio.rename")) && App.Tones.Rename(tone.Name, typed)) Focus(typed);
         ui.EndDisabled();
         var own = Library.IsUser(tone.Name);
         ui.BeginDisabled(!own);
         if (ui.Button(T(own && ToneLibrary.IsFactory(tone.Name) ? "studio.reset.short" : "studio.delete")))
         {
-            Library.Delete(tone.Name);
-            App.Tones.Refresh();
+            App.Tones.Delete(tone.Name);
             ui.Focus = _dropdownId;
         }
         ui.EndDisabled();
@@ -188,8 +183,7 @@ internal sealed class StudioScreen : IScreen
         if (ui.Button(T(isDefault ? "studio.default.is" : "studio.default"))) settings.Set(settings.Machine with { DefaultTone = tone.Name });
         ui.EndDisabled();
         DrawLoad(ui);
-        ref readonly var s = ref App.Engine.Status;
-        if (App.Engine.IsRunning && s.SampleRate is > 0 and not 48000 && tone.Chain.Blocks.Any(b => b.Type == "amp"))
+        if (App.Engine.IsRunning && _edit.AmpsResampled(App.Engine.Status.SampleRate))
             ui.TextIn(ui.Reserve(theme.SmallSize * 2.8f), T("tone.rate.short"), theme.Warn, TextStyle.Small);
     }
 
@@ -200,20 +194,6 @@ internal sealed class StudioScreen : IScreen
         _names = [.. _tones.Select(t => t.Name)];
         _version = Library.Version;
         _selected = Math.Max(0, Array.FindIndex(_names, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)));
-    }
-
-    /// <summary>A renamed tone keeps its users: gears, the default, the songs' tones.</summary>
-    private void Renamed(string from, string to)
-    {
-        bool Is(string name) => string.Equals(name, from, StringComparison.OrdinalIgnoreCase);
-        var machine = App.Settings.Machine;
-        App.Settings.Set(machine with
-        {
-            DefaultTone = Is(machine.DefaultTone) && !ToneLibrary.IsFactory(from) ? to : machine.DefaultTone,
-            Gears = [.. machine.Gears.Select(g => Is(g.Tone) ? g with { Tone = to } : g)],
-            SongTones = machine.SongTones.ToDictionary(e => e.Key, e => e.Value.ToDictionary(t => t.Key, t => Is(t.Value) ? to : t.Value)),
-        });
-        App.Tones.Refresh();
     }
 
     private void DrawLoad(Ui.Ui ui)

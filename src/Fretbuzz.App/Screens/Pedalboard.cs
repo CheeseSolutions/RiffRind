@@ -397,7 +397,7 @@ internal sealed class Pedalboard
                 break;
             default:
                 ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), p.Title, ui.Theme.TextDim, TextStyle.Heading, Align.Center);
-                var native = block.Type == BlockTypes.Native && App.Tones.Chains.Native.Catalog.Scanning;
+                var native = block.Type == BlockTypes.Native && _edit.Scanning;
                 ui.TextIn(new RectF(r.X + 6, y + NameH, r.W - 12, 20), T(native ? "tone.native.scanning" : block.Type is BlockTypes.Plugin or BlockTypes.Native ? "tone.missing.plugin" : "tone.missing.effect"),
                     ui.Theme.Warn, TextStyle.Small, Align.Center);
                 ui.TextIn(new RectF(r.X + 6, y + NameH + 20, r.W - 12, 20), T("tone.missing.skipped"), ui.Theme.TextDim, TextStyle.Small, Align.Center);
@@ -494,7 +494,7 @@ internal sealed class Pedalboard
         {
             ui.TextIn(line with { Y = y + 40 }, fault, theme.Bad, TextStyle.Small, Align.Center);
             if (ui.Button(new RectF(r.X + Pad, y + 60, r.W - 2 * Pad, 30), $"{T("tone.plugin.restart")}##restart", TextStyle.Small))
-                App.Tones.Message = App.Tones.Chains.Plugins.Restart(instance);
+                _edit.Restart(instance);
         }
         return y + 3 * 20 + 34;
     }
@@ -549,7 +549,6 @@ internal sealed class Pedalboard
 
     private void DrawNative(Ui.Ui ui, RectF r, float y, BlockSpec block, Pedal p)
     {
-        var native = App.Tones.Chains.Native;
         var instance = _edit.NativeOf(block);
         ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), instance?.Name ?? p.Title, Vector4.One with { W = 0.95f }, TextStyle.Heading, Align.Center);
         y += NameH;
@@ -560,8 +559,8 @@ internal sealed class Pedalboard
         ui.BeginDisabled(!instance.HasGui);
         if (ui.Button(button, instance.GuiOpen ? _closeEditor : _openEditor, TextStyle.Small))
         {
-            if (instance.GuiOpen) native.CloseEditor(instance);
-            else App.Tones.Message = native.OpenEditor(instance);
+            if (instance.GuiOpen) _edit.CloseEditor(instance);
+            else _edit.OpenEditor(instance);
         }
         ui.EndDisabled();
         if (ui.Button(button with { Y = y + 38 }, _params, TextStyle.Small)) _shell.Screens.Push(new PluginParamsScreen(_shell, _edit.Name, block.Id));
@@ -574,8 +573,8 @@ internal sealed class Pedalboard
     public void OpenAdd()
     {
         var effects = EffectCatalog.All;
-        var plugins = App.Tones.Chains.Plugins.Library.Types.ToList();
-        var natives = App.Tones.Chains.Native.Catalog.Plugins.Where(p => p.IsEffect).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var plugins = _edit.PluginTypes;
+        var natives = _edit.NativeEffects;
         PickItem[] items =
         [
             .. effects.Select(e => new PickItem(e.Name, e.Category)),

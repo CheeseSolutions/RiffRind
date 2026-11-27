@@ -242,5 +242,20 @@ public sealed class GuitarCalibrationRun : IDisposable
         Step = GuitarCalibrationStep.Done;
     }
 
+    /// <summary>An open string this far from where the whole guitar sits is out of tune with the others.</summary>
+    public const double OutOfTuneCents = 10;
+    /// <summary>Plucks less than this far above the noise are too quiet for a reliable detection.</summary>
+    public const double QuietDb = 25;
+
+    /// <summary>The strings (1 = highest, as players count) whose open pluck was out of tune with the rest of the guitar.</summary>
+    public IReadOnlyList<int> OutOfTuneStrings() =>
+        [.. Profile.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - Profile.TuningOffsetCents) > OutOfTuneCents).Select(x => Tuning.StringCount - x.String)];
+
+    /// <summary>The plucks were barely louder than the guitar's noise.</summary>
+    public bool TooQuiet => Profile.SignalToNoiseDb < QuietDb;
+
+    /// <summary>Fewer than half the notes asked for were caught.</summary>
+    public bool TooFew => Profile.Plucks.Count < Targets.Count / 2;
+
     public void Dispose() => Close();
 }

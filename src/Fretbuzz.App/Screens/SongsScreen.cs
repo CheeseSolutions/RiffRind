@@ -1,4 +1,5 @@
 using Fretbuzz.AppCore;
+using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -43,7 +44,7 @@ internal sealed class SongsScreen : IScreen
     private string _line1 = "", _line2 = "", _line3 = "", _count = "", _tonesLabel = "";
     private (int Done, int Total, bool Scanning, int Shown) _countOf = (-1, -1, false, -1);
     private double _rested;
-    private Task<(Song? Song, string? Error)>? _loading;
+    private SongLoad? _loading;
     private Song? _song;
     private int _tonesOpen = -1;
     private (int, int, int, int, MachineSettings?) _tonesOf;
@@ -252,10 +253,9 @@ internal sealed class SongsScreen : IScreen
         }
         _rested += _shell.Dt;
         if (_song is null && _loading is null && _rested >= RestSeconds) _loading = App.LoadSong(selected);
-        if (_loading is { IsCompleted: true } done)
+        if (_loading is not null && _loading.Finished(out _song, out _))
         {
             _loading = null;
-            _song = done.Result.Song;
             if (_song is { } song)
             {
                 var bpm = song.Tempos.Count > 0 ? song.Tempos[song.Tempos.Count / 2].Bpm : 0;
@@ -281,11 +281,7 @@ internal sealed class SongsScreen : IScreen
             if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
                 && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
             // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat =>
-                {
-                    var tuning = machine.TuningOf(seat.Gear);
-                    return s.Tracks.Any(t => t.Instrument == seat.Gear.Instrument && t.Tuning.AsSpan().SequenceEqual(tuning.Strings));
-                })) continue;
+            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Tracks.Any(t => machine.PlaysAsTuned(seat.Gear, t.Instrument, t.Tuning)))) continue;
             _shown.Add(s);
         }
         if (_sort == 1) _shown.Sort(static (a, b) =>
@@ -313,7 +309,7 @@ internal sealed class SongsScreen : IScreen
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
-        _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}")];
+        _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}")];
         var names = entry.Tracks.Select(t => t.Name).ToList();
         var roles = entry.Tracks.Select(t => t.Role).ToList();
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));

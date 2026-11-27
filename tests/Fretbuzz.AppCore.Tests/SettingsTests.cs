@@ -185,7 +185,7 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         var gear = store.AddGear("cable", 0);
         var dropD = TuningPresets.All.First(t => t.Name.Contains("Drop D") && t.Instrument == Instrument.Guitar);
-        store.MarkTuned(gear.Id, Instrument.Guitar, dropD.Strings, -12, "Drop D");
+        store.MarkTuned(gear.Id, Instrument.Guitar, dropD.Strings, -12);
         var tuned = store.Machine.FindGear(gear.Id)!;
         Assert.Equal(dropD.Id, tuned.TuningId);
         Assert.Equal(dropD.Strings, tuned.Tuned);
@@ -193,9 +193,43 @@ public sealed class SettingsTests : IDisposable
 
         // A tuning no list has becomes one of the user's own.
         int[] odd = [38, 45, 50, 55, 59, 62];
-        store.MarkTuned(gear.Id, Instrument.Guitar, odd, 0, "Song tuning");
+        store.MarkTuned(gear.Id, Instrument.Guitar, odd, 0);
         Assert.Equal(odd, store.Machine.TuningOf(store.Machine.FindGear(gear.Id)!).Strings);
         Assert.Single(store.Machine.CustomTunings);
+    }
+
+    [Fact]
+    public void A_gear_follows_one_rule_for_its_instrument_and_tuning()
+    {
+        var store = new SettingsStore(_paths);
+        var gear = store.AddGear("cable", 0) with { Tuned = [40, 45, 50, 55, 59, 64] };
+        var bassDrop = TuningPresets.All.First(t => t.Instrument == Instrument.Bass && t.Name == "Drop D");
+        // A preset of the other instrument brings its instrument along.
+        var bass = gear.WithTuning(bassDrop);
+        Assert.Equal((Instrument.Bass, bassDrop.Id), (bass.Instrument, bass.TuningId));
+        // Another instrument starts in its standard tuning and forgets what the tuner found.
+        var guitar = bass.WithInstrument(Instrument.Guitar);
+        Assert.Equal((TuningPresets.Default.Id, (int[]?)null), (guitar.TuningId, guitar.Tuned));
+        // A custom tuning keeps the gear's instrument.
+        var custom = new CustomTuningData("Mine", Instrument.Bass, "C1 G1 C2 F2").ToTuning()!;
+        Assert.Equal(Instrument.Guitar, guitar.WithTuning(custom).Instrument);
+    }
+
+    [Fact]
+    public void Custom_tunings_are_saved_renamed_and_deleted()
+    {
+        var store = new SettingsStore(_paths);
+        var gear = store.AddGear("cable", 0);
+        var mine = new CustomTuningData("Mine", Instrument.Guitar, "C2 G2 C3 F3 A3 D4");
+        store.Set(store.Machine.WithCustomTuning(mine, forGear: gear.Id));
+        Assert.Equal("Mine", store.Machine.TuningOf(store.Machine.FindGear(gear.Id)!).Name);
+        Assert.True(store.Machine.TuningNameTaken("Mine"));
+        Assert.False(store.Machine.TuningNameTaken("Mine", original: "Mine"));
+        store.Set(store.Machine.WithCustomTuning(mine with { Name = "Ours" }, original: "Mine"));
+        Assert.Equal(["Ours"], store.Machine.CustomTunings.Select(c => c.Name));
+        store.Set(store.Machine.WithoutCustomTuning("Ours"));
+        Assert.Empty(store.Machine.CustomTunings);
+        Assert.Equal(TuningPresets.Default.Id, store.Machine.TuningOf(store.Machine.FindGear(gear.Id)!).Id);
     }
 
     [Fact]

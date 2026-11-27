@@ -187,7 +187,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
 
         var instrument = (int)gear.Instrument;
         if (ui.Choice(T("gear.instrument"), ref instrument, Instruments))
-            settings.Set(gear with { Instrument = (Instrument)instrument, TuningId = Gear.StandardTuning((Instrument)instrument).Id, Tuned = null });
+            settings.Set(gear.WithInstrument((Instrument)instrument));
         if (ui.Button(_tuningLabel)) OpenTunings(gear);
         if (ui.Button(_toneLabel)) OpenTones(gear);
 
@@ -220,7 +220,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var id = gear.Id;
         shell.Screens.Push(new PickerScreen(shell, T("tuner.tuning"), items, (i, _) =>
         {
-            if (i >= 0 && settings.Machine.FindGear(id) is { } g) settings.Set(g with { TuningId = tunings[i].Id });
+            if (i >= 0 && settings.Machine.FindGear(id) is { } g) settings.Set(g.WithTuning(tunings[i]));
         }, selected: Math.Max(0, tunings.FindIndex(t => t.Id == current.Id))));
     }
 

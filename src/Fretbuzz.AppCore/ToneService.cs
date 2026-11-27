@@ -35,7 +35,10 @@ public sealed class ToneService : IDisposable
         settings.Changed += _ => Apply(force: false);
     }
 
-    public ChainHost Chains { get; }
+    /// <summary>The chains as installed, with their plugins. Inside AppCore only: screens edit through <see cref="ToneEditor"/>.</summary>
+    internal ChainHost Chains { get; }
+    /// <summary>The CLAP/VST3 plugins' latest log lines.</summary>
+    public IReadOnlyList<string> NativeLog => Chains.Native.Log;
     public ToneLibrary Library { get; }
 
     /// <summary>What went wrong the last time a chain was installed or tones were read, or null.</summary>
@@ -109,8 +112,36 @@ public sealed class ToneService : IDisposable
         }
     }
 
-    /// <summary>The tone list changed (renamed, deleted): inputs that played a tone that is gone fall back.</summary>
+    /// <summary>The tone list changed: inputs that played a tone that is gone fall back.</summary>
     public void Refresh() => Apply(force: false);
+
+    /// <summary>
+    /// Renames a tone of the library (a built-in one gets an own copy under the new name). It keeps its users: the gears
+    /// playing it, the default (unless a built-in one was renamed: that stays), the songs' tones mapped to it. False
+    /// when the name is empty or taken.
+    /// </summary>
+    public bool Rename(string from, string to)
+    {
+        to = to.Trim();
+        var factory = ToneLibrary.IsFactory(from);
+        if (!Library.Rename(from, to)) return false;
+        bool Is(string name) => string.Equals(name, from, StringComparison.OrdinalIgnoreCase);
+        var machine = _settings.Machine;
+        _settings.Set(machine with
+        {
+            DefaultTone = Is(machine.DefaultTone) && !factory ? to : machine.DefaultTone,
+            Gears = [.. machine.Gears.Select(g => Is(g.Tone) ? g with { Tone = to } : g)],
+            SongTones = machine.SongTones.ToDictionary(e => e.Key, e => e.Value.ToDictionary(t => t.Key, t => Is(t.Value) ? to : t.Value)),
+        });
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Deletes an own tone (an edited built-in one is back as built); seats that played it fall back.</summary>
+    public void Delete(string name)
+    {
+        if (Library.Delete(name)) Refresh();
+    }
 
     private void Install(int input, ChainSpec chain)
     {

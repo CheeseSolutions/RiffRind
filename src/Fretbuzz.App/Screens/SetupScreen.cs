@@ -344,16 +344,14 @@ internal sealed class SetupScreen : IScreen
                     _pickOf = (0, GuitarCalibrationStep.Done);
                     var p = run.Profile;
                     _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
-                    // Open strings more than 10 cents away from where the whole guitar sits; plucks barely above the noise.
-                    var strings = run.Tuning.StringCount;
-                    var off = p.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - p.TuningOffsetCents) > 10).Select(x => (strings - x.String).ToString()).ToArray();
-                    _guitarWarn = off.Length > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
-                        : p.SignalToNoiseDb < 25 ? _shell.T("setup.guitar.quiet") : "";
+                    var off = run.OutOfTuneStrings();
+                    _guitarWarn = off.Count > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
+                        : run.TooQuiet ? _shell.T("setup.guitar.quiet") : "";
                 }
                 ui.Label(_shell.T("setup.guitar.done"));
                 ui.Label(_pick, TextStyle.Small, dim: true);
                 Note(ui, _guitarWarn, ui.Theme.Warn);
-                if (run.Profile.Plucks.Count < run.Targets.Count / 2) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
+                if (run.TooFew) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
                 ui.TextField(_shell.T("setup.guitar.name.label"), _guitarName);
                 ui.BeginRow([0, 0]);
                 ui.BeginDisabled(_guitarName.Length == 0);
@@ -449,8 +447,7 @@ internal sealed class SetupScreen : IScreen
             ui.PopId();
             if (!remove) continue;
             var at = i;
-            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] });
-            App.Songs.Rescan();
+            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] }); // the library rescans by itself
             break;
         }
         ui.BeginRow([0, 120]);
@@ -485,6 +482,5 @@ internal sealed class SetupScreen : IScreen
         _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Append(folder).Distinct()] });
         _folder.Set("");
         _folderNote = "";
-        App.Songs.Rescan();
     }
 }

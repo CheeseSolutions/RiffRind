@@ -206,6 +206,36 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
         Store(next);
     }
 
+    // ---- What can be added, and the running plugins ------------------------------------------------------------------
+
+    /// <summary>The C# plugins that can be added.</summary>
+    public IReadOnlyList<PluginType> PluginTypes => [.. Plugins.Library.Types];
+
+    /// <summary>The CLAP/VST3 effects that can be added, by name.</summary>
+    public IReadOnlyList<NativeEntry> NativeEffects =>
+        [.. Native.Catalog.Plugins.Where(p => p.IsEffect).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The CLAP/VST3 plugins are still being looked for (a missing one may turn up).</summary>
+    public bool Scanning => Native.Catalog.Scanning;
+
+    /// <summary>Opens a CLAP/VST3 plugin's own window; a failure lands in <see cref="ToneService.Message"/>.</summary>
+    public void OpenEditor(NativeInstance instance) => tones.Message = Native.OpenEditor(instance);
+    public void CloseEditor(NativeInstance instance) => Native.CloseEditor(instance);
+
+    public double GetParam(NativeInstance instance, int param) => Native.GetParam(instance, param);
+    public void SetParam(NativeInstance instance, int param, double value) => Native.SetParam(instance, param, value);
+    /// <summary>A CLAP/VST3 parameter's value as the plugin writes it.</summary>
+    public string ParamText(NativeInstance instance, int param, double value) => Native.ParamText(instance, param, value);
+
+    /// <summary>Starts a C# plugin again after it faulted; a failure lands in <see cref="ToneService.Message"/>.</summary>
+    public void Restart(PluginInstance instance) => tones.Message = Plugins.Restart(instance);
+
+    /// <summary>
+    /// Whether the tone's amps run at another rate than the one their models are made for (48 kHz): they are
+    /// resampled then, which costs time and a little sound.
+    /// </summary>
+    public bool AmpsResampled(int sampleRate) => sampleRate is > 0 and not 48000 && Chain.Blocks.Any(b => b.Type == "amp");
+
     /// <summary>Where amp models or IRs are looked for (scanned recursively).</summary>
     public string Folder(ResourceKind kind) => kind == ResourceKind.NamModel ? paths.ModelsDirectory : paths.IrsDirectory;
 

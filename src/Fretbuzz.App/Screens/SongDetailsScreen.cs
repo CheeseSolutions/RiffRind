@@ -1,4 +1,6 @@
+using Fretbuzz.AppCore;
 using Fretbuzz.Game;
+using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -19,7 +21,7 @@ internal sealed class SongDetailsScreen : IScreen
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
     private readonly string _title, _subtitle;
-    private Task<(Song? Song, string? Error)>? _loading;
+    private SongLoad? _loading;
     private Song? _song;
     private string? _error;
     private readonly List<(string Text, bool Heading)> _lines = [];
@@ -27,7 +29,7 @@ internal sealed class SongDetailsScreen : IScreen
     private int _selected;
 
     /// <param name="loading">The song being read (<see cref="Fretbuzz.AppCore.AppHost.LoadSong"/>).</param>
-    public SongDetailsScreen(ShellContext shell, LibraryEntry entry, Task<(Song? Song, string? Error)> loading) : this(shell, entry) => _loading = loading;
+    public SongDetailsScreen(ShellContext shell, LibraryEntry entry, SongLoad loading) : this(shell, entry) => _loading = loading;
 
     /// <param name="song">The song, already read.</param>
     public SongDetailsScreen(ShellContext shell, LibraryEntry entry, Song song) : this(shell, entry) => _song = song;
@@ -45,11 +47,7 @@ internal sealed class SongDetailsScreen : IScreen
 
     public void Draw(Ui.Ui ui, bool active)
     {
-        if (_loading is { IsCompleted: true } done)
-        {
-            (_song, _error) = done.Result;
-            _loading = null;
-        }
+        if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
         var content = ui.Content.Inset(24, 20);
         var width = Math.Min(900, content.W);
         ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
@@ -128,7 +126,7 @@ internal sealed class SongDetailsScreen : IScreen
 
         foreach (var t in song.Tracks)
         {
-            Heading($"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}");
+            Heading($"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}");
             var tags = new List<string> { t.Role.ToString(), $"{t.StringCount} {T("songdetails.strings")}" };
             if (t.Capo > 0) tags.Add($"{T("songdetails.capo")} {t.Capo}");
             if (t.CentOffset != 0) tags.Add($"{t.CentOffset:+0;-0} cents");

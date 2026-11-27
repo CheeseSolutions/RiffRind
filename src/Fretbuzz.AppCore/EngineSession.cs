@@ -24,7 +24,13 @@ public sealed class EngineSession
         settings.Changed += OnSettingsChanged;
     }
 
-    public IEngine Engine { get; }
+    /// <summary>The engine itself, inside AppCore only: the screens go through this session and the services of <see cref="AppHost"/>.</summary>
+    internal IEngine Engine { get; }
+    /// <summary>How the engine runs (isolated runtime, in process).</summary>
+    public string Mode => Engine.Mode;
+    public bool IsBackendAvailable(BackendKind kind) => Engine.IsBackendAvailable(kind);
+    /// <summary>The glitch and timing counters back to zero.</summary>
+    public void ResetStats() => Engine.ResetStats();
     public string? Note { get; }
 
     /// <summary>The status as of the last <see cref="Update"/> (peaks are "since the previous one").</summary>

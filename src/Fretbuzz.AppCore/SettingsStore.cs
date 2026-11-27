@@ -207,10 +207,11 @@ public sealed class SettingsStore
 
     /// <summary>
     /// The tuner found a gear in a tuning (before a song): remembered, and the gear's tuning from now on. A tuning
-    /// that isn't in the list yet is added as the user's own under <paramref name="name"/>.
+    /// that isn't in the list yet is added as the user's own, named after its notes.
     /// </summary>
-    public void MarkTuned(string gearId, Music.Instrument instrument, int[] strings, double cents, string name)
+    public void MarkTuned(string gearId, Music.Instrument instrument, int[] strings, double cents)
     {
+        var name = Music.TuningPresets.NameOf(instrument, strings);
         var machine = Machine;
         if (machine.FindGear(gearId) is not { } gear) return;
         var tuning = machine.Tunings.FirstOrDefault(t => t.Instrument == instrument && t.Strings.AsSpan().SequenceEqual(strings));

@@ -33,7 +33,7 @@ internal sealed class SongSyncScreen : IScreen
     private readonly LibraryEntry _entry;
     private readonly string _title;
     private readonly ChartViewsPanel _views;
-    private Task<(Song? Song, string? Error)>? _loading;
+    private SongLoad? _loading;
     private SongSyncEditor? _edit;
     private Track[] _tracks = [];
     private string[] _trackNames = [], _scopes = [];
@@ -52,7 +52,7 @@ internal sealed class SongSyncScreen : IScreen
     private string? _fileOf = "\0";
 
     /// <param name="loading">The song as its file has it (<see cref="AppHost.LoadChart"/>).</param>
-    public SongSyncScreen(ShellContext shell, LibraryEntry entry, Task<(Song? Song, string? Error)> loading)
+    public SongSyncScreen(ShellContext shell, LibraryEntry entry, SongLoad loading)
     {
         _shell = shell;
         _entry = entry;
@@ -74,10 +74,9 @@ internal sealed class SongSyncScreen : IScreen
 
     public void Draw(Ui.Ui ui, bool active)
     {
-        if (_loading is { IsCompleted: true } done)
+        if (_loading is not null && _loading.Finished(out var song, out var error))
         {
             _loading = null;
-            var (song, error) = done.Result;
             _error = error;
             if (song is not null)
             {

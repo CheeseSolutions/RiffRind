@@ -40,7 +40,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         Lines(ui, _engine);
         ui.FocusByDefault();
         ui.BeginDisabled(!app.Engine.IsRunning);
-        if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.Engine.ResetStats();
+        if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.ResetStats();
         ui.EndDisabled();
 
         ui.Space(8);
@@ -105,7 +105,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _plugins.Add(($"C# plugins: {app.Plugins.Folder}", Tone.Dim));
         if (!catalog.Scanning)
             foreach (var (path, error) in catalog.Errors.Take(MaxListed)) _plugins.Add(($"{Path.GetFileName(path)}: {error}", Tone.Warn));
-        foreach (var line in app.Tones.Chains.Native.Log) _plugins.Add((line, Tone.Dim));
+        foreach (var line in app.Tones.NativeLog) _plugins.Add((line, Tone.Dim));
 
         _files.Clear();
         _files.Add((app.Paths.MachineFile, Tone.Dim));
@@ -130,7 +130,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         var session = app.Engine;
         var s = session.Status;
         lines.Clear();
-        lines.Add(($"Engine: {session.Engine.Mode}{(session.Note is null ? " (isolated runtime)" : $" - {session.Note}")}", Tone.Dim));
+        lines.Add(($"Engine: {session.Mode}{(session.Note is null ? " (isolated runtime)" : $" - {session.Note}")}", Tone.Dim));
         if (!session.IsRunning)
         {
             lines.Add(session.Error is { } error ? ($"{shell.T("toast.audio.failed")}: {error}", Tone.Warn) : (shell.T("settings.status.stopped"), Tone.Dim));

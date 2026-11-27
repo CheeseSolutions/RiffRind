@@ -16,8 +16,6 @@ namespace Fretbuzz.App.Screens;
 internal sealed class TunerPanel : IDisposable
 {
     private static readonly string[] NeedleLabels = ["-50", "-25", "0", "+25", "+50"];
-    /// <summary>Before a song a string counts as tuned within this many cents, held for a moment.</summary>
-    private const double PassCents = 4, PassSeconds = 0.3;
     private const float DiagramHeight = 170, DiagramWidth = 190;
 
     private readonly ShellContext _shell;
@@ -30,8 +28,6 @@ internal sealed class TunerPanel : IDisposable
     private double _strobe, _pulse;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
-    private float[] _held = [];
-    private bool[] _done = [];
 
     public TunerPanel(ShellContext shell, int seat)
     {
@@ -43,9 +39,9 @@ internal sealed class TunerPanel : IDisposable
     public TunerSession Tuner => _tuner;
     public int Seat => _tuner.Seat;
     /// <summary>Tick the strings off as they are heard in tune (before a song).</summary>
-    public bool Checking { get; set; }
+    public bool Checking { get => _tuner.Checking; set => _tuner.Checking = value; }
     /// <summary>Every string was heard in tune.</summary>
-    public bool Passed => Checking && _done.Length > 0 && Array.TrueForAll(_done, d => d);
+    public bool Passed => _tuner.Passed;
 
     private string T(string key) => _shell.T(key);
 
@@ -65,17 +61,11 @@ internal sealed class TunerPanel : IDisposable
             _tuningSeen = tuning;
             var flats = tuning.PrefersFlats;
             _stringNames = [.. tuning.Strings.Select(n => Notes.Name(n, flats, signs: true))];
-            _held = new float[tuning.StringCount];
-            _done = new bool[tuning.StringCount];
             if (_tuner.LockedString >= tuning.StringCount) _tuner.LockedString = null;
         }
         var theme = ui.Theme;
         var cents = _tuner.Cents;
-        if (Checking && _tuner.Live && _tuner.String is { } heard && heard < _held.Length)
-        {
-            _held[heard] = Math.Abs(cents) <= PassCents ? _held[heard] + _shell.Dt : 0;
-            if (_held[heard] >= PassSeconds) _done[heard] = true;
-        }
+        _tuner.Check(_shell.Dt);
         var color = !_tuner.Live ? theme.TextDisabled : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
         DrawReadout(ui, ui.Reserve(104), tuning, _tuner.Chromatic, color);
         DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
@@ -201,7 +191,7 @@ internal sealed class TunerPanel : IDisposable
         var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.LeftHanded, view.LowStringOnTop);
         // The string to tune: the locked one, else the one heard, else (before a song) the next still out of tune.
         int? active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
-        if (active is null && Checking && !chromatic) active = Array.IndexOf(_done, false) is var next and >= 0 ? next : null;
+        if (active is null && Checking && !chromatic) active = _tuner.NextToPass;
         var ringing = live ? (float)Math.Clamp(_tuner.Reading.Rms / 0.08, 0, 1) : 0;
         var heard = live && _tuner.String == active;
         // Not sounding yet: the string to play breathes, asking to be plucked.
@@ -219,7 +209,7 @@ internal sealed class TunerPanel : IDisposable
             var markColor = color;
             if (i == active && heard)
                 mark = Math.Abs(_tuner.Cents) <= TunerSession.InTuneCents ? "✓" : _tuner.Cents < 0 ? "▲" : "▼";
-            else if (Checking && i < _done.Length && _done[i])
+            else if (Checking && i < _tuner.StringsPassed.Length && _tuner.StringsPassed[i])
             {
                 mark = "✓";
                 markColor = theme.Good;
@@ -337,7 +327,7 @@ internal sealed class TunerScreen : IScreen
             if (ui.Button(T("tuner.custom.edit"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
             if (ui.Button(T("tuner.custom.delete")))
             {
-                settings.Set(machine with { CustomTunings = [.. machine.CustomTunings.Where(c => c.Name != tuning.Name)] });
+                settings.Set(machine.WithoutCustomTuning(tuning.Name));
                 panel.Tuner.LockedString = null;
             }
             ui.EndDisabled();
@@ -379,16 +369,10 @@ internal sealed class TunerScreen : IScreen
         _shell.Screens.Push(new PickerScreen(_shell, T("tuner.tuning"), items, (i, _) =>
         {
             if (i < 0 || settings.Machine.FindGear(gear) is not { } g) return;
-            settings.Set(g with { TuningId = tunings[i].Id, Instrument = tunings[i].IsCustom ? g.Instrument : tunings[i].Instrument });
+            settings.Set(g.WithTuning(tunings[i]));
             panel.Tuner.LockedString = null;
         }, selected: selected));
     }
-}
-
-/// <summary>What a seat has to tune to before a song: its part's tuning, how far off pitch the recording is, a capo.</summary>
-internal sealed record TuneUp(int Seat, string Gear, Instrument Instrument, int[] Strings, double Cents, int Capo)
-{
-    public string Key => $"{Gear}|{string.Join(',', Strings)}|{Cents:0}";
 }
 
 /// <summary>
@@ -408,25 +392,6 @@ internal sealed class TuneUpScreen : IScreen
     private float _passedFor;
     private bool _go;
 
-    /// <summary>The seats that should tune before the open song starts; empty when none or when the user turned this off.</summary>
-    public static List<TuneUp> Needed(ShellContext shell)
-    {
-        var app = shell.App;
-        var list = new List<TuneUp>();
-        if (!app.Settings.Machine.TunerBeforeSongs || !app.Engine.IsRunning) return list;
-        var parts = app.Session.Parts;
-        foreach (var seat in app.Settings.Seats)
-        {
-            if (seat.Index >= parts.Count) break;
-            var track = parts[seat.Index].Track;
-            if (track.Tuning.Length == 0) continue;
-            var need = new TuneUp(seat.Index, seat.Gear.Id, track.Instrument, track.Tuning, track.CentOffset, track.Capo);
-            var tuned = seat.Gear.Tuned is { } t && t.AsSpan().SequenceEqual(track.Tuning) && Math.Abs(seat.Gear.TunedCents - track.CentOffset) <= 3;
-            if (!tuned && !shell.SkippedTunings.Contains(need.Key)) list.Add(need);
-        }
-        return list;
-    }
-
     public TuneUpScreen(ShellContext shell, IReadOnlyList<TuneUp> needs, Action then)
     {
         _shell = shell;
@@ -439,7 +404,7 @@ internal sealed class TuneUpScreen : IScreen
         for (var i = 0; i < needs.Count; i++)
         {
             var n = needs[i];
-            var name = SongSources.TuningName(n.Instrument, n.Strings);
+            var name = n.TuningName;
             var tuning = new Tuning(name, n.Instrument, n.Strings);
             _panels[i].Tuner.Target = tuning;
             _panels[i].Tuner.CentOffset = n.Cents;
@@ -499,12 +464,10 @@ internal sealed class TuneUpScreen : IScreen
         _passedFor = all ? _passedFor + _shell.Dt : 0;
         if (skip || _passedFor > 0.6f)
         {
-            var settings = _shell.App.Settings;
             for (var i = 0; i < count; i++)
             {
                 var n = _needs[i];
-                if (_panels[i].Passed) settings.MarkTuned(n.Gear, n.Instrument, n.Strings, n.Cents, SongSources.TuningName(n.Instrument, n.Strings));
-                else _shell.SkippedTunings.Add(n.Key);
+                _shell.App.TunedUp(n, _panels[i].Passed);
             }
             _go = true;
             _shell.Screens.Pop();
@@ -554,7 +517,7 @@ internal sealed class TuningEditScreen : IScreen
         {
             _nameSeen = _name.ToString();
             var name = _nameSeen.Trim();
-            _clash = name != _original && machine.CustomTunings.Any(c => c.Name == name);
+            _clash = machine.TuningNameTaken(name, _original);
             _valid = name.Length > 0 && !_clash;
         }
 
@@ -594,11 +557,7 @@ internal sealed class TuningEditScreen : IScreen
         if (save)
         {
             var saved = new CustomTuningData(_nameSeen.Trim(), (Instrument)_instrument, string.Join(' ', _strings.Select(n => Notes.Name(n))));
-            var others = machine.CustomTunings.Where(c => c.Name != saved.Name && c.Name != _original);
-            // The gear it was made for is in it from now on.
-            var next = machine with { CustomTunings = [.. others, saved] };
-            if (next.FindGear(_gear) is { } gear) next = next.WithGear(gear with { TuningId = saved.ToTuning()!.Id, Instrument = saved.Instrument });
-            _shell.App.Settings.Set(next);
+            _shell.App.Settings.Set(machine.WithCustomTuning(saved, _original, forGear: _gear)); // the gear it was made for is in it from now on
         }
         if (save || cancel || (active && ui.Back())) _shell.Screens.Pop();
     }

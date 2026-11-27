@@ -37,7 +37,7 @@ internal sealed class PluginParamsScreen : IScreen
     {
         _shell = shell;
         var app = shell.App;
-        _edit = new ToneEditor(app.Tones, app.Engine.Engine, app.Paths) { Name = tone };
+        _edit = app.EditTone(tone);
         _block = block;
         _openEditor = $"{shell.T("tone.editor.open")}##editor";
         _closeEditor = $"{shell.T("tone.editor.close")}##editor";
@@ -60,21 +60,20 @@ internal sealed class PluginParamsScreen : IScreen
         ui.Label(block is null ? "" : _edit.TitleOf(block), TextStyle.Title);
         if (instance is null)
         {
-            ui.Label(T(App.Tones.Chains.Native.Catalog.Scanning ? "tone.native.scanning" : "tone.plugin.missing"), dim: true);
+            ui.Label(T(_edit.Scanning ? "tone.native.scanning" : "tone.plugin.missing"), dim: true);
             ui.EndPanel();
             ui.HintBar(Hints);
             if (active && ui.Back()) _shell.Screens.Pop();
             return;
         }
-        var native = App.Tones.Chains.Native;
         ui.Label(instance.Vendor, TextStyle.Small, dim: true);
         if (instance.Fault is { } fault) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), fault, ui.Theme.Bad, TextStyle.Small);
         ui.BeginRow([0, 0]);
         ui.BeginDisabled(!instance.HasGui);
         if (ui.Button(instance.GuiOpen ? _closeEditor : _openEditor))
         {
-            if (instance.GuiOpen) native.CloseEditor(instance);
-            else App.Tones.Message = native.OpenEditor(instance);
+            if (instance.GuiOpen) _edit.CloseEditor(instance);
+            else _edit.OpenEditor(instance);
         }
         ui.EndDisabled();
         if (ui.Button(T("tone.block.defaults"))) _edit.ResetParams(index);
@@ -86,7 +85,7 @@ internal sealed class PluginParamsScreen : IScreen
         for (var k = 0; k < _shown.Count; k++)
         {
             ui.PushId(_shown[k].Index);
-            DrawParam(ui, native, instance, k);
+            DrawParam(ui, instance, k);
             ui.PopId();
         }
         ui.EndScroll();
@@ -117,14 +116,14 @@ internal sealed class PluginParamsScreen : IScreen
         _texts = new string?[_shown.Count];
     }
 
-    private void DrawParam(Ui.Ui ui, NativeHost native, NativeInstance instance, int k)
+    private void DrawParam(Ui.Ui ui, NativeInstance instance, int k)
     {
         var p = _shown[k];
-        var value = native.GetParam(instance, p.Index);
+        var value = _edit.GetParam(instance, p.Index);
         if (_texts[k] is null || value != _values[k])
         {
             _values[k] = value;
-            _texts[k] = native.ParamText(instance, p.Index, value);
+            _texts[k] = _edit.ParamText(instance, p.Index, value);
         }
         var text = _texts[k]!;
         if (p.ReadOnly)
@@ -142,14 +141,14 @@ internal sealed class PluginParamsScreen : IScreen
             if (!_choices.TryGetValue(p.Index, out var options))
             {
                 options = new string[steps + 1];
-                for (var c = 0; c <= steps; c++) options[c] = native.ParamText(instance, p.Index, p.Min + c * range / steps);
+                for (var c = 0; c <= steps; c++) options[c] = _edit.ParamText(instance, p.Index, p.Min + c * range / steps);
                 _choices[p.Index] = options;
             }
             var choice = Math.Clamp((int)Math.Round((value - p.Min) / range * steps), 0, steps);
-            if (ui.Choice(p.Name, ref choice, options)) native.SetParam(instance, p.Index, p.Min + choice * range / steps);
+            if (ui.Choice(p.Name, ref choice, options)) _edit.SetParam(instance, p.Index, p.Min + choice * range / steps);
             return;
         }
         var v = (float)value;
-        if (ui.Slider(p.Name, ref v, (float)p.Min, (float)p.Max, (float)range / 1000, (float)range / 50, text)) native.SetParam(instance, p.Index, v);
+        if (ui.Slider(p.Name, ref v, (float)p.Min, (float)p.Max, (float)range / 1000, (float)range / 50, text)) _edit.SetParam(instance, p.Index, v);
     }
 }
