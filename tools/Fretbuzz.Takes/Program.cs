@@ -109,6 +109,19 @@ if (args.Contains("--fingering"))
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    if (args.Contains("--poses"))
+    {
+        // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed).
+        var at = new Fretbuzz.Game.Hands.HandPose();
+        for (var t = from; t < to; t += 0.05)
+        {
+            chart.Hands.At(t, ref at);
+            Console.Write($"  {t,8:0.00}  pos {at.Position,5:0.0}");
+            for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0}");
+            Console.WriteLine();
+        }
+        return;
+    }
     if (args.Contains("--motion"))
     {
         // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than a fret in 10 ms,

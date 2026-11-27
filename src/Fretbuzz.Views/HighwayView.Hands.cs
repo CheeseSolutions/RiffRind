@@ -72,9 +72,11 @@ public sealed partial class HighwayView
             }
             var share = same <= 1 ? 0.72f : float.Lerp(0.3f, 0.88f, Math.Min(before, same - 1) / (float)(same - 1));
             placed[f] = FretScale.Wire(finger.Fret - 1) + share * FretScale.Width(finger.Fret);
-            fit += finger.Placed * (placed[f] - (f - 1.5f) * tipGap);
-            rest += finger.Placed * finger.String;
-            weight += finger.Placed;
+            // The pressing fingers say where the hand is; one on its way has little say.
+            var say = finger.Placed * (0.15f + 0.85f * finger.Press);
+            fit += say * (placed[f] - (f - 1.5f) * tipGap);
+            rest += say * finger.String;
+            weight += say;
         }
         // The hand lies where its placed fingers put it (else at its position); a free finger stays where a relaxed
         // hand has it, between its neighbours (never crossing them).
@@ -95,7 +97,10 @@ public sealed partial class HighwayView
             }
             var free = hand + (f - 1.5f) * tipGap;
             free = lo > hi ? (lo + hi) / 2 : Math.Clamp(free, lo, hi);
-            along[f] = float.Lerp(free, placed[f], _handPose[f].Placed);
+            // No finger further from its place in the hand than fingers spread (a pressing one decides where the hand is).
+            var home = hand + (f - 1.5f) * tipGap;
+            var reach = tipGap * float.Lerp(0.9f, 3f, _handPose[f].Press);
+            along[f] = Math.Clamp(float.Lerp(free, placed[f], _handPose[f].Placed), home - reach, home + reach);
         }
 
         float tipRadius = HandRig.Fingers[HandRig.Index].Radius * FrettingScale * HandSlim * 0.7f * 0.6f;
@@ -136,7 +141,7 @@ public sealed partial class HighwayView
     /// <summary>How far the fingers lean away from the player as they leave the knuckles (radians), where the knuckles
     /// are from the highest string: past its edge and toward the player (millimetres of hand), and how far toward the
     /// player the neck's back is, where the thumb lies.</summary>
-    private const float PalmTilt = 1.0f, KnucklesPast = 14f, KnucklesNear = 12f, NeckBack = 19f;
+    private const float PalmTilt = 1.0f, KnucklesPast = 10f, KnucklesNear = -2f, NeckBack = 19f;
     /// <summary>How much further down the camera looks with the hands (the look-at point drops by this, times the zoom), and
     /// how much further toward the player the board in front of the strings then reaches.</summary>
     private const float HandRoom = 1.9f, HandBoard = 1.1f;
@@ -174,7 +179,7 @@ public sealed partial class HighwayView
         var cramped = 0f;
         for (var f = 0; f < 4; f++)
             if (_fingerPress[f] > 0.5f)
-                cramped = MathF.Max(cramped, HandRig.Fingers[HandRig.Index + f].Length * scale * 0.55f - Vector3.Distance(Knuckle(f, knuckles), _fingerTips[f]));
+                cramped = MathF.Max(cramped, HandRig.Fingers[HandRig.Index + f].Length * scale * 0.38f - Vector3.Distance(Knuckle(f, knuckles), _fingerTips[f]));
         knuckles += edge * (excess > 0 ? -excess * 1.2f : MathF.Max(cramped, 0));
         var wrist = knuckles - forward * (HandRig.PalmLength * scale) + volar * (4 * scale);
         var palm = HandRig.PalmRadius * scale * HandSlim;
@@ -190,7 +195,7 @@ public sealed partial class HighwayView
             AddFinger(_frettingHand, joints, radius, 1, KnuckleOpacity, -volar);
             // The palm from the wrist to this knuckle.
             var root = wrist + across * ((f - 1.5f) * HandRig.KnuckleGap * scale * 0.75f);
-            _frettingHand.Add(root, palm * 1.1f, knuckle - volar * (radius * 0.3f), palm * 0.95f, WristOpacity, KnuckleOpacity);
+            _frettingHand.Add(root, palm * 1.1f, knuckle - volar * (radius * 0.3f), palm * 0.95f, PalmOpacity, PalmOpacity);
 
             // A bright pad in the string's colour marks where a finger presses (seen through the hand).
             var press = _fingerPress[f];
@@ -209,14 +214,16 @@ public sealed partial class HighwayView
         // Well to the nut's side of the index, so the two don't lie over each other in the picture.
         var rest = new Vector3(_fingerTips[0].X - Mirror * (34 * scale * HandWiden), middleString, LineZ(middleX, middleString) + NeckBack * scale + thumbRadius);
         HandRig.Reach(thumbBase, rest, Vector3.UnitZ - across * 0.6f, thumb, scale, joints);
-        _frettingHand.Add(wrist - across * (12 * scale), palm * 1.1f, joints[0], thumbRadius * 1.25f, WristOpacity, KnuckleOpacity);
+        _frettingHand.Add(wrist - across * (12 * scale), palm * 1.1f, joints[0], thumbRadius * 1.25f, PalmOpacity, PalmOpacity);
         AddFinger(_frettingHand, joints, thumbRadius, 1, KnuckleOpacity, Vector3.UnitZ);
         // The arm, fading out.
-        _frettingHand.Add(wrist, palm * 2f, wrist - forward * (50 * scale) + volar * (10 * scale), palm * 2.1f, WristOpacity, 0);
+        _frettingHand.Add(wrist, palm * 2f, wrist - forward * (50 * scale) + volar * (10 * scale), palm * 2.1f, PalmOpacity, 0);
     }
 
     /// <summary>How opaque the fretting hand still is at its knuckles (its fingertips: fully; behind the knuckles it fades out).</summary>
-    private const float KnuckleOpacity = 0.85f, WristOpacity = 0.2f;
+    private const float KnuckleOpacity = 0.85f;
+    /// <summary>The palm is nearly solid (times the hand's own faintness), so that one sees where the hand is under the neck.</summary>
+    private const float PalmOpacity = 2.5f;
 
     /// <summary>A finger's three bones, thinner toward the tip, with creases at its joints and a nail facing <paramref name="nail"/>.</summary>
     private static void AddFinger(Fretbuzz.Render.BodyBatch hand, ReadOnlySpan<Vector3> joints, float radius, float tip = 1, float knuckle = 1, Vector3 nail = default)

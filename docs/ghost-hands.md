@@ -184,6 +184,18 @@ only glimpses: fingers moving more than half a fret in 5 ms, and pressing finger
 jumps and 2 crossings (19 crossings before planted fingers let go), lead 2 7 and 1, rhythm and bass none. What
 is left is where the chart leaves a finger less time than it needs, and slides passing a planted finger.
 
+After the user's captures of the solo (two fingers stretched to unreal lengths during the slide to fret 15; the
+neck seemed to rest on the fingers' first bones, not on the palm):
+
+- A planted finger also lets go for a finger whose **slide** will pass it (the ring finger stayed on fret 10
+  while the middle finger slid to 15: the hand was stretched over five frets).
+- In the view no fingertip is further from its place in the hand than fingers spread, and the pressing fingers
+  say where the hand is (one on its way has little say).
+- **The knuckles are at the neck's edge in depth too** (`KnucklesNear` −2 mm: they were 12 mm toward the player,
+  so the first bones ran under the neck), and **the palm is nearly solid** (`PalmOpacity`), so one sees where the
+  hand is under the neck.
+- `tools/Fretbuzz.Takes --fingering <song> [track] --poses --from s --to s` prints the pose every 50 ms.
+
 Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
 flick, the picking hand (G4). The draw cost is still unmeasured.
 
