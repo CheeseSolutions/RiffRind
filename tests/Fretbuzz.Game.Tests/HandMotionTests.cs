@@ -124,4 +124,21 @@ public class HandMotionTests
         Assert.Equal(chart.Fingering.PositionAt(1), At(chart, 1.5).Position, 3);
         Assert.Equal(chart.Fingering.PositionAt(3), At(chart, 3).Position, 3);
     }
+
+    [Fact]
+    public void The_tapping_hand_is_back_at_the_strings_for_its_next_stroke()
+    {
+        var chart = Chart(new(1, 4, 12), new(1.2, 4, 17) { Techniques = Technique.Tap, Sustain = 0.1 }, new(1.4, 4, 12) { Techniques = Technique.PullOff }, new(1.9, 3, 12));
+        Assert.Equal(1, At(chart, 1.25).Tap.Placed, 3);
+        Assert.Equal(17, At(chart, 1.25).Tap.Fret, 3);
+        Assert.Equal(0, At(chart, 1.87).Tap.Placed, 3);
+    }
+
+    [Fact]
+    public void A_double_stop_under_one_finger_is_a_barre()
+    {
+        var chart = Chart(new(1, 3, 7) { Finger = 3, Sustain = 1 }, new(1, 4, 7) { Finger = 3, Sustain = 1 });
+        var ring = At(chart, 1.5)[2];
+        Assert.Equal((3f, 1f, 1f), (ring.String, ring.Barre, ring.Press));
+    }
 }

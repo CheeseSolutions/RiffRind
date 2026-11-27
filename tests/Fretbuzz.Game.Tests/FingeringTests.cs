@@ -116,4 +116,57 @@ public class FingeringTests
         var f = Plan([new(1, 0, 5), new(1, 1, 7), new(1, 2, 7)]);
         Assert.Equal([1, 3, 4], f.Fingers.Select(x => (int)x));
     }
+
+    private static Note Ring(double time, int onString, int fret) => new(time, onString, fret) { Techniques = Technique.LetRing, Sustain = 0.2 };
+
+    [Fact]
+    public void An_arpeggiated_chord_left_ringing_is_held_as_the_chord()
+    {
+        // D: the G string's 2nd fret, the high E's 2nd, the B string's 3rd, one after the other, ringing on.
+        var f = Plan([Ring(1, 3, 2), Ring(1.2, 5, 2), Ring(1.4, 4, 3), Ring(1.6, 5, 2), Ring(1.8, 3, 2)]);
+        Assert.Equal([1, 2, 3, 2, 1], f.Fingers.Select(x => (int)x));
+        Assert.Single(f.Positions);
+        // The first notes are held under the ones after them.
+        Assert.True(f.HeldUntil[0] >= 1.4 && f.HeldUntil[1] >= 1.4);
+    }
+
+    [Fact]
+    public void A_finger_is_added_to_a_held_chord()
+    {
+        // The D held, the pinky hammers the high E's 3rd fret.
+        var f = Plan([Ring(1, 3, 2), Ring(1.2, 4, 3), Ring(1.4, 5, 2), new(1.6, 5, 3) { Techniques = Technique.HammerOn | Technique.LetRing, Sustain = 0.2 }, Ring(1.8, 4, 3)]);
+        Assert.Equal([1, 3, 2, 4, 3], f.Fingers.Select(x => (int)x));
+    }
+
+    [Fact]
+    public void Sixths_down_the_neck_slide_one_shape()
+    {
+        // G string and high E, an open D between the pairs: the G string keeps its finger all the way down.
+        var f = Plan([Ring(1, 3, 14), Ring(1.2, 5, 13), Ring(1.4, 3, 14), Ring(1.6, 2, 0), Ring(1.8, 3, 12), Ring(2.0, 5, 12), Ring(2.2, 3, 12), Ring(2.4, 2, 0),
+            Ring(2.6, 3, 10), Ring(2.8, 5, 10), Ring(3.0, 3, 10), Ring(3.2, 2, 0), Ring(3.4, 3, 9), Ring(3.6, 5, 8), Ring(3.8, 3, 9)]);
+        Assert.Equal([2, 1, 2, -1, 2, 3, 2, -1, 2, 3, 2, -1, 2, 1, 2], f.Fingers.Select(x => (int)x));
+    }
+
+    [Fact]
+    public void A_note_struck_again_keeps_its_finger()
+    {
+        var f = Plan(Run((2, 7), (3, 9), (2, 7), (3, 9), (2, 7)));
+        Assert.Equal(f.Fingers[0], f.Fingers[2]);
+        Assert.Equal(f.Fingers[2], f.Fingers[4]);
+        Assert.Equal(f.Fingers[1], f.Fingers[3]);
+    }
+
+    [Fact]
+    public void Harmonics_over_one_fret_are_one_finger_lying_across()
+    {
+        var notes = new Note[] { new(1, 1, 12) { Techniques = Technique.Harmonic }, new(1.4, 2, 12) { Techniques = Technique.Harmonic } };
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        Assert.Equal([1, 1], chart.Fingering.Fingers.Select(x => (int)x));
+        var pose = new HandPose();
+        chart.Hands.At(1.41, ref pose);
+        Assert.Equal((1f, 1f, 1f), (pose.Index.String, pose.Index.Barre, pose.Index.Press));
+        chart.Hands.At(1.3, ref pose);
+        Assert.Equal(1, pose.Index.Press); // it stays between them
+    }
 }

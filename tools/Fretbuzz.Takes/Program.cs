@@ -97,7 +97,7 @@ if (args.Contains("--fingering"))
             {
                 var n = c.Notes[i];
                 if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Technique.Tap)) continue;
-                if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; }
+                if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; else if (args.Contains("--list")) Console.WriteLine($"    {n.Time,8:0.000} s{n.String} f{n.Fret}: chart {n.Finger}, planner {blind.Fingers[i]}"); }
                 if (c.HandAt(n.Time) is { } hand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - hand.Fret) <= 1) near++; }
             }
             Console.WriteLine($"{song.Info.Title} / {t.Name}: fingers {(fingered > 0 ? $"{100.0 * same / fingered:0.0} % of {fingered}" : "none in the chart")}, "
@@ -109,6 +109,8 @@ if (args.Contains("--fingering"))
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    // --blind: the fingering worked out without the chart's own fingers and hand positions.
+    var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false) : chart.Fingering;
     if (args.Contains("--poses"))
     {
         // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed).
@@ -158,19 +160,19 @@ if (args.Contains("--fingering"))
     {
         var n = chart.Notes[i];
         if (n.Time < from || n.Time > to) continue;
-        var shifts = chart.Fingering.Positions;
+        var shifts = fg.Positions;
         while (shift < shifts.Length && shifts[shift].Time <= n.Time + 1e-6)
         {
             if (shifts[shift].Time >= from) Console.WriteLine($"  {shifts[shift].Time,8:0.000}  hand at fret {shifts[shift].Fret}");
             shift++;
         }
-        var finger = chart.Fingering.Picking[i] ? "tap" : chart.Fingering.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
+        var finger = fg.Picking[i] ? "tap" : fg.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
         // The picking hand's stroke at the note: v down, ^ up (* = the chart's own), ~ tremolo, m palm muted; nothing: not picked.
         var stroke = "";
         foreach (var e in chart.Picking.Events)
             if (Math.Abs(e.Time - n.Time) < 0.003 && n.String >= e.LowString && n.String <= e.HighString)
                 stroke = $"{(e.Up ? "^" : "v")}{(e.FromChart ? "*" : "")}{(e.Tremolo ? "~" : "")}{(e.PalmMute ? "m" : "")}";
-        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (chart.Fingering.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
+        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (fg.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
     }
     return;
 }

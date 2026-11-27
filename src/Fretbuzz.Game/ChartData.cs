@@ -84,8 +84,8 @@ public sealed class ChartData
 
         Theory = new ChartTheory(song, track);
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString);
-        Hands = new HandMotion(Notes, Fingering, NextOnString);
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
+        Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
     }
 
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>
