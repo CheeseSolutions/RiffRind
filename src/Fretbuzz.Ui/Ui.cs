@@ -84,6 +84,16 @@ public sealed partial class Ui
     public RectF Screen => new(0, 0, Width, Height);
     /// <summary>The screen without the hint bar at the bottom.</summary>
     public RectF Content => new(0, 0, Width, Height - Theme.HintBarHeight);
+    /// <summary>Where a screen lays itself out: <see cref="Content"/> inside the screens' margins.</summary>
+    public RectF Page => Content.Inset(24, 20);
+
+    /// <summary>A column of at most <paramref name="maxWidth"/> centred on <see cref="Page"/> (a list, a form).</summary>
+    public RectF Column(float maxWidth)
+    {
+        var page = Page;
+        var width = Math.Min(maxWidth, page.W);
+        return new RectF(page.X + (page.W - width) / 2, page.Y, width, page.H);
+    }
 
     /// <summary>The widget that has the focus (0: none). Set it to restore a screen's focus.</summary>
     public uint Focus { get => _focus; set => _focus = value; }

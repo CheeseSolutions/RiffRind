@@ -38,7 +38,7 @@ internal sealed class SongDetailsScreen : IScreen
     {
         _shell = shell;
         _entry = entry;
-        _title = entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
+        _title = ShellContext.TitleOf(entry);
         var album = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year}) · " : $"{entry.Album} · ";
         _subtitle = $"{album}{entry.Format} · {Path.GetFileName(entry.Path)}";
     }
@@ -48,16 +48,15 @@ internal sealed class SongDetailsScreen : IScreen
     public void Draw(Ui.Ui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(900, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        var column = ui.Column(900);
+        ui.BeginPanel(column);
         ui.Label(_title, TextStyle.Title);
         ui.Label(_subtitle, TextStyle.Small, dim: true);
         ui.Space(4);
         if (_song is { } song)
         {
             var theme = ui.Theme;
-            var textWidth = width - theme.ScrollbarWidth - 2 * theme.Padding - 2 * theme.Gap;
+            var textWidth = column.W - theme.ScrollbarWidth - 2 * theme.Padding - 2 * theme.Gap;
             if (textWidth != _linesWidth) Build(ui, song, _linesWidth = textWidth);
             ui.FocusByDefault();
             var range = ui.BeginList("details", _lines.Count, ref _selected, ui.Remaining, theme.BodySize * 1.7f);
@@ -76,7 +75,7 @@ internal sealed class SongDetailsScreen : IScreen
         if (active && (ui.Back() || ui.Input.Take(NavAction.Confirm))) _shell.Screens.Pop();
     }
 
-    private static string Time(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    private static string Time(double seconds) => Format.Clock(seconds);
 
     private void Build(Ui.Ui ui, Song song, float width)
     {

@@ -44,9 +44,7 @@ internal sealed class SettingsScreen : IScreen
 
     public void Draw(Ui.Ui ui, bool active)
     {
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         ui.Label(T("settings.title"), TextStyle.Title);
         ui.BeginScroll("settings", ui.Remaining);
         ui.Label(T("settings.audio"), TextStyle.Heading);

@@ -30,9 +30,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
             _age = 0;
             Rebuild();
         }
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(900, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(900));
         ui.Label(shell.T("details.title"), TextStyle.Title);
         ui.BeginScroll("details", ui.Remaining);
 

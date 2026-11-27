@@ -56,6 +56,9 @@ internal sealed class ShellContext
     /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
     public string[] InstrumentNames => [Name(Music.Instrument.Guitar), Name(Music.Instrument.Bass)];
 
+    /// <summary>A song as a title shows it: "Artist – Title", or the title alone.</summary>
+    public static string TitleOf(LibraryEntry entry) => entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
+
     /// <summary>A problem AppCore reported, in words (<see cref="Texts.Say"/>).</summary>
     public string Say(Problem problem) => Texts.Say(Ui.Strings, problem);
 

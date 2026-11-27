@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using System.Numerics.Tensors;
 
@@ -173,7 +174,7 @@ public static class PartSynth
         }
     }
 
-    private static double Hz(double midi) => 440 * Math.Pow(2, (midi - 69) / 12);
+    private static double Hz(double midi) => Notes.Frequency(midi);
 
     /// <summary>A real input's floor: mains hum (50 Hz, odd harmonics weaker) and a little hiss, never digital silence.</summary>
     private static void AddFloor(float[] x, int rate, Random random)

@@ -58,7 +58,7 @@ internal sealed class UiGallery
     {
         var ui = _ui;
         _time += dt;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var half = (content.W - 24) / 2;
 
         ui.BeginPanel(new RectF(content.X, content.Y, half, content.H), frame: true);

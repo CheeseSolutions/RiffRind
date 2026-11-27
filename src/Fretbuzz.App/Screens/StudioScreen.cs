@@ -80,7 +80,7 @@ internal sealed class StudioScreen : IScreen
         App.Tones.Audition(tone?.Name); // also after a screen above (a picker) is gone
         if (tone is not null && (tone.Name != _focused || !ReferenceEquals(seats, _seatsSeen))) Describe(tone, seats);
 
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.25f, 290, 380));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
         ui.Label(T("studio.title"), TextStyle.Title);
@@ -223,7 +223,7 @@ internal sealed class StudioScreen : IScreen
         if (recording)
         {
             var seconds = take.Seconds;
-            text.TryWrite($"REC  {(int)seconds / 60}:{seconds % 60:00.0}", out var n);
+            text.TryWrite($"REC  {new ClockTime(seconds, Tenths: true)}", out var n);
             ui.TextIn(ui.Reserve(theme.BodySize * 1.5f), text[..n], theme.Bad);
             if (take.WriteError is { } error) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), error, theme.Bad, TextStyle.Small);
         }

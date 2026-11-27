@@ -52,9 +52,7 @@ internal sealed class PluginParamsScreen : IScreen
         App.Tones.Audition(_edit.Name);
         var chain = _edit.Chain;
         var index = chain.Blocks.FindIndex(b => b.Id == _block);
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         var block = index >= 0 ? chain.Blocks[index] : null;
         var instance = block is null ? null : _edit.NativeOf(block);
         ui.Label(block is null ? "" : _edit.TitleOf(block), TextStyle.Title);

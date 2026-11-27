@@ -57,7 +57,7 @@ internal sealed class SongSyncScreen : IScreen
         _shell = shell;
         _entry = entry;
         _loading = loading;
-        _title = $"{shell.T("sync.title")}: {(entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title)}";
+        _title = $"{shell.T("sync.title")}: {ShellContext.TitleOf(entry)}";
         _views = new ChartViewsPanel(shell, minTab: 100);
         _scopes = [shell.T("sync.scope.all"), shell.T("sync.scope.on"), shell.T("sync.scope.bar")];
     }
@@ -128,7 +128,7 @@ internal sealed class SongSyncScreen : IScreen
         var duration = (float)edit.Duration;
         Span<char> text = stackalloc char[48];
         var at = (float)Math.Clamp(position, 0, Math.Max(duration, 0.01f));
-        text.TryWrite($"{(int)at / 60}:{(int)at % 60:00} / {(int)duration / 60}:{(int)duration % 60:00}", out var n);
+        text.TryWrite($"{new ClockTime(at)} / {new ClockTime(duration)}", out var n);
         if (ui.Slider(T("pause.position"), ref at, 0, Math.Max(duration, 0.01f), 0.5f, 2, text[..n])) edit.Seek(at);
         var click = edit.Click;
         if (ui.Toggle(T("sync.click"), ref click)) edit.Click = click;

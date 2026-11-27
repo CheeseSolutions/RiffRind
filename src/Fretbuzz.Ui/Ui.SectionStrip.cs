@@ -95,9 +95,9 @@ public sealed partial class Ui
         var caption = new RectF(rect.X + 2, bar.Bottom, rect.W - 4, captionHeight);
         Span<char> text = stackalloc char[160];
         int n;
-        int s0 = (int)blocks[a].Start, s1 = (int)blocks[b].End;
-        if (a == b) text.TryWrite($"{a + 1}. {blocks[a].Name}   {s0 / 60}:{s0 % 60:00} – {s1 / 60}:{s1 % 60:00}", out n);
-        else text.TryWrite($"{a + 1}. {blocks[a].Name}  →  {b + 1}. {blocks[b].Name}   {s0 / 60}:{s0 % 60:00} – {s1 / 60}:{s1 % 60:00}", out n);
+        ClockTime s0 = new(blocks[a].Start), s1 = new(blocks[b].End);
+        if (a == b) text.TryWrite($"{a + 1}. {blocks[a].Name}   {s0} – {s1}", out n);
+        else text.TryWrite($"{a + 1}. {blocks[a].Name}  →  {b + 1}. {blocks[b].Name}   {s0} – {s1}", out n);
         TextIn(caption, text[..n], Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small);
         if (i.Focused && !Disabled)
             TextIn(caption, Strings[handle == 0 ? "ui.strip.start" : "ui.strip.end"], Theme.TextDim, TextStyle.Small, Align.Right);

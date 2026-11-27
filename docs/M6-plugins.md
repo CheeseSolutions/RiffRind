@@ -25,7 +25,7 @@ Each plugin block shows:
 - bytes allocated while processing (should be 0);
 - the exception if the plugin threw. The block then passes its input through until you press **Restart**.
 
-Presets store plugin blocks as `"type": "plugin", "plugin": "Assembly/id"`. A preset with a plugin that isn't installed loads without it, says so, and picks it up once it appears.
+Presets store plugin blocks as `"Type": "plugin", "Plugin": "Assembly/id"` (tone files; the engine's wire spells them camelCase). A preset with a plugin that isn't installed loads without it, says so, and picks it up once it appears.
 
 ## Writing a plugin
 

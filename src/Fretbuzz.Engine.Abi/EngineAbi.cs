@@ -19,8 +19,10 @@ public static class EngineAbi
     /// 9: fb_native_request speaks <c>NativePluginRequest</c> / <c>NativePluginResponse</c> (instance details under "info").
     /// 10: input feeds (fb_feed_create, fb_feed_destroy): a mono <see cref="NativeFloatRing"/> added to an input before
     ///     its chain (a synthesized part heard through a tone).
+    /// 11: fb_chain_set's JSON is camelCase and carries plugin connections under "wiring"; a block the engine can't
+    ///     build keeps its place (blocks are addressed by their index in the chain).
     /// </summary>
-    public const int Version = 10;
+    public const int Version = 11;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
     /// <summary>Devices one <c>IEngine.ListDevices</c> call returns at most.</summary>

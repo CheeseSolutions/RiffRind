@@ -96,9 +96,7 @@ internal sealed class SetupScreen : IScreen
         }
         _guitar.Update();
 
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         if (_only is null)
         {
             ui.Label(_shell.T("setup.title"), TextStyle.Title);
@@ -176,7 +174,7 @@ internal sealed class SetupScreen : IScreen
             }
             ui.PushId(seat.Index);
             ui.Meter(_guitarHeard[seat.Index] == seat.Gear.Name ? _guitarLabel[seat.Index] : seat.Gear.Name,
-                level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+                Ui.Ui.MeterOf(level), warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
         // What is rarely touched on a first run stays folded away.
@@ -331,7 +329,7 @@ internal sealed class SetupScreen : IScreen
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
                 DrawPluckNeck(ui, run);
-                ui.Meter(_shell.T("settings.level"), (float)Math.Clamp((run.LevelDb + 60) / 60, 0, 1), warn: 0.8f, bad: 0.98f);
+                ui.Meter(_shell.T("settings.level"), Ui.Ui.MeterOfDb(run.LevelDb), warn: 0.8f, bad: 0.98f);
                 Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
                 ui.BeginRow([0, 0]);
                 if (ui.Button(_shell.T("setup.guitar.skip"))) run.Skip();

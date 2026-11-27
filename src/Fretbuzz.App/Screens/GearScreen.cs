@@ -47,7 +47,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             || _toneVersion != App.Tones.Library.Version) Describe(gear, gears, seats);
 
         var theme = ui.Theme;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 320, 460));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
         ui.Label(T("gear.title"), TextStyle.Title);
@@ -180,7 +180,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
             _peak = Math.Max(App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0, _peak * 0.92f);
-            ui.Meter(T("settings.level"), _peak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_peak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+            ui.Meter(T("settings.level"), Ui.Ui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
         }
         var gain = gear.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear with { GainDb = gain });
@@ -211,18 +211,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         }
     }
 
-    private void OpenTunings(Gear gear)
-    {
-        var settings = App.Settings;
-        var tunings = settings.Machine.Tunings.Where(t => t.Instrument == gear.Instrument).ToList();
-        var current = settings.Machine.TuningOf(gear);
-        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : shell.Name(t.Instrument))} · {t.Describe(t.PrefersFlats, signs: true)}"))];
-        var id = gear.Id;
-        shell.Screens.Push(new PickerScreen(shell, T("tuner.tuning"), items, (i, _) =>
-        {
-            if (i >= 0 && settings.Machine.FindGear(id) is { } g) settings.Set(g.WithTuning(tunings[i]));
-        }, selected: Math.Max(0, tunings.FindIndex(t => t.Id == current.Id))));
-    }
+    private void OpenTunings(Gear gear) => Pickers.Tuning(shell, gear.Id, sameInstrument: true);
 
     private void OpenTones(Gear gear)
     {

@@ -112,8 +112,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             // Anywhere in the song (in practice: in the stretch that repeats): the views behind the menu follow.
             var (from, to) = session.SeekRange;
             var position = (float)Math.Clamp(session.AudioTime, from, to);
-            var total = (int)duration;
-            text.TryWrite($"{(int)position / 60}:{(int)position % 60:00} / {total / 60}:{total % 60:00}", out var n);
+            text.TryWrite($"{new ClockTime(position)} / {new ClockTime(duration)}", out var n);
             if (ui.Slider(shell.T("pause.position"), ref position, (float)from, (float)to, 1, 5, text[..n]))
             {
                 session.Seek(position);

@@ -52,7 +52,7 @@ public sealed class AudioFeatures
         var bandOf = new int[size / 2];
         for (var b = 0; b < bandOf.Length; b++)
         {
-            var note = b == 0 ? -1 : (int)Math.Round(69 + 12 * Math.Log2(b * (double)sampleRate / size / 440));
+            var note = b == 0 ? -1 : (int)Math.Round(Fretbuzz.Music.Notes.Midi(b * (double)sampleRate / size));
             bandOf[b] = note is >= LowNote and <= HighNote ? note - LowNote : -1;
         }
         var level = new float[frames * bands];   // per semitone, from peaks: which notes sound
@@ -93,7 +93,7 @@ public sealed class AudioFeatures
                 if (mid <= left || mid < right || mid < 1e-9) continue;
                 var curve = left - 2 * mid + right;
                 var offset = curve < 0 ? Math.Clamp(0.5 * (left - right) / curve, -0.5, 0.5) : 0;
-                var note = (int)Math.Round(69 + 12 * Math.Log2((b + offset) * sampleRate / size / 440));
+                var note = (int)Math.Round(Fretbuzz.Music.Notes.Midi((b + offset) * sampleRate / size));
                 if (note is >= LowNote and <= HighNote) energy[note - LowNote] += mid * mid;
             }
             for (var m = 0; m < bands; m++)

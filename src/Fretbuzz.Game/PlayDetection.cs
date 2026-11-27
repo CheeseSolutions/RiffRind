@@ -62,7 +62,8 @@ public sealed class PlayDetection : IDisposable
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
     public bool Holding => _waiting;
     /// <summary>How far (seconds of playing) the song may pass the note to play before it stops there: a note played on time is confirmed about a tenth of a second after its attack.</summary>
-    private const double WaitGrace = 0.15;
+    /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there.</summary>
+    public const double WaitGrace = 0.15;
     private bool _waiting, _following;
     private FollowNote[]? _followNotes;
     // The next group to play and the end of what is followed (the stretch's end, or the song's).
@@ -168,7 +169,7 @@ public sealed class PlayDetection : IDisposable
             long next = long.MaxValue;
             if (_nextGroup + 1 < groups.Length && SampleAt(now, chartTime, groups[_nextGroup + 1].Time) is { } n) next = n;
             if (g.Time >= chartTime - 0.05 && g.Time >= from && g.Time < to)
-                _detector.Expect(new ExpectedGroup(_nextGroup, start.Value, start.Value, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+                _detector.Expect(DetectionPlan.Expected(chart, _nextGroup, start.Value, next, cents));
             _nextGroup++;
         }
     }
@@ -298,8 +299,7 @@ public sealed class PlayDetection : IDisposable
         {
             var groups = chart.Groups;
             if (_followNotes is null || _followNotes.Length != groups.Length)
-                _followNotes = [.. groups.Select((g, k) => DetectionPlan.BendRange(chart, k) is var (low, high)
-                    ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default)];
+                _followNotes = DetectionPlan.FollowNotes(chart);
             var (from, to) = JudgedRange(chart);
             var start = 0;
             while (start < groups.Length && (groups[start].Time < chartTime - 0.05 || groups[start].Time < from)) start++;

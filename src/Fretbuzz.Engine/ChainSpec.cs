@@ -56,7 +56,11 @@ public sealed record ChainSpec
     public static ChainSpec FromJson(ReadOnlySpan<byte> utf8) => JsonSerializer.Deserialize(utf8, ChainJson.Default.ChainSpec) ?? new ChainSpec();
 }
 
-[JsonSourceGenerationOptions(WriteIndented = false)]
+/// <summary>
+/// The chain as the C ABI carries it (fb_chain_set): camelCase like the native plugin messages (ADR 0007, 0008).
+/// Tones store chains in the app's own files, with the app's own options (AppCoreJson).
+/// </summary>
+[JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ChainSpec))]
 internal sealed partial class ChainJson : JsonSerializerContext;
 

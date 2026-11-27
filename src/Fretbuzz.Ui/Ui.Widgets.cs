@@ -233,6 +233,12 @@ public sealed partial class Ui
     /// A level from 0 to 1 as a bar, coloured by what it means: good, then a warning from <paramref name="warn"/>, bad
     /// from <paramref name="bad"/>. <paramref name="hold"/> (if ≥ 0) draws a mark, e.g. a peak.
     /// </summary>
+    /// <summary>Where a peak (linear, 1 = full scale) sits on a <see cref="Meter"/>: −60 dB at the left, 0 dB at the right.</summary>
+    public static float MeterOf(float peak) => peak <= 1e-6f ? 0 : MeterOfDb(20 * MathF.Log10(peak));
+
+    /// <inheritdoc cref="MeterOf"/>
+    public static float MeterOfDb(double db) => (float)Math.Clamp((db + 60) / 60, 0, 1);
+
     public void Meter(ReadOnlySpan<char> label, float level, float warn = 0.7f, float bad = 0.9f, float hold = -1)
     {
         var rect = Reserve(Theme.RowHeight * 0.7f);
@@ -459,21 +465,19 @@ public sealed partial class Ui
     }
 
     /// <summary>
-    /// The player's open strings as MIDI notes, lowest first, while the guitar works as a controller: the hint bar
-    /// then shows which string does what (see <see cref="GuitarButtons"/>). Null: no guitar hints.
+    /// The player's open strings by name ("E", "A", ...), lowest first, while the guitar works as a controller: the
+    /// hint bar then shows which string does what (see <see cref="GuitarButtons"/>). Null: no guitar hints.
     /// </summary>
-    public IReadOnlyList<int>? GuitarStrings { get; set; }
-
-    private static readonly string[] NoteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+    public IReadOnlyList<string>? GuitarStrings { get; set; }
 
     /// <summary>A chip in the colour of the string that does <paramref name="action"/>, with its note; returns where the next thing goes.</summary>
-    private float StringChip(float x, RectF bar, NavAction action, IReadOnlyList<int> strings)
+    private float StringChip(float x, RectF bar, NavAction action, IReadOnlyList<string> strings)
     {
         var s = GuitarButtons.String(action, strings.Count);
         if (s < 0) return x;
         var chip = new RectF(x, bar.CenterY - 11, 26, 22);
         Draw.Rect(Px(chip), Theme.Strings.Color(s, strings.Count), 4 * Unit);
-        TextIn(chip, NoteNames[(strings[s] % 12 + 12) % 12], Theme.Background, TextStyle.Small, Align.Center);
+        TextIn(chip, strings[s], Theme.Background, TextStyle.Small, Align.Center);
         return x + chip.W + 4;
     }
 }

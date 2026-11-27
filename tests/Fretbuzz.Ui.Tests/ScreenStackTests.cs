@@ -143,7 +143,7 @@ public class GuitarButtonTests
     [Fact]
     public void The_hint_bar_shows_the_strings_in_their_colours()
     {
-        var ui = new Ui(new Font()) { GuitarStrings = new[] { 40, 45, 50, 55, 59, 64 } };
+        var ui = new Ui(new Font()) { GuitarStrings = ["E", "A", "D", "G", "B", "E"] };
         NavHint[] hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select")];
         ui.Input.Push(NavAction.Down);
         ui.Begin(1280, 720, 1 / 60f);

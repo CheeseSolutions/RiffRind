@@ -8,5 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Audio.Tests" />
     <ProjectReference Include="../Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
+    <!-- The resampler's table (Dsp.Resampling.SincTable), shared with the song player. -->
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
   </ItemGroup>
 </Project>

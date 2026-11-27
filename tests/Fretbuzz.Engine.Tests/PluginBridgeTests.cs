@@ -156,8 +156,8 @@ public sealed unsafe class PluginBridgeTests
             var missing = ChainBuilder.Build(Spec(31), null, 48000, out _, out errors); // no such bridge: the host said so; a stand-in keeps the place
             Assert.Empty(errors);
             Assert.IsType<MissingBlock>(Assert.Single(missing.Blocks)).Dispose();
-            Assert.Contains("\"Bridge\":" + id, Spec(id).ToJson());
-            Assert.DoesNotContain("Bridge", new ChainSpec { Blocks = [new BlockSpec { Id = "g", Type = "gate" }] }.ToJson());
+            Assert.Contains("\"bridge\":" + id, Spec(id).ToJson());
+            Assert.DoesNotContain("wiring", new ChainSpec { Blocks = [new BlockSpec { Id = "g", Type = "gate" }] }.ToJson());
             host.Dispose();
         }
         finally

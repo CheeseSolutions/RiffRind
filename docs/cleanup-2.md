@@ -125,3 +125,22 @@ package below is one commit. Nothing here changes what the player sees or hears,
   - all tests, Detection.Tests included (unchanged against the baseline)
   - the NativeAOT engine publish
   - `Fretbuzz.Probe --native --record`: DI + Processed files named as before
+
+## 7. One of each
+
+- **Resamplers.** `Dsp.Resampling.SincTable` builds the polyphase windowed-sinc table for the song player (`StereoResampler`, Blackman-Harris) and the drift compensator (`DriftCompensator`, Kaiser β = 7; `Audio` now references `Dsp`). Each keeps its window and cutoff. `SincResampler` (offline, exact positions, for impulse responses) stays separate on purpose.
+- **WAV.** `WavFile.ReadMono` (on `IAudioReader.ReadMono`) replaces the bench's own reader and the Takes tool's (which took the first channel). The technique tour writes through `WavWriter` (32-bit float) instead of its own 16-bit writer.
+- **Notes.** The hint bar's string chips get their names from the app (`Ui.GuitarStrings` is names; `Notes.PitchClass`). `PartSynth` and `AudioFeatures` use `Notes.Frequency`/`Midi`. `ChordGuesser` keeps its own matching on purpose: it weighs noisy pitch classes from audio, while `ChordNamer` names exact frets, and merging them would change the tuner's chord names.
+- **Tools.** `SongFormats.OpenAsPlayed(path, index)` (a file as the game plays it, on added music) replaces five copies in the Takes tool. `DetectionPlan.Expected` and `DetectionPlan.FollowNotes` are shared by `PlayDetection` and the tool, and so is `PlayDetection.WaitGrace` (the tool had a literal 0.15).
+- **Screens.**
+  - `Ui.Page` (the screens' margins, 17 copies) and `Ui.Column(maxWidth)` (the centred column).
+  - `Ui.MeterOf`/`MeterOfDb` (the −60..0 dB meter, 5 copies).
+  - `ClockTime` (m:ss into a span without allocating, 8 copies, `SectionStrip` too).
+  - `ShellContext.TitleOf` ("Artist – Title", 3 copies).
+  - `Pickers.Tuning` (the tuner's and the gear screen's tuning pickers; the gear screen still lists only its instrument's tunings).
+  - The per-screen `T()` one-liners stay.
+- **JSON.** The rule: what crosses the C ABI is camelCase (`ChainJson` now, like the native plugin messages). The chart's sidecar (`AddedAudio`) is camelCase because it lives next to someone else's files. The app's own files (`machine.json`, profiles, tones, progress, caches) keep .NET's defaults. **Engine ABI 11**: the chain JSON's casing and package 5's `wiring`, so a stale engine library is refused instead of misreading chains.
+- Checked:
+  - all tests, Detection.Tests included
+  - screenshots of play, settings, songs, studio, gear and profiles: pixel-identical
+  - the NativeAOT engine republished, and a native probe with every effect in the chain

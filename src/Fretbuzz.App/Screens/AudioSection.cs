@@ -175,7 +175,7 @@ internal sealed class AudioSection
     {
         var engine = App.Engine;
         _outPeak = Math.Max(engine.IsRunning ? engine.Status.OutputPeak : 0, _outPeak * 0.92f);
-        ui.Meter(_shell.T("settings.outlevel"), _outPeak <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_outPeak) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+        ui.Meter(_shell.T("settings.outlevel"), Ui.Ui.MeterOf(_outPeak), warn: 0.8f, bad: 0.97f);
     }
 
     /// <summary>

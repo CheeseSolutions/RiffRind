@@ -68,7 +68,7 @@ internal sealed class PlayScreen : IScreen
                 ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
             _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Track : null, progress);
         }
-        _title = entry is null ? "" : entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
+        _title = entry is null ? "" : ShellContext.TitleOf(entry);
         _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}"
             + (practice ? $"   - / +: {shell.T("play.hint.speed")}" : "");
     }
@@ -265,7 +265,7 @@ internal sealed class PlayScreen : IScreen
 
         Span<char> text = stackalloc char[64];
         double position = Math.Max(0, session.AudioTime), duration = session.Duration;
-        text.TryWrite($"{(int)position / 60}:{(int)position % 60:00} / {(int)duration / 60}:{(int)duration % 60:00}", out var n);
+        text.TryWrite($"{new ClockTime(position)} / {new ClockTime(duration)}", out var n);
         ui.TextIn(new RectF(inner.Right - 160, inner.Y + 4, 160, 26), text[..n], theme.Text, TextStyle.Body, Align.Right);
         ui.TextIn(new RectF(inner.Right - 620, inner.Y + 28, 620, 18), _hint, theme.TextDim, TextStyle.Small, Align.Right);
 

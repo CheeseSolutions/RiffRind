@@ -290,7 +290,7 @@ internal sealed class TunerScreen : IScreen
             for (var k = seats.Count; k < _panels.Length; k++) _panels[k].Tuner.Active = false;
         }
         var theme = ui.Theme;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var count = Math.Max(1, seats.Count);
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);
         var total = column * count + 24 * (count - 1);
@@ -358,21 +358,8 @@ internal sealed class TunerScreen : IScreen
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 
-    private void OpenTunings(Seat seat, TunerPanel panel)
-    {
-        var settings = App.Settings;
-        var tunings = settings.Machine.Tunings;
-        var current = settings.Machine.TuningOf(seat.Gear);
-        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : _shell.Name(t.Instrument))} · {t.Describe(t.PrefersFlats, signs: true)}"))];
-        var selected = Math.Max(0, tunings.ToList().FindIndex(t => t.Id == current.Id));
-        var gear = seat.Gear.Id;
-        _shell.Screens.Push(new PickerScreen(_shell, T("tuner.tuning"), items, (i, _) =>
-        {
-            if (i < 0 || settings.Machine.FindGear(gear) is not { } g) return;
-            settings.Set(g.WithTuning(tunings[i]));
-            panel.Tuner.LockedString = null;
-        }, selected: selected));
-    }
+    private void OpenTunings(Seat seat, TunerPanel panel) =>
+        Pickers.Tuning(_shell, seat.Gear.Id, sameInstrument: false, () => panel.Tuner.LockedString = null);
 }
 
 /// <summary>
@@ -426,7 +413,7 @@ internal sealed class TuneUpScreen : IScreen
     {
         if (active) _shell.GuitarBusy = true;
         var theme = ui.Theme;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var count = _needs.Count;
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);
         var total = column * count + 24 * (count - 1);
@@ -522,9 +509,7 @@ internal sealed class TuningEditScreen : IScreen
             _valid = name.Length > 0 && !_clash;
         }
 
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         ui.Label(_shell.T("tuner.custom.title"), TextStyle.Title);
         ui.BeginScroll("tuning", ui.Remaining);
         ui.FocusByDefault();

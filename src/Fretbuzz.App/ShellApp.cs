@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using System.Numerics;
 using Fretbuzz.App.Screens;
 using Fretbuzz.AppCore;
@@ -67,6 +68,8 @@ internal static class ShellApp
         var plucked = new List<int>(8);
         var wake = new GuitarWake();
         var fullscreen = false;
+        IReadOnlyList<int>? namedStrings = null; // the open strings the hint bar's names are for
+        string[]? stringNames = null;
         var background = ui.Theme.Background;
         AppLoop.Run(window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
         {
@@ -124,7 +127,12 @@ internal static class ShellApp
             }
             if (wake.Awake && !wasAwake) ui.Toast(ui.Strings["toast.guitar.awake"], ToastKind.Good, 3);
             var asleep = strings is not null && !wake.Awake;
-            ui.GuitarStrings = wake.Awake ? strings : null;
+            if (!ReferenceEquals(strings, namedStrings))
+            {
+                namedStrings = strings;
+                stringNames = strings is null ? null : [.. strings.Select(m => Notes.PitchClass(m, signs: true))];
+            }
+            ui.GuitarStrings = wake.Awake ? stringNames : null;
 
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;

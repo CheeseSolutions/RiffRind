@@ -36,7 +36,7 @@ if (args.Contains("--open-strings"))
 if (args.Contains("--theory"))
 {
     var file = args.SkipWhile(a => a != "--theory").Skip(1).First();
-    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(file, [])[0], file, Fretbuzz.Songs.Sync.AddedAudioFile.Load(file, 0));
+    var song = formats.OpenAsPlayed(file);
     foreach (var track in song.Tracks)
     {
         var chart = new ChartData(song, track);
@@ -83,7 +83,7 @@ if (args.Contains("--chart"))
 {
     var rest = args.SkipWhile(a => a != "--chart").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
-    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(rest[0], [])[0], rest[0], Fretbuzz.Songs.Sync.AddedAudioFile.Load(rest[0], 0));
+    var song = formats.OpenAsPlayed(rest[0]);
     var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
@@ -299,7 +299,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
         var size = group.Unpitched ? "dead notes" : group.Midis.Length switch { 1 => "single", 2 => "dyad", _ => "chord" };
         var harmonic = Enumerable.Range(group.First, group.Count).Any(i => chart.GroupOfNote[i] == g && chart.Notes[i].Has(Technique.Harmonic));
         var category = harmonic ? "harmonic" : size;
-        verifier.Expect(new ExpectedGroup(g, start, start, next, group.Midis, cents, group.Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+        verifier.Expect(DetectionPlan.Expected(chart, g, start, next, cents));
         foreach (var m in group.Midis) meaning[Key(g, m)] = new Check(group.Time, category, true, "", $"{Fretbuzz.Music.Notes.Name(m)}");
         if (group.Unpitched) { meaning[Key(g, -1)] = new Check(group.Time, category, true, "", "dead"); continue; }
         // A note that still rings from just before, asked for while another string is plucked: the player skipped it.
@@ -428,19 +428,14 @@ static void OpenStrings(Take take, string name, bool list)
 
 static float[] ReadMono(string wav, out int rate)
 {
-    var samples = new List<float>();
-    using var reader = new WavReader(File.OpenRead(wav));
-    rate = reader.SampleRate;
-    var buffer = new float[8192 * reader.Channels];
-    int n;
-    while ((n = reader.Read(buffer)) > 0)
-        for (var i = 0; i < n; i++) samples.Add(buffer[i * reader.Channels]);
-    return [.. samples];
+    var (samples, r) = WavFile.ReadMono(wav);
+    rate = r;
+    return samples;
 }
 
 static void Follow(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double from, bool list)
 {
-    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(songPath, [])[0], songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
+    var song = formats.OpenAsPlayed(songPath);
     var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
     var chart = new ChartData(song, track);
     var audio = ReadMono(wav, out var rate);
@@ -502,15 +497,14 @@ static void Follow(string wav, string songPath, string? trackName, IReadOnlyList
 
 static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double speed, double from, bool list, Strictness strictness)
 {
-    var song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(songPath, [])[0], songPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(songPath, 0));
+    var song = formats.OpenAsPlayed(songPath);
     var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
     var chart = new ChartData(song, track);
     var audio = ReadMono(wav, out var rate);
     Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
     var groups = chart.Groups;
-    var notes = groups.Select((g, k) => DetectionPlan.BendRange(chart, k) is var (low, high)
-        ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default).ToArray();
+    var notes = DetectionPlan.FollowNotes(chart);
     var first = 0;
     while (first < groups.Length && groups[first].Time < from - 0.01) first++;
     // As the game: every attack judged against the next note to play; the song (simulated from the recording's
@@ -555,7 +549,7 @@ static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyLi
         if (!waiting && next < groups.Length)
         {
             var chartTime = resumeChart + (pos - resumeSample) / (double)rate * speed;
-            if (chartTime >= groups[next].Time + 0.15 * speed)
+            if (chartTime >= groups[next].Time + PlayDetection.WaitGrace * speed)
             {
                 waiting = true;
                 stops++;
@@ -608,10 +602,7 @@ sealed class Take
         Song song;
         try
         {
-            var songs = formats.Import(sidecar.SongPath, []);
-            song = sidecar.SongIndex < songs.Count ? songs[sidecar.SongIndex] : throw new InvalidDataException("the song file changed");
-            // As the game played it: retimed to the music the user added, if any (ADR 0015).
-            song = Fretbuzz.Songs.Sync.AddedAudioFile.Apply(song, sidecar.SongPath, Fretbuzz.Songs.Sync.AddedAudioFile.Load(sidecar.SongPath, sidecar.SongIndex));
+            song = formats.OpenAsPlayed(sidecar.SongPath, sidecar.SongIndex); // retimed to added music, like the game
         }
         catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {sidecar.SongPath}: {e.Message}"); return null; }
         var track = song.Tracks.FirstOrDefault(t => t.Name == sidecar.Track) ?? song.Tracks[0];

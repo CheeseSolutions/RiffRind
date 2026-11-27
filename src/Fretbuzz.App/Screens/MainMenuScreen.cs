@@ -19,7 +19,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
 
     public void Draw(Ui.Ui ui, bool active)
     {
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var left = Math.Min(520, content.W * 0.5f);
         ui.BeginPanel(new RectF(content.X + Math.Max(0, content.W * 0.06f), content.Y + content.H * 0.06f, left, content.H * 0.94f));
         ui.Label("Fretbuzz", TextStyle.Title);
@@ -128,7 +128,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             // The level as the engine sees it, -60 to 0 dBFS.
             var connected = app.Engine.IsRunning && k < status.InputCount;
             _peaks[k] = Math.Max(connected ? status.Inputs[k].Peak : 0, _peaks[k] * 0.9f);
-            var level = _peaks[k] <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(_peaks[k]) + 60) / 60, 0, 1);
+            var level = Ui.Ui.MeterOf(_peaks[k]);
             ui.Meter(shell.T("seats.level"), level, warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }

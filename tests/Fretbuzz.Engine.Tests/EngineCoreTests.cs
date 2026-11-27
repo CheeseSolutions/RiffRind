@@ -298,8 +298,8 @@ public unsafe class EngineCoreTests
         Assert.Same(delay, blocks[2]);
         Assert.Equal(50, blocks[0].GetParam(blocks[0].Info.IndexOf("mix")));
         // Duplicate ids and junk from raw JSON don't throw or leak.
-        Assert.Null(EngineCore.SetChain(0, ChainSpec.FromJson("""{"Blocks":[{"Id":"d","Type":"delay","Params":null},{"Id":"d","Type":"delay"}]}""")));
-        Assert.Contains("type", EngineCore.SetChain(0, ChainSpec.FromJson("""{"Blocks":[null,{"Id":null,"Type":null}]}""")));
+        Assert.Null(EngineCore.SetChain(0, ChainSpec.FromJson("""{"blocks":[{"id":"d","type":"delay","params":null},{"id":"d","type":"delay"}]}""")));
+        Assert.Contains("type", EngineCore.SetChain(0, ChainSpec.FromJson("""{"blocks":[null,{"id":null,"type":null}]}""")));
         EngineCore.SetChain(0, Spec(("b", "reverb", [])));
         reverb = EngineCore.ChainOf(0).Blocks[0];
         // Same id, different type: a new instance.

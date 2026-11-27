@@ -1,3 +1,4 @@
+using Fretbuzz.Dsp.Resampling;
 using Fretbuzz.Engine;
 
 namespace Fretbuzz.Audio;
@@ -63,7 +64,8 @@ public sealed unsafe class DriftCompensator : IDisposable
         TargetFill = targetFill;
         _ring = NativeFloatRing.Allocate(Math.Max(16 * targetFill, 4 * maxPullFrames) + 4096);
         _buffer = new float[(int)Math.Ceiling(maxPullFrames * _nominalRatio * (1 + MaxCorrection)) + Taps + 8];
-        _table = BuildTable(Math.Min(1.0, 1.0 / _nominalRatio));
+        // 0.94 of the input's Nyquist: a transition band below it.
+        _table = SincTable.Build(HalfTaps, Phases, 0.94 * Math.Min(1.0, 1.0 / _nominalRatio), SincWindow.Kaiser7);
 
         _outputRate = outputRate;
     }
@@ -224,46 +226,6 @@ public sealed unsafe class DriftCompensator : IDisposable
     {
         _primed = false;
         _bufferCount = 0;
-    }
-
-    /// <summary>
-    /// Kaiser-windowed sinc, <see cref="Taps"/> taps per phase, <see cref="Phases"/> + 1 phases (fraction 0..1).
-    /// Tap k of phase p weights input sample (index - HalfTaps + 1 + k) for the fractional position p / Phases.
-    /// </summary>
-    private static float[] BuildTable(double cutoffScale)
-    {
-        const double beta = 7.0;
-        var cutoff = 0.47 * cutoffScale;            // of the input rate; leaves a transition band below Nyquist
-        var table = new float[(Phases + 1) * Taps];
-        var i0Beta = BesselI0(beta);
-        for (var p = 0; p <= Phases; p++)
-        {
-            var frac = (double)p / Phases;
-            double sum = 0;
-            for (var k = 0; k < Taps; k++)
-            {
-                var x = k - (HalfTaps - 1) - frac;  // distance from the sample to the read position
-                var sinc = Math.Abs(x) < 1e-12 ? 2 * cutoff : Math.Sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
-                var w = x / HalfTaps;
-                var window = Math.Abs(w) >= 1 ? 0 : BesselI0(beta * Math.Sqrt(1 - w * w)) / i0Beta;
-                table[p * Taps + k] = (float)(sinc * window);
-                sum += sinc * window;
-            }
-            for (var k = 0; k < Taps; k++) table[p * Taps + k] /= (float)sum; // unity DC gain at every phase
-        }
-        return table;
-    }
-
-    private static double BesselI0(double x)
-    {
-        double sum = 1, term = 1;
-        for (var k = 1; k < 50; k++)
-        {
-            term *= x / (2 * k) * (x / (2 * k));
-            sum += term;
-            if (term < 1e-12 * sum) break;
-        }
-        return sum;
     }
 
     public void Dispose() => _ring.Free();

@@ -30,7 +30,7 @@ internal static class EffectsBench
         if (type == "cab")
         {
             if (irPath is null) return null;
-            var (samples, rate) = ReadMonoWav(irPath);
+            var (samples, rate) = Fretbuzz.Formats.Wav.WavFile.ReadMono(irPath);
             e.SetResource(Cab.Prepare(samples, rate, Rate), irPath, live: false);
         }
         if (type == "amp")
@@ -66,42 +66,5 @@ internal static class EffectsBench
         times.Sort();
         Console.WriteLine($"{name,-12} {times[times.Count / 2] / (frames / block) * 1e6,8:F2}");
         foreach (var b in chain.Blocks) b.Dispose();
-    }
-
-    private static (float[] Samples, double Rate) ReadMonoWav(string path)
-    {
-        // Minimal PCM16/24/float32 reader for the bench (first channel).
-        var bytes = File.ReadAllBytes(path);
-        int pos = 12, channels = 1, bits = 16, format = 1, rate = 48000;
-        while (pos + 8 <= bytes.Length)
-        {
-            var id = System.Text.Encoding.ASCII.GetString(bytes, pos, 4);
-            var size = BitConverter.ToInt32(bytes, pos + 4);
-            var body = pos + 8;
-            if (id == "fmt ")
-            {
-                format = BitConverter.ToUInt16(bytes, body);
-                channels = BitConverter.ToUInt16(bytes, body + 2);
-                rate = BitConverter.ToInt32(bytes, body + 4);
-                bits = BitConverter.ToUInt16(bytes, body + 14);
-                if (format == 0xFFFE) format = BitConverter.ToUInt16(bytes, body + 24);
-            }
-            else if (id == "data")
-            {
-                var width = bits / 8;
-                var n = Math.Min(size, bytes.Length - body) / (width * channels);
-                var s = new float[n];
-                for (var i = 0; i < n; i++)
-                {
-                    var at = body + i * width * channels;
-                    s[i] = format == 3 ? BitConverter.ToSingle(bytes, at)
-                        : bits == 24 ? ((bytes[at] << 8 | bytes[at + 1] << 16 | bytes[at + 2] << 24) >> 8) / 8388608f
-                        : BitConverter.ToInt16(bytes, at) / 32768f;
-                }
-                return (s, rate);
-            }
-            pos = body + size + (size & 1);
-        }
-        throw new InvalidDataException("no data chunk");
     }
 }

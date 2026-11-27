@@ -66,7 +66,7 @@ internal sealed class SongsScreen : IScreen
     {
         Refresh();
         var seats = App.Settings.Seats;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.56f);
         var theme = ui.Theme;
 
@@ -100,7 +100,7 @@ internal sealed class SongsScreen : IScreen
                 var split = MathF.Round(row.W * 0.5f);
                 ui.TextIn(new RectF(row.X, row.Y, split - 12, row.H), song.Title, theme.Text);
                 ui.TextIn(new RectF(row.X + split, row.Y, row.W - split - 56, row.H), song.Artist, theme.TextDim);
-                length.TryWrite($"{(int)song.Length / 60}:{(int)song.Length % 60:00}", out var n);
+                length.TryWrite($"{new ClockTime(song.Length)}", out var n);
                 ui.TextIn(new RectF(row.Right - 56, row.Y, 56, row.H), length[..n], theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.EndList();
@@ -314,7 +314,7 @@ internal sealed class SongsScreen : IScreen
         var roles = entry.Tracks.Select(t => t.Role).ToList();
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = $"{entry.Format} · {(int)entry.Length / 60}:{(int)entry.Length % 60:00} · {entry.Tracks.Count} {T("songs.parts")}";
+        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Tracks.Count} {T("songs.parts")}";
     }
 
     private void DrawEmpty(Ui.Ui ui)

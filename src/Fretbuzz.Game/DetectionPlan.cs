@@ -1,3 +1,4 @@
+using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Game;
@@ -14,6 +15,18 @@ public sealed record NoteHold(int Note, double Time, double Midi, int Group, int
 /// <summary>Turns a chart into what detection checks (M9): attack groups and holds.</summary>
 public static class DetectionPlan
 {
+    /// <summary>What detection expects of group <paramref name="group"/>: its pitches (or an onset for dead notes) between two input samples.</summary>
+    public static ExpectedGroup Expected(ChartData chart, int group, long start, long next, double cents)
+    {
+        var g = chart.Groups[group];
+        return new ExpectedGroup(group, start, start, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch);
+    }
+
+    /// <summary>Every group as wait mode follows it (<see cref="NoteVerifier.Follow"/>): pitches and how far its bends reach.</summary>
+    public static FollowNote[] FollowNotes(ChartData chart) =>
+        [.. chart.Groups.Select((g, k) => BendRange(chart, k) is var (low, high)
+            ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default)];
+
     /// <summary>
     /// How far a group's attack may sound from its <see cref="NoteGroup.Midis"/> because of bends (semitones): a
     /// bend may be on its way up during the attack (up to the bend's top), a pre-bend may be picked unbent and pushed
