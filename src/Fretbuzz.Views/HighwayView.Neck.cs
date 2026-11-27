@@ -41,7 +41,7 @@ public sealed partial class HighwayView
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
         // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar, with the inlays
         // between the strings as on a real fretboard.
-        float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
+        float near = (BoardNear + (Options.Hands ? HandBoard : 0)) * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
         Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
         // The board in front, from the nut to its end past the last fret.

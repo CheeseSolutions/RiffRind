@@ -23,7 +23,7 @@ public sealed partial class HighwayView
     private const float HandScale = StringGap / 7f;
     /// <summary>Fingers are drawn thinner than real ones, so the strings under them stay readable.</summary>
     private const float HandSlim = 0.85f;
-    private const float FrettingScale = HandScale;
+    private const float FrettingScale = HandScale * 0.8f;
     /// <summary>The hand takes a pose this long before its notes, and eases into it over about this long (seconds).</summary>
     private const float HandLead = 0.12f, HandEase = 0.05f;
     /// <summary>How far a free finger's tip stays off the strings, and how far apart the hand's surfaces melt together.</summary>
@@ -115,7 +115,10 @@ public sealed partial class HighwayView
     /// <summary>How far the fingers lean away from the player as they leave the knuckles (radians), where the knuckles
     /// are from the highest string: past its edge and toward the player (millimetres of hand), and how far toward the
     /// player the neck's back is, where the thumb lies.</summary>
-    private const float PalmTilt = 0.45f, KnucklesPast = 30f, KnucklesNear = 4f, NeckBack = 19f;
+    private const float PalmTilt = 1.0f, KnucklesPast = 30f, KnucklesNear = 4f, NeckBack = 19f;
+    /// <summary>How much further down the camera looks with the hands (the look-at point drops by this, times the zoom), and
+    /// how much further toward the player the board in front of the strings then reaches.</summary>
+    private const float HandRoom = 1.9f, HandBoard = 1.1f;
     /// <summary>The highway's frets are wider than a real neck's for its string gap: the hand is as much wider.</summary>
     private const float HandWiden = 1.25f;
 

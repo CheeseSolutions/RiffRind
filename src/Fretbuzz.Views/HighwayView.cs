@@ -136,7 +136,8 @@ public sealed partial class HighwayView : IDisposable
         _camX = Mirror * along;
         var eye = _eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
         // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
-        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
+        // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
+        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f - (Options.Hands ? HandRoom * zoom : 0), -7.2f * zoom), Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(Fov, aspect, 0.1f, 120f);
         _viewProj = view * proj;
     }

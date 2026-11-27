@@ -51,7 +51,20 @@ angles no finger has. The user's rule: the wrist is under and behind the neck, t
 **Third try, rejected by the user:** the hand held the neck from under it, but stood in front of the strings, its
 back to the camera: "the head of the hand, not the palm side", not what a player holding the guitar sees.
 
-**Fourth try (waits for the user):**
+**Fourth try: the perspective is accepted by the user** ("perspective now looks good"), who asked for the palm in
+the picture and noted that fingertips sat a little below their strings. Since then:
+
+- **Room under the strings**: with the hands on, the camera looks further down (`HandRoom`) and the board in front
+  of the strings reaches further toward the player (`HandBoard`). The fingers' bases, the knuckles' creases and the
+  thumb are in the picture; the palm proper is still mostly below its edge. The price: the highway's far end is
+  higher in the picture, under the section heading.
+- **The palm is tilted 57° away** (`PalmTilt`): the fingers leave the knuckles away from the player and curl back.
+  Less tilted, a finger on the strings nearest the hand needed its knuckle bent backward beyond what a knuckle
+  does, was stopped by the limit and ended below its string.
+- **80 % of real size**, so that more of the hand is in the picture.
+
+The look as accepted:
+
 
 - **The picture looks at the neck from the player's side, through it.** The wrist is under the neck and toward the
   player, the palm faces the player, the thumb lies on the neck's back (nearest, its nail toward the player), and
@@ -66,12 +79,11 @@ back to the camera: "the head of the hand, not the palm side", not what a player
   knuckle between 17° back and a right angle toward the palm, the two outer joints together and toward the palm
   only. A tip no such finger reaches is missed, not forced; the hand comes further around the neck until its
   furthest fingertip is in reach.
-- **Real size** (the fingers 85 % as thick), a quarter wider, as the highway's frets are for its string gap.
+- 80 % of real size (the fingers 85 % as thick of that), a quarter wider, as the highway's frets are for its string gap.
 - No direction setting: the string order decides. Profiles → Ghost hands switches them on and off.
 - A pad in the string's colour marks where each finger presses, seen through the hand; the pick likewise.
 
-Known rough: most of the palm and the thumb's base are below the picture's edge (the camera frames the strings at
-the bottom); the picking hand is a fist at the picture's edge, its thumb and the fretting thumb not bound by the
+Known rough: the palm proper is below the picture's edge; the picking hand is a fist at the picture's edge, its thumb and the fretting thumb not bound by the
 joint limits; a chord's gems at the now line hide the pads under them; a barre is one fingertip on its furthest
 string; the hand doesn't turn toward the frets it stretches for.
 
@@ -82,7 +94,7 @@ measured yet, to be measured in G3 with both hands moving and two seats.
 
 | Stage | What | State |
 |---|---|---|
-| G1 | Look: smooth body, rig, static poses, direction setting | fourth try, waits for the user |
+| G1 | Look: smooth body, rig, static poses, direction setting | perspective accepted; palm room and picking hand open |
 | G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | |
 | G3 | Fretting hand in motion | |
 | G4 | Picking hand: model fields, importers, strokes | |
