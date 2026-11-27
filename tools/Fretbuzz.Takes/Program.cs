@@ -77,6 +77,55 @@ if (args.Contains("--theory"))
     return;
 }
 
+// --fingering <song file> [track] [--from seconds] [--to seconds]: the fingering the ghost hands play (docs/ghost-hands.md):
+// per note the string, fret and finger (* = the chart's own), and the hand's shifts.
+// --fingering <song file> --score: every part fingered without the chart's fingers and hand positions, against them:
+// how often the planner agrees with the chart (the measure of the planner).
+if (args.Contains("--fingering"))
+{
+    var rest = args.SkipWhile(a => a != "--fingering").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
+    var song = formats.OpenAsPlayed(rest[0]);
+    if (args.Contains("--score"))
+    {
+        foreach (var t in song.Tracks)
+        {
+            var c = new ChartData(song, t);
+            var blind = Fretbuzz.Game.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false);
+            int fingered = 0, same = 0, placed = 0, near = 0;
+            for (var i = 0; i < c.Notes.Length; i++)
+            {
+                var n = c.Notes[i];
+                if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Technique.Tap)) continue;
+                if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; }
+                if (c.HandAt(n.Time) is { } hand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - hand.Fret) <= 1) near++; }
+            }
+            Console.WriteLine($"{song.Info.Title} / {t.Name}: fingers {(fingered > 0 ? $"{100.0 * same / fingered:0.0} % of {fingered}" : "none in the chart")}, "
+                + $"hand within a fret of the chart's {(placed > 0 ? $"{100.0 * near / placed:0.0} % of {placed}" : "(no hand positions)")}");
+        }
+        return;
+    }
+    var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
+    var chart = new ChartData(song, track);
+    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
+    double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    var shift = 0;
+    for (var i = 0; i < chart.Notes.Length; i++)
+    {
+        var n = chart.Notes[i];
+        if (n.Time < from || n.Time > to) continue;
+        var shifts = chart.Fingering.Positions;
+        while (shift < shifts.Length && shifts[shift].Time <= n.Time + 1e-6)
+        {
+            if (shifts[shift].Time >= from) Console.WriteLine($"  {shifts[shift].Time,8:0.000}  hand at fret {shifts[shift].Fret}");
+            shift++;
+        }
+        var finger = chart.Fingering.Picking[i] ? "tap" : chart.Fingering.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
+        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger}{(chart.Fingering.FromChart[i] ? "*" : "")}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
+    }
+    return;
+}
+
 // --chart <song file> [track] [--from seconds] [--to seconds]: the chart's note groups as the detection sees them
 // (time, notes per string and fret, techniques, the pitches judged), to see what a passage asks for.
 if (args.Contains("--chart"))

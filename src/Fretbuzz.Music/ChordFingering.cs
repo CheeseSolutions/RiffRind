@@ -132,6 +132,13 @@ public static class ChordFingerings
     }
 
     /// <summary>
+    /// Fingers for a shape given by its frets per string (lowest string first; −1 not played, 0 open), as
+    /// <see cref="For"/> fingers the shapes it finds: into <paramref name="fingers"/> (1–4, −1 none). False when four
+    /// fingers can't hold it.
+    /// </summary>
+    public static bool Assign(int[] frets, int[] fingers) => Finger(frets, fingers, out _, out _);
+
+    /// <summary>
     /// Fingers for the fretted notes: lower frets get lower fingers, on one fret the lower string does. The index
     /// finger lies across (a barre) when there are more notes than fingers, or when the lowest fret is held on
     /// neighbouring strings under higher notes. False when four fingers can't hold it.

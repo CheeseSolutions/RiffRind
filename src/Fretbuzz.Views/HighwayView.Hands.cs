@@ -13,9 +13,9 @@ namespace Fretbuzz.Views;
 /// strings at the picture's bridge-side edge (the real bridge is rarely in the picture). Each hand is one smooth body
 /// (<see cref="Fretbuzz.Render.BodyBatch"/>) with creases at the joints and nails; fingers bend only as a real hand's
 /// can (<see cref="HandRig.Flex"/>).
-/// Stage G1 (the look): the fretting hand takes the pose of the notes being played from the chart's own fingers and
-/// hand positions and eases between poses; the picking hand only follows the string. Fingering, timing and the
-/// picking hand's strokes come with the plan built in Game (docs/ghost-hands.md).
+/// The fretting hand takes the pose of the notes being played from the chart's fingering (<see cref="Fretbuzz.Game.Hands.Fingering"/>)
+/// and eases between poses; the picking hand only follows the string. Timing, preparations and the picking hand's
+/// strokes come next (docs/ghost-hands.md).
 /// </summary>
 public sealed partial class HighwayView
 {
@@ -48,13 +48,7 @@ public sealed partial class HighwayView
         var struck = chart.Notes[last].Time;
         var first = last;
         while (first > 0 && chart.Notes[first - 1].Time > struck - 0.002) first--;
-        var anchor = chart.HandAt(struck)?.Fret ?? 0;
-        if (anchor <= 0)
-        {
-            anchor = int.MaxValue;
-            for (var i = first; i <= last; i++) if (chart.Notes[i].Fret > 0) anchor = Math.Min(anchor, chart.Notes[i].Fret);
-            if (anchor == int.MaxValue) anchor = 1;
-        }
+        var fingering = chart.Fingering;
 
         // Per finger (index to pinky): the string and fret it presses, the string furthest from the hand's edge for a barre.
         Span<int> strings = stackalloc int[4], frets = stackalloc int[4];
@@ -66,14 +60,16 @@ public sealed partial class HighwayView
             lowString = Math.Min(lowString, note.String);
             highString = Math.Max(highString, note.String);
             if (note.Fret <= 0 || note.Has(Technique.Tap) || (uint)note.String >= (uint)n) continue;
-            var finger = note.Finger is >= 1 and <= 4 ? note.Finger : Math.Clamp(note.Fret - anchor + 1, 1, 4);
+            // The finger the chart's fingering gives the note (none: an open string, the picking hand's tap, the thumb).
+            var finger = fingering.Fingers[i];
+            if (finger < 1) continue;
             var slot = finger - 1;
             if (strings[slot] >= 0 && strings[slot] <= note.String) continue;
             strings[slot] = note.String;
             frets[slot] = note.Fret;
             position = Math.Min(position, note.Fret - slot);
         }
-        if (position == int.MaxValue) position = anchor;
+        if (position == int.MaxValue) position = fingering.PositionAt(struck);
         position = Math.Max(1, position);
         float restString = 0, pressed = 0;
         for (var f = 0; f < 4; f++) if (strings[f] >= 0) { restString += strings[f]; pressed++; }

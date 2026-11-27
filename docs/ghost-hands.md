@@ -102,12 +102,50 @@ string; the hand doesn't turn toward the frets it stretches for.
 Cost: each hand is a pass over the pixels inside its bounding sphere (up to 64 steps of about 20 segments); not
 measured yet, to be measured in G3 with both hands moving and two seats.
 
+## Stage G2: fingering (2026-11-27)
+
+`Fretbuzz.Game/Hands`: `FingeringPlanner.Plan` → `ChartData.Fingering` (a finger per note, which notes the picking
+hand taps, which fingers are the chart's own, the hand's positions over time). The ghost hands and the technical
+tab's finger digits read it, so charts without fingers (Guitar Pro files mostly) get them.
+
+How it works: the notes struck together are an event; each event has the ways a hand can hold it (a position of
+the index finger and a finger per note) with a price, and a dynamic programme finds the cheapest path through them.
+
+- **The chart's own fingers** are the only way to hold an event when every fretted note has one and a hand can
+  hold them like that (no higher finger on a lower fret, one finger on one fret, a hand's span).
+- **Chords of three and more fretted notes** without fingers get a chord book's (`ChordFingerings.Assign`).
+- **One or two notes**: a finger per fret from every position that reaches them; one fret below the index or above
+  the pinky is a stretch (the index stretches more gladly: three notes a string with whole steps are 1-2-4).
+- **The chart's hand positions** (Rocksmith anchors) pull the hand to them.
+- **Between events**: a shift costs more the less time there is for it; a slide carries the hand along for free and
+  keeps its finger; hammer-ons and pull-offs stay in one position on different fingers; a finger hopping to
+  another string in a hurry costs; bends and vibrato want the ring finger.
+- Tapped notes are the picking hand's; open strings take no finger.
+
+**Measured** with `tools/Fretbuzz.Takes --fingering <song> --score`, which fingers every part without the chart's
+fingers and hand positions and compares:
+
+| Song / part | Fingers as the chart's | Hand within a fret of the chart's |
+|---|---|---|
+| Rock You Like A Hurricane / Lead | 83.6 % of 836 | 96.9 % of 1344 |
+| Rock You Like A Hurricane / Rhythm | 80.3 % of 1729 | 97.8 % of 1837 |
+| Rock You Like A Hurricane / Lead 2 | 80.5 % of 704 | 96.7 % of 1228 |
+| Rock You Like A Hurricane / Bass | (none in the chart) | 98.4 % of 448 |
+| Technique Tour / Lead | 96.0 % of 50 | 84.5 % of 110 |
+
+`--fingering <song> [track] [--from s] [--to s]` lists a passage: string, fret, finger (* = the chart's own) and
+the hand's shifts.
+
+Not yet: fingers held while their notes ring (a finger is free again at the next event), held shapes
+(`ShapeSpans`), the thumb unless the chart gives it, barres as such (a barre is one finger on several notes),
+which hand taps when the chart says (the importers drop it; G4).
+
 ## Stages
 
 | Stage | What | State |
 |---|---|---|
 | G1 | Look: smooth body, rig, static poses, direction setting | perspective accepted; palm room and picking hand open |
-| G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | |
+| G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | done |
 | G3 | Fretting hand in motion | |
 | G4 | Picking hand: model fields, importers, strokes | |
 | G5 | Tapping, harmonics, thumb, 7–8 strings, wait mode | |
