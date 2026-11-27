@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 
 namespace Fretbuzz.Dsp.Spectral;
 
@@ -97,25 +96,18 @@ public sealed unsafe class Convolver : IDisposable
         Buffer.MemoryCopy(_accRe + b, output, b * sizeof(float), b * sizeof(float));
     }
 
+    /// <summary>a += x · h over split complex arrays. <see cref="Vector{T}"/> is the widest the CPU does (AVX2 or NEON).</summary>
     private static void ComplexMac(float* xr, float* xi, float* hr, float* hi, float* ar, float* ai, int n)
     {
         var i = 0;
-        if (Vector256.IsHardwareAccelerated)
-            for (; i + 8 <= n; i += 8)
-            {
-                var a = Vector256.Load(xr + i); var bb = Vector256.Load(xi + i);
-                var c = Vector256.Load(hr + i); var d = Vector256.Load(hi + i);
-                Vector256.FusedMultiplyAdd(a, c, Vector256.FusedMultiplyAdd(-bb, d, Vector256.Load(ar + i))).Store(ar + i);
-                Vector256.FusedMultiplyAdd(a, d, Vector256.FusedMultiplyAdd(bb, c, Vector256.Load(ai + i))).Store(ai + i);
-            }
-        else if (Vector128.IsHardwareAccelerated)
-            for (; i + 4 <= n; i += 4)
-            {
-                var a = Vector128.Load(xr + i); var bb = Vector128.Load(xi + i);
-                var c = Vector128.Load(hr + i); var d = Vector128.Load(hi + i);
-                (Vector128.Load(ar + i) + a * c - bb * d).Store(ar + i);
-                (Vector128.Load(ai + i) + a * d + bb * c).Store(ai + i);
-            }
+        var w = Vector<float>.Count;
+        for (; i + w <= n; i += w)
+        {
+            var a = Vector.Load(xr + i); var b = Vector.Load(xi + i);
+            var c = Vector.Load(hr + i); var d = Vector.Load(hi + i);
+            Vector.FusedMultiplyAdd(a, c, Vector.FusedMultiplyAdd(-b, d, Vector.Load(ar + i))).Store(ar + i);
+            Vector.FusedMultiplyAdd(a, d, Vector.FusedMultiplyAdd(b, c, Vector.Load(ai + i))).Store(ai + i);
+        }
         for (; i < n; i++)
         {
             ar[i] += xr[i] * hr[i] - xi[i] * hi[i];

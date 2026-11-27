@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp.Spectral;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Analysis;
 
@@ -67,9 +68,7 @@ public sealed class PitchDetector
         if (samples.Length < _window) throw new ArgumentException($"Need {_window} samples.", nameof(samples));
         var x = samples[^_window..];
 
-        double energy = 0;
-        for (var i = 0; i < _window; i++) energy += x[i] * (double)x[i];
-        var rms = Math.Sqrt(energy / _window);
+        double rms = TensorPrimitives.Norm(x) / MathF.Sqrt(_window);
         if (rms < SilenceRms) return new Pitch(0, 0, rms);
 
         for (var i = 0; i < _window; i++) _signal[i] = x[i];
@@ -151,8 +150,7 @@ public sealed class PitchDetector
             _acIm[i] = 0;
         }
         _fft.Transform(_acRe, _acIm, inverse: true);
-        double m = 0;
-        for (var i = 0; i < _window; i++) m += 2 * x[i] * x[i];
+        double m = 2 * TensorPrimitives.SumOfSquares(x);
         for (var tau = 0; tau < _window; tau++)
         {
             if (tau > 0) m -= x[tau - 1] * x[tau - 1] + x[_window - tau] * x[_window - tau];

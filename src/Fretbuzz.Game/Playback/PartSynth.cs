@@ -1,4 +1,5 @@
 using Fretbuzz.Songs;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Game.Playback;
 
@@ -93,10 +94,8 @@ public static class PartSynth
         }
         Sympathetic(track, output, busy, sampleRate);
         PickupResonance(output, sampleRate);
-        var peak = 0f;
-        foreach (var x in output) peak = MathF.Max(peak, MathF.Abs(x));
-        if (peak > 1e-6f)
-            for (var i = 0; i < output.Length; i++) output[i] *= Peak / peak;
+        var peak = MathF.Abs(TensorPrimitives.MaxMagnitude<float>(output));
+        if (peak > 1e-6f) TensorPrimitives.Multiply(output, Peak / peak, output);
         AddFloor(output, sampleRate, random);
         return output;
     }

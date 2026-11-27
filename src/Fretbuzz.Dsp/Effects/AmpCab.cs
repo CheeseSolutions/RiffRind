@@ -2,6 +2,7 @@ using Fretbuzz.Dsp.Nam;
 using Fretbuzz.Dsp.Primitives;
 using Fretbuzz.Dsp.Resampling;
 using Fretbuzz.Dsp.Spectral;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Dsp.Effects;
 
@@ -137,11 +138,9 @@ public sealed unsafe class Cab : Effect
     {
         var ir = SincResampler.Resample(samples[..Math.Min(samples.Length, (int)(rate * MaxSeconds))], rate, sampleRate);
         if (ir.Length == 0) throw new InvalidDataException("empty impulse response");
-        double energy = 0;
-        foreach (var v in ir) energy += v * (double)v;
-        if (energy <= 1e-20) throw new InvalidDataException("silent impulse response");
-        var scale = (float)(1 / Math.Sqrt(energy));
-        for (var i = 0; i < ir.Length; i++) ir[i] *= scale;
+        var norm = TensorPrimitives.Norm<float>(ir);
+        if (norm <= 1e-10f) throw new InvalidDataException("silent impulse response");
+        TensorPrimitives.Divide(ir, norm, ir);
         return new Ir(ir, sampleRate);
     }
 

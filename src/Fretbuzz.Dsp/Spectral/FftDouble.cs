@@ -1,3 +1,4 @@
+using System.Numerics.Tensors;
 namespace Fretbuzz.Dsp.Spectral;
 
 /// <summary>
@@ -71,7 +72,8 @@ public sealed class FftDouble
         if (inverse)
         {
             var scale = 1.0 / _n;
-            for (var i = 0; i < _n; i++) { re[i] *= scale; im[i] *= scale; }
+            TensorPrimitives.Multiply(re[.._n], scale, re[.._n]);
+            TensorPrimitives.Multiply(im[.._n], scale, im[.._n]);
         }
     }
 }

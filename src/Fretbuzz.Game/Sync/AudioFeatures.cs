@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp.Spectral;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Game.Sync;
 
@@ -126,7 +127,7 @@ public sealed class AudioFeatures
             }
         }
         var scale = (float)(frames / Math.Max(onsetSum, 1e-9));
-        for (var i = 0; i < onsets.Length; i++) onsets[i] *= scale;
+        TensorPrimitives.Multiply(onsets, scale, onsets);
         progress?.Invoke(1);
         return new AudioFeatures(frames, mono.Length / (double)sampleRate, chroma, onsets);
     }
