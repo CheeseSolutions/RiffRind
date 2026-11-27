@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using Fretbuzz.Dsp.Primitives;
 
 namespace Fretbuzz.Dsp.Nam;
 
@@ -10,7 +10,7 @@ namespace Fretbuzz.Dsp.Nam;
 /// Layout: frame-major (each frame is a column of channels), channels padded to a multiple of 8 so a frame is one to
 /// four AVX vectors. Each layer processes the whole block before the next one (weights stay in L1). The history a
 /// dilated convolution looks back into is a linear buffer that's rewound (its tail copied to the front) when full,
-/// so no index is wrapped per sample. All memory is native and allocated up front: <see cref="Process"/> doesn't
+/// so no index is wrapped per sample. All memory is native (<see cref="NativeArena"/> says why) and allocated up front: <see cref="Process"/> doesn't
 /// allocate. Not thread-safe: one audio thread.
 /// </summary>
 public sealed unsafe class WaveNet : IDisposable
@@ -21,7 +21,7 @@ public sealed unsafe class WaveNet : IDisposable
 
     private readonly Array[] _arrays;
     private readonly float _headScale;
-    private readonly List<nint> _allocations = [];
+    private readonly NativeArena _memory = new();
     private readonly float* _cond;     // the input block (condition), MaxBlock
     private readonly float* _frame;    // one activated frame (scratch for the 1x1), MaxVectors * Lanes
     private int _pos;                  // write position in every history buffer (frames)
@@ -163,13 +163,7 @@ public sealed unsafe class WaveNet : IDisposable
 
     private static int Pad(int channels) => (channels + Lanes - 1) / Lanes * Lanes;
 
-    private float* Alloc(int floats)
-    {
-        var p = (float*)NativeMemory.AlignedAlloc((nuint)(Math.Max(floats, Lanes) * sizeof(float)), 64);
-        new Span<float>(p, Math.Max(floats, Lanes)).Clear();
-        _allocations.Add((nint)p);
-        return p;
-    }
+    private float* Alloc(int floats) => _memory.Floats(Math.Max(floats, Lanes)); // at least one whole vector
 
     /// <summary>Clears the state and prewarms on silence, like NAM: the output starts at the model's resting point.</summary>
     public void Reset()
@@ -403,7 +397,6 @@ public sealed unsafe class WaveNet : IDisposable
 
     public void Dispose()
     {
-        foreach (var p in _allocations) NativeMemory.AlignedFree((void*)p);
-        _allocations.Clear();
+        _memory.Dispose();
     }
 }

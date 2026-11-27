@@ -1,5 +1,5 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
+using Fretbuzz.Dsp.Primitives;
 
 namespace Fretbuzz.Dsp.Spectral;
 
@@ -7,7 +7,7 @@ namespace Fretbuzz.Dsp.Spectral;
 /// Zero-latency uniformly partitioned convolution (overlap-save, frequency-domain delay line), for cabinet IRs.
 /// Process blocks of exactly <see cref="BlockSize"/> frames: the output of a block depends on that block's input
 /// (no added latency). Cost per block: one forward and one inverse FFT of 2·B, plus P complex multiply-adds per
-/// bin for P = ⌈IR / B⌉ partitions. All memory is native and allocated up front.
+/// bin for P = ⌈IR / B⌉ partitions. All memory is native (<see cref="NativeArena"/> says why) and allocated up front.
 /// </summary>
 public sealed unsafe class Convolver : IDisposable
 {
@@ -21,6 +21,7 @@ public sealed unsafe class Convolver : IDisposable
     private readonly float* _accRe, _accIm;    // [bins]
     private readonly float* _last;             // the previous input block [B]
     private int _head;                         // FDL slot of the newest spectrum
+    private readonly NativeArena _memory = new();
 
     public Convolver(ReadOnlySpan<float> impulse, int blockSize)
     {
@@ -30,12 +31,7 @@ public sealed unsafe class Convolver : IDisposable
         _bins = _n;
         Partitions = Math.Max(1, (impulse.Length + blockSize - 1) / blockSize);
         _fft = new Fft<float>(_n);
-        float* A(int count)
-        {
-            var p = (float*)NativeMemory.AlignedAlloc((nuint)(count * sizeof(float)), 64);
-            new Span<float>(p, count).Clear();
-            return p;
-        }
+        float* A(int count) => _memory.Floats(count);
         _irRe = A(Partitions * _bins); _irIm = A(Partitions * _bins);
         _fdlRe = A(Partitions * _bins); _fdlIm = A(Partitions * _bins);
         _re = A(_n); _im = A(_n); _accRe = A(_bins); _accIm = A(_bins);
@@ -115,13 +111,5 @@ public sealed unsafe class Convolver : IDisposable
         }
     }
 
-    private bool _disposed;
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        foreach (var p in new[] { (nint)_irRe, (nint)_irIm, (nint)_fdlRe, (nint)_fdlIm, (nint)_re, (nint)_im, (nint)_accRe, (nint)_accIm, (nint)_last })
-            NativeMemory.AlignedFree((void*)p);
-    }
+    public void Dispose() => _memory.Dispose();
 }

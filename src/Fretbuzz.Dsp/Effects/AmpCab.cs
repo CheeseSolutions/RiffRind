@@ -108,6 +108,7 @@ public sealed unsafe class Cab : Effect
         internal readonly float* Fifo;      // [2 channels][in 8 | out 8]
         internal int FifoFill;
         internal int Active = -1;           // partition index in use
+        private readonly NativeArena _memory = new();
 
         internal Ir(float[] impulse, float rate)
         {
@@ -115,7 +116,7 @@ public sealed unsafe class Cab : Effect
             Conv = new Convolver[Partitions.Length, 2];
             for (var p = 0; p < Partitions.Length; p++)
                 for (var c = 0; c < 2; c++) Conv[p, c] = new Convolver(impulse, Partitions[p]);
-            Fifo = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(32 * sizeof(float));
+            Fifo = _memory.Floats(32);
         }
 
         private bool _disposed;
@@ -125,7 +126,7 @@ public sealed unsafe class Cab : Effect
             if (_disposed) return;
             _disposed = true;
             foreach (var c in Conv) c.Dispose();
-            System.Runtime.InteropServices.NativeMemory.Free(Fifo);
+            _memory.Dispose();
         }
     }
 

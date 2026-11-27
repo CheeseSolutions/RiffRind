@@ -47,7 +47,8 @@ public unsafe class ConvolverTests(ITestOutputHelper output)
         var x = new float[64];
         fixed (float* p = x)
         {
-            conv.Process(p, p);
+            // Past the JIT's 30-call tier-up threshold first: the thread crossing it can allocate in the runtime.
+            for (var i = 0; i < 100; i++) conv.Process(p, p);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++) conv.Process(p, p);
             Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);

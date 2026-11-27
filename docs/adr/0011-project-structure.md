@@ -97,5 +97,5 @@ A review of the whole code base against this ADR. What it changed:
 
 Left as they are, on purpose:
 
-- The DSP internals stay pointer-based (`Effect.Process(float*, ...)`, `WaveNet`, `Convolver`, `Fft`): spans cost bounds checks in the stereo loops and give no 64-byte alignment.
+- The DSP internals stay pointer-based on native memory (`Effect.Process(float*, ...)`, `WaveNet`, `Convolver`, `DelayLine`, `Oversampler4x`): spans cost bounds checks in the stereo loops and give no 64-byte alignment. Above all, chains, NAM models and IRs are built inside the engine runtime whenever the player changes a tone: their buffers as arrays (hundreds of KB, the large object heap) would add up to gen2 collections that suspend the audio thread. Native memory keeps that heap small and is freed when the old chain is disposed (ADR 0005). Amended 2026-11-27 (review): the buffers belong to one `NativeArena` per owner (`Fretbuzz.Dsp.Primitives`). `Fft<T>` is span-based with managed tables: they are small, and the convolver passes its native buffers to it as spans.
 - Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`.

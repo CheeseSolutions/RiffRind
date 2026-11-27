@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Fretbuzz.Dsp.Primitives;
 
 namespace Fretbuzz.Dsp.Effects;
@@ -25,7 +24,7 @@ public abstract unsafe class Effect : IDisposable
     private int _enabled = 1;
     private Smoother _wet;                             // 0 = dry, 1 = fully processed
     private bool _pendingDiscrete;
-    private readonly List<nint> _native = [];
+    private readonly NativeArena _native = new();
 
     // Resources (amp models, IRs): built on a control thread, handed to the audio thread, retired back.
     private IDisposable? _resource;                    // audio thread's current one
@@ -256,13 +255,7 @@ public abstract unsafe class Effect : IDisposable
     protected abstract void Process(float* left, float* right, int frames);
 
     /// <summary>Zeroed native memory owned by this effect, freed in <see cref="Dispose"/>. Constructor only.</summary>
-    protected float* AllocNative(int floats)
-    {
-        var p = NativeMemory.AlignedAlloc((nuint)(floats * sizeof(float)), 64);
-        NativeMemory.Clear(p, (nuint)(floats * sizeof(float)));
-        _native.Add((nint)p);
-        return (float*)p;
-    }
+    protected float* AllocNative(int floats) => _native.Floats(floats);
 
     public void Dispose()
     {
@@ -270,8 +263,7 @@ public abstract unsafe class Effect : IDisposable
         _resource = null;
         Interlocked.Exchange(ref _pendingResource, null)?.Dispose();
         CollectRetired();
-        foreach (var p in _native) NativeMemory.AlignedFree((void*)p);
-        _native.Clear();
+        _native.Dispose();
         GC.SuppressFinalize(this);
     }
 
