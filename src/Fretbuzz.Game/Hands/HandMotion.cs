@@ -23,6 +23,9 @@ public struct HandPose
     public float Position;
     /// <summary>0: gone (a long rest), 1: there.</summary>
     public float Presence;
+    /// <summary>The picking hand's tapping finger: <see cref="FingerPose.Placed"/> 0 while the hand is at the strings to pick,
+    /// 1 while it is on the neck.</summary>
+    public FingerPose Tap;
 
     /// <summary>Finger 0 (index) to 3 (pinky).</summary>
     [System.Diagnostics.CodeAnalysis.UnscopedRef]
@@ -35,7 +38,8 @@ public struct HandPose
 /// a finger is on its place a moment before its note and presses it at the note; it travels there at a speed a hand
 /// has (longer for further), as early as it is free (it prepares); it stays down after its note until it is needed
 /// elsewhere (the same note again: it never lifts), a lower note on its string wants it off, or a while has passed with nothing coming; it goes along with its note's slide;
-/// with nothing to do for a while it hangs relaxed. In long rests the hand fades out.
+/// with nothing to do for a while it hangs relaxed. In long rests the hand fades out. The picking hand's taps
+/// (<see cref="Fingering.Picking"/>) move one finger of that hand the same way: onto the neck for them, and back.
 /// </summary>
 public sealed class HandMotion
 {
@@ -50,18 +54,28 @@ public sealed class HandMotion
     private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note);
 
     private readonly Hold[][] _holds = new Hold[4][];
+    private readonly Hold[] _taps;
     private readonly double[] _starts, _ends; // every note's start, and the latest end so far (for the presence)
     private readonly HandShift[] _positions;
 
     public HandMotion(Note[] notes, Fingering fingering, int[] nextOnString)
     {
+        var taps = new List<Hold>();
         var holds = new List<Hold>[4];
         for (var f = 0; f < 4; f++) holds[f] = [];
         for (var i = 0; i < notes.Length; i++)
         {
-            var finger = fingering.Fingers[i];
-            if (finger is < 1 or > 4 || fingering.Picking[i]) continue;
             ref readonly var note = ref notes[i];
+            if (fingering.Picking[i])
+            {
+                // The picking hand's tap: its finger stays until the fretting hand's next note on the string (it pulls off to it).
+                var next = nextOnString[i];
+                var off = next >= 0 && !fingering.Picking[next] ? notes[next].Time : double.MaxValue;
+                if (note.Fret > 0) taps.Add(new Hold(note.Time, note.Time + Math.Max(note.Sustain, Touch), off, note.String, note.Fret, note.SlideEnd(), i));
+                continue;
+            }
+            var finger = fingering.Fingers[i];
+            if (finger is < 1 or > 4) continue;
             var list = holds[finger - 1];
             var end = note.Time + Math.Max(note.Sustain, Touch);
             // A lower note on the string (by another finger, or the open string) wants this finger off it.
@@ -118,6 +132,7 @@ public sealed class HandMotion
                 holds[f][h] = hold with { Cut = cut };
             }
         for (var f = 0; f < 4; f++) _holds[f] = [.. holds[f]];
+        _taps = [.. taps];
         _starts = new double[notes.Length];
         _ends = new double[notes.Length];
         var latest = double.MinValue;
@@ -136,6 +151,7 @@ public sealed class HandMotion
     public void At(double time, ref HandPose pose)
     {
         for (var f = 0; f < 4; f++) Finger(_holds[f], time, ref pose[f]);
+        Finger(_taps, time, ref pose.Tap);
 
         // The hand's place: it shifts to each position just before it is needed.
         pose.Position = 1;

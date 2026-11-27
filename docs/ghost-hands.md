@@ -196,6 +196,19 @@ neck seemed to rest on the fingers' first bones, not on the palm):
   hand is under the neck.
 - `tools/Fretbuzz.Takes --fingering <song> [track] --poses --from s --to s` prints the pose every 50 ms.
 
+**The palm is one piece** (asked by the user: it was a tube from the wrist to each knuckle, which read as the
+fingers' bones going on): five thick bars across the hand from the knuckles' row to the wrist, melting together.
+
+**Tapping** (asked by the user for Hurricane's solo, 2026-11-27): the chart's tapped notes are the picking hand's
+(`Fingering.Picking`); `HandMotion` moves one finger of that hand as it moves a fretting finger (`HandPose.Tap`:
+onto the neck half a second before the first tap, staying while taps follow within a second, off the string when
+the fretting hand's next note on it comes: the pull-off). In the view the picking hand fades from the strings at
+the picture's edge to a hand on the neck that comes in from the bridge's side over the lowest string's edge, its
+index on the tapped note (`DrawNeckHand`: the fretting hand's mirror image across the neck; a third `BodyBatch`).
+The fretting hand's fingers stay down under a tap. Not yet: which finger taps, taps the chart doesn't mark
+(the importers drop the fretting hand's taps; stretches no hand makes are not turned into taps), several
+tapping fingers.
+
 Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
 flick, the picking hand (G4). The draw cost is still unmeasured.
 

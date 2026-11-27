@@ -26,7 +26,7 @@ public sealed partial class HighwayView : IDisposable
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
-    private readonly BodyBatch _frettingHand, _pickingHand;
+    private readonly BodyBatch _frettingHand, _pickingHand, _tappingHand;
     /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
     private readonly CapsuleBatch _handMarks;
     private readonly TextBatch _text;
@@ -50,6 +50,7 @@ public sealed partial class HighwayView : IDisposable
         _translucent = new BoxBatch(renderer, 16384);
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
+        _tappingHand = new BodyBatch(renderer);
         _handMarks = new CapsuleBatch(renderer, 64);
         _text = new TextBatch(renderer, font);
         _shapes = new ShapeBatch(renderer, 16384);
@@ -103,7 +104,9 @@ public sealed partial class HighwayView : IDisposable
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
-        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        // The picking hand is at the strings, or on the neck to tap: one fades into the other.
+        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * (1 - _tapping) }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        _tappingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * _tapping }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
@@ -166,6 +169,7 @@ public sealed partial class HighwayView : IDisposable
         _translucent.Dispose();
         _frettingHand.Dispose();
         _pickingHand.Dispose();
+        _tappingHand.Dispose();
         _handMarks.Dispose();
         _text.Dispose();
         _shapes.Dispose();
