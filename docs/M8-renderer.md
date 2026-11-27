@@ -94,10 +94,11 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   the neck, `ViewSettings.Frets`, 22 by default; a chart that goes higher gets more, `Neck.Frets(chart, frets)`,
   and the camera re-plans when it changes). Behind the strings where no notes pass (`HighwayView.Ends.cs`): past the
   nut an open-book headstock, the strings fanning out at one slope to 3+3 tuner posts (`Post`; they never cross);
-  past the last fret the board ends (`Overhang`) and the strings end half a unit later on a plain bridge with a
-  saddle per string (`_bridge`, where a bent string's line ends too). No body: a Les Paul body with pickups was tried
-  and dropped, a coloured body draws the eye from the notes (user's call). The camera shows up to 1.0 past the nut
-  (`EdgeMargin`) and may slide right as far as just past the bridge (`BodyMargin`). The board's widening still runs to `FretScale.Bridge`, not to the drawn bridge.
+  past the last fret the board ends (`Overhang`) and the strings run on out of the picture (`StringsPastBoard`); the
+  bridge isn't drawn, it stays at `FretScale.Bridge`, where a bent string's straight line ends (a drawn bridge just past
+  the board made bent strings kink there). No body: a Les Paul body with pickups was tried and dropped, a coloured body
+  draws the eye from the notes (user's call). The camera shows up to 1.0 past the nut (`EdgeMargin`) and may slide
+  right as far as just past the board's end (`BoardMargin`).
 - **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
   at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
 - **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.

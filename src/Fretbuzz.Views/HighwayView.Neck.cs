@@ -97,13 +97,13 @@ public sealed partial class HighwayView
     private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front = 0)
     {
         var row = RowOf(s, strings);
-        // From its tuner post to the nut, then a fret at a time to the bridge and on to the tailpiece.
+        // From its tuner post to the nut, then a fret at a time, and past the board's end out of the picture.
         var post = Post(row, strings);
         StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
         var prev = 0f;
-        for (var k = 1; k <= _frets + 2; k++)
+        for (var k = 1; k <= _frets + 1; k++)
         {
-            var next = k <= _frets ? FretScale.Wire(k) : k == _frets + 1 ? _bridge : _tail;
+            var next = k <= _frets ? FretScale.Wire(k) : _stringsEnd;
             if (lift != 0 && finger > prev && finger < next)
             {
                 StringPiece(row, prev, finger, finger, lift, thick, deep, color, batch, glow, front);
@@ -139,7 +139,7 @@ public sealed partial class HighwayView
     /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
     /// straight from the nut to the finger and from the finger to the bridge.</summary>
     private float Pushed(float along, float finger, float lift) =>
-        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, _bridge - along) / (_bridge - finger);
+        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, FretScale.Bridge - along) / (FretScale.Bridge - finger);
 
     /// <summary>A fret wire standing up behind the strings at <paramref name="x"/>, from the floor to above the top
     /// string: in pieces leaning along the board's curve.</summary>

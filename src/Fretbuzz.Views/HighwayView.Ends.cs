@@ -5,26 +5,28 @@ namespace Fretbuzz.Views;
 
 /// <summary>
 /// The neck's two ends: past the nut a headstock standing behind the strings (an open-book Les Paul one, the strings
-/// fanning out to their tuner posts, half on each side), past the last fret the end of the board and a plain bridge
-/// where the strings end. Along the neck in <see cref="FretScale"/> units from the nut (negative: the headstock).
+/// fanning out to their tuner posts, half on each side), past the last fret the end of the board, the strings running on
+/// out of the picture toward the bridge. Along the neck in <see cref="FretScale"/> units from the nut (negative: the headstock).
 /// </summary>
 public sealed partial class HighwayView
 {
-    /// <summary>How far the board runs past its last fret, and where the bridge and the tailpiece lie past the board's end.</summary>
-    private const float Overhang = 0.3f, BoardToBridge = 0.5f, BridgeToTail = 0;
+    /// <summary>How far the board runs past its last fret, and how far past its end the strings are drawn (on out of
+    /// the picture, toward the bridge).</summary>
+    private const float Overhang = 0.3f, StringsPastBoard = 4f;
     /// <summary>The headstock's tuner posts: the first one past the nut, the space between two, and how steeply the
     /// strings fan out to them (height per unit along: the same for all, so they never cross).</summary>
     private const float FirstPost = 0.4f, PostStep = 0.38f, PostFan = 0.09f;
     private static readonly Vector4 HeadstockColor = new(0.13f, 0.11f, 0.11f, 1), Metal = new(0.74f, 0.74f, 0.78f, 1);
 
-    /// <summary>Where the board ends, the bridge and the strings' end (the bridge) this frame (along the neck; set by <see cref="Draw"/>).</summary>
-    private float _boardEnd, _bridge, _tail;
+    /// <summary>Where the board ends and how far the strings are drawn this frame (along the neck; set by <see cref="Draw"/>).
+    /// The bridge isn't drawn: it lies at <see cref="FretScale.Bridge"/>, well past the picture, and a bent string runs
+    /// straight from the finger to it, so it bends as gently past the board as a real one.</summary>
+    private float _boardEnd, _stringsEnd;
 
     private void PlaceEnds(int frets)
     {
         _boardEnd = FretScale.Wire(frets) + Overhang;
-        _bridge = _boardEnd + BoardToBridge;
-        _tail = _bridge + BridgeToTail;
+        _stringsEnd = Math.Min(_boardEnd + StringsPastBoard, FretScale.Bridge);
     }
 
     /// <summary>The tuner post of the string on row <paramref name="row"/>: the lower half of the rows goes to posts
@@ -45,7 +47,6 @@ public sealed partial class HighwayView
     private void DrawEnds(int strings)
     {
         DrawHeadstock(strings);
-        DrawBridge(strings);
     }
 
     private void DrawHeadstock(int strings)
@@ -67,21 +68,6 @@ public sealed partial class HighwayView
         {
             var p = Post(row, strings);
             _opaque.Add(new Vector3(Mirror * p.X, p.Y, face + 0.03f), new Vector3(0.06f, 0.06f, 0.03f), Metal, shape: BoxShape.Disc);
-        }
-    }
-
-    /// <summary>Past the board's end the strings run to a plain bridge, a saddle under each, where they end. No body:
-    /// a coloured one draws the eye away from the notes (user's call).</summary>
-    private void DrawBridge(int strings)
-    {
-        var face = FaceZ(_bridge);
-        float bottom = _shape.RowY(0, _bridge) - 0.1f, upper = _shape.RowY(strings - 1, _bridge) + 0.1f;
-        var strung = _shape.ArchZ(_shape.RowY((strings - 1) / 2f, _bridge), _bridge);
-        _opaque.Add(new Vector3(Mirror * _bridge, (bottom + upper) / 2, (face + strung) / 2 - 0.02f), new Vector3(0.06f, (upper - bottom) / 2, (strung - face) / 2), Metal);
-        for (var row = 0; row < strings; row++)
-        {
-            var y = _shape.RowY(row, _bridge);
-            _opaque.Add(new Vector3(Mirror * _bridge, y, _shape.ArchZ(y, _bridge) - 0.025f), new Vector3(0.07f, 0.035f, 0.02f), (Metal * 1.1f) with { W = 1 });
         }
     }
 
