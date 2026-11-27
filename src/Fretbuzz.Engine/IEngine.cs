@@ -30,6 +30,14 @@ public interface IEngine : IDisposable
     void DestroySongStream(SongStream stream);
 
     /// <summary>
+    /// An input feed (ABI 10): mono samples at the device rate that the engine adds to input <paramref name="input"/>
+    /// before its chain, as if the instrument played them (a synthesized part heard through a tone). The taps don't
+    /// hear them. Write into the ring as it drains; a null ring if the input has a feed already. Destroy it when done.
+    /// </summary>
+    NativeFloatRing CreateFeed(int input, int frames);
+    void DestroyFeed(NativeFloatRing feed);
+
+    /// <summary>
     /// Installs an input's effect chain, keeping the running instances of unchanged blocks. Null on success, otherwise
     /// the error (blocks the engine doesn't know are skipped, the rest is installed).
     /// </summary>

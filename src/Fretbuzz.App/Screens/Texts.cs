@@ -185,7 +185,7 @@ internal static class Texts
         ["play.tones.open"] = "tone(s) of this song have no tone of yours: see the pause menu.",
         ["tones.title"] = "Tones",
         ["tones.own"] = "My own tone",
-        ["tones.help"] = "Choose which of your tones plays for each tone of the song. Listen plays the song where it is used, your guitar through your choice.",
+        ["tones.help"] = "Choose which of your tones plays for each tone of the song. Listen plays the part where it is used on a guitar of ours, through your choice, without the song.",
         ["tones.plays"] = "Plays with",
         ["tones.listen"] = "Listen",
         ["tones.stop"] = "Stop",

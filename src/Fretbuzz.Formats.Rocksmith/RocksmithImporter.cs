@@ -67,6 +67,7 @@ public static class RocksmithImporter
 
             var info = ArrangementInfo(attributes, arrangement, stem);
             var track = RocksmithConvert.ToTrack(sng, info);
+            track.Sections = RocksmithConvert.Sections(sng); // each arrangement has its own; see below
             var songKey = (string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))];
             if (!songs.TryGetValue(songKey, out var s))
             {
@@ -95,6 +96,11 @@ public static class RocksmithImporter
         foreach (var (song, tracks) in songs.Values)
         {
             song.Tracks = [.. tracks.OrderBy(t => t.Order).Select(t => t.Track)];
+            // The song's sections are the main part's (lead first), not whichever arrangement the archive lists
+            // first; a part keeps its own only where they differ.
+            if (song.Tracks.Count > 0 && song.Tracks[0].Sections is { Count: > 0 } main) song.Sections = main;
+            foreach (var t in song.Tracks)
+                if (t.Sections is null || t.Sections.Count == 0 || t.Sections.SequenceEqual(song.Sections)) t.Sections = null;
             // Its words: by the song's key, or the only words of an archive with one song.
             var words = lyrics.FirstOrDefault(l => songs.TryGetValue(l.SongKey, out var s) && ReferenceEquals(s.Song, song)).Lyrics
                 ?? (songs.Count == 1 && lyrics.Count == 1 ? lyrics[0].Lyrics : null);

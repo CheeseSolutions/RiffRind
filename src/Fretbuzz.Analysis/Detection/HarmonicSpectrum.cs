@@ -13,7 +13,7 @@ public sealed class HarmonicSpectrum
     public const int Padded = 8192;
     private const double MaxPartialHz = 5000;
     private readonly int _rate;
-    private readonly FftDouble _fft = new(Padded);
+    private readonly Fft<double> _fft = new(Padded);
     private readonly double[] _re = new double[Padded], _im = new double[Padded];
     private readonly double[] _scratch = new double[Padded / 2];
 
@@ -32,7 +32,7 @@ public sealed class HarmonicSpectrum
         Array.Clear(_re);
         Array.Clear(_im);
         for (var i = 0; i < length; i++) _re[i] = samples[i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (length - 1)));
-        _fft.Transform(_re, _im);
+        _fft.Forward(_re, _im);
         for (var k = 0; k < Padded / 2; k++) magnitudes[k] = Math.Sqrt(_re[k] * _re[k] + _im[k] * _im[k]);
     }
 

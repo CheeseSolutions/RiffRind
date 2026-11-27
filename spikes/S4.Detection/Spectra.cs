@@ -8,7 +8,7 @@ public sealed class Spectra
     public const int Window = 2048, Padded = 8192;
     private readonly float[] _x;
     private readonly int _rate;
-    private readonly FftDouble _fft = new(Padded);
+    private readonly Fft<double> _fft = new(Padded);
     private readonly double[] _re = new double[Padded], _im = new double[Padded], _hann = new double[Window];
 
     public Spectra(float[] samples, int sampleRate)
@@ -34,7 +34,7 @@ public sealed class Spectra
             var w = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (length - 1));
             _re[i] = j >= 0 && j < _x.Length ? _x[j] * w : 0;
         }
-        _fft.Transform(_re, _im);
+        _fft.Forward(_re, _im);
         var m = new double[Padded / 2];
         for (var k = 0; k < m.Length; k++) m[k] = Math.Sqrt(_re[k] * _re[k] + _im[k] * _im[k]);
         return m;

@@ -124,7 +124,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
                 session.VolumeDb = volume;
             }
         }
-        if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell, play.Practice));
+        if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (ui.Button(_more ? _moreHide : _moreShow)) _more = !_more;
         if (_more) DrawMore(ui, take);

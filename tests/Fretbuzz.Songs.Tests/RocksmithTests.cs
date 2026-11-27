@@ -100,9 +100,11 @@ public sealed class RocksmithTests : IDisposable
         Assert.Contains("key", e.Message);
     }
 
-    internal string Dlc(RocksmithKeys keys, bool withBass = true, int blockSize = 65536)
+    internal string Dlc(RocksmithKeys keys, bool withBass = true, int blockSize = 65536, SngSection[]? bassSections = null)
     {
         var (sng, _, _) = FromXml(Charts.DropDLead);
+        var (bassSng, _, _) = FromXml(Charts.DropDLead);
+        if (bassSections is not null) bassSng.Sections = bassSections;
         var manifest = """
             {"Entries":{"ABC":{"Attributes":{"ArrangementName":"Lead","SongName":"Packed Song","ArtistName":"Packer","AlbumName":"Disc",
              "SongYear":1999,"SongLength":6.0,"SongKey":"PackedSong","CapoFret":0,"CentOffset":0,
@@ -112,22 +114,40 @@ public sealed class RocksmithTests : IDisposable
             """;
         var bassManifest = manifest.Replace("\"Lead\"", "\"Bass\"").Replace("\"pathLead\":1", "\"pathLead\":0").Replace("\"pathBass\":0", "\"pathBass\":1")
             .Replace("\"string0\":-2", "\"string0\":0");
-        var files = new List<(string, byte[])>
+        var files = new List<(string, byte[])>();
+        // The archive lists the bass first (as Hurricane's does); the song's sections must still be the lead's.
+        if (withBass)
         {
+            files.Add(("manifests/songs_dlc_packedsong/packedsong_bass.json", Encoding.UTF8.GetBytes(bassManifest)));
+            files.Add(("songs/bin/generic/packedsong_bass.sng", Sng.Pack(TestFiles.SngData(bassSng), keys.SngPc!, new byte[16])));
+        }
+        files.AddRange(
+        [
             ("manifests/songs_dlc_packedsong/packedsong_lead.json", Encoding.UTF8.GetBytes(manifest)),
             ("songs/bin/generic/packedsong_lead.sng", Sng.Pack(TestFiles.SngData(sng), keys.SngPc!, new byte[16])),
             ("songs/bin/generic/packedsong_vocals.sng", [1, 2, 3]),
             ("audio/windows/123.wem", new byte[300_000]),
             ("audio/windows/456.wem", new byte[100]),
-        };
-        if (withBass)
-        {
-            files.Add(("manifests/songs_dlc_packedsong/packedsong_bass.json", Encoding.UTF8.GetBytes(bassManifest)));
-            files.Add(("songs/bin/generic/packedsong_bass.sng", Sng.Pack(TestFiles.SngData(sng), keys.SngPc!, new byte[16])));
-        }
+        ]);
         var path = Path.Combine(Folder ?? _dir, $"packed_{Guid.NewGuid():N}_p.psarc");
         File.WriteAllBytes(path, TestFiles.Psarc(files, keys.Psarc, blockSize));
         return path;
+    }
+
+    [Fact]
+    public void Each_arrangement_keeps_its_own_sections_and_the_song_has_the_leads()
+    {
+        var song = Assert.Single(RocksmithImporter.Import(Dlc(_keys, bassSections: [new SngSection("noguitar", 0, 6)]), _keys, []));
+        var (lead, bass) = (song.Tracks[0], song.Tracks[1]);
+        Assert.Equal(["Intro", "Solo"], song.Sections.Select(s => s.Name));
+        Assert.Null(lead.Sections);
+        Assert.Equal(["No guitar"], bass.Sections!.Select(s => s.Name));
+        Assert.Same(song.Sections, song.SectionsOf(lead));
+        Assert.Equal("No guitar", new Fretbuzz.Game.ChartData(song, bass).Sections[0].Name);
+
+        // The same sections everywhere: no part keeps a copy.
+        var same = Assert.Single(RocksmithImporter.Import(Dlc(_keys), _keys, []));
+        Assert.All(same.Tracks, t => Assert.Null(t.Sections));
     }
 
     [Fact]

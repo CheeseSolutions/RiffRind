@@ -1,5 +1,6 @@
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Sync;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Game.Sync;
 
@@ -147,23 +148,19 @@ public static class AudioAligner
 
     private static void Sharpen(Span<float> v)
     {
-        var mean = 0f;
-        foreach (var x in v) mean += x;
-        mean /= v.Length;
-        for (var i = 0; i < v.Length; i++) v[i] = Math.Max(0, v[i] - mean);
+        TensorPrimitives.Subtract(v, TensorPrimitives.Average<float>(v), v);
+        TensorPrimitives.Max(v, 0f, v);
     }
 
     private static void Normalize(Span<float> v)
     {
-        var sum = 0f;
-        foreach (var x in v) sum += x * x;
-        if (sum < 1e-12f)
+        var norm = TensorPrimitives.Norm<float>(v);
+        if (norm < 1e-6f)
         {
             v.Fill(1 / MathF.Sqrt(v.Length)); // silence: equally unlike every chord
             return;
         }
-        var scale = 1 / MathF.Sqrt(sum);
-        for (var i = 0; i < v.Length; i++) v[i] *= scale;
+        TensorPrimitives.Divide(v, norm, v);
     }
 
     // ---- Roughly: dynamic time warping over chroma ----
@@ -208,8 +205,7 @@ public static class AudioAligner
                 for (var f = from; f < to; f++)
                     for (var c = 0; c < 12; c++) frame[c] += audio.Chroma[f * 12 + c];
                 // Chroma is a compressed level: a near-silent frame has a small sum.
-                var sum = 0f;
-                foreach (var x in frame) sum += x;
+                var sum = TensorPrimitives.Sum<float>(frame);
                 if (sum < 0.5f * 12 * (to - from) * 0.1f) frame.Clear();
                 // Drums and noise raise every class alike: only what stands out of the frame's average is pitch.
                 else Sharpen(frame);

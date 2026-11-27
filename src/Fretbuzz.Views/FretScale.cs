@@ -16,6 +16,9 @@ internal static class FretScale
     private static readonly float Ratio = MathF.Pow(2, -Taper / 12);
     private static readonly float Sum = First / (1 - Ratio);
 
+    /// <summary>The distance from the nut to the bridge: where the wires would end (a real neck's spaces add up to the scale length).</summary>
+    public static float Bridge => Sum;
+
     /// <summary>The distance from the nut to fret wire <paramref name="fret"/> (fractions allowed; below 0 continues past the nut).</summary>
     public static float Wire(float fret) => Sum * (1 - MathF.Pow(Ratio, fret));
 

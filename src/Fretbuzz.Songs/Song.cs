@@ -38,6 +38,9 @@ public sealed class Song
         Sections.Insert(0, new Section(name, Math.Min(0, first), start));
     }
 
+    /// <summary>The sections of a part: its own (<see cref="Track.Sections"/>) or else the song's.</summary>
+    public List<Section> SectionsOf(Track? track) => track?.Sections is { Count: > 0 } own ? own : Sections;
+
     /// <summary>The end of the last note, beat or section, or the declared length.</summary>
     public double Length => Math.Max(Info.Length, Math.Max(
         Beats.Count > 0 ? Beats[^1].Time : 0,
@@ -120,6 +123,12 @@ public sealed class Track
     public string BaseTone { get; set; } = "";
     /// <summary>Tone changes (Rocksmith tone names) over time.</summary>
     public List<ToneChange> Tones { get; set; } = [];
+    /// <summary>
+    /// The part's own sections where they differ from the song's (each Rocksmith arrangement has its own: the rhythm
+    /// part plays a "Verse" where the bass has "No guitar"); null to use <see cref="Song.Sections"/>.
+    /// See <see cref="Song.SectionsOf"/>.
+    /// </summary>
+    public List<Section>? Sections { get; set; }
 
     /// <summary>Every tone the track names, the base tone first, each once.</summary>
     public IReadOnlyList<string> ToneNames

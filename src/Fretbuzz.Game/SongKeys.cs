@@ -20,14 +20,18 @@ public static class SongKeys
     /// <summary>How close the relative key may fit and still win when the song starts or ends on its tonic.</summary>
     private const double RelativeMargin = 0.12;
 
-    /// <summary>The song's key and one per section (same length as <see cref="Song.Sections"/>); null keys when nothing sounds.</summary>
-    public static (MusicalKey? Song, MusicalKey?[] Sections) Find(Song song)
+    /// <summary>
+    /// The song's key and one per section (same length as <paramref name="marks"/>, the song's by default); null
+    /// keys when nothing sounds.
+    /// </summary>
+    public static (MusicalKey? Song, MusicalKey?[] Sections) Find(Song song, IReadOnlyList<Section>? marks = null)
     {
+        marks ??= song.Sections;
         var tracks = song.Tracks.Where(t => !t.IsAlternate && t.Tuning.Length > 0).ToList();
         if (tracks.Count == 0) tracks = [.. song.Tracks.Where(t => t.Tuning.Length > 0)];
 
         var total = new double[12];
-        var sections = new double[song.Sections.Count][];
+        var sections = new double[marks.Count][];
         for (var i = 0; i < sections.Length; i++) sections[i] = new double[12];
         var amounts = new double[sections.Length];
         (double Time, int Pitch) first = (double.MaxValue, 0), last = (double.MinValue, 0);
@@ -46,7 +50,7 @@ public static class SongKeys
                 var pitch = track.Pitch(note);
                 var pc = (pitch % 12 + 12) % 12;
                 total[pc] += weight;
-                var s = SectionOf(song.Sections, note.Time);
+                var s = SectionOf(marks, note.Time);
                 if (s >= 0) { sections[s][pc] += weight; amounts[s] += weight; }
                 if (note.Time < first.Time - 1e-4 || (Math.Abs(note.Time - first.Time) <= 1e-4 && pitch < first.Pitch)) first = (note.Time, pitch);
                 if (note.Time > last.Time + 1e-4 || (Math.Abs(note.Time - last.Time) <= 1e-4 && pitch < last.Pitch)) last = (note.Time, pitch);
@@ -94,7 +98,7 @@ public static class SongKeys
     private static bool Pitched(Note n) =>
         !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
 
-    private static int SectionOf(List<Section> sections, double time)
+    private static int SectionOf(IReadOnlyList<Section> sections, double time)
     {
         for (var i = sections.Count - 1; i >= 0; i--)
             if (sections[i].Start <= time + 1e-6) return i;

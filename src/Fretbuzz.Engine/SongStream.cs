@@ -119,11 +119,13 @@ public readonly unsafe struct SongStream
     }
 
     /// <summary>
-    /// Audio thread: adds the next <paramref name="frames"/> song frames to the mix (fading on pause/resume and gain
-    /// changes) and publishes the clock for this cycle. Never allocates, blocks or waits.
+    /// Audio thread: adds the next song frames to the mix, as many as <paramref name="mixL"/> holds (fading on
+    /// pause/resume and gain changes), and publishes the clock for this cycle. Never allocates, blocks or waits.
     /// </summary>
-    public void Mix(float* mixL, float* mixR, int frames, int sampleRate, long cycleNs)
+    public void Mix(Span<float> mixL, Span<float> mixR, int sampleRate, long cycleNs)
     {
+        var frames = mixL.Length;
+        mixR = mixR[..frames];
         ref var busy = ref *(int*)(_p + BusyOffset);
         if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return; // the app is flushing: skip one cycle
         var playing = Volatile.Read(ref *(int*)(_p + PlayingOffset)) != 0;
@@ -146,11 +148,13 @@ public readonly unsafe struct SongStream
         {
             var n = Math.Min(Chunk, frames - offset);
             var got = ring.Read(buffer[..(n * 2)]) / 2;
-            for (var i = 0; i < got; i++)
+            var l = mixL.Slice(offset, got);
+            var r = mixR.Slice(offset, got);
+            for (var i = 0; i < l.Length; i++)
             {
                 gain += step;
-                mixL[offset + i] += buffer[2 * i] * gain;
-                mixR[offset + i] += buffer[2 * i + 1] * gain;
+                l[i] += buffer[2 * i] * gain;
+                r[i] += buffer[2 * i + 1] * gain;
             }
             gain += step * (n - got);
             read += got;

@@ -9,9 +9,9 @@ public sealed unsafe class PluginBridgeTests
     private struct Gain(float gain) : IBridgeProcessor
     {
         public int Resets;
-        public void Process(float* left, float* right, int frames)
+        public void Process(Span<float> left, Span<float> right)
         {
-            for (var i = 0; i < frames; i++) { left[i] *= gain; if (right != null) right[i] *= gain; }
+            for (var i = 0; i < left.Length; i++) { left[i] *= gain; if (!right.IsEmpty) right[i] *= gain; }
         }
         public void Reset() => Resets++;
     }
@@ -29,7 +29,7 @@ public sealed unsafe class PluginBridgeTests
         var x = (float[])input.Clone();
         var dry = new float[n];
         var dry2 = new float[n];
-        fixed (float* p = x, d = dry, d2 = dry2) block.Run(p, null, n, d, d2);
+        block.Run(x.AsSpan(0, n), default, dry, dry2);
         return x;
     }
 
@@ -94,7 +94,7 @@ public sealed unsafe class PluginBridgeTests
     private struct Reuser : IBridgeProcessor
     {
         public HostBlock Block;
-        public void Process(float* left, float* right, int frames)
+        public void Process(Span<float> left, Span<float> right)
         {
             for (var i = 0; i < PluginBridge.Slots; i++) Run(Block, new float[32], 32);
         }

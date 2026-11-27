@@ -10,7 +10,7 @@ namespace Fretbuzz.Plugins;
 /// is control-thread API. The plugin object is swapped (hot reload, rate change) through a pending slot the
 /// processing thread picks up, and the replaced one comes back through a retired slot to be disposed here.
 /// </summary>
-public sealed unsafe class PluginInstance
+public sealed class PluginInstance
 {
     private readonly float[] _targets;    // control → processing
     private readonly float[] _applied;    // processing thread
@@ -127,7 +127,7 @@ public sealed unsafe class PluginInstance
     /// Processing thread: one block in place. Never throws; a plugin exception stops the plugin (the block then passes
     /// its input through) and is shown in the UI.
     /// </summary>
-    internal void Run(float* left, float* right, int frames)
+    internal void Run(Span<float> left, Span<float> right)
     {
         var pending = Volatile.Read(ref _pending);
         if (pending is not null)
@@ -153,7 +153,7 @@ public sealed unsafe class PluginInstance
                 _applied[i] = t;
                 effect.SetParam(i, t);
             }
-            effect.Process(new Span<float>(left, frames), right == null ? [] : new Span<float>(right, frames));
+            effect.Process(left, right);
         }
         catch (Exception e)
         {

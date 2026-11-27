@@ -1,6 +1,5 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
+using Fretbuzz.Dsp.Primitives;
 
 namespace Fretbuzz.Dsp.Spectral;
 
@@ -8,20 +7,21 @@ namespace Fretbuzz.Dsp.Spectral;
 /// Zero-latency uniformly partitioned convolution (overlap-save, frequency-domain delay line), for cabinet IRs.
 /// Process blocks of exactly <see cref="BlockSize"/> frames: the output of a block depends on that block's input
 /// (no added latency). Cost per block: one forward and one inverse FFT of 2·B, plus P complex multiply-adds per
-/// bin for P = ⌈IR / B⌉ partitions. All memory is native and allocated up front.
+/// bin for P = ⌈IR / B⌉ partitions. All memory is native (<see cref="NativeArena"/> says why) and allocated up front.
 /// </summary>
 public sealed unsafe class Convolver : IDisposable
 {
     public int BlockSize { get; }
     public int Partitions { get; }
-    private readonly int _n, _bins;            // FFT size 2B; bins stored (the full complex spectrum, padded to 8)
-    private readonly Fft _fft;
-    private readonly float* _irRe, _irIm;      // [P][bins]
-    private readonly float* _fdlRe, _fdlIm;    // [P][bins]: spectra of the last P input frames (ring)
-    private readonly float* _re, _im;          // FFT work
-    private readonly float* _accRe, _accIm;    // [bins]
-    private readonly float* _last;             // the previous input block [B]
-    private int _head;                         // FDL slot of the newest spectrum
+    private readonly int _n, _bins;              // FFT size 2B; bins stored (the full complex spectrum, padded to 8)
+    private readonly Fft<float> _fft;
+    private readonly NativeBuffer _irRe, _irIm;  // [P][bins]
+    private readonly NativeBuffer _fdlRe, _fdlIm; // [P][bins]: spectra of the last P input frames (ring)
+    private readonly NativeBuffer _re, _im;      // FFT work
+    private readonly NativeBuffer _accRe, _accIm; // [bins]
+    private readonly NativeBuffer _last;         // the previous input block [B]
+    private int _head;                           // FDL slot of the newest spectrum
+    private readonly NativeArena _memory = new();
 
     public Convolver(ReadOnlySpan<float> impulse, int blockSize)
     {
@@ -30,92 +30,90 @@ public sealed unsafe class Convolver : IDisposable
         _n = 2 * blockSize;
         _bins = _n;
         Partitions = Math.Max(1, (impulse.Length + blockSize - 1) / blockSize);
-        _fft = new Fft(_n);
-        float* A(int count)
-        {
-            var p = (float*)NativeMemory.AlignedAlloc((nuint)(count * sizeof(float)), 64);
-            new Span<float>(p, count).Clear();
-            return p;
-        }
-        _irRe = A(Partitions * _bins); _irIm = A(Partitions * _bins);
-        _fdlRe = A(Partitions * _bins); _fdlIm = A(Partitions * _bins);
-        _re = A(_n); _im = A(_n); _accRe = A(_bins); _accIm = A(_bins);
-        _last = A(blockSize);
+        _fft = new Fft<float>(_n);
+        _irRe = _memory.Floats(Partitions * _bins); _irIm = _memory.Floats(Partitions * _bins);
+        _fdlRe = _memory.Floats(Partitions * _bins); _fdlIm = _memory.Floats(Partitions * _bins);
+        _re = _memory.Floats(_n); _im = _memory.Floats(_n); _accRe = _memory.Floats(_bins); _accIm = _memory.Floats(_bins);
+        _last = _memory.Floats(blockSize);
 
-        // Partition spectra: each IR slice zero-padded to 2B. 1/N for the unscaled inverse is folded in here.
+        // Partition spectra: each IR slice zero-padded to 2B. 1/N of the inverse is folded in here.
         var scale = 1f / _n;
+        Span<float> re = _re, im = _im;
         for (var p = 0; p < Partitions; p++)
         {
-            new Span<float>(_re, _n).Clear();
-            new Span<float>(_im, _n).Clear();
-            for (var i = 0; i < blockSize; i++)
-            {
-                var k = p * blockSize + i;
-                if (k < impulse.Length) _re[i] = impulse[k] * scale;
-            }
-            _fft.Transform(_re, _im);
-            Buffer.MemoryCopy(_re, _irRe + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
-            Buffer.MemoryCopy(_im, _irIm + p * _bins, _bins * sizeof(float), _bins * sizeof(float));
+            re.Clear();
+            im.Clear();
+            var slice = impulse[Math.Min(p * blockSize, impulse.Length)..Math.Min((p + 1) * blockSize, impulse.Length)];
+            for (var i = 0; i < slice.Length; i++) re[i] = slice[i] * scale;
+            _fft.Forward(re, im);
+            re[.._bins].CopyTo(Spectrum(_irRe, p));
+            im[.._bins].CopyTo(Spectrum(_irIm, p));
         }
     }
+
+    /// <summary>Partition (or FDL slot) <paramref name="p"/> of a [P][bins] buffer.</summary>
+    private Span<float> Spectrum(NativeBuffer buffer, int p) => buffer.Slice(p * _bins, _bins);
 
     public void Reset()
     {
-        new Span<float>(_fdlRe, Partitions * _bins).Clear();
-        new Span<float>(_fdlIm, Partitions * _bins).Clear();
-        new Span<float>(_last, BlockSize).Clear();
+        _fdlRe.Span.Clear();
+        _fdlIm.Span.Clear();
+        _last.Span.Clear();
     }
 
     /// <summary>Convolves one block of <see cref="BlockSize"/> frames (may be in place).</summary>
-    public void Process(float* input, float* output)
+    public void Process(ReadOnlySpan<float> input, Span<float> output)
     {
         var b = BlockSize;
+        if (input.Length != b || output.Length != b) throw new ArgumentException($"Blocks are {b} frames.");
+        Span<float> re = _re, im = _im, accRe = _accRe, accIm = _accIm;
+
         // Overlap-save input: [previous block, this block].
-        Buffer.MemoryCopy(_last, _re, b * sizeof(float), b * sizeof(float));
-        Buffer.MemoryCopy(input, _re + b, b * sizeof(float), b * sizeof(float));
-        Buffer.MemoryCopy(input, _last, b * sizeof(float), b * sizeof(float));
-        new Span<float>(_im, _n).Clear();
-        _fft.Transform(_re, _im);
+        _last.Span.CopyTo(re);
+        input.CopyTo(re[b..]);
+        input.CopyTo(_last);
+        im.Clear();
+        _fft.Forward(re, im);
 
         // Newest spectrum into the delay line.
         _head = _head == 0 ? Partitions - 1 : _head - 1;
-        Buffer.MemoryCopy(_re, _fdlRe + _head * _bins, _bins * sizeof(float), _bins * sizeof(float));
-        Buffer.MemoryCopy(_im, _fdlIm + _head * _bins, _bins * sizeof(float), _bins * sizeof(float));
+        re[.._bins].CopyTo(Spectrum(_fdlRe, _head));
+        im[.._bins].CopyTo(Spectrum(_fdlIm, _head));
 
         // acc = Σ_p X[t−p] · H[p]
-        new Span<float>(_accRe, _bins).Clear();
-        new Span<float>(_accIm, _bins).Clear();
+        accRe.Clear();
+        accIm.Clear();
+        float* xr = _fdlRe.Pointer, xi = _fdlIm.Pointer, hr = _irRe.Pointer, hi = _irIm.Pointer, ar = _accRe.Pointer, ai = _accIm.Pointer;
         for (var p = 0; p < Partitions; p++)
         {
             var slot = _head + p;
             if (slot >= Partitions) slot -= Partitions;
-            ComplexMac(_fdlRe + slot * _bins, _fdlIm + slot * _bins, _irRe + p * _bins, _irIm + p * _bins, _accRe, _accIm, _bins);
+            var x = slot * _bins;
+            var h = p * _bins;
+            ComplexMac(xr + x, xi + x, hr + h, hi + h, ar, ai, _bins);
         }
 
         // Back to time; the second half is the valid (non-aliased) part.
-        _fft.Transform(_accRe, _accIm, inverse: true);
-        Buffer.MemoryCopy(_accRe + b, output, b * sizeof(float), b * sizeof(float));
+        _fft.Inverse(accRe, accIm, scale: false);
+        accRe.Slice(b, b).CopyTo(output);
     }
 
+    /// <summary>
+    /// a += x · h over <paramref name="n"/> bins of split complex arrays. <see cref="Vector{T}"/> is the widest the CPU
+    /// does (AVX2 or NEON). Pointers into the arena's buffers: spans (per-partition slices) and refs measured 5–8 %
+    /// slower with long IRs (fbbench conv 500).
+    /// </summary>
     private static void ComplexMac(float* xr, float* xi, float* hr, float* hi, float* ar, float* ai, int n)
     {
         var i = 0;
-        if (Vector256.IsHardwareAccelerated)
-            for (; i + 8 <= n; i += 8)
-            {
-                var a = Vector256.Load(xr + i); var bb = Vector256.Load(xi + i);
-                var c = Vector256.Load(hr + i); var d = Vector256.Load(hi + i);
-                Vector256.FusedMultiplyAdd(a, c, Vector256.FusedMultiplyAdd(-bb, d, Vector256.Load(ar + i))).Store(ar + i);
-                Vector256.FusedMultiplyAdd(a, d, Vector256.FusedMultiplyAdd(bb, c, Vector256.Load(ai + i))).Store(ai + i);
-            }
-        else if (Vector128.IsHardwareAccelerated)
-            for (; i + 4 <= n; i += 4)
-            {
-                var a = Vector128.Load(xr + i); var bb = Vector128.Load(xi + i);
-                var c = Vector128.Load(hr + i); var d = Vector128.Load(hi + i);
-                (Vector128.Load(ar + i) + a * c - bb * d).Store(ar + i);
-                (Vector128.Load(ai + i) + a * d + bb * c).Store(ai + i);
-            }
+        var w = Vector<float>.Count;
+        for (; i + w <= n; i += w)
+        {
+            var a = Vector.Load(xr + i); var b = Vector.Load(xi + i);
+            var c = Vector.Load(hr + i); var d = Vector.Load(hi + i);
+            Vector.FusedMultiplyAdd(a, c, Vector.FusedMultiplyAdd(-b, d, Vector.Load(ar + i))).Store(ar + i);
+            Vector.FusedMultiplyAdd(a, d, Vector.FusedMultiplyAdd(b, c, Vector.Load(ai + i))).Store(ai + i);
+        }
         for (; i < n; i++)
         {
             ar[i] += xr[i] * hr[i] - xi[i] * hi[i];
@@ -123,14 +121,5 @@ public sealed unsafe class Convolver : IDisposable
         }
     }
 
-    private bool _disposed;
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        _fft.Dispose();
-        foreach (var p in new[] { (nint)_irRe, (nint)_irIm, (nint)_fdlRe, (nint)_fdlIm, (nint)_re, (nint)_im, (nint)_accRe, (nint)_accIm, (nint)_last })
-            NativeMemory.AlignedFree((void*)p);
-    }
+    public void Dispose() => _memory.Dispose();
 }

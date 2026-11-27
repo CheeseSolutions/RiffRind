@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp.Spectral;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Analysis;
 
@@ -15,7 +16,7 @@ public readonly record struct Pitch(double Frequency, double Clarity, double Rms
 public sealed class PitchDetector
 {
     private readonly int _window;
-    private readonly FftDouble _fft;
+    private readonly Fft<double> _fft;
     private readonly double[] _re, _im, _nsdf, _specRe, _specIm, _acRe, _acIm, _signal, _refineWindow, _refineSignal;
 
     /// <param name="window">Samples per analysis. 4096 at 48 kHz holds 2.5 periods of a 31 Hz low B (5-string bass).</param>
@@ -23,7 +24,7 @@ public sealed class PitchDetector
     public PitchDetector(int window = 4096, double minFrequency = 25, double maxFrequency = 1500, int refineWindow = 16384)
     {
         _window = window;
-        _fft = new FftDouble((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(2 * window)));
+        _fft = new Fft<double>((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(2 * window)));
         _re = new double[_fft.Size];
         _im = new double[_fft.Size];
         _nsdf = new double[window];
@@ -67,9 +68,7 @@ public sealed class PitchDetector
         if (samples.Length < _window) throw new ArgumentException($"Need {_window} samples.", nameof(samples));
         var x = samples[^_window..];
 
-        double energy = 0;
-        for (var i = 0; i < _window; i++) energy += x[i] * (double)x[i];
-        var rms = Math.Sqrt(energy / _window);
+        double rms = TensorPrimitives.Norm(x) / MathF.Sqrt(_window);
         if (rms < SilenceRms) return new Pitch(0, 0, rms);
 
         for (var i = 0; i < _window; i++) _signal[i] = x[i];
@@ -139,7 +138,7 @@ public sealed class PitchDetector
         Array.Clear(re);
         Array.Clear(im);
         Array.Copy(signal, re, _window);
-        _fft.Transform(re, im);
+        _fft.Forward(re, im);
     }
 
     /// <summary>NSDF n(τ) = 2 r(τ) / m(τ); r from |X|² (inverse FFT), m(τ) = Σ x[j]² + x[j+τ]² updated incrementally.</summary>
@@ -150,9 +149,8 @@ public sealed class PitchDetector
             _acRe[i] = specRe[i] * specRe[i] + specIm[i] * specIm[i];
             _acIm[i] = 0;
         }
-        _fft.Transform(_acRe, _acIm, inverse: true);
-        double m = 0;
-        for (var i = 0; i < _window; i++) m += 2 * x[i] * x[i];
+        _fft.Inverse(_acRe, _acIm);
+        double m = 2 * TensorPrimitives.SumOfSquares(x);
         for (var tau = 0; tau < _window; tau++)
         {
             if (tau > 0) m -= x[tau - 1] * x[tau - 1] + x[_window - tau] * x[_window - tau];

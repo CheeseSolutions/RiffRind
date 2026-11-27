@@ -36,6 +36,7 @@ public sealed class AppHost : IDisposable
         Session = new SongSession(engine, () => Engine.Status, Settings.Session);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
+        Audition = new PartAudition(Engine);
     }
 
     public AppPaths Paths { get; }
@@ -57,6 +58,8 @@ public sealed class AppHost : IDisposable
     public SongTones SongTones { get; }
     /// <summary>Recording the player's DI and processed sound into files.</summary>
     public TakeRecording Recording { get; }
+    /// <summary>A part played by a synthesized guitar through a seat's tone (the song tones' Listen).</summary>
+    public PartAudition Audition { get; }
 
     /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
     public Task<(Song? Song, string? Error)> LoadSong(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
@@ -139,6 +142,7 @@ public sealed class AppHost : IDisposable
     public void Dispose()
     {
         Recording.Dispose();
+        Audition.Dispose();
         Session.Dispose();
         Tones.Chains.Native.FlushStates(); // the newest plugin states into the tones
         Settings.Flush();

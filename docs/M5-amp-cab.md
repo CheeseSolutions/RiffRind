@@ -43,7 +43,7 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 **A2** was added after the first user test, when every TONE3000 download failed with "SlimmableContainer isn't supported":
 - `A2.nam`, NAM's MIT example, is a test fixture: −121 dB error energy against the reference at blocks of 1, 64 and 200 frames.
 - One of the user's own captures (Marshall JVM 01) measured −119 dB against the reference. Captures aren't committed because of their licenses; set `FRETBUZZ_NAM_REF_DIR` to compare your own.
-- **CPU** (NativeAOT x86-64-v3, 64 frames): A2 full size uses 10.2 % of one core, A1 standard 6.4 %.
+- **CPU** (NativeAOT x86-64-v3, 64 frames): A2 full size uses 10.2 % of one core, A1 standard 6.4 %. Since the per-width frames (2026-11-27, `docs/spikes/S3-nam-cpu.md`): A2 6.0 %, A1 standard 4.4 %.
 
 **Live:** PipeWire, Rocksmith cable, 128 frames, chain gate → NAM A1 standard → cab (200 ms) → reverb.
 

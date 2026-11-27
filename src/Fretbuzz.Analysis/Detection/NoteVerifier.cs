@@ -1,5 +1,6 @@
 
 using Fretbuzz.Music;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Analysis.Detection;
 
@@ -333,9 +334,7 @@ public sealed class NoteVerifier
     {
         var length = HoldWindow(h.Midi);
         var samples = Segment(at - length / 2, length);
-        double sumSq = 0;
-        foreach (var x in samples) sumSq += x * x;
-        var level = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sumSq / length)) / NoiseFloor);
+        var level = LevelDb(samples);
         _spectrum.Transform(samples, _hold);
         var floor = _spectrum.Floor(_hold);
         var salience = _spectrum.Salience(_hold, h.Midi, floor, h.Others, cents: h.Cents);
@@ -387,6 +386,10 @@ public sealed class NoteVerifier
     }
 
     /// <summary>Copies stream samples [start, start + length) into <see cref="_segment"/> (zeros outside the history).</summary>
+    /// <summary>RMS level over the noise floor, in dB.</summary>
+    private double LevelDb(ReadOnlySpan<float> samples) =>
+        20 * Math.Log10(Math.Max(1e-12, TensorPrimitives.Norm(samples) / Math.Sqrt(samples.Length)) / NoiseFloor);
+
     private Span<float> Segment(long start, int length)
     {
         var span = _segment.AsSpan(0, length);
@@ -468,9 +471,7 @@ public sealed class NoteVerifier
             // Unpitched: an attack near the expected time, loud enough to be played.
             var found = TimingWindow > 0 ? !double.IsNaN(timing) : NearestOnset(expected.Start, (long)(0.06 * _rate)) is not null;
             var window = Segment(g.Last, _minWindow);
-            double sq = 0;
-            foreach (var x in window) sq += x * x;
-            var lvl = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sq / window.Length)) / NoiseFloor);
+            var lvl = LevelDb(window);
             var f = new NoteFeatures(double.IsNaN(timing) ? double.MaxValue : timing, 0, 0, 0, 0, lvl);
             var loud = lvl >= (g.Deliberate ? Thresholds.DeliberateLevel : Thresholds.MinLevel);
             verdicts.Add(new Verdict(g.Id, -1, found && loud && (!g.Deliberate || !double.IsNaN(timing)), f, g.Midis.Length, timing));
@@ -484,9 +485,7 @@ public sealed class NoteVerifier
         var end = Math.Min(start + AttackWindow(g), g.Next - (long)(0.005 * _rate));
         var length = (int)Math.Max(_minWindow, end - start);
         var afterSamples = Segment(start, length);
-        double sumSq = 0;
-        foreach (var x in afterSamples) sumSq += x * x;
-        var level = 20 * Math.Log10(Math.Max(1e-12, Math.Sqrt(sumSq / length)) / NoiseFloor);
+        var level = LevelDb(afterSamples);
         _spectrum.Transform(afterSamples, _after);
         var floor = _spectrum.Floor(_after);
         _spectrum.Transform(Segment(g.Start - (long)(0.005 * _rate) - length, length), _before);

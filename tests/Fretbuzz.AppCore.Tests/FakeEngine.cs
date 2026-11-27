@@ -46,6 +46,8 @@ internal sealed class FakeEngine : IEngine
     }
     public SongStream CreateSongStream(int frames) => default;
     public void DestroySongStream(SongStream stream) { }
+    public NativeFloatRing CreateFeed(int input, int frames) => default;
+    public void DestroyFeed(NativeFloatRing feed) { }
     public string? SetChain(int input, ChainSpec chain) { Chains[input] = chain; return null; }
     public void SetBlockParam(int input, int block, int param, float value) { }
     public void SetBlockEnabled(int input, int block, bool enabled) { }

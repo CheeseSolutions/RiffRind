@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;
 
-public unsafe class OversamplerTests(ITestOutputHelper output)
+public class OversamplerTests(ITestOutputHelper output)
 {
     [Theory]
     [InlineData(1000)]
@@ -15,7 +15,7 @@ public unsafe class OversamplerTests(ITestOutputHelper output)
         var x = Measure.Sine(hz, 48000, n);
         var up = new float[4 * n];
         var os = new Oversampler4x();
-        fixed (float* px = x, pu = up) os.Up(px, pu, n);
+        os.Up(x, up);
         var tail = up.AsSpan(4 * 1024);
         var pass = Measure.Amplitude(tail, hz, 192000);
         var image1 = Measure.Amplitude(tail, 48000 - hz, 192000);
@@ -36,7 +36,8 @@ public unsafe class OversamplerTests(ITestOutputHelper output)
         var up = new float[4 * n];
         var back = new float[n];
         var os = new Oversampler4x();
-        fixed (float* px = x, pu = up, pb = back) { os.Up(px, pu, n); os.Down(pu, pb, n); }
+        os.Up(x, up);
+        os.Down(up, back);
         var level = Measure.Db(Measure.Amplitude(back.AsSpan(1024), hz, 48000) / 0.5);
         output.WriteLine($"{hz} Hz round trip {level:F3} dB");
         Assert.InRange(level, -0.2, 0.1);
@@ -50,7 +51,7 @@ public unsafe class OversamplerTests(ITestOutputHelper output)
         var hi = Measure.Sine(30000, 192000, 4 * n);
         var down = new float[n];
         var os = new Oversampler4x();
-        fixed (float* ph = hi, pd = down) os.Down(ph, pd, n);
+        os.Down(hi, down);
         var alias = Measure.Db(Measure.Amplitude(down.AsSpan(1024), 18000, 48000) / 0.5);
         output.WriteLine($"30 kHz alias at 18 kHz: {alias:F1} dB");
         Assert.True(alias < -80);

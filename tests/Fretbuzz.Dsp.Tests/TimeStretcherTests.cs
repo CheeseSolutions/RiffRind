@@ -9,20 +9,29 @@ public sealed class TimeStretcherTests
     /// <summary>Stretches a stereo signal made by <paramref name="sample"/> (per frame) and returns the left channel.</summary>
     private static float[] Stretch(int frames, double speed, Func<int, float> sample)
     {
-        var at = 0;
-        var stretcher = new TimeStretcher(buffer =>
-        {
-            var n = Math.Min(buffer.Length / 2, frames - at);
-            for (var i = 0; i < n; i++) buffer[2 * i] = buffer[2 * i + 1] = sample(at + i);
-            at += n;
-            return n;
-        }, speed);
+        var stretcher = new TimeStretcher(new Generated(frames, sample), speed);
         var output = new List<float>();
         var chunk = new float[2 * 700];
         int read;
         while ((read = stretcher.Read(chunk)) > 0)
             for (var i = 0; i < read; i++) output.Add(chunk[2 * i]);
         return [.. output];
+    }
+
+    /// <summary>The same signal on both channels, <paramref name="frames"/> long.</summary>
+    private sealed class Generated(int frames, Func<int, float> sample) : IAudioSource
+    {
+        private int _at;
+        public int Channels => 2;
+        public int SampleRate => Rate;
+
+        public int Read(Span<float> buffer)
+        {
+            var n = Math.Min(buffer.Length / 2, frames - _at);
+            for (var i = 0; i < n; i++) buffer[2 * i] = buffer[2 * i + 1] = sample(_at + i);
+            _at += n;
+            return n;
+        }
     }
 
     /// <summary>The frequency of a steady tone from its zero crossings.</summary>

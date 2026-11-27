@@ -10,7 +10,7 @@ public static class Onsets
     /// <summary>Onset times (seconds) and the novelty curve's peak strength at each.</summary>
     public static (double Time, double Strength)[] Detect(float[] x, int rate, double delta = 0.08)
     {
-        var fft = new FftDouble(Frame);
+        var fft = new Fft<double>(Frame);
         var re = new double[Frame];
         var im = new double[Frame];
         var frames = Math.Max(0, (x.Length - Frame) / Hop);
@@ -20,7 +20,7 @@ public static class Onsets
         {
             Array.Clear(im);
             for (var i = 0; i < Frame; i++) re[i] = x[f * Hop + i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (Frame - 1)));
-            fft.Transform(re, im);
+            fft.Forward(re, im);
             double s = 0;
             for (var k = 2; k < Frame / 2; k++)
             {

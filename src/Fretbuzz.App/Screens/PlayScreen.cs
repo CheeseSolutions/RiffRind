@@ -12,10 +12,12 @@ namespace Fretbuzz.App.Screens;
 /// <summary>What practice mode repeats and how fast (docs/flows.md): sections of the chart, from one to another.</summary>
 internal sealed class Practice
 {
+    /// <param name="part">The first player's part: its sections (<see cref="Song.SectionsOf"/>).</param>
     /// <param name="progress">How the first player has done on the part before: shown per section.</param>
-    public Practice(Song song, PartProgress? progress = null)
+    public Practice(Song song, Track? part, PartProgress? progress = null)
     {
-        Sections = song.Sections.Count > 0 ? song.Sections : [new Section("Song", 0, song.Length)];
+        var sections = song.SectionsOf(part);
+        Sections = sections.Count > 0 ? sections : [new Section("Song", 0, song.Length)];
         // The first block reaches back to the song's top: what sounds before the first marker belongs to it.
         Blocks = [.. Sections.Select((s, k) => new StripBlock(s.Name, k == 0 ? 0 : (float)s.Start, (float)s.End,
             progress?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s)) is { } done ? (float)done.Best : -1))];
@@ -117,7 +119,7 @@ internal sealed class PlayScreen : IScreen
         {
             var progress = entry is not null && app.Settings.Players.Count > 0 && session.Parts.Count > 0
                 ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
-            _practice = new Practice(song, progress);
+            _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Track : null, progress);
         }
         _title = entry is null ? "" : entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
         _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}"

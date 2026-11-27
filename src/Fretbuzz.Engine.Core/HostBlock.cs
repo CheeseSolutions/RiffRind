@@ -40,7 +40,7 @@ public sealed unsafe class HostBlock : Effect
 
     public override void Reset() => Volatile.Write(ref _bridge.Header.ResetRequested, 1);
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
         ref var h = ref _bridge.Header;
         if (Volatile.Read(ref h.Faulted) != 0) return; // pass through
@@ -49,26 +49,29 @@ public sealed unsafe class HostBlock : Effect
         {
             h.LatencyFrames = 0;
             var callback = PluginBridges.Callback;
-            if (callback != null) callback(BridgeId, left, right, frames);
+            if (callback != null)
+                fixed (float* l = left, r = right) callback(BridgeId, l, r, left.Length); // r is null for an empty span
             return;
         }
-        RunIsolated(ref h, left, right, frames);
+        RunIsolated(ref h, left, right);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private void RunIsolated(ref BridgeHeader h, float* left, float* right, int frames)
+    private void RunIsolated(ref BridgeHeader h, Span<float> left, Span<float> right)
     {
-        frames = Math.Min(frames, PluginBridge.MaxFrames);
-        var bytes = frames * sizeof(float);
+        var frames = Math.Min(left.Length, PluginBridge.MaxFrames);
+        var stereo = !right.IsEmpty;
+        left = left[..frames];
+        if (stereo) right = right[..frames];
         var c = _cycle++;
         var k = (int)(c % PluginBridge.Slots);
         ref var slot = ref _bridge.Slot(k);
 
         // Hand this block over.
-        Buffer.MemoryCopy(left, _bridge.InL(k), bytes, bytes);
-        if (right != null) Buffer.MemoryCopy(right, _bridge.InR(k), bytes, bytes);
+        left.CopyTo(new Span<float>(_bridge.InL(k), frames));
+        if (stereo) right.CopyTo(new Span<float>(_bridge.InR(k), frames));
         slot.Frames = frames;
-        slot.Stereo = right != null ? 1 : 0;
+        slot.Stereo = stereo ? 1 : 0;
         Volatile.Write(ref slot.InSeq, c);
         Volatile.Write(ref h.Latest, c);
         PluginBridges.Wake();
@@ -83,15 +86,15 @@ public sealed unsafe class HostBlock : Effect
         {
             // First block after a start, a re-enable or a block-size change: there is no previous block to play
             // (its input wasn't kept), so one block of silence; the base class fades the block in anyway.
-            new Span<float>(left, frames).Clear();
-            if (right != null) new Span<float>(right, frames).Clear();
+            left.Clear();
+            right.Clear();
             return;
         }
         var ready = Volatile.Read(ref prev.OutSeq) == c - 1;
         if (!ready) h.Misses++;
         var srcL = ready ? _bridge.OutL(p) : _bridge.InL(p);
         var srcR = ready ? _bridge.OutR(p) : _bridge.InR(p);
-        Buffer.MemoryCopy(srcL, left, bytes, bytes);
-        if (right != null) Buffer.MemoryCopy(prev.Stereo != 0 ? srcR : srcL, right, bytes, bytes);
+        new Span<float>(srcL, frames).CopyTo(left);
+        if (stereo) new Span<float>(prev.Stereo != 0 ? srcR : srcL, frames).CopyTo(right);
     }
 }

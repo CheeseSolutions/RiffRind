@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;
 
-public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
+public sealed class AmpCabTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("fretbuzz-ampcab").FullName;
     private static string Model(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "nam", name + ".nam");
@@ -16,12 +16,11 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
     {
         var dry = new float[Math.Max(block, 64)];
         var dry2 = new float[Math.Max(block, 64)];
-        fixed (float* p = x, d = dry, d2 = dry2)
-            for (var o = 0; o < x.Length; o += block)
-            {
-                before?.Invoke(o);
-                e.Run(p + o, null, Math.Min(block, x.Length - o), d, d2);
-            }
+        for (var o = 0; o < x.Length; o += block)
+        {
+            before?.Invoke(o);
+            e.Run(x.AsSpan(o, Math.Min(block, x.Length - o)), default, dry, dry2);
+        }
     }
 
     private static float[] Plucks(int n)
@@ -43,7 +42,7 @@ public sealed unsafe class AmpCabTests(ITestOutputHelper output) : IDisposable
         using var reference = new WaveNet(NamFile.Load(Model("wavenet_a1_standard")));
         var x = Plucks(9600);
         var expected = (float[])x.Clone();
-        fixed (float* p = expected) reference.Process(p, p, expected.Length);
+        reference.Process(expected, expected);
         Run(amp, x, 64);
         var err = x.Zip(expected, (a, b) => Math.Abs(a - b)).Max();
         output.WriteLine($"max |amp − model| = {err:E2}");

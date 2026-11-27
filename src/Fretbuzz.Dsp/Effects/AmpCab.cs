@@ -2,13 +2,14 @@ using Fretbuzz.Dsp.Nam;
 using Fretbuzz.Dsp.Primitives;
 using Fretbuzz.Dsp.Resampling;
 using Fretbuzz.Dsp.Spectral;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Dsp.Effects;
 
 /// <summary>
 /// Amp: a Neural Amp Modeler capture (.nam). Mono: a stereo signal is summed first (place stereo effects after it).
 /// </summary>
-public sealed unsafe class Amp : Effect
+public sealed class Amp : Effect
 {
     public static readonly EffectInfo Type = new("amp", "Amp (NAM)", "Amp",
     [
@@ -51,22 +52,24 @@ public sealed unsafe class Amp : Effect
     // network settles by itself. So Reset keeps its state.
     public override void Reset() { }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var model = Resource<Model>();
-        var x = stackalloc float[frames];
+        Span<float> x = stackalloc float[frames];
         for (var i = 0; i < frames; i++)
         {
-            var v = right != null ? 0.5f * (left[i] + right[i]) : left[i];
+            var v = stereo ? 0.5f * (left[i] + right[i]) : left[i];
             x[i] = v * DbToGain(P(Input).Next());
         }
-        if (model is not null) model.Net.Process(x, x, frames);
+        if (model is not null) model.Net.Process(x, x);
         var norm = model is not null && D(Normalize) == 1 ? model.NormalizeDb : 0;
         for (var i = 0; i < frames; i++)
         {
             var y = x[i] * DbToGain(P(Output).Next() + norm);
             left[i] = y;
-            if (right != null) right[i] = y;
+            if (stereo) right[i] = y;
         }
     }
 }
@@ -75,7 +78,7 @@ public sealed unsafe class Amp : Effect
 /// Cabinet: convolution with an impulse response (.wav), resampled to the device rate and normalized to unit energy.
 /// Zero added latency when the host block is a multiple of 8 frames.
 /// </summary>
-public sealed unsafe class Cab : Effect
+public sealed class Cab : Effect
 {
     public static readonly EffectInfo Type = new("cab", "Cabinet (IR)", "Amp",
     [
@@ -104,9 +107,10 @@ public sealed unsafe class Cab : Effect
     {
         internal readonly Convolver[,] Conv; // [partition index, channel]
         internal readonly float Rate;
-        internal readonly float* Fifo;      // [2 channels][in 8 | out 8]
+        internal readonly NativeBuffer Fifo; // [2 channels][in 8 | out 8]
         internal int FifoFill;
         internal int Active = -1;           // partition index in use
+        private readonly NativeArena _memory = new();
 
         internal Ir(float[] impulse, float rate)
         {
@@ -114,7 +118,7 @@ public sealed unsafe class Cab : Effect
             Conv = new Convolver[Partitions.Length, 2];
             for (var p = 0; p < Partitions.Length; p++)
                 for (var c = 0; c < 2; c++) Conv[p, c] = new Convolver(impulse, Partitions[p]);
-            Fifo = (float*)System.Runtime.InteropServices.NativeMemory.AllocZeroed(32 * sizeof(float));
+            Fifo = _memory.Floats(32);
         }
 
         private bool _disposed;
@@ -124,7 +128,7 @@ public sealed unsafe class Cab : Effect
             if (_disposed) return;
             _disposed = true;
             foreach (var c in Conv) c.Dispose();
-            System.Runtime.InteropServices.NativeMemory.Free(Fifo);
+            _memory.Dispose();
         }
     }
 
@@ -137,11 +141,9 @@ public sealed unsafe class Cab : Effect
     {
         var ir = SincResampler.Resample(samples[..Math.Min(samples.Length, (int)(rate * MaxSeconds))], rate, sampleRate);
         if (ir.Length == 0) throw new InvalidDataException("empty impulse response");
-        double energy = 0;
-        foreach (var v in ir) energy += v * (double)v;
-        if (energy <= 1e-20) throw new InvalidDataException("silent impulse response");
-        var scale = (float)(1 / Math.Sqrt(energy));
-        for (var i = 0; i < ir.Length; i++) ir[i] *= scale;
+        var norm = TensorPrimitives.Norm<float>(ir);
+        if (norm <= 1e-10f) throw new InvalidDataException("silent impulse response");
+        TensorPrimitives.Divide(ir, norm, ir);
         return new Ir(ir, sampleRate);
     }
 
@@ -155,14 +157,16 @@ public sealed unsafe class Cab : Effect
         {
             foreach (var c in ir.Conv) c.Reset();
             ir.FifoFill = 0;
-            new Span<float>(ir.Fifo, 32).Clear();
+            ir.Fifo.Span.Clear();
         }
     }
 
-    protected override void Process(float* left, float* right, int frames)
+    protected override void Process(Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var stereo = !right.IsEmpty;
         var ir = Resource<Ir>();
-        if (ir is not null) Convolve(ir, left, right, frames);
+        if (ir is not null) Convolve(ir, left, right);
 
         var lowCut = P(LowCut).Advance(frames);
         var highCut = P(HighCut).Advance(frames);
@@ -177,7 +181,7 @@ public sealed unsafe class Cab : Effect
             if (lowOn) l = _lowCut.Process(ref _filters[0], l);
             if (highOn) l = _highCut.Process(ref _filters[1], l);
             left[i] = l * g;
-            if (right == null) continue;
+            if (!stereo) continue;
             var r = right[i];
             if (lowOn) r = _lowCut.Process(ref _filters[2], r);
             if (highOn) r = _highCut.Process(ref _filters[3], r);
@@ -185,8 +189,10 @@ public sealed unsafe class Cab : Effect
         }
     }
 
-    private static void Convolve(Ir ir, float* left, float* right, int frames)
+    private static void Convolve(Ir ir, Span<float> left, Span<float> right)
     {
+        var frames = left.Length;
+        var channels = right.IsEmpty ? 1 : 2;
         var p = 0;
         while (p < Partitions.Length && frames % Partitions[p] != 0) p++;
         var fifo = p == Partitions.Length;
@@ -197,18 +203,22 @@ public sealed unsafe class Cab : Effect
             ir.Active = p;
             ir.FifoFill = 0;
         }
-        for (var ch = 0; ch < (right != null ? 2 : 1); ch++)
+        for (var ch = 0; ch < channels; ch++)
         {
             var x = ch == 0 ? left : right;
             var conv = ir.Conv[p, ch];
             if (!fifo)
             {
-                for (var o = 0; o < frames; o += conv.BlockSize) conv.Process(x + o, x + o);
+                for (var o = 0; o < frames; o += conv.BlockSize)
+                {
+                    var b = x.Slice(o, conv.BlockSize);
+                    conv.Process(b, b);
+                }
                 continue;
             }
             // FIFO: collect 8 in, convolve, play out 8 frames later.
-            var inBuf = ir.Fifo + ch * 16;
-            var outBuf = inBuf + 8;
+            var inBuf = ir.Fifo.Slice(ch * 16, 8);
+            var outBuf = ir.Fifo.Slice(ch * 16 + 8, 8);
             var fill = ir.FifoFill;
             for (var i = 0; i < frames; i++)
             {
@@ -220,7 +230,7 @@ public sealed unsafe class Cab : Effect
                     fill = 0;
                 }
             }
-            if (ch == (right != null ? 1 : 0)) ir.FifoFill = fill;
+            if (ch == channels - 1) ir.FifoFill = fill;
         }
     }
 }

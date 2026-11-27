@@ -46,7 +46,7 @@ public sealed class ChartData
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
         Beats = [.. song.Beats];
-        Sections = [.. song.Sections];
+        Sections = [.. song.SectionsOf(track)];
         Strings = Math.Max(1, track.StringCount);
         MaxFret = Math.Max(12, Notes.Length == 0 ? 0 : Notes.Max(n => Math.Max(n.Fret, Math.Max(n.SlideTo, n.UnpitchedSlideTo))));
         LongestSustain = Notes.Length == 0 ? 0 : Notes.Max(n => n.Sustain);

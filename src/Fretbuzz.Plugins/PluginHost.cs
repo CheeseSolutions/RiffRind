@@ -183,13 +183,14 @@ public sealed unsafe class PluginHost : IDisposable
     [UnmanagedCallersOnly]
     private static int Inline(int bridge, float* left, float* right, int frames)
     {
-        if ((uint)bridge < (uint)ByBridge.Length) Volatile.Read(ref ByBridge[bridge])?.Run(left, right, frames);
+        if ((uint)bridge < (uint)ByBridge.Length)
+            Volatile.Read(ref ByBridge[bridge])?.Run(new Span<float>(left, frames), right == null ? default : new Span<float>(right, frames));
         return 0;
     }
 
     private struct Processor(PluginInstance instance) : IBridgeProcessor
     {
-        public readonly void Process(float* left, float* right, int frames) => instance.Run(left, right, frames);
+        public readonly void Process(Span<float> left, Span<float> right) => instance.Run(left, right);
         public readonly void Reset() => instance.RequestReset();
     }
 

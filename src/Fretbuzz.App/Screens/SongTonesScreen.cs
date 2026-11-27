@@ -9,8 +9,9 @@ namespace Fretbuzz.App.Screens;
 
 /// <summary>
 /// Which tone of the library plays for each tone the song's parts name (ADR 0014). Each says which part uses it and
-/// where, and Listen plays the song there while the guitar goes through the chosen tone, to compare by ear. A choice
-/// counts at once; Done (or Back) closes. Opened from the pause menu (the song being played) or the song list.
+/// where, and Listen plays the part there on a synthesized guitar through the chosen tone, without the song
+/// (<see cref="PartAudition"/>), to compare by ear. A choice counts at once; Done (or Back) closes. Opened from the
+/// pause menu (the song being played) or the song list.
 /// </summary>
 internal sealed class SongTonesScreen : IScreen
 {
@@ -27,41 +28,35 @@ internal sealed class SongTonesScreen : IScreen
     private readonly List<Entry> _tones = [];
     private readonly string[] _choices;
     private readonly int[] _choice;
-    private readonly bool _ownSession;
-    private readonly Practice? _practice;
-    // The tone being listened to (-1: none), where it ends, and where the song was before.
+    // The tone being listened to (-1: none).
     private int _listening = -1;
-    private double _listenEnd, _resumeAt;
-    private bool _resumePlaying;
 
-    private sealed record Entry(string Key, string Tone, string Where, double From, double To);
+    /// <param name="Seat">The seat whose input the part is heard on.</param>
+    private sealed record Entry(string Key, string Tone, string Where, double From, double To, Track Track, int Seat);
 
-    /// <summary>The tones of the parts being played; <paramref name="practice"/> is put back on the session after a Listen.</summary>
-    public SongTonesScreen(ShellContext shell, Practice? practice)
-        : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Track).Distinct()])
-    {
-        _ownSession = false;
-        _practice = practice;
-    }
+    /// <summary>The tones of the parts being played.</summary>
+    public SongTonesScreen(ShellContext shell)
+        : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Track)]) { }
 
-    /// <summary>The tones of some parts of a song that isn't being played.</summary>
+    /// <summary>The tones of some parts of a song (one per seat, in seat order).</summary>
     public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Track> tracks)
     {
         _shell = shell;
         _song = song;
-        _ownSession = true;
         var app = shell.App;
         _choices = [shell.T("tones.own"), .. app.Tones.Library.All.Select(t => t.Name)];
         if (entry is not null)
         {
             _title = entry.Title;
-            foreach (var track in tracks)
+            for (var seat = 0; seat < tracks.Count; seat++)
             {
+                var track = tracks[seat];
+                if (tracks.Take(seat).Contains(track)) continue; // two seats on one part: listed once
                 var key = SongTones.Key(entry, track);
                 foreach (var tone in track.ToneNames)
                 {
                     var (from, to) = FirstUse(track, tone);
-                    _tones.Add(new Entry(key, tone, Where(track, tone), from, to));
+                    _tones.Add(new Entry(key, tone, Where(track, tone), from, to, track, seat));
                 }
             }
         }
@@ -112,7 +107,7 @@ internal sealed class SongTonesScreen : IScreen
             if (!spans.Exists(s => note.Time >= s.From && note.Time < s.To)) continue;
             notes++;
             if (_song is null) continue;
-            var section = _song.Sections.FindLast(s => s.Start <= note.Time + 0.01);
+            var section = _song.SectionsOf(track).FindLast(s => s.Start <= note.Time + 0.01);
             if (section is not null && !sections.Contains(section.Name)) sections.Add(section.Name);
         }
         var parts = new List<string> { track.Name };
@@ -136,7 +131,7 @@ internal sealed class SongTonesScreen : IScreen
         ui.Space(4);
         ui.BeginScroll("tones", ui.Remaining - theme.RowHeight - theme.Gap);
         ui.FocusByDefault();
-        var canListen = _song?.Audio is not null && _shell.App.Session.EngineRunning;
+        var canListen = _shell.App.Engine.IsRunning;
         for (var i = 0; i < _tones.Count; i++)
         {
             var tone = _tones[i];
@@ -165,62 +160,45 @@ internal sealed class SongTonesScreen : IScreen
         if (active && (done || ui.Back())) _shell.Screens.Pop();
     }
 
-    /// <summary>Plays the song where tone <paramref name="i"/> is used; the guitar sounds through what was chosen for it.</summary>
+    /// <summary>
+    /// Plays the part where tone <paramref name="i"/> is used, on a synthesized guitar into its seat's input, which
+    /// plays what was chosen for the tone meanwhile. The song stays where it is (paused, from the pause menu).
+    /// </summary>
     private void Listen(int i)
     {
         StopListening();
         var app = _shell.App;
-        var session = app.Session;
         var tone = _tones[i];
-        if (_song?.Audio is not { } audio) return;
-        if (_ownSession)
+        app.Tones.Audition(Chosen(i));
+        if (!app.Audition.Play(tone.Track, tone.From, Math.Min(tone.To, tone.From + ListenSeconds), tone.Seat))
         {
-            // Nothing is being played: the song's audio alone, and the chosen tone on every seat.
-            if (session.StartAudio(() => SongAudioDecoder.Open(audio), _song.Length) is not { } player) return;
-            player.Seek(tone.From + audio.Offset);
-            player.Play();
-            var choice = _choice[i];
-            app.Tones.Audition(choice == 0 ? null : _choices[choice]);
-        }
-        else
-        {
-            // The song being played: from there, the song tones switch by themselves as the chart says.
-            if (session.Clock is not { } clock) return;
-            (_resumeAt, _resumePlaying) = (session.AudioTime, clock.IsPlaying);
-            session.Loop = null;
-            session.SeekChart(tone.From);
-            clock.Play();
+            app.Tones.Audition(null);
+            return;
         }
         _listening = i;
-        _listenEnd = Math.Min(tone.To, tone.From + ListenSeconds);
+    }
+
+    /// <summary>The library tone chosen for tone <paramref name="i"/>: "my own" is the seat's gear's tone.</summary>
+    private string Chosen(int i)
+    {
+        if (_choice[i] > 0) return _choices[_choice[i]];
+        var seats = _shell.App.Settings.Seats;
+        var seat = _tones[i].Seat;
+        return seat < seats.Count ? _shell.App.Tones.ToneOf(seats[seat].Gear) : _shell.App.Settings.Machine.DefaultTone;
     }
 
     private void UpdateListening()
     {
         if (_listening < 0) return;
-        var session = _shell.App.Session;
-        if (session.Clock is not { } clock) { _listening = -1; return; }
-        var at = _ownSession ? session.AudioTime - (_song?.Audio?.Offset ?? 0) : session.ChartTime;
-        if (_ownSession) _shell.App.Tones.Audition(_choice[_listening] == 0 ? null : _choices[_choice[_listening]]);
-        if (at >= _listenEnd || (clock is SongPlayer { Ended: true })) StopListening();
+        if (!_shell.App.Audition.Playing) { StopListening(); return; }
+        _shell.App.Tones.Audition(Chosen(_listening)); // a new choice while listening is heard at once
     }
 
     private void StopListening()
     {
         if (_listening < 0) return;
         _listening = -1;
-        var app = _shell.App;
-        var session = app.Session;
-        if (_ownSession)
-        {
-            session.Close();
-            app.Tones.Audition(null);
-            return;
-        }
-        // Back where the song was, as it was; the practice stretch comes back with the pause menu.
-        if (session.Clock is not { } clock) return;
-        if (!_resumePlaying) clock.Pause();
-        clock.Seek(_resumeAt);
-        _practice?.Apply(session);
+        _shell.App.Audition.Stop();
+        _shell.App.Tones.Audition(null);
     }
 }

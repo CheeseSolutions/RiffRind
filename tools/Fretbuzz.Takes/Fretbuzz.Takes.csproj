@@ -8,5 +8,7 @@
     <ProjectReference Include="../../src/Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
 using Fretbuzz.Audio;
 using Fretbuzz.Dsp;
@@ -81,6 +82,9 @@ public static unsafe class EngineCore
     // The song's backing audio (M8): one stream, published by pointer like a tap.
     private static nint _song;
     private static readonly Lock SongLock = new(); // control threads only
+    // Input feeds: mono rings added to an input before its chain, published by pointer like the song.
+    private static readonly nint[] Feeds = new nint[MaxInputs];
+    private static readonly float* FeedBuffer = Alloc();
 
     /// <summary>Odd while a callback is running; lets <see cref="DestroyTap"/> wait until no callback still uses a ring.</summary>
     private static long _callbackGeneration;
@@ -192,6 +196,39 @@ public static unsafe class EngineCore
         }
     }
 
+    // ---------------- input feeds ----------------
+
+    /// <summary>
+    /// A feed for input <paramref name="input"/>: mono samples at the device rate (at least <paramref name="frames"/> of
+    /// buffer) that the audio thread adds to the input after its gain and before its chain, as if the guitar played
+    /// them. The taps (tuner, detection, recordings) don't hear them. Null if the input has one already. Control thread.
+    /// </summary>
+    public static NativeFloatRing CreateFeed(int input, int frames)
+    {
+        if (input is < 0 or >= MaxInputs) return default;
+        lock (SongLock)
+        {
+            if (Feeds[input] != 0) return default;
+            var ring = NativeFloatRing.Allocate(Math.Clamp(frames, 1024, 1 << 24));
+            Volatile.Write(ref Feeds[input], ring.Pointer);
+            return ring;
+        }
+    }
+
+    /// <summary>Stops reading a feed and frees it once no callback can still be using it. Control thread.</summary>
+    public static void DestroyFeed(NativeFloatRing feed)
+    {
+        if (feed.IsNull) return;
+        lock (SongLock)
+        {
+            var input = Array.IndexOf(Feeds, feed.Pointer);
+            if (input < 0) return;
+            Volatile.Write(ref Feeds[input], 0);
+            WaitForCallbackBoundary();
+            feed.Free();
+        }
+    }
+
     /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
     internal static void WaitForCallbackBoundary()
     {
@@ -296,20 +333,24 @@ public static unsafe class EngineCore
         var cycleNs = cycleStartNs > 0 ? cycleStartNs : entryNs;
         var rmsCoefficient = MathF.Min(1f, frames / (0.3f * rate));
 
+        // The cycle's scratch as spans (the backend's buffers stay pointers up to here).
+        Span<float> chainL = new(ChainL, frames), chainR = new(ChainR, frames), dryL = new(DryL, frames), dryR = new(DryR, frames);
+        Span<float> mixL = new(MixL, frames), mixR = new(MixR, frames);
+
         // Per input: × gain (ramped over the block against zipper noise) → its chain → the stereo mix.
-        new Span<float>(MixL, frames).Clear();
-        new Span<float>(MixR, frames).Clear();
+        mixL.Clear();
+        mixR.Clear();
         for (var k = 0; k < inputCount; k++)
         {
-            var input = inputs[k];
+            var input = Channel(inputs[k], frames);
             var target = Volatile.Read(ref InputGains[k]);
             var gain = CurrentInGains[k];
             var step = (target - gain) / frames;
             float peak = 0, sumSq = 0;
             var clipped = false;
-            if (input != null)
+            if (!input.IsEmpty)
             {
-                for (var i = 0; i < frames; i++)
+                for (var i = 0; i < input.Length; i++)
                 {
                     gain += step;
                     var x = input[i] * gain;
@@ -317,10 +358,18 @@ public static unsafe class EngineCore
                     if (ax > peak) peak = ax;
                     if (ax >= 1f) clipped = true;
                     sumSq += x * x;
-                    ChainL[i] = x;
+                    chainL[i] = x;
                 }
             }
-            else new Span<float>(ChainL, frames).Clear();
+            else chainL.Clear();
+            // A feed plays into the input (after the meters: they show the guitar).
+            var feed = Volatile.Read(ref Feeds[k]);
+            if (feed != 0)
+            {
+                var fed = new Span<float>(FeedBuffer, frames);
+                fed = fed[..new NativeFloatRing(feed).Read(fed)];
+                TensorPrimitives.Add(chainL[..fed.Length], fed, chainL);
+            }
             CurrentInGains[k] = target;
             if (clipped) InClips[k]++;
             if (peak > Volatile.Read(ref InPeaks[k])) Volatile.Write(ref InPeaks[k], peak);
@@ -336,15 +385,12 @@ public static unsafe class EngineCore
                 pending = null;
             }
             var chain = Volatile.Read(ref Chains[k]);
-            var stereo = chain.Process(ChainL, ChainR, frames, rate, DryL, DryR);
-            var right = stereo ? ChainR : ChainL;
+            var stereo = chain.Process(chainL, chainR, rate, dryL, dryR);
+            var right = stereo ? chainR : chainL;
             if (pending is null && switchGain >= 1)
             {
-                for (var i = 0; i < frames; i++)
-                {
-                    MixL[i] += ChainL[i];
-                    MixR[i] += right[i];
-                }
+                TensorPrimitives.Add(mixL, chainL, mixL);
+                TensorPrimitives.Add(mixR, right, mixR);
             }
             else
             {
@@ -352,8 +398,8 @@ public static unsafe class EngineCore
                 for (var i = 0; i < frames; i++)
                 {
                     switchGain = Math.Clamp(switchGain + fade, 0f, 1f);
-                    MixL[i] += ChainL[i] * switchGain;
-                    MixR[i] += right[i] * switchGain;
+                    mixL[i] += chainL[i] * switchGain;
+                    mixR[i] += right[i] * switchGain;
                 }
                 SwitchGains[k] = switchGain;
             }
@@ -363,23 +409,24 @@ public static unsafe class EngineCore
 
         // The song after the taps (recordings stay guitar-only), before the master volume.
         var song = Volatile.Read(ref _song);
-        if (song != 0) new SongStream(song).Mix(MixL, MixR, frames, rate, cycleNs);
+        if (song != 0) new SongStream(song).Mix(mixL, mixR, rate, cycleNs);
 
         // Master volume and mute → outputs.
         var targetOut = TargetOutGain;
         var outGain = _currentOutGain;
         var outStep = (targetOut - outGain) / frames;
         float outPeak = 0, outSq = 0;
-        for (var i = 0; i < frames; i++)
+        Span<float> deviceL = Channel(outL, frames), deviceR = Channel(outR, frames);
+        for (var i = 0; i < mixL.Length; i++)
         {
             outGain += outStep;
-            var yl = MixL[i] * outGain;
-            var yr = MixR[i] * outGain;
+            var yl = mixL[i] * outGain;
+            var yr = mixR[i] * outGain;
             var ay = MathF.Max(MathF.Abs(yl), MathF.Abs(yr));
             if (ay > outPeak) outPeak = ay;
             outSq += 0.5f * (yl * yl + yr * yr);
-            if (outL != null) outL[i] = yl;
-            if (outR != null) outR[i] = yr;
+            if (!deviceL.IsEmpty) deviceL[i] = yl;
+            if (!deviceR.IsEmpty) deviceR[i] = yr;
         }
         _currentOutGain = targetOut;
         if (outPeak > Volatile.Read(ref _outPeak)) Volatile.Write(ref _outPeak, outPeak);
@@ -401,8 +448,12 @@ public static unsafe class EngineCore
         Interlocked.Increment(ref _callbackGeneration); // even: outside
     }
 
+    /// <summary>A backend channel as a span (empty when the backend has none).</summary>
+    private static Span<float> Channel(float* channel, int frames) => channel == null ? default : new(channel, frames);
+
     private static void WriteTaps(float** inputs, int inputCount, int frames, int rate, long cycleNs)
     {
+        var scratch = new Span<float>(TapScratch, MaxFrames * EngineAbi.MaxTapChannels);
         for (var slot = 0; slot < MaxTaps; slot++)
         {
             var pointer = Volatile.Read(ref TapRings[slot]);
@@ -412,21 +463,20 @@ public static unsafe class EngineCore
             for (var c = 0; c < channels; c++)
             {
                 var source = spec.Sources[c];
-                var src = source switch
+                ReadOnlySpan<float> src = Channel(source switch
                 {
                     TapSource.ChainOutput => MixL,
                     TapSource.ChainOutputRight => MixR,
                     _ => source < inputCount ? inputs[source] : null,
-                };
-                var dst = TapScratch + c;
-                if (src == null)
-                    for (var i = 0; i < frames; i++) dst[i * channels] = 0f;
+                }, frames);
+                if (src.IsEmpty)
+                    for (var i = 0; i < frames; i++) scratch[i * channels + c] = 0f;
                 else
-                    for (var i = 0; i < frames; i++) dst[i * channels] = src[i];
+                    for (var i = 0; i < src.Length; i++) scratch[i * channels + c] = src[i];
             }
             var ring = new NativeFloatRing(pointer);
             ring.PublishTime(cycleNs, rate);
-            ring.TryWriteAll(new ReadOnlySpan<float>(TapScratch, frames * channels));
+            ring.TryWriteAll(scratch[..(frames * channels)]);
         }
     }
 

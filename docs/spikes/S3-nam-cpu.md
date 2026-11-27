@@ -57,8 +57,10 @@ The outputs aren't bit-exact. They can't be across implementations: the summatio
 | **C#, JIT** (tiered, PGO) | 6.0 % | 6.1 % | 79.5 µs | 1003 µs (tiering) |
 | **C#, NativeAOT, default ISA** | **368 %** | 359 % | 4907 µs | — |
 | **C#, NativeAOT, `x86-64-v3`** | **6.1 %** | 6.1 % | **82 µs** | 276–614 µs |
+| C#, NativeAOT, `x86-64-v3`, frames per width (2026-11-27) | **4.4 %** | — | **59 µs** | 605–786 µs |
 
 - The C# port is a little faster than native NAM with exact tanh, and about 2× native NAM's fast-tanh mode.
+- 2026-11-27: the layer loop is generic over a frame type per padded width (`Dsp.Simd`, `IFrame`), so the JIT/ILC compiles one loop per width with no branches over the vector count: 167 → 110 µs per 128-frame block for A1 standard (AOT), 267 → 151 µs for a TONE3000 capture. `fbbench layers` compared the alternatives on one layer array: Vector128 is 2.3× slower at 16 channels, TensorPrimitives per operation 4×, Vector256 with `TensorPrimitives.Tanh` 1.4×.
 - There is headroom for the remaining optimizations: a cheaper activation, fusing the 1×1 into the next layer's work, and multiple frames per weight load.
 - At 6 %, an amp is about 1/16 of one core, so several inputs (players) each with an amp fit easily.
 

@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Fretbuzz.Dsp.Tests;
 
-public unsafe class ConvolverTests(ITestOutputHelper output)
+public class ConvolverTests(ITestOutputHelper output)
 {
     private static float[] Direct(float[] x, float[] h)
     {
@@ -31,8 +31,7 @@ public unsafe class ConvolverTests(ITestOutputHelper output)
         var expected = Direct(x, h);
         using var conv = new Convolver(h, block);
         var y = new float[x.Length];
-        fixed (float* px = x, py = y)
-            for (var o = 0; o < x.Length; o += block) conv.Process(px + o, py + o);
+        for (var o = 0; o < x.Length; o += block) conv.Process(x.AsSpan(o, block), y.AsSpan(o, block));
         double err = 0, sig = 0;
         for (var i = 0; i < x.Length; i++) { err += Math.Pow(y[i] - expected[i], 2); sig += expected[i] * expected[i]; }
         var db = 10 * Math.Log10(err / sig);
@@ -45,12 +44,10 @@ public unsafe class ConvolverTests(ITestOutputHelper output)
     {
         using var conv = new Convolver(new float[4800], 64);
         var x = new float[64];
-        fixed (float* p = x)
-        {
-            conv.Process(p, p);
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 100; i++) conv.Process(p, p);
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
+        // Past the JIT's 30-call tier-up threshold first: the thread crossing it can allocate in the runtime.
+        for (var i = 0; i < 100; i++) conv.Process(x, x);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) conv.Process(x, x);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }

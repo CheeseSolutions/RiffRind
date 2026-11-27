@@ -93,6 +93,19 @@ public static unsafe class Exports
         try { EngineApi.DestroySongStream(stream); } catch { /* nothing may cross the boundary */ }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "fb_feed_create")]
+    public static nint CreateFeed(int input, int frames)
+    {
+        try { return EngineApi.CreateFeed(input, frames); }
+        catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_feed_destroy")]
+    public static void DestroyFeed(nint feed)
+    {
+        try { EngineApi.DestroyFeed(feed); } catch { /* nothing may cross the boundary */ }
+    }
+
     /// <summary>Returns 0 on success; otherwise the reason is in fb_last_error (unknown blocks are skipped, the rest installed).</summary>
     [UnmanagedCallersOnly(EntryPoint = "fb_chain_set")]
     public static int SetChain(int input, byte* json, int length)

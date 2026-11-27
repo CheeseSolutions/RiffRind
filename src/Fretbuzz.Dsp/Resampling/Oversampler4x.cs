@@ -2,7 +2,7 @@
 namespace Fretbuzz.Dsp.Resampling;
 
 /// <summary>4× oversampling for one channel (two half-band stages). Latency ≈ 2–3 samples at the base rate.</summary>
-public sealed unsafe class Oversampler4x
+public sealed class Oversampler4x
 {
     // Stage 1 (base → 2×): passband to 0.21·2Fs (20 kHz at 48 kHz), ≈ 100 dB rejection.
     // Stage 2 (2× → 4×): only needs to pass the band below the base Nyquist, so a wide transition suffices.
@@ -13,24 +13,28 @@ public sealed unsafe class Oversampler4x
 
     public void Reset() { _a.Reset(); _b.Reset(); }
 
-    /// <summary><paramref name="output"/> receives 4·<paramref name="frames"/> samples.</summary>
-    public void Up(float* input, float* output, int frames)
+    /// <summary>Upsamples all of <paramref name="input"/>; <paramref name="output"/> receives 4 samples per input sample.</summary>
+    public void Up(ReadOnlySpan<float> input, Span<float> output)
     {
-        for (var i = 0; i < frames; i++)
+        output = output[..(4 * input.Length)];
+        for (var i = 0; i < input.Length; i++)
         {
+            var o = output.Slice(4 * i, 4);
             _a.Up(input[i], out var m0, out var m1);
-            _b.Up(m0, out output[4 * i], out output[4 * i + 1]);
-            _b.Up(m1, out output[4 * i + 2], out output[4 * i + 3]);
+            _b.Up(m0, out o[0], out o[1]);
+            _b.Up(m1, out o[2], out o[3]);
         }
     }
 
-    /// <summary>Reads 4·<paramref name="frames"/> samples from <paramref name="input"/>.</summary>
-    public void Down(float* input, float* output, int frames)
+    /// <summary>Fills all of <paramref name="output"/> from 4 samples of <paramref name="input"/> each.</summary>
+    public void Down(ReadOnlySpan<float> input, Span<float> output)
     {
-        for (var i = 0; i < frames; i++)
+        input = input[..(4 * output.Length)];
+        for (var i = 0; i < output.Length; i++)
         {
-            var m0 = _b.Down(input[4 * i], input[4 * i + 1]);
-            var m1 = _b.Down(input[4 * i + 2], input[4 * i + 3]);
+            var x = input.Slice(4 * i, 4);
+            var m0 = _b.Down(x[0], x[1]);
+            var m1 = _b.Down(x[2], x[3]);
             output[i] = _a.Down(m0, m1);
         }
     }

@@ -95,6 +95,29 @@ if (args.Contains("--chart"))
     return;
 }
 
+// --synth <song file> [track] <out.wav> [--from s] [--to s]: the part played by the synthesized guitar of the song
+// tones' Listen (PartSynth), as a dry DI recording at 48 kHz starting at --from (to replay with --wait or --transcribe).
+// --compare <take.json>: the synthesized guitar against the real DI take of the same chart (Compare.cs).
+if (args.Contains("--compare"))
+{
+    string? Opt(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    if (Take.Load(args[Array.IndexOf(args, "--compare") + 1], formats) is { } compared) Compare.Run(compared, Opt("--through"), Opt("--out"));
+    return;
+}
+
+if (args.Contains("--synth"))
+{
+    var rest = args.SkipWhile(a => a != "--synth").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    double SynthArg(string name, double fallback) => Array.IndexOf(args, name) is var at and >= 0 ? double.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
+    var song = formats.Import(rest[0], [])[0];
+    var track = rest.Length > 2 ? song.Tracks.First(t => t.Name == rest[1]) : song.Tracks[0];
+    double from = SynthArg("--from", 0), to = SynthArg("--to", from + 20);
+    var samples = Fretbuzz.Game.Playback.PartSynth.Render(track, from, to, 48000);
+    using (var writer = new Fretbuzz.Formats.Wav.WavWriter(rest[^1], 1, 48000)) writer.Write(samples);
+    Console.WriteLine($"{rest[^1]}: {song.Info.Title} / {track.Name}, {from:0.00}-{to:0.00} s, {samples.Length / 48000.0:0.0} s");
+    return;
+}
+
 // --wait <DI wav> <song file> [track] [--speed 1] [--from seconds] [--list]: plays a plain recording through the
 // practice mode's "wait for the right note" as the game does it (every attack judged against the next note to play),
 // starting stopped at the first note from --from: which attacks played which note, which were wrong, where the song waited.
@@ -176,14 +199,14 @@ if (args.Contains("--onsets"))
     {
         double a = double.Parse(args[fluxAt + 1], System.Globalization.CultureInfo.InvariantCulture), b = double.Parse(args[fluxAt + 2], System.Globalization.CultureInfo.InvariantCulture);
         const int n = 1024, hop = 240;
-        var fft = new Fretbuzz.Dsp.Spectral.FftDouble(n);
+        var fft = new Fretbuzz.Dsp.Spectral.Fft<double>(n);
         var re = new double[n]; var im = new double[n]; var prev = new double[n / 2];
         for (var s = take.SampleAt(a) - hop; s < take.SampleAt(b); s += hop)
         {
             Array.Clear(im);
             double sq = 0;
             for (var k = 0; k < n; k++) { var v = s + k < take.Audio.Length ? take.Audio[s + k] : 0; sq += v * v; re[k] = v * (0.5 - 0.5 * Math.Cos(2 * Math.PI * k / (n - 1))); }
-            fft.Transform(re, im);
+            fft.Forward(re, im);
             double flux = 0;
             for (var k = 2; k < n / 2; k++) { var m = Math.Log(1 + 100 * Math.Sqrt(re[k] * re[k] + im[k] * im[k])); flux += Math.Max(0, m - prev[k]); prev[k] = m; }
             var t = ChartTime(s);

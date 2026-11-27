@@ -21,7 +21,7 @@ public sealed class ChordGuesser
 
     private static readonly IReadOnlyList<ChordQuality> Shapes = ChordQuality.Common;
 
-    private readonly FftDouble _fft = new(Size);
+    private readonly Fft<double> _fft = new(Size);
     private readonly double[] _re = new double[Size], _im = new double[Size], _magnitude = new double[Size / 2], _window = new double[Size];
     private readonly double[] _classes = new double[12];
     private readonly double[] _peakBin = new double[512], _peakLevel = new double[512];
@@ -52,7 +52,7 @@ public sealed class ChordGuesser
             _im[i] = 0;
         }
         if (Math.Sqrt(energy / Size) < 0.003) return null;
-        _fft.Transform(_re, _im);
+        _fft.Forward(_re, _im);
         // Up to 5 kHz: above that a guitar has nothing that names a note.
         var top = Math.Min(Size / 2, (int)(5000.0 * Size / sampleRate));
         for (var k = 0; k < Size / 2; k++) _magnitude[k] = k < top ? Math.Sqrt(_re[k] * _re[k] + _im[k] * _im[k]) : 0;

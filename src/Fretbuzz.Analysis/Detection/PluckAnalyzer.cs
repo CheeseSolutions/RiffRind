@@ -1,4 +1,5 @@
 using Fretbuzz.Music;
+using System.Numerics.Tensors;
 
 namespace Fretbuzz.Analysis.Detection;
 
@@ -23,10 +24,9 @@ public sealed class PluckAnalyzer(int sampleRate)
     public PluckResult Analyze(ReadOnlySpan<float> samples, int stringIndex, int fret, int expectedMidi)
     {
         if (samples.Length < Length) throw new ArgumentException($"Need {Length} samples.", nameof(samples));
-        double peak = 0, sum = 0;
         var levelLength = Math.Min(samples.Length, (int)(0.3 * sampleRate));
-        for (var i = 0; i < samples.Length; i++) peak = Math.Max(peak, Math.Abs(samples[i]));
-        for (var i = 0; i < levelLength; i++) sum += samples[i] * (double)samples[i];
+        double peak = Math.Abs(TensorPrimitives.MaxMagnitude(samples));
+        double sum = TensorPrimitives.SumOfSquares(samples[..levelLength]);
         var sample = new PluckSample
         {
             String = stringIndex,
