@@ -63,6 +63,18 @@ the picture and noted that fingertips sat a little below their strings. Since th
   does, was stopped by the limit and ended below its string.
 - **80 % of real size**, so that more of the hand is in the picture.
 
+After the user's next look ("keep as is" for the palm; a power chord's fingers crossed and split in a way no hand
+does; the thumb lay over the index; the picking hand belongs at the right extreme):
+
+- **Fingers sharing a fret lie side by side in it**, the lower finger nearer the nut (a power chord's ring finger
+  and pinky had the same place along the neck and crossed).
+- **A free finger stays where a relaxed hand has it**, between its neighbours and never crossing them: the hand's
+  place along the neck is fitted to its pressing fingers. (Free fingers hovered over the frets of a hand position
+  worked out from the lowest finger, which put the middle finger on the index.)
+- **The thumb rests well to the nut's side of the index.**
+- **The picking hand is at the very edge of the picture on the bridge's side**: the pick just inside it, the hand
+  mostly past it.
+
 The look as accepted:
 
 
