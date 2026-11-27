@@ -70,10 +70,10 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   corner where the note's tail is at the line (`StringPulls`, drawn with `BoxBatch`'s `slopeY`, a shear of y along x).
   A string in the way of a bend is pushed along to 0.06 below it, which may push the next. After the note the string
   settles over 80 ms. Open strings aren't pushed.
-- **Gems ride their tails** (2026-11-27, asked for by the user): once a note that slides, bends or shakes is struck,
-  its gem stays at the now line for the whole sustain where its tail is (`Ride`, `RidingGem`): along the slide (as wide
-  as the fret it passes), up with the bend and the vibrato. The hit/miss effect and the note to play follow it too.
-  Other notes still leave the line after their linger.
+- **Gems ride their tails** (2026-11-27, asked for by the user): once a sustained note is struck, its gem stays at
+  the now line for the whole sustain where its tail is (`Ride`, `RidingGem`): along the slide (as wide as the fret it
+  passes), up with the bend and the vibrato. The hit/miss effect and the note to play follow it too. Notes without a
+  sustain leave the line after their linger.
 - **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
 - **HUD:** section, next section, time, track.
 - **Camera** (`HighwayCamera`, reworked on `ux-cleanup`, 2026-11-25, after the user asked for a Rocksmith-like zoom):
