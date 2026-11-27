@@ -18,8 +18,8 @@ public sealed class BodyBatch : IDisposable
     public const int MaxSegments = 32;
     private readonly GL _gl;
     private readonly uint _program, _vao;
-    private readonly int _uCount, _uA, _uB, _uAlpha, _uViewProj, _uInverse, _uEye, _uLight, _uBounds, _uColor, _uBlend, _uFog, _uFogColor, _uRim, _uPixel;
-    private readonly float[] _a = new float[MaxSegments * 4], _b = new float[MaxSegments * 4], _alpha = new float[MaxSegments * 2];
+    private readonly int _uCount, _uA, _uB, _uAlpha, _uNail, _uViewProj, _uInverse, _uEye, _uLight, _uBounds, _uColor, _uBlend, _uFog, _uFogColor, _uRim, _uPixel;
+    private readonly float[] _a = new float[MaxSegments * 4], _b = new float[MaxSegments * 4], _alpha = new float[MaxSegments * 4], _nail = new float[MaxSegments * 4];
     private Vector3 _min, _max;
     private int _count;
 
@@ -42,7 +42,8 @@ public sealed class BodyBatch : IDisposable
             uniform int uCount;
             uniform vec4 uA[MAX];     // xyz, radius
             uniform vec4 uB[MAX];
-            uniform vec2 uAlpha[MAX]; // opacity at a and at b
+            uniform vec4 uAlpha[MAX]; // opacity at a and at b, a skin crease around a and around b
+            uniform vec4 uNail[MAX];  // where the segment's nail faces (its end half), and whether it has one
             uniform mat4 uViewProj; uniform mat4 uInverse;
             uniform vec3 uEye; uniform vec3 uLight; uniform vec4 uBounds; // a sphere around the body
             uniform vec4 uColor; uniform float uBlend; uniform vec2 uFog; uniform vec3 uFogColor; uniform vec2 uRim;
@@ -92,27 +93,38 @@ public sealed class BodyBatch : IDisposable
                 vec2 k = vec2(1.0, -1.0);
                 vec3 n = normalize(k.xyy * body(p + k.xyy * e) + k.yyx * body(p + k.yyx * e) + k.yxy * body(p + k.yxy * e) + k.xxx * body(p + k.xxx * e));
                 // The opacity of the segments nearest to the point.
-                float sum = 0.0, weight = 0.0;
+                float sum = 0.0, weight = 0.0, closest = 1e9, at = 0.0;
+                int owner = 0;
                 for (int i = 0; i < uCount; i++) {
                     float h, d = segment(p, i, h);
                     float w = exp(-max(d, 0.0) / (uBlend * 0.5));
                     sum += w * mix(uAlpha[i].x, uAlpha[i].y, h);
                     weight += w;
+                    if (d < closest) { closest = d; owner = i; at = h; }
                 }
                 float opacity = weight > 0.0 ? sum / weight : 0.0;
+                // Skin: a crease around a joint (two fine lines), and a nail on the far half of a fingertip's back.
+                float along = length(uB[owner].xyz - uA[owner].xyz);
+                float thick = mix(uA[owner].w, uB[owner].w, at);
+                float fromA = at * along / thick, fromB = (1.0 - at) * along / thick;
+                float crease = uAlpha[owner].z * (1.0 - smoothstep(0.03, 0.09, abs(fromA - 0.08))) + uAlpha[owner].z * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromA - 0.3)))
+                    + uAlpha[owner].w * (1.0 - smoothstep(0.03, 0.09, abs(fromB - 0.08))) + uAlpha[owner].w * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromB - 0.3)));
+                crease = clamp(crease, 0.0, 1.0);
+                float nail = uNail[owner].w * smoothstep(0.5, 0.62, dot(n, uNail[owner].xyz)) * smoothstep(0.36, 0.44, at);
                 float facing = max(dot(n, -ray), 0.0);
                 float rim = pow(1.0 - facing, uRim.y);
                 float l = 0.5 + 0.5 * max(dot(n, uLight), 0.0);
                 float fog = clamp((-p.z - uFog.x) / max(uFog.y - uFog.x, 0.001), 0.0, 1.0);
-                float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim), 0.0, 1.0) * cover * (1.0 - fog * 0.6);
+                float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim + 0.9 * crease + 1.3 * nail), 0.0, 1.0) * cover * (1.0 - fog * 0.6);
                 if (a < 0.003) discard;
-                color = vec4(mix(uColor.rgb * l + rim * 0.2, uFogColor, fog), a);
+                vec3 skin = mix(uColor.rgb * (1.0 - 0.55 * crease), vec3(1.0, 0.93, 0.9), nail * 0.8);
+                color = vec4(mix(skin * l + rim * 0.2 + nail * 0.12, uFogColor, fog), a);
                 vec4 clip = uViewProj * vec4(p, 1.0);
                 gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
             }
             """);
         int U(string name) => gl.GetUniformLocation(_program, name);
-        _uCount = U("uCount"); _uA = U("uA"); _uB = U("uB"); _uAlpha = U("uAlpha");
+        _uCount = U("uCount"); _uA = U("uA"); _uB = U("uB"); _uAlpha = U("uAlpha"); _uNail = U("uNail");
         _uViewProj = U("uViewProj"); _uInverse = U("uInverse"); _uEye = U("uEye"); _uLight = U("uLight");
         _uBounds = U("uBounds"); _uColor = U("uColor"); _uBlend = U("uBlend"); _uFog = U("uFog");
         _uFogColor = U("uFogColor"); _uRim = U("uRim"); _uPixel = U("uPixel");
@@ -122,14 +134,20 @@ public sealed class BodyBatch : IDisposable
     public int Count => _count;
     public void Clear() => _count = 0;
 
-    /// <summary>A segment from <paramref name="a"/> to <paramref name="b"/>; the opacities multiply the body's.</summary>
-    public void Add(Vector3 a, float radiusA, Vector3 b, float radiusB, float opacityA = 1, float opacityB = 1)
+    /// <summary>
+    /// A segment from <paramref name="a"/> to <paramref name="b"/>; the opacities multiply the body's. Skin: a crease
+    /// around the segment near <paramref name="a"/> or <paramref name="b"/> (a joint), and a nail on the far half's
+    /// side facing <paramref name="nail"/> (a unit vector; none by default).
+    /// </summary>
+    public void Add(Vector3 a, float radiusA, Vector3 b, float radiusB, float opacityA = 1, float opacityB = 1,
+        bool creaseA = false, bool creaseB = false, Vector3 nail = default)
     {
         if (_count >= MaxSegments) return;
         var i = _count++;
         _a[i * 4] = a.X; _a[i * 4 + 1] = a.Y; _a[i * 4 + 2] = a.Z; _a[i * 4 + 3] = radiusA;
         _b[i * 4] = b.X; _b[i * 4 + 1] = b.Y; _b[i * 4 + 2] = b.Z; _b[i * 4 + 3] = radiusB;
-        _alpha[i * 2] = opacityA; _alpha[i * 2 + 1] = opacityB;
+        _alpha[i * 4] = opacityA; _alpha[i * 4 + 1] = opacityB; _alpha[i * 4 + 2] = creaseA ? 1 : 0; _alpha[i * 4 + 3] = creaseB ? 1 : 0;
+        _nail[i * 4] = nail.X; _nail[i * 4 + 1] = nail.Y; _nail[i * 4 + 2] = nail.Z; _nail[i * 4 + 3] = nail == default ? 0 : 1;
         Vector3 lowA = a - new Vector3(radiusA), highA = a + new Vector3(radiusA), lowB = b - new Vector3(radiusB), highB = b + new Vector3(radiusB);
         _min = i == 0 ? Vector3.Min(lowA, lowB) : Vector3.Min(_min, Vector3.Min(lowA, lowB));
         _max = i == 0 ? Vector3.Max(highA, highB) : Vector3.Max(_max, Vector3.Max(highA, highB));
@@ -139,23 +157,25 @@ public sealed class BodyBatch : IDisposable
     /// Draws the body in <paramref name="color"/> (its alpha: how opaque its faces are). <paramref name="blend"/>:
     /// how far apart surfaces start to melt together; <paramref name="rim"/>: how much more opaque the outline is.
     /// <paramref name="height"/>: the picture's height in pixels, <paramref name="fov"/>: the camera's vertical field of view.
+    /// <paramref name="over"/>: drawn over the whole picture, whatever is in front of the body (a ghost seen through things).
     /// </summary>
     public void Draw(Matrix4x4 viewProj, Vector3 eye, Vector3 light, Vector4 color, float blend, int height, float fov,
-        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f)
+        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f, bool over = false)
     {
         if (_count == 0 || !Matrix4x4.Invert(viewProj, out var inverse)) return;
         var center = (_min + _max) / 2;
         var radius = (_max - _min).Length() / 2 + blend;
         _gl.Enable(EnableCap.DepthTest);
-        _gl.DepthFunc(DepthFunction.Lequal);
-        _gl.DepthMask(true);
+        _gl.DepthFunc(over ? DepthFunction.Always : DepthFunction.Lequal);
+        _gl.DepthMask(!over);
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
         _gl.UseProgram(_program);
         _gl.Uniform1(_uCount, _count);
         _gl.Uniform4(_uA, (uint)_count, in _a[0]);
         _gl.Uniform4(_uB, (uint)_count, in _b[0]);
-        _gl.Uniform2(_uAlpha, (uint)_count, in _alpha[0]);
+        _gl.Uniform4(_uAlpha, (uint)_count, in _alpha[0]);
+        _gl.Uniform4(_uNail, (uint)_count, in _nail[0]);
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11);
         _gl.UniformMatrix4(_uInverse, 1, false, in inverse.M11);
         _gl.Uniform3(_uEye, eye.X, eye.Y, eye.Z);
@@ -170,6 +190,8 @@ public sealed class BodyBatch : IDisposable
         _gl.BindVertexArray(_vao);
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
         _gl.BindVertexArray(0);
+        _gl.DepthMask(true);
+        _gl.DepthFunc(DepthFunction.Lequal);
         _gl.Disable(EnableCap.DepthTest);
     }
 

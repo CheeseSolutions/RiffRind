@@ -104,7 +104,7 @@ public sealed partial class HighwayView : IDisposable
         // What the hands hold and press first: it shows through them.
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand, HandBlend, height, Fov, Length * 0.55f, Length, Background);
-        _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
         _shapes.Flush(width, height);
