@@ -34,7 +34,7 @@ public struct HandPose
 /// frame (<see cref="At"/> allocates nothing). What it knows of playing:
 /// a finger is on its place a moment before its note and presses it at the note; it travels there at a speed a hand
 /// has (longer for further), as early as it is free (it prepares); it stays down after its note until it is needed
-/// elsewhere, a lower note on its string wants it off, or a while has passed; it goes along with its note's slide;
+/// elsewhere (the same note again: it never lifts), a lower note on its string wants it off, or a while has passed with nothing coming; it goes along with its note's slide;
 /// with nothing to do for a while it hangs relaxed. In long rests the hand fades out.
 /// </summary>
 public sealed class HandMotion
@@ -89,6 +89,29 @@ public sealed class HandMotion
             }
             list.Add(new Hold(note.Time, end, cut, note.String, note.Fret, note.SlideEnd(), i));
         }
+        // A planted finger also lets go when the hand moves on without it: another finger takes a place this one
+        // can't stay behind (a higher finger on a lower fret, the same fret under a lower finger's, further than a hand spans).
+        for (var f = 0; f < 4; f++)
+            for (var h = 0; h < holds[f].Count; h++)
+            {
+                var hold = holds[f][h];
+                var until = h + 1 < holds[f].Count ? holds[f][h + 1].Start : double.MaxValue;
+                var cut = hold.Cut;
+                for (var g = 0; g < 4; g++)
+                {
+                    if (g == f) continue;
+                    foreach (var other in holds[g])
+                    {
+                        if (other.Start <= hold.Start + 0.002) continue;
+                        if (other.Start >= Math.Min(until, cut)) break;
+                        var frets = (other.Fret - hold.EndFret) * Math.Sign(g - f); // how far ahead the other finger is, as fingers go
+                        if (frets >= 0 && frets <= Math.Abs(g - f) + 1 && !(frets == 0 && Math.Abs(other.String - hold.String) < 0.5f)) continue;
+                        cut = other.Start - Strike;
+                        break;
+                    }
+                }
+                holds[f][h] = hold with { Cut = cut };
+            }
         for (var f = 0; f < 4; f++) _holds[f] = [.. holds[f]];
         _starts = new double[notes.Length];
         _ends = new double[notes.Length];
@@ -145,11 +168,14 @@ public sealed class HandMotion
         {
             ref readonly var on = ref holds[c];
             // It lets go when a lower note wants the string, when it has to leave for its next note, or after a while.
-            var release = Math.Min(on.Cut, on.End + Planted);
+            // (With its next note coming soon it stays down until it leaves for it; the same note again: it never lifts.)
+            var soon = hasNext && holds[n].Start - on.End <= Idle;
+            var release = Math.Min(on.Cut, soon ? double.MaxValue : on.End + Planted);
             if (hasNext)
             {
                 ref readonly var next = ref holds[n];
-                release = Math.Min(release, next.Start - Strike - Travel(next.Fret - on.EndFret, next.String - on.String));
+                var again = next.Fret == on.EndFret && Math.Abs(next.String - on.String) < 0.5f;
+                release = Math.Min(release, again ? next.Start : next.Start - Strike - Travel(next.Fret - on.EndFret, next.String - on.String));
             }
             release = Math.Max(release, on.Start + Touch);
             var slid = on.EndFret == on.Fret ? 0 : (float)Slide((time - on.Start) / Math.Max(1e-3, on.End - on.Start));

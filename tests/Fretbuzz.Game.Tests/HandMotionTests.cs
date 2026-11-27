@@ -96,6 +96,19 @@ public class HandMotionTests
     }
 
     [Fact]
+    public void A_finger_holds_a_note_played_again_and_while_another_plays()
+    {
+        // Fret 9 plucked again and again with fret 12 on the next string in between: the finger on 9 never lifts.
+        var chart = Chart(new(1, 2, 9), new(1.3, 3, 12), new(1.6, 2, 9), new(1.9, 3, 12), new(2.2, 2, 9));
+        var finger = chart.Fingering.Fingers[0] - 1;
+        Assert.Equal(chart.Fingering.Fingers[0], chart.Fingering.Fingers[2]);
+        for (var t = 1.0; t < 2.3; t += 0.005) Assert.Equal(1, At(chart, t)[finger].Press);
+        // And the finger on 12 stays down between its notes too.
+        var other = chart.Fingering.Fingers[1] - 1;
+        for (var t = 1.3; t < 2.3; t += 0.005) Assert.Equal(1, At(chart, t)[other].Press);
+    }
+
+    [Fact]
     public void The_hand_fades_out_in_a_long_rest()
     {
         var chart = Chart(new(1, 2, 5), new(11, 2, 5));

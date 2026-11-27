@@ -162,8 +162,10 @@ frame allocates nothing. Per finger a list of holds (start, end, string, fret, t
 - **A finger presses at its note** and comes down 35 ms before it.
 - **It prepares**: as soon as it is free it travels to its next note (50 ms plus 30 ms a fret and 15 ms a string,
   280 ms at most; less only when the chart leaves less) and waits over it, off the string.
-- **It stays planted** after its note: until it must leave for its next one, a lower note on its string wants it
-  off (a pull-off), or 0.6 s have passed.
+- **It stays planted** after its note: until it must leave for its next one (the same note again: it never
+  lifts), a lower note on its string wants it off (a pull-off), or, with nothing coming within a second, 0.6 s
+  have passed. (First version: it lifted 85 ms before every note, also the one it was already on; found by the
+  user on a repeated fret 9.)
 - **It goes along with its slide**, eased as the highway draws the tail.
 - **With nothing to play for a second it relaxes** (hangs where a relaxed hand has it) and goes to its next note
   half a second before it.
@@ -173,6 +175,14 @@ frame allocates nothing. Per finger a list of holds (start, end, string, fret, t
 In the view (`HighwayView.Hands.cs`) the hand is where the pose puts it, without the first look's easing; a
 pressing finger goes with its string where a bend or a vibrato pushes it (the same `StringPulls` the string is
 drawn from).
+
+- **A planted finger lets go when the hand moves on without it**: another finger takes a place this one can't
+  stay behind (a higher finger on a lower fret, further than a hand spans).
+
+`tools/Fretbuzz.Takes --fingering <song> [track] --motion [--from s --to s]` scans the motion for what the eye
+only glimpses: fingers moving more than half a fret in 5 ms, and pressing fingers that cross. Hurricane: lead 6
+jumps and 2 crossings (19 crossings before planted fingers let go), lead 2 7 and 1, rhythm and bass none. What
+is left is where the chart leaves a finger less time than it needs, and slides passing a planted finger.
 
 Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
 flick, the picking hand (G4). The draw cost is still unmeasured.

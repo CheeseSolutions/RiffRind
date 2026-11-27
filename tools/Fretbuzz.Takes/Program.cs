@@ -109,6 +109,37 @@ if (args.Contains("--fingering"))
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    if (args.Contains("--motion"))
+    {
+        // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than a fret in 10 ms,
+        // or a string in 5 ms), and pressing fingers that cross (a higher finger on a lower fret).
+        var pose = new Fretbuzz.Game.Hands.HandPose();
+        var before = pose;
+        chart.Hands.At(from, ref before);
+        int fast = 0, crossed = 0;
+        double lastFast = -1, lastCross = -1;
+        for (var t = from + 0.005; t < Math.Min(to, song.Info.Length); t += 0.005)
+        {
+            chart.Hands.At(t, ref pose);
+            for (var f = 0; f < 4; f++)
+            {
+                if (pose[f].Placed >= 1 && before[f].Placed >= 1 && (Math.Abs(pose[f].Fret - before[f].Fret) > 0.5 || Math.Abs(pose[f].String - before[f].String) > 1) && t - lastFast > 0.05)
+                {
+                    fast++; lastFast = t;
+                    Console.WriteLine($"  {t,8:0.000}  finger {f + 1} jumps: fret {before[f].Fret:0.0} -> {pose[f].Fret:0.0}, string {before[f].String:0.0} -> {pose[f].String:0.0}");
+                }
+                for (var g = f + 1; g < 4; g++)
+                    if (pose[f].Press > 0.9 && pose[g].Press > 0.9 && pose[g].Fret < pose[f].Fret - 0.5 && t - lastCross > 0.25)
+                    {
+                        crossed++; lastCross = t;
+                        Console.WriteLine($"  {t,8:0.000}  finger {g + 1} at fret {pose[g].Fret:0.0} below finger {f + 1} at {pose[f].Fret:0.0}");
+                    }
+            }
+            before = pose;
+        }
+        Console.WriteLine($"{fast} jumps, {crossed} crossings");
+        return;
+    }
     var shift = 0;
     for (var i = 0; i < chart.Notes.Length; i++)
     {
