@@ -99,7 +99,7 @@ internal sealed class StudioScreen : IScreen
             ui.Label(tone.Name, TextStyle.Heading);
             if (ui.Button(_addLabel)) _board.OpenAdd();
             ui.EndRow();
-            if (App.Tones.Message is { } message) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), message, ui.Theme.Warn, TextStyle.Small);
+            if (App.Tones.Problem is { } problem) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), _shell.Say(problem), ui.Theme.Warn, TextStyle.Small);
             _board.Draw(ui);
         }
         var inBoard = ui.EndFocusGroup();
@@ -239,15 +239,15 @@ internal sealed class StudioScreen : IScreen
             else take.Start();
         }
         ui.EndDisabled();
-        if (ui.Button(T("record.open.short"))) take.Message = Shell.OpenFolder(machine.RecordingFolder);
+        if (ui.Button(T("record.open.short")) && Shell.OpenFolder(machine.RecordingFolder) is { } failed) ui.Toast(failed, ToastKind.Error);
         ui.EndRow();
-        if (take.Message is { } message) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), message, theme.Warn, TextStyle.Small);
+        if (take.Problem is { } problem) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), _shell.Say(problem), theme.Warn, TextStyle.Small);
         else if (!recording && take.Last is { } last)
         {
             if (!ReferenceEquals(last, _lastOf))
             {
                 _lastOf = last;
-                _recordLine = $"{T("record.last")}: {TakeRecording.Time(last.Seconds)} · {string.Join(", ", last.Files.Select(Path.GetFileName))}"
+                _recordLine = $"{T("record.last")}: {Format.Clock(last.Seconds, tenths: true)} · {string.Join(", ", last.Files.Select(Path.GetFileName))}"
                     + (last.DroppedFrames > 0 ? $" ({last.DroppedFrames} {T("record.dropped")})" : "");
             }
             ui.Label(_recordLine, TextStyle.Small, dim: true);

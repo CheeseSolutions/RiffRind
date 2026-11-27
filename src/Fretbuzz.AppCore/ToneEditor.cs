@@ -218,8 +218,8 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     /// <summary>The CLAP/VST3 plugins are still being looked for (a missing one may turn up).</summary>
     public bool Scanning => Native.Catalog.Scanning;
 
-    /// <summary>Opens a CLAP/VST3 plugin's own window; a failure lands in <see cref="ToneService.Message"/>.</summary>
-    public void OpenEditor(NativeInstance instance) => tones.Message = Native.OpenEditor(instance);
+    /// <summary>Opens a CLAP/VST3 plugin's own window; a failure lands in <see cref="ToneService.Problem"/>.</summary>
+    public void OpenEditor(NativeInstance instance) => PluginFailed(Native.OpenEditor(instance));
     public void CloseEditor(NativeInstance instance) => Native.CloseEditor(instance);
 
     public double GetParam(NativeInstance instance, int param) => Native.GetParam(instance, param);
@@ -227,8 +227,10 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     /// <summary>A CLAP/VST3 parameter's value as the plugin writes it.</summary>
     public string ParamText(NativeInstance instance, int param, double value) => Native.ParamText(instance, param, value);
 
-    /// <summary>Starts a C# plugin again after it faulted; a failure lands in <see cref="ToneService.Message"/>.</summary>
-    public void Restart(PluginInstance instance) => tones.Message = Plugins.Restart(instance);
+    /// <summary>Starts a C# plugin again after it faulted; a failure lands in <see cref="ToneService.Problem"/>.</summary>
+    public void Restart(PluginInstance instance) => PluginFailed(Plugins.Restart(instance));
+
+    private void PluginFailed(string? error) => tones.Problem = error is null ? null : new Problem(ProblemKind.PluginFailed, error);
 
     /// <summary>
     /// Whether the tone's amps run at another rate than the one their models are made for (48 kHz): they are

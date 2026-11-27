@@ -73,7 +73,7 @@ public sealed class SongSyncEditor : IDisposable
             Semitones = added.Semitones;
             var file = added.Resolve(entry.Path);
             if (File.Exists(file)) Open(file, align: false);
-            else Error = $"{file}: not found";
+            else Problem = new Problem(ProblemKind.MusicNotFound, File: file);
         }
         Dirty = false;
     }
@@ -88,7 +88,7 @@ public sealed class SongSyncEditor : IDisposable
     /// <summary>The music file, or null while there is none.</summary>
     public string? AudioPath { get; private set; }
     /// <summary>Why the music can't be played or read, or null.</summary>
-    public string? Error { get; private set; }
+    public Problem? Problem { get; private set; }
     public SyncMap Map => _map;
     /// <summary>How far the recording sounds from the chart, in semitones (found by <see cref="AutoSync"/>).</summary>
     public int Semitones { get; private set; }
@@ -161,13 +161,13 @@ public sealed class SongSyncEditor : IDisposable
     {
         Stop();
         AudioPath = path;
-        Error = null;
+        Problem = null;
         Peaks = null;
         _mono = null;
         _alignWhenDecoded = align;
         PublishClicks();
         // Playing: the file again and again from the feeder thread, clicks mixed in.
-        if (_session.StartAudio(() => new ClickOverlay(SongAudioDecoder.Open(path), _clicks)) is null) Error = "the engine has no room for the music";
+        if (_session.StartAudio(() => new ClickOverlay(SongAudioDecoder.Open(path), _clicks)) is null) Problem = new Problem(ProblemKind.NoRoomForMusic);
         // Reading: all of it, for the waveform and for listening where the chart is.
         var cancel = (_cancel = new CancellationTokenSource()).Token;
         _progress = 0;
@@ -364,7 +364,7 @@ public sealed class SongSyncEditor : IDisposable
                 Peaks = (low, high);
                 if (_alignWhenDecoded) AutoSync();
             }
-            else if (!decoded.IsCanceled) Error = decoded.Exception?.InnerException?.Message ?? "the file could not be read";
+            else if (!decoded.IsCanceled) Problem = new Problem(ProblemKind.MusicUnreadable, decoded.Exception?.InnerException?.Message ?? "", AudioPath ?? "");
             _alignWhenDecoded = false;
         }
         if (_aligning is { IsCompleted: true } aligned)
@@ -379,9 +379,9 @@ public sealed class SongSyncEditor : IDisposable
                     Change(aligned.Result.Map);
                 }
             }
-            else if (!aligned.IsCanceled) Error = aligned.Exception?.InnerException?.Message;
+            else if (!aligned.IsCanceled) Problem = new Problem(ProblemKind.MusicSyncFailed, aligned.Exception?.InnerException?.Message ?? "");
         }
-        if (Error is null && _session.Error is { } playing) Error = playing;
+        if (Problem is null && _session.Error is { } playing) Problem = new Problem(ProblemKind.MusicUnreadable, playing, AudioPath ?? "");
     }
 
     // ---- Keeping it ----
@@ -423,7 +423,7 @@ public sealed class SongSyncEditor : IDisposable
         _map = SyncMap.Identity;
         Semitones = 0;
         Aligned = null;
-        Error = null;
+        Problem = null;
         Dirty = true;
     }
 

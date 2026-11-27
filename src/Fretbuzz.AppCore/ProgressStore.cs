@@ -45,8 +45,8 @@ public sealed class ProgressStore(AppPaths paths)
 
     /// <summary>Counts up whenever something is recorded.</summary>
     public int Version { get; private set; }
-    /// <summary>Why the last write failed, or null.</summary>
-    public string? Error { get; private set; }
+    /// <summary>Why the last read or write failed, or null.</summary>
+    public Problem? Problem { get; private set; }
 
     public static string SectionKey(Section section) => $"{section.Name}@{section.Start:0.0}";
 
@@ -59,7 +59,7 @@ public sealed class ProgressStore(AppPaths paths)
             var file = paths.ProgressFile(profileId);
             if (File.Exists(file)) read = JsonSerializer.Deserialize(File.ReadAllText(file), ProgressJson.Default.ProfileProgress);
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Error = $"Could not read the progress: {e.Message}"; }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ProgressUnreadable, e.Message, paths.ProgressFile(profileId)); }
         read ??= new ProfileProgress();
         read.Parts ??= new();
         return _loaded[profileId] = read;
@@ -134,8 +134,8 @@ public sealed class ProgressStore(AppPaths paths)
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(progress, ProgressJson.Default.ProfileProgress));
             File.Move(file + ".tmp", file, overwrite: true);
-            Error = null;
+            Problem = null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = $"Could not save the progress: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ProgressNotSaved, e.Message); }
     }
 }

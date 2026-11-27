@@ -10,6 +10,7 @@ using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Takes;
+using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 
@@ -66,8 +67,14 @@ if (args.Contains("--theory"))
         if (args.Contains("--progressions"))
             for (var i = 0; i < chart.Sections.Length; i++)
                 if (chart.Theory.Progressions[i].Length > 0) Console.WriteLine($"  = {chart.Sections[i].Name}: {chart.Theory.Progressions[i]}");
+        static string Range(PhraseRange r)
+        {
+            string Note(int midi) => Notes.Name(midi, r.Flats, signs: true);
+            var range = r.Last < r.First ? $"{Note(r.First)} down to {Note(r.Last)}" : r.Last > r.First ? $"{Note(r.First)} up to {Note(r.Last)}" : $"{Note(r.Low)} to {Note(r.High)}";
+            return !r.HandStays ? range : r.LowFret == r.HighFret ? $"{range} · fret {r.LowFret}" : $"{range} · frets {r.LowFret}–{r.HighFret}";
+        }
         foreach (var phrase in chart.Theory.Phrases)
-            Console.WriteLine($"  ~ {phrase.Start,7:0.00}-{phrase.End,7:0.00} {(phrase.Repeats ? "(again) " : "")}{phrase.Name} · {phrase.Detail}");
+            Console.WriteLine($"  ~ {phrase.Start,7:0.00}-{phrase.End,7:0.00} {(phrase.Repeats ? "(again) " : "")}{phrase.Name} · {Range(phrase.Range)}");
     }
     return;
 }

@@ -408,17 +408,9 @@ internal sealed class SetupScreen : IScreen
     }
 
     /// <summary>The calibration's last finding in words.</summary>
-    private static string Describe(GuitarFeedback f) => f.Kind switch
-    {
-        GuitarFeedbackKind.NoTap => "Couldn't listen to the input.",
-        GuitarFeedbackKind.NoiseHigh => $"The input is noisy ({f.Db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
-        GuitarFeedbackKind.NoiseOk => $"Noise floor {f.Db:0} dBFS.",
-        GuitarFeedbackKind.NoPitch => "No clear pitch. Pick a little harder and let it ring.",
-        GuitarFeedbackKind.WrongNote => $"That sounded like {Notes.Name(f.HeardMidi, signs: true)}, expected {Notes.Name(f.Midi, signs: true)}. Try again.",
-        GuitarFeedbackKind.PluckClipped => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents. It clipped ({f.Db:0.0} dBFS): lower the input gain or the guitar's volume.",
-        GuitarFeedbackKind.PluckOk => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents, {f.Db:0} dBFS.",
-        _ => "",
-    };
+    private string Describe(GuitarFeedback f) => f.Kind == GuitarFeedbackKind.None ? ""
+        : string.Format(_shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant()),
+            Notes.Name(f.Midi, signs: true), Notes.Name(f.HeardMidi, signs: true), f.Cents, f.Db);
 
     // ---- 4: songs ------------------------------------------------------------------------------------------------
 

@@ -44,14 +44,17 @@ public sealed class EngineSession
     /// <summary>The current backend's devices, refreshed every couple of seconds.</summary>
     public IReadOnlyList<DeviceInfo> Devices => _devices;
 
-    /// <summary>Before the engine stops or restarts, with the reason (null: asked for). Whoever reads a tap finishes here.</summary>
-    public event Action<string?>? Stopping;
+    /// <summary>
+    /// Before the engine stops or restarts (true: it restarts because the audio settings changed; false: stopping was
+    /// asked for). Whoever reads a tap finishes here.
+    /// </summary>
+    public event Action<bool>? Stopping;
 
     private static double Now => Environment.TickCount64 / 1000.0;
 
     public void Start()
     {
-        Stopping?.Invoke("the audio settings changed");
+        Stopping?.Invoke(true);
         _seats = _settings.Seats;
         Error = Engine.Start(_settings.Machine.ToEngineConfig(_seats));
         Started = Error is null;
@@ -60,7 +63,7 @@ public sealed class EngineSession
 
     public void Stop()
     {
-        Stopping?.Invoke(null);
+        Stopping?.Invoke(false);
         Engine.Stop();
         Started = false;
     }

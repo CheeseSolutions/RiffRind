@@ -159,7 +159,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
                 if (recording.Last is { } last) ui.Toast($"{shell.T("pause.record.saved")} {string.Join(", ", last.Files.Select(Path.GetFileName))}", ToastKind.Good, 8);
             }
             else if (recording.Start()) ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
-            if (recording.Message is { } message) ui.Toast(message, ToastKind.Warning, 8);
+            if (recording.Problem is { } problem) ui.Toast(shell.Say(problem), ToastKind.Warning, 8);
         }
         ui.EndDisabled();
         if (take && ui.Button(first.RecordingTake ? _takeStop : _takeStart))

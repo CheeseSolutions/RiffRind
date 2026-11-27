@@ -12,7 +12,7 @@ public sealed class SettingsTests : IDisposable
     private SettingsStore Reloaded(SettingsStore store)
     {
         store.Flush();
-        Assert.Null(store.SaveError);
+        Assert.Null(store.SaveProblem);
         return new SettingsStore(_paths);
     }
 
@@ -24,7 +24,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(64, store.Machine.Frames);
         Assert.Equal("Player 1", Assert.Single(store.Profiles).Name);
         Assert.Empty(store.Seats);
-        Assert.Null(store.LoadMessage);
+        Assert.Null(store.LoadProblem);
         Assert.Equal(-1, store.Player(0).Input); // nobody sits: someone may watch, nothing is judged
         Assert.False(store.Player(0).Detection);
     }
@@ -242,7 +242,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal((64, 1f, "Clean"), (store.Machine.Frames, store.Machine.UiScale, store.Machine.DefaultTone));
         Assert.Equal(2, store.Machine.Gears.Select(g => g.Id).Distinct().Count());
         Assert.Equal("Guitar", store.Machine.Gears[0].Name);
-        Assert.NotNull(store.LoadMessage);
+        Assert.NotNull(store.LoadProblem);
         Assert.Single(store.Profiles);
     }
 

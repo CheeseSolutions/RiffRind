@@ -2,6 +2,15 @@ using System.Text.Json;
 
 namespace Fretbuzz.AppCore;
 
+/// <summary>What a captured model is of, as its metadata says (<c>gear_type</c>).</summary>
+public enum CaptureKind { Unknown, Amp, AmpCab, Pedal, PedalAmp, Preamp, Studio }
+
+/// <summary>
+/// What an amp model or IR file is, for a second line: the modelled gear, what kind of gear, who captured it (a
+/// model's metadata), else the folder it is in below the library's folder. Empty strings where not known.
+/// </summary>
+public readonly record struct ResourceDetail(string Gear, CaptureKind Kind, string Author, string Folder);
+
 /// <summary>
 /// What amp models and cabinet IRs are called on screen (docs/flows.md, Studio): the name the user gave the file,
 /// else the name inside a model's own metadata, else the file name tidied up. The detail line says what it is (the
@@ -9,19 +18,18 @@ namespace Fretbuzz.AppCore;
 /// </summary>
 public sealed class ResourceNames(SettingsStore settings)
 {
-    private readonly Dictionary<string, (string Name, string Detail)> _read = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Name, ResourceDetail Detail)> _read = new(StringComparer.Ordinal);
 
     /// <summary>The name to show for a file.</summary>
     public string Name(string path) =>
         settings.Machine.ResourceNames.TryGetValue(path, out var given) && given.Length > 0 ? given : Read(path).Name;
 
-    /// <summary>What the file is, for a second line: gear and author of a model, else its folder below <paramref name="root"/>.</summary>
-    public string Detail(string path, string root)
+    /// <summary>What the file is: gear and author of a model, and its folder below <paramref name="root"/>.</summary>
+    public ResourceDetail Detail(string path, string root)
     {
         var detail = Read(path).Detail;
-        if (detail.Length > 0) return detail;
-        try { return Path.GetDirectoryName(Path.GetRelativePath(root, path)) ?? ""; }
-        catch (ArgumentException) { return ""; }
+        try { return detail with { Folder = Path.GetDirectoryName(Path.GetRelativePath(root, path)) ?? "" }; }
+        catch (ArgumentException) { return detail; }
     }
 
     /// <summary>Gives a file another name on screen; empty goes back to its own.</summary>
@@ -34,10 +42,10 @@ public sealed class ResourceNames(SettingsStore settings)
         settings.Set(machine with { ResourceNames = names });
     }
 
-    private (string Name, string Detail) Read(string path)
+    private (string Name, ResourceDetail Detail) Read(string path)
     {
         if (_read.TryGetValue(path, out var known)) return known;
-        var result = (Name: Tidy(Path.GetFileNameWithoutExtension(path)), Detail: "");
+        var result = (Name: Tidy(Path.GetFileNameWithoutExtension(path)), Detail: new ResourceDetail("", CaptureKind.Unknown, "", ""));
         if (path.EndsWith(".nam", StringComparison.OrdinalIgnoreCase) && Metadata(path) is { } meta)
         {
             using (meta)
@@ -48,10 +56,10 @@ public sealed class ResourceNames(SettingsStore settings)
                 if (Text(root, "gear_model") is { Length: > 0 } model && !gear.Contains(model, StringComparison.OrdinalIgnoreCase)) gear = $"{gear} {model}".Trim();
                 var kind = Text(root, "gear_type") switch
                 {
-                    "amp" => "amp", "amp_cab" => "amp + cab", "pedal" => "pedal", "pedal_amp" => "pedal + amp", "preamp" => "preamp", "studio" => "studio", _ => "",
+                    "amp" => CaptureKind.Amp, "amp_cab" => CaptureKind.AmpCab, "pedal" => CaptureKind.Pedal, "pedal_amp" => CaptureKind.PedalAmp,
+                    "preamp" => CaptureKind.Preamp, "studio" => CaptureKind.Studio, _ => CaptureKind.Unknown,
                 };
-                var by = Text(root, "modeled_by") is { Length: > 0 } author ? $"by {author}" : "";
-                result.Detail = string.Join(" · ", new[] { gear, kind, by }.Where(p => p.Length > 0));
+                result.Detail = new ResourceDetail(gear, kind, Text(root, "modeled_by") ?? "", "");
             }
         }
         _read[path] = result;

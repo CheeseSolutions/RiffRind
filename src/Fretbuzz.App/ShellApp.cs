@@ -153,16 +153,17 @@ internal static class ShellApp
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>
     private sealed class Notices(AppHost app, Ui.Ui ui)
     {
-        private string? _engineError, _saveError, _songError, _loadMessage;
+        private string? _engineError, _songError;
+        private Problem? _saveProblem, _loadProblem;
         private bool _output = true;
         private IReadOnlyList<Seat>? _seats;
 
         public void Update()
         {
             var engine = app.Engine;
-            if (Changed(ref _loadMessage, app.Settings.LoadMessage) is { } load) ui.Toast(load, ToastKind.Warning, 10);
+            if (Changed(ref _loadProblem, app.Settings.LoadProblem) is { } load) ui.Toast(Texts.Say(ui.Strings, load), ToastKind.Warning, 10);
             if (Changed(ref _engineError, engine.Error) is { } error) ui.Toast($"{ui.Strings["toast.audio.failed"]}: {error}", ToastKind.Error, 8);
-            if (Changed(ref _saveError, app.Settings.SaveError) is { } save) ui.Toast($"{ui.Strings["toast.settings.save"]}: {save}", ToastKind.Error, 8);
+            if (Changed(ref _saveProblem, app.Settings.SaveProblem) is { } save) ui.Toast(Texts.Say(ui.Strings, save), ToastKind.Error, 8);
             if (Changed(ref _songError, app.Session.Error) is { } song) ui.Toast($"{ui.Strings["toast.song.audio"]}: {song}", ToastKind.Error, 8);
 
             // A gear plugged in or pulled out; the output unplugged and back (the engine reconnects by itself).
@@ -182,9 +183,9 @@ internal static class ShellApp
         }
 
         /// <summary>The new message when it differs from the last one seen, else null.</summary>
-        private static string? Changed(ref string? seen, string? now)
+        private static T? Changed<T>(ref T? seen, T? now) where T : class
         {
-            if (now == seen) return null;
+            if (Equals(now, seen)) return null;
             seen = now;
             return now;
         }

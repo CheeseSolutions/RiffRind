@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fretbuzz.Game;
 
 namespace Fretbuzz.Views;
 
@@ -40,7 +41,19 @@ public sealed class ViewOptions
 /// for the tools and tests that draw without one.
 /// </summary>
 public sealed record ViewTexts(string NextSection, string In, string Seconds, string FirstNoteIn, string Streak, string Of,
-    string Miss, string Early, string Late)
+    string Miss, string Early, string Late, string DownTo, string UpTo, string To, string Fret, string Frets)
 {
-    public static ViewTexts English { get; } = new("next:", "in", "s", "first note in", "streak", "of", "MISS", "early", "late");
+    public static ViewTexts English { get; } = new("next:", "in", "s", "first note in", "streak", "of", "MISS", "early", "late",
+        "down to", "up to", "to", "fret", "frets");
+
+    /// <summary>Where a passage runs, in words: "A4 down to E3 · frets 5–8".</summary>
+    public string Describe(PhraseRange r)
+    {
+        string Note(int midi) => Music.Notes.Name(midi, r.Flats, signs: true);
+        var range = r.Last < r.First ? $"{Note(r.First)} {DownTo} {Note(r.Last)}"
+            : r.Last > r.First ? $"{Note(r.First)} {UpTo} {Note(r.Last)}"
+            : $"{Note(r.Low)} {To} {Note(r.High)}";
+        if (!r.HandStays) return range;
+        return r.LowFret == r.HighFret ? $"{range} · {Fret} {r.LowFret}" : $"{range} · {Frets} {r.LowFret}–{r.HighFret}";
+    }
 }

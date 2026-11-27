@@ -28,7 +28,7 @@ public sealed class ToneService : IDisposable
         Array.Fill(_playing, "");
         Chains = new ChainHost(engine, plugins, catalog, SaveNativeState);
         Library = new ToneLibrary(settings.Paths.TonesDirectory);
-        Message = Library.Refresh();
+        Problem = Library.Refresh();
         // A plugin appeared or changed (on disk, or a scan found it): blocks that were waiting for it can be built now.
         plugins.Reloaded += OnLibraryReloaded;
         catalog.Scanned += () => _pluginsChanged = true; // raised on the scan thread
@@ -41,8 +41,13 @@ public sealed class ToneService : IDisposable
     public IReadOnlyList<string> NativeLog => Chains.Native.Log;
     public ToneLibrary Library { get; }
 
-    /// <summary>What went wrong the last time a chain was installed or tones were read, or null.</summary>
-    public string? Message { get; set; }
+    /// <summary>What went wrong the last time a chain was installed, a plugin asked for or tones read or written, or null.</summary>
+    public Problem? Problem
+    {
+        get => _problem ?? Library.Problem;
+        internal set => _problem = value;
+    }
+    private Problem? _problem;
 
     /// <summary>The name of the tone on a seat's input ("" for a seat that isn't taken).</summary>
     public string Playing(int seat) => (uint)seat < (uint)_playing.Length ? _playing[seat] : "";
@@ -91,7 +96,7 @@ public sealed class ToneService : IDisposable
     {
         if (_audition == tone) return;
         _audition = tone;
-        Message = null;
+        Problem = null;
         Apply(force: false);
     }
 
@@ -103,7 +108,7 @@ public sealed class ToneService : IDisposable
     public void Store(Tone tone, bool rebuild)
     {
         Library.Set(tone);
-        if (rebuild) Message = null;
+        if (rebuild) Problem = null;
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
         {
             if (!string.Equals(_playing[k], tone.Name, StringComparison.OrdinalIgnoreCase)) continue;
@@ -147,7 +152,7 @@ public sealed class ToneService : IDisposable
     {
         _installed[input] = chain;
         var errors = Chains.Apply(input, chain);
-        if (errors.Count > 0) Message = string.Join("; ", errors);
+        if (errors.Count > 0) Problem = new Problem(ProblemKind.ChainIncomplete, string.Join("; ", errors));
     }
 
     /// <summary>Every frame, with the engine's sample rate (see <see cref="ChainHost.Update"/>).</summary>

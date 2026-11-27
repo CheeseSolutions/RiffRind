@@ -18,12 +18,13 @@ public sealed partial class HighwayView
         if (Options.Theory && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
         {
             var phrase = chart.Theory.Phrases[p];
+            var detail = PhraseDetail(chart, p);
             var size = 20 * s;
             var gap = 8 * s;
             var nameWidth = _text.Font.Width(phrase.Name, size, 1);
-            var x = _width / 2f - (nameWidth + gap + _text.Font.Width(phrase.Detail, size * 0.85f)) / 2;
+            var x = _width / 2f - (nameWidth + gap + _text.Font.Width(detail, size * 0.85f)) / 2;
             _text.Add(phrase.Name, x, nextY - size * 0.62f, size, ViewColors.Bend, face: 1);
-            _text.Add(phrase.Detail, x + nameWidth + gap, nextY - size * 0.85f * 0.62f, size * 0.85f, dim);
+            _text.Add(detail, x + nameWidth + gap, nextY - size * 0.85f * 0.62f, size * 0.85f, dim);
             nextY += 28 * s;
         }
         if (section + 1 < chart.Sections.Length)
@@ -37,6 +38,20 @@ public sealed partial class HighwayView
         var firstNote = chart.Notes.Length > 0 ? chart.Notes[0].Time : 0;
         if (time < firstNote - 0.5 && _buffer.AsSpan().TryWrite($"{texts.FirstNoteIn} {firstNote - time:0.0}{texts.Seconds}", out var k))
             _text.AddCentered(_buffer.AsSpan(0, k), _width / 2f, _height * 0.42f, 22 * s, new Vector4(1, 1, 1, 0.8f));
+    }
+
+    private string[] _phraseDetails = [];
+    private (ChartData? Chart, ViewTexts? Texts) _phraseDetailsOf;
+
+    /// <summary>A passage's range in words, worked out once per chart (and when the words change).</summary>
+    private string PhraseDetail(ChartData chart, int phrase)
+    {
+        if (!ReferenceEquals(_phraseDetailsOf.Chart, chart) || !ReferenceEquals(_phraseDetailsOf.Texts, Options.Texts))
+        {
+            _phraseDetailsOf = (chart, Options.Texts);
+            _phraseDetails = [.. chart.Theory.Phrases.Select(p => Options.Texts.Describe(p.Range))];
+        }
+        return _phraseDetails[phrase];
     }
 
     /// <summary>How long the latest verdict's word shows above the now line.</summary>

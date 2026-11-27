@@ -234,7 +234,8 @@ public sealed class SongSyncEditorTests : IDisposable
         using var editor = Editor();
         editor.SetAudio(Path.Combine(_dir, "music", "Other Song.mp3"));
         Wait(editor, () => !editor.Reading);
-        Assert.Contains("MP3", editor.Error);
+        Assert.Equal(ProblemKind.MusicUnreadable, editor.Problem?.Kind);
+        Assert.Contains("MP3", editor.Problem!.Detail);
         Assert.Null(editor.Peaks);
     }
 }

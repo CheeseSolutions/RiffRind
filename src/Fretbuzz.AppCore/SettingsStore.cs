@@ -105,10 +105,10 @@ public sealed class SettingsStore
         }
     }
 
-    /// <summary>Something that went wrong while loading (a file that couldn't be read), for the UI to show.</summary>
-    public string? LoadMessage { get; private set; }
+    /// <summary>Something that went wrong while loading (a file that couldn't be read and was ignored), for the UI to show.</summary>
+    public Problem? LoadProblem { get; private set; }
     /// <summary>Why the last save failed, or null. It is retried.</summary>
-    public string? SaveError { get; private set; }
+    public Problem? SaveProblem { get; private set; }
 
     /// <summary>After any change. <c>previous</c> is the machine settings before it (the same object if they didn't change).</summary>
     public event Action<MachineSettings>? Changed;
@@ -367,11 +367,11 @@ public sealed class SettingsStore
                 File.Delete(_paths.ProfileFile(id));
                 _deletedProfiles.Remove(id);
             }
-            SaveError = null;
+            SaveProblem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            SaveError = $"Could not save settings: {e.Message}";
+            SaveProblem = new Problem(ProblemKind.SettingsNotSaved, e.Message);
             _saveAt = Now + RetryDelaySeconds;
         }
     }
@@ -410,7 +410,7 @@ public sealed class SettingsStore
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            LoadMessage = $"Ignoring unreadable {Path.GetFileName(path)}: {e.Message}";
+            LoadProblem = new Problem(ProblemKind.SettingsUnreadable, e.Message, path);
             return null;
         }
     }

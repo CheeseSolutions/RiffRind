@@ -74,3 +74,23 @@ package below is one commit. Nothing here changes what the player sees or hears,
 - `GuitarCalibrationRun.OutOfTuneStrings` / `TooQuiet` / `TooFew`: the calibration's verdicts.
 - `SongLoad`: one way to read a song off the UI thread and ask every frame whether it is there (four hand-rolled copies before).
 - Checked: screenshots of play, practice, studio, songs and settings are the same as before.
+
+## 4. Words belong to the screens
+
+- `Problem` (AppCore): what went wrong as a kind, the technical detail (an exception's message, shown as it is), the
+  file and a length. `SettingsStore.LoadProblem` / `SaveProblem`, `ProgressStore.Problem`, `ToneLibrary.Problem`,
+  `ToneService.Problem` (chains, plugins, and the library's), `TakeRecording.Problem`, `SongSyncEditor.Problem`
+  replace the English sentences they wrote. The app words them with `Texts.Say` (`problem.*` keys). Fixed on the way:
+  a failed settings save toasted "Settings could not be saved: Could not save settings: ..."; a tone that couldn't be
+  saved or deleted was never shown (the Studio shows the library's problem now); the progress file's problems show in
+  Settings → Details.
+- `EngineSession.Stopping` says whether the engine restarts (bool) instead of an English reason.
+- Folder-open failures are toasts of the screen that opened the folder instead of being parked in a service's message.
+- `ScalePhrase.Range` (`PhraseRange`: first/last/lowest/highest note, the frets, whether the hand stays) replaces the
+  English `Detail`; `ViewTexts.Describe` words it ("A4 down to E3 · frets 5–8") once per chart. Chord names, numerals,
+  scale and key names stay in Game: they are notation.
+- `ResourceNames.Detail` is a `ResourceDetail` (gear, `CaptureKind`, author, folder); the pedalboard words it.
+- The guitar calibration's findings, instrument and part-role names come from the string table (`setup.feedback.*`
+  with format arguments, `instrument.*`, `role.*`) instead of literals and enum names; `Format.Clock` (Ui) for m:ss.
+- Kept: Settings → Details stays technical English (its doc says so); `Ui.Strings` keeps the widgets' own keys and the
+  app adds its table on top (one lookup, two owners).

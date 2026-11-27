@@ -111,8 +111,9 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _files.Add((app.Paths.MachineFile, Tone.Dim));
         foreach (var profile in app.Settings.Profiles) _files.Add((app.Paths.ProfileFile(profile.Id), Tone.Dim));
         _files.Add((app.Paths.TonesDirectory, Tone.Dim));
-        if (app.Settings.LoadMessage is { } load) _files.Add((load, Tone.Warn));
-        if (app.Settings.SaveError is { } save) _files.Add((save, Tone.Warn));
+        if (app.Settings.LoadProblem is { } load) _files.Add((shell.Say(load), Tone.Warn));
+        if (app.Settings.SaveProblem is { } save) _files.Add((shell.Say(save), Tone.Warn));
+        if (app.Progress.Problem is { } progress) _files.Add((shell.Say(progress), Tone.Warn));
     }
 
     /// <summary>Whether the Rocksmith keys are there: read when the screen opens and on a full rescan, not twice a second.</summary>

@@ -84,7 +84,7 @@ internal sealed class SongSyncScreen : IScreen
                 _edit = new SongSyncEditor(app.Session, app.Songs, () => SongSyncEditor.MusicFolders(app.Settings), _entry, song);
                 // The parts to watch: the first lead part first, else the first with notes.
                 _tracks = [.. song.Tracks.Where(t => t.Notes.Count > 0)];
-                _trackNames = [.. _tracks.Select(t => t.Name.Length > 0 ? t.Name : t.Role.ToString())];
+                _trackNames = [.. _tracks.Select(t => t.Name.Length > 0 ? t.Name : _shell.Name(t.Role))];
                 var lead = Array.FindIndex(_tracks, t => t.Role == TrackRole.Lead && !t.IsAlternate);
                 ShowTrack(song, Math.Max(0, lead));
             }
@@ -172,7 +172,7 @@ internal sealed class SongSyncScreen : IScreen
         ui.EndDisabled();
         ui.EndDisabled();
         ui.EndRow();
-        if (edit.Error is { } problem) ui.TextIn(ui.Reserve(line), problem, theme.Bad, TextStyle.Small);
+        if (edit.Problem is { } problem) ui.TextIn(ui.Reserve(line), _shell.Say(problem), theme.Bad, TextStyle.Small);
         else ui.Label(T("sync.help"), TextStyle.Small, dim: true);
         ui.Label(T("sync.help.keys"), TextStyle.Small, dim: true);
         ui.EndPanel();

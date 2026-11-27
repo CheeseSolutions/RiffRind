@@ -363,7 +363,7 @@ internal sealed class TunerScreen : IScreen
         var settings = App.Settings;
         var tunings = settings.Machine.Tunings;
         var current = settings.Machine.TuningOf(seat.Gear);
-        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : t.Instrument.ToString())} · {t.Describe(t.PrefersFlats, signs: true)}"))];
+        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : _shell.Name(t.Instrument))} · {t.Describe(t.PrefersFlats, signs: true)}"))];
         var selected = Math.Max(0, tunings.ToList().FindIndex(t => t.Id == current.Id));
         var gear = seat.Gear.Id;
         _shell.Screens.Push(new PickerScreen(_shell, T("tuner.tuning"), items, (i, _) =>
@@ -487,7 +487,7 @@ internal sealed class TuningEditScreen : IScreen
     ];
     private static readonly int Lowest = Notes.Parse("A0"), Highest = Notes.Parse("E5");
     private static readonly string[] NoteNames = [.. Enumerable.Range(Lowest, Highest - Lowest + 1).Select(m => Notes.Name(m, signs: true))];
-    private static readonly string[] Instruments = ["Guitar", "Bass"];
+    private readonly string[] _instruments;
 
     private readonly ShellContext _shell;
     private readonly string _gear;
@@ -508,6 +508,7 @@ internal sealed class TuningEditScreen : IScreen
         _instrument = (int)start.Instrument;
         _strings = [.. start.Strings];
         _labels = [.. Enumerable.Range(1, 8).Select(k => $"{shell.T("tuner.string.label")} {k}")];
+        _instruments = shell.InstrumentNames;
     }
 
     public void Draw(Ui.Ui ui, bool active)
@@ -528,7 +529,7 @@ internal sealed class TuningEditScreen : IScreen
         ui.BeginScroll("tuning", ui.Remaining);
         ui.FocusByDefault();
         ui.TextField(_shell.T("tuner.custom.name"), _name);
-        ui.Choice(_shell.T("tuner.custom.instrument"), ref _instrument, Instruments);
+        ui.Choice(_shell.T("tuner.custom.instrument"), ref _instrument, _instruments);
         float count = _strings.Count;
         if (ui.Slider(_shell.T("tuner.custom.strings"), ref count, 4, 8, 1, "0"))
         {

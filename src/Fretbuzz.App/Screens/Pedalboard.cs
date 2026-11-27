@@ -530,7 +530,7 @@ internal sealed class Pedalboard
             _shownAs.Set(App.Resources.Name(named));
         }
         ui.EndDisabled();
-        if (ui.Button(new RectF(row.X + half + 6, y, half, 28), _folder, TextStyle.Small)) App.Tones.Message = Shell.OpenFolder(_edit.Folder(kind));
+        if (ui.Button(new RectF(row.X + half + 6, y, half, 28), _folder, TextStyle.Small) && Shell.OpenFolder(_edit.Folder(kind)) is { } error) ui.Toast(error, ToastKind.Error);
         return y + 34 + 6;
     }
 
@@ -590,6 +590,15 @@ internal sealed class Pedalboard
         }));
     }
 
+    /// <summary>"Fender Twin · amp + cab · by someone" for a model; its folder otherwise.</summary>
+    private string Describe(ResourceDetail d)
+    {
+        var kind = d.Kind == CaptureKind.Unknown ? "" : T("resource." + d.Kind.ToString().ToLowerInvariant());
+        var by = d.Author.Length > 0 ? $"{T("resource.by")} {d.Author}" : "";
+        var parts = new[] { d.Gear, kind, by }.Where(p => p.Length > 0).ToArray();
+        return parts.Length > 0 ? string.Join(" · ", parts) : d.Folder;
+    }
+
     private void OpenFiles(int index, ResourceKind kind, string? current)
     {
         var files = _edit.Files(kind);
@@ -598,7 +607,7 @@ internal sealed class Pedalboard
         PickItem[] items =
         [
             new(T("tone.none"), files.Count == 0 ? $"{T("tone.files.none")} {folder}" : ""),
-            .. files.Select(f => new PickItem(App.Resources.Name(f), App.Resources.Detail(f, folder))),
+            .. files.Select(f => new PickItem(App.Resources.Name(f), Describe(App.Resources.Detail(f, folder)))),
         ];
         var block = _edit.Chain.Blocks[index].Id;
         _shell.Screens.Push(new PickerScreen(_shell, T(kind == ResourceKind.NamModel ? "tone.model" : "tone.ir"), items, (i, typed) =>

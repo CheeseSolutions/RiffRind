@@ -6,13 +6,20 @@ using Fretbuzz.Songs;
 namespace Fretbuzz.Game;
 
 /// <summary>
-/// A single-note passage (a riff, a lick, a solo run) and the scale it comes from: "A minor pentatonic",
-/// <see cref="Detail"/> "A4 down to E3 · frets 5–8". <see cref="Repeats"/>: the same scale as the passage just before
-/// (the tab names it once). <see cref="Positions"/>: the scale's frets over the part of the neck the passage uses (the
-/// highway shows them on the strings); <see cref="Wanders"/>: the passage moves along the neck, more than a hand spans,
-/// so only the frets around the hand are worth showing at any time.
+/// A single-note passage (a riff, a lick, a solo run) and the scale it comes from: "A minor pentatonic" (its notation,
+/// spelt in the key), where it runs (<see cref="Range"/>; the views put that into words: "A4 down to E3 · frets 5–8").
+/// <see cref="Repeats"/>: the same scale as the passage just before (the tab names it once). <see cref="Positions"/>:
+/// the scale's frets over the part of the neck the passage uses (the highway shows them on the strings);
+/// <see cref="Wanders"/>: the passage moves along the neck, more than a hand spans, so only the frets around the hand
+/// are worth showing at any time.
 /// </summary>
-public sealed record ScalePhrase(double Start, double End, string Name, string Detail, bool Repeats, ScalePosition[] Positions, bool Wanders);
+public sealed record ScalePhrase(double Start, double End, string Name, PhraseRange Range, bool Repeats, ScalePosition[] Positions, bool Wanders);
+
+/// <summary>
+/// Where a passage runs: its first and last notes and its lowest and highest (MIDI, spelt with flats when the key
+/// prefers them), and the frets the hand stays on (<see cref="HandStays"/>; open strings don't move it).
+/// </summary>
+public readonly record struct PhraseRange(int First, int Last, int Low, int High, int LowFret, int HighFret, bool Flats, bool HandStays);
 
 /// <summary>A fret of the passage's scale on one string; <see cref="Root"/>: the scale's root note.</summary>
 public readonly record struct ScalePosition(int String, int Fret, bool Root);
@@ -144,7 +151,7 @@ public sealed class ChartTheory
             {
                 var previous = phrases.Count > 0 ? phrases[^1] : null;
                 var repeats = previous is not null && previous.Name == named.Name && run[0].Time - previous.End < 8;
-                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Detail, repeats, named.Positions, named.Wanders));
+                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Range, repeats, named.Positions, named.Wanders));
             }
             run.Clear();
         }
@@ -175,7 +182,7 @@ public sealed class ChartTheory
         return [.. phrases];
     }
 
-    private (string Name, string Detail, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
+    private (string Name, PhraseRange Range, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
     {
         Span<double> weights = stackalloc double[12];
         for (var i = 0; i < run.Count; i++)
@@ -202,15 +209,9 @@ public sealed class ChartTheory
             lowFret = Math.Min(lowFret, n.Fret);
             highFret = Math.Max(highFret, n.Fret);
         }
-        string Note(int midi) => Notes.Name(midi, flats, signs: true);
-        var range = last < first ? $"{Note(first)} down to {Note(last)}"
-            : last > first ? $"{Note(first)} up to {Note(last)}"
-            : $"{Note(low)} to {Note(high)}";
-        // Where the hand is, when it stays in one place (open strings don't move it).
         var wanders = lowFret <= highFret && highFret - lowFret > HandSpan;
-        var frets = lowFret <= highFret && !wanders
-            ? lowFret == highFret ? $" · fret {lowFret}" : $" · frets {lowFret}–{highFret}" : "";
-        return (name, range + frets, Positions(track, found.Root, found.Scale, lowFret, highFret, open), wanders);
+        var range = new PhraseRange(first, last, low, high, lowFret, highFret, flats, HandStays: lowFret <= highFret && !wanders);
+        return (name, range, Positions(track, found.Root, found.Scale, lowFret, highFret, open), wanders);
     }
 
     /// <summary>

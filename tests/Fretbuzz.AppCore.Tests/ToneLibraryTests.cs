@@ -31,7 +31,7 @@ public sealed class ToneLibraryTests : IDisposable
         Assert.Null(library.Refresh());
         library.Set(new Tone("My/Tone", ToneLibrary.Factory[1].Chain));
         library.Flush();
-        Assert.Null(library.Error);
+        Assert.Null(library.Problem);
         File.WriteAllText(Path.Combine(_dir, "broken.json"), "{");
 
         var reloaded = new ToneLibrary(_dir);

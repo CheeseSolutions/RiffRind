@@ -49,6 +49,16 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
+    /// <summary>An instrument's name on screen.</summary>
+    public string Name(Music.Instrument instrument) => T(instrument == Music.Instrument.Bass ? "instrument.bass" : "instrument.guitar");
+    /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
+    public string Name(Songs.TrackRole role) => T("role." + role.ToString().ToLowerInvariant());
+    /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
+    public string[] InstrumentNames => [Name(Music.Instrument.Guitar), Name(Music.Instrument.Bass)];
+
+    /// <summary>A problem AppCore reported, in words (<see cref="Texts.Say"/>).</summary>
+    public string Say(Problem problem) => Texts.Say(Ui.Strings, problem);
+
     /// <summary>The string colours <paramref name="profile"/> wants.</summary>
     public static StringPalette PaletteOf(Profile profile) => profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
 

@@ -127,7 +127,7 @@ internal sealed class SongDetailsScreen : IScreen
         foreach (var t in song.Tracks)
         {
             Heading($"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}");
-            var tags = new List<string> { t.Role.ToString(), $"{t.StringCount} {T("songdetails.strings")}" };
+            var tags = new List<string> { _shell.Name(t.Role), $"{t.StringCount} {T("songdetails.strings")}" };
             if (t.Capo > 0) tags.Add($"{T("songdetails.capo")} {t.Capo}");
             if (t.CentOffset != 0) tags.Add($"{t.CentOffset:+0;-0} cents");
             if (t.IsAlternate) tags.Add(T("songdetails.alternate"));

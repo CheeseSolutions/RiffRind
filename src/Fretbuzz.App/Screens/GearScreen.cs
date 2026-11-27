@@ -17,9 +17,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     [
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
-    private static readonly string[] Instruments = ["Guitar", "Bass"];
 
     private readonly TextBuffer _name = new(48);
+    private readonly string[] _instruments = shell.InstrumentNames;
     private int _selected;
     private uint _listId;
     private float _peak;
@@ -186,7 +186,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear with { GainDb = gain });
 
         var instrument = (int)gear.Instrument;
-        if (ui.Choice(T("gear.instrument"), ref instrument, Instruments))
+        if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
             settings.Set(gear.WithInstrument((Instrument)instrument));
         if (ui.Button(_tuningLabel)) OpenTunings(gear);
         if (ui.Button(_toneLabel)) OpenTones(gear);
@@ -216,7 +216,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var settings = App.Settings;
         var tunings = settings.Machine.Tunings.Where(t => t.Instrument == gear.Instrument).ToList();
         var current = settings.Machine.TuningOf(gear);
-        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : t.Instrument.ToString())} · {t.Describe(t.PrefersFlats, signs: true)}"))];
+        PickItem[] items = [.. tunings.Select(t => new PickItem(t.Name, $"{(t.IsCustom ? T("tuner.custom") : shell.Name(t.Instrument))} · {t.Describe(t.PrefersFlats, signs: true)}"))];
         var id = gear.Id;
         shell.Screens.Push(new PickerScreen(shell, T("tuner.tuning"), items, (i, _) =>
         {
