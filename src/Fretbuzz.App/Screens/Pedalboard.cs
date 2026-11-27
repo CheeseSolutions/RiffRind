@@ -595,7 +595,7 @@ internal sealed class Pedalboard
     {
         var files = _edit.Files(kind);
         var folder = _edit.Folder(kind);
-        var extension = ToneEditor.Extension(kind);
+        string[] extension = [ToneEditor.Extension(kind).TrimStart('.')];
         PickItem[] items =
         [
             new(T("tone.none"), files.Count == 0 ? $"{T("tone.files.none")} {folder}" : ""),
@@ -606,11 +606,9 @@ internal sealed class Pedalboard
         {
             // The chain may have changed while the list showed: find the block again.
             var at = _edit.Chain.Blocks.FindIndex(b => b.Id == block);
-            if (at >= 0) _edit.SetResource(at, i < 0 ? PickerScreen.TypedPath(typed) : i == 0 ? null : files[i - 1]);
-        }, typed =>
-        {
-            var path = PickerScreen.TypedPath(typed);
-            return path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? new PickItem(T("tone.files.use"), path) : null;
-        }, selected: current is null ? 0 : Math.Max(0, files.ToList().IndexOf(current) + 1)));
+            if (at < 0) return;
+            if (i >= 0) _edit.SetResource(at, i == 0 ? null : files[i - 1]);
+            else if (AppPaths.ExistingFile(typed, extension) is { } path) _edit.SetResource(at, path);
+        }, typed => AppPaths.ExistingFile(typed, extension) is { } path ? new PickItem(T("tone.files.use"), path) : null, selected: current is null ? 0 : Math.Max(0, files.ToList().IndexOf(current) + 1)));
     }
 }

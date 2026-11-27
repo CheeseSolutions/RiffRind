@@ -92,9 +92,6 @@ public sealed class ToneService : IDisposable
         Apply(force: false);
     }
 
-    /// <summary>The tone being tried in the Studio, or null.</summary>
-    public string? Auditioned => _audition;
-
     /// <summary>
     /// Stores an edited tone in the library. <paramref name="rebuild"/>: blocks were added, removed, reordered or
     /// retargeted, so the chains of the inputs playing it are rebuilt (unchanged blocks keep their state); false

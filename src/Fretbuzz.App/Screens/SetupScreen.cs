@@ -475,11 +475,10 @@ internal sealed class SetupScreen : IScreen
 
     private void AddFolder()
     {
-        var typed = _folder.ToString().Trim().Replace("~", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        var folder = Path.GetFullPath(Environment.ExpandEnvironmentVariables(typed));
-        if (!Directory.Exists(folder))
+        var folder = AppPaths.FromTyped(_folder.ToString());
+        if (folder is null || !Directory.Exists(folder))
         {
-            _folderNote = $"{folder}: {_shell.T("setup.songs.nofolder")}";
+            _folderNote = $"{folder ?? _folder.ToString()}: {_shell.T("setup.songs.nofolder")}";
             return;
         }
         var machine = App.Settings.Machine;

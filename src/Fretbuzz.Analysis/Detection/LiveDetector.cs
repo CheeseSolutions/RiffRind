@@ -50,7 +50,9 @@ public sealed class LiveDetector : IDisposable
     /// <summary>The verifier sample index of the recording's first sample; −1 until it started.</summary>
     public long RecordingBase => Interlocked.Read(ref _recordBase);
     public bool Recording => _recordPath is not null || RecordingBase >= 0;
-    public string? RecordingError { get; private set; }
+    private volatile string? _recordingError;
+    /// <summary>Why the take couldn't be written (set on the detection thread), or null.</summary>
+    public string? RecordingError { get => _recordingError; private set => _recordingError = value; }
 
     private long _noiseFloorBits;
     /// <summary>The input's measured noise floor (RMS; 0 estimates it from the stream). Any thread.</summary>

@@ -11,8 +11,6 @@ public sealed partial class Ui
     private int _popupHighlight, _popupFirst, _popupVisible, _popupPicked = -1;
     private long _popupFrame;
 
-    /// <summary>Whether a dropdown's list is open (it takes Up, Down, Confirm and Back until it closes).</summary>
-    public bool PopupOpen => _popup != 0;
 
     /// <summary>
     /// One of many, shown as the chosen one: Confirm (or a click) opens the list under it, where Up and Down move,

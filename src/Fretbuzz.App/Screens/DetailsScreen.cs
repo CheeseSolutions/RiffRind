@@ -20,6 +20,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
 
     private readonly List<(string Text, Tone Tone)> _engine = [], _songs = [], _plugins = [], _files = [];
     private float _age = 1;
+    private (string, Tone)? _keys;
 
     public void Draw(Ui.Ui ui, bool active)
     {
@@ -46,7 +47,11 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         ui.Label(shell.T("details.songs"), TextStyle.Heading);
         Lines(ui, _songs);
         ui.BeginDisabled(app.Songs.Scanning);
-        if (ui.Button(shell.T("details.songs.full"))) app.Songs.Rescan(full: true);
+        if (ui.Button(shell.T("details.songs.full")))
+        {
+            _keys = null;
+            app.Songs.Rescan(full: true);
+        }
         ui.EndDisabled();
 
         ui.Space(8);
@@ -86,10 +91,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         var library = app.Songs;
         var (done, total) = library.Progress;
         _songs.Add((library.Scanning ? $"{shell.T("songs.scanning")} {done} / {total}" : $"{shell.Songs.Count} {shell.T("songs.count")}", Tone.Text));
-        var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keyError);
-        _songs.Add(keys is not null
-            ? ($"Rocksmith keys: {RocksmithKeys.DefaultPath}{(keys.SngMac is null ? " (no Mac key)" : "")}", Tone.Dim)
-            : ($"Rocksmith keys missing: {keyError}", Tone.Warn));
+        _songs.Add(_keys ??= Keys());
         var errors = library.Errors;
         if (errors.Count > 0) _songs.Add(($"{errors.Count} {shell.T("details.songs.failed")}", Tone.Warn));
         // A file that only waits for the keys is not broken.
@@ -111,6 +113,15 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _files.Add((app.Paths.TonesDirectory, Tone.Dim));
         if (app.Settings.LoadMessage is { } load) _files.Add((load, Tone.Warn));
         if (app.Settings.SaveError is { } save) _files.Add((save, Tone.Warn));
+    }
+
+    /// <summary>Whether the Rocksmith keys are there: read when the screen opens and on a full rescan, not twice a second.</summary>
+    private static (string, Tone) Keys()
+    {
+        var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keyError);
+        return keys is not null
+            ? ($"Rocksmith keys: {RocksmithKeys.DefaultPath}{(keys.SngMac is null ? " (no Mac key)" : "")}", Tone.Dim)
+            : ($"Rocksmith keys missing: {keyError}", Tone.Warn);
     }
 
     private void Engine(List<(string Text, Tone Tone)> lines)

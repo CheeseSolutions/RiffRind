@@ -45,7 +45,6 @@ internal sealed class SongSyncScreen : IScreen
     private double _first;
     private string? _error;
     private bool _wasAligning;
-    private Task? _saving;
     /// <summary>The bar the pointer grabbed on the waveform while it drags, else -1.</summary>
     private int _dragBar = -1;
     // Texts that change now and then, kept so that a frame builds none.
@@ -200,13 +199,11 @@ internal sealed class SongSyncScreen : IScreen
             if (shift != 0) edit.Move(bar, shift, Scope);
         }
         if (ui.Back()) leave = true;
-        if (_saving is { IsCompleted: true }) _saving = null;
         if (!leave) return;
         // Going back keeps what was done.
         if (edit.Dirty)
         {
-            _saving = edit.Save(out var failed);
-            if (failed is not null)
+            if (edit.Save(out var failed) is null)
             {
                 ui.Toast($"{T("sync.save.failed")}: {failed}", ToastKind.Error, 8);
                 return;
@@ -304,11 +301,10 @@ internal sealed class SongSyncScreen : IScreen
         var files = edit.FindAudio();
         PickItem[] items = [.. files.Select(f => new PickItem(Path.GetFileName(f.Path), Path.GetDirectoryName(f.Path) ?? ""))];
         var current = edit.AudioPath is null ? -1 : files.ToList().FindIndex(f => f.Path == edit.AudioPath);
-        _shell.Screens.Push(new PickerScreen(_shell, T("sync.file.choose"), items, (i, typed) => edit.SetAudio(i < 0 ? PickerScreen.TypedPath(typed) : files[i].Path), typed =>
+        _shell.Screens.Push(new PickerScreen(_shell, T("sync.file.choose"), items, (i, typed) =>
         {
-            var path = PickerScreen.TypedPath(typed);
-            return SongAudioDecoder.FileFormats.Contains(Path.GetExtension(path).TrimStart('.').ToLowerInvariant()) && File.Exists(path) ? new PickItem(T("tone.files.use"), path) : null;
-        }, selected: Math.Max(0, current)));
+            if ((i < 0 ? AppPaths.ExistingFile(typed, SongAudioDecoder.FileFormats) : files[i].Path) is { } path) edit.SetAudio(path);
+        }, typed => AppPaths.ExistingFile(typed, SongAudioDecoder.FileFormats) is { } path ? new PickItem(T("tone.files.use"), path) : null, selected: Math.Max(0, current)));
     }
 
     /// <summary>

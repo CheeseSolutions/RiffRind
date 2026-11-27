@@ -94,9 +94,7 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Choice(T("record.mode"), ref mode, _modes)) Now(Stored with { RecordMode = (RecordMode)mode });
         if (ui.TextField(T("record.folder"), _folder))
         {
-            var typed = PickerScreen.TypedPath(_folder.ToString());
-            try { Now(Stored with { RecordFolder = typed.Length == 0 ? "" : Path.GetFullPath(typed) }); }
-            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { }
+            if (AppPaths.FromTyped(_folder.ToString()) is { } typed) Now(Stored with { RecordFolder = typed });
         }
         ui.EndDisabled();
         if (m.RecordingFolder != _folderSeen)

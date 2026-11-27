@@ -247,7 +247,8 @@ internal sealed class TunerPanel : IDisposable
         }
         ui.EndRow();
         if (!Checking) ui.Label(T(locked is null ? "tuner.strings.auto" : "tuner.strings.locked"), TextStyle.Small, dim: true);
-    }}
+    }
+}
 
 /// <summary>
 /// The tuner (docs/flows.md): every seat side by side, each with its gear's tuning, which can be chosen or entered.

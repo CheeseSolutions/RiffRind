@@ -409,11 +409,6 @@ public sealed partial class Ui
 
     // ---- Hint bar ------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// What an action is called on the device in use ("Enter", later a string's name). Null: the keyboard's names.
-    /// </summary>
-    public Func<NavAction, NavDevice, string>? ActionName { get; set; }
-
     // Words, not arrows: the bundled font has no arrow glyphs.
     private static string KeyName(NavAction action) => action switch
     {
@@ -440,7 +435,7 @@ public sealed partial class Ui
             // The key's name, unless the guitar is what's being used.
             if (guitar is null || Input.Device != NavDevice.Guitar)
             {
-                var name = ActionName?.Invoke(hint.Action, Input.Device) ?? KeyName(hint.Action);
+                var name = KeyName(hint.Action);
                 var nameWidth = TextWidth(name, TextStyle.Small) + 12;
                 hovered = clickable && Input.PointerInside && new RectF(x, bar.Y, nameWidth + 6 + TextWidth(text, TextStyle.Small), bar.H).Contains(_pointer.X, _pointer.Y);
                 Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Control, 4 * Unit);

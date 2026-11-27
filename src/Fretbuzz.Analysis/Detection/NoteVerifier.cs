@@ -385,11 +385,11 @@ public sealed class NoteVerifier
         else _onsetHead = (_onsetHead + 1) % _onsets.Length;
     }
 
-    /// <summary>Copies stream samples [start, start + length) into <see cref="_segment"/> (zeros outside the history).</summary>
     /// <summary>RMS level over the noise floor, in dB.</summary>
     private double LevelDb(ReadOnlySpan<float> samples) =>
         20 * Math.Log10(Math.Max(1e-12, TensorPrimitives.Norm(samples) / Math.Sqrt(samples.Length)) / NoiseFloor);
 
+    /// <summary>Copies stream samples [start, start + length) into <see cref="_segment"/> (zeros outside the history).</summary>
     private Span<float> Segment(long start, int length)
     {
         var span = _segment.AsSpan(0, length);

@@ -387,9 +387,9 @@ public sealed class SongSyncEditor : IDisposable
     // ---- Keeping it ----
 
     /// <summary>
-    /// Writes the music and its sync next to the chart and has the library read the song again (in the background:
-    /// the returned task ends when the song list is up to date). Null and <paramref name="error"/> when the folder
-    /// can't be written.
+    /// Writes the music and its sync next to the chart and has the library read the song again in the background (an
+    /// import that fails shows in the library's errors). False and <paramref name="error"/> when the folder can't be
+    /// written. The returned task (null on failure) ends when the song list is up to date; it never faults.
     /// </summary>
     public Task? Save(out string? error)
     {
@@ -398,14 +398,19 @@ public sealed class SongSyncEditor : IDisposable
         {
             AddedAudioFile.Save(Entry.Path, Entry.Index, AudioPath is null ? null : AddedAudio.From(Entry.Path, AudioPath, _map, Semitones));
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             error = e.Message;
             return null;
         }
         Dirty = false;
         var (songs, path) = (_songs, Entry.Path);
-        return Task.Run(() => songs.Reimport(path));
+        return Task.Run(() =>
+        {
+            // The chart's files can vanish meanwhile; the next scan reads the folder again.
+            try { songs.Reimport(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        });
     }
 
     /// <summary>Takes the music off the song again (the audio file itself stays).</summary>
