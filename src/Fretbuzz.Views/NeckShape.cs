@@ -19,10 +19,11 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
 /// Where a <see cref="NeckShape"/> puts the strings on the highway. Along the neck: the distance from the nut in
 /// <see cref="FretScale"/> units, mapped to the real neck by its share of the way to the bridge. The string gap at the
 /// nut is the highway's own (<see cref="Gap"/> grows from there); the lowest row stays where it is above the floor, so
-/// the strings fan upward. The radius puts the outer strings behind the middle ones (z), exaggerated
+/// the strings fan upward. The radius puts the middle strings behind the outer ones (z; or in front of them, with
+/// <c>middleForward</c>), exaggerated
 /// <see cref="ArchScale"/> times: a real 12" board drops its outer strings half a millimetre.
 /// </summary>
-internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY, int strings)
+internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY, int strings, bool middleForward = false)
 {
     /// <summary>How much deeper than a real one the board's curve is drawn, so it shows.</summary>
     public const float ArchScale = 4f;
@@ -40,8 +41,9 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     /// <summary>The height of row <paramref name="row"/> (0 = the bottom row) <paramref name="along"/> the neck.</summary>
     public float RowY(float row, float along) => baseY + row * Gap(along);
 
-    /// <summary>How far behind the board's middle a point at height <paramref name="y"/> lies <paramref name="along"/>
-    /// the neck (≤ 0: toward the back), on the board's curve.</summary>
+    /// <summary>Where the board's curve puts a point at height <paramref name="y"/> <paramref name="along"/> the neck in
+    /// depth: the outer strings stay at 0 and the middle lies behind them (or, middle forward, the middle stays at 0 and
+    /// the edges lie behind it), so the now line stays where the strings meet the camera's eye.</summary>
     public float ArchZ(float y, float along)
     {
         var u = Share(along);
@@ -50,7 +52,10 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
         var middle = RowY((strings - 1) / 2f, along);
         var mmPerUnit = shape.NutGapMm / nutGap;
         var v = MathF.Min(MathF.Abs(y - middle) * mmPerUnit, radius);
-        var sag = radius - MathF.Sqrt(radius * radius - v * v);
-        return -sag / mmPerUnit * ArchScale;
+        var sag = (radius - MathF.Sqrt(radius * radius - v * v)) / mmPerUnit * ArchScale;
+        if (middleForward) return -sag;
+        // Edges forward: the middle as far back as the outer strings are in the other curve.
+        var edge = MathF.Min(MathF.Abs(RowY(0, along) - middle) * mmPerUnit, radius);
+        return sag - (radius - MathF.Sqrt(radius * radius - edge * edge)) / mmPerUnit * ArchScale;
     }
 }

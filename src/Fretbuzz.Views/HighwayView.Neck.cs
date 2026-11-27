@@ -287,12 +287,12 @@ public sealed partial class HighwayView
                 halfX = 0.1f;
             }
             var color = position.Root ? ViewColors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
-            DashedOutline(x, StringY(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+            DashedOutline(x, StringY(position.String, chart.Strings, x), StringSlope(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
         }
     }
 
     /// <summary>A dashed rectangle standing across the strings at the now line, in front of where the notes land.</summary>
-    private void DashedOutline(float x, float y, float halfX, float halfY, Vector4 color)
+    private void DashedOutline(float x, float y, float slope, float halfX, float halfY, Vector4 color)
     {
         const float Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
         var depth = LineZ(x, y) + 0.16f;
@@ -302,15 +302,17 @@ public sealed partial class HighwayView
         for (var i = 0; i < across; i += 2)
         {
             var cx = x - halfX + piece * (i + 0.5f);
-            _translucent.Add(new Vector3(cx, y + halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow);
-            _translucent.Add(new Vector3(cx, y - halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+            var cy = y + slope * (cx - x); // along the string, which tilts as the strings fan out
+            _translucent.Add(new Vector3(cx, cy + halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow, slopeY: slope);
+            _translucent.Add(new Vector3(cx, cy - halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow, slopeY: slope);
         }
         // Up the sides: a dash at each corner (the middle left open).
         var side = halfY * 0.6f;
         foreach (var sx in (ReadOnlySpan<float>)[x - halfX, x + halfX])
         {
-            _translucent.Add(new Vector3(sx, y + halfY - side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
-            _translucent.Add(new Vector3(sx, y - halfY + side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            var sy = y + slope * (sx - x);
+            _translucent.Add(new Vector3(sx, sy + halfY - side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(sx, sy - halfY + side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
         }
     }
 

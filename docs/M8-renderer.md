@@ -83,11 +83,13 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   neck's measures (string gap at the nut and the bridge, radius at the nut and the bridge, so compound radii work),
   `ViewOptions.Neck` picks it (`NeckShape.LesPaul` by default: 7.0 → 10.4 mm, 12"; `NeckShape.Flat` is the old
   highway). `NeckGeometry` maps it onto the highway: the gap at the nut stays 0.2, grows by the share of the way to
-  the bridge, and the bottom row keeps its height (the strings fan upward); the radius puts the outer strings behind
-  the middle ones, 4× deeper than real (`ArchScale`; a real 12" board drops them half a millimetre). Everything on
+  the bridge, and the bottom row keeps its height (the strings fan upward); the radius bends the board with its edges
+  toward the player (the middle further away) or, Profiles → Fretboard curve (`ViewSettings.Curve` →
+  `ViewOptions.MiddleForward`), with its middle toward the player as on a guitar you look down at; 4× deeper than real (`ArchScale`; a real 12" board drops them half a millimetre). Everything on
   the strings goes through `StringY(s, strings, x)` and `LineZ(x, y)`: strings are drawn a fret per piece
   (`DrawString`), fret bars lean along the curve (`BoxBatch`'s new `slopeZ`, depth per unit height), tails, gems,
-  chord frames, scale outlines and effects sit at their depth.
+  chord frames, scale outlines and effects sit at their depth, and whatever lies along a string tilts with it
+  (`StringSlope` → `slopeY`: gems, open-string bars, chord frame edges, outlines, hit effects, scale outlines).
 - **Pre-bends:** a note struck bent (its first bend point at the attack) flies in at its bent height, and its string
   at the line goes up over the 0.35 s before it (not before the note before it on the string ends, `PreBendLead`).
 - **Labels:** fret numbers and the bend amount, vibrato and tremolo marks over approaching notes.

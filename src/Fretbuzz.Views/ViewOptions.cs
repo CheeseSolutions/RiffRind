@@ -13,6 +13,8 @@ public sealed class ViewOptions
     public float NoteSpeed { get; set; } = 9f;
     /// <summary>The neck's shape: how the strings fan out toward the bridge and the board's radius.</summary>
     public NeckShape Neck { get; set; } = NeckShape.LesPaul;
+    /// <summary>The curved fretboard bends with its middle toward the player instead of its edges.</summary>
+    public bool MiddleForward { get; set; }
     /// <summary>Mirror the neck: low frets on the right.</summary>
     public bool LeftHanded { get; set; }
     /// <summary>Draw the lowest-pitched string on top instead of at the bottom.</summary>

@@ -39,13 +39,16 @@ public sealed partial class HighwayView
             float zMiddle = LineZ(cx, cy), zEdge = MathF.Min(LineZ(cx, y0), LineZ(cx, y1));
             var center = new Vector3(cx, cy, z + (zMiddle + zEdge) / 2);
             var half = new Vector3(MathF.Abs(x1 - x0) / 2 + 0.06f, MathF.Abs(y1 - y0) / 2 + 0.12f, 0.05f + (zMiddle - zEdge) / 2);
-            _translucent.Add(center, half, dense ? new Vector4(0.85f, 0.85f, 1f, 0.22f) : new Vector4(0.9f, 0.9f, 1f, 0.1f));
+            // The edges tilt with the strings they run along (the strings fan out).
+            float slope0 = StringSlope(minS, chart.Strings, cx), slope1 = StringSlope(maxS, chart.Strings, cx);
+            var (lowSlope, highSlope) = y0 <= y1 ? (slope0, slope1) : (slope1, slope0);
+            _translucent.Add(center, half, dense ? new Vector4(0.85f, 0.85f, 1f, 0.22f) : new Vector4(0.9f, 0.9f, 1f, 0.1f), slopeY: (lowSlope + highSlope) / 2);
             // Frame edges, each at its string's depth.
             var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
             var low = center.Y - half.Y;
             var high = center.Y + half.Y;
-            _opaque.Add(new Vector3(cx, low, z + LineZ(cx, low)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
-            _opaque.Add(new Vector3(cx, high, z + LineZ(cx, high)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
+            _opaque.Add(new Vector3(cx, low, z + LineZ(cx, low)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f, slopeY: lowSlope);
+            _opaque.Add(new Vector3(cx, high, z + LineZ(cx, high)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f, slopeY: highSlope);
             if (Options.Theory && !chart.ChordRepeats[c] && chord.Time > time && chart.Theory.ChordNames[c] is { Length: > 0 } name
                 && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
             {
@@ -112,20 +115,21 @@ public sealed partial class HighwayView
             if (riding) Ride(note, ref x, ref y, ref halfX, time);
             else y += (float)PreBend(note) * BendLift; // a pre-bent note flies in at the height it is struck at
             var lineZ = LineZ(x, y); // where the board's curve puts it
+            var slope = StringSlope(note.String, strings, x); // and how its string tilts there
             if (look.Judged && age >= 0)
             {
-                if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, lineZ, halfX, color, (float)(look.JudgedAge / Effect), age);
-                if (riding && look.State != NoteState.Miss) RidingGem(note, x, y, lineZ, halfX, tail);
+                if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, lineZ, slope, halfX, color, (float)(look.JudgedAge / Effect), age);
+                if (riding && look.State != NoteState.Miss) RidingGem(note, x, y, lineZ, slope, halfX, tail);
                 continue;
             }
             if (look.Expected)
             {
-                ExpectedNote(note, look, x, y, lineZ, halfX, color, time);
+                ExpectedNote(note, look, x, y, lineZ, slope, halfX, color, time);
                 continue;
             }
             if (riding)
             {
-                RidingGem(note, x, y, lineZ, halfX, tail);
+                RidingGem(note, x, y, lineZ, slope, halfX, tail);
                 continue;
             }
             if (dense || age > keep) continue;
@@ -135,7 +139,7 @@ public sealed partial class HighwayView
             var halfY = Neck.GemHalfHeight(note);
             if (note.Has(Technique.Ghost)) halfX *= 0.7f;
             if (note.Fret == 0) halfY *= 0.6f;
-            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: glow);
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: glow, slopeY: slope);
             GemFace(note, x, y, z, halfX, halfY);
             if (note.Fret > 0 && note.Time > time) // a faint line on the floor ties the gem to its fret while it flies
                 _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
@@ -157,12 +161,12 @@ public sealed partial class HighwayView
     }
 
     /// <summary>The gem of a sounding sustained note, at the line where its tail is (<see cref="Ride"/>).</summary>
-    private void RidingGem(in Note note, float x, float y, float z, float halfX, Vector4 color)
+    private void RidingGem(in Note note, float x, float y, float z, float slope, float halfX, Vector4 color)
     {
         var halfY = Neck.GemHalfHeight(note);
         if (note.Fret == 0) halfY *= 0.6f;
         if (note.Has(Technique.Ghost)) halfX *= 0.7f;
-        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f);
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.3f, slopeY: slope);
         GemFace(note, x, y, z, halfX, halfY, moving: true);
     }
 
@@ -171,7 +175,7 @@ public sealed partial class HighwayView
     /// flares white in its string colour and a green burst grows from its fret, the string lights up. A miss: a red
     /// flash and the gem, dimmed, slides on past the line.
     /// </summary>
-    private void JudgedEffect(bool hit, float x, float y, float z, float halfX, Vector4 color, float k, double age)
+    private void JudgedEffect(bool hit, float x, float y, float z, float slope, float halfX, Vector4 color, float k, double age)
     {
         var fade = (1 - k) * (1 - k);
         if (hit)
@@ -179,17 +183,17 @@ public sealed partial class HighwayView
             if (k < 0.35f)
             {
                 var g = k / 0.35f;
-                _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1);
+                _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1, slopeY: slope);
             }
-            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), ViewColors.Hit with { W = 0.85f * fade }, glow: 1);
+            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), ViewColors.Hit with { W = 0.85f * fade }, glow: 1, slopeY: slope);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * (1.2f + 0.6f * k), 0.006f, 0.3f + 0.4f * k), ViewColors.Hit with { W = 0.6f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(ViewColors.Hit, color, k), glow: 1 - k);
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(ViewColors.Hit, color, k), glow: 1 - k, slopeY: slope);
         }
         else
         {
-            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), ViewColors.Miss with { W = 0.9f * fade }, glow: 1);
-            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), ViewColors.Miss, glow: 1 - k);
-            _opaque.Add(new Vector3(x, y - 0.4f * k * k, z + (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), ViewColors.Missed);
+            _translucent.Add(new Vector3(x, y, z), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), ViewColors.Miss with { W = 0.9f * fade }, glow: 1, slopeY: slope);
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX * 1.25f, 0.03f, 0.03f), ViewColors.Miss, glow: 1 - k, slopeY: slope);
+            _opaque.Add(new Vector3(x, y - 0.4f * k * k, z + (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), ViewColors.Missed, slopeY: slope);
         }
     }
 
@@ -199,7 +203,7 @@ public sealed partial class HighwayView
     /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
     /// is missing), the others stay calm. Its fret number and techniques above it.
     /// </summary>
-    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float lineZ, float halfX, Vector4 color, double time)
+    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float lineZ, float slope, float halfX, Vector4 color, double time)
     {
         var z = Z(Math.Max(note.Time, time), time) + lineZ;
         var atLine = note.Time <= time + 0.02;
@@ -210,7 +214,7 @@ public sealed partial class HighwayView
         if (note.Fret == 0) halfY *= 0.6f;
         // Saturated: lighter shades of the string colours look alike (pale orange, pale yellow, pale pink).
         var bright = color with { W = 1 };
-        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.25f); // glow whitens: little of it
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.25f, slopeY: slope); // glow whitens: little of it
         GemFace(note, x, y, z, halfX, halfY);
         if (atLine)
         {
@@ -218,12 +222,12 @@ public sealed partial class HighwayView
             DrawString(note.String, _strings, 0, 0, 0.032f, 0.032f, bright, _opaque, 0.2f, front: 0.001f);
             _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.55f }, glow: 0.3f);
             // The outline, and while the song waits a ring leaving it every RingPeriod.
-            Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f);
+            Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f, slope);
             if (look.Waiting)
-                Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f);
+                Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f, slope);
             if (wrong > 0)
             {
-                Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f);
+                Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f, slope);
                 DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, ViewColors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f);
             }
         }
@@ -239,13 +243,14 @@ public sealed partial class HighwayView
     }
 
     /// <summary>A rectangle's outline in the strings' plane: four thin bars <paramref name="pad"/> outside the box.</summary>
-    private static void Outline(float x, float y, float z, float halfX, float halfY, float pad, float thick, Vector4 color, BoxBatch batch, float glow)
+    private static void Outline(float x, float y, float z, float halfX, float halfY, float pad, float thick, Vector4 color, BoxBatch batch, float glow, float slope = 0)
     {
         float w = halfX + pad, h = halfY + pad;
-        batch.Add(new Vector3(x, y + h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
-        batch.Add(new Vector3(x, y - h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
-        batch.Add(new Vector3(x - w, y, z), new Vector3(thick, h, thick), color, glow: glow);
-        batch.Add(new Vector3(x + w, y, z), new Vector3(thick, h, thick), color, glow: glow);
+        // Tilted with the note's string: the long sides run along it, the short ones move with it.
+        batch.Add(new Vector3(x, y + h, z), new Vector3(w + thick, thick, thick), color, glow: glow, slopeY: slope);
+        batch.Add(new Vector3(x, y - h, z), new Vector3(w + thick, thick, thick), color, glow: glow, slopeY: slope);
+        batch.Add(new Vector3(x - w, y - slope * w, z), new Vector3(thick, h, thick), color, glow: glow);
+        batch.Add(new Vector3(x + w, y + slope * w, z), new Vector3(thick, h, thick), color, glow: glow);
     }
 
     /// <summary>

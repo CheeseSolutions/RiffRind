@@ -18,7 +18,7 @@ public sealed partial class HighwayView
     private void GemFace(in Note note, float x, float y, float z, float halfX, float halfY, bool moving = false)
     {
         if (note.Has(Technique.Accent))
-            Outline(x, y, z, halfX, halfY, 0.035f, 0.018f, new Vector4(1, 1, 1, 1), _opaque, 0.6f);
+            Outline(x, y, z, halfX, halfY, 0.035f, 0.018f, new Vector4(1, 1, 1, 1), _opaque, 0.6f, StringSlope(note.String, _strings, x));
         Span<FaceMark> marks = stackalloc FaceMark[3];
         var n = 0;
         var primary = note.Has(Technique.Mute) ? FaceMark.Mute : note.Has(Technique.PalmMute) ? FaceMark.PalmMute :

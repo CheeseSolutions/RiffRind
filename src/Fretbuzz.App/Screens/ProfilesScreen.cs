@@ -17,6 +17,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
     private static readonly string[] ViewNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
+    private static readonly string[] CurveNames = ["Edges toward you", "Middle toward you"];
     private static readonly string[] TheoryNames = ["Off", "Chord names and keys", "Names, keys and degrees (I IV V)"];
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
 
@@ -95,6 +96,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Slider(shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) Set(view with { NoteSpeed = speed });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
+        var curve = (int)view.Curve;
+        if (ui.Choice(shell.T("profiles.curve"), ref curve, CurveNames)) Set(view with { Curve = (FretboardCurve)curve });
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var fingers = view.ShowFingers;
