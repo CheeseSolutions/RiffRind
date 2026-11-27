@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 using Fretbuzz.Dsp.Nam;
 using Fretbuzz.Formats.Nam;
 using Xunit.Abstractions;
@@ -72,7 +71,7 @@ public class NamTests(ITestOutputHelper output)
         double max = 0;
         for (var x = -12f; x <= 12f; x += 0.0007f)
         {
-            var y = WaveNet.Tanh(System.Runtime.Intrinsics.Vector256.Create(x)).ToScalar();
+            var y = Fretbuzz.Dsp.Simd.LaneOps.RationalTanh(x);
             max = Math.Max(max, Math.Abs(y - Math.Tanh(x)));
         }
         output.WriteLine($"tanh max abs error {max:E2}");
