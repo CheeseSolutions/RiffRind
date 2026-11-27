@@ -15,7 +15,9 @@ public static class ChainBuilder
     /// Builds a chain from <paramref name="spec"/>, reusing instances from <paramref name="current"/> by id and type.
     /// New blocks are prepared for <paramref name="sampleRate"/> (if known) here, on the control thread.
     /// <paramref name="dropped"/> receives the instances no longer used: dispose them only once the audio thread
-    /// can't be running <paramref name="current"/> anymore. Unknown types are skipped and reported in <paramref name="errors"/>.
+    /// can't be running <paramref name="current"/> anymore. A block that can't be built (an unknown type, reported in
+    /// <paramref name="errors"/>; a plugin block the host couldn't give a bridge or instance, which the host reported)
+    /// becomes a <see cref="MissingBlock"/>: the chain keeps the spec's positions.
     /// </summary>
     public static Chain Build(ChainSpec spec, Chain? current, float sampleRate, out List<Effect> dropped, out List<string> errors)
     {
@@ -28,14 +30,24 @@ public static class ChainBuilder
         var ids = new List<string>();
         foreach (var block in spec.Blocks ?? [])
         {
-            if (block?.Type is null) { errors.Add("block without a type"); continue; }
+            if (block?.Type is null)
+            {
+                errors.Add("block without a type");
+                blocks.Add(new MissingBlock(""));
+                ids.Add(block?.Id ?? "");
+                continue;
+            }
             var id = block.Id ?? "";
             var fresh = false;
             if (!reusable.Remove(id, out var effect) || !CanReuse(effect, block))
             {
                 if (effect is not null) reusable[id + "\0replaced"] = effect;
                 effect = Create(block);
-                if (effect is null) { errors.Add($"unknown effect type \"{block.Type}\""); continue; }
+                if (effect is null)
+                {
+                    if (block.Type is not (BlockTypes.Plugin or BlockTypes.Native)) errors.Add($"unknown effect type \"{block.Type}\"");
+                    effect = new MissingBlock(block.Type);
+                }
                 fresh = true;
             }
             var info = effect.Info;
@@ -65,6 +77,8 @@ public static class ChainBuilder
     /// <summary>Whether an instance can stay in the rebuilt chain for <paramref name="block"/> (same id assumed).</summary>
     private static bool CanReuse(Effect effect, BlockSpec block) => effect switch
     {
+        MissingBlock => false, // the plugin may be there now
+
         HostBlock host => host.Matches(block),
         NativeBlock native => native.Matches(block),
         _ => effect.Info.Type == block.Type,

@@ -3,6 +3,7 @@ using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -39,7 +40,7 @@ internal sealed class StudioScreen : IScreen
     {
         _shell = shell;
         var app = shell.App;
-        _edit = new ToneEditor(app.Tones, app.Engine.Engine, app.Paths);
+        _edit = app.EditTone();
         _board = new Pedalboard(shell, _edit);
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
         _recordStart = $"{shell.T("record.start")}##record";
@@ -54,7 +55,7 @@ internal sealed class StudioScreen : IScreen
 
     public void Leave() => App.Tones.Audition(null);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (active) _shell.GuitarBusy = true;
         var settings = App.Settings;
@@ -80,7 +81,7 @@ internal sealed class StudioScreen : IScreen
         App.Tones.Audition(tone?.Name); // also after a screen above (a picker) is gone
         if (tone is not null && (tone.Name != _focused || !ReferenceEquals(seats, _seatsSeen))) Describe(tone, seats);
 
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.25f, 290, 380));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
         ui.Label(T("studio.title"), TextStyle.Title);
@@ -99,7 +100,7 @@ internal sealed class StudioScreen : IScreen
             ui.Label(tone.Name, TextStyle.Heading);
             if (ui.Button(_addLabel)) _board.OpenAdd();
             ui.EndRow();
-            if (App.Tones.Message is { } message) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), message, ui.Theme.Warn, TextStyle.Small);
+            if (App.Tones.Problem is { } problem) ui.TextIn(ui.Reserve(ui.Theme.SmallSize * 1.4f), _shell.Say(problem), ui.Theme.Warn, TextStyle.Small);
             _board.Draw(ui);
         }
         var inBoard = ui.EndFocusGroup();
@@ -122,7 +123,7 @@ internal sealed class StudioScreen : IScreen
     }
 
     /// <summary>The tone to play and edit, and what can be done with it.</summary>
-    private void DrawLibrary(Ui.Ui ui, Tone? tone, IReadOnlyList<Seat> seats)
+    private void DrawLibrary(Gui ui, Tone? tone, IReadOnlyList<Seat> seats)
     {
         var settings = App.Settings;
         var theme = ui.Theme;
@@ -152,18 +153,13 @@ internal sealed class StudioScreen : IScreen
         ui.BeginRow([0, 0]);
         var typed = _name.ToString().Trim();
         ui.BeginDisabled(typed.Length == 0 || string.Equals(typed, tone.Name, StringComparison.Ordinal) || (Library.Find(typed) is not null && !string.Equals(typed, tone.Name, StringComparison.OrdinalIgnoreCase)));
-        if (ui.Button(T("studio.rename")) && Library.Rename(tone.Name, typed))
-        {
-            Renamed(tone.Name, typed);
-            Focus(typed);
-        }
+        if (ui.Button(T("studio.rename")) && App.Tones.Rename(tone.Name, typed)) Focus(typed);
         ui.EndDisabled();
         var own = Library.IsUser(tone.Name);
         ui.BeginDisabled(!own);
         if (ui.Button(T(own && ToneLibrary.IsFactory(tone.Name) ? "studio.reset.short" : "studio.delete")))
         {
-            Library.Delete(tone.Name);
-            App.Tones.Refresh();
+            App.Tones.Delete(tone.Name);
             ui.Focus = _dropdownId;
         }
         ui.EndDisabled();
@@ -188,8 +184,7 @@ internal sealed class StudioScreen : IScreen
         if (ui.Button(T(isDefault ? "studio.default.is" : "studio.default"))) settings.Set(settings.Machine with { DefaultTone = tone.Name });
         ui.EndDisabled();
         DrawLoad(ui);
-        ref readonly var s = ref App.Engine.Status;
-        if (App.Engine.IsRunning && s.SampleRate is > 0 and not 48000 && tone.Chain.Blocks.Any(b => b.Type == "amp"))
+        if (App.Engine.IsRunning && _edit.AmpsResampled(App.Engine.Status.SampleRate))
             ui.TextIn(ui.Reserve(theme.SmallSize * 2.8f), T("tone.rate.short"), theme.Warn, TextStyle.Small);
     }
 
@@ -202,21 +197,7 @@ internal sealed class StudioScreen : IScreen
         _selected = Math.Max(0, Array.FindIndex(_names, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>A renamed tone keeps its users: gears, the default, the songs' tones.</summary>
-    private void Renamed(string from, string to)
-    {
-        bool Is(string name) => string.Equals(name, from, StringComparison.OrdinalIgnoreCase);
-        var machine = App.Settings.Machine;
-        App.Settings.Set(machine with
-        {
-            DefaultTone = Is(machine.DefaultTone) && !ToneLibrary.IsFactory(from) ? to : machine.DefaultTone,
-            Gears = [.. machine.Gears.Select(g => Is(g.Tone) ? g with { Tone = to } : g)],
-            SongTones = machine.SongTones.ToDictionary(e => e.Key, e => e.Value.ToDictionary(t => t.Key, t => Is(t.Value) ? to : t.Value)),
-        });
-        App.Tones.Refresh();
-    }
-
-    private void DrawLoad(Ui.Ui ui)
+    private void DrawLoad(Gui ui)
     {
         ui.Space(6);
         ref readonly var s = ref App.Engine.Status;
@@ -231,7 +212,7 @@ internal sealed class StudioScreen : IScreen
         ui.Meter(T("tone.dsp"), _load, warn: 0.5f, bad: 0.7f, hold: _peak);
     }
 
-    private void DrawRecord(Ui.Ui ui)
+    private void DrawRecord(Gui ui)
     {
         var theme = ui.Theme;
         var take = App.Recording;
@@ -243,7 +224,7 @@ internal sealed class StudioScreen : IScreen
         if (recording)
         {
             var seconds = take.Seconds;
-            text.TryWrite($"REC  {(int)seconds / 60}:{seconds % 60:00.0}", out var n);
+            text.TryWrite($"REC  {new ClockTime(seconds, Tenths: true)}", out var n);
             ui.TextIn(ui.Reserve(theme.BodySize * 1.5f), text[..n], theme.Bad);
             if (take.WriteError is { } error) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), error, theme.Bad, TextStyle.Small);
         }
@@ -259,15 +240,15 @@ internal sealed class StudioScreen : IScreen
             else take.Start();
         }
         ui.EndDisabled();
-        if (ui.Button(T("record.open.short"))) take.Message = Shell.OpenFolder(machine.RecordingFolder);
+        if (ui.Button(T("record.open.short")) && FileManager.OpenFolder(machine.RecordingFolder) is { } failed) ui.Toast(failed, ToastKind.Error);
         ui.EndRow();
-        if (take.Message is { } message) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), message, theme.Warn, TextStyle.Small);
+        if (take.Problem is { } problem) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), _shell.Say(problem), theme.Warn, TextStyle.Small);
         else if (!recording && take.Last is { } last)
         {
             if (!ReferenceEquals(last, _lastOf))
             {
                 _lastOf = last;
-                _recordLine = $"{T("record.last")}: {TakeRecording.Time(last.Seconds)} · {string.Join(", ", last.Files.Select(Path.GetFileName))}"
+                _recordLine = $"{T("record.last")}: {Format.Clock(last.Seconds, tenths: true)} · {string.Join(", ", last.Files.Select(Path.GetFileName))}"
                     + (last.DroppedFrames > 0 ? $" ({last.DroppedFrames} {T("record.dropped")})" : "");
             }
             ui.Label(_recordLine, TextStyle.Small, dim: true);

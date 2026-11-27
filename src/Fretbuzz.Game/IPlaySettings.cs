@@ -10,8 +10,6 @@ public interface ISessionSettings
     double AudioOffsetMs { get; }
     /// <summary>Calibrated display lag for the current output (ms).</summary>
     double VideoOffsetMs { get; }
-    /// <summary>Where takes go (a "Takes" folder inside it).</summary>
-    string RecordingFolder { get; }
 }
 
 /// <summary>The settings of one player of a song. Read every frame: no allocation.</summary>

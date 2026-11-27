@@ -30,6 +30,46 @@ public sealed class ToneEditorTests : IDisposable
     private string[] Types => [.. _edit.Chain.Blocks.Select(b => b.Type)];
 
     [Fact]
+    public void A_value_reaches_its_block_behind_a_plugin_that_is_missing()
+    {
+        _tones.Library.Set(new Tone("Mine", new ChainSpec { Blocks = [new BlockSpec { Id = "n", Type = BlockTypes.Native, Plugin = "clap:missing" }] }));
+        _tones.Refresh();
+        var drive = Effect("overdrive");
+        Assert.Equal(1, _edit.Add(drive));
+        // The engine keeps the missing plugin's place, so the overdrive is block 1 there too.
+        Assert.Equal(2, _engine.Chains[0].Blocks.Count);
+        _edit.SetParam(1, 0, 0.5f);
+        Assert.Equal((0, 1, 0), (_engine.BlockParams[^1].Input, _engine.BlockParams[^1].Block, _engine.BlockParams[^1].Param));
+    }
+
+    [Fact]
+    public void A_stored_tone_never_keeps_a_hosts_wiring()
+    {
+        var wired = new BlockSpec { Id = "p", Type = BlockTypes.Plugin, Plugin = "a/b", Wiring = new BlockWiring(Bridge: 3) };
+        _tones.Library.Set(new Tone("Wired", new ChainSpec { Blocks = [wired] }));
+        Assert.Null(_tones.Library.Find("Wired")!.Chain.Blocks[0].Wiring);
+        Assert.DoesNotContain("Wiring", new ChainSpec { Blocks = [wired] }.Stored().ToJson());
+    }
+
+    [Fact]
+    public void A_renamed_tone_keeps_its_users()
+    {
+        _settings.Set(_settings.Machine with
+        {
+            DefaultTone = "Mine",
+            SongTones = new() { ["song|Lead"] = new() { ["clean"] = "Mine", ["dist"] = "Other" } },
+        });
+        Assert.True(_tones.Rename("Mine", "  Ours "));
+        var machine = _settings.Machine;
+        Assert.Equal("Ours", machine.DefaultTone);
+        Assert.Equal("Ours", _settings.Seats[0].Gear.Tone);
+        Assert.Equal("Ours", machine.SongTones["song|Lead"]["clean"]);
+        Assert.Equal("Other", machine.SongTones["song|Lead"]["dist"]);
+        Assert.Equal("Ours", _tones.Playing(0));
+        Assert.False(_tones.Rename("Ours", ""));
+    }
+
+    [Fact]
     public void Blocks_are_added_moved_and_removed_and_the_engine_follows()
     {
         Assert.Equal(0, _edit.Add(Effect("overdrive")));

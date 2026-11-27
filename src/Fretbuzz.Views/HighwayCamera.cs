@@ -76,7 +76,7 @@ internal sealed class HighwayCamera
         }
         var a = keys[lo];
         var b = keys[hi];
-        var u = (float)Ease((time - a.Time) / (b.Time - a.Time));
+        var u = (float)Easing.Smoother((time - a.Time) / (b.Time - a.Time));
         return (a.Low + (b.Low - a.Low) * u, a.High + (b.High - a.High) * u);
     }
 
@@ -95,7 +95,7 @@ internal sealed class HighwayCamera
         var stretches = Stretches(chart);
         if (stretches.Count == 0) return [new Key(0, 0, MinWidth)];
         Merge(stretches);
-        var neck = Math.Max(24, chart.MaxFret + 1);
+        var neck = Neck.Frets(chart);
         for (var i = 0; i < stretches.Count; i++) stretches[i] = Padded(stretches[i], neck);
 
         var keys = new List<Key>(stretches.Count * 4);
@@ -155,7 +155,7 @@ internal sealed class HighwayCamera
         {
             low = note.Fret - 1;
             high = note.Fret;
-            var slide = Math.Max(note.SlideTo, note.UnpitchedSlideTo);
+            var slide = note.SlideTarget;
             if (slide > 0)
             {
                 low = Math.Min(low, slide - 1);
@@ -165,8 +165,8 @@ internal sealed class HighwayCamera
         if (chart.HandAt(note.Time) is { } hand)
         {
             low = Math.Min(low, hand.Fret - 1);
-            // Open strings are drawn across at least four frets of the hand.
-            high = Math.Max(high, hand.Fret - 1 + Math.Max(note.Fret == 0 ? 4 : 1, hand.Width));
+            // Open strings are drawn across at least Neck.OpenWidth frets of the hand.
+            high = Math.Max(high, hand.Fret - 1 + Math.Max(note.Fret == 0 ? Neck.OpenWidth : 1, hand.Width));
         }
         return low <= high;
     }
@@ -287,12 +287,5 @@ internal sealed class HighwayCamera
         if (s.Low < 0) (s.Low, s.High) = (0, s.High - s.Low);
         if (s.High > neck) (s.Low, s.High) = (Math.Max(0, s.Low - (s.High - neck)), neck);
         return s;
-    }
-
-    /// <summary>Smootherstep: 0 → 1, flat (in speed and acceleration) at both ends.</summary>
-    private static double Ease(double u)
-    {
-        u = Math.Clamp(u, 0, 1);
-        return u * u * u * (u * (6 * u - 15) + 10);
     }
 }

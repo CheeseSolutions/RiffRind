@@ -1,3 +1,4 @@
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Dsp.Resampling;
 
@@ -32,24 +33,7 @@ public sealed class StereoResampler : IAudioSource
         _buffer = new float[2 * (4096 + 2 * Taps)];
         if (source.SampleRate == outputRate) return;
         // Cut off below the lower Nyquist frequency (anti-aliasing when going down).
-        var cutoff = Math.Min(1.0, 1.0 / _step) * 0.94;
-        _table = new float[(Phases + 1) * Taps];
-        for (var p = 0; p <= Phases; p++)
-        {
-            var frac = (double)p / Phases;
-            double sum = 0;
-            for (var j = 0; j < Taps; j++)
-            {
-                var t = j - (HalfTaps - 1) - frac; // distance from the output point to tap j
-                var x = Math.PI * cutoff * t;
-                var sinc = Math.Abs(t) < 1e-9 ? 1.0 : Math.Sin(x) / x;
-                var w = (t + HalfTaps) / (2.0 * HalfTaps); // 0..1 across the window
-                var window = w is < 0 or > 1 ? 0 : 0.35875 - 0.48829 * Math.Cos(2 * Math.PI * w) + 0.14128 * Math.Cos(4 * Math.PI * w) - 0.01168 * Math.Cos(6 * Math.PI * w);
-                _table[p * Taps + j] = (float)(sinc * window);
-                sum += sinc * window;
-            }
-            for (var j = 0; j < Taps; j++) _table[p * Taps + j] /= (float)sum; // unity DC gain per phase
-        }
+        _table = SincTable.Build(HalfTaps, Phases, Math.Min(1.0, 1.0 / _step) * 0.94, SincWindow.BlackmanHarris);
         // Start with HalfTaps - 1 frames of silence before the first input frame.
         _count = HalfTaps - 1;
         _position = HalfTaps - 1;

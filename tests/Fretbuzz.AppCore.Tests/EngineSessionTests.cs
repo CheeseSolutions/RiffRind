@@ -8,7 +8,7 @@ public sealed class EngineSessionTests : IDisposable
     private readonly FakeEngine _engine = new();
     private readonly SettingsStore _settings;
     private readonly EngineSession _session;
-    private readonly List<string?> _stopping = [];
+    private readonly List<bool> _stopping = [];
 
     public EngineSessionTests()
     {

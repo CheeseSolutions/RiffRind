@@ -41,14 +41,6 @@ public sealed class ChainHost : IDisposable
         return errors;
     }
 
-    /// <summary>Whether a plugin block of an input's installed chain is running (its plugin was found and loaded).</summary>
-    public bool IsRunning(int input, BlockSpec block) => block.Type switch
-    {
-        BlockTypes.Plugin => Plugins.Find(input, block.Id) is not null,
-        BlockTypes.Native => Native.Find(input, block.Id) is not null,
-        _ => false,
-    };
-
     /// <summary>
     /// Every UI frame, with the engine's sample rate: hot reload, plugins re-prepared after a rate change, native
     /// plugins' main-thread work and state saving.

@@ -4,6 +4,7 @@
 // scored). Lessons are deliberately sparse: a note or chord every bar half at most. Writes a Rocksmith XML chart (the importer reads
 // every technique from it), a WAV next to it (picked up as the song's audio) and a README with what each mark means.
 // usage: dotnet run -c Release --project tools/Fretbuzz.TechniqueTour -- [output folder] [--bpm 70]
+using Fretbuzz.Formats.Wav;
 using System.Globalization;
 using System.Xml.Linq;
 using Fretbuzz.TechniqueTour;
@@ -16,7 +17,7 @@ Directory.CreateDirectory(folder);
 
 var tour = Tour.Build(bpm);
 File.WriteAllText(Path.Combine(folder, "technique-tour_lead.xml"), tour.Xml().ToString());
-Wav.WriteMono16(Path.Combine(folder, "technique-tour.wav"), Synth.Render(tour), Synth.Rate);
+Wav.WriteMono(Path.Combine(folder, "technique-tour.wav"), Synth.Render(tour), Synth.Rate);
 File.WriteAllText(Path.Combine(folder, "README.md"), tour.Readme());
 Console.WriteLine($"{Tour.Lessons.Length} lessons, {tour.Notes.Count} notes, {(int)tour.Length / 60}:{(int)tour.Length % 60:00} at {bpm} bpm → {folder}");
 if (args.Contains("--take"))
@@ -25,7 +26,7 @@ if (args.Contains("--take"))
     // which checks the chain from the chart to detection for every technique.
     var takes = Path.Combine(folder, "take");
     Directory.CreateDirectory(takes);
-    Wav.WriteMono16(Path.Combine(takes, "technique-tour-take.wav"), Synth.Render(tour, everything: true), Synth.Rate);
+    Wav.WriteMono(Path.Combine(takes, "technique-tour-take.wav"), Synth.Render(tour, everything: true), Synth.Rate);
     var anchors = string.Join(", ", Enumerable.Range(0, (int)tour.Length).Select(t => $"[{t}, {t * Synth.Rate}]"));
     File.WriteAllText(Path.Combine(takes, "technique-tour-take.json"), $$"""
         { "songPath": "{{Path.GetFullPath(Path.Combine(folder, "technique-tour_lead.xml"))}}", "songIndex": 0, "songFormat": "rocksmith-xml",
@@ -192,22 +193,11 @@ namespace Fretbuzz.TechniqueTour
 
     static class Wav
     {
-        public static void WriteMono16(string path, float[] samples, int rate)
+        public static void WriteMono(string path, float[] samples, int rate)
         {
-            using var w = new BinaryWriter(File.Create(path));
-            w.Write("RIFF"u8);
-            w.Write(36 + samples.Length * 2);
-            w.Write("WAVEfmt "u8);
-            w.Write(16);
-            w.Write((short)1);
-            w.Write((short)1);
-            w.Write(rate);
-            w.Write(rate * 2);
-            w.Write((short)2);
-            w.Write((short)16);
-            w.Write("data"u8);
-            w.Write(samples.Length * 2);
-            foreach (var s in samples) w.Write((short)Math.Round(Math.Clamp(s, -1, 1) * 32767));
+            if (File.Exists(path)) File.Delete(path); // regenerated: the writer creates new files only
+            using var w = new WavWriter(path, 1, rate);
+            w.Write(samples);
         }
     }
 }

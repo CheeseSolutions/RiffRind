@@ -268,7 +268,7 @@ public abstract class Effect : IDisposable
     protected abstract void Process(Span<float> left, Span<float> right);
 
     /// <summary>Zeroed native memory owned by this effect, freed in <see cref="Dispose"/>. Constructor only.</summary>
-    protected NativeBuffer AllocNative(int floats) => _native.Floats(floats);
+    private protected NativeBuffer AllocNative(int floats) => _native.Floats(floats);
 
     public void Dispose()
     {

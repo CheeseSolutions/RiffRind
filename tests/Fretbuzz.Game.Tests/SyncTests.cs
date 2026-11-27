@@ -1,7 +1,8 @@
 using Fretbuzz.Dsp;
 using Fretbuzz.Game.Playback;
-using Fretbuzz.Game.Sync;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Game.Tests;
 
@@ -169,7 +170,7 @@ public class SyncTests
         var plan = new ClickPlan { Clicks = [(0, true)], Level = 0.5f };
         using var reader = new ClickOverlay(new Silence(48000, 4800, 2), plan);
         float last = -1;
-        var (mono, rate) = SongAudioDecoder.ReadMono(reader, p => last = p);
+        var (mono, rate) = reader.ReadMono(p => last = p);
         Assert.Equal((4800, 48000), (mono.Length, rate));
         Assert.Equal(0.5f, mono[0], 3);
         Assert.Equal(1, last);

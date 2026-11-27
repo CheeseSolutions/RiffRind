@@ -1,6 +1,7 @@
+using Fretbuzz.Audio.Sources;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
-using Fretbuzz.Game.Sync;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
@@ -73,7 +74,7 @@ public sealed class SongSyncEditor : IDisposable
             Semitones = added.Semitones;
             var file = added.Resolve(entry.Path);
             if (File.Exists(file)) Open(file, align: false);
-            else Error = $"{file}: not found";
+            else Problem = new Problem(ProblemKind.MusicNotFound, File: file);
         }
         Dirty = false;
     }
@@ -88,7 +89,7 @@ public sealed class SongSyncEditor : IDisposable
     /// <summary>The music file, or null while there is none.</summary>
     public string? AudioPath { get; private set; }
     /// <summary>Why the music can't be played or read, or null.</summary>
-    public string? Error { get; private set; }
+    public Problem? Problem { get; private set; }
     public SyncMap Map => _map;
     /// <summary>How far the recording sounds from the chart, in semitones (found by <see cref="AutoSync"/>).</summary>
     public int Semitones { get; private set; }
@@ -115,6 +116,9 @@ public sealed class SongSyncEditor : IDisposable
         [AppPaths.DefaultSongsFolder, .. settings.Machine.SongFolders, Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)];
 
     /// <summary>Audio files that could be this song's music: next to the chart and in the folders given, the best fitting names first.</summary>
+    /// <summary>The extensions of music a user can add (the decoders on offer).</summary>
+    public IReadOnlyList<string> AudioFormats => _session.Decoders.UserExtensions;
+
     public IReadOnlyList<AudioCandidate> FindAudio()
     {
         var words = Words($"{Entry.Artist} {Entry.Title}");
@@ -132,7 +136,7 @@ public sealed class SongSyncEditor : IDisposable
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             foreach (var file in files)
             {
-                if (!SongAudioDecoder.FileFormats.Contains(Path.GetExtension(file).TrimStart('.').ToLowerInvariant())) continue;
+                if (!AudioFormats.Contains(Path.GetExtension(file).TrimStart('.').ToLowerInvariant())) continue;
                 var full = Path.GetFullPath(file);
                 if (found.ContainsKey(full) || (full.StartsWith(own, StringComparison.Ordinal) && !full.StartsWith(songs, StringComparison.Ordinal))) continue;
                 var name = Words(Path.GetFileNameWithoutExtension(full));
@@ -161,20 +165,20 @@ public sealed class SongSyncEditor : IDisposable
     {
         Stop();
         AudioPath = path;
-        Error = null;
+        Problem = null;
         Peaks = null;
         _mono = null;
         _alignWhenDecoded = align;
         PublishClicks();
         // Playing: the file again and again from the feeder thread, clicks mixed in.
-        if (_session.StartAudio(() => new ClickOverlay(SongAudioDecoder.Open(path), _clicks)) is null) Error = "the engine has no room for the music";
+        if (_session.StartAudio(() => new ClickOverlay(_session.Decoders.Open(path), _clicks)) is null) Problem = new Problem(ProblemKind.NoRoomForMusic);
         // Reading: all of it, for the waveform and for listening where the chart is.
         var cancel = (_cancel = new CancellationTokenSource()).Token;
         _progress = 0;
         _decoding = Task.Run(() =>
         {
-            using var reader = SongAudioDecoder.Open(path);
-            var (mono, rate) = SongAudioDecoder.ReadMono(reader, p => _progress = p, cancel);
+            using var reader = _session.Decoders.Open(path);
+            var (mono, rate) = reader.ReadMono(p => _progress = p, cancel);
             var per = rate / PeakRate;
             var count = mono.Length / per;
             float[] low = new float[count], high = new float[count];
@@ -364,7 +368,7 @@ public sealed class SongSyncEditor : IDisposable
                 Peaks = (low, high);
                 if (_alignWhenDecoded) AutoSync();
             }
-            else if (!decoded.IsCanceled) Error = decoded.Exception?.InnerException?.Message ?? "the file could not be read";
+            else if (!decoded.IsCanceled) Problem = new Problem(ProblemKind.MusicUnreadable, decoded.Exception?.InnerException?.Message ?? "", AudioPath ?? "");
             _alignWhenDecoded = false;
         }
         if (_aligning is { IsCompleted: true } aligned)
@@ -379,17 +383,17 @@ public sealed class SongSyncEditor : IDisposable
                     Change(aligned.Result.Map);
                 }
             }
-            else if (!aligned.IsCanceled) Error = aligned.Exception?.InnerException?.Message;
+            else if (!aligned.IsCanceled) Problem = new Problem(ProblemKind.MusicSyncFailed, aligned.Exception?.InnerException?.Message ?? "");
         }
-        if (Error is null && _session.Error is { } playing) Error = playing;
+        if (Problem is null && _session.Error is { } playing) Problem = new Problem(ProblemKind.MusicUnreadable, playing, AudioPath ?? "");
     }
 
     // ---- Keeping it ----
 
     /// <summary>
-    /// Writes the music and its sync next to the chart and has the library read the song again (in the background:
-    /// the returned task ends when the song list is up to date). Null and <paramref name="error"/> when the folder
-    /// can't be written.
+    /// Writes the music and its sync next to the chart and has the library read the song again in the background (an
+    /// import that fails shows in the library's errors). False and <paramref name="error"/> when the folder can't be
+    /// written. The returned task (null on failure) ends when the song list is up to date; it never faults.
     /// </summary>
     public Task? Save(out string? error)
     {
@@ -398,14 +402,19 @@ public sealed class SongSyncEditor : IDisposable
         {
             AddedAudioFile.Save(Entry.Path, Entry.Index, AudioPath is null ? null : AddedAudio.From(Entry.Path, AudioPath, _map, Semitones));
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             error = e.Message;
             return null;
         }
         Dirty = false;
         var (songs, path) = (_songs, Entry.Path);
-        return Task.Run(() => songs.Reimport(path));
+        return Task.Run(() =>
+        {
+            // The chart's files can vanish meanwhile; the next scan reads the folder again.
+            try { songs.Reimport(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        });
     }
 
     /// <summary>Takes the music off the song again (the audio file itself stays).</summary>
@@ -418,7 +427,7 @@ public sealed class SongSyncEditor : IDisposable
         _map = SyncMap.Identity;
         Semitones = 0;
         Aligned = null;
-        Error = null;
+        Problem = null;
         Dirty = true;
     }
 

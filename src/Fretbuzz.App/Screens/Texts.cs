@@ -1,8 +1,24 @@
+using Fretbuzz.AppCore;
+using Fretbuzz.Ui;
+
 namespace Fretbuzz.App.Screens;
 
 /// <summary>The English texts of the app's screens, by key (see <see cref="Fretbuzz.Ui.Strings"/>).</summary>
 internal static class Texts
 {
+    /// <summary>
+    /// A problem AppCore reported, in words: what happened, then the file and the technical detail as they are
+    /// ("Could not save the tone: Disk full", "The music file is gone: /path/song.m4a", "... Saved 1:02.5").
+    /// </summary>
+    public static string Say(Strings strings, Problem problem)
+    {
+        var text = strings[problem.Key];
+        if (problem.Kind == ProblemKind.RecordingStopped) return $"{text} {Format.Clock(problem.Seconds, tenths: true)}.";
+        var detail = problem.File.Length > 0 && problem.Detail.Length > 0 ? $"{Path.GetFileName(problem.File)}: {problem.Detail}"
+            : problem.File.Length > 0 ? problem.File : problem.Detail;
+        return detail.Length > 0 ? $"{text}: {detail}" : text;
+    }
+
     public static readonly Dictionary<string, string> English = new()
     {
         ["menu.settings"] = "Settings",
@@ -165,6 +181,43 @@ internal static class Texts
         ["play.hits"] = "notes",
         ["play.streak"] = "streak",
         ["play.hint.pause"] = "Pause",
+        // Written into the highway's picture.
+        // The guitar calibration's findings: {0} the note asked for, {1} the note heard, {2} cents, {3} dBFS.
+        ["setup.feedback.notap"] = "Couldn't listen to the input.",
+        ["setup.feedback.noisehigh"] = "The input is noisy ({3:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
+        ["setup.feedback.noiseok"] = "Noise floor {3:0} dBFS.",
+        ["setup.feedback.nopitch"] = "No clear pitch. Pick a little harder and let it ring.",
+        ["setup.feedback.wrongnote"] = "That sounded like {1}, expected {0}. Try again.",
+        ["setup.feedback.pluckclipped"] = "{0}: {2:+0;-0} cents. It clipped ({3:0.0} dBFS): lower the input gain or the guitar's volume.",
+        ["setup.feedback.pluckok"] = "{0}: {2:+0;-0} cents, {3:0} dBFS.",
+        ["instrument.guitar"] = "Guitar",
+        ["instrument.bass"] = "Bass",
+        ["role.lead"] = "Lead",
+        ["role.rhythm"] = "Rhythm",
+        ["role.bass"] = "Bass",
+        ["role.combo"] = "Combo",
+        ["role.other"] = "Other",
+        ["resource.amp"] = "amp",
+        ["resource.ampcab"] = "amp + cab",
+        ["resource.pedal"] = "pedal",
+        ["resource.pedalamp"] = "pedal + amp",
+        ["resource.preamp"] = "preamp",
+        ["resource.studio"] = "studio",
+        ["resource.by"] = "by",
+        ["view.next"] = "next:",
+        ["view.downto"] = "down to",
+        ["view.upto"] = "up to",
+        ["view.to"] = "to",
+        ["view.fret"] = "fret",
+        ["view.frets"] = "frets",
+        ["view.in"] = "in",
+        ["view.seconds"] = "s",
+        ["view.firstnote"] = "first note in",
+        ["view.streak"] = "streak",
+        ["view.of"] = "of",
+        ["view.miss"] = "MISS",
+        ["view.early"] = "early",
+        ["view.late"] = "late",
         ["play.hint.seek"] = "5 s back / forward",
         ["play.hint.view"] = "Next view",
         ["play.take"] = "REC take",
@@ -345,6 +398,25 @@ internal static class Texts
         ["toast.output.back"] = "The output device is back.",
         ["toast.song.audio"] = "The song's audio failed",
         ["toast.settings.save"] = "Settings could not be saved",
+        // What AppCore reports (Problem.Key); the detail and file follow.
+        ["problem.settingsunreadable"] = "Ignoring an unreadable settings file",
+        ["problem.settingsnotsaved"] = "Settings could not be saved",
+        ["problem.progressunreadable"] = "Could not read the progress",
+        ["problem.progressnotsaved"] = "Could not save the progress",
+        ["problem.toneskipped"] = "Skipped a tone that couldn't be read",
+        ["problem.tonenotsaved"] = "Could not save the tone",
+        ["problem.tonenotdeleted"] = "Could not delete the tone",
+        ["problem.chainincomplete"] = "Some blocks can't run",
+        ["problem.pluginfailed"] = "The plugin failed",
+        ["problem.audiooff"] = "The audio is off.",
+        ["problem.nofreetap"] = "Could not start recording: too many taps are in use.",
+        ["problem.recordingnotstarted"] = "Could not start recording",
+        ["problem.recordingfailed"] = "Recording failed (the files hold what was written before)",
+        ["problem.recordingstopped"] = "Recording stopped with the audio. Saved",
+        ["problem.musicnotfound"] = "The music file is gone",
+        ["problem.musicunreadable"] = "The music can't be read",
+        ["problem.noroomformusic"] = "The engine has no room for the music",
+        ["problem.musicsyncfailed"] = "Syncing failed",
 
         ["menu.play"] = "Play",
         ["menu.studio"] = "Studio",

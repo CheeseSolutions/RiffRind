@@ -25,12 +25,10 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
     private PickItem? _typed;
     private int _selected;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         Refresh();
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         ui.Label(title, TextStyle.Title);
         ui.TextField(shell.T("songs.search"), _filter);
         var picked = -2;
@@ -59,13 +57,6 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
             pick(picked, _filterSeen);
         }
         else if (active && ui.Back()) shell.Screens.Pop();
-    }
-
-    /// <summary>A path as typed or pasted: quotes off, ~ as the home folder.</summary>
-    public static string TypedPath(string typed)
-    {
-        var path = typed.Trim().Trim('"');
-        return path.StartsWith('~') ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..] : path;
     }
 
     private void Refresh()

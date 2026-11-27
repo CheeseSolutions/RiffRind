@@ -66,7 +66,7 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
         _candidate = guess;
     }
 
-    private void OnStopping(string? reason) => Close();
+    private void OnStopping(bool restarting) => Close();
 
     private void Close()
     {

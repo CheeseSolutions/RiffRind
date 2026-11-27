@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Audio read forward (IAudioSource), decoded files (IAudioReader) and the decoders on offer (AudioFormat,
+       AudioDecoders). No dependencies: the formats implement it, Dsp's stages (resampling, stretching) build on it,
+       and the app composes the decoders it offers (ADR 0011). -->
+  <PropertyGroup>
+    <!-- Linked into the NativeAOT engine (ADR 0001) through Dsp and Formats.Wav. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

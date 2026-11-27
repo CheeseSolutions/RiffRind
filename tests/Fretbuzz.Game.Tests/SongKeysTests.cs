@@ -122,7 +122,7 @@ public class ChartTheoryTests
         Assert.Equal("A minor", theory.Key!.Value.Name());
         var phrase = Assert.Single(theory.Phrases);
         Assert.Equal("A minor pentatonic", phrase.Name);
-        Assert.Equal("C5 down to D3 · frets 5–8", phrase.Detail);
+        Assert.Equal(new PhraseRange(72, 50, 50, 72, 5, 8, false, true), phrase.Range);
         // The pentatonic box in the 5th position: two frets per string, roots (A) on both E strings and the D string.
         Assert.Equal(12, phrase.Positions.Length);
         Assert.All(phrase.Positions, p => Assert.InRange(p.Fret, 5, 8));

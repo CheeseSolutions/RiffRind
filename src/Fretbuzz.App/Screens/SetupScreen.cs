@@ -4,6 +4,7 @@ using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
 
 namespace Fretbuzz.App.Screens;
 
@@ -82,7 +83,7 @@ internal sealed class SetupScreen : IScreen
         _audio.Flush();
     }
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         if (Busy) _shell.GuitarBusy = true; // strums and plucks are the test's, not button presses
         // While a test takes key taps, Space and Enter are taps, not "press the focused button".
@@ -96,9 +97,7 @@ internal sealed class SetupScreen : IScreen
         }
         _guitar.Update();
 
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(760, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(760));
         if (_only is null)
         {
             ui.Label(_shell.T("setup.title"), TextStyle.Title);
@@ -140,16 +139,16 @@ internal sealed class SetupScreen : IScreen
         else if (back) Go(_step - 1);
     }
 
-    private void Text(Ui.Ui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
+    private void Text(Gui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
 
-    private void Note(Ui.Ui ui, string text, Vector4 color)
+    private void Note(Gui ui, string text, Vector4 color)
     {
         if (text.Length > 0) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), text, color);
     }
 
     // ---- 1: sound ------------------------------------------------------------------------------------------------
 
-    private void DrawSound(Ui.Ui ui)
+    private void DrawSound(Gui ui)
     {
         Text(ui, "setup.sound.1");
         ui.Space(4);
@@ -176,7 +175,7 @@ internal sealed class SetupScreen : IScreen
             }
             ui.PushId(seat.Index);
             ui.Meter(_guitarHeard[seat.Index] == seat.Gear.Name ? _guitarLabel[seat.Index] : seat.Gear.Name,
-                level <= 1e-6f ? 0 : Math.Clamp((20 * MathF.Log10(level) + 60) / 60, 0, 1), warn: 0.8f, bad: 0.97f);
+                Gui.MeterOf(level), warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
         // What is rarely touched on a first run stays folded away.
@@ -193,7 +192,7 @@ internal sealed class SetupScreen : IScreen
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
-    private void DrawLatency(Ui.Ui ui)
+    private void DrawLatency(Gui ui)
     {
         var test = _latency.Test;
         if (test == LatencyTest.None)
@@ -261,7 +260,7 @@ internal sealed class SetupScreen : IScreen
     }
 
     /// <summary>Blocks falling onto a line on every pulse (picture test and check) and a light that shows a tap was caught.</summary>
-    private void DrawLane(Ui.Ui ui, LatencyTest test)
+    private void DrawLane(Gui ui, LatencyTest test)
     {
         var area = ui.Reserve(test == LatencyTest.Audio ? 60 : 240);
         var theme = ui.Theme;
@@ -291,7 +290,7 @@ internal sealed class SetupScreen : IScreen
 
     // ---- 3: guitar -----------------------------------------------------------------------------------------------
 
-    private void DrawGuitar(Ui.Ui ui)
+    private void DrawGuitar(Gui ui)
     {
         var run = _guitar;
         if (run.Feedback != _feedbackOf)
@@ -331,7 +330,7 @@ internal sealed class SetupScreen : IScreen
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
                 DrawPluckNeck(ui, run);
-                ui.Meter(_shell.T("settings.level"), (float)Math.Clamp((run.LevelDb + 60) / 60, 0, 1), warn: 0.8f, bad: 0.98f);
+                ui.Meter(_shell.T("settings.level"), Gui.MeterOfDb(run.LevelDb), warn: 0.8f, bad: 0.98f);
                 Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
                 ui.BeginRow([0, 0]);
                 if (ui.Button(_shell.T("setup.guitar.skip"))) run.Skip();
@@ -344,16 +343,14 @@ internal sealed class SetupScreen : IScreen
                     _pickOf = (0, GuitarCalibrationStep.Done);
                     var p = run.Profile;
                     _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
-                    // Open strings more than 10 cents away from where the whole guitar sits; plucks barely above the noise.
-                    var strings = run.Tuning.StringCount;
-                    var off = p.Plucks.Where(x => x.Fret == 0 && Math.Abs(x.Cents - p.TuningOffsetCents) > 10).Select(x => (strings - x.String).ToString()).ToArray();
-                    _guitarWarn = off.Length > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
-                        : p.SignalToNoiseDb < 25 ? _shell.T("setup.guitar.quiet") : "";
+                    var off = run.OutOfTuneStrings();
+                    _guitarWarn = off.Count > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
+                        : run.TooQuiet ? _shell.T("setup.guitar.quiet") : "";
                 }
                 ui.Label(_shell.T("setup.guitar.done"));
                 ui.Label(_pick, TextStyle.Small, dim: true);
                 Note(ui, _guitarWarn, ui.Theme.Warn);
-                if (run.Profile.Plucks.Count < run.Targets.Count / 2) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
+                if (run.TooFew) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
                 ui.TextField(_shell.T("setup.guitar.name.label"), _guitarName);
                 ui.BeginRow([0, 0]);
                 ui.BeginDisabled(_guitarName.Length == 0);
@@ -379,7 +376,7 @@ internal sealed class SetupScreen : IScreen
     private Tuning? _neckTuning;
     private string[] _neckNames = [];
 
-    private void DrawPluckNeck(Ui.Ui ui, GuitarCalibrationRun run)
+    private void DrawPluckNeck(Gui ui, GuitarCalibrationRun run)
     {
         var tuning = run.Tuning;
         var n = tuning.StringCount;
@@ -392,7 +389,7 @@ internal sealed class SetupScreen : IScreen
         var (target, fret) = run.Targets[run.Target];
         var view = App.Settings.ProfileOf(run.Seat).View;
         var theme = ui.Theme;
-        var neck = ui.Fretboard(ui.Reserve(Ui.Ui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
+        var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
         var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
         for (var i = 0; i < n; i++)
         {
@@ -410,21 +407,13 @@ internal sealed class SetupScreen : IScreen
     }
 
     /// <summary>The calibration's last finding in words.</summary>
-    private static string Describe(GuitarFeedback f) => f.Kind switch
-    {
-        GuitarFeedbackKind.NoTap => "Couldn't listen to the input.",
-        GuitarFeedbackKind.NoiseHigh => $"The input is noisy ({f.Db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
-        GuitarFeedbackKind.NoiseOk => $"Noise floor {f.Db:0} dBFS.",
-        GuitarFeedbackKind.NoPitch => "No clear pitch. Pick a little harder and let it ring.",
-        GuitarFeedbackKind.WrongNote => $"That sounded like {Notes.Name(f.HeardMidi, signs: true)}, expected {Notes.Name(f.Midi, signs: true)}. Try again.",
-        GuitarFeedbackKind.PluckClipped => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents. It clipped ({f.Db:0.0} dBFS): lower the input gain or the guitar's volume.",
-        GuitarFeedbackKind.PluckOk => $"{Notes.Name(f.Midi, signs: true)}: {f.Cents:+0;-0} cents, {f.Db:0} dBFS.",
-        _ => "",
-    };
+    private string Describe(GuitarFeedback f) => f.Kind == GuitarFeedbackKind.None ? ""
+        : string.Format(_shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant()),
+            Notes.Name(f.Midi, signs: true), Notes.Name(f.HeardMidi, signs: true), f.Cents, f.Db);
 
     // ---- 4: songs ------------------------------------------------------------------------------------------------
 
-    private void DrawSongs(Ui.Ui ui)
+    private void DrawSongs(Gui ui)
     {
         var library = App.Songs;
         Text(ui, "setup.songs.1");
@@ -449,8 +438,7 @@ internal sealed class SetupScreen : IScreen
             ui.PopId();
             if (!remove) continue;
             var at = i;
-            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] });
-            App.Songs.Rescan();
+            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] }); // the library rescans by itself
             break;
         }
         ui.BeginRow([0, 120]);
@@ -475,17 +463,15 @@ internal sealed class SetupScreen : IScreen
 
     private void AddFolder()
     {
-        var typed = _folder.ToString().Trim().Replace("~", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        var folder = Path.GetFullPath(Environment.ExpandEnvironmentVariables(typed));
-        if (!Directory.Exists(folder))
+        var folder = AppPaths.FromTyped(_folder.ToString());
+        if (folder is null || !Directory.Exists(folder))
         {
-            _folderNote = $"{folder}: {_shell.T("setup.songs.nofolder")}";
+            _folderNote = $"{folder ?? _folder.ToString()}: {_shell.T("setup.songs.nofolder")}";
             return;
         }
         var machine = App.Settings.Machine;
         _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Append(folder).Distinct()] });
         _folder.Set("");
         _folderNote = "";
-        App.Songs.Rescan();
     }
 }

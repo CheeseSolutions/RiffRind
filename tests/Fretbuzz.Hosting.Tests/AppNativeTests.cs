@@ -111,12 +111,12 @@ public sealed class AppNativeTests : IDisposable
     }
 
     [Fact]
-    public void Missing_plugins_are_skipped_with_a_message()
+    public void Missing_plugins_are_sent_without_an_instance_and_reported()
     {
         using var host = new NativeHost(new InProcessEngine(), Catalog(), (_, _, _) => { });
         var errors = new List<string>();
         var engineChain = host.Prepare(0, new ChainSpec { Blocks = [new BlockSpec { Id = "x", Type = "native", Plugin = "clap:com.example.nothing" }] }, errors);
-        Assert.Empty(engineChain.Blocks);
+        Assert.Null(Assert.Single(engineChain.Blocks).Wiring); // the engine keeps its place with a stand-in
         Assert.Contains("isn't installed", Assert.Single(errors));
     }
 

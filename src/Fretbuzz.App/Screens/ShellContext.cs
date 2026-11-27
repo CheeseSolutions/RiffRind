@@ -14,12 +14,11 @@ internal sealed class ShellContext
 {
     private volatile bool _scanned = true;
     private double _sinceRefresh;
-    private Task<(Song? Song, string? Error)>? _loading;
-    private LibraryEntry? _loadingEntry;
+    private SongLoad? _loading;
     private IReadOnlyList<string?>? _loadingParts;
     private bool _loadingPractice;
 
-    public ShellContext(AppHost app, Ui.Ui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
+    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
     {
         Keys = keys;
         App = app;
@@ -31,7 +30,7 @@ internal sealed class ShellContext
     }
 
     public AppHost App { get; }
-    public Ui.Ui Ui { get; }
+    public Gui Ui { get; }
     public ScreenStack Screens { get; }
     public GameWindow Window { get; }
     public Font Font { get; }
@@ -50,6 +49,22 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
+    /// <summary>An instrument's name on screen.</summary>
+    public string Name(Music.Instrument instrument) => T(instrument == Music.Instrument.Bass ? "instrument.bass" : "instrument.guitar");
+    /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
+    public string Name(Songs.TrackRole role) => T("role." + role.ToString().ToLowerInvariant());
+    /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
+    public string[] InstrumentNames => [Name(Music.Instrument.Guitar), Name(Music.Instrument.Bass)];
+
+    /// <summary>A song as a title shows it: "Artist – Title", or the title alone.</summary>
+    public static string TitleOf(LibraryEntry entry) => entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
+
+    /// <summary>A problem AppCore reported, in words (<see cref="Texts.Say"/>).</summary>
+    public string Say(Problem problem) => Texts.Say(Ui.Strings, problem);
+
+    /// <summary>The string colours <paramref name="profile"/> wants.</summary>
+    public static StringPalette PaletteOf(Profile profile) => profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+
     /// <summary>
     /// Reads <paramref name="entry"/> in the background, then plays it on the Play screen (after the tuner, when a
     /// gear isn't in the tuning its part needs). <paramref name="parts"/>: the track's name per seat (null: what
@@ -59,10 +74,9 @@ internal sealed class ShellContext
     public void Open(LibraryEntry entry, IReadOnlyList<string?>? parts = null, bool practice = false, Song? loaded = null)
     {
         if (_loading is not null) return;
-        _loadingEntry = entry;
         _loadingParts = parts;
         _loadingPractice = practice;
-        _loading = loaded is null ? App.LoadSong(entry) : Task.FromResult<(Song?, string?)>((loaded, null));
+        _loading = loaded is null ? App.LoadSong(entry) : SongLoad.Of(entry, loaded);
     }
 
     /// <summary>The song played last, if the library still has it.</summary>
@@ -77,8 +91,6 @@ internal sealed class ShellContext
         }
     }
 
-    /// <summary>Tunings a gear's player chose not to tune to before a song (gear id + tuning): not asked again until the app restarts.</summary>
-    public HashSet<string> SkippedTunings { get; } = [];
 
     /// <summary>
     /// Set by a screen while plucked strings must not press buttons (a song is being played); asked for again every
@@ -103,21 +115,21 @@ internal sealed class ShellContext
             SongsVersion++;
         }
 
-        if (_loading is not { IsCompleted: true } done) return;
-        var (song, error) = done.Result;
+        if (_loading is null || !_loading.Finished(out var song, out var error)) return;
+        var entry = _loading.Entry;
         _loading = null;
         if (song is null)
         {
             Ui.Toast($"{T("songs.failed")}: {error}", ToastKind.Error, 8);
             return;
         }
-        App.OpenSong(_loadingEntry!, song, _loadingParts);
+        App.OpenSong(entry, song, _loadingParts);
         // A song that is opened starts at its top, whatever was played before it (--seek: from there).
         App.Session.Clock?.Seek(Seek ?? 0);
         Seek = null;
         var practice = _loadingPractice;
         void Play() => Screens.Push(new PlayScreen(this, practice));
-        if (TuneUpScreen.Needed(this) is { Count: > 0 } needs) Screens.Push(new TuneUpScreen(this, needs, Play));
+        if (App.TuneUpsNeeded() is { Count: > 0 } needs) Screens.Push(new TuneUpScreen(this, needs, Play));
         else Play();
     }
 }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Formats.Wav;
 
@@ -8,7 +9,7 @@ namespace Fretbuzz.Formats.Wav;
 /// <see cref="Flush"/> and on dispose, so a file cut short by a crash is still readable up to the last flush.
 /// Not thread-safe: one writer thread.
 /// </summary>
-public sealed class WavWriter : IDisposable
+public sealed class WavWriter : IAudioSink
 {
     private const int HeaderBytes = 58; // RIFF(12) + fmt (8 + 18) + fact (8 + 4) + data header (8)
     /// <summary>RIFF sizes are 32-bit: stop well before 4 GiB.</summary>
@@ -19,7 +20,18 @@ public sealed class WavWriter : IDisposable
     public int SampleRate { get; }
     public long Frames { get; private set; }
     public string Path { get; }
+    string IAudioSink.Name => Path;
     public bool IsFull => (Frames + 1) * Channels * sizeof(float) > MaxDataBytes;
+
+    /// <summary>
+    /// Opens sinks as new WAV files in <paramref name="folder"/> (created if needed), each named
+    /// <c>&lt;prefix&gt;&lt;name&gt;.wav</c>: for a recorder that is given its sinks (<c>TakeRecorder</c>).
+    /// </summary>
+    public static Func<string, int, IAudioSink> InFolder(string folder, string prefix, int sampleRate) => (name, channels) =>
+    {
+        Directory.CreateDirectory(folder);
+        return new WavWriter(System.IO.Path.Combine(folder, prefix + name + ".wav"), channels, sampleRate);
+    };
 
     public WavWriter(string path, int channels, int sampleRate)
     {

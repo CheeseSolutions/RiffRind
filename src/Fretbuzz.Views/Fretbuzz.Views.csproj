@@ -1,10 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Song views (M8): the 3D highway and tab views of a ChartData, drawn with Fretbuzz.Render. Nothing allocates per frame. -->
+  <!-- Song views (M8): the 3D highway and tab views of a ChartData, drawn with Fretbuzz.Render. Nothing allocates per frame.
+       No Ui: the app hands the views their options (ViewOptions), the theme's string colours included. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Views.Tests" />
     <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <ProjectReference Include="../Fretbuzz.Game/Fretbuzz.Game.csproj" />
-    <!-- The string colours (StringPalette) are the theme's. -->
-    <ProjectReference Include="../Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
   </ItemGroup>
 </Project>

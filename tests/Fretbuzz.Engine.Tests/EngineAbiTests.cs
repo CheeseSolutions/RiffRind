@@ -19,7 +19,7 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(10, EngineAbi.Version);
+        Assert.Equal(11, EngineAbi.Version);
         Assert.Equal(0x31534246, SongStream.Magic); // "FBS1": bump it (and the version) when the SongStream layout changes
         Assert.Equal(64, Unsafe.SizeOf<BridgeHeader>());   // PluginBridge's slot offset depends on it
         Assert.Equal(32, Unsafe.SizeOf<BridgeSlot>());
@@ -100,5 +100,14 @@ public class EngineAbiTests
         public void SetNativeParam(int instance, int index, double value) { }
         public string NativeParamText(int instance, int index, double value) => "";
         public void Dispose() { }
+    }
+
+    [Fact]
+    public void The_chain_wire_is_camel_case_with_its_wiring()
+    {
+        var json = new ChainSpec { Blocks = [new BlockSpec { Id = "p", Type = BlockTypes.Plugin, Wiring = new BlockWiring(Bridge: 2, Stereo: true) }] }.ToJson();
+        Assert.Contains("\"blocks\":[{\"id\":\"p\",\"type\":\"plugin\"", json);
+        Assert.Contains("\"wiring\":{\"bridge\":2", json);
+        Assert.Equal(new BlockWiring(Bridge: 2, Stereo: true), ChainSpec.FromJson(json).Blocks[0].Wiring);
     }
 }

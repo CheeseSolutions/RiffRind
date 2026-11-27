@@ -40,16 +40,30 @@ public sealed class ChainBuilderTests : IDisposable
         var first = ChainBuilder.Build(new ChainSpec { Blocks = [new BlockSpec { Id = "g", Type = "gate" }, new BlockSpec { Id = "x", Type = "nope" }] },
             null, 48000, out _, out var errors);
         Assert.Contains("unknown effect type \"nope\"", Assert.Single(errors));
-        var gate = Assert.Single(first.Blocks);
-        Assert.Equal("g", first.IdOf(0));
+        // The unknown block keeps its place: the host addresses blocks by their index in the spec.
+        Assert.Equal(2, first.Blocks.Count);
+        var gate = first.Blocks[0];
+        Assert.IsType<MissingBlock>(first.Blocks[1]);
+        Assert.Equal(("g", "x"), (first.IdOf(0), first.IdOf(1)));
         var same = Build(new BlockSpec { Id = "g", Type = "gate", Enabled = false }, first, out var dropped, out _);
         Assert.Same(gate, Assert.Single(same.Blocks));
         Assert.False(gate.Enabled);
-        Assert.Empty(dropped);
+        Assert.IsType<MissingBlock>(Assert.Single(dropped)).Dispose();
         var other = Build(new BlockSpec { Id = "g", Type = "compressor" }, same, out dropped, out _);
         Assert.NotSame(gate, Assert.Single(other.Blocks));
         Assert.Same(gate, Assert.Single(dropped));
         gate.Dispose();
         other.Blocks[0].Dispose();
+    }
+
+    [Fact]
+    public void A_plugin_the_host_could_not_start_stands_in_quietly()
+    {
+        var chain = ChainBuilder.Build(new ChainSpec { Blocks = [new BlockSpec { Id = "p", Type = BlockTypes.Plugin }, new BlockSpec { Id = "g", Type = "gate" }] },
+            null, 48000, out _, out var errors);
+        Assert.Empty(errors); // the host reported it already
+        Assert.IsType<MissingBlock>(chain.Blocks[0]);
+        Assert.Equal("gate", chain.Blocks[1].Info.Type);
+        foreach (var b in chain.Blocks) b.Dispose();
     }
 }

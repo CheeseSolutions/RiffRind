@@ -10,7 +10,7 @@ namespace Fretbuzz.AppCore;
 /// files. Every edit is stored in the library at once. Structural edits rebuild the chains of the inputs playing
 /// the tone (unchanged blocks keep their state); values and bypass go straight to the running blocks. One thread (the UI's).
 /// </summary>
-public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths)
+public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths paths)
 {
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
@@ -23,7 +23,7 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     public string Name { get; set; } = "";
 
     /// <summary>The first input that plays the tone (its plugin instances are the ones shown), or 0.</summary>
-    public int Player
+    public int Input
     {
         get
         {
@@ -52,33 +52,20 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     {
         if (block.Type == BlockTypes.Native)
         {
-            var name = Native.Find(Player, block.Id)?.Name ?? Native.Catalog.Find(block.Plugin ?? "")?.Name ?? block.Plugin ?? "Plugin";
+            var name = Native.Find(Input, block.Id)?.Name ?? Native.Catalog.Find(block.Plugin ?? "")?.Name ?? block.Plugin ?? "Plugin";
             return $"{name} [{(block.Plugin ?? "").Split(':')[0].ToUpperInvariant()}]";
         }
         return InfoOf(block)?.Name ?? (block.Type == BlockTypes.Plugin ? block.Plugin ?? "Plugin" : block.Type);
     }
 
     /// <summary>The running C# plugin of a block, if it is one.</summary>
-    public PluginInstance? PluginOf(BlockSpec block) => block.Type == BlockTypes.Plugin ? Plugins.Find(Player, block.Id) : null;
+    public PluginInstance? PluginOf(BlockSpec block) => block.Type == BlockTypes.Plugin ? Plugins.Find(Input, block.Id) : null;
 
     /// <summary>The running CLAP/VST3 plugin of a block, if it is one.</summary>
-    public NativeInstance? NativeOf(BlockSpec block) => block.Type == BlockTypes.Native ? Native.Find(Player, block.Id) : null;
+    public NativeInstance? NativeOf(BlockSpec block) => block.Type == BlockTypes.Native ? Native.Find(Input, block.Id) : null;
 
     /// <summary>A parameter's value in the tone (its default when the tone doesn't set it).</summary>
     public static float Value(BlockSpec block, ParamInfo param) => block.Params.TryGetValue(param.Id, out var v) ? param.Clamp(v) : param.Default;
-
-    /// <summary>Whether the engine's chain contains this block (built-in types, plugins that are running).</summary>
-    private bool InEngine(int input, BlockSpec block) => block.Type is BlockTypes.Plugin or BlockTypes.Native
-        ? tones.Chains.IsRunning(input, block)
-        : EffectCatalog.Find(block.Type) is not null;
-
-    /// <summary>The block's index in the engine's chain, which skips unknown types and missing plugins.</summary>
-    private int EngineIndex(int input, ChainSpec chain, int index)
-    {
-        var n = 0;
-        for (var i = 0; i < index; i++) if (InEngine(input, chain.Blocks[i])) n++;
-        return n;
-    }
 
     private void Send(ChainSpec chain, int index, int param, float value)
     {
@@ -87,7 +74,7 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
         {
             if (!Plays(k)) continue;
             if (block.Type == BlockTypes.Plugin) Plugins.Find(k, block.Id)?.SetParam(param, value);
-            else engine.SetBlockParam(k, EngineIndex(k, chain, index), param, value);
+            else engine.SetBlockParam(k, index, param, value); // the engine's chain keeps the tone's positions (missing blocks stand in)
         }
     }
 
@@ -141,7 +128,7 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     {
         var chain = Chain;
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
-            if (Plays(k)) engine.SetBlockEnabled(k, EngineIndex(k, chain, index), enabled);
+            if (Plays(k)) engine.SetBlockEnabled(k, index, enabled);
         var next = ToneService.Clone(chain);
         next.Blocks[index] = next.Blocks[index] with { Enabled = enabled };
         Store(next);
@@ -205,6 +192,38 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
         next.Blocks[index] = next.Blocks[index] with { Inline = mode == BridgeMode.Inline ? true : null };
         Store(next);
     }
+
+    // ---- What can be added, and the running plugins ------------------------------------------------------------------
+
+    /// <summary>The C# plugins that can be added.</summary>
+    public IReadOnlyList<PluginType> PluginTypes => [.. Plugins.Library.Types];
+
+    /// <summary>The CLAP/VST3 effects that can be added, by name.</summary>
+    public IReadOnlyList<NativeEntry> NativeEffects =>
+        [.. Native.Catalog.Plugins.Where(p => p.IsEffect).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The CLAP/VST3 plugins are still being looked for (a missing one may turn up).</summary>
+    public bool Scanning => Native.Catalog.Scanning;
+
+    /// <summary>Opens a CLAP/VST3 plugin's own window; a failure lands in <see cref="ToneService.Problem"/>.</summary>
+    public void OpenEditor(NativeInstance instance) => PluginFailed(Native.OpenEditor(instance));
+    public void CloseEditor(NativeInstance instance) => Native.CloseEditor(instance);
+
+    public double GetParam(NativeInstance instance, int param) => Native.GetParam(instance, param);
+    public void SetParam(NativeInstance instance, int param, double value) => Native.SetParam(instance, param, value);
+    /// <summary>A CLAP/VST3 parameter's value as the plugin writes it.</summary>
+    public string ParamText(NativeInstance instance, int param, double value) => Native.ParamText(instance, param, value);
+
+    /// <summary>Starts a C# plugin again after it faulted; a failure lands in <see cref="ToneService.Problem"/>.</summary>
+    public void Restart(PluginInstance instance) => PluginFailed(Plugins.Restart(instance));
+
+    private void PluginFailed(string? error) => tones.Problem = error is null ? null : new Problem(ProblemKind.PluginFailed, error);
+
+    /// <summary>
+    /// Whether the tone's amps run at another rate than the one their models are made for (48 kHz): they are
+    /// resampled then, which costs time and a little sound.
+    /// </summary>
+    public bool AmpsResampled(int sampleRate) => sampleRate is > 0 and not 48000 && Chain.Blocks.Any(b => b.Type == "amp");
 
     /// <summary>Where amp models or IRs are looked for (scanned recursively).</summary>
     public string Folder(ResourceKind kind) => kind == ResourceKind.NamModel ? paths.ModelsDirectory : paths.IrsDirectory;

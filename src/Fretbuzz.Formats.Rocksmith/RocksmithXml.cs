@@ -33,7 +33,7 @@ public static class RocksmithXml
         {
             if ((string?)v.Attribute("time") is not { } time || (string?)v.Attribute("lyric") is not { Length: > 0 } text) continue;
             var length = (string?)v.Attribute("length") is { } l ? double.Parse(l, culture) : 0;
-            list.Add(Lyric.FromRocksmith(double.Parse(time, culture), length, text));
+            list.Add(RocksmithVocals.Lyric(double.Parse(time, culture), length, text));
         }
         list.Sort(static (a, b) => a.Time.CompareTo(b.Time));
         return list;

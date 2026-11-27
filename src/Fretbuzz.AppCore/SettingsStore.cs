@@ -57,8 +57,11 @@ public sealed class SettingsStore
     public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && _profiles.Any(p => _playing.All(x => x.Id != p.Id));
     /// <summary>What playing a song reads every frame, for everyone.</summary>
     public ISessionSettings Session { get; }
-    /// <summary>What playing a song reads every frame for one seat (also for a seat that isn't taken: no input, no detection).</summary>
-    public IPlayerSettings Player(int seat) => _players[Math.Clamp(seat, 0, _players.Length - 1)];
+    /// <summary>
+    /// What playing a song reads every frame for player k (<see cref="Players"/>); a guest or a place nobody takes has
+    /// no input and no detection.
+    /// </summary>
+    public IPlayerSettings Player(int player) => _players[Math.Clamp(player, 0, _players.Length - 1)];
     /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
     public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
 
@@ -105,10 +108,10 @@ public sealed class SettingsStore
         }
     }
 
-    /// <summary>Something that went wrong while loading (a file that couldn't be read), for the UI to show.</summary>
-    public string? LoadMessage { get; private set; }
+    /// <summary>Something that went wrong while loading (a file that couldn't be read and was ignored), for the UI to show.</summary>
+    public Problem? LoadProblem { get; private set; }
     /// <summary>Why the last save failed, or null. It is retried.</summary>
-    public string? SaveError { get; private set; }
+    public Problem? SaveProblem { get; private set; }
 
     /// <summary>After any change. <c>previous</c> is the machine settings before it (the same object if they didn't change).</summary>
     public event Action<MachineSettings>? Changed;
@@ -207,10 +210,11 @@ public sealed class SettingsStore
 
     /// <summary>
     /// The tuner found a gear in a tuning (before a song): remembered, and the gear's tuning from now on. A tuning
-    /// that isn't in the list yet is added as the user's own under <paramref name="name"/>.
+    /// that isn't in the list yet is added as the user's own, named after its notes.
     /// </summary>
-    public void MarkTuned(string gearId, Music.Instrument instrument, int[] strings, double cents, string name)
+    public void MarkTuned(string gearId, Music.Instrument instrument, int[] strings, double cents)
     {
+        var name = Music.TuningPresets.NameOf(instrument, strings);
         var machine = Machine;
         if (machine.FindGear(gearId) is not { } gear) return;
         var tuning = machine.Tunings.FirstOrDefault(t => t.Instrument == instrument && t.Strings.AsSpan().SequenceEqual(strings));
@@ -366,11 +370,11 @@ public sealed class SettingsStore
                 File.Delete(_paths.ProfileFile(id));
                 _deletedProfiles.Remove(id);
             }
-            SaveError = null;
+            SaveProblem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            SaveError = $"Could not save settings: {e.Message}";
+            SaveProblem = new Problem(ProblemKind.SettingsNotSaved, e.Message);
             _saveAt = Now + RetryDelaySeconds;
         }
     }
@@ -409,7 +413,7 @@ public sealed class SettingsStore
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            LoadMessage = $"Ignoring unreadable {Path.GetFileName(path)}: {e.Message}";
+            LoadProblem = new Problem(ProblemKind.SettingsUnreadable, e.Message, path);
             return null;
         }
     }
@@ -419,7 +423,6 @@ public sealed class SettingsStore
         public float SongVolumeDb => store.Machine.SongVolumeDb;
         public double AudioOffsetMs => store.Machine.CurrentAv.AudioMs;
         public double VideoOffsetMs => store.Machine.CurrentAv.VideoMs;
-        public string RecordingFolder => store.Machine.RecordingFolder;
     }
 
     /// <summary>The play settings of one seat. Allocation-free: read every frame.</summary>

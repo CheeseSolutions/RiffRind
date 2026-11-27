@@ -7,17 +7,6 @@ using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore;
 
-/// <summary>A user-defined tuning as stored in the settings: notes low to high, e.g. "D2 A2 D3 G3 B3 E4".</summary>
-public sealed record CustomTuningData(string Name, Instrument Instrument, string Notes)
-{
-    /// <summary>Null if the stored notes don't parse (hand-edited file).</summary>
-    public Tuning? ToTuning()
-    {
-        try { return Tuning.Parse(Name, Instrument, Notes, isCustom: true); }
-        catch (FormatException) { return null; }
-    }
-}
-
 /// <summary>
 /// A human playing (docs/flows.md): how they see charts, how strictly they are judged, how they drive the menus.
 /// Persisted as JSON, one file per profile (<see cref="AppPaths.ProfileFile"/>). Immutable in use, settable for the
@@ -53,20 +42,3 @@ public sealed record Profile
         Parts = Parts ?? new(),
     };
 }
-
-/// <summary>A named chain of the tone library, stored as JSON in the tones directory (or built in).</summary>
-public sealed record Tone(string Name, ChainSpec Chain)
-{
-    /// <summary>Hand-edited files: no null blocks, ids or parameters.</summary>
-    internal static ChainSpec Sanitize(ChainSpec? chain) => new()
-    {
-        Blocks = [.. (chain?.Blocks ?? []).Where(b => b is not null && b.Type is not null)
-            .Select(b => b with { Id = b.Id ?? "", Params = b.Params ?? [] })],
-    };
-}
-
-[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
-[JsonSerializable(typeof(MachineSettings))]
-[JsonSerializable(typeof(Profile))]
-[JsonSerializable(typeof(Tone))]
-internal sealed partial class AppCoreJson : JsonSerializerContext;

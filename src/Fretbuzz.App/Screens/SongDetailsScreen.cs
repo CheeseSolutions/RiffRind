@@ -1,4 +1,6 @@
+using Fretbuzz.AppCore;
 using Fretbuzz.Game;
+using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -19,7 +21,7 @@ internal sealed class SongDetailsScreen : IScreen
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
     private readonly string _title, _subtitle;
-    private Task<(Song? Song, string? Error)>? _loading;
+    private SongLoad? _loading;
     private Song? _song;
     private string? _error;
     private readonly List<(string Text, bool Heading)> _lines = [];
@@ -27,7 +29,7 @@ internal sealed class SongDetailsScreen : IScreen
     private int _selected;
 
     /// <param name="loading">The song being read (<see cref="Fretbuzz.AppCore.AppHost.LoadSong"/>).</param>
-    public SongDetailsScreen(ShellContext shell, LibraryEntry entry, Task<(Song? Song, string? Error)> loading) : this(shell, entry) => _loading = loading;
+    public SongDetailsScreen(ShellContext shell, LibraryEntry entry, SongLoad loading) : this(shell, entry) => _loading = loading;
 
     /// <param name="song">The song, already read.</param>
     public SongDetailsScreen(ShellContext shell, LibraryEntry entry, Song song) : this(shell, entry) => _song = song;
@@ -36,30 +38,25 @@ internal sealed class SongDetailsScreen : IScreen
     {
         _shell = shell;
         _entry = entry;
-        _title = entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
+        _title = ShellContext.TitleOf(entry);
         var album = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year}) · " : $"{entry.Album} · ";
         _subtitle = $"{album}{entry.Format} · {Path.GetFileName(entry.Path)}";
     }
 
     private string T(string key) => _shell.T(key);
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
-        if (_loading is { IsCompleted: true } done)
-        {
-            (_song, _error) = done.Result;
-            _loading = null;
-        }
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(900, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
+        var column = ui.Column(900);
+        ui.BeginPanel(column);
         ui.Label(_title, TextStyle.Title);
         ui.Label(_subtitle, TextStyle.Small, dim: true);
         ui.Space(4);
         if (_song is { } song)
         {
             var theme = ui.Theme;
-            var textWidth = width - theme.ScrollbarWidth - 2 * theme.Padding - 2 * theme.Gap;
+            var textWidth = column.W - theme.ScrollbarWidth - 2 * theme.Padding - 2 * theme.Gap;
             if (textWidth != _linesWidth) Build(ui, song, _linesWidth = textWidth);
             ui.FocusByDefault();
             var range = ui.BeginList("details", _lines.Count, ref _selected, ui.Remaining, theme.BodySize * 1.7f);
@@ -78,9 +75,9 @@ internal sealed class SongDetailsScreen : IScreen
         if (active && (ui.Back() || ui.Input.Take(NavAction.Confirm))) _shell.Screens.Pop();
     }
 
-    private static string Time(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    private static string Time(double seconds) => Format.Clock(seconds);
 
-    private void Build(Ui.Ui ui, Song song, float width)
+    private void Build(Gui ui, Song song, float width)
     {
         _lines.Clear();
         void Heading(string text) => _lines.Add((text, true));
@@ -128,8 +125,8 @@ internal sealed class SongDetailsScreen : IScreen
 
         foreach (var t in song.Tracks)
         {
-            Heading($"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}");
-            var tags = new List<string> { t.Role.ToString(), $"{t.StringCount} {T("songdetails.strings")}" };
+            Heading($"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}");
+            var tags = new List<string> { _shell.Name(t.Role), $"{t.StringCount} {T("songdetails.strings")}" };
             if (t.Capo > 0) tags.Add($"{T("songdetails.capo")} {t.Capo}");
             if (t.CentOffset != 0) tags.Add($"{t.CentOffset:+0;-0} cents");
             if (t.IsAlternate) tags.Add(T("songdetails.alternate"));

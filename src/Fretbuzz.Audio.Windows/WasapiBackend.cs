@@ -158,30 +158,25 @@ public sealed unsafe class WasapiBackend : IAudioBackend
         _inputCount = 0;
     }
 
-    public void FillStatus(ref EngineStatus status)
+    public BackendStatus GetStatus(int frames, int sampleRate)
     {
-        status.Backend = BackendKind.Wasapi;
-        status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         var render = _render;
-        if (render is null)
-        {
-            status.State = _lastError is null ? EngineState.Stopped : EngineState.Error;
-            return;
-        }
-        status.State = render.Lost ? EngineState.Error : EngineState.Running;
-        status.OutputConnected = render.Lost ? 0 : 1;
+        if (render is null) return BackendStatus.Stopped(_lastError is null ? EngineState.Stopped : EngineState.Error);
+        var status = BackendStatus.Stopped(render.Lost ? EngineState.Error : EngineState.Running);
+        status.OutputConnected = !render.Lost;
         status.PlaybackLatencyFrames = render.LatencyFrames;
         var capture = 0;
         for (var k = 0; k < _inputCount; k++)
         {
             var stream = _captureOf[k];
-            status.Inputs[k].Connected = stream is { Connected: true } ? 1 : 0;
+            status.SetInput(k, stream is { Connected: true });
             if (stream is null || _compensators[k] is not { } c) continue;
             // Device latency + buffered input + filter delay, converted to output frames.
-            var frames = (stream.LatencyFrames + c.TargetFill + 8) * (double)render.Rate / stream.Rate;
-            capture = Math.Max(capture, (int)Math.Round(frames));
+            var latency = (stream.LatencyFrames + c.TargetFill + 8) * (double)render.Rate / stream.Rate;
+            capture = Math.Max(capture, (int)Math.Round(latency));
         }
         status.CaptureLatencyFrames = capture;
+        return status;
     }
 
     public void Dispose() => Stop();

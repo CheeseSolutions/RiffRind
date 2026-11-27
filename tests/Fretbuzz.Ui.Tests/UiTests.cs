@@ -7,10 +7,10 @@ namespace Fretbuzz.Ui.Tests;
 public class UiTests
 {
     private static readonly Font SharedFont = new(); // metrics only: no graphics context is ever created
-    private readonly Ui _ui = new(SharedFont);
+    private readonly Gui _ui = new(SharedFont);
     private static readonly RectF Area = new(100, 100, 400, 500);
 
-    private void Frame(Action<Ui> body, float dt = 1 / 60f)
+    private void Frame(Action<Gui> body, float dt = 1 / 60f)
     {
         _ui.Begin(1280, 720, dt);
         body(_ui);
@@ -647,7 +647,7 @@ public class UiTests
 
     private static readonly StripBlock[] Blocks =
     [
-        new("Intro", 0, 10), new("Verse", 10, 30, 0.95f), new("Chorus", 30, 50, 0.5f), new("Outro", 50, 60),
+        new("Intro", 0, 10), new("Verse", 10, 30, StripMark.Good), new("Chorus", 30, 50, StripMark.Bad), new("Outro", 50, 60),
     ];
 
     private bool Strip(ref int from, ref int to, ref int cursor)

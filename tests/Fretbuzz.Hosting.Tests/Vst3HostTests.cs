@@ -42,7 +42,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
 
     private static void Install(int id) => Assert.Null(EngineCore.SetChain(0, new ChainSpec
     {
-        Blocks = [new BlockSpec { Id = "v", Type = "native", Instance = id }],
+        Blocks = [new BlockSpec { Id = "v", Type = "native", Wiring = new BlockWiring(Instance: id) }],
     }));
 
     private void Cycle(float value)

@@ -1,0 +1,371 @@
+using System.Diagnostics;
+using System.Numerics;
+using Fretbuzz.Game;
+using Fretbuzz.Render;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Views;
+
+/// <summary>Chords and notes: gems, tails, verdict effects, the note to play and the marks over them.</summary>
+public sealed partial class HighwayView
+{
+    /// <summary>Seconds between the rings the note to play sends out while the song waits.</summary>
+    private const double RingPeriod = 1.1;
+    /// <summary>How long a hit or miss effect lasts, from its verdict.</summary>
+    private const double Effect = 0.45;
+    /// <summary>How long a gem stays at the now line: without a verdict to wait for, and waiting for one.</summary>
+    private const double Linger = 0.12, Wait = 0.35;
+    private const double TremoloDash = 0.045;
+    /// <summary>How far a vibrato pushes the string at its widest (a bend of a semitone lifts it 0.16).</summary>
+    private const float VibratoLift = 0.055f, BendLift = 0.16f;
+    private const int MaxTailPieces = 600;
+
+    private void DrawChords(ChartData chart, double time)
+    {
+        for (var c = chart.FirstChord(time); c < chart.Chords.Length; c++)
+        {
+            var chord = chart.Chords[c];
+            if (chord.Time > time + Ahead) break;
+            if (chord.Time < time - 0.1) continue;
+            var (minF, maxF, minS, maxS) = chart.ChordFrames[c];
+            var (fromFret, toFret) = maxF < 0 ? Neck.OpenSpan(chart, chord.Time) : (minF - 1, maxF);
+            float x0 = FretLineX(fromFret), x1 = FretLineX(toFret);
+            var y0 = StringY(minS, chart.Strings);
+            var y1 = StringY(maxS, chart.Strings);
+            var z = Z(chord.Time, time);
+            var dense = (chord.Style & ChordStyle.HighDensity) != 0;
+            var center = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, z);
+            var half = new Vector3(MathF.Abs(x1 - x0) / 2 + 0.06f, MathF.Abs(y1 - y0) / 2 + 0.12f, 0.05f);
+            _translucent.Add(center, half, dense ? new Vector4(0.85f, 0.85f, 1f, 0.22f) : new Vector4(0.9f, 0.9f, 1f, 0.1f));
+            // Frame edges.
+            var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
+            _opaque.Add(center with { Y = center.Y - half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
+            _opaque.Add(center with { Y = center.Y + half.Y }, new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f);
+            if (Options.Theory && !chart.ChordRepeats[c] && chord.Time > time && chart.Theory.ChordNames[c] is { Length: > 0 } name
+                && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
+            {
+                var size = Math.Clamp(26 * scale, 10, 40) * _textScale;
+                _text.AddCentered(name, p.X, p.Y, size, new Vector4(1, 1, 1, 1), face: 1);
+                if (Options.Numerals && chart.Theory.ChordNumerals[c] is { Length: > 0 } numeral)
+                    _text.Add(numeral, p.X + _text.Font.Width(name, size, 1) / 2 + size * 0.2f, p.Y - size * 0.4f, size * 0.62f, ViewColors.Mark, face: 1);
+            }
+        }
+    }
+
+    private void DrawNotes(ChartData chart, double time)
+    {
+        var strings = chart.Strings;
+        for (var i = chart.FirstNote(time); i < chart.Notes.Length; i++)
+        {
+            ref readonly var note = ref chart.Notes[i];
+            if (note.Time > time + Ahead) break;
+            var end = note.Time + note.Sustain;
+            var look = NoteLook.Of(Results, chart, i, time);
+            var age = time - note.Time;
+            // How long the gem stays at the line. Waiting for the notes: the note to play stays until it is played,
+            // nothing else lingers (notes the song passes without judging them are no misses).
+            var keep = look.State switch
+            {
+                null => Linger,
+                NoteState.Pending => look.Expected ? double.MaxValue : look.Following ? Linger : Wait,
+                _ => look.JudgedAge < Effect ? double.MaxValue : 0,
+            };
+            if (age > keep && (note.Sustain < 0.05 || end < time)) continue;
+            var dense = note.Chord >= 0 && note.Chord < chart.Chords.Length && (chart.Chords[note.Chord].Style & ChordStyle.HighDensity) != 0;
+            var color = note.Has(Technique.Mute) ? ViewColors.Muted : StringColor(note.String, strings);
+            if (look.State == NoteState.Miss) color = ViewColors.Missed;
+            var y = StringY(note.String, strings);
+            float x, halfX;
+            if (note.Fret == 0)
+            {
+                var (from, to) = Neck.OpenSpan(chart, note.Time);
+                float a = FretLineX(from), b = FretLineX(to);
+                x = (a + b) / 2;
+                halfX = MathF.Abs(b - a) / 2 - 0.05f;
+            }
+            else
+            {
+                x = FretX(note.Fret);
+                halfX = FretScale.Width(note.Fret) * 0.4f;
+            }
+
+            if (note.Sustain >= 0.05 && end > time)
+            {
+                var technique = Results is { } r && look.State is not null ? r.Technique[i] : NoteState.Pending;
+                var tail = technique switch
+                {
+                    NoteState.Miss => ViewColors.Missed,
+                    NoteState.Hit => Vector4.Lerp(color, ViewColors.Hit, 0.6f),
+                    _ => color,
+                };
+                DrawTail(note, x, y, tail, time);
+            }
+            if (look.Judged && age >= 0)
+            {
+                if (look.JudgedAge is >= 0 and < Effect) JudgedEffect(look.State == NoteState.Hit, x, y, halfX, color, (float)(look.JudgedAge / Effect), age);
+                continue;
+            }
+            if (look.Expected)
+            {
+                ExpectedNote(note, look, x, y, halfX, color, time);
+                continue;
+            }
+            if (dense || age > keep) continue;
+
+            var z = Z(Math.Max(note.Time, time), time);
+            var glow = MathF.Max(0, 1 - MathF.Abs((float)(note.Time - time)) / 0.12f);
+            var halfY = Neck.GemHalfHeight(note);
+            if (note.Has(Technique.Ghost)) halfX *= 0.7f;
+            _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, note.Fret == 0 ? halfY * 0.6f : halfY, 0.14f), color, glow: glow);
+            if (note.Fret > 0 && note.Time > time) // a faint line on the floor ties the gem to its fret while it flies
+                _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
+            if (note.Time > time) Labels(note, x, y, z, time);
+        }
+    }
+
+    /// <summary>
+    /// The verdict's effect at the now line (<paramref name="k"/>: 0 → 1 over <see cref="Effect"/>). A hit: the gem
+    /// flares white in its string colour and a green burst grows from its fret, the string lights up. A miss: a red
+    /// flash and the gem, dimmed, slides on past the line.
+    /// </summary>
+    private void JudgedEffect(bool hit, float x, float y, float halfX, Vector4 color, float k, double age)
+    {
+        var fade = (1 - k) * (1 - k);
+        if (hit)
+        {
+            if (k < 0.35f)
+            {
+                var g = k / 0.35f;
+                _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * (1 - 0.3f * g), 0.085f * (1 - 0.5f * g), 0.14f), Vector4.Lerp(new Vector4(1, 1, 1, 1), color, g), glow: 1);
+            }
+            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.1f + 0.9f * k), 0.12f + 0.35f * k, 0.12f + 0.12f * k), ViewColors.Hit with { W = 0.85f * fade }, glow: 1);
+            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * (1.2f + 0.6f * k), 0.006f, 0.3f + 0.4f * k), ViewColors.Hit with { W = 0.6f * fade }, glow: 1);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), Vector4.Lerp(ViewColors.Hit, color, k), glow: 1 - k);
+        }
+        else
+        {
+            _translucent.Add(new Vector3(x, y, 0), new Vector3(halfX * (1.05f + 0.3f * k), 0.12f + 0.1f * k, 0.12f), ViewColors.Miss with { W = 0.9f * fade }, glow: 1);
+            _opaque.Add(new Vector3(x, y, 0), new Vector3(halfX * 1.25f, 0.03f, 0.03f), ViewColors.Miss, glow: 1 - k);
+            _opaque.Add(new Vector3(x, y - 0.4f * k * k, (float)age * Speed), new Vector3(halfX * 0.9f, 0.07f, 0.12f), ViewColors.Missed);
+        }
+    }
+
+    /// <summary>
+    /// The note to play while the song waits for it: its own colour and size (a washed-out, swollen gem hid which string
+    /// it was on), a crisp outline that sends rings outward while the song stands still, and its whole string lit at
+    /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
+    /// is missing), the others stay calm. Its fret number and techniques above it.
+    /// </summary>
+    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float halfX, Vector4 color, double time)
+    {
+        var z = Z(Math.Max(note.Time, time), time);
+        var atLine = note.Time <= time + 0.02;
+        // The song's time stands still while it waits: the rings run on a steady clock.
+        var phase = (float)(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency % RingPeriod / RingPeriod);
+        var wrong = look.Wrong;
+        var halfY = Neck.GemHalfHeight(note);
+        if (note.Fret == 0) halfY *= 0.6f;
+        // Saturated: lighter shades of the string colours look alike (pale orange, pale yellow, pale pink).
+        var bright = color with { W = 1 };
+        _opaque.Add(new Vector3(x, y, z), new Vector3(halfX, halfY, 0.14f), color, glow: 0.25f); // glow whitens: little of it
+        if (atLine)
+        {
+            // The string to play on, lit end to end, and the fret under the note.
+            _opaque.Add(new Vector3(_neckCenter, y, 0.001f), new Vector3(_neckHalf, 0.032f, 0.032f), bright, glow: 0.2f);
+            _translucent.Add(new Vector3(x, -0.005f, 0), new Vector3(halfX * 1.2f, 0.006f, 0.5f), color with { W = 0.55f }, glow: 0.3f);
+            // The outline, and while the song waits a ring leaving it every RingPeriod.
+            Outline(x, y, 0.16f, halfX, halfY, 0.05f, 0.026f, bright, _opaque, 0.2f);
+            if (look.Waiting)
+                Outline(x, y, 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f);
+            if (wrong > 0)
+            {
+                Outline(x, y, 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f);
+                _translucent.Add(new Vector3(_neckCenter, y, 0.002f), new Vector3(_neckHalf, 0.045f, 0.045f), ViewColors.Wrong with { W = 0.8f * wrong }, glow: 0.4f);
+            }
+        }
+        if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;
+        var px = Math.Clamp(26 * scale, 14, 40) * _textScale * (atLine ? 1.2f : 1);
+        var white = new Vector4(1, 1, 1, 1);
+        if (note.Fret > 0 || atLine)
+        {
+            note.Fret.TryFormat(_buffer, out var n);
+            _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
+        }
+        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
+    }
+
+    /// <summary>A rectangle's outline in the strings' plane: four thin bars <paramref name="pad"/> outside the box.</summary>
+    private static void Outline(float x, float y, float z, float halfX, float halfY, float pad, float thick, Vector4 color, BoxBatch batch, float glow)
+    {
+        float w = halfX + pad, h = halfY + pad;
+        batch.Add(new Vector3(x, y + h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
+        batch.Add(new Vector3(x, y - h, z), new Vector3(w + thick, thick, thick), color, glow: glow);
+        batch.Add(new Vector3(x - w, y, z), new Vector3(thick, h, thick), color, glow: glow);
+        batch.Add(new Vector3(x + w, y, z), new Vector3(thick, h, thick), color, glow: glow);
+    }
+
+    /// <summary>
+    /// A sustained note's tail: one continuous path from the gem back along the sustain, drawn as boxes laid end to
+    /// end and sheared so each one ends where the next begins. Slides ease out of the fret and into the target along
+    /// the (narrowing) neck, bends lift the tail along their curve, vibrato swells into a smooth wave, tremolo breaks
+    /// the tail into dashes. A soft glow runs under it.
+    /// </summary>
+    private void DrawTail(in Note note, float x, float y, Vector4 color, double time)
+    {
+        var from = Math.Max(note.Time, time);
+        var to = Math.Min(note.Time + note.Sustain, time + Ahead);
+        if (to <= from) return;
+        var tailColor = color * new Vector4(0.75f, 0.75f, 0.75f, 1);
+        var halo = color with { W = 0.16f };
+        var slides = note.SlideTarget > 0;
+        var vibrato = note.Has(Technique.Vibrato);
+        var tremolo = note.Has(Technique.Tremolo);
+        var curved = slides || note.MaxBend > 0 || vibrato;
+        // Short enough pieces that a curve looks like one: ~18 to a vibrato's wave, 50 a second on a bend or a slide.
+        var step = vibrato ? 0.01 : curved ? 0.02 : tremolo ? TremoloDash / 2 : to - from;
+        var count = (int)Math.Ceiling((to - from) / step - 1e-6);
+        if (count > MaxTailPieces) step = (to - from) / (count = MaxTailPieces);
+        var t0 = from;
+        var p0 = TailPoint(note, x, y, t0);
+        var z0 = Z(t0, time);
+        for (var k = 0; k < count; k++)
+        {
+            var t1 = k == count - 1 ? to : from + (k + 1) * step;
+            var p1 = TailPoint(note, x, y, t1);
+            var z1 = Z(t1, time);
+            // Tremolo: dashes fixed to the note, so they scroll with it.
+            if (!tremolo || (int)(((t0 + t1) / 2 - note.Time) / TremoloDash) % 2 == 0)
+            {
+                var dz = MathF.Min(-1e-4f, z1 - z0);
+                var skewX = (p1.X - p0.X) / dz;
+                var skewY = (p1.Y - p0.Y) / dz;
+                // A box sheared sideways is thinner across its path: widen it back (up to a point).
+                var width = 0.07f * MathF.Min(2.5f, MathF.Sqrt(1 + skewX * skewX));
+                var center = new Vector3((p0 + p1) / 2, (z0 + z1) / 2);
+                var half = -dz / 2;
+                _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), tailColor, skewX, skewY: skewY);
+                _translucent.Add(center with { Y = center.Y - 0.02f }, new Vector3(width * 2.2f, 0.008f, half), halo, skewX, glow: 0.6f, skewY: skewY);
+            }
+            (t0, p0, z0) = (t1, p1, z1);
+        }
+    }
+
+    /// <summary>Where a tail is (x, y) at chart time <paramref name="t"/>: the gem's place, moved by the slide, the bend and the vibrato
+    /// (also where the string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
+    private Vector2 TailPoint(in Note note, float x, float y, double t)
+    {
+        var since = t - note.Time;
+        var slideTo = note.SlideTarget;
+        if (slideTo > 0 && note.Sustain > 0)
+        {
+            var e = (float)Easing.Slide(since / note.Sustain);
+            // Along the neck in frets, so the slide covers the wide low frets as a real one does.
+            x = note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
+        }
+        if (note.Has(Technique.Vibrato))
+        {
+            // Swells in over a fifth of a second, as a hand starts shaking.
+            var swell = (float)Easing.Smooth(since / 0.2);
+            var phase = (float)(since * Math.PI * 2 * 5.5);
+            x += Mirror * swell * 0.075f * MathF.Sin(phase);
+            // and pushes the string a little up and back (a string is only ever pushed one way), as the string at the line shows.
+            y += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
+        }
+        return new Vector2(x, y + (float)BendAt(note, t) * BendLift);
+    }
+
+    /// <summary>
+    /// The bend in semitones at <paramref name="time"/> as the highway draws it: eased between the chart's points (a
+    /// string rises and settles, it doesn't move in straight lines). A bend whose first point comes after the attack
+    /// rises to it over a moment before; a bend without a curve rises to its largest value early in the sustain.
+    /// </summary>
+    internal static double BendAt(in Note note, double time)
+    {
+        if (note.Bend is not { Length: > 0 } bend)
+            return note.MaxBend <= 0 ? 0 : note.MaxBend * Easing.Smooth((time - note.Time) / Math.Max(1e-3, Math.Min(0.15, note.Sustain / 3)));
+        var first = bend[0];
+        if (time <= first.Time)
+        {
+            if (first.Time <= note.Time + 1e-3) return first.Semitones;
+            var rise = Math.Min(0.12, first.Time - note.Time);
+            return first.Semitones * Easing.Smooth((time - (first.Time - rise)) / rise);
+        }
+        for (var i = 1; i < bend.Length; i++)
+            if (time <= bend[i].Time)
+            {
+                var a = bend[i - 1];
+                var b = bend[i];
+                return a.Semitones + (b.Semitones - a.Semitones) * Easing.Smooth((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
+            }
+        return bend[^1].Semitones;
+    }
+
+    /// <summary>Fret number and technique marks above an approaching gem.</summary>
+    private void Labels(in Note note, float x, float y, float z, double time)
+    {
+        if (note.Time - time > 3.5) return;
+        if (!Project(new Vector3(x, y + 0.2f, z), out var p, out var scale)) return;
+        var px = Math.Clamp(22 * scale, 11, 34) * _textScale;
+        var white = new Vector4(1, 1, 1, 0.95f);
+        if (Options.FretNumbersOnNotes && note.Fret > 0)
+        {
+            note.Fret.TryFormat(_buffer, out var n);
+            _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
+        }
+        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
+    }
+
+    /// <summary>
+    /// A note's technique marks stacked upward from <paramref name="y"/> (centre of the lowest row) over
+    /// <paramref name="x"/>: its letter mark (PM, h, /...), a bend arrow with the amount ("full", "½"), a vibrato
+    /// wave, tremolo slashes. <paramref name="px"/>: the fret number's size.
+    /// </summary>
+    private void TechniqueMarks(in Note note, float x, float y, float px)
+    {
+        var size = px * 0.85f;
+        var row = px * 0.95f;
+        var thick = MathF.Max(1.5f, size * 0.12f);
+        var mark = NoteMarks.Letter(note);
+        if (mark.Length > 0) { _text.AddCentered(mark, x, y, size, ViewColors.Mark, face: 1); y -= row; }
+        if (note.MaxBend > 0)
+        {
+            var amount = NoteMarks.BendSteps(note.MaxBend);
+            var textWidth = _text.Font.Width(amount, size, 1);
+            float icon = size * 0.7f, gap = size * 0.12f;
+            var left = x - (icon + gap + textWidth) / 2;
+            // A string pushed up: right along the fret, then curving up into the head.
+            float x0 = left, y0 = y + size * 0.42f, x1 = left + icon * 0.75f, y1 = y - size * 0.2f, head = size * 0.3f;
+            float px0 = x0, py0 = y0;
+            for (var i = 1; i <= 8; i++)
+            {
+                var t = i / 8f;
+                var u = 1 - t;
+                float qx = u * u * x0 + 2 * u * t * x1 + t * t * x1, qy = u * u * y0 + 2 * u * t * y0 + t * t * y1;
+                _shapes.Line(px0, py0, qx, qy, thick, ViewColors.Bend);
+                (px0, py0) = (qx, qy);
+            }
+            _shapes.Quad(new(x1, y1 - head), new(x1 + head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), ViewColors.Bend);
+            _text.Add(amount, left + icon + gap, y - size * 0.62f, size, ViewColors.Bend, face: 1);
+            y -= row;
+        }
+        if (note.Has(Technique.Vibrato))
+        {
+            // A smooth wave, two periods.
+            float width = size * 1.5f, amp = size * 0.16f, left = x - width / 2, prevX = left, prevY = y;
+            for (var i = 1; i <= 16; i++)
+            {
+                var t = i / 16f;
+                float wx = left + width * t, wy = y - amp * MathF.Sin(t * MathF.PI * 4);
+                _shapes.Line(prevX, prevY, wx, wy, thick, ViewColors.Mark);
+                (prevX, prevY) = (wx, wy);
+            }
+            y -= row;
+        }
+        if (note.Has(Technique.Tremolo))
+            for (var k = -1; k <= 1; k++)
+            {
+                var tx = x + k * size * 0.28f;
+                _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, ViewColors.Mark);
+            }
+    }
+}

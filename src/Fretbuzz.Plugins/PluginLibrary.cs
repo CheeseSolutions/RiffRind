@@ -62,9 +62,6 @@ public sealed class PluginLibrary : IDisposable
         Rescan();
     }
 
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fretbuzz", "plugins");
-
     public string Folder => _folder;
 
     /// <summary>Raised (UI thread, from <see cref="Update"/> or <see cref="Rescan"/>) with the assemblies that were (re)loaded or removed.</summary>

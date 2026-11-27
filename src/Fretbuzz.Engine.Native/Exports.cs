@@ -31,10 +31,8 @@ public static unsafe class Exports
     public static int Start(EngineConfig* config)
     {
         try { return EngineApi.Start(*config); }
-        catch (Exception e) { _error = e.Message; return -1; }
+        catch (Exception e) { return EngineApi.Fail(e.Message); }
     }
-
-    private static string? _error;
 
     [UnmanagedCallersOnly(EntryPoint = "fb_stop")]
     public static void Stop()
@@ -59,9 +57,7 @@ public static unsafe class Exports
     [UnmanagedCallersOnly(EntryPoint = "fb_last_error")]
     public static int LastError(byte* buffer, int capacity)
     {
-        var message = _error ?? EngineApi.LastError;
-        _error = null;
-        var bytes = Encoding.UTF8.GetBytes(message);
+        var bytes = Encoding.UTF8.GetBytes(EngineApi.LastError);
         var n = Math.Min(bytes.Length, capacity);
         bytes.AsSpan(0, n).CopyTo(new Span<byte>(buffer, capacity));
         return n;
@@ -106,16 +102,15 @@ public static unsafe class Exports
         try { EngineApi.DestroyFeed(feed); } catch { /* nothing may cross the boundary */ }
     }
 
-    /// <summary>Returns 0 on success; otherwise the reason is in fb_last_error (unknown blocks are skipped, the rest installed).</summary>
+    /// <summary>Returns 0 on success; otherwise the reason is in fb_last_error (a block that can't be built keeps its place as a silent stand-in).</summary>
     [UnmanagedCallersOnly(EntryPoint = "fb_chain_set")]
     public static int SetChain(int input, byte* json, int length)
     {
         try
         {
-            _error = EngineApi.SetChain(input, new ReadOnlySpan<byte>(json, length));
-            return _error is null ? 0 : -1;
+            return EngineApi.SetChain(input, new ReadOnlySpan<byte>(json, length)) is null ? 0 : -1;
         }
-        catch (Exception e) { _error = e.Message; return -1; }
+        catch (Exception e) { return EngineApi.Fail(e.Message); }
     }
 
     [UnmanagedCallersOnly(EntryPoint = "fb_block_param")]

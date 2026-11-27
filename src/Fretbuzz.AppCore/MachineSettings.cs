@@ -86,6 +86,26 @@ public sealed record MachineSettings
         foreach (var t in Tunings) if (t.Id == gear.TuningId) return t;
         return Gear.StandardTuning(gear.Instrument);
     }
+    /// <summary>Whether <paramref name="gear"/> can play a part for <paramref name="instrument"/> in <paramref name="strings"/> as it is tuned now.</summary>
+    public bool PlaysAsTuned(Gear gear, Instrument instrument, ReadOnlySpan<int> strings) =>
+        gear.Instrument == instrument && strings.SequenceEqual(TuningOf(gear).Strings);
+
+    /// <summary>Whether a custom tuning other than <paramref name="original"/> (the one being changed) is already called <paramref name="name"/>.</summary>
+    public bool TuningNameTaken(string name, string? original = null) => name != original && CustomTunings.Any(c => c.Name == name);
+
+    /// <summary>
+    /// Keeps a custom tuning, in place of <paramref name="original"/> when that one was changed, and puts gear
+    /// <paramref name="forGear"/> (the one it was made for) in it.
+    /// </summary>
+    public MachineSettings WithCustomTuning(CustomTuningData tuning, string? original = null, string? forGear = null)
+    {
+        var next = this with { CustomTunings = [.. CustomTunings.Where(c => c.Name != tuning.Name && c.Name != original), tuning] };
+        return forGear is not null && next.FindGear(forGear) is { } gear && tuning.ToTuning() is { } made ? next.WithGear(gear.WithTuning(made) with { Instrument = tuning.Instrument }) : next;
+    }
+
+    /// <summary>Without the custom tuning <paramref name="name"/>; gears in it are back in their standard tuning (<see cref="TuningOf"/>).</summary>
+    public MachineSettings WithoutCustomTuning(string name) => this with { CustomTunings = [.. CustomTunings.Where(c => c.Name != name)] };
+
     /// <summary>Calibrate latency by strumming the guitar (exact timing) rather than pressing Space.</summary>
     public bool CalibrateWithGuitar { get; set; } = true;
 

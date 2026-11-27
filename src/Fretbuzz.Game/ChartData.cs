@@ -3,8 +3,8 @@ using Fretbuzz.Songs;
 namespace Fretbuzz.Game;
 
 /// <summary>
-/// A track prepared for drawing (built once when a track is chosen, never per frame): sorted arrays, look-up
-/// bounds and chord frames.
+/// A track prepared for playing it (built once when a track is chosen, never per frame): the notes sorted, look-ups by
+/// time, chord frames, rhythm, the detection plan and the theory. The views draw from it; how they draw is theirs.
 /// </summary>
 public sealed class ChartData
 {
@@ -15,13 +15,14 @@ public sealed class ChartData
     public HandPosition[] HandPositions { get; }
     public Beat[] Beats { get; }
     public Section[] Sections { get; }
+    public IReadOnlyList<TimeSignature> TimeSignatures => Song.TimeSignatures;
     public int Strings { get; }
-    /// <summary>Highest fret the chart uses (at least 12), so the neck is drawn wide enough.</summary>
+    /// <summary>Highest fret the chart uses, slides included (0 without notes).</summary>
     public int MaxFret { get; }
     public double LongestSustain { get; }
     /// <summary>Per chord: lowest and highest fretted fret, lowest and highest string (fret −1 if all open).</summary>
     public (int MinFret, int MaxFret, int MinString, int MaxString)[] ChordFrames { get; }
-    /// <summary>Per chord: whether it repeats the previous chord's shape (drawn without its name).</summary>
+    /// <summary>Per chord: whether it repeats the previous chord's shape within 2.5 s (its name needn't be said again).</summary>
     public bool[] ChordRepeats { get; }
     /// <summary>Notes struck together and rests, with written values (empty when the song has no beat grid).</summary>
     public Onset[] Onsets { get; }
@@ -48,7 +49,7 @@ public sealed class ChartData
         Beats = [.. song.Beats];
         Sections = [.. song.SectionsOf(track)];
         Strings = Math.Max(1, track.StringCount);
-        MaxFret = Math.Max(12, Notes.Length == 0 ? 0 : Notes.Max(n => Math.Max(n.Fret, Math.Max(n.SlideTo, n.UnpitchedSlideTo))));
+        MaxFret = Notes.Length == 0 ? 0 : Notes.Max(n => Math.Max(n.Fret, Math.Max(n.SlideTo, n.UnpitchedSlideTo)));
         LongestSustain = Notes.Length == 0 ? 0 : Notes.Max(n => n.Sustain);
         Onsets = Rhythm.Build(Notes, Beats, song.TimeSignatures);
         NextOnString = Rhythm.NextOnString(Notes);

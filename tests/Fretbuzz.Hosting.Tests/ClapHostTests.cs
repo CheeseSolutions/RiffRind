@@ -47,7 +47,7 @@ public sealed unsafe class ClapHostTests : IDisposable
 
     private static void Install(params int[] instances) => Assert.Null(EngineCore.SetChain(0, new ChainSpec
     {
-        Blocks = [.. instances.Select((id, k) => new BlockSpec { Id = $"n{k}", Type = "native", Instance = id })],
+        Blocks = [.. instances.Select((id, k) => new BlockSpec { Id = $"n{k}", Type = "native", Wiring = new BlockWiring(Instance: id) })],
     }));
 
     private bool Cycle(float value)

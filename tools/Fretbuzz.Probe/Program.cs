@@ -94,11 +94,11 @@ if (recording is not null && error is null)
 {
     var status0 = engine.GetStatus();
     for (var wait = 0; status0.SampleRate <= 0 && wait < 200; wait++) { Thread.Sleep(10); status0 = engine.GetStatus(); } // the rate is known once the stream runs
-    var plan = Fretbuzz.Analysis.Recording.TakePlan.Create(Path.GetFullPath(recording), Fretbuzz.Analysis.Recording.RecordMode.Both,
-        config.InputCount, status0.SampleRate, DateTime.Now);
+    var plan = Fretbuzz.Analysis.Recording.TakePlan.Create(Fretbuzz.Analysis.Recording.RecordMode.Both, config.InputCount, status0.SampleRate);
+    var files = Fretbuzz.Formats.Wav.WavWriter.InFolder(Path.GetFullPath(recording), $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} ", status0.SampleRate);
     recTap = engine.OpenTap(plan.Tap);
     if (recTap is null) Console.Error.WriteLine("record: no free tap");
-    else recorder = new Fretbuzz.Analysis.Recording.TakeRecorder(recTap.Ring, plan.TapChannels, plan.Files, status0.SampleRate);
+    else recorder = new Fretbuzz.Analysis.Recording.TakeRecorder(recTap.Ring, plan, files, status0.SampleRate);
 }
 
 // --swap: rebuild the chain 20×/s, alternating two chains (stress test for preset switching).

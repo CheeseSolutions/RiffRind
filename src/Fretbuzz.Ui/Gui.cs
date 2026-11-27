@@ -1,0 +1,498 @@
+using System.Numerics;
+using Fretbuzz.Render;
+
+namespace Fretbuzz.Ui;
+
+public enum Align { Left, Center, Right }
+
+/// <summary>
+/// The UI context: immediate mode, so a screen calls its widgets every frame (<c>if (ui.Button("Play")) …</c>) and
+/// keeps its own state. Between <see cref="Begin"/> and <see cref="End"/> the widgets lay themselves out, react to
+/// <see cref="Input"/> and write into <see cref="Draw"/>.
+/// <para>
+/// Layout is in units: <see cref="ReferenceHeight"/> units are the window's height at <see cref="Scale"/> 1, so a
+/// screen looks the same at any resolution and a larger scale makes everything bigger. Widgets take their place
+/// from the innermost panel, row or scroll area.
+/// </para>
+/// <para>
+/// One widget has the focus. Arrow actions move it to the nearest widget in that direction, Next / Previous in
+/// order; Confirm activates it. The pointer works alongside: hovering highlights, clicking activates.
+/// </para>
+/// </summary>
+public sealed partial class Gui
+{
+    /// <summary>Units in the window's height at scale 1.</summary>
+    public const float ReferenceHeight = 720;
+
+    private struct Layout
+    {
+        public RectF Area;
+        public float Cursor, Gap, ContentStart;
+        public bool Horizontal;
+        public int WidthStart, WidthCount, Index, Scroll;
+        public RectF View;
+        public uint Id;
+    }
+
+    private struct Focusable
+    {
+        public uint Id;
+        public RectF Rect, View;
+        public int Scroll;
+    }
+
+    private struct WidgetState
+    {
+        public uint Id;
+        public float Offset, Content;
+        public int Value;
+        public long Frame;
+    }
+
+    private readonly Layout[] _layouts = new Layout[16];
+    private readonly float[] _widths = new float[128];
+    private readonly Focusable[] _focusables = new Focusable[512];
+    private readonly WidgetState[] _states = new WidgetState[128];
+    private readonly uint[] _ids = new uint[16];
+    private readonly RectF[] _clips = new RectF[16];
+    private int _layoutDepth, _widthCount, _focusableCount, _idDepth, _clipDepth, _disabled, _disabledDepth;
+    private long _frame;
+    private uint _focus, _active, _defaultFocus, _editing, _adjusting;
+    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark;
+    private Vector2 _pointer;
+    private float _dt;
+
+    public Gui(Font font, NavInput? input = null)
+    {
+        Font = font;
+        Input = input ?? new NavInput();
+    }
+
+    public Font Font { get; }
+    public NavInput Input { get; }
+    public DrawList Draw { get; } = new();
+    public Theme Theme { get; set; } = Theme.Dark;
+    public Strings Strings { get; set; } = new();
+    /// <summary>The UI scale setting: 1 is the designed size.</summary>
+    public float Scale { get; set; } = 1;
+
+    /// <summary>Pixels per unit this frame.</summary>
+    public float Unit { get; private set; } = 1;
+    /// <summary>The window in units.</summary>
+    public float Width { get; private set; }
+    public float Height { get; private set; }
+    public RectF Screen => new(0, 0, Width, Height);
+    /// <summary>The screen without the hint bar at the bottom.</summary>
+    public RectF Content => new(0, 0, Width, Height - Theme.HintBarHeight);
+    /// <summary>Where a screen lays itself out: <see cref="Content"/> inside the screens' margins.</summary>
+    public RectF Page => Content.Inset(24, 20);
+
+    /// <summary>A column of at most <paramref name="maxWidth"/> centred on <see cref="Page"/> (a list, a form).</summary>
+    public RectF Column(float maxWidth)
+    {
+        var page = Page;
+        var width = Math.Min(maxWidth, page.W);
+        return new RectF(page.X + (page.W - width) / 2, page.Y, width, page.H);
+    }
+
+    /// <summary>The widget that has the focus (0: none). Set it to restore a screen's focus.</summary>
+    public uint Focus { get => _focus; set => _focus = value; }
+    /// <summary>Whether the focus mark shows: not while the pointer is the device in use.</summary>
+    public bool FocusVisible => Input.Device != NavDevice.Pointer;
+    /// <summary>A text field is being edited: keys are text, and other controllers should stay quiet.</summary>
+    public bool WantsText => _editing != 0;
+
+    /// <summary>
+    /// Starts a frame for a framebuffer of <paramref name="widthPx"/>×<paramref name="heightPx"/> pixels.
+    /// <paramref name="pointerScale"/> is pixels per window unit (above 1 on high-density displays).
+    /// </summary>
+    public void Begin(int widthPx, int heightPx, float dt, float pointerScale = 1)
+    {
+        _frame++;
+        _dt = dt;
+        Unit = Math.Max(0.05f, heightPx / ReferenceHeight * Scale);
+        Width = widthPx / Unit;
+        Height = heightPx / Unit;
+        Draw.Clear();
+        Input.BeginFrame(typing: _editing != 0);
+        _pointer = Input.Pointer * pointerScale / Unit;
+        _layoutDepth = _widthCount = _focusableCount = _idDepth = _clipDepth = _disabled = _disabledDepth = 0;
+        _focusSeen = _defaultNext = _editingSeen = false;
+        _defaultFocus = 0;
+    }
+
+    /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>
+    public void End()
+    {
+        if (_layoutDepth != 0) throw new InvalidOperationException("A panel, row, scroll area or list wasn't ended.");
+        MoveFocus();
+        DrawPopup();
+        DrawToasts();
+        if (!Input.PointerDown) _active = 0;
+        if (!_editingSeen) _editing = 0;
+        Input.EndFrame();
+    }
+
+    /// <summary>True if Back was pressed and no widget used it; a screen calls this last and leaves.</summary>
+    public bool Back() => Input.Take(NavAction.Back);
+
+    // ---- Identity ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The id of a widget labelled <paramref name="label"/> here. Labels must differ within a panel; text after
+    /// "##" counts for the id but isn't shown ("Delete##3"), and <see cref="PushId(int)"/> tells repeated groups apart.
+    /// </summary>
+    public uint Id(ReadOnlySpan<char> label)
+    {
+        var hash = _idDepth > 0 ? _ids[_idDepth - 1] : 2166136261u;
+        foreach (var c in label) hash = (hash ^ c) * 16777619u;
+        return hash == 0 ? 1 : hash;
+    }
+
+    public void PushId(int index)
+    {
+        var hash = ((_idDepth > 0 ? _ids[_idDepth - 1] : 2166136261u) ^ (uint)index) * 16777619u;
+        _ids[_idDepth++] = hash * 16777619u + 1;
+    }
+
+    public void PushId(ReadOnlySpan<char> name)
+    {
+        var id = Id(name); // before the depth changes: the id builds on the enclosing one
+        _ids[_idDepth++] = id;
+    }
+
+    public void PopId() => _idDepth--;
+
+    private static ReadOnlySpan<char> Visible(ReadOnlySpan<char> label)
+    {
+        var at = label.IndexOf("##");
+        return at < 0 ? label : label[..at];
+    }
+
+    /// <summary>The slot that keeps a widget's state between frames (the one unused longest is taken over).</summary>
+    private int StateIndex(uint id)
+    {
+        var oldest = 0;
+        for (var i = 0; i < _states.Length; i++)
+        {
+            if (_states[i].Id == id) { _states[i].Frame = _frame; return i; }
+            if (_states[i].Frame < _states[oldest].Frame) oldest = i;
+        }
+        _states[oldest] = new WidgetState { Id = id, Frame = _frame };
+        return oldest;
+    }
+
+    private ref WidgetState State(uint id) => ref _states[StateIndex(id)];
+
+    // ---- Layout --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Starts a column at <paramref name="area"/>: widgets stack downwards and take its width. With
+    /// <paramref name="frame"/> it gets a background and padding.
+    /// </summary>
+    public void BeginPanel(RectF area, bool frame = false)
+    {
+        if (frame)
+        {
+            Draw.Rect(Px(area), Theme.Surface, Theme.Radius * Unit);
+            area = area.Inset(Theme.Padding);
+        }
+        var inside = _layoutDepth > 0; // a panel inside a scroll area scrolls with it
+        Push(new Layout { Area = area, Cursor = area.Y, Gap = Theme.Gap, Scroll = inside ? Current.Scroll : -1, View = inside ? Current.View : default });
+    }
+
+    public void EndPanel() => Pop(horizontal: false);
+
+    /// <summary>
+    /// Starts a row in the current column: the next widgets sit side by side. A positive width is in units; 0 (or a
+    /// negative weight) shares what's left. A negative <paramref name="height"/> is the theme's row height.
+    /// </summary>
+    public void BeginRow(ReadOnlySpan<float> widths, float height = -1)
+    {
+        var area = Reserve(height);
+        var gap = Theme.Gap;
+        float taken = gap * (widths.Length - 1), weights = 0;
+        foreach (var w in widths)
+            if (w > 0) taken += w; else weights += w == 0 ? 1 : -w;
+        var share = weights > 0 ? Math.Max(0, area.W - taken) / weights : 0;
+        var start = _widthCount;
+        foreach (var w in widths) _widths[_widthCount++] = w > 0 ? w : share * (w == 0 ? 1 : -w);
+        Push(new Layout { Area = area, Cursor = area.X, Gap = gap, Horizontal = true, WidthStart = start, WidthCount = widths.Length, Scroll = Current.Scroll, View = Current.View });
+    }
+
+    public void EndRow() => Pop(horizontal: true);
+
+    /// <summary>
+    /// Starts a column of <paramref name="height"/> units that scrolls when its content is taller. The focused
+    /// widget is kept in view; the wheel and the scrollbar scroll too.
+    /// </summary>
+    public void BeginScroll(ReadOnlySpan<char> id, float height)
+    {
+        var view = Reserve(height);
+        var widgetId = Id(id);
+        var state = StateIndex(widgetId);
+        PushClip(view);
+        var offset = _states[state].Offset;
+        Push(new Layout
+        {
+            Area = new RectF(view.X, view.Y, view.W - Theme.ScrollbarWidth - Theme.Gap, 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
+            Gap = Theme.Gap, Scroll = state, View = view, Id = widgetId,
+        });
+    }
+
+    public void EndScroll()
+    {
+        var l = Current;
+        Pop(horizontal: false);
+        ref var state = ref _states[l.Scroll];
+        state.Content = Math.Max(0, l.Cursor - l.Gap - l.ContentStart);
+        if (Hit(l.View) && Input.Wheel != 0)
+        {
+            state.Offset -= Input.Wheel * Theme.RowHeight * 1.5f;
+            Input.Wheel = 0;
+        }
+        Scrollbar(l.Id + 1, new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state.Offset, state.Content, l.View.H);
+        PopClip();
+    }
+
+    /// <summary>Takes the next place in the current layout, <paramref name="height"/> units high in a column (negative: a row height).</summary>
+    public RectF Reserve(float height = -1)
+    {
+        if (_layoutDepth == 0) throw new InvalidOperationException("Widgets need a panel: call BeginPanel first.");
+        ref var l = ref _layouts[_layoutDepth - 1];
+        if (!l.Horizontal)
+        {
+            var rect = new RectF(l.Area.X, l.Cursor, l.Area.W, height >= 0 ? height : Theme.RowHeight);
+            l.Cursor += rect.H + l.Gap;
+            return rect;
+        }
+        var width = l.Index < l.WidthCount ? _widths[l.WidthStart + l.Index] : Math.Max(0, l.Area.Right - l.Cursor);
+        l.Index++;
+        var cell = new RectF(l.Cursor, l.Area.Y, width, l.Area.H);
+        l.Cursor += width + l.Gap;
+        return cell;
+    }
+
+    /// <summary>Empty space in a column.</summary>
+    public void Space(float height) => _layouts[_layoutDepth - 1].Cursor += height;
+
+    /// <summary>The height left in the current column.</summary>
+    public float Remaining => Math.Max(0, Current.Area.Bottom - Current.Cursor);
+
+    private ref Layout Current => ref _layouts[_layoutDepth - 1];
+
+    private void Push(in Layout layout)
+    {
+        if (_layoutDepth == _layouts.Length) throw new InvalidOperationException("Layouts are nested too deeply.");
+        _layouts[_layoutDepth++] = layout;
+    }
+
+    private void Pop(bool horizontal)
+    {
+        if (_layoutDepth == 0 || Current.Horizontal != horizontal) throw new InvalidOperationException("Begin and End calls don't match.");
+        _layoutDepth--;
+    }
+
+    private void PushClip(RectF rect)
+    {
+        _clips[_clipDepth] = _clipDepth > 0 ? _clips[_clipDepth - 1].Intersect(rect) : rect;
+        _clipDepth++;
+        Draw.PushClip(Px(rect));
+    }
+
+    private void PopClip()
+    {
+        _clipDepth--;
+        Draw.PopClip();
+    }
+
+    /// <summary>Units to whole pixels (edges are rounded one by one, so neighbours stay flush).</summary>
+    public RectF Px(RectF r)
+    {
+        float x0 = MathF.Round(r.X * Unit), y0 = MathF.Round(r.Y * Unit), x1 = MathF.Round(r.Right * Unit), y1 = MathF.Round(r.Bottom * Unit);
+        return new RectF(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    // ---- Pointer and focus ---------------------------------------------------------------------------------------
+
+    /// <summary>Whether the pointer is over <paramref name="rect"/> (and inside the scroll area it belongs to).</summary>
+    private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y) && !OverPopup
+        && (_clipDepth == 0 || _clips[_clipDepth - 1].Contains(_pointer.X, _pointer.Y));
+
+    private readonly record struct Interaction(bool Focused, bool Hovered, bool Held, bool Activated, bool ByPointer);
+
+    /// <summary>
+    /// The common behaviour of a widget at <paramref name="rect"/>: it can be focused, hovered and activated (Confirm
+    /// while focused, or a click).
+    /// </summary>
+    private Interaction Interact(uint id, RectF rect, bool focusable = true)
+    {
+        if (_disabled > 0) return default;
+        var hovered = Hit(rect);
+        if (hovered && Input.PointerPressed)
+        {
+            _active = id;
+            if (focusable) _focus = id;
+        }
+        var byPointer = _active == id && Input.PointerReleased && hovered;
+        if (focusable)
+        {
+            if (_defaultNext) { _defaultFocus = id; _defaultNext = false; }
+            if (_focusNext) { _focus = id; _focusNext = false; }
+            if (_focusableCount < _focusables.Length)
+                _focusables[_focusableCount++] = new Focusable { Id = id, Rect = rect, Scroll = Current.Scroll, View = Current.View };
+        }
+        var focused = focusable && _focus == id;
+        if (focused) _focusSeen = true;
+        var activated = byPointer || (focused && Input.Take(NavAction.Confirm));
+        return new Interaction(focused, hovered, _active == id && Input.PointerDown, activated, byPointer);
+    }
+
+    /// <summary>The next widget gets the focus if nothing on this screen has it (e.g. the screen just opened).</summary>
+    public void FocusByDefault() => _defaultNext = true;
+
+    /// <summary>The next widget that can take the focus gets it (moving on from a list into what it selected).</summary>
+    public void FocusNext() => _focusNext = true;
+
+    /// <summary>Starts a group of widgets; <see cref="EndFocusGroup"/> says whether one of them has the focus.</summary>
+    public void BeginFocusGroup() => _groupMark = _focusSeen;
+
+    /// <summary>True if the focused widget was drawn since <see cref="BeginFocusGroup"/> (groups don't nest).</summary>
+    public bool EndFocusGroup() => _focusSeen && !_groupMark;
+
+    /// <summary>Widgets until <see cref="EndDisabled"/> are shown dimmed and can't be focused or used.</summary>
+    public void BeginDisabled(bool disabled = true)
+    {
+        _disabledDepth++;
+        if (disabled && _disabled == 0) _disabled = _disabledDepth;
+    }
+
+    public void EndDisabled()
+    {
+        if (_disabled == _disabledDepth) _disabled = 0;
+        _disabledDepth--;
+    }
+
+    private bool Disabled => _disabled > 0;
+
+    private void MoveFocus()
+    {
+        if (_focusableCount == 0) return;
+        var current = -1;
+        for (var i = 0; i < _focusableCount; i++) if (_focusables[i].Id == _focus) { current = i; break; }
+        if (current < 0 || !_focusSeen)
+        {
+            // Nothing (still) has the focus: the screen's default, or its first widget.
+            _focus = _defaultFocus != 0 ? _defaultFocus : _focusables[0].Id;
+            return;
+        }
+        var target = current;
+        if (Input.Take(NavAction.Next)) target = (target + 1) % _focusableCount;
+        if (Input.Take(NavAction.Previous)) target = (target + _focusableCount - 1) % _focusableCount;
+        if (Input.Take(NavAction.Up)) target = Nearest(target, 0, -1);
+        if (Input.Take(NavAction.Down)) target = Nearest(target, 0, 1);
+        if (Input.Take(NavAction.Left)) target = Nearest(target, -1, 0);
+        if (Input.Take(NavAction.Right)) target = Nearest(target, 1, 0);
+        if (target == current) return;
+        ref readonly var f = ref _focusables[target];
+        _focus = f.Id;
+        if (f.Scroll < 0) return;
+        // Scroll it into view.
+        ref var state = ref _states[f.Scroll];
+        if (f.Rect.Y < f.View.Y) state.Offset -= f.View.Y - f.Rect.Y;
+        else if (f.Rect.Bottom > f.View.Bottom) state.Offset += f.Rect.Bottom - f.View.Bottom;
+    }
+
+    /// <summary>The focusable nearest to <paramref name="from"/> in direction (dx, dy), or <paramref name="from"/> itself.</summary>
+    private int Nearest(int from, int dx, int dy)
+    {
+        var a = _focusables[from].Rect;
+        var best = from;
+        var bestScore = float.MaxValue;
+        for (var i = 0; i < _focusableCount; i++)
+        {
+            if (i == from) continue;
+            var b = _focusables[i].Rect;
+            // How far b starts beyond a's far edge (a little overlap is fine), and how far off to the side it is.
+            var along = dx != 0 ? (dx > 0 ? b.X - a.Right : a.X - b.Right) : (dy > 0 ? b.Y - a.Bottom : a.Y - b.Bottom);
+            if (along < -1) continue;
+            var aside = dx != 0 ? Apart(a.Y, a.Bottom, b.Y, b.Bottom) : Apart(a.X, a.Right, b.X, b.Right);
+            var centers = dx != 0 ? Math.Abs(a.CenterY - b.CenterY) : Math.Abs(a.CenterX - b.CenterX);
+            var score = Math.Max(0, along) + 3 * aside + 0.01f * centers;
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        return best;
+    }
+
+    /// <summary>The gap between two ranges (0 when they overlap).</summary>
+    private static float Apart(float a0, float a1, float b0, float b1) => Math.Max(0, Math.Max(b0 - a1, a0 - b1));
+
+    // ---- Drawing helpers -----------------------------------------------------------------------------------------
+
+    /// <summary>Width of <paramref name="text"/> in units.</summary>
+    public float TextWidth(ReadOnlySpan<char> text, TextStyle style = TextStyle.Body) =>
+        Font.Width(text, MathF.Round(Theme.Size(style) * Unit), Theme.Face(style)) / Unit;
+
+    /// <summary>
+    /// A line of text inside <paramref name="rect"/>, centred vertically. Text that is too long ends in "..." where
+    /// the rectangle ends, so it is seen to go on instead of looking like a word that was cut.
+    /// </summary>
+    public void TextIn(RectF rect, ReadOnlySpan<char> text, Vector4 color, TextStyle style = TextStyle.Body, Align align = Align.Left)
+    {
+        if (text.IsEmpty) return;
+        var px = MathF.Round(Theme.Size(style) * Unit);
+        var face = Theme.Face(style);
+        var width = Font.Width(text, px, face);
+        var r = Px(rect);
+        var y = MathF.Round(r.CenterY - px * 0.62f);
+        if (width <= r.W)
+        {
+            var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };
+            Draw.Text(text, MathF.Round(x), y, px, color, face);
+            return;
+        }
+        // The longest beginning that fits together with the dots.
+        const string dots = "...";
+        var room = r.W - Font.Width(dots, px, face);
+        int low = 0, high = text.Length;
+        while (low < high)
+        {
+            var mid = (low + high + 1) / 2;
+            if (Font.Width(text[..mid], px, face) <= room) low = mid; else high = mid - 1;
+        }
+        var shown = text[..low].TrimEnd();
+        Draw.PushClip(r);
+        Draw.Text(shown, MathF.Round(r.X), y, px, color, face);
+        Draw.Text(dots, MathF.Round(r.X + Font.Width(shown, px, face)), y, px, color, face);
+        Draw.PopClip();
+    }
+
+    /// <summary>The background of a control in its current state.</summary>
+    /// <summary>The background of a control: the focused one is lighter as well as outlined, so it is found at a glance.</summary>
+    private Vector4 Fill(in Interaction i) => i.Held ? Theme.ControlActive : i.Hovered || (i.Focused && FocusVisible) ? Theme.ControlHover : Theme.Control;
+
+    private void FocusMark(RectF rect, in Interaction i)
+    {
+        if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Accent, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
+    }
+
+    /// <summary>
+    /// A scrollbar on <paramref name="track"/> for <paramref name="content"/> units seen through <paramref name="view"/>
+    /// units; keeps <paramref name="offset"/> in range. Dragging on the track scrolls.
+    /// </summary>
+    private void Scrollbar(uint id, RectF track, ref float offset, float content, float view)
+    {
+        var max = Math.Max(0, content - view);
+        if (max > 0)
+        {
+            var thumb = Math.Max(24, track.H * view / content);
+            if (Hit(track) && Input.PointerPressed) _active = id;
+            if (_active == id && Input.PointerDown && track.H > thumb) offset = (_pointer.Y - track.Y - thumb / 2) / (track.H - thumb) * max;
+            offset = Math.Clamp(offset, 0, max);
+            Draw.Rect(Px(track), Theme.Inset, track.W * Unit / 2);
+            var at = track.Y + (track.H - thumb) * offset / max;
+            Draw.Rect(Px(new RectF(track.X, at, track.W, thumb)), _active == id ? Theme.TextDim : Theme.ControlActive, track.W * Unit / 2);
+        }
+        else offset = 0;
+    }
+}

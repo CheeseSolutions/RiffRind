@@ -2,7 +2,7 @@
 namespace Fretbuzz.Dsp.Resampling;
 
 /// <summary>4× oversampling for one channel (two half-band stages). Latency ≈ 2–3 samples at the base rate.</summary>
-public sealed class Oversampler4x
+internal sealed class Oversampler4x
 {
     // Stage 1 (base → 2×): passband to 0.21·2Fs (20 kHz at 48 kHz), ≈ 100 dB rejection.
     // Stage 2 (2× → 4×): only needs to pass the band below the base Nyquist, so a wide transition suffices.

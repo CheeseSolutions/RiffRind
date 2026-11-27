@@ -16,9 +16,9 @@ public enum NavAction
 public enum NavDevice { Keyboard, Pointer, Guitar }
 
 /// <summary>
-/// The input of a <see cref="Ui"/>: navigation actions, the pointer and typed text. The keyboard and mouse feed it
+/// The input of a <see cref="Gui"/>: navigation actions, the pointer and typed text. The keyboard and mouse feed it
 /// through <see cref="Handle"/>; anything else (the guitar) through <see cref="Push"/>. Events collect between
-/// frames; <see cref="Ui.Begin"/> turns them into the frame's state.
+/// frames; <see cref="Gui.Begin"/> turns them into the frame's state.
 /// </summary>
 public sealed class NavInput : IWindowEvents
 {

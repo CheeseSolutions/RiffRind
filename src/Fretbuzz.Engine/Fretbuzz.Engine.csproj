@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The engine's contract and client (ADR 0001): the C ABI's blittable types, the memory it shares with the host (taps, song stream, plugin bridges), ChainSpec, IEngine and NativeEngine. No engine logic, no state; the host references only this. -->
+  <!-- The engine's contract and client (ADR 0001): the host API (IEngine and its roles, the owning handles), ChainSpec, the
+       native plugin control messages and NativeEngine (the client of the NativeAOT library). The vocabulary they speak is
+       Fretbuzz.Engine.Abi. No engine logic, no state; the host references only this. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
@@ -7,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Engine.Tests" />
+    <ProjectReference Include="../Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
   </ItemGroup>
 </Project>

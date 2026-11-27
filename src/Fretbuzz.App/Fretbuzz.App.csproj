@@ -24,8 +24,6 @@
     <ProjectReference Include="../Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
     <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <!-- The song formats the app offers. -->
-    <ProjectReference Include="../Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
-    <ProjectReference Include="../Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
-    <ProjectReference Include="../Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
   </ItemGroup>
 </Project>

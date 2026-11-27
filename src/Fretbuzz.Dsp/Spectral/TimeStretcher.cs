@@ -1,3 +1,4 @@
+using Fretbuzz.Audio.Sources;
 namespace Fretbuzz.Dsp.Spectral;
 
 /// <summary>

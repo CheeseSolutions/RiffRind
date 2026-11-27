@@ -23,7 +23,7 @@ public sealed class TakeRecordingTests : IDisposable
     {
         Assert.False(_recording.Start());
         Assert.False(_recording.IsRecording);
-        Assert.NotNull(_recording.Message);
+        Assert.Equal(ProblemKind.AudioOff, _recording.Problem?.Kind);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class TakeRecordingTests : IDisposable
         _session.Update();
         Assert.True(_recording.Start());
         Assert.True(_recording.IsRecording);
-        Assert.Null(_recording.Message);
+        Assert.Null(_recording.Problem);
 
         _session.Stop();
         _session.Update();

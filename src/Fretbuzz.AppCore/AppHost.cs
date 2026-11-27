@@ -1,3 +1,4 @@
+using Fretbuzz.Audio.Sources;
 using Fretbuzz.Engine;
 using Fretbuzz.Game;
 using Fretbuzz.Plugins;
@@ -16,9 +17,10 @@ public sealed class AppHost : IDisposable
 {
     /// <param name="engine">The engine to run (owned from here on).</param>
     /// <param name="formats">The song formats the app offers (composition at the edge, ADR 0011).</param>
+    /// <param name="decoders">The audio decoders the app offers, likewise.</param>
     /// <param name="foundSongFolders">Song folders the app finds by itself (e.g. a game's install), besides the default and the user's.</param>
     /// <param name="engineNote">Why the engine isn't the isolated one, or null.</param>
-    public AppHost(IEngine engine, AppPaths paths, IReadOnlyList<ISongFormat> formats,
+    public AppHost(IEngine engine, AppPaths paths, IReadOnlyList<ISongFormat> formats, AudioDecoders decoders,
         Func<IEnumerable<string>>? foundSongFolders = null, string? engineNote = null)
     {
         Paths = paths;
@@ -33,10 +35,19 @@ public sealed class AppHost : IDisposable
         Songs = new SongLibrary(paths.SongLibraryCache,
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
-        Session = new SongSession(engine, () => Engine.Status, Settings.Session);
+        Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
         Audition = new PartAudition(Engine);
+        Settings.Changed += OnSettingsChanged;
+    }
+
+    /// <summary>Settings that take effect by themselves, wherever they were changed (as the engine's levels do in <see cref="EngineSession"/>).</summary>
+    private void OnSettingsChanged(MachineSettings previous)
+    {
+        var machine = Settings.Machine;
+        if (machine.SongVolumeDb != previous.SongVolumeDb) Session.VolumeDb = machine.SongVolumeDb;
+        if (!machine.SongFolders.SequenceEqual(previous.SongFolders)) Songs.Rescan();
     }
 
     public AppPaths Paths { get; }
@@ -61,22 +72,32 @@ public sealed class AppHost : IDisposable
     /// <summary>A part played by a synthesized guitar through a seat's tone (the song tones' Listen).</summary>
     public PartAudition Audition { get; }
 
-    /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
-    public Task<(Song? Song, string? Error)> LoadSong(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
+    /// <summary>An editor for tone <paramref name="name"/> of the library (the Studio, a plugin's parameters).</summary>
+    public ToneEditor EditTone(string name = "") => new(Tones, Engine.Engine, Paths) { Name = name };
+
+    /// <summary>Note detection for seat <paramref name="seat"/> while the song plays (dispose it with the play screen).</summary>
+    public PlayDetection Detection(int seat) =>
+        new(Engine.Engine, Session, () => Engine.Status, Settings.Session, Settings.Player(seat), seat);
+
+    /// <summary>
+    /// Starts a detection take of <paramref name="detection"/>'s seat (what it hears, aligned to the chart) in the
+    /// recording folder's "Takes" folder, named after the time and the song.
+    /// </summary>
+    public void StartTake(PlayDetection detection)
     {
-        try { return (Songs.Open(entry), null); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
-    });
+        if (Session.Entry is not { } entry) return;
+        var name = string.Concat($"{DateTime.Now:yyyy-MM-dd_HH-mm-ss} {entry.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        detection.StartTake(Path.Combine(Settings.Machine.RecordingFolder, "Takes", name + ".wav"));
+    }
+
+    /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
+    public SongLoad LoadSong(LibraryEntry entry) => SongLoad.Start(entry, Songs.Open);
 
     /// <summary>
     /// Reads a song of the library as its file has it, without the music the user added (for
     /// <see cref="SongSyncEditor"/>), off the UI thread.
     /// </summary>
-    public Task<(Song? Song, string? Error)> LoadChart(LibraryEntry entry) => Task.Run<(Song?, string?)>(() =>
-    {
-        try { return (Songs.OpenChart(entry), null); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return (null, e.Message); }
-    });
+    public SongLoad LoadChart(LibraryEntry entry) => SongLoad.Start(entry, Songs.OpenChart);
 
     /// <summary>
     /// Makes a loaded song the one being played. <paramref name="parts"/>: the track's name per player
@@ -118,6 +139,55 @@ public sealed class AppHost : IDisposable
         for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == TrackRole.Bass : roles[i] == TrackRole.Lead) return i;
         if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != TrackRole.Bass) return i;
         return names.Count > 0 ? 0 : -1;
+    }
+
+    private readonly HashSet<string> _skippedTunings = [];
+
+    /// <summary>
+    /// The seats that should tune before the open song starts (docs/flows.md): those whose gear last passed another
+    /// tuning than its part needs. Empty when none, when the audio is off, or when the user turned this off.
+    /// </summary>
+    public List<TuneUp> TuneUpsNeeded()
+    {
+        var list = new List<TuneUp>();
+        if (!Settings.Machine.TunerBeforeSongs || !Engine.IsRunning) return list;
+        var parts = Session.Parts;
+        foreach (var seat in Settings.Seats)
+        {
+            if (seat.Index >= parts.Count) break;
+            var track = parts[seat.Index].Track;
+            if (track.Tuning.Length == 0) continue;
+            var need = new TuneUp(seat.Index, seat.Gear.Id, track.Instrument, track.Tuning, track.CentOffset, track.Capo);
+            var tuned = seat.Gear.Tuned is { } t && t.AsSpan().SequenceEqual(track.Tuning) && Math.Abs(seat.Gear.TunedCents - track.CentOffset) <= TuneUp.ToleranceCents;
+            if (!tuned && !_skippedTunings.Contains(need.Key)) list.Add(need);
+        }
+        return list;
+    }
+
+    /// <summary>A seat's tune-up is over: passed (the gear is in that tuning from now on) or skipped (not asked again until a restart).</summary>
+    public void TunedUp(TuneUp need, bool passed)
+    {
+        if (passed) Settings.MarkTuned(need.Gear, need.Instrument, need.Strings, need.Cents);
+        else _skippedTunings.Add(need.Key);
+    }
+
+    /// <summary>The Play screen starts: the seats stay as they are until it ends (plugging in mid-song must not restart the audio).</summary>
+    public void BeginPlay() => Settings.SeatsFrozen = true;
+
+    /// <summary>
+    /// The song is left: what everyone played goes into their progress (<paramref name="results"/>: per seat, null
+    /// where nothing was judged), the gears' own tones come back, and the song is closed.
+    /// </summary>
+    public void EndPlay(IReadOnlyList<NoteResults?> results)
+    {
+        if (Session is { Song: { } song, Entry: { } entry })
+            for (var k = 0; k < results.Count && k < Settings.Players.Count && k < Session.Parts.Count; k++)
+                if (results[k] is { } r) Progress.Record(Settings.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Track), song, r, DateTime.Now);
+        Session.Clock?.Pause();
+        SongTones.Release(); // back to the gears' own tones in the menus
+        Session.Speed = 1;
+        Session.Close();
+        Settings.SeatsFrozen = false;
     }
 
     /// <summary>Once, when the UI is up: levels and tones into the engine, and audio on if the settings say so.</summary>

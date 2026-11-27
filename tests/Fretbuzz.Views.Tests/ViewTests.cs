@@ -1,17 +1,5 @@
 namespace Fretbuzz.Views.Tests;
 
-public class ViewColorTests
-{
-    [Fact]
-    public void Bass_strings_share_the_guitar_colors()
-    {
-        Assert.Equal(ViewColors.String(0, 6), ViewColors.String(0, 4));  // low E
-        Assert.Equal(ViewColors.String(3, 6), ViewColors.String(3, 4));  // G
-        Assert.Equal(ViewColors.String(5, 6), ViewColors.String(6, 7));  // high e on a 7-string
-        Assert.NotEqual(ViewColors.String(0, 7), ViewColors.String(1, 7));
-    }
-}
-
 public class BendLabelTests
 {
     [Theory]
@@ -22,8 +10,7 @@ public class BendLabelTests
     [InlineData(4, "2")]
     public void Bends_are_labelled_in_steps_from_semitones(double semitones, string label)
     {
-        Assert.Equal(label, TabView.BendLabel(semitones));
-        Assert.Equal("↑" + label, HighwayView.BendLabel(semitones));
+        Assert.Equal(label, NoteMarks.BendSteps(semitones));
     }
 }
 
@@ -210,9 +197,9 @@ public class TailCurveTests
     [Fact]
     public void Slides_rest_on_both_frets_and_glide_between()
     {
-        Assert.Equal(0, HighwayView.SlideEase(0.05));
-        Assert.Equal(1, HighwayView.SlideEase(0.95));
-        Assert.Equal(0.5, HighwayView.SlideEase(0.5), 6);
-        for (var u = 0.0; u < 1; u += 0.01) Assert.True(HighwayView.SlideEase(u + 0.01) >= HighwayView.SlideEase(u));
+        Assert.Equal(0, Easing.Slide(0.05));
+        Assert.Equal(1, Easing.Slide(0.95));
+        Assert.Equal(0.5, Easing.Slide(0.5), 6);
+        for (var u = 0.0; u < 1; u += 0.01) Assert.True(Easing.Slide(u + 0.01) >= Easing.Slide(u));
     }
 }

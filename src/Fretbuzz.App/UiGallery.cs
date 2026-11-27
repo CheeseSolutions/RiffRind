@@ -26,7 +26,7 @@ internal sealed class UiGallery
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
 
-    private readonly Ui.Ui _ui;
+    private readonly Gui _ui;
     private readonly string[] _songs = [.. Enumerable.Range(1, 10_000).Select(i => $"Song number {i}")];
     private readonly string[] _artists = [.. Enumerable.Range(1, 10_000).Select(i => $"Artist {(i * 7919) % 97 + 1}")];
     private readonly TextBuffer _name = new("Player 1", 32);
@@ -35,14 +35,14 @@ internal sealed class UiGallery
     private bool _mute, _detection = true, _leftHanded;
     private readonly bool[] _options = new bool[8];
 
-    private UiGallery(Ui.Ui ui) => _ui = ui;
+    private UiGallery(Gui ui) => _ui = ui;
 
     public static void Run()
     {
         using var window = new GameWindow("Fretbuzz widget gallery", 1280, 720, vsync: Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0");
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Ui.Ui(font);
+        var ui = new Gui(font);
         var gallery = new UiGallery(ui);
         AppLoop.Run(window, ui.Input, new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
         {
@@ -58,7 +58,7 @@ internal sealed class UiGallery
     {
         var ui = _ui;
         _time += dt;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var half = (content.W - 24) / 2;
 
         ui.BeginPanel(new RectF(content.X, content.Y, half, content.H), frame: true);

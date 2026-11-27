@@ -21,8 +21,8 @@ public sealed class ToneLibrary(string directory)
     public IReadOnlyList<Tone> User => _user;
     /// <summary>Counts up whenever the list of tones (not a chain in it) changes.</summary>
     public int Version { get; private set; }
-    /// <summary>Why the last write failed, or null.</summary>
-    public string? Error { get; private set; }
+    /// <summary>Why the last write or delete failed, or null.</summary>
+    public Problem? Problem { get; private set; }
 
     public static readonly IReadOnlyList<Tone> Factory =
     [
@@ -66,9 +66,9 @@ public sealed class ToneLibrary(string directory)
     private static double Now => Environment.TickCount64 / 1000.0;
 
     /// <summary>Reads the folder. Returns what couldn't be read, or null.</summary>
-    public string? Refresh()
+    public Problem? Refresh()
     {
-        string? error = null;
+        Problem? problem = null;
         _user.Clear();
         if (Directory.Exists(directory))
             foreach (var file in Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.OrdinalIgnoreCase))
@@ -82,11 +82,11 @@ public sealed class ToneLibrary(string directory)
                 }
                 catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
                 {
-                    error = $"Skipped tone {Path.GetFileName(file)}: {e.Message}";
+                    problem = new Problem(ProblemKind.ToneSkipped, e.Message, file);
                 }
             }
         Listed();
-        return error;
+        return problem;
     }
 
     private void Listed()
@@ -98,6 +98,7 @@ public sealed class ToneLibrary(string directory)
     /// <summary>Adds a tone or replaces the one of that name (an edit). Written shortly after.</summary>
     public void Set(Tone tone)
     {
+        tone = tone with { Chain = tone.Chain.Stored() }; // never a host's wiring
         var index = _user.FindIndex(t => Same(t.Name, tone.Name));
         if (index >= 0)
         {
@@ -133,7 +134,7 @@ public sealed class ToneLibrary(string directory)
         _dirty.Remove(name);
         Listed();
         try { File.Delete(PathOf(name)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = $"Could not delete the tone: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ToneNotDeleted, e.Message); }
         return true;
     }
 
@@ -172,11 +173,11 @@ public sealed class ToneLibrary(string directory)
                 }
                 _dirty.Remove(name);
             }
-            Error = null;
+            Problem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Error = $"Could not save the tone: {e.Message}";
+            Problem = new Problem(ProblemKind.ToneNotSaved, e.Message);
             _saveAt = Now + 10;
         }
     }

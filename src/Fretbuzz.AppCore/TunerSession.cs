@@ -13,6 +13,12 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
 {
     /// <summary>Within this many cents a string counts as in tune.</summary>
     public const double InTuneCents = 1;
+    /// <summary>Before a song (<see cref="Checking"/>) a string passes within this many cents, held this long.</summary>
+    public const double PassCents = 4, PassSeconds = 0.3;
+
+    private double[] _held = [];
+    private bool[] _passed = [];
+    private Tuning? _checkedTuning;
 
     private readonly TunerAnalyzer _analyzer = new();
     private volatile int _sampleRate = 48000;
@@ -42,6 +48,33 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
     public double Cents { get; private set; }
     /// <summary>A pitch that is current (not held over from before the note died away).</summary>
     public bool Live => Reading.HasPitch && !Reading.Held;
+    /// <summary>Tick the strings off as they are heard in tune (before a song): see <see cref="Check"/>.</summary>
+    public bool Checking { get; set; }
+    /// <summary>Per string (lowest first): heard in tune since checking began (or the tuning changed).</summary>
+    public ReadOnlySpan<bool> StringsPassed => _passed;
+    /// <summary>Every string was heard in tune.</summary>
+    public bool Passed => Checking && _passed.Length > 0 && Array.TrueForAll(_passed, d => d);
+    /// <summary>The lowest string not heard in tune yet, or null.</summary>
+    public int? NextToPass => Array.IndexOf(_passed, false) is var next and >= 0 ? next : null;
+
+    /// <summary>
+    /// After <see cref="Update"/>, while <see cref="Checking"/>: the string heard now passes once it stays within
+    /// <see cref="PassCents"/> for <see cref="PassSeconds"/>. <paramref name="dt"/>: seconds since the last call.
+    /// </summary>
+    public void Check(double dt)
+    {
+        var tuning = Tuning;
+        if (!ReferenceEquals(tuning, _checkedTuning))
+        {
+            _checkedTuning = tuning;
+            _held = new double[tuning.StringCount];
+            _passed = new bool[tuning.StringCount];
+        }
+        if (!Checking || !Live || String is not { } heard || heard >= _held.Length) return;
+        _held[heard] = Math.Abs(Cents) <= PassCents ? _held[heard] + dt : 0;
+        if (_held[heard] >= PassSeconds) _passed[heard] = true;
+    }
+
     /// <summary>Whether the engine could hand out a tap.</summary>
     public bool Listening => _tap is not null;
 

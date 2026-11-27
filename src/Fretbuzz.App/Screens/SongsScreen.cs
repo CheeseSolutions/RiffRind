@@ -1,4 +1,5 @@
 using Fretbuzz.AppCore;
+using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -43,7 +44,7 @@ internal sealed class SongsScreen : IScreen
     private string _line1 = "", _line2 = "", _line3 = "", _count = "", _tonesLabel = "";
     private (int Done, int Total, bool Scanning, int Shown) _countOf = (-1, -1, false, -1);
     private double _rested;
-    private Task<(Song? Song, string? Error)>? _loading;
+    private SongLoad? _loading;
     private Song? _song;
     private int _tonesOpen = -1;
     private (int, int, int, int, MachineSettings?) _tonesOf;
@@ -61,11 +62,11 @@ internal sealed class SongsScreen : IScreen
 
     public void Leave() => _preview.Stop();
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         Refresh();
         var seats = App.Settings.Seats;
-        var content = ui.Content.Inset(24, 20);
+        var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.56f);
         var theme = ui.Theme;
 
@@ -99,7 +100,7 @@ internal sealed class SongsScreen : IScreen
                 var split = MathF.Round(row.W * 0.5f);
                 ui.TextIn(new RectF(row.X, row.Y, split - 12, row.H), song.Title, theme.Text);
                 ui.TextIn(new RectF(row.X + split, row.Y, row.W - split - 56, row.H), song.Artist, theme.TextDim);
-                length.TryWrite($"{(int)song.Length / 60}:{(int)song.Length % 60:00}", out var n);
+                length.TryWrite($"{new ClockTime(song.Length)}", out var n);
                 ui.TextIn(new RectF(row.Right - 56, row.Y, 56, row.H), length[..n], theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.EndList();
@@ -128,7 +129,7 @@ internal sealed class SongsScreen : IScreen
         else _shell.Screens.Pop();
     }
 
-    private void DrawSong(Ui.Ui ui, LibraryEntry song, IReadOnlyList<Seat> seats)
+    private void DrawSong(Gui ui, LibraryEntry song, IReadOnlyList<Seat> seats)
     {
         var theme = ui.Theme;
         ui.Label(song.Title, TextStyle.Heading);
@@ -252,10 +253,9 @@ internal sealed class SongsScreen : IScreen
         }
         _rested += _shell.Dt;
         if (_song is null && _loading is null && _rested >= RestSeconds) _loading = App.LoadSong(selected);
-        if (_loading is { IsCompleted: true } done)
+        if (_loading is not null && _loading.Finished(out _song, out _))
         {
             _loading = null;
-            _song = done.Result.Song;
             if (_song is { } song)
             {
                 var bpm = song.Tempos.Count > 0 ? song.Tempos[song.Tempos.Count / 2].Bpm : 0;
@@ -281,11 +281,7 @@ internal sealed class SongsScreen : IScreen
             if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
                 && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
             // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat =>
-                {
-                    var tuning = machine.TuningOf(seat.Gear);
-                    return s.Tracks.Any(t => t.Instrument == seat.Gear.Instrument && t.Tuning.AsSpan().SequenceEqual(tuning.Strings));
-                })) continue;
+            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Tracks.Any(t => machine.PlaysAsTuned(seat.Gear, t.Instrument, t.Tuning)))) continue;
             _shown.Add(s);
         }
         if (_sort == 1) _shown.Sort(static (a, b) =>
@@ -313,22 +309,22 @@ internal sealed class SongsScreen : IScreen
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
-        _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {SongSources.TuningName(t.Instrument, t.Tuning)}")];
+        _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}")];
         var names = entry.Tracks.Select(t => t.Name).ToList();
         var roles = entry.Tracks.Select(t => t.Role).ToList();
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = $"{entry.Format} · {(int)entry.Length / 60}:{(int)entry.Length % 60:00} · {entry.Tracks.Count} {T("songs.parts")}";
+        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Tracks.Count} {T("songs.parts")}";
     }
 
-    private void DrawEmpty(Ui.Ui ui)
+    private void DrawEmpty(Gui ui)
     {
         if (_shell.Songs.Count > 0) { ui.Label(T("songs.nomatch"), dim: true); return; }
         ui.Label(T("songs.none"), dim: true);
         ui.Label(AppPaths.DefaultSongsFolder);
     }
 
-    private void DrawCount(Ui.Ui ui)
+    private void DrawCount(Gui ui)
     {
         var library = App.Songs;
         var (done, total) = library.Progress;

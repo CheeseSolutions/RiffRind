@@ -42,4 +42,23 @@ public sealed record AppPaths(string ConfigDirectory)
     }
 
     public static string DefaultSongsFolder => Path.Combine(MusicFolder, "Songs");
+
+    /// <summary>
+    /// A folder or file as the player typed or pasted it, as a full path: quotes off, a leading ~ as the home folder,
+    /// environment variables expanded. Empty when nothing was typed, null when it isn't a path.
+    /// </summary>
+    public static string? FromTyped(string typed)
+    {
+        var path = typed.Trim().Trim('"');
+        if (path.Length == 0) return "";
+        if (path == "~" || path.StartsWith("~/") || path.StartsWith("~\\"))
+            path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..];
+        try { return Path.GetFullPath(Environment.ExpandEnvironmentVariables(path)); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+    }
+
+    /// <summary>A typed file (see <see cref="FromTyped"/>) that exists and has one of the extensions (without the dot), or null.</summary>
+    public static string? ExistingFile(string typed, IReadOnlyCollection<string> extensions) =>
+        FromTyped(typed) is { Length: > 0 } path && extensions.Contains(Path.GetExtension(path).TrimStart('.').ToLowerInvariant()) && File.Exists(path)
+            ? path : null;
 }

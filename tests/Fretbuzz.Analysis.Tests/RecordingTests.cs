@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.Wav;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Fretbuzz.Analysis.Recording;
@@ -34,33 +35,32 @@ public sealed class RecordingTests : IDisposable
     }
 
     [Fact]
-    public void Plan_names_files_and_maps_tap_channels()
+    public void Plan_names_tracks_and_maps_tap_channels()
     {
-        var at = new DateTime(2026, 11, 16, 14, 3, 22);
-        var both = TakePlan.Create(_dir, RecordMode.Both, 2, 48000, at);
+        var both = TakePlan.Create(RecordMode.Both, 2, 48000);
         Assert.Equal(4, both.TapChannels);
         var tap = both.Tap;
         Assert.Equal(4, tap.ChannelCount);
         Assert.Equal([TapSource.Input(0), TapSource.Input(1), TapSource.ChainOutput, TapSource.ChainOutputRight],
             new[] { tap.Sources[0], tap.Sources[1], tap.Sources[2], tap.Sources[3] });
-        Assert.Equal(["2026-11-16 14-03-22 DI 1.wav", "2026-11-16 14-03-22 DI 2.wav", "2026-11-16 14-03-22 Processed.wav"],
-            both.Files.Select(f => Path.GetFileName(f.Path)));
-        Assert.Equal([2, 3], both.Files[2].TapChannels);
+        Assert.Equal(["DI 1", "DI 2", "Processed"], both.Tracks.Select(f => f.Name));
+        Assert.Equal([2, 3], both.Tracks[2].TapChannels);
         Assert.Equal(48000 * TakePlan.BufferSeconds, both.Tap.CapacityFrames);
-        var di = TakePlan.Create(_dir, RecordMode.DI, 1, 48000, at);
-        Assert.Equal(["2026-11-16 14-03-22 DI.wav"], di.Files.Select(f => Path.GetFileName(f.Path)));
-        Assert.Single(TakePlan.Create(_dir, RecordMode.Processed, 3, 48000, at).Files);
+        Assert.Equal(["DI"], TakePlan.Create(RecordMode.DI, 1, 48000).Tracks.Select(f => f.Name));
+        Assert.Single(TakePlan.Create(RecordMode.Processed, 3, 48000).Tracks);
+        using var sink = WavWriter.InFolder(Path.Combine(_dir, "new"), "2026-11-16 14-03-22 ", 48000)("DI", 1);
+        Assert.Equal(Path.Combine(_dir, "new", "2026-11-16 14-03-22 DI.wav"), sink.Name);
     }
 
     [Fact]
     public void Tracks_line_up_to_the_sample()
     {
         // A fake audio thread: 3-channel frames (DI, L, R) carrying the frame number, written in 128-frame blocks.
-        var plan = TakePlan.Create(_dir, RecordMode.Both, 1, 48000, DateTime.Now);
+        var plan = TakePlan.Create(RecordMode.Both, 1, 48000);
         var ring = NativeFloatRing.Allocate(plan.Tap.CapacityFrames * plan.TapChannels);
         try
         {
-            using var recorder = new TakeRecorder(ring, plan.TapChannels, plan.Files, 48000);
+            using var recorder = new TakeRecorder(ring, plan, WavWriter.InFolder(_dir, "", 48000), 48000);
             const int blocks = 3000, block = 128;   // 8 s of audio, written faster than real time
             var frame = new float[block * 3];
             for (var b = 0; b < blocks; b++)
@@ -96,18 +96,18 @@ public sealed class RecordingTests : IDisposable
     [Fact]
     public void Header_is_valid_while_recording_and_drops_are_counted()
     {
-        var plan = TakePlan.Create(_dir, RecordMode.DI, 1, 48000, DateTime.Now);
+        var plan = TakePlan.Create(RecordMode.DI, 1, 48000);
         var ring = NativeFloatRing.Allocate(1024);
         try
         {
-            using var recorder = new TakeRecorder(ring, plan.TapChannels, plan.Files, 48000);
+            using var recorder = new TakeRecorder(ring, plan, WavWriter.InFolder(_dir, "", 48000), 48000);
             var block = new float[ring.Capacity * 4];
             Assert.False(ring.TryWriteAll(block)); // more than the ring holds: dropped whole
             Assert.Equal(block.Length, recorder.DroppedFrames);
             var ok = new float[256];
             for (var i = 0; i < 40; i++) { while (!ring.TryWriteAll(ok)) Thread.Sleep(1); Thread.Sleep(30); } // ≈ 1.2 s
             Thread.Sleep(300);
-            using (var f = new FileStream(plan.Files[0].Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var f = new FileStream(Path.Combine(_dir, "DI.wav"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
                 var header = new byte[58];
                 f.ReadExactly(header);
@@ -125,9 +125,9 @@ public sealed class RecordingTests : IDisposable
     public void A_stopped_recorder_no_longer_reads_the_tap()
     {
         // The app destroys the tap right after Stop and may still ask for the counters in the same UI frame.
-        var plan = TakePlan.Create(_dir, RecordMode.DI, 1, 48000, DateTime.Now);
+        var plan = TakePlan.Create(RecordMode.DI, 1, 48000);
         var ring = NativeFloatRing.Allocate(1024);
-        var recorder = new TakeRecorder(ring, 1, plan.Files, 48000);
+        var recorder = new TakeRecorder(ring, plan, WavWriter.InFolder(_dir, "", 48000), 48000);
         var tooMuch = ring.Capacity + 1;
         Assert.False(ring.TryWriteAll(new float[tooMuch]));
         var result = recorder.Stop();
@@ -144,9 +144,9 @@ public sealed class RecordingTests : IDisposable
     {
         var file = Path.Combine(_dir, "not-a-folder");
         File.WriteAllText(file, "");
-        var plan = TakePlan.Create(Path.Combine(file, "sub"), RecordMode.DI, 1, 48000, DateTime.Now);
+        var plan = TakePlan.Create(RecordMode.DI, 1, 48000);
         var ring = NativeFloatRing.Allocate(1024);
-        try { Assert.ThrowsAny<IOException>(() => new TakeRecorder(ring, 1, plan.Files, 48000)); }
+        try { Assert.ThrowsAny<IOException>(() => new TakeRecorder(ring, plan, WavWriter.InFolder(Path.Combine(file, "sub"), "", 48000), 48000)); }
         finally { ring.Free(); }
     }
 

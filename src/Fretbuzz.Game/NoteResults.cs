@@ -1,4 +1,6 @@
 
+using System.Diagnostics;
+
 namespace Fretbuzz.Game;
 
 public enum NoteState : byte { Pending, Hit, Miss }
@@ -21,7 +23,13 @@ public sealed class NoteResults
         HoldState = new NoteState[chart.Holds.Length];
         Technique = new NoteState[chart.Notes.Length];
         _holdsPassed = new int[chart.Notes.Length];
+        // A note's technique is judged by its holds other than ties (a tie is the note's only check).
+        _techniqueHolds = (int[])chart.HoldCount.Clone();
+        foreach (var h in chart.Holds)
+            if (h.Kind == HoldKind.Tie) _techniqueHolds[h.Note]--;
     }
+
+    private readonly int[] _techniqueHolds;
 
     /// <summary>Per hold in <see cref="ChartData.Holds"/>.</summary>
     public NoteState[] HoldState { get; }
@@ -48,15 +56,7 @@ public sealed class NoteResults
         TechniquesJudged++;
         if (hit) TechniquesHit++;
         if (!hit) Technique[h.Note] = NoteState.Miss;
-        else if (Technique[h.Note] != NoteState.Miss && ++_holdsPassed[h.Note] >= Chart.HoldCount[h.Note] - CountTies(h.Note)) Technique[h.Note] = NoteState.Hit;
-    }
-
-    private int CountTies(int note)
-    {
-        var n = 0;
-        foreach (var h in Chart.Holds)
-            if (h.Note == note && h.Kind == HoldKind.Tie) n++;
-        return n;
+        else if (Technique[h.Note] != NoteState.Miss && ++_holdsPassed[h.Note] >= _techniqueHolds[h.Note]) Technique[h.Note] = NoteState.Hit;
     }
 
     public ChartData Chart { get; }
@@ -85,37 +85,40 @@ public sealed class NoteResults
     /// <summary>The song stands still at <see cref="Next"/> until it is played.</summary>
     public bool Waiting { get; set; }
     /// <summary>
-    /// When the latest wrong attack at <see cref="Next"/> came, in <see cref="WallNow"/> seconds (the song's time
-    /// stands still while it waits); NaN when none.
+    /// Seconds since the latest wrong attack at <see cref="Next"/>, on a steady clock (the song's time stands still
+    /// while it waits); infinity when there was none.
     /// </summary>
-    public double WrongAt { get; private set; } = double.NaN;
-
-    /// <summary>Seconds on a steady clock, for effects that run while the song stands still.</summary>
-    public static double WallNow => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-
+    public double SinceWrong => _wrongStamp == 0 ? double.PositiveInfinity : Stopwatch.GetElapsedTime(_wrongStamp).TotalSeconds;
+    private long _wrongStamp;
+    /// <summary>The notes of <see cref="Next"/> that sounded in the latest wrong attack (indices into the chart's notes).</summary>
     private readonly int[] _heard = new int[16];
     private int _heardCount;
 
     /// <summary>
     /// A wrong attack while waiting for <see cref="Next"/>: a miss in the score, shown on the note to play (not as a
     /// "miss"). <paramref name="heard"/>: the group's pitches that did sound (a chord with a string missing), so the
-    /// views can point at the ones that didn't.
+    /// views can point at the notes that didn't.
     /// </summary>
     public void Wrong(ReadOnlySpan<int> heard = default)
     {
         Judged++;
         Streak = 0;
-        WrongAt = WallNow;
-        _heardCount = Math.Min(heard.Length, _heard.Length);
-        heard[.._heardCount].CopyTo(_heard);
+        _wrongStamp = Stopwatch.GetTimestamp();
+        _heardCount = 0;
+        if (Next < 0 || Next >= Chart.Groups.Length || heard.IsEmpty) return;
+        var group = Chart.Groups[Next];
+        for (var i = group.First; i < group.First + group.Count && _heardCount < _heard.Length; i++)
+            if (Chart.Track.AttackPitch(Chart.Notes[i]) is { } midi && heard.Contains(midi)) _heard[_heardCount++] = i;
     }
 
     /// <summary>Whether note <paramref name="note"/> (of <see cref="Next"/>) sounded in the latest wrong attack.</summary>
-    public bool HeardInWrong(int note)
-    {
-        if (DetectionPlan.AttackPitch(Chart.Notes[note], Chart.Track) is not { } midi) return false;
-        return _heard.AsSpan(0, _heardCount).Contains(midi);
-    }
+    public bool HeardInWrong(int note) => _heard.AsSpan(0, _heardCount).Contains(note);
+
+    /// <summary>Attacks this close to the note (seconds, either way) are on time; the views name the others early or late.</summary>
+    public const double OnTime = 0.035;
+
+    /// <summary>Hits out of everything judged, 0–1 (0 before anything was judged).</summary>
+    public double Accuracy => Judged > 0 ? (double)Hits / Judged : 0;
 
     /// <summary>Records the verdict on one pitch of a group (every note of the group with that pitch).</summary>
     public void Set(int note, bool hit, double timing, double at)
@@ -157,6 +160,7 @@ public sealed class NoteResults
         for (var h = 0; h < HoldState.Length; h++)
             if (Chart.Holds[h].Time >= time - 0.001) HoldState[h] = NoteState.Pending;
         LastAt = double.NaN;
-        WrongAt = double.NaN;
+        _wrongStamp = 0;
+        _heardCount = 0;
     }
 }

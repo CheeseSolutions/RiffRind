@@ -1,0 +1,59 @@
+using System.Numerics;
+using Fretbuzz.Game;
+
+namespace Fretbuzz.Views;
+
+/// <summary>
+/// How the views draw a chart, in drawing terms. The app fills it from the player's view settings; the views only
+/// read it. One instance per view, changed in place (no allocation per frame).
+/// </summary>
+public sealed class ViewOptions
+{
+    /// <summary>World units per second the highway's notes travel; higher spreads them out.</summary>
+    public float NoteSpeed { get; set; } = 9f;
+    /// <summary>Mirror the neck: low frets on the right.</summary>
+    public bool LeftHanded { get; set; }
+    /// <summary>Draw the lowest-pitched string on top instead of at the bottom.</summary>
+    public bool LowStringOnTop { get; set; }
+    /// <summary>Fret numbers over the highway's approaching notes.</summary>
+    public bool FretNumbersOnNotes { get; set; } = true;
+    /// <summary>Tab scroll speed in pixels per second at a 24-pixel string gap (the tab scales with the view).</summary>
+    public float TabSpeed { get; set; } = 220f;
+    /// <summary>Technical tab: fretting fingers next to the fret numbers.</summary>
+    public bool Fingers { get; set; } = true;
+    /// <summary>Chord names, keys and scales (<see cref="Fretbuzz.Game.ChartTheory"/>).</summary>
+    public bool Theory { get; set; } = true;
+    /// <summary>With <see cref="Theory"/>: each chord's degree in the key (Roman numerals).</summary>
+    public bool Numerals { get; set; } = true;
+    /// <summary>With <see cref="Theory"/>: the passage's scale ghosted on the highway's strings.</summary>
+    public bool ScalePositions { get; set; } = true;
+    /// <summary>
+    /// The colour of string s (0 = lowest-pitched) of n: the theme's string palette, so a string looks the same in
+    /// the views and the screens. Set it once, not per frame (a new delegate allocates).
+    /// </summary>
+    public Func<int, int, Vector4> StringColor { get; set; } = static (_, _) => new Vector4(0.85f, 0.85f, 0.9f, 1);
+    /// <summary>The words the views write into the picture (the app's string table).</summary>
+    public ViewTexts Texts { get; set; } = ViewTexts.English;
+}
+
+/// <summary>
+/// The words the views write into the picture. The app builds them from its string table; <see cref="English"/> is
+/// for the tools and tests that draw without one.
+/// </summary>
+public sealed record ViewTexts(string NextSection, string In, string Seconds, string FirstNoteIn, string Streak, string Of,
+    string Miss, string Early, string Late, string DownTo, string UpTo, string To, string Fret, string Frets)
+{
+    public static ViewTexts English { get; } = new("next:", "in", "s", "first note in", "streak", "of", "MISS", "early", "late",
+        "down to", "up to", "to", "fret", "frets");
+
+    /// <summary>Where a passage runs, in words: "A4 down to E3 · frets 5–8".</summary>
+    public string Describe(PhraseRange r)
+    {
+        string Note(int midi) => Music.Notes.Name(midi, r.Flats, signs: true);
+        var range = r.Last < r.First ? $"{Note(r.First)} {DownTo} {Note(r.Last)}"
+            : r.Last > r.First ? $"{Note(r.First)} {UpTo} {Note(r.Last)}"
+            : $"{Note(r.Low)} {To} {Note(r.High)}";
+        if (!r.HandStays) return range;
+        return r.LowFret == r.HighFret ? $"{range} · {Fret} {r.LowFret}" : $"{range} · {Frets} {r.LowFret}–{r.HighFret}";
+    }
+}

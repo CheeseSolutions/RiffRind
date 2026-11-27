@@ -240,7 +240,7 @@ public sealed unsafe class AsioBackend : IAudioBackend
         _inputCount = 0;
     }
 
-    public void FillStatus(ref EngineStatus status)
+    public BackendStatus GetStatus(int frames, int sampleRate)
     {
         // A driver reset request (control panel change) means: tear down and start again with the same settings.
         if (_running && Interlocked.Exchange(ref _resetPending, 0) != 0)
@@ -248,12 +248,13 @@ public sealed unsafe class AsioBackend : IAudioBackend
             _deviceCache.Remove(_config.OutputDevice);
             if (_callback is not null) Start(_config, _callback);
         }
-        status.Backend = BackendKind.Asio;
-        status.State = _running ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error;
-        status.CaptureLatencyFrames = _running ? _inputLatency : -1;
-        status.PlaybackLatencyFrames = _running ? _outputLatency : -1;
-        status.OutputConnected = _running ? 1 : 0;
-        for (var k = 0; k < _inputCount; k++) status.Inputs[k].Connected = _running ? 1 : 0;
+        var status = BackendStatus.Stopped(_running ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
+        if (!_running) return status;
+        status.CaptureLatencyFrames = _inputLatency;
+        status.PlaybackLatencyFrames = _outputLatency;
+        status.OutputConnected = true;
+        for (var k = 0; k < _inputCount; k++) status.SetInput(k, true);
+        return status;
     }
 
     public void Dispose()

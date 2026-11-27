@@ -9,9 +9,11 @@ namespace Fretbuzz.Formats.Rocksmith;
 /// </summary>
 public sealed record RocksmithKeys(byte[] Psarc, byte[]? SngPc, byte[]? SngMac)
 {
-    public static string DefaultPath => Path.Combine(
-        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg ? xdg : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
-        "fretbuzz", "rocksmith-keys.json");
+    /// <summary>
+    /// In the app's default configuration folder (the user's application data: $XDG_CONFIG_HOME or ~/.config on Linux,
+    /// %APPDATA% on Windows), the same folder <c>AppPaths.Default</c> uses.
+    /// </summary>
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "fretbuzz", "rocksmith-keys.json");
 
     /// <summary>Reads the key file; on failure <paramref name="error"/> says what's wrong in user terms.</summary>
     public static RocksmithKeys? Load(string path, out string? error)

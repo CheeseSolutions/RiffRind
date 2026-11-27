@@ -28,18 +28,26 @@ public sealed class ToneService : IDisposable
         Array.Fill(_playing, "");
         Chains = new ChainHost(engine, plugins, catalog, SaveNativeState);
         Library = new ToneLibrary(settings.Paths.TonesDirectory);
-        Message = Library.Refresh();
+        Problem = Library.Refresh();
         // A plugin appeared or changed (on disk, or a scan found it): blocks that were waiting for it can be built now.
         plugins.Reloaded += OnLibraryReloaded;
         catalog.Scanned += () => _pluginsChanged = true; // raised on the scan thread
         settings.Changed += _ => Apply(force: false);
     }
 
-    public ChainHost Chains { get; }
+    /// <summary>The chains as installed, with their plugins. Inside AppCore only: screens edit through <see cref="ToneEditor"/>.</summary>
+    internal ChainHost Chains { get; }
+    /// <summary>The CLAP/VST3 plugins' latest log lines.</summary>
+    public IReadOnlyList<string> NativeLog => Chains.Native.Log;
     public ToneLibrary Library { get; }
 
-    /// <summary>What went wrong the last time a chain was installed or tones were read, or null.</summary>
-    public string? Message { get; set; }
+    /// <summary>What went wrong the last time a chain was installed, a plugin asked for or tones read or written, or null.</summary>
+    public Problem? Problem
+    {
+        get => _problem ?? Library.Problem;
+        internal set => _problem = value;
+    }
+    private Problem? _problem;
 
     /// <summary>The name of the tone on a seat's input ("" for a seat that isn't taken).</summary>
     public string Playing(int seat) => (uint)seat < (uint)_playing.Length ? _playing[seat] : "";
@@ -88,12 +96,9 @@ public sealed class ToneService : IDisposable
     {
         if (_audition == tone) return;
         _audition = tone;
-        Message = null;
+        Problem = null;
         Apply(force: false);
     }
-
-    /// <summary>The tone being tried in the Studio, or null.</summary>
-    public string? Auditioned => _audition;
 
     /// <summary>
     /// Stores an edited tone in the library. <paramref name="rebuild"/>: blocks were added, removed, reordered or
@@ -103,7 +108,7 @@ public sealed class ToneService : IDisposable
     public void Store(Tone tone, bool rebuild)
     {
         Library.Set(tone);
-        if (rebuild) Message = null;
+        if (rebuild) Problem = null;
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
         {
             if (!string.Equals(_playing[k], tone.Name, StringComparison.OrdinalIgnoreCase)) continue;
@@ -112,14 +117,42 @@ public sealed class ToneService : IDisposable
         }
     }
 
-    /// <summary>The tone list changed (renamed, deleted): inputs that played a tone that is gone fall back.</summary>
+    /// <summary>The tone list changed: inputs that played a tone that is gone fall back.</summary>
     public void Refresh() => Apply(force: false);
+
+    /// <summary>
+    /// Renames a tone of the library (a built-in one gets an own copy under the new name). It keeps its users: the gears
+    /// playing it, the default (unless a built-in one was renamed: that stays), the songs' tones mapped to it. False
+    /// when the name is empty or taken.
+    /// </summary>
+    public bool Rename(string from, string to)
+    {
+        to = to.Trim();
+        var factory = ToneLibrary.IsFactory(from);
+        if (!Library.Rename(from, to)) return false;
+        bool Is(string name) => string.Equals(name, from, StringComparison.OrdinalIgnoreCase);
+        var machine = _settings.Machine;
+        _settings.Set(machine with
+        {
+            DefaultTone = Is(machine.DefaultTone) && !factory ? to : machine.DefaultTone,
+            Gears = [.. machine.Gears.Select(g => Is(g.Tone) ? g with { Tone = to } : g)],
+            SongTones = machine.SongTones.ToDictionary(e => e.Key, e => e.Value.ToDictionary(t => t.Key, t => Is(t.Value) ? to : t.Value)),
+        });
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Deletes an own tone (an edited built-in one is back as built); seats that played it fall back.</summary>
+    public void Delete(string name)
+    {
+        if (Library.Delete(name)) Refresh();
+    }
 
     private void Install(int input, ChainSpec chain)
     {
         _installed[input] = chain;
         var errors = Chains.Apply(input, chain);
-        if (errors.Count > 0) Message = string.Join("; ", errors);
+        if (errors.Count > 0) Problem = new Problem(ProblemKind.ChainIncomplete, string.Join("; ", errors));
     }
 
     /// <summary>Every frame, with the engine's sample rate (see <see cref="ChainHost.Update"/>).</summary>

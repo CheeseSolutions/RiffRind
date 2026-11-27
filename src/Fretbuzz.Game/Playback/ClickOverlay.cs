@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Game.Playback;
 

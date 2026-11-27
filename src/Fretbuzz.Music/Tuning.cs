@@ -65,4 +65,13 @@ public static class TuningPresets
     ];
 
     public static Tuning Default => All[0];
+
+    /// <summary>"Drop D", "Half-step down"... when the strings are a preset's, else the notes ("D2 A2 D3 ...").</summary>
+    public static string NameOf(Instrument instrument, ReadOnlySpan<int> strings)
+    {
+        foreach (var p in All) if (p.Instrument == instrument && p.Strings.AsSpan().SequenceEqual(strings)) return p.Name;
+        var names = new string[strings.Length];
+        for (var i = 0; i < names.Length; i++) names[i] = Notes.Name(strings[i], signs: true);
+        return string.Join(' ', names);
+    }
 }

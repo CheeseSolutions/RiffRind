@@ -1,13 +1,21 @@
 using System.Numerics;
-using Fretbuzz.Ui;
 
 namespace Fretbuzz.Views;
 
-/// <summary>Colors every view shares. The strings' colours come from the theme's <see cref="StringPalette"/>.</summary>
+/// <summary>The colours every view shares, so a mark, a bend or a verdict looks the same on the highway and the tab.</summary>
 public static class ViewColors
 {
     public static readonly Vector3 Background = new(0.045f, 0.045f, 0.06f);
-
-    /// <summary>The standard colour of string <paramref name="s"/> (0 = lowest-pitched) of <paramref name="strings"/>.</summary>
-    public static Vector4 String(int s, int strings) => StringPalette.Standard.Color(s, strings);
+    public static readonly Vector4 Text = new(0.95f, 0.95f, 0.97f, 1), Dim = new(0.6f, 0.6f, 0.68f, 1);
+    /// <summary>Technique marks, section names and chord degrees.</summary>
+    public static readonly Vector4 Mark = new(1f, 0.85f, 0.4f, 1);
+    /// <summary>Bends and scales.</summary>
+    public static readonly Vector4 Bend = new(0.6f, 0.88f, 1f, 1);
+    public static readonly Vector4 Hit = new(0.5f, 1f, 0.55f, 1);
+    /// <summary>A miss as it happens (flash, word, number); <see cref="Missed"/> is the dimmed note it leaves.</summary>
+    public static readonly Vector4 Miss = new(1f, 0.25f, 0.2f, 1), Missed = new(0.55f, 0.16f, 0.15f, 1);
+    /// <summary>A wrong attack on the note to play.</summary>
+    public static readonly Vector4 Wrong = new(1f, 0.7f, 0.2f, 1);
+    /// <summary>Muted (dead) notes.</summary>
+    public static readonly Vector4 Muted = new(0.55f, 0.55f, 0.6f, 1);
 }

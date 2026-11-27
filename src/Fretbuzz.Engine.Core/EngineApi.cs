@@ -8,8 +8,9 @@ using Fretbuzz.Hosting;
 namespace Fretbuzz.Engine.Core;
 
 /// <summary>
-/// The engine's whole API, in blittable types only. The NativeAOT library exports exactly these
-/// functions over the C ABI (<c>fb_*</c>); the in-process engine calls them directly.
+/// The engine's whole API. The NativeAOT library exports these functions over the C ABI (<c>fb_*</c>, the blittable
+/// and JSON overloads); the in-process engine calls them directly (the typed overloads: no JSON in between). Both
+/// hosts go through here and nowhere else, and both read failures from <see cref="LastError"/>.
 /// Control-thread only; not thread-safe against itself (the app calls it from one thread).
 /// </summary>
 public static class EngineApi
@@ -53,14 +54,14 @@ public static class EngineApi
     {
         Stop();
         var kind = config.Backend;
-        if (!IsBackendAvailable(kind)) { _lastError = $"{kind} is not available on this system."; return -1; }
-        if (config.InputCount is < 0 or > EngineAbi.MaxInputs) { _lastError = $"1..{EngineAbi.MaxInputs} inputs."; return -1; }
+        if (!IsBackendAvailable(kind)) return Fail($"{kind} is not available on this system.");
+        if (config.InputCount is < 0 or > EngineAbi.MaxInputs) return Fail($"1..{EngineAbi.MaxInputs} inputs.");
         var backend = Backend(kind);
         var error = backend.Start(config, EngineCore.Callback);
         _active = backend;
-        if (error is null) { _lastError = ""; return 0; }
-        _lastError = error;
-        return -1;
+        if (error is not null) return Fail(error);
+        _lastError = "";
+        return 0;
     }
 
     public static void Stop()
@@ -79,10 +80,25 @@ public static class EngineApi
         status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
         if (_active is null) return;
         EngineCore.FillStatus(ref status);
-        _active.FillStatus(ref status);
+        // The backend's own part: it knows its stream, the engine knows the rest.
+        var backend = _active.GetStatus(status.Frames, status.SampleRate);
+        status.Backend = _active.Kind;
+        status.State = backend.State;
+        status.CaptureLatencyFrames = backend.CaptureLatencyFrames;
+        status.PlaybackLatencyFrames = backend.PlaybackLatencyFrames;
+        status.OutputConnected = backend.OutputConnected ? 1 : 0;
+        for (var k = 0; k < EngineAbi.MaxInputs; k++) status.Inputs[k].Connected = (backend.InputsConnected >> k) & 1;
     }
 
+    /// <summary>Why the last call that failed did (start, chain, or an exception the exports caught).</summary>
     public static string LastError => _lastError;
+
+    /// <summary>Records a failure for <see cref="LastError"/>; returns −1, the C ABI's failure.</summary>
+    public static int Fail(string message)
+    {
+        _lastError = message;
+        return -1;
+    }
 
     /// <summary>Creates a tap; returns its ring (<see cref="NativeFloatRing"/> layout) or 0 when all slots are used.</summary>
     public static nint CreateTap(in TapSpec spec) => EngineCore.CreateTap(spec).Pointer;
@@ -99,13 +115,21 @@ public static class EngineApi
 
     public static void DestroyFeed(nint feed) => EngineCore.DestroyFeed(new NativeFloatRing(feed));
 
-    /// <summary>Installs an input's chain from <see cref="ChainSpec"/> JSON (UTF-8). Null on success, else the error.</summary>
+    /// <summary>Installs an input's chain from <see cref="ChainSpec"/> JSON (UTF-8). Null on success, else the error (also in <see cref="LastError"/>).</summary>
     public static string? SetChain(int input, ReadOnlySpan<byte> json)
     {
         ChainSpec spec;
         try { spec = ChainSpec.FromJson(json); }
-        catch (System.Text.Json.JsonException e) { return $"bad chain JSON: {e.Message}"; }
-        return EngineCore.SetChain(input, spec);
+        catch (System.Text.Json.JsonException e) { Fail($"bad chain JSON: {e.Message}"); return _lastError; }
+        return SetChain(input, spec);
+    }
+
+    /// <summary>Installs an input's chain. Null on success, else the error (also in <see cref="LastError"/>).</summary>
+    public static string? SetChain(int input, ChainSpec spec)
+    {
+        var error = EngineCore.SetChain(input, spec);
+        if (error is not null) Fail(error);
+        return error;
     }
 
     public static void SetBlockParam(int input, int block, int param, float value) => EngineCore.SetBlockParam(input, block, param, value);
@@ -124,6 +148,8 @@ public static class EngineApi
 
     /// <summary>A native plugin control request and its answer as UTF-8 JSON (see <see cref="NativeControl"/>). Main thread.</summary>
     public static byte[] NativeRequest(ReadOnlySpan<byte> json) => NativeControl.Handle(json);
+    /// <summary>The same request, typed (the in-process engine).</summary>
+    public static NativePluginResponse NativeRequest(NativePluginRequest request) => NativeControl.Handle(request);
     /// <summary>Timers, fds, plugin callbacks and editor windows; call every UI frame. Main thread.</summary>
     public static void NativeIdle() => NativePlugins.Idle();
     public static double NativeParam(int instance, int index) => NativePlugins.Get(instance)?.GetParam(index) ?? double.NaN;

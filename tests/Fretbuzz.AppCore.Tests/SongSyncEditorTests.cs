@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Game;
 using Fretbuzz.Songs;
@@ -54,7 +55,7 @@ public sealed class SongSyncEditorTests : IDisposable
         _settings = new SettingsStore(new AppPaths(Path.Combine(_dir, "config")));
         var engine = new FakeEngine();
         var audio = new EngineSession(engine, _settings);
-        _session = new SongSession(engine, () => audio.Status, _settings.Session);
+        _session = new SongSession(engine, () => audio.Status, _settings.Session, StandardFormats.Audio);
     }
 
     public void Dispose()
@@ -234,7 +235,8 @@ public sealed class SongSyncEditorTests : IDisposable
         using var editor = Editor();
         editor.SetAudio(Path.Combine(_dir, "music", "Other Song.mp3"));
         Wait(editor, () => !editor.Reading);
-        Assert.Contains("MP3", editor.Error);
+        Assert.Equal(ProblemKind.MusicUnreadable, editor.Problem?.Kind);
+        Assert.Contains("MP3", editor.Problem!.Detail);
         Assert.Null(editor.Peaks);
     }
 }

@@ -91,6 +91,31 @@ internal static unsafe class Tr
 }
 
 /// <summary>Calls into plugin objects by vtable slot.</summary>
+/// <summary>
+/// Vtable slots of the VST3 interfaces the host calls (pluginterfaces/*), counted from FUnknown's
+/// queryInterface/addRef/release (0-2). Named so a call says which method it is.
+/// </summary>
+internal static class Slot
+{
+    // IPluginFactory, IPluginFactory2, IPluginFactory3
+    public const int GetFactoryInfo = 3, CountClasses = 4, GetClassInfo = 5, CreateInstance = 6, GetClassInfo2 = 7, SetHostContext = 9;
+    // IPluginBase (IComponent and IEditController start with it)
+    public const int Initialize = 3, Terminate = 4;
+    // IComponent
+    public const int GetControllerClassId = 5, GetBusCount = 7, GetBusInfo = 8, ActivateBus = 10, SetActive = 11, SetState = 12, GetState = 13;
+    // IAudioProcessor
+    public const int SetBusArrangements = 3, GetBusArrangement = 4, CanProcessSampleSize = 5, GetLatencySamples = 6, SetupProcessing = 7, SetProcessing = 8, Process = 9;
+    // IEditController
+    public const int SetComponentState = 5, SetControllerState = 6, GetControllerState = 7, GetParameterCount = 8, GetParameterInfo = 9,
+        GetParamStringByValue = 10, GetParamNormalized = 14, SetParamNormalized = 15, SetComponentHandler = 16, CreateView = 17;
+    // IConnectionPoint
+    public const int Connect = 3, Disconnect = 4;
+    // IPlugView
+    public const int IsPlatformTypeSupported = 3, Attached = 4, Removed = 5, GetSize = 9, OnSize = 10, SetFrame = 12, CanResize = 13, CheckSizeConstraint = 14;
+    // IEventHandler.onFDIsSet, ITimerHandler.onTimer
+    public const int OnFdIsSet = 3, OnTimer = 3;
+}
+
 internal static unsafe class Com
 {
     public static nint Slot(void* obj, int index) => (*(nint**)obj)[index];
@@ -588,16 +613,14 @@ internal static unsafe class Vst3Host
         if (!Handlers.TryGetValue(key, out var h)) { Com.AddRef(handler); h = ([], 0); }
         h.Fds.Add(fd);
         Handlers[key] = h;
-        // IEventHandler.onFDIsSet(fd) is slot 3.
-        return MainLoop.AddFd(Key(key), fd, 1, (f, _) => ((delegate* unmanaged<void*, int, void>)Com.Slot((void*)key, 3))((void*)key, f));
+        return MainLoop.AddFd(Key(key), fd, 1, (f, _) => ((delegate* unmanaged<void*, int, void>)Com.Slot((void*)key, Slot.OnFdIsSet))((void*)key, f));
     }
 
     public static bool AddTimer(void* handler, ulong ms)
     {
         var key = (nint)handler;
         if (!Handlers.TryGetValue(key, out var h)) { Com.AddRef(handler); h = ([], 0); }
-        // ITimerHandler.onTimer() is slot 3.
-        var id = MainLoop.AddTimer(Key(key), (uint)Math.Clamp(ms, 1, 60_000), _ => ((delegate* unmanaged<void*, void>)Com.Slot((void*)key, 3))((void*)key));
+        var id = MainLoop.AddTimer(Key(key), (uint)Math.Clamp(ms, 1, 60_000), _ => ((delegate* unmanaged<void*, void>)Com.Slot((void*)key, Slot.OnTimer))((void*)key));
         Handlers[key] = (h.Fds, id);
         return true;
     }
@@ -660,7 +683,7 @@ internal sealed unsafe class Vst3Module
         var f3 = Com.Query(factory, Iid.PluginFactory3);
         if (f3 != null)
         {
-            ((delegate* unmanaged<void*, void*, int>)Com.Slot(f3, 9))(f3, Vst3Host.App);
+            ((delegate* unmanaged<void*, void*, int>)Com.Slot(f3, Slot.SetHostContext))(f3, Vst3Host.App);
             Com.Release(f3);
         }
         module = new Vst3Module(factory);
@@ -695,15 +718,15 @@ internal sealed unsafe class Vst3Module
     {
         var result = new List<NativePluginDescription>();
         FactoryInfo fi;
-        var vendor = ((delegate* unmanaged<void*, FactoryInfo*, int>)Com.Slot(Factory, 3))(Factory, &fi) == Tr.Ok ? Utf8.Read(fi.Vendor, 64) : "";
+        var vendor = ((delegate* unmanaged<void*, FactoryInfo*, int>)Com.Slot(Factory, Slot.GetFactoryInfo))(Factory, &fi) == Tr.Ok ? Utf8.Read(fi.Vendor, 64) : "";
         var f2 = Com.Query(Factory, Iid.PluginFactory2);
-        var count = Com.Call(Factory, 4);
+        var count = Com.Call(Factory, Slot.CountClasses);
         for (var i = 0; i < count; i++)
         {
             ClassInfo2 info = default;
             var ok = f2 != null
-                ? ((delegate* unmanaged<void*, int, ClassInfo2*, int>)Com.Slot(f2, 7))(f2, i, &info) == Tr.Ok
-                : ((delegate* unmanaged<void*, int, ClassInfo2*, int>)Com.Slot(Factory, 5))(Factory, i, &info) == Tr.Ok; // PClassInfo is a prefix
+                ? ((delegate* unmanaged<void*, int, ClassInfo2*, int>)Com.Slot(f2, Slot.GetClassInfo2))(f2, i, &info) == Tr.Ok
+                : ((delegate* unmanaged<void*, int, ClassInfo2*, int>)Com.Slot(Factory, Slot.GetClassInfo))(Factory, i, &info) == Tr.Ok; // PClassInfo is a prefix
             if (!ok || Utf8.Read(info.Category, 32) != "Audio Module Class") continue;
             var subs = f2 != null ? Utf8.Read(info.SubCategories, 128) : "";
             var features = subs.Split('|', StringSplitOptions.RemoveEmptyEntries);
@@ -715,13 +738,6 @@ internal sealed unsafe class Vst3Module
         if (f2 != null) Com.Release(f2);
         return result;
     }
-}
-
-internal static class Vst3Hosting
-{
-    public static List<NativePluginDescription> Describe(string path) => Vst3Module.Load(path).Describe(path);
-
-    public static NativePlugin? Create(string path, string pluginId, out string? error) => Vst3Plugin.Create(path, pluginId, out error);
 }
 
 /// <summary>A VST3 plugin instance: component (+ audio processor) and edit controller.</summary>
@@ -803,7 +819,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         var cid = stackalloc byte[16];
         Iid.FromText(classId, cid);
         void* component = null;
-        var r = ((delegate* unmanaged<void*, byte*, byte*, void**, int>)Com.Slot(module.Factory, 6))(module.Factory, cid, Iid.Component, &component);
+        var r = ((delegate* unmanaged<void*, byte*, byte*, void**, int>)Com.Slot(module.Factory, Slot.CreateInstance))(module.Factory, cid, Iid.Component, &component);
         if (r != Tr.Ok || component == null)
         {
             error = $"{System.IO.Path.GetFileName(path)} has no plugin {classId}";
@@ -811,7 +827,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             return null;
         }
         p._component = component;
-        if (Com.Call(component, 3, Vst3Host.App) != Tr.Ok) { error = "the plugin's initialize failed"; p.DoDestroy(); return null; }
+        if (Com.Call(component, Slot.Initialize, Vst3Host.App) != Tr.Ok) { error = "the plugin's initialize failed"; p.DoDestroy(); return null; }
         p._processor = Com.Query(component, Iid.AudioProcessor);
         if (p._processor == null) { error = "the plugin isn't an audio processor"; p.DoDestroy(); return null; }
 
@@ -820,13 +836,13 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         if (p._controller == null)
         {
             var controllerCid = stackalloc byte[16];
-            if (((delegate* unmanaged<void*, byte*, int>)Com.Slot(component, 5))(component, controllerCid) == Tr.Ok)
+            if (((delegate* unmanaged<void*, byte*, int>)Com.Slot(component, Slot.GetControllerClassId))(component, controllerCid) == Tr.Ok)
             {
                 void* controller = null;
-                if (((delegate* unmanaged<void*, byte*, byte*, void**, int>)Com.Slot(module.Factory, 6))(module.Factory, controllerCid, Iid.EditController, &controller) == Tr.Ok
+                if (((delegate* unmanaged<void*, byte*, byte*, void**, int>)Com.Slot(module.Factory, Slot.CreateInstance))(module.Factory, controllerCid, Iid.EditController, &controller) == Tr.Ok
                     && controller != null)
                 {
-                    if (Com.Call(controller, 3, Vst3Host.App) == Tr.Ok)
+                    if (Com.Call(controller, Slot.Initialize, Vst3Host.App) == Tr.Ok)
                     {
                         p._controller = controller;
                         p._separateController = true;
@@ -843,11 +859,11 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
                 p._controllerPoint = Com.Query(p._controller, Iid.ConnectionPoint);
                 if (p._componentPoint != null && p._controllerPoint != null)
                 {
-                    Com.Call(p._componentPoint, 3, p._controllerPoint);
-                    Com.Call(p._controllerPoint, 3, p._componentPoint);
+                    Com.Call(p._componentPoint, Slot.Connect, p._controllerPoint);
+                    Com.Call(p._controllerPoint, Slot.Connect, p._componentPoint);
                 }
             }
-            Com.Call(p._controller, 16, p._handler); // setComponentHandler
+            Com.Call(p._controller, Slot.SetComponentHandler, p._handler);
             p.SyncControllerFromComponent();
         }
         var name = "VST3 plugin";
@@ -863,9 +879,9 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         if (!_separateController) return;
         var state = new MemoryStream();
-        if (StreamCall(_component, 13, state) != Tr.Ok) return;
+        if (StreamCall(_component, Slot.GetState, state) != Tr.Ok) return;
         state.Position = 0;
-        StreamCall(_controller, 5, new MemoryStream(state.ToArray(), writable: false));
+        StreamCall(_controller, Slot.SetComponentState, new MemoryStream(state.ToArray(), writable: false));
     }
 
     private static int StreamCall(void* obj, int slot, MemoryStream stream)
@@ -877,8 +893,8 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
 
     private void ScanBuses()
     {
-        _inputBuses = ((delegate* unmanaged<void*, int, int, int>)Com.Slot(_component, 7))(_component, 0, 0);
-        _outputBuses = ((delegate* unmanaged<void*, int, int, int>)Com.Slot(_component, 7))(_component, 0, 1);
+        _inputBuses = ((delegate* unmanaged<void*, int, int, int>)Com.Slot(_component, Slot.GetBusCount))(_component, 0, 0);
+        _outputBuses = ((delegate* unmanaged<void*, int, int, int>)Com.Slot(_component, Slot.GetBusCount))(_component, 0, 1);
         InChannels = _inputBuses > 0 ? Math.Clamp(BusChannels(0), 1, 2) : 0;
         OutChannels = _outputBuses > 0 ? Math.Clamp(BusChannels(1), 1, 2) : 2;
     }
@@ -886,13 +902,13 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     private int BusChannels(int direction)
     {
         BusInfo info;
-        return ((delegate* unmanaged<void*, int, int, int, BusInfo*, int>)Com.Slot(_component, 8))(_component, 0, direction, 0, &info) == Tr.Ok ? info.ChannelCount : 2;
+        return ((delegate* unmanaged<void*, int, int, int, BusInfo*, int>)Com.Slot(_component, Slot.GetBusInfo))(_component, 0, direction, 0, &info) == Tr.Ok ? info.ChannelCount : 2;
     }
 
     private void ScanParams()
     {
         if (_controller == null) { Params = []; Values = []; IndexById = []; MarkParamsChanged(); return; }
-        var n = Com.Call(_controller, 8);
+        var n = Com.Call(_controller, Slot.GetParameterCount);
         var ps = new List<NativeParam>();
         var values = new List<double>();
         var units = new List<string>();
@@ -900,14 +916,14 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         ParameterInfo info;
         for (var i = 0; i < n; i++)
         {
-            if (((delegate* unmanaged<void*, int, ParameterInfo*, int>)Com.Slot(_controller, 9))(_controller, i, &info) != Tr.Ok) continue;
+            if (((delegate* unmanaged<void*, int, ParameterInfo*, int>)Com.Slot(_controller, Slot.GetParameterInfo))(_controller, i, &info) != Tr.Ok) continue;
             var f = info.Flags;
             var unit = Com.ReadString128(info.Units);
             ps.Add(new NativeParam(info.Id, Com.ReadString128(info.Title), "", 0, 1, info.DefaultNormalizedValue,
                 Stepped: false, Hidden: (f & 16) != 0, ReadOnly: (f & 2) != 0, Bypass: (f & 0x10000) != 0,
                 Steps: Math.Max(0, info.StepCount), Unit: unit));
             units.Add(unit);
-            values.Add(((delegate* unmanaged<void*, uint, double>)Com.Slot(_controller, 14))(_controller, info.Id));
+            values.Add(((delegate* unmanaged<void*, uint, double>)Com.Slot(_controller, Slot.GetParamNormalized))(_controller, info.Id));
             index[info.Id] = ps.Count - 1;
         }
         IndexById = index;
@@ -923,7 +939,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         var ps = Params;
         var values = Values;
         for (var i = 0; i < ps.Length && i < values.Length; i++)
-            Volatile.Write(ref values[i], ((delegate* unmanaged<void*, uint, double>)Com.Slot(_controller, 14))(_controller, ps[i].Id));
+            Volatile.Write(ref values[i], ((delegate* unmanaged<void*, uint, double>)Com.Slot(_controller, Slot.GetParamNormalized))(_controller, ps[i].Id));
     }
 
     public override bool HasGui => _controller != null && PluginWindow.Api is not null;
@@ -937,7 +953,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         {
             var buffer = stackalloc char[128];
             buffer[0] = '\0';
-            if (((delegate* unmanaged<void*, uint, double, char*, int>)Com.Slot(_controller, 10))(_controller, ps[index].Id, value, buffer) == Tr.Ok)
+            if (((delegate* unmanaged<void*, uint, double, char*, int>)Com.Slot(_controller, Slot.GetParamStringByValue))(_controller, ps[index].Id, value, buffer) == Tr.Ok)
                 text = Com.ReadString128(buffer);
         }
         if (text.Length == 0) text = value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
@@ -947,7 +963,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
 
     protected override void OnControlParam(int index, double value)
     {
-        if (_controller != null) ((delegate* unmanaged<void*, uint, double, int>)Com.Slot(_controller, 15))(_controller, Params[index].Id, value);
+        if (_controller != null) ((delegate* unmanaged<void*, uint, double, int>)Com.Slot(_controller, Slot.SetParamNormalized))(_controller, Params[index].Id, value);
     }
 
     // ---------------- lifecycle ----------------
@@ -959,22 +975,22 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         const ulong stereo = 3, mono = 1UL << 19;
         arrangements[0] = InChannels >= 2 ? stereo : mono;
         arrangements[1] = OutChannels >= 2 ? stereo : mono;
-        if (((delegate* unmanaged<void*, ulong*, int, ulong*, int, int>)Com.Slot(_processor, 3))(_processor,
+        if (((delegate* unmanaged<void*, ulong*, int, ulong*, int, int>)Com.Slot(_processor, Slot.SetBusArrangements))(_processor,
                 _inputBuses > 0 ? arrangements : null, _inputBuses > 0 ? 1 : 0, arrangements + 1, _outputBuses > 0 ? 1 : 0) != Tr.Ok)
         {
             ulong arr;
-            if (_inputBuses > 0 && ((delegate* unmanaged<void*, int, int, ulong*, int>)Com.Slot(_processor, 4))(_processor, 0, 0, &arr) == Tr.Ok)
+            if (_inputBuses > 0 && ((delegate* unmanaged<void*, int, int, ulong*, int>)Com.Slot(_processor, Slot.GetBusArrangement))(_processor, 0, 0, &arr) == Tr.Ok)
                 InChannels = Math.Clamp(System.Numerics.BitOperations.PopCount(arr), 1, 2);
-            if (_outputBuses > 0 && ((delegate* unmanaged<void*, int, int, ulong*, int>)Com.Slot(_processor, 4))(_processor, 1, 0, &arr) == Tr.Ok)
+            if (_outputBuses > 0 && ((delegate* unmanaged<void*, int, int, ulong*, int>)Com.Slot(_processor, Slot.GetBusArrangement))(_processor, 1, 0, &arr) == Tr.Ok)
                 OutChannels = Math.Clamp(System.Numerics.BitOperations.PopCount(arr), 1, 2);
         }
-        if (_inputBuses > 0) ((delegate* unmanaged<void*, int, int, int, byte, int>)Com.Slot(_component, 10))(_component, 0, 0, 0, 1);
-        if (_outputBuses > 0) ((delegate* unmanaged<void*, int, int, int, byte, int>)Com.Slot(_component, 10))(_component, 0, 1, 0, 1);
-        if (Com.Call(_processor, 5, 0) != Tr.Ok) return $"{Name} can't process 32-bit float audio";
+        if (_inputBuses > 0) ((delegate* unmanaged<void*, int, int, int, byte, int>)Com.Slot(_component, Slot.ActivateBus))(_component, 0, 0, 0, 1);
+        if (_outputBuses > 0) ((delegate* unmanaged<void*, int, int, int, byte, int>)Com.Slot(_component, Slot.ActivateBus))(_component, 0, 1, 0, 1);
+        if (Com.Call(_processor, Slot.CanProcessSampleSize, 0) != Tr.Ok) return $"{Name} can't process 32-bit float audio";
         var setup = new ProcessSetup { ProcessMode = 0, SymbolicSampleSize = 0, MaxSamplesPerBlock = maxFrames, SampleRate = sampleRate };
-        if (Com.Call(_processor, 7, &setup) != Tr.Ok) return $"{Name} refused {sampleRate} Hz";
-        if (((delegate* unmanaged<void*, byte, int>)Com.Slot(_component, 11))(_component, 1) != Tr.Ok) return $"{Name} refused to activate";
-        Latency = (int)((delegate* unmanaged<void*, uint>)Com.Slot(_processor, 6))(_processor);
+        if (Com.Call(_processor, Slot.SetupProcessing, &setup) != Tr.Ok) return $"{Name} refused {sampleRate} Hz";
+        if (((delegate* unmanaged<void*, byte, int>)Com.Slot(_component, Slot.SetActive))(_component, 1) != Tr.Ok) return $"{Name} refused to activate";
+        Latency = (int)((delegate* unmanaged<void*, uint>)Com.Slot(_processor, Slot.GetLatencySamples))(_processor);
         *(uint*)_context = (1u << 10) | (1u << 13); // tempo and time signature valid
         *(double*)(_context + 8) = sampleRate;
         *(double*)(_context + 72) = 120;
@@ -983,10 +999,9 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         return null;
     }
 
-    protected override void DoDeactivate() => ((delegate* unmanaged<void*, byte, int>)Com.Slot(_component, 11))(_component, 0);
-    protected override bool DoStartProcessing() { ((delegate* unmanaged<void*, byte, int>)Com.Slot(_processor, 8))(_processor, 1); return true; }
-    protected override void DoStopProcessing() => ((delegate* unmanaged<void*, byte, int>)Com.Slot(_processor, 8))(_processor, 0);
-
+    protected override void DoDeactivate() => ((delegate* unmanaged<void*, byte, int>)Com.Slot(_component, Slot.SetActive))(_component, 0);
+    protected override bool DoStartProcessing() { ((delegate* unmanaged<void*, byte, int>)Com.Slot(_processor, Slot.SetProcessing))(_processor, 1); return true; }
+    protected override void DoStopProcessing() => ((delegate* unmanaged<void*, byte, int>)Com.Slot(_processor, Slot.SetProcessing))(_processor, 0);
     protected override void DoReset()
     {
         // VST3 has no reset: restarting processing clears tails in most plugins.
@@ -1018,7 +1033,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             InputParameterChanges = _inChanges, OutputParameterChanges = _outChanges,
             InputEvents = _events, OutputEvents = _events, ProcessContext = _context,
         };
-        var status = Com.Call(_processor, 9, _data);
+        var status = Com.Call(_processor, Slot.Process, _data);
         if (status != Tr.Ok && frames > 0) Fault = $"{Name} reported a processing error ({status})";
         // Values the plugin reports (meters, its own automation).
         for (var i = 0; i < _outChanges->Count; i++)
@@ -1089,10 +1104,10 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             else if (e.Resized)
             {
                 var rect = new ViewRect { Right = e.Width, Bottom = e.Height };
-                if (Com.Call(_view, 13) == Tr.Ok)
+                if (Com.Call(_view, Slot.CanResize) == Tr.Ok)
                 {
-                    Com.Call(_view, 14, &rect); // checkSizeConstraint
-                    Com.Call(_view, 10, &rect); // onSize
+                    Com.Call(_view, Slot.CheckSizeConstraint, &rect);
+                    Com.Call(_view, Slot.OnSize, &rect);
                     if (rect.Right - rect.Left != e.Width || rect.Bottom - rect.Top != e.Height)
                         _window.Resize(rect.Right - rect.Left, rect.Bottom - rect.Top);
                 }
@@ -1105,7 +1120,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         if (_window is null || view != _view) return Tr.False;
         _window.Resize(rect->Right - rect->Left, rect->Bottom - rect->Top);
-        Com.Call(_view, 10, rect); // onSize
+        Com.Call(_view, Slot.OnSize, rect);
         return Tr.Ok;
     }
 
@@ -1115,9 +1130,9 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         error = null;
         var component = new MemoryStream();
-        if (StreamCall(_component, 13, component) != Tr.Ok) { error = "the plugin failed to save its state"; return null; }
+        if (StreamCall(_component, Slot.GetState, component) != Tr.Ok) { error = "the plugin failed to save its state"; return null; }
         var controller = new MemoryStream();
-        if (_controller != null) StreamCall(_controller, 7, controller);
+        if (_controller != null) StreamCall(_controller, Slot.GetControllerState, controller);
         var all = new MemoryStream();
         var w = new BinaryWriter(all);
         w.Write(Encoding.ASCII.GetBytes(Magic));
@@ -1139,11 +1154,11 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             controller = r.ReadBytes(r.ReadInt32());
         }
         catch (EndOfStreamException) { return "the saved state is truncated"; }
-        if (StreamCall(_component, 12, new MemoryStream(component, writable: false)) != Tr.Ok) return "the plugin rejected the saved state";
+        if (StreamCall(_component, Slot.SetState, new MemoryStream(component, writable: false)) != Tr.Ok) return "the plugin rejected the saved state";
         if (_controller != null)
         {
-            StreamCall(_controller, 5, new MemoryStream(component, writable: false));
-            if (controller.Length > 0) StreamCall(_controller, 6, new MemoryStream(controller, writable: false));
+            StreamCall(_controller, Slot.SetComponentState, new MemoryStream(component, writable: false));
+            if (controller.Length > 0) StreamCall(_controller, Slot.SetControllerState, new MemoryStream(controller, writable: false));
         }
         RefreshValues();
         return null;
@@ -1159,22 +1174,22 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         if (_controller == null) return "this plugin has no editor";
         if (PluginWindow.Api is null || PlatformType is not { } type) return "plugin editors aren't supported on this system yet";
         var editor = Utf8.Alloc("editor");
-        var view = (void*)((delegate* unmanaged<void*, byte*, void*>)Com.Slot(_controller, 17))(_controller, editor);
+        var view = (void*)((delegate* unmanaged<void*, byte*, void*>)Com.Slot(_controller, Slot.CreateView))(_controller, editor);
         NativeMemory.Free(editor);
         if (view == null) return "this plugin has no editor";
         var typeUtf8 = Utf8.Alloc(type);
         try
         {
-            if (Com.Call(view, 3, typeUtf8) != Tr.Ok) { Com.Release(view); return $"the editor doesn't support {type}"; }
-            Com.Call(view, 12, _frame); // setFrame
+            if (Com.Call(view, Slot.IsPlatformTypeSupported, typeUtf8) != Tr.Ok) { Com.Release(view); return $"the editor doesn't support {type}"; }
+            Com.Call(view, Slot.SetFrame, _frame);
             var rect = new ViewRect { Right = 640, Bottom = 480 };
-            Com.Call(view, 9, &rect);    // getSize
-            var window = PluginWindow.Create(Name, Math.Max(1, rect.Right - rect.Left), Math.Max(1, rect.Bottom - rect.Top), Com.Call(view, 13) == Tr.Ok, out var error);
-            if (window is null) { Com.Call(view, 12, null); Com.Release(view); return error; }
+            Com.Call(view, Slot.GetSize, &rect);
+            var window = PluginWindow.Create(Name, Math.Max(1, rect.Right - rect.Left), Math.Max(1, rect.Bottom - rect.Top), Com.Call(view, Slot.CanResize) == Tr.Ok, out var error);
+            if (window is null) { Com.Call(view, Slot.SetFrame, null); Com.Release(view); return error; }
             _view = view;
             _window = window;
             window.Show();
-            if (((delegate* unmanaged<void*, nint, byte*, int>)Com.Slot(view, 4))(view, window.Handle, typeUtf8) != Tr.Ok)
+            if (((delegate* unmanaged<void*, nint, byte*, int>)Com.Slot(view, Slot.Attached))(view, window.Handle, typeUtf8) != Tr.Ok)
             {
                 CloseGui();
                 return "the editor didn't attach to its window";
@@ -1189,8 +1204,8 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         if (_view != null)
         {
-            Com.Call(_view, 5);         // removed
-            Com.Call(_view, 12, null);  // setFrame(null)
+            Com.Call(_view, Slot.Removed);
+            Com.Call(_view, Slot.SetFrame, null);
             Com.Release(_view);
             _view = null;
         }
@@ -1205,21 +1220,21 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         if (_componentPoint != null && _controllerPoint != null)
         {
-            Com.Call(_componentPoint, 4, _controllerPoint);
-            Com.Call(_controllerPoint, 4, _componentPoint);
+            Com.Call(_componentPoint, Slot.Disconnect, _controllerPoint);
+            Com.Call(_controllerPoint, Slot.Disconnect, _componentPoint);
         }
         if (_componentPoint != null) Com.Release(_componentPoint);
         if (_controllerPoint != null) Com.Release(_controllerPoint);
         if (_controller != null)
         {
-            Com.Call(_controller, 16, null); // setComponentHandler(null)
-            if (_separateController) Com.Call(_controller, 4); // terminate
+            Com.Call(_controller, Slot.SetComponentHandler, null);
+            if (_separateController) Com.Call(_controller, Slot.Terminate);
             Com.Release(_controller);
         }
         if (_processor != null) Com.Release(_processor);
         if (_component != null)
         {
-            Com.Call(_component, 4); // terminate
+            Com.Call(_component, Slot.Terminate);
             Com.Release(_component);
         }
         _component = _processor = _controller = _componentPoint = _controllerPoint = null;

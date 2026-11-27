@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.All;
 using Fretbuzz.Engine;
 using Fretbuzz.Game;
 using Fretbuzz.Plugins;
@@ -38,7 +39,7 @@ public sealed class SongTonesTests : IDisposable
         _tones.Library.Set(new Tone("Rhythm tone", Rhythm)); // same name as the chart's tone: used without asking
         _tones.Library.Set(new Tone("Lead boost", Solo));
         var session = new EngineSession(_engine, _settings);
-        _session = new SongSession(_engine, () => session.Status, _settings.Session);
+        _session = new SongSession(_engine, () => session.Status, _settings.Session, StandardFormats.Audio);
         _songTones = new SongTones(_settings, _tones, _session);
     }
 

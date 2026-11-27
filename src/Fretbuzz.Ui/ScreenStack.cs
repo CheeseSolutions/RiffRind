@@ -1,6 +1,6 @@
 namespace Fretbuzz.Ui;
 
-/// <summary>One screen of the app: it draws itself with the <see cref="Ui"/> every frame while it is showing.</summary>
+/// <summary>One screen of the app: it draws itself with the <see cref="Gui"/> every frame while it is showing.</summary>
 public interface IScreen
 {
     /// <summary>The screen was pushed: it is on the stack from now on.</summary>
@@ -13,7 +13,7 @@ public interface IScreen
     /// Draws a frame. <paramref name="active"/> is false while another screen is drawn over this one (see
     /// <see cref="DrawsOver"/>): the screen is visible, but the input is not its own.
     /// </summary>
-    void Draw(Ui ui, bool active);
+    void Draw(Gui ui, bool active);
 
     /// <summary>True for a screen that covers only part of the one below (a pause menu, a dialog), which is then drawn first.</summary>
     bool DrawsOver => false;
@@ -39,7 +39,7 @@ public sealed class ScreenStack
     public void Pop(int count = 1) => _pending.Add((null, count));
 
     /// <summary>Applies the changes asked for since the last frame.</summary>
-    public void Apply(Ui ui)
+    public void Apply(Gui ui)
     {
         // By index: a screen may ask for more while it enters or leaves.
         for (var i = 0; i < _pending.Count; i++)
@@ -64,8 +64,8 @@ public sealed class ScreenStack
         _pending.Clear();
     }
 
-    /// <summary>Draws the top screen, after the ones it draws over. Call between <see cref="Ui.Begin"/> and <see cref="Ui.End"/>.</summary>
-    public void Draw(Ui ui)
+    /// <summary>Draws the top screen, after the ones it draws over. Call between <see cref="Gui.Begin"/> and <see cref="Gui.End"/>.</summary>
+    public void Draw(Gui ui)
     {
         Apply(ui);
         if (_screens.Count == 0) return;
@@ -81,7 +81,7 @@ public sealed class ScreenStack
     }
 
     /// <summary>Closes every screen (at exit, while what they hold can still be released).</summary>
-    public void Clear(Ui ui)
+    public void Clear(Gui ui)
     {
         Apply(ui);
         Pop(_screens.Count);

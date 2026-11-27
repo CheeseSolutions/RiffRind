@@ -209,27 +209,26 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         NativeMemory.Free(_filterHook); _filterHook = null;
     }
 
-    public void FillStatus(ref EngineStatus status)
+    public BackendStatus GetStatus(int frames, int sampleRate)
     {
-        status.Backend = BackendKind.PipeWire;
-        status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
-        if (_loop == 0) return;
+        var status = BackendStatus.Stopped();
+        if (_loop == 0) return status;
         Pw.ThreadLoopLock(_loop);
         try
         {
             status.State = _running ? EngineState.Running : LastError is null ? EngineState.Stopped : EngineState.Error;
-            if (!_running) return;
+            if (!_running) return status;
             var desired = _graph.DesiredLinks(_ourNodeId, _inputs, _config.OutputDevice);
             var ours = _graph.Ports.Values.Where(p => p.NodeId == _ourNodeId).ToList();
             for (var k = 0; k < _inputs.Count; k++)
             {
                 var portId = ours.FirstOrDefault(p => !p.IsOutput && p.Name == PwGraph.InputPortName(k))?.Id;
-                status.Inputs[k].Connected = desired.Any(l => l.InputPort == portId && _links.ContainsKey(l)) ? 1 : 0;
+                status.SetInput(k, desired.Any(l => l.InputPort == portId && _links.ContainsKey(l)));
             }
             var outIds = ours.Where(p => p.IsOutput).Select(p => p.Id).ToHashSet();
-            status.OutputConnected = desired.Any(l => outIds.Contains(l.OutputPort) && _links.ContainsKey(l)) ? 1 : 0;
-            var quantum = status.Frames > 0 ? status.Frames : _config.Frames;
-            var rate = status.SampleRate > 0 ? status.SampleRate : 48000;
+            status.OutputConnected = desired.Any(l => outIds.Contains(l.OutputPort) && _links.ContainsKey(l));
+            var quantum = frames > 0 ? frames : _config.Frames;
+            var rate = sampleRate > 0 ? sampleRate : 48000;
             if (_captureLatency is { } c) status.CaptureLatencyFrames = (float)c.Frames(quantum, rate);
             if (_playbackLatency is { } p) status.PlaybackLatencyFrames = (float)p.Frames(quantum, rate);
         }
@@ -237,6 +236,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         {
             Pw.ThreadLoopUnlock(_loop);
         }
+        return status;
     }
 
     /// <summary>Creates missing links and forgets links whose ports went away. Loop thread / lock held.</summary>

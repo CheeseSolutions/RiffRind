@@ -24,7 +24,13 @@ public sealed class EngineSession
         settings.Changed += OnSettingsChanged;
     }
 
-    public IEngine Engine { get; }
+    /// <summary>The engine itself, inside AppCore only: the screens go through this session and the services of <see cref="AppHost"/>.</summary>
+    internal IEngine Engine { get; }
+    /// <summary>How the engine runs (isolated runtime, in process).</summary>
+    public string Mode => Engine.Mode;
+    public bool IsBackendAvailable(BackendKind kind) => Engine.IsBackendAvailable(kind);
+    /// <summary>The glitch and timing counters back to zero.</summary>
+    public void ResetStats() => Engine.ResetStats();
     public string? Note { get; }
 
     /// <summary>The status as of the last <see cref="Update"/> (peaks are "since the previous one").</summary>
@@ -38,14 +44,17 @@ public sealed class EngineSession
     /// <summary>The current backend's devices, refreshed every couple of seconds.</summary>
     public IReadOnlyList<DeviceInfo> Devices => _devices;
 
-    /// <summary>Before the engine stops or restarts, with the reason (null: asked for). Whoever reads a tap finishes here.</summary>
-    public event Action<string?>? Stopping;
+    /// <summary>
+    /// Before the engine stops or restarts (true: it restarts because the audio settings changed; false: stopping was
+    /// asked for). Whoever reads a tap finishes here.
+    /// </summary>
+    public event Action<bool>? Stopping;
 
     private static double Now => Environment.TickCount64 / 1000.0;
 
     public void Start()
     {
-        Stopping?.Invoke("the audio settings changed");
+        Stopping?.Invoke(true);
         _seats = _settings.Seats;
         Error = Engine.Start(_settings.Machine.ToEngineConfig(_seats));
         Started = Error is null;
@@ -54,7 +63,7 @@ public sealed class EngineSession
 
     public void Stop()
     {
-        Stopping?.Invoke(null);
+        Stopping?.Invoke(false);
         Engine.Stop();
         Started = false;
     }

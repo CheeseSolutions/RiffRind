@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Fretbuzz.Dsp.Resampling;
 
 /// <summary>2× up/down sampler state for one channel: two allpass chains with alternating coefficients.</summary>
-public sealed class Halfband
+internal sealed class Halfband
 {
     private readonly float[] _coefs;
     private readonly float[] _upX, _upY, _downX, _downY;

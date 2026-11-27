@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.Wav;
 using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Engine;
 
@@ -19,7 +20,7 @@ public sealed class TakeRecording : IDisposable
     {
         _engine = engine;
         _settings = settings;
-        engine.Stopping += Stop; // the tap goes with the engine's stream
+        engine.Stopping += restarting => Stop(audioStopped: restarting); // the tap goes with the engine's stream
     }
 
     public bool IsRecording => _recorder is not null;
@@ -32,60 +33,63 @@ public sealed class TakeRecording : IDisposable
     /// <summary>The take that ended last.</summary>
     public TakeResult? Last { get; private set; }
     /// <summary>What went wrong starting or ending a take, or null.</summary>
-    public string? Message { get; set; }
+    public Problem? Problem { get; private set; }
 
-    public static string Time(double seconds) => $"{(int)seconds / 60}:{seconds % 60:00.0}";
-
-    /// <summary>Starts a take; false (with a <see cref="Message"/>) if it couldn't.</summary>
+    /// <summary>Starts a take; false (with a <see cref="Problem"/>) if it couldn't.</summary>
     public bool Start()
     {
         if (IsRecording) return true;
         ref readonly var status = ref _engine.Status;
         if (!_engine.IsRunning || status.SampleRate <= 0)
         {
-            Message = "The audio is off.";
+            Problem = new Problem(ProblemKind.AudioOff);
             return false;
         }
         var m = _settings.Machine;
-        var plan = TakePlan.Create(m.RecordingFolder, m.RecordMode, Math.Max(1, Math.Min(_settings.Seats.Count, EngineAbi.MaxInputs)), status.SampleRate, DateTime.Now);
-        Message = null;
+        var plan = TakePlan.Create(m.RecordMode, Math.Max(1, Math.Min(_settings.Seats.Count, EngineAbi.MaxInputs)), status.SampleRate);
+        Problem = null;
         Last = null;
         var tap = _engine.Engine.OpenTap(plan.Tap);
         if (tap is null)
         {
-            Message = "Could not start recording: too many taps are in use.";
+            Problem = new Problem(ProblemKind.NoFreeTap);
             return false;
         }
         try
         {
-            _recorder = new TakeRecorder(tap.Ring, plan.TapChannels, plan.Files, status.SampleRate);
+            // "2026-11-16 14-03-22 DI.wav", "... Processed.wav": one take, its tracks side by side.
+            var files = WavWriter.InFolder(m.RecordingFolder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} ", status.SampleRate);
+            _recorder = new TakeRecorder(tap.Ring, plan, files, status.SampleRate);
             _tap = tap;
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             tap.Dispose();
-            Message = $"Could not start recording: {e.Message}";
+            Problem = new Problem(ProblemKind.RecordingNotStarted, e.Message);
             return false;
         }
     }
 
-    /// <summary>Ends the take (if any): the files are closed and stay usable. <paramref name="reason"/> goes into the <see cref="Message"/>.</summary>
-    public void Stop(string? reason = null)
+    /// <summary>
+    /// Ends the take (if any): the files are closed and stay usable. <paramref name="audioStopped"/>: it ends because
+    /// the audio did (a <see cref="ProblemKind.RecordingStopped"/>), not because the player stopped it.
+    /// </summary>
+    public void Stop(bool audioStopped = false)
     {
         if (_recorder is null) return;
         Last = _recorder.Stop();
         _recorder = null;
         _tap?.Dispose();
         _tap = null;
-        if (Last.Error is not null) Message = $"Recording failed: {Last.Error}. The files hold what was written before.";
-        else if (reason is not null) Message = $"Recording stopped: {reason}. Saved {Time(Last.Seconds)}.";
+        if (Last.Error is not null) Problem = new Problem(ProblemKind.RecordingFailed, Last.Error);
+        else if (audioStopped) Problem = new Problem(ProblemKind.RecordingStopped, Seconds: Last.Seconds);
     }
 
     /// <summary>Every frame: a take ends when the audio does.</summary>
     public void Update()
     {
-        if (IsRecording && !_engine.IsRunning) Stop("the audio stopped");
+        if (IsRecording && !_engine.IsRunning) Stop(audioStopped: true);
     }
 
     public void Dispose() => Stop();

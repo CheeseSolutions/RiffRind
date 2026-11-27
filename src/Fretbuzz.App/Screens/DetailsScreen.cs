@@ -20,8 +20,9 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
 
     private readonly List<(string Text, Tone Tone)> _engine = [], _songs = [], _plugins = [], _files = [];
     private float _age = 1;
+    private (string, Tone)? _keys;
 
-    public void Draw(Ui.Ui ui, bool active)
+    public void Draw(Gui ui, bool active)
     {
         var app = shell.App;
         if ((_age += shell.Dt) >= 0.5f)
@@ -29,9 +30,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
             _age = 0;
             Rebuild();
         }
-        var content = ui.Content.Inset(24, 20);
-        var width = Math.Min(900, content.W);
-        ui.BeginPanel(new RectF(content.X + (content.W - width) / 2, content.Y, width, content.H));
+        ui.BeginPanel(ui.Column(900));
         ui.Label(shell.T("details.title"), TextStyle.Title);
         ui.BeginScroll("details", ui.Remaining);
 
@@ -39,14 +38,18 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         Lines(ui, _engine);
         ui.FocusByDefault();
         ui.BeginDisabled(!app.Engine.IsRunning);
-        if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.Engine.ResetStats();
+        if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.ResetStats();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.songs"), TextStyle.Heading);
         Lines(ui, _songs);
         ui.BeginDisabled(app.Songs.Scanning);
-        if (ui.Button(shell.T("details.songs.full"))) app.Songs.Rescan(full: true);
+        if (ui.Button(shell.T("details.songs.full")))
+        {
+            _keys = null;
+            app.Songs.Rescan(full: true);
+        }
         ui.EndDisabled();
 
         ui.Space(8);
@@ -59,7 +62,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         ui.Space(8);
         ui.Label(shell.T("details.files"), TextStyle.Heading);
         Lines(ui, _files);
-        if (ui.Button(shell.T("details.files.open")) && Shell.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
+        if (ui.Button(shell.T("details.files.open")) && FileManager.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
@@ -67,7 +70,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         if (active && ui.Back()) shell.Screens.Pop();
     }
 
-    private static void Lines(Ui.Ui ui, List<(string Text, Tone Tone)> lines)
+    private static void Lines(Gui ui, List<(string Text, Tone Tone)> lines)
     {
         var theme = ui.Theme;
         foreach (var (text, tone) in lines)
@@ -86,10 +89,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         var library = app.Songs;
         var (done, total) = library.Progress;
         _songs.Add((library.Scanning ? $"{shell.T("songs.scanning")} {done} / {total}" : $"{shell.Songs.Count} {shell.T("songs.count")}", Tone.Text));
-        var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keyError);
-        _songs.Add(keys is not null
-            ? ($"Rocksmith keys: {RocksmithKeys.DefaultPath}{(keys.SngMac is null ? " (no Mac key)" : "")}", Tone.Dim)
-            : ($"Rocksmith keys missing: {keyError}", Tone.Warn));
+        _songs.Add(_keys ??= Keys());
         var errors = library.Errors;
         if (errors.Count > 0) _songs.Add(($"{errors.Count} {shell.T("details.songs.failed")}", Tone.Warn));
         // A file that only waits for the keys is not broken.
@@ -103,14 +103,24 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _plugins.Add(($"C# plugins: {app.Plugins.Folder}", Tone.Dim));
         if (!catalog.Scanning)
             foreach (var (path, error) in catalog.Errors.Take(MaxListed)) _plugins.Add(($"{Path.GetFileName(path)}: {error}", Tone.Warn));
-        foreach (var line in app.Tones.Chains.Native.Log) _plugins.Add((line, Tone.Dim));
+        foreach (var line in app.Tones.NativeLog) _plugins.Add((line, Tone.Dim));
 
         _files.Clear();
         _files.Add((app.Paths.MachineFile, Tone.Dim));
         foreach (var profile in app.Settings.Profiles) _files.Add((app.Paths.ProfileFile(profile.Id), Tone.Dim));
         _files.Add((app.Paths.TonesDirectory, Tone.Dim));
-        if (app.Settings.LoadMessage is { } load) _files.Add((load, Tone.Warn));
-        if (app.Settings.SaveError is { } save) _files.Add((save, Tone.Warn));
+        if (app.Settings.LoadProblem is { } load) _files.Add((shell.Say(load), Tone.Warn));
+        if (app.Settings.SaveProblem is { } save) _files.Add((shell.Say(save), Tone.Warn));
+        if (app.Progress.Problem is { } progress) _files.Add((shell.Say(progress), Tone.Warn));
+    }
+
+    /// <summary>Whether the Rocksmith keys are there: read when the screen opens and on a full rescan, not twice a second.</summary>
+    private static (string, Tone) Keys()
+    {
+        var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keyError);
+        return keys is not null
+            ? ($"Rocksmith keys: {RocksmithKeys.DefaultPath}{(keys.SngMac is null ? " (no Mac key)" : "")}", Tone.Dim)
+            : ($"Rocksmith keys missing: {keyError}", Tone.Warn);
     }
 
     private void Engine(List<(string Text, Tone Tone)> lines)
@@ -119,7 +129,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         var session = app.Engine;
         var s = session.Status;
         lines.Clear();
-        lines.Add(($"Engine: {session.Engine.Mode}{(session.Note is null ? " (isolated runtime)" : $" - {session.Note}")}", Tone.Dim));
+        lines.Add(($"Engine: {session.Mode}{(session.Note is null ? " (isolated runtime)" : $" - {session.Note}")}", Tone.Dim));
         if (!session.IsRunning)
         {
             lines.Add(session.Error is { } error ? ($"{shell.T("toast.audio.failed")}: {error}", Tone.Warn) : (shell.T("settings.status.stopped"), Tone.Dim));

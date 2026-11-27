@@ -37,6 +37,17 @@ public static class SongFormats
     /// <summary>Imports every song in <paramref name="path"/> with the format that accepts it (see <see cref="ISongFormat.Import"/>).</summary>
     public static List<Song> Import(this IReadOnlyList<ISongFormat> formats, string path, List<string> warnings) =>
         (formats.FormatOf(path) ?? throw new NotSupportedException($"{Path.GetFileName(path)} isn't a song file Fretbuzz knows")).Import(path, warnings);
+
+    /// <summary>
+    /// Song <paramref name="index"/> of a file as the game plays it: on the music the user added, if any (ADR 0015).
+    /// The library's <see cref="SongLibrary.Open"/> for a file that isn't in a library (tools, tests).
+    /// </summary>
+    public static Song OpenAsPlayed(this IReadOnlyList<ISongFormat> formats, string path, int index = 0)
+    {
+        var songs = formats.Import(path, []);
+        if (index >= songs.Count) throw new InvalidDataException($"{Path.GetFileName(path)} has {songs.Count} songs, not {index + 1}");
+        return Sync.AddedAudioFile.Apply(songs[index], path, Sync.AddedAudioFile.Load(path, index));
+    }
 }
 
 /// <summary>A file can't be imported until the user sets something up (e.g. Rocksmith keys). Scans retry it.</summary>

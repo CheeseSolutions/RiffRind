@@ -35,6 +35,17 @@ public sealed record Gear
     public int[]? Tuned { get; set; }
     public double TunedCents { get; set; }
 
+    /// <summary>
+    /// The gear as another instrument: in that instrument's standard tuning, and no longer known to be tuned (a tuning
+    /// of the other instrument doesn't fit it).
+    /// </summary>
+    public Gear WithInstrument(Instrument instrument) =>
+        instrument == Instrument ? this : this with { Instrument = instrument, TuningId = StandardTuning(instrument).Id, Tuned = null };
+
+    /// <summary>The gear in <paramref name="tuning"/>; a preset's instrument comes with it (a custom tuning keeps the gear's).</summary>
+    public Gear WithTuning(Tuning tuning) =>
+        this with { TuningId = tuning.Id, Instrument = tuning.IsCustom ? Instrument : tuning.Instrument };
+
     public static Tuning StandardTuning(Instrument instrument) =>
         TuningPresets.All.FirstOrDefault(t => t.Instrument == instrument) ?? TuningPresets.Default;
 

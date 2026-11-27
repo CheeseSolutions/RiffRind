@@ -1,5 +1,5 @@
 using Fretbuzz.Engine;
-using Fretbuzz.Game.Playback;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;
@@ -12,7 +12,7 @@ namespace Fretbuzz.AppCore;
 public sealed class PartAudition : IDisposable
 {
     private readonly EngineSession _engine;
-    private NativeFloatRing _feed;
+    private EngineFeed? _feed;
     private Task<float[]>? _render;
     private int _rate, _length, _seat;
 
@@ -28,12 +28,12 @@ public sealed class PartAudition : IDisposable
         get
         {
             Hand();
-            return _render is not null || (!_feed.IsNull && _feed.Count > 0);
+            return _render is not null || (_feed is not null && _feed.Ring.Count > 0);
         }
     }
 
     /// <summary>Where the audition is, in the part's (chart) time.</summary>
-    public double Time => _feed.IsNull || _rate <= 0 ? From : From + (_length - _feed.Count) / (double)_rate;
+    public double Time => _feed is null || _rate <= 0 ? From : From + (_length - _feed.Ring.Count) / (double)_rate;
     public double From { get; private set; }
 
     /// <summary>
@@ -60,17 +60,15 @@ public sealed class PartAudition : IDisposable
         _render = null;
         if (!render.IsCompletedSuccessfully || !_engine.IsRunning) return;
         var samples = render.Result;
-        _feed = _engine.Engine.CreateFeed(_seat, samples.Length);
-        if (!_feed.IsNull) _length = _feed.Write(samples);
+        _feed = _engine.Engine.OpenFeed(_seat, samples.Length);
+        if (_feed is not null) _length = _feed.Ring.Write(samples);
     }
 
     public void Stop()
     {
         _render = null; // a render still running is dropped when it ends
-        if (_feed.IsNull) return;
-        var feed = _feed;
-        _feed = default;
-        _engine.Engine.DestroyFeed(feed);
+        _feed?.Dispose();
+        _feed = null;
     }
 
     public void Dispose() => Stop();

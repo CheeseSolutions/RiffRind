@@ -27,34 +27,38 @@
 | Project | Responsibility | Depends on |
 |---|---|---|
 | `Music` | Pitch and instrument vocabulary: `Notes`, `Tuning`, `Instrument` | – |
-| `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath`, `IAudioReader` | – |
+| `Audio.Sources` | Audio read forward (`IAudioSource`), decoded files (`IAudioReader`), sinks (`IAudioSink`), the decoders on offer (`AudioFormat`, `AudioDecoders`) | – |
+| `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath` | Audio.Sources |
 | `Songs` | Song model, timing, `Library/` (cache, scan, `ISongFormat`) and `Sync/` (music added to a chart: sync points, retiming, the file next to the chart) | Music |
-| `Formats.Wav` | WAV reader/writer, `WavFile.ReadMono` | Dsp (`IAudioReader`) |
+| `Songs.Audio` | Audio made from a chart or matched against one, offline: `PartSynth` (a synthesized guitar), `AudioAligner` (a chart found in a recording) | Songs, Dsp |
+| `Formats.Wav` | WAV reader/writer (an `IAudioSink`), `WavFile.ReadMono`, `WavFormat` | Audio.Sources |
 | `Formats.Nam` | `.nam` JSON → `NamModel` | Dsp |
-| `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Dsp, NVorbis |
-| `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port) | – |
-| `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (added with ADR 0015) | Dsp, NLayer |
-| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (added with ADR 0015) | Dsp, SharpJaad |
+| `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Audio.Sources, NVorbis |
+| `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port), `WemFormat` | Formats.Vorbis |
+| `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (added with ADR 0015) | Audio.Sources, NLayer |
+| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (added with ADR 0015) | Audio.Sources, SharpJaad |
 | `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
 | `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
-| `Engine` | Engine contract: ABI structs, `IEngine` (+ `EngineTap`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records, plugin bridge shared memory, `SongStream`, `NativeFloatRing` | – |
-| `Audio` | Device layer: `IAudioBackend`, `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine (ABI vocabulary) |
+| `Formats.All` | What the app and the tools read (`StandardFormats`: song formats, audio decoders); only programs reference it | every format |
+| `Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
+| `Engine` | Engine contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Engine.Abi |
+| `Audio` | Device layer: `IAudioBackend` (+ `BackendStatus`), `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine.Abi |
 | `Audio.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio |
 | `Hosting` | CLAP and VST3 hosting (no engine knowledge, no JSON) | – |
 | `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
 | `Engine.InProcess` | `IEngine` over `Engine.Core` in the host process | Engine.Core |
 | `Engine.Native` | NativeAOT `fb_*` exports | Engine.Core |
-| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
+| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers on one `TapLoop`; they write into sinks they are given) | Music, Dsp, Engine.Abi, Audio.Sources |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
-| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Sync/` (finding a chart in a recording), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem/Mp3/Aac |
-| `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, `AppHost` | Engine, Plugins, Songs, Game, Analysis |
+| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession` (given the decoders), `Playback/` (player, click, test sound), `Takes/` (the take format: WAV + sidecar) | Songs, Analysis, Engine, Audio.Sources, Formats.Wav |
+| `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, where recordings and takes go, `AppHost` | Engine, Plugins, Songs, Songs.Audio, Game, Analysis, Formats.Wav |
 | `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
 | `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |
-| `Views` | Highway and tab views | Render, Game, Ui (string colours) |
-| `App` | Composition root: the screens, which formats are offered | everything above it |
+| `Views` | Highway and tab views (geometry only; the colours they are handed) | Render, Game |
+| `App` | Composition root: `Screens/` (one `IScreen` per file), `Panels/` (what several screens draw), `AppWindow`, which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 
@@ -99,4 +103,49 @@ Left as they are, on purpose:
 
 - The DSP's buffers stay in native memory: chains, NAM models and IRs are built inside the engine runtime whenever the player changes a tone, and their buffers as arrays (hundreds of KB, the large object heap) would add up to gen2 collections that suspend the audio thread. Native memory keeps that heap small and is freed when the old chain is disposed (ADR 0005). Amended 2026-11-27 (review): the buffers belong to one `NativeArena` per owner (`Fretbuzz.Dsp.Primitives`). `Fft<T>` is span-based with managed tables: they are small, and the convolver passes its native buffers to it as spans.
   Amended again 2026-11-27 (asked by the user): native memory doesn't call for pointer APIs. The arena hands out `NativeBuffer`s (a span that can live in a field), and everything between the backends and the kernels takes spans: `Effect.Run`/`Process(Span<float> left, Span<float> right)` (right empty = mono), `Chain.Process`, `Oversampler4x`, `Convolver.Process`, `WaveNet.Process`, `DelayLine.Init`, `SongStream.Mix`, `NativePlugin.Process`, `IBridgeProcessor`, and the engine cycle's body. The effects, `Chain`, `Oversampler4x` and `Convolver`'s surface are no longer `unsafe`. `fbbench effects` (every built-in effect, interleaved against the pointer build): no difference beyond noise; the stereo loops' bounds checks on `right` don't show next to the per-sample math. Pointers remain where memory comes from outside (`IAudioCallback`'s `float**` and device buffers, `SampleCodec`, shared memory: plugin bridges, rings, `SongStream`'s header; the CLAP/VST3 and `fb_*` ABIs) and inside two kernels over their own arena: `WaveNet` (frame-major SIMD over a dozen buffers per layer; its vector arithmetic is behind `Dsp.Simd`'s `IFrame`, see ADR 0006) and `Convolver.ComplexMac` (spans and refs measured 5–8 % slower with a 500 ms IR); `DelayLine` reads through its pointer because the mask, not a bounds check, keeps an index in range.
-- Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`.
+- Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`. (Closed 2026-11-27, see the package 6 amendment below; the UI-class items went with ADR 0012's AppCore.)
+
+## Amendment (2026-11-27, branch `cleanup-2`, package 5)
+
+The engine contract, split by who needs what (`docs/cleanup-2.md` §5):
+
+- **`Engine.Abi`** holds the vocabulary: blittable structs, the clock, futexes and the shared memory types. `Audio` and `Analysis` reference only it, not the host API. Allocating a plugin bridge is internal to the engine; rings and the song stream keep public `Allocate` because tests stand in for the engine (`SongStream.Mix` stays with the layout it reads).
+- **`IEngine` is the sum of roles:** `IEngineControl`, `IEngineStreams`, `IEngineChains`, `IEnginePluginBridges` and `IEngineNativePlugins`. A consumer takes the role it uses: `SongSession` and `PlayDetection` take streams, `ToneEditor` takes chains, `PluginHost` takes bridges, and `NativeHost` takes native plugins.
+- **Everything shared has an owner.** `OpenFeed` → `EngineFeed` and `OpenSongStream` → `EngineSongStream` work like `OpenTap`.
+- **Blocks keep their place.** A block the engine can't build (unknown type, a plugin that is missing or failed) becomes a silent `MissingBlock`, so the index in the `ChainSpec` is the index in the engine. `ToneEditor` no longer re-derives the skip rules.
+- **What only the engine needs is `BlockSpec.Wiring`** (`BlockWiring`: bridge, instance, stereo). The plugin hosts set it on the copy they send. `ChainSpec.Stored()` drops it, and the tone library stores nothing else.
+- **One path into the core.** `InProcessEngine` goes through `EngineApi`, like the exports. `EngineApi.LastError` (`Fail`) is the only error store.
+- **Backends report, the engine decides.** `IAudioBackend.GetStatus` returns a `BackendStatus` (state, latencies, connections), and `EngineApi` merges it into `EngineStatus`. A backend no longer writes the engine's struct.
+
+## Amendment (2026-11-27, branch `cleanup-2`, package 6)
+
+How audio files are composed (`docs/cleanup-2.md` §6):
+
+- **`Audio.Sources`** holds `IAudioSource`/`IAudioReader` (moved out of `Dsp`), `IAudioSink` and the decoder registry (`AudioFormat`, `AudioDecoders`). A format depends on it, not on the DSP.
+- **Decoders are composed at the edge, like song formats.** Each format project offers an `AudioFormat`. `Formats.All.StandardFormats` lists the song formats and decoders the app and tools offer. `AppHost` and `SongSession` are given the decoders, so Game no longer references Vorbis/Wem/MP3/AAC.
+- **Analysis writes no files.** `TakeRecorder` gets a `TakePlan` (the tap and its tracks) and opens its sinks through the caller (`WavWriter.InFolder`). `LiveDetector.StartRecording` gets a sink opener. File names and folders belong to AppCore (`TakeRecording`, `AppHost.StartTake`). Both writers stop at a full sink and say so.
+- **One tap-consumer loop** (`TapLoop`, internal to Analysis) runs the tuner, the detector and the recorder.
+- **`Songs.Audio`** holds the offline audio made from a chart (`PartSynth`) or matched against one (`AudioAligner`). `Track.AttackPitch`/`HarmonicInterval` (Songs) are the chart facts that both detection and the synth use.
+
+## Amendment (2026-11-27, branch `cleanup-2`, package 8)
+
+Names and structure (`docs/cleanup-2.md` §8):
+
+- **Principle 5 applied to the UI.** `Fretbuzz.Ui.Ui` is `Gui` (files `Gui*.cs`).
+- **App.**
+  - `Screens/` holds only screens, one per file.
+  - What several screens draw is in `Panels/`: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel`, `TunerPanel`.
+  - `ShellApp` is `AppWindow`, and `Shell` (it opened folders) is `FileManager`. `ShellContext` is the screens' context and keeps its name.
+- **One type per file where the file name lied.** For example, `Profile.cs` no longer holds `Tone`, `CustomTuningData` and the JSON context, and `Music/Theory.cs` is now `MusicalKey`, `ChordNamer`, `KeyFinder` and `ScaleFinder`.
+- **Vocabulary.** A *player* is anyone in the session (`SettingsStore.Players`, guests included). A *seat* is a plugged-in gear with its profile. An *input* is the engine's. `SettingsStore.Player(int player)`, `ToneEditor.Input`.
+- **Hosting.**
+  - Format-neutral helpers have their own files: `NativePluginDescription`, `NativeLog`, `Utf8`, `HostStrings`.
+  - VST3 vtable slots are named (`Slot.CreateView`).
+  - The `Vst3Hosting` facade is gone.
+  - The C# plugin bridges' process-wide instance table is `BridgeTable`; the engine's inline callback has no context.
+  - `EngineAbi.Read` and `Utf8.Read` stay apart on purpose: neither project references the other.
+- **Formats own their parsing.** Rocksmith's vocal markers are read in `Formats.Rocksmith` (`RocksmithVocals`). `Lyric` is plain data.
+- **Ui draws, AppCore grades.** The section strip shows a `StripMark`, and practice decides it (`Practice.GradeOf`).
+- **Narrower surface.**
+  - Dsp's building blocks (filters, delay lines, oversamplers, arenas) and its effect classes are internal. The `EffectCatalog` and `Effect` are the way in.
+

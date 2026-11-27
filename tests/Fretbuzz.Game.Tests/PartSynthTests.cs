@@ -1,4 +1,4 @@
-using Fretbuzz.Game.Playback;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Game.Tests;
