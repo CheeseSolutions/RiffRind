@@ -207,6 +207,7 @@ public static class AlphaTabImporter
         if (n.IsLetRing || beat.IsLetRing) t |= Technique.LetRing;
         if (n.IsStaccato) t |= Technique.Staccato;
         if (beat.Tap || n.IsLeftHandTapped) t |= Technique.Tap;
+        if (n.IsLeftHandTapped) t |= Technique.FretHandTap;
         if (beat.Slap) t |= Technique.Slap;
         if (beat.Pop) t |= Technique.Pop;
         if (beat.IsTremolo) t |= Technique.Tremolo;
@@ -249,6 +250,7 @@ public static class AlphaTabImporter
         {
             Sustain = n.IsDead || n.IsStaccato ? 0 : length,
             Techniques = t, SlideTo = slideTo, UnpitchedSlideTo = unpitched, Bend = bend, MaxBend = maxBend, Finger = finger,
+            Stroke = beat.PickStroke switch { AlphaTab.Model.PickStroke.Up => Stroke.Up, AlphaTab.Model.PickStroke.Down => Stroke.Down, _ => Stroke.Unknown },
         };
     }
 

@@ -95,7 +95,7 @@ public static class FingeringPlanner
             var e = new Event { First = i, Count = j - i, Time = notes[i].Time };
             for (var k = i; k < j; k++)
             {
-                if (notes[k].Has(Technique.Tap)) picking[k] = true;
+                if (Tapped(notes[k])) picking[k] = true;
                 if (Fretted(notes[k]) && notes[k].SlideTarget > 0 && e.Slide == 0)
                 {
                     e.Slide = notes[k].SlideTarget - notes[k].Fret;
@@ -156,7 +156,9 @@ public static class FingeringPlanner
         return new Fingering(fingers, picking, fromChart, [.. positions.OrderBy(p => p.Time)]);
     }
 
-    private static bool Fretted(in Note note) => note.Fret > 0 && !note.Has(Technique.Tap);
+    /// <summary>Tapped by the picking hand.</summary>
+    private static bool Tapped(in Note note) => note.Has(Technique.Tap) && !note.Has(Technique.FretHandTap);
+    private static bool Fretted(in Note note) => note.Fret > 0 && !Tapped(note);
 
     /// <summary>The ways to hold an event's notes, each with what it costs by itself.</summary>
     private static void Candidates(Event e, Note[] notes, int strings, HandPosition[] hands, bool useChart)
@@ -188,7 +190,7 @@ public static class FingeringPlanner
             for (var k = 0; k < e.Count; k++)
             {
                 ref readonly var note = ref notes[e.First + k];
-                if ((uint)note.String < (uint)frets.Length) frets[note.String] = note.Has(Technique.Tap) ? -1 : note.Fret;
+                if ((uint)note.String < (uint)frets.Length) frets[note.String] = Tapped(note) ? -1 : note.Fret;
             }
             var perString = new int[frets.Length];
             if (ChordFingerings.Assign(frets, perString))

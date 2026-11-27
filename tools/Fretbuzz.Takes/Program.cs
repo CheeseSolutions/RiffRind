@@ -78,7 +78,7 @@ if (args.Contains("--theory"))
 }
 
 // --fingering <song file> [track] [--from seconds] [--to seconds]: the fingering the ghost hands play (docs/ghost-hands.md):
-// per note the string, fret and finger (* = the chart's own), and the hand's shifts.
+// per note the string, fret, finger and the pick's stroke (v down, ^ up; * = the chart's own), and the hand's shifts.
 // --fingering <song file> --score: every part fingered without the chart's fingers and hand positions, against them:
 // how often the planner agrees with the chart (the measure of the planner).
 if (args.Contains("--fingering"))
@@ -165,7 +165,12 @@ if (args.Contains("--fingering"))
             shift++;
         }
         var finger = chart.Fingering.Picking[i] ? "tap" : chart.Fingering.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
-        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger}{(chart.Fingering.FromChart[i] ? "*" : "")}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
+        // The picking hand's stroke at the note: v down, ^ up (* = the chart's own), ~ tremolo, m palm muted; nothing: not picked.
+        var stroke = "";
+        foreach (var e in chart.Picking.Events)
+            if (Math.Abs(e.Time - n.Time) < 0.003 && n.String >= e.LowString && n.String <= e.HighString)
+                stroke = $"{(e.Up ? "^" : "v")}{(e.FromChart ? "*" : "")}{(e.Tremolo ? "~" : "")}{(e.PalmMute ? "m" : "")}";
+        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (chart.Fingering.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
     }
     return;
 }

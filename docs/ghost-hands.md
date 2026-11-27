@@ -212,12 +212,38 @@ tapping fingers.
 Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
 flick, the picking hand (G4). The draw cost is still unmeasured.
 
+## Stage G4: the picking hand (2026-11-27)
+
+`Fretbuzz.Game/Hands/Picking` (`ChartData.Picking`): the strokes of a pick, built once; `At(time, ref PickPose)`
+per frame (where the pick is across the strings, whether it goes through them, the palm mute).
+
+- **Picked** are the notes that aren't hammer-ons, pull-offs, taps, or run into by a tie or a linked slide. Notes
+  struck together are one stroke over their strings (a strum takes 12 ms a string longer).
+- **The stroke**: the chart's own where it says; else down when there is time (notes 0.22 s apart and more), and
+  in a faster run down on the even places of the beat and up on the odd ones, counted in the run's note length
+  (sixteenths: down-up-down-up from the beat; a run entering off the beat starts up).
+- **Tremolo** swings the pick over its string as long as the note lasts (13 strokes a second).
+- **Palm mute**: the hand comes down toward the bridge, a pale bar across the strings where its heel lies; it stays
+  down between muted strokes.
+- Between strokes the pick lifts and goes to the side its next stroke starts from.
+
+Model and importers: `Note.Stroke` (Guitar Pro pick strokes on single notes; Rocksmith's pick direction from SNG
+and XML, where only "up" (1) says anything: every note carries 0), `Technique.FretHandTap` (Guitar Pro's
+left-hand tap: such a note is the fretting hand's). Hurricane's lead has no up-strokes of its own, so the rules
+are **not measured against a chart**; a Guitar Pro file with written strokes would do it. Fixed on the way: the
+Rocksmith XML reader took `slap="-1"`/`pluck="-1"` (the toolkit's "not set") as set.
+
+`--fingering` lists the stroke per note (v down, ^ up, * the chart's, ~ tremolo, m palm muted).
+
+Not yet: fingerstyle and bass (index and middle alternating), slap and pop, the pick's tilt, strums that leave
+strings out, sweeps (one stroke over notes on neighbouring strings in a row), hybrid picking.
+
 ## Stages
 
 | Stage | What | State |
 |---|---|---|
 | G1 | Look: smooth body, rig, static poses, direction setting | perspective accepted; palm room and picking hand open |
 | G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | done |
-| G3 | Fretting hand in motion | done, waits for the user |
-| G4 | Picking hand: model fields, importers, strokes | |
+| G3 | Fretting hand in motion | done |
+| G4 | Picking hand: model fields, importers, strokes | done (pick only), waits for the user |
 | G5 | Tapping, harmonics, thumb, 7–8 strings, wait mode | |

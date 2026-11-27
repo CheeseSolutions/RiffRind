@@ -151,11 +151,11 @@ internal sealed class Sng
                 var chord = r.I32(); var chordNotes = r.I32(); var phrase = r.I32(); var iteration = r.I32();
                 r.Skip(2 * 2 + 2 + 2 + 2);
                 var slideTo = r.I8(); var unpitched = r.I8(); var leftHand = r.I8(); r.I8();
-                r.U8(); r.I8(); r.I8(); // pick direction, slap, pluck
+                var pick = (sbyte)r.U8(); r.I8(); r.I8(); // pick direction, slap, pluck
                 var vibrato = r.I16();
                 var sustain = r.F32(); var maxBend = r.F32();
                 var bends = r.Array(static r => ReadBend(r));
-                return new SngNote(mask, time, str, fret, chord, chordNotes, phrase, iteration, slideTo, unpitched, leftHand, vibrato, sustain, maxBend, bends);
+                return new SngNote(mask, time, str, fret, chord, chordNotes, phrase, iteration, slideTo, unpitched, leftHand, vibrato, sustain, maxBend, bends) { Pick = pick };
             });
             r.Array(static r => r.F32());
             r.Array(static r => r.I32());
@@ -205,7 +205,11 @@ internal readonly record struct SngSection(string Name, float Start, float End);
 internal readonly record struct SngAnchor(float Start, float End, sbyte Fret, int Width);
 internal readonly record struct SngFingerprint(int Chord, float Start, float End);
 internal readonly record struct SngNote(uint Mask, float Time, sbyte String, sbyte Fret, int Chord, int ChordNotes, int Phrase, int Iteration,
-    sbyte SlideTo, sbyte UnpitchedSlideTo, sbyte LeftHand, short Vibrato, float Sustain, float MaxBend, SngBendValue[] Bends);
+    sbyte SlideTo, sbyte UnpitchedSlideTo, sbyte LeftHand, short Vibrato, float Sustain, float MaxBend, SngBendValue[] Bends)
+{
+    /// <summary>The pick's direction: 1 up; 0 is both "down" and "not said" (every note has it), −1 nothing.</summary>
+    public sbyte Pick { get; init; } = -1;
+}
 internal sealed record SngLevel(int Difficulty, SngAnchor[] Anchors, SngFingerprint[] HandShapes, SngFingerprint[] Arpeggios, SngNote[] Notes);
 
 internal readonly record struct SngVocal(float Time, float Length, string Lyric);

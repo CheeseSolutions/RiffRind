@@ -43,6 +43,8 @@ public sealed class ChartData
     public Fingering Fingering { get; }
     /// <summary>How the fretting hand moves through the chart.</summary>
     public HandMotion Hands { get; }
+    /// <summary>How the picking hand plays the chart.</summary>
+    public Picking Picking { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -83,6 +85,7 @@ public sealed class ChartData
         Theory = new ChartTheory(song, track);
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString);
+        Picking = new Picking(Notes, Chords, Beats, NextOnString);
     }
 
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>

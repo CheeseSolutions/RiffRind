@@ -15,7 +15,8 @@ namespace Fretbuzz.Views;
 /// can (<see cref="HandRig.Flex"/>).
 /// The fretting hand is where the chart's motion plan has it (<see cref="Fretbuzz.Game.Hands.HandMotion"/>: fingers
 /// prepare, stay planted, slide, relax; the hand fades out in rests), and a pressing finger goes with its string's bend or
-/// vibrato; the picking hand only follows the string (docs/ghost-hands.md).
+/// vibrato; the picking hand's pick goes through the strings as the chart's picking plan has it
+/// (<see cref="Fretbuzz.Game.Hands.Picking"/>: strokes down and up, strums, tremolo, palm mutes) (docs/ghost-hands.md).
 /// </summary>
 public sealed partial class HighwayView
 {
@@ -24,8 +25,8 @@ public sealed partial class HighwayView
     /// <summary>Fingers are drawn thinner than real ones, so the strings under them stay readable.</summary>
     private const float HandSlim = 1f;
     private const float FrettingScale = HandScale * 0.8f;
-    /// <summary>The hand takes a pose this long before its notes, and eases into it over about this long (seconds).</summary>
-    private const float HandLead = 0.12f, HandEase = 0.05f;
+
+
     /// <summary>How far a free finger's tip stays off the strings, and how far apart the hand's surfaces melt together.</summary>
     private const float HoverFront = 0.3f, HandBlend = 0.05f;
 
@@ -33,9 +34,8 @@ public sealed partial class HighwayView
     private readonly float[] _fingerPress = new float[4];
     private Vector3 _pick;
     private Fretbuzz.Game.Hands.HandPose _handPose;
+    private Fretbuzz.Game.Hands.PickPose _pickPose;
     private float _handPresence, _tapping, _restString = 2.5f;
-    private ChartData? _handsChart;
-    private double _handsTime;
 
     private void DrawHands(ChartData chart, double time)
     {
@@ -123,18 +123,22 @@ public sealed partial class HighwayView
 
         // The picking hand: over the string being played, at the very edge of the picture on the bridge's side (the
         // pick just inside it, the hand itself mostly past it).
-        var struck = Math.Max(0, ChartData.LowerBound(chart.Notes, time + HandLead, static note => note.Time) - 1);
-        var pickString = Math.Clamp(chart.Notes[struck].String, 0, n - 1);
-        var snap = !ReferenceEquals(chart, _handsChart) || time < _handsTime || time - _handsTime > 0.5;
-        var ease = snap ? 1f : 1 - MathF.Exp(-(float)(time - _handsTime) / HandEase);
-        _handsChart = chart;
-        _handsTime = time;
+        chart.Picking.At(time, ref _pickPose);
         var pickX = _camX + Mirror * (_halfView - 0.3f);
-        var pickY = StringY(pickString, n, pickX);
-        var pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) + 0.03f);
-        _pick = Vector3.Lerp(_pick, pick, ease);
+        var pickY = RowHeight(_pickPose.Row, n, pickX);
+        // Through the strings at a stroke, lifted off them in between.
+        _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) + 0.02f + (1 - _pickPose.Through) * 0.1f);
         _tapping = _handPose.Tap.Placed;
-        DrawPickingHand(Vector3.UnitZ, Vector3.Normalize(new Vector3(0, 0.2f, 1)), Vector3.UnitY);
+        // A palm mute: the hand comes down, its heel on the strings toward the bridge (a pale bar across them).
+        var mute = _pickPose.Mute;
+        DrawPickingHand(Vector3.UnitZ, Vector3.Normalize(new Vector3(Mirror * 0.7f * mute, 0.2f, 1 - 0.6f * mute)), Vector3.UnitY);
+        if (mute > 0.01f)
+        {
+            var heelX = pickX + Mirror * 0.22f;
+            float top = RowHeight(-0.3f, n, heelX), bottom = RowHeight(n - 0.7f, n, heelX);
+            var color = new Vector4(1, 1, 1, 0.3f * mute * _handPresence * (1 - _handPose.Tap.Placed));
+            _handMarks.Add(new Vector3(heelX, top, LineZ(heelX, top) + 0.03f), 0.035f, new Vector3(heelX, bottom, LineZ(heelX, bottom) + 0.03f), 0.035f, color);
+        }
 
         // Tapping: the picking hand comes onto the neck over the lowest string's edge, one finger on the tapped note
         // (the others hang beside it), and goes back to the strings afterwards.
