@@ -1,7 +1,7 @@
 using Fretbuzz.Dsp.Spectral;
 using System.Numerics.Tensors;
 
-namespace Fretbuzz.Game.Sync;
+namespace Fretbuzz.Songs.Audio;
 
 /// <summary>
 /// What <see cref="AudioAligner"/> hears in a recording, every <see cref="Hop"/> seconds: how strong each of the

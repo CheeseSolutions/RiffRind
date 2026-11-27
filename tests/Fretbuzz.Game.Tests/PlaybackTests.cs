@@ -2,6 +2,7 @@ using Fretbuzz.Dsp;
 using Fretbuzz.Dsp.Resampling;
 using Fretbuzz.Engine;
 using Fretbuzz.Game.Playback;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Game.Tests;
 

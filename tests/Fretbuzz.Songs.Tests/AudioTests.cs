@@ -1,7 +1,8 @@
 using Fretbuzz.Dsp;
 using Fretbuzz.Formats.Wem;
-using Fretbuzz.Game.Playback;
+using Fretbuzz.Formats.All;
 using NVorbis;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Songs.Tests;
 
@@ -11,7 +12,7 @@ public sealed class AudioTests
 
     private static (float[] Samples, long Frames) Decode(byte[] ogg)
     {
-        using var reader = SongAudioDecoder.Open(new MemoryStream(ogg), "ogg");
+        using var reader = StandardFormats.Audio.Open(new MemoryStream(ogg), "ogg");
         Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
         return (reader.ReadAll(), reader.Frames);
     }
@@ -52,7 +53,7 @@ public sealed class AudioTests
     public void Wem_audio_reads_through_the_song_audio_api()
     {
         var wem = OggToWem.Convert(Ogg, modPackets: true, inlineCodebooks: false);
-        using var reader = SongAudioDecoder.Open(new MemoryStream(WemToOgg.Convert(wem.Wem, wem.Library)), "ogg");
+        using var reader = StandardFormats.Audio.Open(new MemoryStream(WemToOgg.Convert(wem.Wem, wem.Library)), "ogg");
         Assert.Equal(66150, reader.Frames);
     }
 
@@ -80,7 +81,7 @@ public sealed class AudioTests
         w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(48000); w.Write(48000 * 4); w.Write((short)4); w.Write((short)16);
         w.Write("data"u8); w.Write(8); w.Write((short)16384); w.Write((short)-16384); w.Write((short)0); w.Write((short)32767);
         wav.Position = 0;
-        using var reader = SongAudioDecoder.Open(wav, "wav");
+        using var reader = StandardFormats.Audio.Open(wav, "wav");
         Assert.Equal((2, 48000, 2L), (reader.Channels, reader.SampleRate, reader.Frames));
         Assert.Equal([0.5f, -0.5f, 0f, 32767 / 32768f], reader.ReadAll());
     }
@@ -90,7 +91,7 @@ public sealed class AudioTests
     {
         // 1.5 s of a 440 Hz sine, stereo, 44.1 kHz (ffmpeg + LAME).
         var path = Path.Combine(AppContext.BaseDirectory, "Data", "tone.mp3");
-        using var reader = SongAudioDecoder.Open(path);
+        using var reader = StandardFormats.Audio.Open(path);
         Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
         Assert.InRange(reader.Frames, 44100 * 3 / 2, 44100 * 3 / 2 + 4000);   // the encoder pads a little
         var all = reader.ReadAll();
@@ -119,7 +120,7 @@ public sealed class AudioTests
     public void M4a_files_read_and_seek_to_the_exact_frame()
     {
         // The same sine as AAC in an MP4 container (ffmpeg's encoder).
-        using var reader = SongAudioDecoder.Open(Path.Combine(AppContext.BaseDirectory, "Data", "tone.m4a"));
+        using var reader = StandardFormats.Audio.Open(Path.Combine(AppContext.BaseDirectory, "Data", "tone.m4a"));
         Assert.Equal((2, 44100), (reader.Channels, reader.SampleRate));
         Assert.InRange(reader.Frames, 44100 * 3 / 2, 44100 * 3 / 2 + 4000);
         var all = reader.ReadAll();
@@ -137,15 +138,15 @@ public sealed class AudioTests
             Assert.Equal(all.AsSpan((int)frame * 2, block.Length).ToArray(), block);
         }
 
-        var e = Assert.Throws<InvalidDataException>(() => SongAudioDecoder.Open(new MemoryStream(new byte[4000]), "m4a"));
+        var e = Assert.Throws<InvalidDataException>(() => StandardFormats.Audio.Open(new MemoryStream(new byte[4000]), "m4a"));
         Assert.Contains("M4A", e.Message);
     }
 
     [Fact]
     public void Not_mp3_audio_is_rejected_clearly()
     {
-        var e = Assert.Throws<InvalidDataException>(() => SongAudioDecoder.Open(new MemoryStream(new byte[4000]), "mp3"));
+        var e = Assert.Throws<InvalidDataException>(() => StandardFormats.Audio.Open(new MemoryStream(new byte[4000]), "mp3"));
         Assert.Contains("MP3", e.Message);
-        Assert.Contains("flac", Assert.Throws<NotSupportedException>(() => SongAudioDecoder.Open(new MemoryStream(), "flac")).Message);
+        Assert.Contains("flac", Assert.Throws<NotSupportedException>(() => StandardFormats.Audio.Open(new MemoryStream(), "flac")).Message);
     }
 }

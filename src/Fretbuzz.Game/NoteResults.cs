@@ -108,7 +108,7 @@ public sealed class NoteResults
         if (Next < 0 || Next >= Chart.Groups.Length || heard.IsEmpty) return;
         var group = Chart.Groups[Next];
         for (var i = group.First; i < group.First + group.Count && _heardCount < _heard.Length; i++)
-            if (DetectionPlan.AttackPitch(Chart.Notes[i], Chart.Track) is { } midi && heard.Contains(midi)) _heard[_heardCount++] = i;
+            if (Chart.Track.AttackPitch(Chart.Notes[i]) is { } midi && heard.Contains(midi)) _heard[_heardCount++] = i;
     }
 
     /// <summary>Whether note <paramref name="note"/> (of <see cref="Next"/>) sounded in the latest wrong attack.</summary>

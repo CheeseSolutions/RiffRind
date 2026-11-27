@@ -324,7 +324,7 @@ public sealed class TabView : IDisposable
     }
 
     /// <summary>Marks for one onset in the lane above the staff.</summary>
-    private void OnsetMarks(in TabMarks.Onset onset)
+    private void OnsetMarks(in TabMarks.MarkGroup onset)
     {
         var time = onset.Time;
         var marks = onset.Marks;

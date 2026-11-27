@@ -14,6 +14,7 @@
     <Project Path="src/Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
     <Project Path="src/Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
     <Project Path="src/Fretbuzz.Audio.Windows/Fretbuzz.Audio.Windows.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
     <Project Path="src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <Project Path="src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
     <Project Path="src/Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
@@ -22,6 +23,7 @@
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
     <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
     <Project Path="src/Fretbuzz.Formats.Aac/Fretbuzz.Formats.Aac.csproj" />
+    <Project Path="src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
     <Project Path="src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <Project Path="src/Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
@@ -38,6 +40,7 @@
     <Project Path="src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <Project Path="src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
     <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
+    <Project Path="src/Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
     <Project Path="src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <Project Path="src/Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
     <Project Path="src/Fretbuzz.Views/Fretbuzz.Views.csproj" />

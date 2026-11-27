@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.Wav;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Engine;
 using Fretbuzz.Game.Playback;
@@ -211,7 +212,7 @@ public sealed class PlayDetection : IDisposable
         if (v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
         var g = chart.Groups[v.GroupId];
         for (var i = g.First; i < g.First + g.Count; i++)
-            if (chart.GroupOfNote[i] == v.GroupId && (v.Midi < 0 || DetectionPlan.AttackPitch(chart.Notes[i], chart.Track) == v.Midi)) results.Set(i, v.Hit, v.TimingError, at);
+            if (chart.GroupOfNote[i] == v.GroupId && (v.Midi < 0 || chart.Track.AttackPitch(chart.Notes[i]) == v.Midi)) results.Set(i, v.Hit, v.TimingError, at);
         results.Count(v.Hit, v.TimingError, at);
         if (v.Hit && !double.IsNaN(v.TimingError))
         {
@@ -344,20 +345,24 @@ public sealed class PlayDetection : IDisposable
     public bool RecordingTake => _takePath is not null;
     public string? LastTake { get; private set; }
 
-    /// <summary>Starts recording what detection hears, with the chart alignment, into the takes folder.</summary>
-    public void StartTake()
+    /// <summary>
+    /// Starts recording what detection hears into a mono WAV at <paramref name="path"/> (its folder is created); the
+    /// chart alignment goes next to it when the take stops (<see cref="TakeSidecar"/>).
+    /// </summary>
+    public void StartTake(string path)
     {
         if (!_detector.Running || _session.Entry is not { } entry || Part is not { } part) return;
-        var folder = Path.Combine(_settings.RecordingFolder, "Takes");
-        Directory.CreateDirectory(folder);
-        var name = string.Concat($"{DateTime.Now:yyyy-MM-dd_HH-mm-ss} {entry.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-        _takePath = Path.Combine(folder, name + ".wav");
+        _takePath = path;
         _takeEntry = entry;
         _takeTrack = part.Track.Name;
         _anchors.Clear();
         _takeVerdicts.Clear();
         _lastAnchorNs = 0;
-        _detector.StartRecording(_takePath);
+        _detector.StartRecording(rate =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            return new WavWriter(path, 1, rate);
+        });
     }
 
     /// <summary>Stops the take and writes its sidecar (song, track, alignment, live verdicts) next to the WAV.</summary>

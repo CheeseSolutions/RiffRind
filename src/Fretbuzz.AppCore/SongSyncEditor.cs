@@ -1,6 +1,7 @@
+using Fretbuzz.Audio.Sources;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
-using Fretbuzz.Game.Sync;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
@@ -115,6 +116,9 @@ public sealed class SongSyncEditor : IDisposable
         [AppPaths.DefaultSongsFolder, .. settings.Machine.SongFolders, Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)];
 
     /// <summary>Audio files that could be this song's music: next to the chart and in the folders given, the best fitting names first.</summary>
+    /// <summary>The extensions of music a user can add (the decoders on offer).</summary>
+    public IReadOnlyList<string> AudioFormats => _session.Decoders.UserExtensions;
+
     public IReadOnlyList<AudioCandidate> FindAudio()
     {
         var words = Words($"{Entry.Artist} {Entry.Title}");
@@ -132,7 +136,7 @@ public sealed class SongSyncEditor : IDisposable
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             foreach (var file in files)
             {
-                if (!SongAudioDecoder.FileFormats.Contains(Path.GetExtension(file).TrimStart('.').ToLowerInvariant())) continue;
+                if (!AudioFormats.Contains(Path.GetExtension(file).TrimStart('.').ToLowerInvariant())) continue;
                 var full = Path.GetFullPath(file);
                 if (found.ContainsKey(full) || (full.StartsWith(own, StringComparison.Ordinal) && !full.StartsWith(songs, StringComparison.Ordinal))) continue;
                 var name = Words(Path.GetFileNameWithoutExtension(full));
@@ -167,14 +171,14 @@ public sealed class SongSyncEditor : IDisposable
         _alignWhenDecoded = align;
         PublishClicks();
         // Playing: the file again and again from the feeder thread, clicks mixed in.
-        if (_session.StartAudio(() => new ClickOverlay(SongAudioDecoder.Open(path), _clicks)) is null) Problem = new Problem(ProblemKind.NoRoomForMusic);
+        if (_session.StartAudio(() => new ClickOverlay(_session.Decoders.Open(path), _clicks)) is null) Problem = new Problem(ProblemKind.NoRoomForMusic);
         // Reading: all of it, for the waveform and for listening where the chart is.
         var cancel = (_cancel = new CancellationTokenSource()).Token;
         _progress = 0;
         _decoding = Task.Run(() =>
         {
-            using var reader = SongAudioDecoder.Open(path);
-            var (mono, rate) = SongAudioDecoder.ReadMono(reader, p => _progress = p, cancel);
+            using var reader = _session.Decoders.Open(path);
+            var (mono, rate) = reader.ReadMono(p => _progress = p, cancel);
             var per = rate / PeakRate;
             var count = mono.Length / per;
             float[] low = new float[count], high = new float[count];

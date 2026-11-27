@@ -420,7 +420,6 @@ public sealed class SettingsStore
         public float SongVolumeDb => store.Machine.SongVolumeDb;
         public double AudioOffsetMs => store.Machine.CurrentAv.AudioMs;
         public double VideoOffsetMs => store.Machine.CurrentAv.VideoMs;
-        public string RecordingFolder => store.Machine.RecordingFolder;
     }
 
     /// <summary>The play settings of one seat. Allocation-free: read every frame.</summary>

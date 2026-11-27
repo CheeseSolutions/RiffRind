@@ -4,8 +4,7 @@
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
 using Fretbuzz.Analysis.Detection;
-using Fretbuzz.Formats.GuitarPro;
-using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Game;
@@ -21,8 +20,7 @@ var showFalse = args.Contains("--false");   // wrong pitches that were accepted
 var omitted = args.Contains("--omitted");
 var files = File.Exists(target) ? [target] : Directory.GetFiles(target, "*.json").Order().ToArray();
 if (files.Length == 0) { Console.WriteLine($"No takes in {target}"); return; }
-var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keysError);
-ISongFormat[] formats = [new RocksmithPsarcFormat(() => (keys, keysError)), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()];
+var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 
 // --open-strings: what the open string detector (guitar navigation, ADR 0013) makes of the takes: how many charted
 // single open-string notes it names, and how often other playing presses a "button".
@@ -119,7 +117,7 @@ if (args.Contains("--synth"))
     var song = formats.Import(rest[0], [])[0];
     var track = rest.Length > 2 ? song.Tracks.First(t => t.Name == rest[1]) : song.Tracks[0];
     double from = SynthArg("--from", 0), to = SynthArg("--to", from + 20);
-    var samples = Fretbuzz.Game.Playback.PartSynth.Render(track, from, to, 48000);
+    var samples = Fretbuzz.Songs.Audio.PartSynth.Render(track, from, to, 48000);
     using (var writer = new Fretbuzz.Formats.Wav.WavWriter(rest[^1], 1, 48000)) writer.Write(samples);
     Console.WriteLine($"{rest[^1]}: {song.Info.Title} / {track.Name}, {from:0.00}-{to:0.00} s, {samples.Length / 48000.0:0.0} s");
     return;

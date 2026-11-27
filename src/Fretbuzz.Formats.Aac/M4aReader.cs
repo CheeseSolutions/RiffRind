@@ -1,7 +1,7 @@
-using Fretbuzz.Dsp;
 using SharpJaad.AAC;
 using SharpJaad.MP4;
 using SharpJaad.MP4.API;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Formats.Aac;
 

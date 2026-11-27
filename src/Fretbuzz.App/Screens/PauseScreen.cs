@@ -171,7 +171,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             }
             else
             {
-                first.StartTake();
+                shell.App.StartTake(first);
                 if (first.RecordingTake) ui.Toast(shell.T("pause.take.running"), ToastKind.Info, 6);
             }
         }

@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.All;
 using Fretbuzz.App;
 using Fretbuzz.AppCore;
 using Fretbuzz.Engine;
@@ -48,5 +49,5 @@ string? Option(string name)
 double? seek = double.TryParse(Option("--seek"), System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
 
 // The application without its screens, then the window with the screens.
-using var app = new AppHost(engine, paths, SongSources.Formats, SongSources.RocksmithFolders, engineNote);
+using var app = new AppHost(engine, paths, SongSources.Formats, StandardFormats.Audio, SongSources.RocksmithFolders, engineNote);
 ShellApp.Run(app, Option("--screen"), seek);

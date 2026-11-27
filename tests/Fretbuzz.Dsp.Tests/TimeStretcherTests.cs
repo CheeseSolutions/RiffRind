@@ -1,4 +1,5 @@
 using Fretbuzz.Dsp.Spectral;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Dsp.Tests;
 

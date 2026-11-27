@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
+using Fretbuzz.Audio.Sources;
 using Fretbuzz.Engine;
-using Fretbuzz.Formats.Wav;
 
 namespace Fretbuzz.Analysis.Detection;
 
@@ -17,8 +17,8 @@ public sealed class LiveDetector : IDisposable
     private readonly float[] _chunk = new float[512];
     private NoteVerifier? _verifier;
     private NativeFloatRing _tap;
-    private Thread? _thread;
-    private volatile bool _stop, _clear;
+    private readonly TapLoop _loop = new();
+    private volatile bool _clear;
     private long _base = -1;          // tap sample index of verifier sample 0
     private long _inputDelayNs;
     private volatile Strictness _strictness = Strictness.Lenient;
@@ -29,27 +29,28 @@ public sealed class LiveDetector : IDisposable
         set => _strictness = value;
     }
 
-    public bool Running => _thread is not null;
+    public bool Running => _loop.Running;
 
-    private volatile string? _recordPath;
+    private volatile Func<int, IAudioSink>? _recordOpen;
     private volatile bool _recordStop;
     private long _recordBase = -1;
     /// <summary>
-    /// Starts writing what the detector hears to a mono float WAV at <paramref name="path"/> (on the detection
-    /// thread, which may do I/O). <see cref="RecordingBase"/> becomes the verifier sample of the file's first sample.
+    /// Starts writing what the detector hears into the mono sink <paramref name="open"/> returns for the sample rate
+    /// (called on the detection thread, which may do I/O). <see cref="RecordingBase"/> becomes the verifier sample of
+    /// the sink's first sample.
     /// </summary>
-    public void StartRecording(string path)
+    public void StartRecording(Func<int, IAudioSink> open)
     {
         Interlocked.Exchange(ref _recordBase, -1);
         _recordStop = false;
-        _recordPath = path;
+        _recordOpen = open;
     }
 
     public void StopRecording() => _recordStop = true;
 
     /// <summary>The verifier sample index of the recording's first sample; −1 until it started.</summary>
     public long RecordingBase => Interlocked.Read(ref _recordBase);
-    public bool Recording => _recordPath is not null || RecordingBase >= 0;
+    public bool Recording => _recordOpen is not null || RecordingBase >= 0;
     private volatile string? _recordingError;
     /// <summary>Why the take couldn't be written (set on the detection thread), or null.</summary>
     public string? RecordingError { get => _recordingError; private set => _recordingError = value; }
@@ -72,18 +73,14 @@ public sealed class LiveDetector : IDisposable
         _tap = tap;
         _inputDelayNs = inputDelayNs;
         _verifier = new NoteVerifier(sampleRate);
-        _stop = false;
         _base = -1;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Fretbuzz detection", Priority = ThreadPriority.AboveNormal };
-        _thread.Start();
+        Run(_verifier);
     }
 
     public void Stop()
     {
-        if (_thread is null) return;
-        _stop = true;
-        _thread.Join();
-        _thread = null;
+        if (!_loop.Running) return;
+        _loop.Stop();
         _expected.Clear();
         _expectedHolds.Clear();
         _follow.Clear();
@@ -120,57 +117,66 @@ public sealed class LiveDetector : IDisposable
 
     public bool TryTake(out Verdict verdict) => _verdicts.TryDequeue(out verdict);
 
-    private void Run()
+    private void Run(NoteVerifier verifier)
     {
-        var verifier = _verifier!;
         var verdicts = new List<Verdict>();
-        WavWriter? wav = null;
+        IAudioSink? take = null;
         _tap.SkipTo(0);
         Interlocked.Exchange(ref _base, _tap.ReadPosition);
-        while (!_stop)
+        _loop.Start(new TapLoop.Work
         {
-            if (_clear)
+            Name = "Fretbuzz detection",
+            Priority = ThreadPriority.AboveNormal,
+            Tap = _tap,
+            Chunk = _chunk,
+            BeforeRead = () =>
             {
-                _clear = false;
-                verifier.Clear();
-                _expected.Clear();
-                _expectedHolds.Clear();
-            }
-            while (_follow.TryDequeue(out var f)) verifier.Follow(f.Notes, f.From, f.To, f.Cents);
-            while (_expected.TryDequeue(out var g)) verifier.Expect(g);
-            while (_expectedHolds.TryDequeue(out var h)) verifier.Expect(h);
-            verifier.Preset = DetectionPreset.Of(_strictness);
-            verifier.KnownNoiseFloor = NoiseFloor;
-            var n = _tap.Read(_chunk);
-            if (n == 0)
-            {
-                Thread.Sleep(2);
-                continue;
-            }
-            if (_recordPath is { } path)
-            {
-                _recordPath = null;
-                wav?.Dispose();
-                try
+                if (_clear)
                 {
-                    wav = new WavWriter(path, 1, verifier.SampleRate);
-                    Interlocked.Exchange(ref _recordBase, verifier.Position);
-                    RecordingError = null;
+                    _clear = false;
+                    verifier.Clear();
+                    _expected.Clear();
+                    _expectedHolds.Clear();
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RecordingError = e.Message; wav = null; }
-            }
-            if (_recordStop && wav is not null)
+                while (_follow.TryDequeue(out var f)) verifier.Follow(f.Notes, f.From, f.To, f.Cents);
+                while (_expected.TryDequeue(out var g)) verifier.Expect(g);
+                while (_expectedHolds.TryDequeue(out var h)) verifier.Expect(h);
+                verifier.Preset = DetectionPreset.Of(_strictness);
+                verifier.KnownNoiseFloor = NoiseFloor;
+            },
+            OnChunk = samples =>
             {
-                wav.Dispose();
-                wav = null;
-                Interlocked.Exchange(ref _recordBase, -1);
-            }
-            if (wav is not null && !wav.IsFull) wav.Write(_chunk.AsSpan(0, n));
-            verifier.Push(_chunk.AsSpan(0, n), verdicts);
-            foreach (var v in verdicts) _verdicts.Enqueue(v);
-            verdicts.Clear();
-        }
-        wav?.Dispose();
+                if (_recordOpen is { } open)
+                {
+                    _recordOpen = null;
+                    take?.Dispose();
+                    try
+                    {
+                        take = open(verifier.SampleRate);
+                        Interlocked.Exchange(ref _recordBase, verifier.Position);
+                        RecordingError = null;
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { RecordingError = e.Message; take = null; }
+                }
+                if (_recordStop && take is not null) EndTake(ref take);
+                if (take is not null && take.Write(samples) < samples.Length)
+                {
+                    RecordingError = "the file reached its size limit";
+                    take.Dispose(); // what it holds stays a take: the base stays for its sidecar
+                    take = null;
+                }
+                verifier.Push(samples, verdicts);
+                foreach (var v in verdicts) _verdicts.Enqueue(v);
+                verdicts.Clear();
+            },
+            OnEnd = () => EndTake(ref take),
+        });
+    }
+
+    private void EndTake(ref IAudioSink? take)
+    {
+        take?.Dispose();
+        take = null;
         Interlocked.Exchange(ref _recordBase, -1);
     }
 

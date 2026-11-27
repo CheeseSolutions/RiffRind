@@ -4,7 +4,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
     <!-- Vorbis decoding (MIT). -->
     <PackageReference Include="NVorbis" />
   </ItemGroup>

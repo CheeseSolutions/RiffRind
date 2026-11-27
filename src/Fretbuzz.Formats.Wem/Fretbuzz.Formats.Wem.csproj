@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
+    <ProjectReference Include="../Fretbuzz.Formats.Vorbis/Fretbuzz.Formats.Vorbis.csproj" />
     <!-- ww2ogg's codebook library (BSD 3-clause). -->
     <EmbeddedResource Include="../../third_party/ww2ogg/packed_codebooks_aoTuV_603.bin" LogicalName="Fretbuzz.Formats.Wem.packed_codebooks_aoTuV_603.bin" />
   </ItemGroup>

@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.All;
 using Fretbuzz.Game;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -21,7 +22,7 @@ public sealed class SongSessionTests : IDisposable
         var settings = new SettingsStore(_paths);
         var engine = new FakeEngine();
         var audio = new EngineSession(engine, settings);
-        _session = new SongSession(engine, () => audio.Status, settings.Session);
+        _session = new SongSession(engine, () => audio.Status, settings.Session, StandardFormats.Audio);
     }
 
     public void Dispose()

@@ -7,6 +7,9 @@
     <ProjectReference Include="../Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
     <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <ProjectReference Include="../Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
     <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
+    <!-- Recordings and takes are WAV files: which files is the app's choice (ADR 0011). -->
+    <ProjectReference Include="../Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
   </ItemGroup>
 </Project>

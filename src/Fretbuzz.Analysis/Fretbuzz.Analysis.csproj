@@ -8,6 +8,6 @@
     <ProjectReference Include="../Fretbuzz.Music/Fretbuzz.Music.csproj" />
     <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
     <ProjectReference Include="../Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
-    <ProjectReference Include="../Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
   </ItemGroup>
 </Project>

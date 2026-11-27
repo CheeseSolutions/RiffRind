@@ -270,8 +270,8 @@ internal sealed class SongSyncScreen : IScreen
         var current = edit.AudioPath is null ? -1 : files.ToList().FindIndex(f => f.Path == edit.AudioPath);
         _shell.Screens.Push(new PickerScreen(_shell, T("sync.file.choose"), items, (i, typed) =>
         {
-            if ((i < 0 ? AppPaths.ExistingFile(typed, SongAudioDecoder.FileFormats) : files[i].Path) is { } path) edit.SetAudio(path);
-        }, typed => AppPaths.ExistingFile(typed, SongAudioDecoder.FileFormats) is { } path ? new PickItem(T("tone.files.use"), path) : null, selected: Math.Max(0, current)));
+            if ((i < 0 ? AppPaths.ExistingFile(typed, edit.AudioFormats) : files[i].Path) is { } path) edit.SetAudio(path);
+        }, typed => AppPaths.ExistingFile(typed, edit.AudioFormats) is { } path ? new PickItem(T("tone.files.use"), path) : null, selected: Math.Max(0, current)));
     }
 
     /// <summary>

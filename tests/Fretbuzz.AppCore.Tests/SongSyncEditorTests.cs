@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Game;
 using Fretbuzz.Songs;
@@ -54,7 +55,7 @@ public sealed class SongSyncEditorTests : IDisposable
         _settings = new SettingsStore(new AppPaths(Path.Combine(_dir, "config")));
         var engine = new FakeEngine();
         var audio = new EngineSession(engine, _settings);
-        _session = new SongSession(engine, () => audio.Status, _settings.Session);
+        _session = new SongSession(engine, () => audio.Status, _settings.Session, StandardFormats.Audio);
     }
 
     public void Dispose()

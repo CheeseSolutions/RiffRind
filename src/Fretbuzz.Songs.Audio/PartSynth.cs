@@ -1,7 +1,7 @@
 using Fretbuzz.Songs;
 using System.Numerics.Tensors;
 
-namespace Fretbuzz.Game.Playback;
+namespace Fretbuzz.Songs.Audio;
 
 /// <summary>
 /// A part's notes played by a synthesized electric guitar, as a dry pickup signal (what a cable would bring in), so a
@@ -208,7 +208,7 @@ public static class PartSynth
             if (first < 0 || first >= output.Length || stop <= start) return;
             var stopAt = (int)Math.Round(stop * rate);
             var last = Math.Min(output.Length, stopAt + (int)(release * rate * 3));
-            var basePitch = ((note.Has(Technique.Harmonic) ? DetectionPlan.AttackPitch(note, track) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
+            var basePitch = ((note.Has(Technique.Harmonic) ? track.AttackPitch(note) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
             var dead = note.Has(Technique.Mute);
             var palm = note.Has(Technique.PalmMute);
             var legato = note.Has(Technique.HammerOn) || note.Has(Technique.PullOff) || note.Has(Technique.Tap);

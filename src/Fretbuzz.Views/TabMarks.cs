@@ -20,11 +20,11 @@ internal sealed class TabMarks
     /// Notes struck together: [<see cref="First"/>, <see cref="End"/>) in the chart's notes, their techniques together,
     /// the largest bend and sustain, and the next onset's time.
     /// </summary>
-    public readonly record struct Onset(double Time, int First, int End, Technique Marks, double Bend, double Sustain, double NextTime,
+    public readonly record struct MarkGroup(double Time, int First, int End, Technique Marks, double Bend, double Sustain, double NextTime,
         bool PalmMuteOn, bool LetRingOn, bool PalmMuteOpen, bool LetRingOpen);
 
     public ChartData Chart { get; }
-    public Onset[] Onsets { get; }
+    public MarkGroup[] Onsets { get; }
     /// <summary>Per note: its onset in <see cref="Onsets"/>.</summary>
     public int[] OnsetOfNote { get; }
     /// <summary>Per note: its slide ends on the next note of its string (drawn as one line into it).</summary>
@@ -36,7 +36,7 @@ internal sealed class TabMarks
     {
         Chart = chart;
         var notes = chart.Notes;
-        var onsets = new List<Onset>();
+        var onsets = new List<MarkGroup>();
         OnsetOfNote = new int[notes.Length];
         for (var i = 0; i < notes.Length;)
         {
@@ -50,7 +50,7 @@ internal sealed class TabMarks
                 sustain = Math.Max(sustain, notes[end].Sustain);
                 OnsetOfNote[end] = onsets.Count;
             }
-            onsets.Add(new Onset(notes[i].Time, i, end, marks, bend, sustain, end < notes.Length ? notes[end].Time : notes[i].Time + 1, false, false, false, false));
+            onsets.Add(new MarkGroup(notes[i].Time, i, end, marks, bend, sustain, end < notes.Length ? notes[end].Time : notes[i].Time + 1, false, false, false, false));
             i = end;
         }
         for (var k = 0; k < onsets.Count; k++)

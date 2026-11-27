@@ -1,3 +1,4 @@
+using Fretbuzz.Audio.Sources;
 using Fretbuzz.Engine;
 using Fretbuzz.Game;
 using Fretbuzz.Plugins;
@@ -16,9 +17,10 @@ public sealed class AppHost : IDisposable
 {
     /// <param name="engine">The engine to run (owned from here on).</param>
     /// <param name="formats">The song formats the app offers (composition at the edge, ADR 0011).</param>
+    /// <param name="decoders">The audio decoders the app offers, likewise.</param>
     /// <param name="foundSongFolders">Song folders the app finds by itself (e.g. a game's install), besides the default and the user's.</param>
     /// <param name="engineNote">Why the engine isn't the isolated one, or null.</param>
-    public AppHost(IEngine engine, AppPaths paths, IReadOnlyList<ISongFormat> formats,
+    public AppHost(IEngine engine, AppPaths paths, IReadOnlyList<ISongFormat> formats, AudioDecoders decoders,
         Func<IEnumerable<string>>? foundSongFolders = null, string? engineNote = null)
     {
         Paths = paths;
@@ -33,7 +35,7 @@ public sealed class AppHost : IDisposable
         Songs = new SongLibrary(paths.SongLibraryCache,
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
-        Session = new SongSession(engine, () => Engine.Status, Settings.Session);
+        Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
         Audition = new PartAudition(Engine);
@@ -76,6 +78,17 @@ public sealed class AppHost : IDisposable
     /// <summary>Note detection for seat <paramref name="seat"/> while the song plays (dispose it with the play screen).</summary>
     public PlayDetection Detection(int seat) =>
         new(Engine.Engine, Session, () => Engine.Status, Settings.Session, Settings.Player(seat), seat);
+
+    /// <summary>
+    /// Starts a detection take of <paramref name="detection"/>'s seat (what it hears, aligned to the chart) in the
+    /// recording folder's "Takes" folder, named after the time and the song.
+    /// </summary>
+    public void StartTake(PlayDetection detection)
+    {
+        if (Session.Entry is not { } entry) return;
+        var name = string.Concat($"{DateTime.Now:yyyy-MM-dd_HH-mm-ss} {entry.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        detection.StartTake(Path.Combine(Settings.Machine.RecordingFolder, "Takes", name + ".wav"));
+    }
 
     /// <summary>Reads a song of the library, off the UI thread. The result is the song, or why it couldn't be read.</summary>
     public SongLoad LoadSong(LibraryEntry entry) => SongLoad.Start(entry, Songs.Open);

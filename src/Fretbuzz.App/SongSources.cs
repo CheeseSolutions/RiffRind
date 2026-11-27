@@ -1,5 +1,4 @@
-using Fretbuzz.Formats.GuitarPro;
-using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Songs.Library;
 
@@ -9,14 +8,7 @@ namespace Fretbuzz.App;
 internal static class SongSources
 {
     /// <summary>The song formats the app offers.</summary>
-    public static readonly IReadOnlyList<ISongFormat> Formats =
-        [new RocksmithPsarcFormat(Keys), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()];
-
-    private static (RocksmithKeys? Keys, string? Error) Keys()
-    {
-        var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var error);
-        return (keys, error);
-    }
+    public static readonly IReadOnlyList<ISongFormat> Formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 
     /// <summary>Rocksmith 2014's DLC folder in a Steam install, if there is one.</summary>
     public static IEnumerable<string> RocksmithFolders()

@@ -28,8 +28,7 @@ public sealed class TunerAnalyzer : IDisposable
     private int _filled;
     private TunerReading _latest = TunerReading.None;
 
-    private Thread? _thread;
-    private volatile bool _stop;
+    private readonly TapLoop _loop = new();
 
     public TunerAnalyzer() => _history = new float[_detector.RefineWindow];
 
@@ -38,40 +37,32 @@ public sealed class TunerAnalyzer : IDisposable
     /// <summary>Starts analysing <paramref name="tap"/> (single consumer: nobody else may read it meanwhile).</summary>
     public void Start(NativeFloatRing tap, Func<int> sampleRate)
     {
-        if (_thread is not null) return;
-        _stop = false;
-        _thread = new Thread(() => Run(tap, sampleRate)) { IsBackground = true, Name = "Fretbuzz tuner" };
-        _thread.Start();
+        if (_loop.Running) return;
+        tap.SkipTo(0); // start from "now", not from whatever piled up
+        _filled = 0;
+        var state = new State();
+        _loop.Start(new TapLoop.Work
+        {
+            Name = "Fretbuzz tuner",
+            Tap = tap,
+            Chunk = _chunk,
+            MinSamples = Hop,
+            IdleMs = 3,
+            // Stay current if we fell behind (UI stall, debugger): keep at most one window plus a hop.
+            BeforeRead = () => { if (tap.Count > _history.Length + Hop) { tap.SkipTo(_history.Length); _filled = 0; } },
+            OnChunk = samples =>
+            {
+                Push(samples);
+                Volatile.Write(ref _latest, Analyze(_history.AsSpan(_history.Length - _filled), sampleRate(), Environment.TickCount64, ref state));
+            },
+        });
     }
 
     public void Stop()
     {
-        if (_thread is null) return;
-        _stop = true;
-        _thread.Join();
-        _thread = null;
+        if (!_loop.Running) return;
+        _loop.Stop();
         Volatile.Write(ref _latest, TunerReading.None);
-    }
-
-    private void Run(NativeFloatRing tap, Func<int> sampleRate)
-    {
-        tap.SkipTo(0); // start from "now", not from whatever piled up
-        _filled = 0;
-        var state = new State();
-        while (!_stop)
-        {
-            if (tap.Count < Hop)
-            {
-                Thread.Sleep(3);
-                continue;
-            }
-            // Stay current if we fell behind (UI stall, debugger): keep at most one window plus a hop.
-            if (tap.Count > _history.Length + Hop) { tap.SkipTo(_history.Length); _filled = 0; }
-            var n = tap.Read(_chunk);
-            Push(_chunk.AsSpan(0, n));
-            var reading = Analyze(_history.AsSpan(_history.Length - _filled), sampleRate(), Environment.TickCount64, ref state);
-            Volatile.Write(ref _latest, reading);
-        }
     }
 
     private void Push(ReadOnlySpan<float> samples)

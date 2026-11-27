@@ -2,7 +2,7 @@ using Fretbuzz.Songs;
 using Fretbuzz.Songs.Sync;
 using System.Numerics.Tensors;
 
-namespace Fretbuzz.Game.Sync;
+namespace Fretbuzz.Songs.Audio;
 
 /// <summary>What <see cref="AudioAligner"/> found.</summary>
 /// <param name="Map">Chart time → audio time, as a few sync points.</param>
@@ -63,7 +63,7 @@ public static class AudioAligner
     private const double AttackLag = 0.022;
 
     /// <summary>Notes struck together: their pitch classes (for the rough match) and the semitones their harmonics sound at.</summary>
-    private readonly record struct Onset(double Time, float[] Classes, List<(int Note, float Weight)> Partials);
+    private readonly record struct ChartOnset(double Time, float[] Classes, List<(int Note, float Weight)> Partials);
 
     /// <summary>The first harmonics of a note, as semitones above it, and how much each counts.</summary>
     private static readonly (int Semitones, float Weight)[] Harmonics = [(0, 1f), (12, 1f), (19, 0.7f), (24, 0.6f), (28, 0.4f)];
@@ -94,7 +94,7 @@ public static class AudioAligner
     // ---- The chart's side ----
 
     /// <summary>Every attack of every part, struck-together notes as one onset with the pitch classes that start there.</summary>
-    private static List<Onset> Onsets(Song song)
+    private static List<ChartOnset> Onsets(Song song)
     {
         var notes = new List<(double Time, int Pitch, float Weight)>();
         foreach (var track in song.Tracks)
@@ -111,10 +111,10 @@ public static class AudioAligner
             }
         }
         notes.Sort((a, b) => a.Time.CompareTo(b.Time));
-        var result = new List<Onset>();
+        var result = new List<ChartOnset>();
         foreach (var (time, pitch, weight) in notes)
         {
-            if (result.Count == 0 || time - result[^1].Time > 0.015) result.Add(new Onset(time, new float[12], []));
+            if (result.Count == 0 || time - result[^1].Time > 0.015) result.Add(new ChartOnset(time, new float[12], []));
             Add(result[^1].Classes, pitch, weight);
             foreach (var (above, harmonic) in Harmonics)
             {
@@ -350,7 +350,7 @@ public static class AudioAligner
     /// bar takes one offset from the rough map within ±<see cref="Reach"/>; a chain of offsets scores what its bars'
     /// onsets hear, less the square of every change of tempo from bar to bar.
     /// </summary>
-    private static Func<double, double> ByBar(Song song, List<Onset> onsets, RoughMap rough, AudioFeatures audio, double end, CancellationToken cancel)
+    private static Func<double, double> ByBar(Song song, List<ChartOnset> onsets, RoughMap rough, AudioFeatures audio, double end, CancellationToken cancel)
     {
         // Cells: the bars between the first and the last onset, long ones halved until none is over two seconds.
         var edges = new List<double> { onsets[0].Time - 0.01 };
@@ -440,7 +440,7 @@ public static class AudioAligner
     // ---- Exactly: every onset finds its notes starting ----
 
     /// <summary>The audio time of every onset.</summary>
-    private static double[] Exact(List<Onset> onsets, Func<double, double> rough, AudioFeatures audio, double within, CancellationToken cancel)
+    private static double[] Exact(List<ChartOnset> onsets, Func<double, double> rough, AudioFeatures audio, double within, CancellationToken cancel)
     {
         var reach = (int)Math.Round(within / AudioFeatures.Hop);
         var states = 2 * reach + 1;
@@ -449,7 +449,7 @@ public static class AudioAligner
         var came = new short[count * states];
         var expected = new double[count];
 
-        float Heard(in Onset onset, double time)
+        float Heard(in ChartOnset onset, double time)
         {
             var f = (int)Math.Round(time / AudioFeatures.Hop);
             if (f < 0 || f >= audio.Frames) return 0;
@@ -494,7 +494,7 @@ public static class AudioAligner
     }
 
     /// <summary>How much the onset's harmonics rise in frame <paramref name="f"/>.</summary>
-    private static float Rise(AudioFeatures audio, in Onset onset, int f)
+    private static float Rise(AudioFeatures audio, in ChartOnset onset, int f)
     {
         var sum = 0f;
         foreach (var (note, weight) in onset.Partials)
@@ -505,7 +505,7 @@ public static class AudioAligner
 
     // ---- One point per bar, then as few as needed ----
 
-    private static List<SyncPoint> PerBar(Song song, List<Onset> onsets, double[] places, double end)
+    private static List<SyncPoint> PerBar(Song song, List<ChartOnset> onsets, double[] places, double end)
     {
         // Bars from the beat grid; a chart without one gets a point every two seconds.
         var bars = song.Beats.Where(b => b.IsDownbeat).Select(b => b.Time).ToList();
@@ -530,7 +530,7 @@ public static class AudioAligner
     /// seconds, nearer ones counting more and stray ones less (two rounds of reweighting). Null without enough onsets
     /// on both sides.
     /// </summary>
-    private static double? LocalLine(List<Onset> onsets, double[] places, double at, double width)
+    private static double? LocalLine(List<ChartOnset> onsets, double[] places, double at, double width)
     {
         int lo = 0, hi = onsets.Count;
         while (lo < hi)
@@ -600,7 +600,7 @@ public static class AudioAligner
     }
 
     /// <summary>Notes starting where the map puts the onsets, against the same a little off (the average of four shifts).</summary>
-    private static double Contrast(List<Onset> onsets, SyncMap map, AudioFeatures audio)
+    private static double Contrast(List<ChartOnset> onsets, SyncMap map, AudioFeatures audio)
     {
         double Sum(double shift)
         {

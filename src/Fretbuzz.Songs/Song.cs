@@ -164,6 +164,35 @@ public sealed class Track
 
     /// <summary>The note's pitch as a MIDI note number (ignoring <see cref="CentOffset"/>).</summary>
     public int Pitch(in Note note) => Tuning[note.String] + note.Fret;
+
+    /// <summary>A natural harmonic's pitch above the open string by fret (nodes at 1/2, 1/3, 1/4, 1/5 of the string); −1 if none.</summary>
+    public static int HarmonicInterval(int fret) => fret switch
+    {
+        12 => 12,
+        7 or 19 => 19,
+        5 or 24 => 24,
+        4 or 9 or 16 => 28,
+        3 => 31,
+        _ => -1,
+    };
+
+    /// <summary>
+    /// The pitch a note sounds at its attack (MIDI): natural harmonics at their node, pre-bends bent. Null when it has
+    /// none to speak of (dead notes, pinch harmonics, unknown harmonic nodes).
+    /// </summary>
+    public int? AttackPitch(in Note n)
+    {
+        if (n.String >= Tuning.Length || n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic)) return null;
+        if (n.Has(Technique.Harmonic))
+        {
+            var interval = HarmonicInterval(n.Fret);
+            return interval < 0 ? null : Tuning[n.String] + interval;
+        }
+        var pitch = Pitch(n);
+        // A pre-bend sounds bent from the attack.
+        if (n.Bend is { Length: > 0 } bend && bend[0].Time <= n.Time + 0.01 && bend[0].Semitones > 0) pitch += (int)Math.Round(bend[0].Semitones);
+        return pitch;
+    }
 }
 
 [Flags]

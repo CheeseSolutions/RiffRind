@@ -3,6 +3,7 @@ using Fretbuzz.Engine;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Game;
 
@@ -17,12 +18,17 @@ public sealed class SongSession : IDisposable
     private readonly ISessionSettings _settings;
     private EngineSongStream? _stream;
 
-    public SongSession(IEngineStreams engine, Func<EngineStatus> status, ISessionSettings settings)
+    /// <param name="decoders">The audio decoders on offer (composed at the edge, ADR 0011).</param>
+    public SongSession(IEngineStreams engine, Func<EngineStatus> status, ISessionSettings settings, AudioDecoders decoders)
     {
         _engine = engine;
         _status = status;
         _settings = settings;
+        Decoders = decoders;
     }
+
+    /// <summary>The audio decoders on offer: the song's audio and music added to a chart are read with them.</summary>
+    public AudioDecoders Decoders { get; }
 
     public LibraryEntry? Entry { get; private set; }
     public Song? Song { get; private set; }
@@ -48,7 +54,7 @@ public sealed class SongSession : IDisposable
             {
                 _stream ??= _engine.OpenSongStream(48000);
                 if (_stream is not null)
-                    Clock = new SongPlayer(_stream.Stream, () => SongAudioDecoder.Open(audio), song.Length)
+                    Clock = new SongPlayer(_stream.Stream, () => Decoders.Open(audio), song.Length)
                     {
                         Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
                     };

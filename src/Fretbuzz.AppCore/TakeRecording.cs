@@ -1,3 +1,4 @@
+using Fretbuzz.Formats.Wav;
 using Fretbuzz.Analysis.Recording;
 using Fretbuzz.Engine;
 
@@ -45,7 +46,7 @@ public sealed class TakeRecording : IDisposable
             return false;
         }
         var m = _settings.Machine;
-        var plan = TakePlan.Create(m.RecordingFolder, m.RecordMode, Math.Max(1, Math.Min(_settings.Seats.Count, EngineAbi.MaxInputs)), status.SampleRate, DateTime.Now);
+        var plan = TakePlan.Create(m.RecordMode, Math.Max(1, Math.Min(_settings.Seats.Count, EngineAbi.MaxInputs)), status.SampleRate);
         Problem = null;
         Last = null;
         var tap = _engine.Engine.OpenTap(plan.Tap);
@@ -56,7 +57,9 @@ public sealed class TakeRecording : IDisposable
         }
         try
         {
-            _recorder = new TakeRecorder(tap.Ring, plan.TapChannels, plan.Files, status.SampleRate);
+            // "2026-11-16 14-03-22 DI.wav", "... Processed.wav": one take, its tracks side by side.
+            var files = WavWriter.InFolder(m.RecordingFolder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} ", status.SampleRate);
+            _recorder = new TakeRecorder(tap.Ring, plan, files, status.SampleRate);
             _tap = tap;
             return true;
         }

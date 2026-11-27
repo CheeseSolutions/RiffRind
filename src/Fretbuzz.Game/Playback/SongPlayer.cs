@@ -3,6 +3,7 @@ using Fretbuzz.Dsp.Resampling;
 using Fretbuzz.Dsp.Spectral;
 using Fretbuzz.Engine;
 using Fretbuzz.Songs;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Game.Playback;
 
@@ -40,8 +41,6 @@ public sealed class SongPlayer : IPlaybackClock
         _thread = new Thread(Run) { Name = "Fretbuzz song feeder", IsBackground = true, Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
-
-    public static SongPlayer ForSong(SongStream stream, SongAudio audio) => new(stream, () => SongAudioDecoder.Open(audio));
 
     /// <summary>Seconds of audio (known once the decoder opened, else what the constructor got).</summary>
     public double Duration { get; private set; }

@@ -9,14 +9,14 @@
 //              audio and stops: a song to try "Add music" on in the app.
 using System.Diagnostics;
 using System.Globalization;
-using Fretbuzz.Formats.GuitarPro;
-using Fretbuzz.Formats.Rb3;
+using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Game.Playback;
-using Fretbuzz.Game.Sync;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
+using Fretbuzz.Audio.Sources;
 
 var files = args.Where((a, i) => !a.StartsWith("--") && (i == 0 || args[i - 1] is not ("--shift" or "--stretch" or "--export-xml"))).ToArray();
 if (files.Length == 0) { Console.WriteLine("usage: Fretbuzz.Sync <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]"); return; }
@@ -32,14 +32,14 @@ if (args.Contains("--seek-check"))
     return;
 }
 
-var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out var keysError);
-ISongFormat[] formats = [new RocksmithPsarcFormat(() => (keys, keysError)), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()];
+var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
+var decoders = StandardFormats.Audio;
 var song = formats.Import(files[0], [])[0];
 Console.WriteLine($"{song.Info.Artist} – {song.Info.Title}: {song.Length:0.0} s, {song.Tracks.Count} parts, {song.Tracks.Sum(t => t.Notes.Count)} notes");
 
 var watch = Stopwatch.StartNew();
-using var reader = files.Length > 1 ? SongAudioDecoder.Open(files[1]) : SongAudioDecoder.Open(song.Audio ?? throw new InvalidOperationException("the chart has no audio: name a file"));
-var (mono, rate) = SongAudioDecoder.ReadMono(reader);
+using var reader = files.Length > 1 ? decoders.Open(files[1]) : decoders.Open(song.Audio ?? throw new InvalidOperationException("the chart has no audio: name a file"));
+var (mono, rate) = reader.ReadMono();
 Console.WriteLine($"audio: {mono.Length / (double)rate:0.0} s at {rate} Hz, decoded in {watch.Elapsed.TotalSeconds:0.0} s");
 
 // The chart as the aligner gets it, and the map back to the truth (the chart's own times) when there is one.
@@ -122,11 +122,11 @@ static void ExportXml(Song song, string folder)
 
 static void SeekCheck(string path)
 {
-    using var straight = SongAudioDecoder.Open(path);
-    var all = Fretbuzz.Dsp.AudioReaderExtensions.ReadAll(straight);
+    using var straight = StandardFormats.Audio.Open(path);
+    var all = straight.ReadAll();
     var channels = straight.Channels;
     Console.WriteLine($"{Path.GetFileName(path)}: {straight.Frames} frames declared, {all.Length / channels} decoded, {straight.SampleRate} Hz, {channels} ch");
-    using var seeking = SongAudioDecoder.Open(path);
+    using var seeking = StandardFormats.Audio.Open(path);
     var buffer = new float[4096 * channels];
     foreach (var second in new[] { 100.0, 12.345, 60.0, 0.5, 200.0 })
     {

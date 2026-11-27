@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Fretbuzz.Dsp;
+using Fretbuzz.Audio.Sources;
 
 namespace Fretbuzz.Formats.Wav;
 
@@ -119,15 +119,6 @@ public static class WavFile
     public static (float[] Samples, int SampleRate) ReadMono(Stream stream)
     {
         using var reader = new WavReader(stream);
-        var all = reader.ReadAll();
-        var channels = reader.Channels;
-        var mono = new float[all.Length / channels];
-        for (var f = 0; f < mono.Length; f++)
-        {
-            double sum = 0;
-            for (var c = 0; c < channels; c++) sum += all[f * channels + c];
-            mono[f] = (float)(sum / channels);
-        }
-        return (mono, reader.SampleRate);
+        return reader.ReadMono();
     }
 }

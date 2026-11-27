@@ -37,7 +37,7 @@ public sealed class SongPreview(AppHost app)
         {
             var length = song.Length;
             _from = Math.Max(0, Math.Min(length * StartAt, length - Seconds)) + audio.Offset;
-            _player = app.Session.StartAudio(() => SongAudioDecoder.Open(audio), length);
+            _player = app.Session.StartAudio(() => app.Session.Decoders.Open(audio), length);
             if (_player is null) { _done = true; return; }
             _player.Volume = 0;
             _player.Seek(_from);

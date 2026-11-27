@@ -111,3 +111,17 @@ package below is one commit. Nothing here changes what the player sees or hears,
   - `Fretbuzz.Probe run --native` muted on the Real Tone Cable: running, input and output connected, latencies as before
   - the Windows probe under Wine (WASAPI shared): running, connected
   - **Not checked by ear.**
+
+## 6. Audio I/O, composed
+
+- `Fretbuzz.Audio.Sources` (new): `IAudioSource`, `IAudioReader` (+ `ReadAll`, `ReadMono`, one mono mixdown instead of two), `IAudioSink`, `AudioFormat`, `AudioDecoders`. `Dsp` and the format projects depend on it; the formats no longer pull in the DSP.
+- Each format offers an `AudioFormat` (`WavFormat`, `VorbisFormat`, `Mp3Format`, `AacFormat`, `WemFormat`; Wem → Vorbis).
+- `Fretbuzz.Formats.All` (new): `StandardFormats.Songs(keysPath)` and `StandardFormats.Audio`, used by the app, the Sync and Takes tools and the tests (the song format list was in three places).
+- `SongAudioDecoder` is gone. `SongSession` is given the decoders (`SongSession.Decoders`, `Open(SongAudio)`), and `SongSyncEditor.AudioFormats` is what a user can pick. Game drops four format references.
+- Analysis writes no files: `TakePlan.Create(mode, inputs, rate)` → tracks; `TakeRecorder(tap, plan, open, rate)`; `WavWriter.InFolder(folder, prefix, rate)` names the files; `LiveDetector.StartRecording(rate => sink)`. Takes: `AppHost.StartTake(detection)` names the file in the recording folder, and `PlayDetection.StartTake(path)` records it. `ISessionSettings.RecordingFolder` is gone. Both writers now report a full file (the detector kept quiet before) and keep the take's alignment.
+- `TapLoop` (Analysis): one read/hand-on/sleep loop for the tuner, the detector and the recorder (three copies before).
+- `Fretbuzz.Songs.Audio` (new): `PartSynth`, `AudioAligner`, `AudioFeatures`; the aligner's private `Onset` is `ChartOnset`, and Views' `TabMarks.Onset` is `MarkGroup` (both shadowed `Game.Onset`). `Track.AttackPitch`/`HarmonicInterval` moved from `DetectionPlan` to Songs. `TestSound` stays in `Game/Playback` with the other sources played through the session.
+- Checked:
+  - all tests, Detection.Tests included (unchanged against the baseline)
+  - the NativeAOT engine publish
+  - `Fretbuzz.Probe --native --record`: DI + Processed files named as before
