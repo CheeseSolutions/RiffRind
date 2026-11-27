@@ -75,20 +75,17 @@ does; the thumb lay over the index; the picking hand belongs at the right extrem
 - **The picking hand is at the very edge of the picture on the bridge's side**: the pick just inside it, the hand
   mostly past it.
 
-**Fifth try (2026-11-27), after the user's photo of their own fretting hand seen from above:** the hand was the
-wrong way round in depth. The fourth try had the wrist toward the player and the fingers on the strings' far side,
-pads showing; the bright pad marks read as nails on the wrong side. Now, as in the photo:
+**Fifth try (2026-11-27), a misreading, undone:** after the user's photo of their fretting hand I turned the hand
+around in depth (palm behind the neck, nails toward the viewer). Wrong: "I should see a translation, not a mirror
+image". The fourth try's orientation stands: the player's own hand moved onto the screen, seen from where the
+player sits (thumb and palm nearest, fingers on the strings' far side). What the user had read as nails on the
+wrong side were the bright pad marks; they are now small dots in the string's colour. From the photo, kept:
 
-- **The palm is behind the neck** (into the picture) and faces it; the neck's highest-string edge rests where the
-  fingers begin, so the finger bases are close together at that edge.
-- **The fingers come around the edge to the front** and press the strings into the picture: their backs and nails
-  show. A nail lies on the back of the bent fingertip (worked out from the bend, not from a fixed side).
-- **The thumb lies on the neck's back** and shows past the lowest string's edge, seen through the neck.
-- The hand drops away from the edge when a pressed string is closer than a curled finger gets.
-- Less extra room under the strings is needed (`HandRoom` 0.8, `HandBoard` 0.4), so the highway's far end is back
-  under the heading's line.
-
-The description below is the fourth try's where it speaks of pads and the far side.
+- **The neck's edge rests where the fingers begin**: the knuckles are just past the highest string's edge
+  (`KnucklesPast` 14 mm, was 30), so less of the fingers hangs below the strings; fingers at full thickness.
+- **A pressing fingertip is always on its string and fret**: where the joint limits stop a finger short
+  (`HandRig.Flex` false), the knuckle gives instead (`HandRig.Reach`); the hand drops from the edge when a string
+  is closer than a curled finger gets.
 
 The look as accepted:
 
