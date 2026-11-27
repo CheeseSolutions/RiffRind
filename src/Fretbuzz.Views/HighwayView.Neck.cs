@@ -1,0 +1,284 @@
+using System.Numerics;
+using Fretbuzz.Game;
+using Fretbuzz.Render;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Views;
+
+/// <summary>The neck and what lies on it: frets, inlays, the strings at the now line, hand positions, scales, beats.</summary>
+public sealed partial class HighwayView
+{
+    /// <summary>Where the fret markers lie: on the floor between the strings and the fret numbers.</summary>
+    private const float MarkerZ = 0.3f, NumberZ = 0.64f;
+    /// <summary>The fretboard in front of the strings, from just behind them to past the fret numbers. The distances in front
+    /// of the strings are times the camera's zoom, so the board ends at the picture's edge however wide the picture is.</summary>
+    private const float BoardNear = 0.84f, BoardFar = -0.06f;
+    private static ReadOnlySpan<int> MarkerFrets => [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
+    /// <summary>The neck's middle and half its width this frame (set by <see cref="DrawNeck"/>).</summary>
+    private float _neckCenter, _neckHalf = 10;
+
+    private void DrawNeck(ChartData chart, double time)
+    {
+        var frets = Neck.Frets(chart);
+        var mid = -Length / 2 + 0.5f;
+        var half = Length / 2 + 0.5f;
+        var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
+        var neckHalf = _neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
+        _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
+        for (var f = 0; f <= frets; f++)
+        {
+            var c = f == 0 ? new Vector4(0.75f, 0.72f, 0.62f, 1) : f % 12 == 0 ? new Vector4(0.6f, 0.6f, 0.7f, 1) : new Vector4(0.32f, 0.32f, 0.4f, 1);
+            _opaque.Add(new Vector3(FretLineX(f), -0.02f, mid), new Vector3(f == 0 ? 0.05f : 0.015f, 0.012f, half), c);
+        }
+        // The fret markers: a faint lane on the usual frets all the way down the highway.
+        foreach (var f in MarkerFrets)
+        {
+            if (f > frets) break;
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+        }
+        // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
+        // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar, with the inlays
+        // between the strings as on a real fretboard.
+        float near = BoardNear * _zoom, markerZ = MarkerZ * _zoom;
+        float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
+        var top = BaseY + (chart.Strings - 1) * StringGap + 0.09f;
+        Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
+        _opaque.Add(new Vector3(neckCenter, -0.03f, boardZ), new Vector3(neckHalf, 0.03f, boardHalf), wood);
+        for (var f = 0; f <= frets; f++)
+        {
+            var w = f == 0 ? 0.05f : 0.022f;
+            _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
+            _opaque.Add(new Vector3(FretLineX(f), top / 2, 0), new Vector3(w * 0.7f, top / 2, 0.014f), f == 0 ? bone : wire);
+        }
+        // Gaps between strings for the inlays: the middle one, and a quarter in from each side for the octaves' pairs.
+        var gaps = chart.Strings - 2;
+        int single = gaps / 2, pair = (int)Math.Round(gaps * 0.25, MidpointRounding.ToZero);
+        foreach (var f in MarkerFrets)
+        {
+            if (f > frets) break;
+            var x = FretX(f);
+            var w = FretScale.Width(f);
+            var r = 0.12f * MathF.Min(1, w);
+            var size = new Vector3(r, 0.004f, r);
+            if (f % 12 == 0)
+            {
+                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+            }
+            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+            if (gaps < 0) continue;
+            var dot = MathF.Min(0.065f, 0.09f * w);
+            if (f % 12 == 0)
+            {
+                Dot(x, GapY(pair, chart.Strings), dot, inlay);
+                Dot(x, GapY(gaps - pair, chart.Strings), dot, inlay);
+            }
+            else Dot(x, GapY(single, chart.Strings), dot, inlay);
+        }
+        // The strings at the now line, pulled where a bend or a vibrato pushes them.
+        Span<Vector2> pulls = stackalloc Vector2[chart.Strings];
+        StringPulls(chart, time, pulls);
+        float start = -0.25f, end = FretScale.Wire(frets) + 0.25f; // along the neck from the nut, as the neck box
+        for (var s = 0; s < chart.Strings; s++)
+        {
+            var thick = 0.010f + 0.010f * (chart.Strings - 1 - s) / Math.Max(1, chart.Strings - 1) * (chart.Strings > 1 ? 1 : 0) + 0.004f;
+            var y = StringY(s, chart.Strings);
+            var color = StringColor(s, chart.Strings);
+            var (finger, lift) = (pulls[s].X, pulls[s].Y);
+            if (lift == 0)
+            {
+                _opaque.Add(new Vector3(neckCenter, y, 0), new Vector3(neckHalf, thick, thick), color, glow: 0.35f);
+                continue;
+            }
+            // A pushed string runs straight from the nut to the finger and from the finger to the bridge (past the neck's end).
+            StringPiece(start, 0, y, 0, 0, thick, color);
+            StringPiece(0, finger, y, 0, lift, thick, color);
+            StringPiece(finger, end, y, lift, lift * (FretScale.Bridge - end) / (FretScale.Bridge - finger), thick, color);
+        }
+    }
+
+    /// <summary>A straight piece of a string between two places along the neck (from the nut), lifted <paramref name="lift0"/> → <paramref name="lift1"/>.</summary>
+    private void StringPiece(float along0, float along1, float y, float lift0, float lift1, float thick, Vector4 color)
+    {
+        var half = (along1 - along0) / 2;
+        if (half <= 0) return;
+        var slope = (lift1 - lift0) / (along1 - along0);
+        // The slope is per unit along the neck; a left-handed neck runs the other way in x. A tilted box is thinner
+        // across its path: thicken it back (the slopes are gentle, this only matters at the first fret).
+        _opaque.Add(new Vector3(Mirror * (along0 + half), y + (lift0 + lift1) / 2, 0), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), thick),
+            color, glow: 0.35f, slopeY: Mirror * slope);
+    }
+
+    /// <summary>How long a string takes to settle once a bent or shaken note ends.</summary>
+    private const double StringRelease = 0.08;
+    /// <summary>How close a bent string comes to the string it pushes along.</summary>
+    private const float PushedGap = 0.06f;
+
+    /// <summary>
+    /// Where each string is pushed at the now line: (the finger's place along the neck from the nut, the lift), from
+    /// the latest note on the string while it bends or shakes; the lift is where its tail is at the line, so the tail
+    /// runs into the string's corner. Once the note ends the string settles over <see cref="StringRelease"/>. Open
+    /// strings aren't pushed. A lift of 0: a straight string. A string in the way of a bend is pushed along.
+    /// </summary>
+    private void StringPulls(ChartData chart, double time, Span<Vector2> pulls)
+    {
+        pulls.Clear();
+        Span<int> latest = stackalloc int[pulls.Length];
+        latest.Fill(-1);
+        for (var i = chart.FirstNote(time); i < chart.Notes.Length; i++)
+        {
+            ref readonly var note = ref chart.Notes[i];
+            if (note.Time > time) break;
+            if ((uint)note.String < (uint)latest.Length) latest[note.String] = i; // notes come in time order: the last one wins
+        }
+        for (var s = 0; s < pulls.Length; s++)
+        {
+            if (latest[s] < 0) continue;
+            ref readonly var note = ref chart.Notes[latest[s]];
+            if (note.Fret <= 0 || (note.MaxBend <= 0 && !note.Has(Technique.Vibrato))) continue;
+            var end = note.Time + note.Sustain;
+            var settle = time <= end ? 1 : 1 - Easing.Smooth((time - end) / StringRelease);
+            if (settle <= 0) continue;
+            var x = FretX(note.Fret);
+            var p = TailPoint(note, x, 0, Math.Min(time, end));
+            pulls[s] = new Vector2(Mirror * p.X, p.Y * (float)settle);
+        }
+        // A string pushed far enough reaches the next one and takes it along (bends push up, toward the next row),
+        // as the fingers behind a bend do on a guitar; that one may push the next in turn.
+        for (var row = 0; row + 1 < pulls.Length; row++)
+        {
+            int s = RowString(row, pulls.Length), next = RowString(row + 1, pulls.Length);
+            var needed = pulls[s].Y - StringGap + PushedGap;
+            if (needed > 0 && needed > pulls[next].Y && pulls[next].Y == 0) pulls[next] = new Vector2(pulls[s].X, needed);
+        }
+    }
+
+    /// <summary>The string on row <paramref name="row"/> from the bottom (the inverse of <see cref="StringY"/>).</summary>
+    private int RowString(int row, int strings) => Options.LowStringOnTop ? strings - 1 - row : row;
+
+    /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
+    private float GapY(int gap, int strings) => (StringY(gap, strings) + StringY(gap + 1, strings)) / 2;
+
+    /// <summary>A round inlay standing just behind the strings.</summary>
+    private void Dot(float x, float y, float r, Vector4 color) =>
+        _opaque.Add(new Vector3(x, y, -0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
+
+    private void DrawHandPositions(ChartData chart, double time)
+    {
+        var hands = chart.HandPositions;
+        var start = Math.Max(0, ChartData.LowerBound(hands, time, static h => h.Time) - 1);
+        for (var i = start; i < hands.Length; i++)
+        {
+            var h = hands[i];
+            if (h.Time > time + Ahead) break;
+            var end = i + 1 < hands.Length ? hands[i + 1].Time : time + Ahead;
+            var from = Math.Max(h.Time, time);
+            var to = Math.Min(end, time + Ahead);
+            if (to <= from) continue;
+            var z0 = Z(from, time);
+            var z1 = Z(to, time);
+            var x0 = FretLineX(h.Fret - 1);
+            var x1 = FretLineX(h.Fret - 1 + Math.Max(1, h.Width));
+            _translucent.Add(new Vector3((x0 + x1) / 2, -0.012f, (z0 + z1) / 2), new Vector3(MathF.Abs(x1 - x0) / 2, 0.004f, (z0 - z1) / 2),
+                new Vector4(0.35f, 0.55f, 1f, 0.16f));
+        }
+    }
+
+    /// <summary>
+    /// The scale of the passage being played, on the strings at the now line (<see cref="ScalePhrase.Positions"/>): a
+    /// dashed outline of a note on every fret of the scale (gold on its root), so a note of the scale lands inside one.
+    /// Fades in a second before the passage. A passage that moves along the neck shows the frets around the hand only
+    /// (the hand position a moment ahead, so the outlines are there before the notes).
+    /// </summary>
+    private void DrawScalePositions(ChartData chart, double time)
+    {
+        const double FadeIn = 1.0, FadeOut = 0.4;
+        if (!Options.Theory || !Options.ScalePositions) return;
+        var p = chart.Theory.PhraseAt(time - FadeOut, ahead: FadeIn + FadeOut);
+        if (p < 0) return;
+        var phrase = chart.Theory.Phrases[p];
+        var fade = (float)Math.Clamp(Math.Min((time - phrase.Start + FadeIn) / 0.5, (phrase.End + FadeOut - time) / FadeOut), 0, 1);
+        if (fade <= 0) return;
+        var capo = chart.Track.Capo;
+        int from = 0, to = int.MaxValue;
+        if (phrase.Wanders && chart.HandAt(time + 0.5) is { } hand)
+        {
+            from = hand.Fret - 1;
+            to = hand.Fret + Math.Max(4, hand.Width); // the hand's reach
+        }
+        foreach (var position in phrase.Positions)
+        {
+            if (position.String >= chart.Strings) continue;
+            if (position.Fret > capo && (position.Fret < from || position.Fret > to)) continue;
+            // A note's size, a little bigger so the note fits inside; an open string: a short one just behind the nut.
+            const float Margin = 0.02f;
+            float x, halfX;
+            if (position.Fret > capo)
+            {
+                x = FretX(position.Fret);
+                halfX = FretScale.Width(position.Fret) * 0.4f + Margin;
+            }
+            else
+            {
+                x = FretLineX(capo) - Mirror * 0.14f;
+                halfX = 0.1f;
+            }
+            var color = position.Root ? ViewColors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
+            DashedOutline(x, StringY(position.String, chart.Strings), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+        }
+    }
+
+    /// <summary>A dashed rectangle standing across the strings at the now line, in front of where the notes land.</summary>
+    private void DashedOutline(float x, float y, float halfX, float halfY, Vector4 color)
+    {
+        const float Z = 0.16f, Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
+        // Across: dashes with gaps as long, starting and ending on a dash so the corners are drawn.
+        var across = Math.Max(2, (int)MathF.Round(halfX * 2 / (Dash * 2))) * 2 - 1;
+        var piece = halfX * 2 / across;
+        for (var i = 0; i < across; i += 2)
+        {
+            var cx = x - halfX + piece * (i + 0.5f);
+            _translucent.Add(new Vector3(cx, y + halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(cx, y - halfY, Z), new Vector3(piece / 2, Line, Line), color, glow: Glow);
+        }
+        // Up the sides: a dash at each corner (the middle left open).
+        var side = halfY * 0.6f;
+        foreach (var sx in (ReadOnlySpan<float>)[x - halfX, x + halfX])
+        {
+            _translucent.Add(new Vector3(sx, y + halfY - side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            _translucent.Add(new Vector3(sx, y - halfY + side / 2, Z), new Vector3(Line, side / 2, Line), color, glow: Glow);
+        }
+    }
+
+    private void DrawBeats(ChartData chart, double time)
+    {
+        for (var i = chart.FirstBeat(time); i < chart.Beats.Length; i++)
+        {
+            var b = chart.Beats[i];
+            if (b.Time > time + Ahead) break;
+            if (b.Time < time - 0.15) continue;
+            var z = Z(b.Time, time);
+            var down = b.IsDownbeat;
+            _opaque.Add(new Vector3(_neckCenter, -0.018f, z), new Vector3(_neckHalf, 0.006f, down ? 0.04f : 0.015f),
+                down ? new Vector4(0.42f, 0.42f, 0.52f, 1) : new Vector4(0.22f, 0.22f, 0.28f, 1));
+            if (down && b.Time > time && Project(new Vector3(FretLineX(0) - Mirror * 0.7f, 0, z), out var p, out var scale))
+            {
+                b.Measure.TryFormat(_buffer, out var n);
+                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(16 * scale, 8, 22) * _textScale, new Vector4(0.6f, 0.6f, 0.7f, 0.9f));
+            }
+        }
+    }
+
+    private void DrawFretNumbers(ChartData chart, double time)
+    {
+        var hand = chart.HandAt(time);
+        for (var f = 1; f <= Neck.Frets(chart); f++)
+        {
+            if (!Project(new Vector3(FretX(f), 0.01f, NumberZ * _zoom), out var p, out var scale)) continue;
+            var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);
+            f.TryFormat(_buffer, out var n);
+            _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(13 * scale, 9, 26) * _textScale,
+                inHand ? new Vector4(1, 1, 1, 1) : new Vector4(0.72f, 0.7f, 0.68f, 1), face: inHand ? 1 : 0);
+        }
+    }
+}

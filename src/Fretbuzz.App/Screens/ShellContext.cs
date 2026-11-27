@@ -50,6 +50,9 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
+    /// <summary>The string colours <paramref name="profile"/> wants.</summary>
+    public static StringPalette PaletteOf(Profile profile) => profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+
     /// <summary>
     /// Reads <paramref name="entry"/> in the background, then plays it on the Play screen (after the tuner, when a
     /// gear isn't in the tuning its part needs). <paramref name="parts"/>: the track's name per seat (null: what

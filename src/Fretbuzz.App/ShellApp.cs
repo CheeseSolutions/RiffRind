@@ -129,10 +129,9 @@ internal static class ShellApp
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;
             // The menus are shared: the colour-blind palette as soon as anyone playing needs it.
-            var colorBlind = false;
-            foreach (var seat in app.Settings.Seats) colorBlind |= seat.Profile.ColorBlindStrings;
-            if (app.Settings.Seats.Count == 0) colorBlind = app.Settings.Profiles[0].ColorBlindStrings;
-            var palette = colorBlind ? StringPalette.ColorBlind : StringPalette.Standard;
+            var palette = app.Settings.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
+            foreach (var seat in app.Settings.Seats)
+                if (seat.Profile.ColorBlindStrings) palette = StringPalette.ColorBlind;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);

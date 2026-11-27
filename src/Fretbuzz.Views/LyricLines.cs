@@ -1,6 +1,6 @@
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Game;
+namespace Fretbuzz.Views;
 
 /// <summary>
 /// A song's words as lines to show while it plays: each line's text, when it is sung, and for every syllable where

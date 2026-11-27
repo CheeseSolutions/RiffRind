@@ -346,7 +346,7 @@ public static class PartSynth
                         break;
                     }
         }
-        var slide = note.SlideTo >= 0 ? note.SlideTo : note.UnpitchedSlideTo;
+        var slide = note.SlideTarget;
         if (slide >= 0 && note.Sustain > 0)
         {
             // Rocksmith slides move over the last part of the sustain.

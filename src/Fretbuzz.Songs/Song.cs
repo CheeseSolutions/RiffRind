@@ -210,6 +210,8 @@ public readonly record struct Note(double Time, int String, int Fret)
     public int SlideTo { get; init; } = -1;
     /// <summary>Fret an unpitched slide ends on (-1: none).</summary>
     public int UnpitchedSlideTo { get; init; } = -1;
+    /// <summary>Where the note slides to, pitched or not (the pitched slide when both are set); -1: no slide.</summary>
+    public int SlideTarget => SlideTo >= 0 ? SlideTo : UnpitchedSlideTo;
     /// <summary>The largest bend in semitones (0: none); the curve is in <see cref="Bend"/>.</summary>
     public double MaxBend { get; init; }
     public BendPoint[]? Bend { get; init; }

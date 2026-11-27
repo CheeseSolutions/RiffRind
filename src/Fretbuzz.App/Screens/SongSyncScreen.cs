@@ -32,9 +32,7 @@ internal sealed class SongSyncScreen : IScreen
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
     private readonly string _title;
-    private readonly RenderTarget _highwayTarget, _tabTarget;
-    private readonly HighwayView _highway;
-    private readonly TabView _tab;
+    private readonly ChartViewsPanel _views;
     private Task<(Song? Song, string? Error)>? _loading;
     private SongSyncEditor? _edit;
     private Track[] _tracks = [];
@@ -60,11 +58,7 @@ internal sealed class SongSyncScreen : IScreen
         _entry = entry;
         _loading = loading;
         _title = $"{shell.T("sync.title")}: {(entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title)}";
-        var renderer = shell.Window.Renderer;
-        _highwayTarget = new RenderTarget(renderer, samples: 4);
-        _tabTarget = new RenderTarget(renderer, samples: 4);
-        _highway = new HighwayView(renderer, shell.Font) { ShowSongInfo = false };
-        _tab = new TabView(renderer, shell.Font);
+        _views = new ChartViewsPanel(shell, minTab: 100);
         _scopes = [shell.T("sync.scope.all"), shell.T("sync.scope.on"), shell.T("sync.scope.bar")];
     }
 
@@ -73,10 +67,7 @@ internal sealed class SongSyncScreen : IScreen
     public void Leave()
     {
         _edit?.Dispose();
-        _highway.Dispose();
-        _tab.Dispose();
-        _highwayTarget.Dispose();
-        _tabTarget.Dispose();
+        _views.Dispose();
     }
 
     private SyncScope Scope => (SyncScope)_scope;
@@ -270,30 +261,7 @@ internal sealed class SongSyncScreen : IScreen
     private void DrawViews(Ui.Ui ui, RectF cell)
     {
         if (_chart is not { } chart || _edit is not { } edit) return;
-        var profile = _shell.App.Settings.ProfileOf(0);
-        var view = profile.View;
-        _highway.Settings = _tab.Settings = view;
-        _highway.Palette = _tab.Palette = profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
-        var area = ui.Px(cell);
-        var tabHeight = view.Mode switch
-        {
-            ViewMode.Highway => 0,
-            ViewMode.HighwayAndTab => MathF.Round(Math.Clamp(area.H * 0.36f, 100, 420)),
-            _ => area.H,
-        };
-        var time = edit.ViewChartTime;
-        var highway = new RectF(area.X, area.Y, area.W, area.H - tabHeight);
-        var tab = new RectF(area.X, area.Bottom - tabHeight, area.W, tabHeight);
-        if (highway.H >= 16)
-        {
-            _highway.Draw(_highwayTarget, (int)highway.W, (int)highway.H, chart, time);
-            ui.Draw.Image(_highwayTarget.Texture, highway, Vector4.One);
-        }
-        if (tab.H >= 16)
-        {
-            _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Mode == ViewMode.TechnicalTab);
-            ui.Draw.Image(_tabTarget.Texture, tab, Vector4.One);
-        }
+        _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0));
     }
 
     private void ChooseFile(SongSyncEditor edit)

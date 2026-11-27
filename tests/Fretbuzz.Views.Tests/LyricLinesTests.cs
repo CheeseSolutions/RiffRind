@@ -1,6 +1,6 @@
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Game.Tests;
+namespace Fretbuzz.Views.Tests;
 
 public sealed class LyricLinesTests
 {

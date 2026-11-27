@@ -71,9 +71,7 @@ internal sealed class PlayScreen : IScreen
     internal sealed class Player(ShellContext shell, int index) : IDisposable
     {
         public readonly int Index = index;
-        public readonly RenderTarget HighwayTarget = new(shell.Window.Renderer, samples: 4), TabTarget = new(shell.Window.Renderer, samples: 4);
-        public readonly HighwayView Highway = new(shell.Window.Renderer, shell.Font) { ShowSongInfo = false }; // the bar says the part and the time
-        public readonly TabView Tab = new(shell.Window.Renderer, shell.Font);
+        public readonly ChartViewsPanel Views = new(shell);
         public readonly PlayDetection Detection = new(shell.App.Engine.Engine, shell.App.Session, () => shell.App.Engine.Status,
             shell.App.Settings.Session, shell.App.Settings.Player(index), index);
         public string Name = "", Part = "";
@@ -81,10 +79,7 @@ internal sealed class PlayScreen : IScreen
         public void Dispose()
         {
             Detection.Dispose();
-            Highway.Dispose();
-            Tab.Dispose();
-            HighwayTarget.Dispose();
-            TabTarget.Dispose();
+            Views.Dispose();
         }
     }
 
@@ -185,6 +180,7 @@ internal sealed class PlayScreen : IScreen
         }
         session.Update();
         var time = session.ViewTime;
+        foreach (var p in _players) p.Detection.Update(); // the verdicts first, so the views show them this frame
 
         // The views, in pixels, under the bar: one, two side by side, or a grid.
         var top = BarHeight + (_lyrics is null ? 0 : LyricsHeight);
@@ -289,34 +285,9 @@ internal sealed class PlayScreen : IScreen
     private void DrawPlayer(Ui.Ui ui, Player p, SongPart part, RectF cell, double time, bool head)
     {
         var app = _shell.App;
-        var profile = app.Settings.ProfileOf(p.Index);
-        var view = profile.View;
-        var palette = profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
-        p.Detection.Update();
-        p.Highway.Settings = p.Tab.Settings = view;
-        p.Highway.Palette = p.Tab.Palette = palette;
-        p.Highway.Results = p.Tab.Results = p.Detection.Results;
-
         var top = head ? HeadHeight : 0;
-        var area = ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top));
-        var tabHeight = view.Mode switch
-        {
-            ViewMode.Highway => 0,
-            ViewMode.HighwayAndTab => MathF.Round(Math.Clamp(area.H * 0.36f, 120, 420)),
-            _ => area.H,
-        };
-        var highway = new RectF(area.X, area.Y, area.W, area.H - tabHeight);
-        var tab = new RectF(area.X, area.Bottom - tabHeight, area.W, tabHeight);
-        if (highway.H >= 16)
-        {
-            p.Highway.Draw(p.HighwayTarget, (int)highway.W, (int)highway.H, part.Chart, time);
-            ui.Draw.Image(p.HighwayTarget.Texture, highway, Vector4.One);
-        }
-        if (tab.H >= 16)
-        {
-            p.Tab.Draw(p.TabTarget, (int)tab.W, (int)tab.H, part.Chart, time, view.Mode == ViewMode.TechnicalTab);
-            ui.Draw.Image(p.TabTarget.Texture, tab, Vector4.One);
-        }
+        p.Views.Results = p.Detection.Results;
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, app.Settings.ProfileOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.

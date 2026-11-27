@@ -13,10 +13,8 @@ namespace Fretbuzz.Views;
 /// </summary>
 public sealed class TabView : IDisposable
 {
-    private static readonly string[] NoteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-    private static readonly Vector4 White = new(0.95f, 0.95f, 0.97f, 1), Dim = new(0.6f, 0.6f, 0.68f, 1),
-        Line = new(0.42f, 0.42f, 0.5f, 1), Mark = new(1f, 0.85f, 0.4f, 1), BendColor = new(0.6f, 0.88f, 1f, 1),
-        Playhead = new(1f, 1f, 1f, 0.8f);
+    private static readonly Vector4 White = ViewColors.Text, Dim = ViewColors.Dim, Mark = ViewColors.Mark, BendColor = ViewColors.Bend,
+        Line = new(0.42f, 0.42f, 0.5f, 1), Playhead = new(1f, 1f, 1f, 0.8f);
 
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
@@ -28,13 +26,12 @@ public sealed class TabView : IDisposable
     private float _gap, _pps, _playX, _left, _sectionY, _chordY, _markY, _staffTop, _staffBottom, _stemTop, _fretPx;
     private double _now;
     private bool _technical;
+    /// <summary>The marks of the chart being drawn, worked out when it changes.</summary>
+    private TabMarks? _marks;
 
-    public ViewSettings Settings { get; set; } = new();
-    /// <summary>The strings' colours (the theme's).</summary>
-    public Fretbuzz.Ui.StringPalette Palette { get; set; } = Fretbuzz.Ui.StringPalette.Standard;
+    public ViewOptions Options { get; set; } = new();
     /// <summary>Detection results: hit numbers turn green, missed ones red; null shows the chart only.</summary>
     public NoteResults? Results { get; set; }
-    private static readonly Vector4 HitText = new(0.5f, 1f, 0.55f, 1), MissText = new(1f, 0.35f, 0.3f, 1);
 
     public TabView(Renderer renderer, Font font)
     {
@@ -46,15 +43,16 @@ public sealed class TabView : IDisposable
     public void Draw(RenderTarget target, int width, int height, ChartData chart, double time, bool technical)
     {
         target.Begin(width, height, ViewColors.Background);
+        if (!ReferenceEquals(_marks?.Chart, chart)) _marks = new TabMarks(chart); // once per chart, not per frame
         Layout(width, height, chart, time, technical);
 
         DrawGrid(chart);
         if (_technical) DrawRhythm(chart);
         DrawChordNames(chart);
         DrawScales(chart);
-        DrawNotes(chart);
+        DrawNotes(chart, _marks);
         DrawSections(chart);
-        DrawGutter(chart);
+        DrawGutter(_marks);
         _shapes.Line(_playX, _chordY - _gap * 0.3f, _playX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, Playhead);
 
         _shapes.Flush(width, height);
@@ -81,14 +79,14 @@ public sealed class TabView : IDisposable
         _staffBottom = _staffTop + (_strings - 1) * _gap;
         _stemTop = _staffBottom + _gap * 0.75f;
         _fretPx = _gap * 0.82f;
-        _pps = Math.Max(40, Settings.TabSpeed) * _gap / 24f;
+        _pps = Math.Max(40, Options.TabSpeed) * _gap / 24f;
         _left = _gap * 1.6f;
         _playX = Math.Max(_left + _gap * 2, width * 0.2f);
     }
 
     private float X(double t) => _playX + (float)(t - _now) * _pps;
     private double TimeAt(float x) => _now + (x - _playX) / _pps;
-    private float StringY(int s) => _staffTop + (Settings.LowStringOnTop ? s : _strings - 1 - s) * _gap;
+    private float StringY(int s) => _staffTop + (Options.LowStringOnTop ? s : _strings - 1 - s) * _gap;
     private bool Past(double t) => t < _now - 0.03;
     private static Vector4 Fade(Vector4 c, bool past) => past ? c with { W = c.W * 0.4f } : c;
 
@@ -98,7 +96,7 @@ public sealed class TabView : IDisposable
     {
         for (var s = 0; s < _strings; s++)
         {
-            var c = _technical ? Line : Vector4.Lerp(Line, Palette.Color(s, _strings), 0.45f);
+            var c = _technical ? Line : Vector4.Lerp(Line, Options.StringColor(s, _strings), 0.45f);
             _shapes.Rect(_left, StringY(s) - 0.75f, _width - _left, 1.5f, c);
         }
         var from = TimeAt(_left);
@@ -119,7 +117,7 @@ public sealed class TabView : IDisposable
                 _shapes.Rect(x - 0.5f, _staffTop, 1, _staffBottom - _staffTop, Line with { W = 0.35f });
         }
         // Time signature changes.
-        foreach (var sig in chart.Song.TimeSignatures)
+        foreach (var sig in chart.TimeSignatures)
         {
             if (sig.Time < from || sig.Time > to) continue;
             var x = X(sig.Time) + _gap * 0.55f;
@@ -132,15 +130,15 @@ public sealed class TabView : IDisposable
     }
 
     /// <summary>The string names on the left, over anything that scrolled past.</summary>
-    private void DrawGutter(ChartData chart)
+    private void DrawGutter(TabMarks marks)
     {
         _shapes.Rect(0, 0, _left, _height, _bg);
         _shapes.Rect(_left - 2, _staffTop - _gap * 0.3f, 2, _staffBottom - _staffTop + _gap * 0.6f, Dim);
-        var tuning = chart.Track.Tuning;
-        for (var s = 0; s < _strings && s < tuning.Length; s++)
+        var names = marks.StringNames;
+        for (var s = 0; s < _strings && s < names.Length; s++)
         {
-            var name = NoteNames[((tuning[s] % 12) + 12) % 12];
-            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : Palette.Color(s, _strings), face: 1);
+            var name = names[s];
+            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : Options.StringColor(s, _strings), face: 1);
         }
     }
 
@@ -154,7 +152,7 @@ public sealed class TabView : IDisposable
             var section = chart.Sections[i];
             if (section.Start > to) break;
             // The key where it is set or changes ("Verse · G major").
-            var title = Settings.Theory != TheoryLabels.Off && chart.Theory.KeyChanges[i] ? chart.Theory.SectionTitles[i] : section.Name;
+            var title = Options.Theory && chart.Theory.KeyChanges[i] ? chart.Theory.SectionTitles[i] : section.Name;
             var x = Math.Max(X(section.Start), _left + 4);
             // The current section sticks to the left until the next one pushes it out.
             if (i + 1 < chart.Sections.Length)
@@ -166,8 +164,8 @@ public sealed class TabView : IDisposable
 
     private void DrawChordNames(ChartData chart)
     {
-        if (Settings.Theory == TheoryLabels.Off) return;
-        var numerals = Settings.Theory == TheoryLabels.NamesAndNumerals;
+        if (!Options.Theory) return;
+        var numerals = Options.Numerals;
         var size = _gap * 0.68f;
         var from = TimeAt(_left);
         var to = TimeAt(_width + 100);
@@ -191,7 +189,7 @@ public sealed class TabView : IDisposable
     /// </summary>
     private void DrawScales(ChartData chart)
     {
-        if (Settings.Theory == TheoryLabels.Off) return;
+        if (!Options.Theory) return;
         var from = TimeAt(_left);
         var to = TimeAt(_width + 100);
         var phrases = chart.Theory.Phrases;
@@ -210,41 +208,30 @@ public sealed class TabView : IDisposable
 
     // ---------------- notes ----------------
 
-    private void DrawNotes(ChartData chart)
+    private void DrawNotes(ChartData chart, TabMarks marks)
     {
         var to = TimeAt(_width + 50);
         var notes = chart.Notes;
-        // Marks are per onset (a chord gets one "P.M."), so collect them across the notes struck together.
-        var groupTime = double.NaN;
-        var groupMarks = Technique.None;
-        var groupBend = 0.0;
-        var pmOpen = false;
-        var ringOpen = false;
-        for (var i = chart.FirstNote(TimeAt(_left)); i < notes.Length; i++)
+        var first = chart.FirstNote(TimeAt(_left));
+        if (first >= notes.Length) return;
+        // Marks are per onset (a chord gets one "P.M."), drawn once its notes are; from the onset before the first
+        // visible note, whose span may run on into the picture.
+        for (var k = Math.Max(0, marks.OnsetOfNote[first] - 1); k < marks.Onsets.Length; k++)
         {
-            ref readonly var note = ref notes[i];
-            if (note.Time > to) break;
-            if (note.Time != groupTime)
-            {
-                if (!double.IsNaN(groupTime)) GroupMarks(chart, groupTime, groupMarks, groupBend, i, ref pmOpen, ref ringOpen);
-                groupTime = note.Time;
-                groupMarks = Technique.None;
-                groupBend = 0;
-            }
-            groupMarks |= note.Techniques;
-            groupBend = Math.Max(groupBend, note.MaxBend);
-            DrawNote(chart, i);
+            var onset = marks.Onsets[k];
+            if (onset.Time > to) break;
+            for (var i = Math.Max(first, onset.First); i < onset.End; i++) DrawNote(chart, marks, i);
+            OnsetMarks(onset);
         }
-        if (!double.IsNaN(groupTime)) GroupMarks(chart, groupTime, groupMarks, groupBend, notes.Length, ref pmOpen, ref ringOpen);
     }
 
-    private void DrawNote(ChartData chart, int i)
+    private void DrawNote(ChartData chart, TabMarks marks, int i)
     {
         ref readonly var note = ref chart.Notes[i];
         var x = X(note.Time);
         var y = StringY(note.String);
         var past = Past(note.Time);
-        var color = _technical ? White : Palette.Color(note.String, _strings);
+        var color = _technical ? White : Options.StringColor(note.String, _strings);
         var end = note.Time + note.Sustain;
         var next = chart.NextOnString[i];
         ref readonly var after = ref next >= 0 ? ref chart.Notes[next] : ref note;
@@ -265,8 +252,8 @@ public sealed class TabView : IDisposable
         var half = w / 2 + _gap * 0.12f;
 
         // Sustain, slide.
-        var slideTo = note.SlideTo >= 0 ? note.SlideTo : note.UnpitchedSlideTo;
-        var linkedSlide = slideTo >= 0 && next >= 0 && after.Time - end < 0.08 && after.Fret == slideTo;
+        var slideTo = note.SlideTarget;
+        var linkedSlide = marks.SlideLinks[i];
         if (slideTo >= 0)
         {
             var x1 = linkedSlide ? X(after.Time) - _text.Font.Width("00", _fretPx, 1) / 2 - 2 : Math.Max(X(end), x + _gap * 1.4f);
@@ -298,7 +285,7 @@ public sealed class TabView : IDisposable
             _shapes.Arc(bx, y, bx1, tip, _gap * 0.15f, Math.Max(1.5f, _gap * 0.07f), Fade(BendColor, past));
             _shapes.Line(bx1, tip, bx1 - _gap * 0.15f, tip + _gap * 0.25f, Math.Max(1.5f, _gap * 0.07f), Fade(BendColor, past));
             _shapes.Line(bx1, tip, bx1 + _gap * 0.15f, tip + _gap * 0.25f, Math.Max(1.5f, _gap * 0.07f), Fade(BendColor, past));
-            if (Released(note) && note.Sustain > 0.1)
+            if (NoteMarks.Released(note) && note.Sustain > 0.1)
             {
                 var rx = Math.Max(bx1 + _gap * 0.5f, X(end));
                 _shapes.Arc(bx1, tip, rx, y - _gap * 0.3f, -_gap * 0.1f, Math.Max(1.5f, _gap * 0.07f), Fade(BendColor, past));
@@ -309,19 +296,19 @@ public sealed class TabView : IDisposable
         if (x + half < _left) return;
         var patch = _bg;
         var labelColor = Fade(note.Has(Technique.Ghost) ? color with { W = 0.75f } : color, past);
-        if (Results is { } r && ReferenceEquals(r.Chart, chart) && r.State[i] is NoteState.Hit or NoteState.Miss)
+        var look = NoteLook.Of(Results, chart, i, _now);
+        if (look.Judged)
         {
-            var hit = r.State[i] == NoteState.Hit;
-            labelColor = hit ? HitText : MissText;
+            labelColor = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
             // A highlight behind the number as the verdict arrives.
-            var ago = (float)(_now - r.JudgedAt[i]);
+            var ago = (float)look.JudgedAge;
             if (ago is >= 0 and < 0.4f) patch = Vector4.Lerp((labelColor * 0.45f) with { W = 1 }, _bg, ago / 0.4f);
         }
-        else if (Results is { Next: >= 0 } waiting && ReferenceEquals(waiting.Chart, chart) && chart.GroupOfNote[i] == waiting.Next)
+        else if (look.Expected)
         {
             // The note to play while the song waits for it: a bright box around it (a wrong attack makes it flare).
-            var wrong = NoteResults.WallNow - waiting.WrongAt is var ago and >= 0 and < 0.5 ? (float)(1 - ago / 0.5) : 0;
-            var frame = Vector4.Lerp(new Vector4(1, 1, 1, 0.9f), new Vector4(1f, 0.8f, 0.3f, 1), wrong);
+            var wrong = look.Wrong;
+            var frame = Vector4.Lerp(new Vector4(1, 1, 1, 0.9f), ViewColors.Wrong, wrong);
             var pad = _gap * (0.12f + 0.1f * wrong);
             _shapes.Rect(x - half - pad, y - _gap * 0.42f - pad, (half + pad) * 2, _gap * 0.84f + 2 * pad, frame);
             patch = Vector4.Lerp(_bg, (color * 0.5f) with { W = 1 }, 0.6f);
@@ -329,68 +316,55 @@ public sealed class TabView : IDisposable
         }
         _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, patch);
         _text.AddCentered(label, x, y, _fretPx, labelColor, face: 1);
-        if (_technical && Settings.ShowFingers && note.Finger >= 0)
+        if (_technical && Options.Fingers && note.Finger >= 0)
         {
             Span<char> f = [note.Finger == 0 ? 'T' : (char)('0' + note.Finger)];
             _text.AddCentered(f, x + half + _gap * 0.16f, y + _gap * 0.3f, _gap * 0.4f, Fade(new Vector4(0.55f, 0.75f, 1f, 1), past));
         }
     }
 
-    private static bool Released(in Note note) =>
-        note.Bend is { Length: > 1 } bend && bend[^1].Semitones < note.MaxBend - 0.25;
-
     /// <summary>Marks for one onset in the lane above the staff.</summary>
-    private void GroupMarks(ChartData chart, double time, Technique marks, double bend, int nextIndex, ref bool pmOpen, ref bool ringOpen)
+    private void OnsetMarks(in TabMarks.Onset onset)
     {
+        var time = onset.Time;
+        var marks = onset.Marks;
         var x = X(time);
         var past = Past(time);
-        var nextTime = nextIndex < chart.Notes.Length ? chart.Notes[nextIndex].Time : time + 1;
-        var nextMarks = Technique.None;
-        for (var k = nextIndex; k < chart.Notes.Length && chart.Notes[k].Time == nextTime; k++) nextMarks |= chart.Notes[k].Techniques;
+        var nextX = X(onset.NextTime) - _gap * 0.2f;
         var px = _gap * 0.5f;
         var y = _markY;
         if (x < _left + _gap * 0.5f)
         {
             // Under the gutter: only keep spans going.
-            pmOpen = (marks & Technique.PalmMute) != 0 && (nextMarks & Technique.PalmMute) != 0 && nextTime - time < 1.5;
-            ringOpen = (marks & Technique.LetRing) != 0 && (nextMarks & Technique.LetRing) != 0 && nextTime - time < 1.5;
-            if (pmOpen) _shapes.Dashed(_left, X(nextTime) - _gap * 0.2f, y, _gap * 0.18f, 1.5f, Fade(Mark, true));
-            if (ringOpen) _shapes.Dashed(_left, X(nextTime) - _gap * 0.2f, y - _gap * 0.55f, _gap * 0.18f, 1.5f, Fade(Mark, true));
+            if (onset.PalmMuteOn) _shapes.Dashed(_left, nextX, y, _gap * 0.18f, 1.5f, Fade(Mark, true));
+            if (onset.LetRingOn) _shapes.Dashed(_left, nextX, y - _gap * 0.55f, _gap * 0.18f, 1.5f, Fade(Mark, true));
             return;
         }
 
-        if (bend > 0)
+        if (onset.Bend > 0)
+            _text.AddCentered(NoteMarks.BendSteps(onset.Bend), x + _gap * 1.0f, _markY - _gap * 0.15f, px, Fade(BendColor, past), face: 1);
+
+        // Spans: "P.M." / "let ring" with a dashed line to the next onset while it continues.
+        Span((marks & Technique.PalmMute) != 0, onset.PalmMuteOpen, onset.PalmMuteOn, "P.M.", y);
+        Span((marks & Technique.LetRing) != 0, onset.LetRingOpen, onset.LetRingOn, "let ring", y - _gap * 0.55f);
+
+        void Span(bool has, bool open, bool continues, string text, float sy)
         {
-            var label = BendLabel(bend);
-            _text.AddCentered(label, x + _gap * 1.0f, _markY - _gap * 0.15f, px, Fade(BendColor, past), face: 1);
+            if (!has) return;
+            var tx = x;
+            if (!open) tx += _text.Add(text, x - _gap * 0.2f, sy - px * 0.6f, px * 0.9f, Fade(Mark, past), 1) - _gap * 0.15f;
+            if (continues) _shapes.Dashed(tx + _gap * 0.15f, nextX, sy, _gap * 0.18f, 1.5f, Fade(Mark, past));
+            else _shapes.Rect(Math.Max(tx, x + _gap * 0.3f), sy - _gap * 0.15f, 1.5f, _gap * 0.3f, Fade(Mark, past));
         }
 
-        {
-            // Spans: "P.M." / "let ring" with a dashed line to the next onset while it continues.
-            DrawSpan(ref pmOpen, (marks & Technique.PalmMute) != 0, (nextMarks & Technique.PalmMute) != 0 && nextTime - time < 1.5, "P.M.", y);
-            DrawSpan(ref ringOpen, (marks & Technique.LetRing) != 0, (nextMarks & Technique.LetRing) != 0 && nextTime - time < 1.5, "let ring", y - _gap * 0.55f);
-
-            void DrawSpan(ref bool open, bool has, bool continues, string text, float sy)
-            {
-                if (!has) { open = false; return; }
-                var tx = x;
-                if (!open) tx += _text.Add(text, x - _gap * 0.2f, sy - px * 0.6f, px * 0.9f, Fade(Mark, past), 1) - _gap * 0.15f;
-                open = continues;
-                if (continues) _shapes.Dashed(tx + _gap * 0.15f, X(nextTime) - _gap * 0.2f, sy, _gap * 0.18f, 1.5f, Fade(Mark, past));
-                else _shapes.Rect(Math.Max(tx, x + _gap * 0.3f), sy - _gap * 0.15f, 1.5f, _gap * 0.3f, Fade(Mark, past));
-            }
-        }
-
-        var other = Short(marks);
+        var other = NoteMarks.TabMark(marks);
         if (other.Length > 0) _text.AddCentered(other, x, y - _gap * 1.1f, px, Fade(Mark, past), face: 1);
 
         // Vibrato (wavy line) and tremolo (slashes) right of the onset.
         if ((marks & (Technique.Vibrato | Technique.Tremolo)) != 0)
         {
-            var sustain = 0.0;
-            for (var k = nextIndex - 1; k >= 0 && chart.Notes[k].Time == time; k--) sustain = Math.Max(sustain, chart.Notes[k].Sustain);
             var x0 = x + _gap * 0.4f;
-            var x1 = Math.Max(x0 + _gap * 0.9f, X(time + sustain));
+            var x1 = Math.Max(x0 + _gap * 0.9f, X(time + onset.Sustain));
             var vy = _markY + _gap * 0.45f;
             if ((marks & Technique.Vibrato) != 0)
             {
@@ -407,22 +381,6 @@ public sealed class TabView : IDisposable
                 }
         }
     }
-
-    private static string Short(Technique t) =>
-        (t & Technique.Tap) != 0 ? "T" : (t & Technique.PinchHarmonic) != 0 ? "P.H." : (t & Technique.Slap) != 0 ? "S" :
-        (t & Technique.Pop) != 0 ? "P" : (t & Technique.Accent) != 0 ? ">" : (t & Technique.Staccato) != 0 ? "•" : "";
-
-    /// <summary>A bend in the guitarist's words: semitones (the model's unit, Rocksmith's and Guitar Pro's) as steps, a full bend being 2.</summary>
-    internal static string BendLabel(double semitones) => semitones switch
-    {
-        <= 0 => "",
-        < 0.75 => "¼",
-        < 1.5 => "½",
-        < 2.5 => "full",
-        < 3.5 => "1½",
-        < 4.5 => "2",
-        _ => "2½",
-    };
 
     // ---------------- rhythm (technical) ----------------
 

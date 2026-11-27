@@ -100,3 +100,12 @@ dependency were deleted. This replaces the "Dev UI" row above and the F1 half of
 
 Consequences: `IScreen.Hide` is gone (nothing covers the screens any more); `--tab` is gone; the app project needs
 no unsafe code; there is one UI technology in the repository.
+
+## Amendment (2026-11-27, cleanup 2)
+
+- `ViewSettings` moved from `Game` to `AppCore`: it is a profile's preference. The views take their own `ViewOptions`
+  (drawing terms, string colours as a function), filled by the app's `ChartViewsPanel`.
+- `StringPalette` stays in `Ui`, but `Views` no longer references `Ui`.
+- `Ui.Dropdown` (P2) is a popup layer after all: one list drawn over everything in `Ui.End`. "No popup layer" above
+  is history.
+- See `docs/cleanup-2.md`.

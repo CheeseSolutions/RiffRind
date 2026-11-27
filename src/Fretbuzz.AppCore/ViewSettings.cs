@@ -1,4 +1,4 @@
-namespace Fretbuzz.Game;
+namespace Fretbuzz.AppCore;
 
 public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 
@@ -8,7 +8,10 @@ public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 /// </summary>
 public enum TheoryLabels { Off, Names, NamesAndNumerals }
 
-/// <summary>How a player wants to see the chart (saved per player in the app's settings).</summary>
+/// <summary>
+/// How a player wants to see the chart (saved in their profile). The screens turn it into the views' own options
+/// (<c>Fretbuzz.Views.ViewOptions</c>) and the split between highway and tab (<see cref="Mode"/>).
+/// </summary>
 public sealed record ViewSettings
 {
     /// <summary>World units per second the notes travel; higher spreads them out.</summary>
