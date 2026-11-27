@@ -39,14 +39,15 @@
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
 | `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
-| `Engine` | Engine contract: ABI structs, `IEngine` (+ `EngineTap`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records, plugin bridge shared memory, `SongStream`, `NativeFloatRing` | – |
-| `Audio` | Device layer: `IAudioBackend`, `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine (ABI vocabulary) |
+| `Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
+| `Engine` | Engine contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Engine.Abi |
+| `Audio` | Device layer: `IAudioBackend` (+ `BackendStatus`), `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine.Abi |
 | `Audio.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio |
 | `Hosting` | CLAP and VST3 hosting (no engine knowledge, no JSON) | – |
 | `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
 | `Engine.InProcess` | `IEngine` over `Engine.Core` in the host process | Engine.Core |
 | `Engine.Native` | NativeAOT `fb_*` exports | Engine.Core |
-| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine, Formats.Wav |
+| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers) | Music, Dsp, Engine.Abi, Formats.Wav |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
 | `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession`, `Playback/` (player, decoder, click), `Sync/` (finding a chart in a recording), `Takes/` | Songs, Analysis, Engine, Formats.Wav/Vorbis/Wem/Mp3/Aac |
@@ -100,3 +101,15 @@ Left as they are, on purpose:
 - The DSP's buffers stay in native memory: chains, NAM models and IRs are built inside the engine runtime whenever the player changes a tone, and their buffers as arrays (hundreds of KB, the large object heap) would add up to gen2 collections that suspend the audio thread. Native memory keeps that heap small and is freed when the old chain is disposed (ADR 0005). Amended 2026-11-27 (review): the buffers belong to one `NativeArena` per owner (`Fretbuzz.Dsp.Primitives`). `Fft<T>` is span-based with managed tables: they are small, and the convolver passes its native buffers to it as spans.
   Amended again 2026-11-27 (asked by the user): native memory doesn't call for pointer APIs. The arena hands out `NativeBuffer`s (a span that can live in a field), and everything between the backends and the kernels takes spans: `Effect.Run`/`Process(Span<float> left, Span<float> right)` (right empty = mono), `Chain.Process`, `Oversampler4x`, `Convolver.Process`, `WaveNet.Process`, `DelayLine.Init`, `SongStream.Mix`, `NativePlugin.Process`, `IBridgeProcessor`, and the engine cycle's body. The effects, `Chain`, `Oversampler4x` and `Convolver`'s surface are no longer `unsafe`. `fbbench effects` (every built-in effect, interleaved against the pointer build): no difference beyond noise; the stereo loops' bounds checks on `right` don't show next to the per-sample math. Pointers remain where memory comes from outside (`IAudioCallback`'s `float**` and device buffers, `SampleCodec`, shared memory: plugin bridges, rings, `SongStream`'s header; the CLAP/VST3 and `fb_*` ABIs) and inside two kernels over their own arena: `WaveNet` (frame-major SIMD over a dozen buffers per layer; its vector arithmetic is behind `Dsp.Simd`'s `IFrame`, see ADR 0006) and `Convolver.ComplexMac` (spans and refs measured 5–8 % slower with a 500 ms IR); `DelayLine` reads through its pointer because the mask, not a bounds check, keeps an index in range.
 - Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`.
+
+## Amendment (2026-11-27, branch `cleanup-2`, package 5)
+
+The engine contract, split by who needs what (`docs/cleanup-2.md` §5):
+
+- **`Engine.Abi`** holds the vocabulary: blittable structs, the clock, futexes and the shared memory types. `Audio` and `Analysis` reference only it, not the host API. Allocating a plugin bridge is internal to the engine; rings and the song stream keep public `Allocate` because tests stand in for the engine (`SongStream.Mix` stays with the layout it reads).
+- **`IEngine` is the sum of roles:** `IEngineControl`, `IEngineStreams`, `IEngineChains`, `IEnginePluginBridges` and `IEngineNativePlugins`. A consumer takes the role it uses: `SongSession` and `PlayDetection` take streams, `ToneEditor` takes chains, `PluginHost` takes bridges, and `NativeHost` takes native plugins.
+- **Everything shared has an owner.** `OpenFeed` → `EngineFeed` and `OpenSongStream` → `EngineSongStream` work like `OpenTap`.
+- **Blocks keep their place.** A block the engine can't build (unknown type, a plugin that is missing or failed) becomes a silent `MissingBlock`, so the index in the `ChainSpec` is the index in the engine. `ToneEditor` no longer re-derives the skip rules.
+- **What only the engine needs is `BlockSpec.Wiring`** (`BlockWiring`: bridge, instance, stereo). The plugin hosts set it on the copy they send. `ChainSpec.Stored()` drops it, and the tone library stores nothing else.
+- **One path into the core.** `InProcessEngine` goes through `EngineApi`, like the exports. `EngineApi.LastError` (`Fail`) is the only error store.
+- **Backends report, the engine decides.** `IAudioBackend.GetStatus` returns a `BackendStatus` (state, latencies, connections), and `EngineApi` merges it into `EngineStatus`. A backend no longer writes the engine's struct.

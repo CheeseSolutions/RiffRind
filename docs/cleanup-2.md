@@ -94,3 +94,20 @@ package below is one commit. Nothing here changes what the player sees or hears,
   with format arguments, `instrument.*`, `role.*`) instead of literals and enum names; `Format.Clock` (Ui) for m:ss.
 - Kept: Settings → Details stays technical English (its doc says so); `Ui.Strings` keeps the widgets' own keys and the
   app adds its table on top (one lookup, two owners).
+
+## 5. The engine contract, split
+
+- `Fretbuzz.Engine.Abi` (new): ABI structs, `Monotonic`, `Futex`, `NativeFloatRing`, `SongStream`, `PluginBridge`. `Audio` and `Analysis` depend on it instead of the host API.
+- `IEngine` = `IEngineControl` + `IEngineStreams` + `IEngineChains` + `IEnginePluginBridges` + `IEngineNativePlugins`; consumers take their role.
+- Owning handles: `EngineFeed` (`OpenFeed`, used by `PartAudition`) and `EngineSongStream` (`OpenSongStream`, used by `SongSession`), like `EngineTap`.
+- Stable block positions: `MissingBlock` stands in for a block the engine can't build. The plugin hosts send a missing plugin's block without wiring instead of dropping it. `ToneEditor.EngineIndex`/`InEngine` are gone.
+- `BlockSpec.Wiring` (`BlockWiring`) replaces `Bridge`/`Instance`/`Stereo`; `ChainSpec.Stored()` strips it, and `ToneLibrary.Set` stores only that.
+- `InProcessEngine` only through `EngineApi`; one last-error store (`EngineApi.Fail`/`LastError`; `Exports._error` is gone).
+- `IAudioBackend.GetStatus(frames, rate)` → `BackendStatus`, merged by `EngineApi.GetStatus`.
+- Checked:
+  - all tests
+  - `fbbench effects`
+  - `scripts/publish-engine.sh` (NativeAOT)
+  - `Fretbuzz.Probe run --native` muted on the Real Tone Cable: running, input and output connected, latencies as before
+  - the Windows probe under Wine (WASAPI shared): running, connected
+  - **Not checked by ear.**

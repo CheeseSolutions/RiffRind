@@ -15,7 +15,7 @@ public sealed class PlayDetection : IDisposable
 {
     /// <summary>How far ahead of the heard time groups are queued.</summary>
     private const double Lookahead = 0.6;
-    private readonly IEngine _engine;
+    private readonly IEngineStreams _engine;
     private readonly SongSession _session;
     private readonly Func<EngineStatus> _status;
     private readonly ISessionSettings _settings;
@@ -38,7 +38,7 @@ public sealed class PlayDetection : IDisposable
     private double _tuningOffset;
 
     /// <param name="part">Which of the session's parts this player plays (<see cref="SongSession.Parts"/>).</param>
-    public PlayDetection(IEngine engine, SongSession session, Func<EngineStatus> status, ISessionSettings settings, IPlayerSettings player, int part = 0)
+    public PlayDetection(IEngineStreams engine, SongSession session, Func<EngineStatus> status, ISessionSettings settings, IPlayerSettings player, int part = 0)
     {
         _player = player;
         _part = part;

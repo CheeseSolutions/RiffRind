@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Audio.Tests" />
-    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
   </ItemGroup>
 </Project>

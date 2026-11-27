@@ -30,11 +30,11 @@ public sealed unsafe class HostBlock : Effect
 
     /// <summary>Makes the engine's chain block for plugin specs (<c>"type": "plugin"</c> with a bridge id).</summary>
     public static HostBlock? TryCreate(BlockSpec spec) =>
-        spec.Type == TypeId && spec.Bridge is { } id && !PluginBridges.Get(id).IsNull ? new HostBlock(id, spec.Stereo == true) : null;
+        spec.Type == TypeId && spec.Wiring?.Bridge is { } id && !PluginBridges.Get(id).IsNull ? new HostBlock(id, spec.Wiring.Stereo) : null;
 
     /// <summary>Whether this block can stay in a rebuilt chain for <paramref name="spec"/>.</summary>
     public bool Matches(BlockSpec spec) =>
-        spec.Type == TypeId && spec.Bridge == BridgeId && (spec.Stereo == true) == Stereo;
+        spec.Type == TypeId && spec.Wiring?.Bridge == BridgeId && (spec.Wiring?.Stereo ?? false) == Stereo;
 
     protected override int MaxProcessFrames => int.MaxValue;
 

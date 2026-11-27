@@ -49,7 +49,8 @@ internal sealed class FakeEngine : IEngine
     public NativeFloatRing CreateFeed(int input, int frames) => default;
     public void DestroyFeed(NativeFloatRing feed) { }
     public string? SetChain(int input, ChainSpec chain) { Chains[input] = chain; return null; }
-    public void SetBlockParam(int input, int block, int param, float value) { }
+    public readonly List<(int Input, int Block, int Param, float Value)> BlockParams = [];
+    public void SetBlockParam(int input, int block, int param, float value) => BlockParams.Add((input, block, param, value));
     public void SetBlockEnabled(int input, int block, bool enabled) { }
     public int CreateBridge() => -1;
     public PluginBridge GetBridge(int id) => default;

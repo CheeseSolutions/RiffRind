@@ -2,7 +2,7 @@ using Fretbuzz.Engine.Core;
 
 namespace Fretbuzz.Engine.InProcess;
 
-/// <summary>The engine core called directly: no C ABI, no JSON in between.</summary>
+/// <summary>The engine called directly through <see cref="EngineApi"/>: no C ABI, no JSON in between.</summary>
 public sealed class InProcessEngine : IEngine
 {
     public string Mode => "in-process";
@@ -20,7 +20,7 @@ public sealed class InProcessEngine : IEngine
     public void DestroyBridge(int id) => EngineApi.DestroyBridge(id);
     public nint BridgeSignal => EngineApi.BridgeSignal();
     public void SetPluginCallback(nint callback) => EngineApi.SetPluginCallback(callback);
-    public NativePluginResponse NativeRequest(NativePluginRequest request) => NativeControl.Handle(request);
+    public NativePluginResponse NativeRequest(NativePluginRequest request) => EngineApi.NativeRequest(request);
     public void NativeIdle() => EngineApi.NativeIdle();
     public double NativeParam(int instance, int index) => EngineApi.NativeParam(instance, index);
     public void SetNativeParam(int instance, int index, double value) => EngineApi.SetNativeParam(instance, index, value);
@@ -43,7 +43,7 @@ public sealed class InProcessEngine : IEngine
     public void DestroySongStream(SongStream stream) => EngineApi.DestroySongStream(stream.Pointer);
     public NativeFloatRing CreateFeed(int input, int frames) => new(EngineApi.CreateFeed(input, frames));
     public void DestroyFeed(NativeFloatRing feed) => EngineApi.DestroyFeed(feed.Pointer);
-    public string? SetChain(int input, ChainSpec chain) => EngineCore.SetChain(input, chain);
+    public string? SetChain(int input, ChainSpec chain) => EngineApi.SetChain(input, chain);
     public void SetBlockParam(int input, int block, int param, float value) => EngineApi.SetBlockParam(input, block, param, value);
     public void SetBlockEnabled(int input, int block, bool enabled) => EngineApi.SetBlockEnabled(input, block, enabled);
 

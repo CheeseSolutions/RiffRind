@@ -27,7 +27,7 @@ public sealed class NativeInstance
 /// </summary>
 public sealed class NativeHost : IDisposable
 {
-    private readonly IEngine _engine;
+    private readonly IEngineNativePlugins _engine;
     private readonly NativePluginCatalog _catalog;
     private readonly Action<int, string, string> _saveState;
     private readonly Dictionary<(int Input, string Block), NativeInstance> _instances = [];
@@ -36,7 +36,7 @@ public sealed class NativeHost : IDisposable
     private long _lastStatus;
 
     /// <param name="saveState">Stores a block's new state: (input, block id, base64 state).</param>
-    public NativeHost(IEngine engine, NativePluginCatalog catalog, Action<int, string, string> saveState)
+    public NativeHost(IEngineNativePlugins engine, NativePluginCatalog catalog, Action<int, string, string> saveState)
     {
         _engine = engine;
         _catalog = catalog;
@@ -68,10 +68,11 @@ public sealed class NativeHost : IDisposable
                 existing = null;
             }
             var instance = existing ?? Create(input, block, errors);
-            if (instance is null) continue;
+            // A block that can't run is still sent (without an instance): the engine keeps its place with a silent stand-in.
+            if (instance is null) { result.Blocks.Add(block with { Wiring = null, State = null }); continue; }
             _instances[key] = instance;
             used.Add(key);
-            result.Blocks.Add(block with { Instance = instance.Id, State = null });
+            result.Blocks.Add(block with { Wiring = new BlockWiring(Instance: instance.Id), State = null });
         }
         return result;
     }

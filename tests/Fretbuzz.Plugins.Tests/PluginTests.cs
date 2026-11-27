@@ -266,7 +266,7 @@ public sealed unsafe class PluginTests : IDisposable
         Assert.Empty(host.Instances);
         Assert.True(_engine.GetBridge(id).IsNull);
         Assert.Contains("isn't installed", Install(host, Chain("Nope/nothing")));
-        Assert.Empty(EngineCore.ChainOf(0).Blocks);
+        Assert.IsType<MissingBlock>(Assert.Single(EngineCore.ChainOf(0).Blocks)); // its place is kept, silently
     }
 
     [Fact]

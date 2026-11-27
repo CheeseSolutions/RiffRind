@@ -13,7 +13,7 @@ public sealed unsafe class PluginHost : IDisposable
     /// <summary>Instances by bridge id, read by the worker and the inline callback (one host per process).</summary>
     private static readonly PluginInstance?[] ByBridge = new PluginInstance?[EngineAbi.MaxBridges];
 
-    private readonly IEngine _engine;
+    private readonly IEnginePluginBridges _engine;
     private readonly PluginLibrary _library;
     private readonly Dictionary<(int Input, string Block), PluginInstance> _instances = [];
     private readonly HashSet<(int, string)>[] _used = [.. Enumerable.Range(0, EngineAbi.MaxInputs).Select(_ => new HashSet<(int, string)>())];
@@ -23,7 +23,7 @@ public sealed unsafe class PluginHost : IDisposable
     private long _workerPasses;
     private float _rate = 48000;
 
-    public PluginHost(IEngine engine, PluginLibrary library)
+    public PluginHost(IEnginePluginBridges engine, PluginLibrary library)
     {
         _engine = engine;
         _library = library;
@@ -57,7 +57,8 @@ public sealed unsafe class PluginHost : IDisposable
             if (block.Type != BlockTypes.Plugin) { result.Blocks.Add(block); continue; }
             var key = (input, block.Id ?? "");
             var type = block.Plugin is null ? null : _library.Find(block.Plugin);
-            if (type is null) { errors.Add($"{block.Id}: plugin \"{block.Plugin}\" isn't installed"); continue; }
+            // A block that can't run is still sent (without a bridge): the engine keeps its place with a silent stand-in.
+            if (type is null) { errors.Add($"{block.Id}: plugin \"{block.Plugin}\" isn't installed"); result.Blocks.Add(block with { Wiring = null }); continue; }
             if (_instances.TryGetValue(key, out var instance) && instance.Type.Key != type.Key)
             {
                 _instances.Remove(key);
@@ -67,7 +68,7 @@ public sealed unsafe class PluginHost : IDisposable
             if (instance is null)
             {
                 instance = Create(type, errors, block.Id ?? "");
-                if (instance is null) continue;
+                if (instance is null) { result.Blocks.Add(block with { Wiring = null }); continue; }
                 instance.Input = input;
                 instance.BlockId = block.Id ?? "";
                 _instances[key] = instance;
@@ -77,7 +78,7 @@ public sealed unsafe class PluginHost : IDisposable
                 instance.SetParam(p, block.Params is not null && block.Params.TryGetValue(ps[p].Id, out var v) ? v : ps[p].Default);
             instance.Mode = block.Inline == true ? BridgeMode.Inline : BridgeMode.Isolated;
             used.Add(key);
-            result.Blocks.Add(block with { Bridge = instance.BridgeId, Stereo = type.Info.MakesStereo });
+            result.Blocks.Add(block with { Wiring = new BlockWiring(Bridge: instance.BridgeId, Stereo: type.Info.MakesStereo) });
         }
         return result;
     }

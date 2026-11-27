@@ -16,11 +16,7 @@ public sealed class CoreAudioBackend : IAudioBackend
     public string? Start(in EngineConfig config, IAudioCallback callback) => "The CoreAudio backend is not implemented yet.";
     public void Stop() { }
 
-    public void FillStatus(ref EngineStatus status)
-    {
-        status.Backend = BackendKind.CoreAudio;
-        status.State = EngineState.Stopped;
-    }
+    public BackendStatus GetStatus(int frames, int sampleRate) => BackendStatus.Stopped();
 
     public void Dispose() { }
 }

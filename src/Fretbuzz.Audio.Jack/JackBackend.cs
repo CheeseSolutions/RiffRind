@@ -120,21 +120,20 @@ public sealed unsafe class JackBackend : IAudioBackend
         Array.Clear(InPorts);
     }
 
-    public void FillStatus(ref EngineStatus status)
+    public BackendStatus GetStatus(int frames, int sampleRate)
     {
-        status.Backend = BackendKind.Jack;
-        status.State = _client != 0 ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error;
-        status.CaptureLatencyFrames = status.PlaybackLatencyFrames = -1;
-        if (_client == 0) return;
+        var status = BackendStatus.Stopped(_client != 0 ? EngineState.Running : _lastError is null ? EngineState.Stopped : EngineState.Error);
+        if (_client == 0) return status;
         for (var k = 0; k < _inputCount; k++)
         {
             JackApi.PortGetLatencyRange(InPorts[k], JackApi.LatencyMode.Capture, out var c);
-            status.Inputs[k].Connected = c.Max > 0 ? 1 : 0;
+            status.SetInput(k, c.Max > 0);
             if (k == 0) status.CaptureLatencyFrames = c.Max;
         }
         JackApi.PortGetLatencyRange(_outL, JackApi.LatencyMode.Playback, out var p);
         status.PlaybackLatencyFrames = p.Max;
-        status.OutputConnected = p.Max > 0 ? 1 : 0;
+        status.OutputConnected = p.Max > 0;
+        return status;
     }
 
     public void Dispose() => Stop();

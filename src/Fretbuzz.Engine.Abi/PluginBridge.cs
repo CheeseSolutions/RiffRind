@@ -69,7 +69,7 @@ public readonly unsafe struct PluginBridge
     public nint Pointer => (nint)_p;
     public bool IsNull => _p == null;
 
-    public static PluginBridge Allocate()
+    internal static PluginBridge Allocate()
     {
         var bytes = (nuint)(DataOffset + Slots * Planes * MaxFrames * sizeof(float));
         var p = (byte*)NativeMemory.AlignedAlloc(bytes, 64);
@@ -80,7 +80,7 @@ public readonly unsafe struct PluginBridge
         return bridge;
     }
 
-    public void Free() => NativeMemory.AlignedFree(_p);
+    internal void Free() => NativeMemory.AlignedFree(_p);
 
     public ref BridgeHeader Header => ref *(BridgeHeader*)_p;
     public ref BridgeSlot Slot(int k) => ref *(BridgeSlot*)(_p + SlotsOffset + k * 32);

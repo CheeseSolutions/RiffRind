@@ -98,6 +98,7 @@ public sealed class ToneLibrary(string directory)
     /// <summary>Adds a tone or replaces the one of that name (an edit). Written shortly after.</summary>
     public void Set(Tone tone)
     {
+        tone = tone with { Chain = tone.Chain.Stored() }; // never a host's wiring
         var index = _user.FindIndex(t => Same(t.Name, tone.Name));
         if (index >= 0)
         {

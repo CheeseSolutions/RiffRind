@@ -140,7 +140,7 @@ public sealed unsafe class PluginBridgeTests
         {
             static ChainSpec Spec(int bridge, bool stereo = false) => new()
             {
-                Blocks = [new BlockSpec { Id = "p", Type = "plugin", Bridge = bridge, Stereo = stereo, Plugin = "x/y" }],
+                Blocks = [new BlockSpec { Id = "p", Type = "plugin", Wiring = new BlockWiring(Bridge: bridge, Stereo: stereo), Plugin = "x/y" }],
             };
             var first = ChainBuilder.Build(Spec(id), null, 48000, out _, out var errors);
             Assert.Empty(errors);
@@ -153,8 +153,9 @@ public sealed unsafe class PluginBridgeTests
             Assert.NotSame(host, moved.Blocks[0]);
             Assert.True(moved.IsStereo);
             Assert.Same(host, Assert.Single(dropped));
-            ChainBuilder.Build(Spec(31), null, 48000, out _, out errors); // no such bridge
-            Assert.Contains("unknown effect type", Assert.Single(errors));
+            var missing = ChainBuilder.Build(Spec(31), null, 48000, out _, out errors); // no such bridge: the host said so; a stand-in keeps the place
+            Assert.Empty(errors);
+            Assert.IsType<MissingBlock>(Assert.Single(missing.Blocks)).Dispose();
             Assert.Contains("\"Bridge\":" + id, Spec(id).ToJson());
             Assert.DoesNotContain("Bridge", new ChainSpec { Blocks = [new BlockSpec { Id = "g", Type = "gate" }] }.ToJson());
             host.Dispose();

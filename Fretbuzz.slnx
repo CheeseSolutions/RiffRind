@@ -16,6 +16,7 @@
     <Project Path="src/Fretbuzz.Audio.Windows/Fretbuzz.Audio.Windows.csproj" />
     <Project Path="src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
     <Project Path="src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <Project Path="src/Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
     <Project Path="src/Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
     <Project Path="src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
     <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />

@@ -21,6 +21,30 @@ public interface IAudioBackend : IDisposable
 
     void Stop();
 
-    /// <summary>Fills the backend-owned fields (latency, connection state).</summary>
-    void FillStatus(ref EngineStatus status);
+    /// <summary>
+    /// What the backend knows of its stream: state, latencies, what is connected. <paramref name="frames"/> and
+    /// <paramref name="sampleRate"/> are the cycle the engine last ran (0 before the first), for backends that report
+    /// latency in cycles.
+    /// </summary>
+    BackendStatus GetStatus(int frames, int sampleRate);
+}
+
+/// <summary>A backend's own part of the engine's status (the engine adds timing, levels and counters).</summary>
+public struct BackendStatus
+{
+    public EngineState State;
+    /// <summary>Frames from the converter to the callback and from the callback to the converter; −1 while unknown.</summary>
+    public float CaptureLatencyFrames, PlaybackLatencyFrames;
+    public bool OutputConnected;
+    /// <summary>Bit k: input k is connected.</summary>
+    public int InputsConnected;
+
+    /// <summary>Stopped, latencies unknown, nothing connected.</summary>
+    public static BackendStatus Stopped(EngineState state = EngineState.Stopped) =>
+        new() { State = state, CaptureLatencyFrames = -1, PlaybackLatencyFrames = -1 };
+
+    public void SetInput(int k, bool connected)
+    {
+        if (connected) InputsConnected |= 1 << k; else InputsConnected &= ~(1 << k);
+    }
 }

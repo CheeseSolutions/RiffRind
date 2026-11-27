@@ -10,7 +10,7 @@ namespace Fretbuzz.AppCore;
 /// files. Every edit is stored in the library at once. Structural edits rebuild the chains of the inputs playing
 /// the tone (unchanged blocks keep their state); values and bypass go straight to the running blocks. One thread (the UI's).
 /// </summary>
-public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths)
+public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths paths)
 {
     private readonly Dictionary<ResourceKind, (double At, string[] Files)> _library = [];
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginType, EffectInfo> _pluginInfos = new();
@@ -67,19 +67,6 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     /// <summary>A parameter's value in the tone (its default when the tone doesn't set it).</summary>
     public static float Value(BlockSpec block, ParamInfo param) => block.Params.TryGetValue(param.Id, out var v) ? param.Clamp(v) : param.Default;
 
-    /// <summary>Whether the engine's chain contains this block (built-in types, plugins that are running).</summary>
-    private bool InEngine(int input, BlockSpec block) => block.Type is BlockTypes.Plugin or BlockTypes.Native
-        ? tones.Chains.IsRunning(input, block)
-        : EffectCatalog.Find(block.Type) is not null;
-
-    /// <summary>The block's index in the engine's chain, which skips unknown types and missing plugins.</summary>
-    private int EngineIndex(int input, ChainSpec chain, int index)
-    {
-        var n = 0;
-        for (var i = 0; i < index; i++) if (InEngine(input, chain.Blocks[i])) n++;
-        return n;
-    }
-
     private void Send(ChainSpec chain, int index, int param, float value)
     {
         var block = chain.Blocks[index];
@@ -87,7 +74,7 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
         {
             if (!Plays(k)) continue;
             if (block.Type == BlockTypes.Plugin) Plugins.Find(k, block.Id)?.SetParam(param, value);
-            else engine.SetBlockParam(k, EngineIndex(k, chain, index), param, value);
+            else engine.SetBlockParam(k, index, param, value); // the engine's chain keeps the tone's positions (missing blocks stand in)
         }
     }
 
@@ -141,7 +128,7 @@ public sealed class ToneEditor(ToneService tones, IEngine engine, AppPaths paths
     {
         var chain = Chain;
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
-            if (Plays(k)) engine.SetBlockEnabled(k, EngineIndex(k, chain, index), enabled);
+            if (Plays(k)) engine.SetBlockEnabled(k, index, enabled);
         var next = ToneService.Clone(chain);
         next.Blocks[index] = next.Blocks[index] with { Enabled = enabled };
         Store(next);

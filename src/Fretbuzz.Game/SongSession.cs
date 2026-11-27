@@ -12,12 +12,12 @@ namespace Fretbuzz.Game;
 /// </summary>
 public sealed class SongSession : IDisposable
 {
-    private readonly IEngine _engine;
+    private readonly IEngineStreams _engine;
     private readonly Func<EngineStatus> _status;
     private readonly ISessionSettings _settings;
-    private SongStream _stream;
+    private EngineSongStream? _stream;
 
-    public SongSession(IEngine engine, Func<EngineStatus> status, ISessionSettings settings)
+    public SongSession(IEngineStreams engine, Func<EngineStatus> status, ISessionSettings settings)
     {
         _engine = engine;
         _status = status;
@@ -46,9 +46,9 @@ public sealed class SongSession : IDisposable
             Song = song;
             if (song.Audio is { } audio)
             {
-                if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
-                if (!_stream.IsNull)
-                    Clock = new SongPlayer(_stream, () => SongAudioDecoder.Open(audio), song.Length)
+                _stream ??= _engine.OpenSongStream(48000);
+                if (_stream is not null)
+                    Clock = new SongPlayer(_stream.Stream, () => SongAudioDecoder.Open(audio), song.Length)
                     {
                         Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
                     };
@@ -200,9 +200,9 @@ public sealed class SongSession : IDisposable
     {
         if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => p.TrackIndex)], AudioTime);
         Close();
-        if (_stream.IsNull) _stream = _engine.CreateSongStream(48000);
-        if (_stream.IsNull) return null;
-        var player = new SongPlayer(_stream, open, seconds) { Volume = SampleMath.DbToGain(_settings.SongVolumeDb) };
+        _stream ??= _engine.OpenSongStream(48000);
+        if (_stream is null) return null;
+        var player = new SongPlayer(_stream.Stream, open, seconds) { Volume = SampleMath.DbToGain(_settings.SongVolumeDb) };
         Clock = player;
         return player;
     }
@@ -229,8 +229,8 @@ public sealed class SongSession : IDisposable
     public void Dispose()
     {
         Close();
-        if (!_stream.IsNull) _engine.DestroySongStream(_stream);
-        _stream = default;
+        _stream?.Dispose();
+        _stream = null;
     }
 }
 

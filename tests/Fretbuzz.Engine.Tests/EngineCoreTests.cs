@@ -292,9 +292,10 @@ public unsafe class EngineCoreTests
         var error = EngineCore.SetChain(0, Spec(("b", "reverb", [("mix", 50)]), ("x", "nonsense", []), ("a", "delay", [])));
         Assert.Contains("nonsense", error);
         var blocks = EngineCore.ChainOf(0).Blocks;
-        Assert.Equal(2, blocks.Count);
+        Assert.Equal(3, blocks.Count); // the unknown block keeps its place
         Assert.Same(reverb, blocks[0]);
-        Assert.Same(delay, blocks[1]);
+        Assert.IsType<MissingBlock>(blocks[1]);
+        Assert.Same(delay, blocks[2]);
         Assert.Equal(50, blocks[0].GetParam(blocks[0].Info.IndexOf("mix")));
         // Duplicate ids and junk from raw JSON don't throw or leak.
         Assert.Null(EngineCore.SetChain(0, ChainSpec.FromJson("""{"Blocks":[{"Id":"d","Type":"delay","Params":null},{"Id":"d","Type":"delay"}]}""")));

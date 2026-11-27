@@ -3,7 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace Fretbuzz.Engine;
 
-/// <summary>One block of a chain as stored in presets and sent to the engine.</summary>
+/// <summary>
+/// One block of a chain as stored in tones and sent to the engine. What only the engine needs (the plugin hosts fill
+/// it in on the copy they send) is in <see cref="Wiring"/>, which a stored tone never has (<see cref="ChainSpec.Stored"/>).
+/// </summary>
 public sealed record BlockSpec
 {
     /// <summary>Stable id within the chain: a rebuilt chain keeps the instance (and its tails) of a block with the same id and type.</summary>
@@ -21,24 +24,28 @@ public sealed record BlockSpec
     /// <summary>Host plugins: run on the audio thread (no added latency, exposed to the app's GC) instead of isolated.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Inline { get; set; }
-    /// <summary>Host plugins, engine side only: the bridge the host set up for this block.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? Bridge { get; set; }
     /// <summary>Native plugins (type "native"): plugin state saved by the plugin, base64. Stored in presets.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? State { get; set; }
-    /// <summary>Native plugins, engine side only: the engine instance the host created for this block.</summary>
+    /// <summary>Engine side only: how a plugin block is connected. Null in a stored tone and for the built-in effects.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? Instance { get; set; }
-    /// <summary>Host plugins, engine side only: the plugin's output is stereo.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? Stereo { get; set; }
+    public BlockWiring? Wiring { get; set; }
 }
+
+/// <summary>How the engine reaches a plugin block, filled in by the plugin hosts on the chain they send.</summary>
+/// <param name="Bridge">Host plugins (type "plugin"): the bridge the host set up for the block (ADR 0007).</param>
+/// <param name="Instance">Native plugins (type "native"): the engine instance the host created for the block (ADR 0008).</param>
+/// <param name="Stereo">Host plugins: the plugin's output is stereo.</param>
+public sealed record BlockWiring(int? Bridge = null, int? Instance = null, bool Stereo = false);
 
 /// <summary>A serial effect chain (one per input).</summary>
 public sealed record ChainSpec
 {
     public List<BlockSpec> Blocks { get; set; } = [];
+
+    /// <summary>This chain as a tone stores it: without the engine side's <see cref="BlockSpec.Wiring"/>.</summary>
+    public ChainSpec Stored() =>
+        Blocks.TrueForAll(b => b.Wiring is null) ? this : this with { Blocks = Blocks.ConvertAll(b => b with { Wiring = null }) };
 
     public string ToJson() => JsonSerializer.Serialize(this, ChainJson.Default.ChainSpec);
 
@@ -56,8 +63,8 @@ internal sealed partial class ChainJson : JsonSerializerContext;
 /// <summary>Block types the engine provides besides the built-in effects (the host resolves them before sending a chain).</summary>
 public static class BlockTypes
 {
-    /// <summary>A C# plugin running in the host, connected by <see cref="BlockSpec.Bridge"/> (ADR 0007).</summary>
+    /// <summary>A C# plugin running in the host, connected by <see cref="BlockWiring.Bridge"/> (ADR 0007).</summary>
     public const string Plugin = "plugin";
-    /// <summary>A CLAP/VST3 plugin instance inside the engine, <see cref="BlockSpec.Instance"/> (ADR 0008).</summary>
+    /// <summary>A CLAP/VST3 plugin instance inside the engine, <see cref="BlockWiring.Instance"/> (ADR 0008).</summary>
     public const string Native = "native";
 }

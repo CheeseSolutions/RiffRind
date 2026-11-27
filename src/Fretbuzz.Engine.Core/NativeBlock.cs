@@ -22,11 +22,11 @@ public sealed class NativeBlock : Effect
 
     /// <summary>Makes the chain block for <c>"type": "native"</c> specs with an instance id.</summary>
     public static NativeBlock? TryCreate(BlockSpec spec) =>
-        spec.Type == TypeId && spec.Instance is { } id && NativePlugins.Get(id) is { } plugin ? new NativeBlock(id, plugin) : null;
+        spec.Type == TypeId && spec.Wiring?.Instance is { } id && NativePlugins.Get(id) is { } plugin ? new NativeBlock(id, plugin) : null;
 
     /// <summary>Whether this block can stay in a rebuilt chain for <paramref name="spec"/>.</summary>
     public bool Matches(BlockSpec spec) =>
-        spec.Type == TypeId && spec.Instance == Instance && NativePlugins.Get(Instance) == _plugin
+        spec.Type == TypeId && spec.Wiring?.Instance == Instance && NativePlugins.Get(Instance) == _plugin
         && (_plugin.OutChannels >= 2) == Info.MakesStereo;
 
     protected override int MaxProcessFrames => NativePlugin.MaxFrames;
