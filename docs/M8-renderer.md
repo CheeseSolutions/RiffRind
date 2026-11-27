@@ -63,8 +63,13 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - sustains;
   - slides, which rest on the fret, glide (smootherstep, in frets, so along the narrowing neck) and settle on the target;
   - bends, which lift the tail along the bend's curve, eased between its points (a late first point rises to it);
-  - vibrato, a smooth wave (~18 pieces per period) that swells in over 0.2 s;
+  - vibrato, a smooth wave (~18 pieces per period) that swells in over 0.2 s, and lifts the tail a little (up and back, a string is pushed one way only);
   - tremolo, which dashes it (dashes fixed to the note).
+- **Strings follow the hand** (2026-11-27, asked for by the user): while a fretted note bends or shakes, its string at
+  the now line runs straight from the nut to the finger and from the finger to the bridge (past the neck's end), the
+  corner where the note's tail is at the line (`StringPulls`, drawn with `BoxBatch`'s `slopeY`, a shear of y along x).
+  A string in the way of a bend is pushed along to 0.06 below it, which may push the next. After the note the string
+  settles over 80 ms. Open strings aren't pushed.
 - **Labels:** fret numbers and technique marks on approaching notes (PM, X, h, p, T, harmonics, slides, bend amounts).
 - **HUD:** section, next section, time, track.
 - **Camera** (`HighwayCamera`, reworked on `ux-cleanup`, 2026-11-25, after the user asked for a Rocksmith-like zoom):
