@@ -8,5 +8,6 @@
     <ProjectReference Include="../../src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
   </ItemGroup>
 </Project>

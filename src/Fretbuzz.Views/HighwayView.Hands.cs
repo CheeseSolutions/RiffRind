@@ -29,6 +29,9 @@ public sealed partial class HighwayView
 
     /// <summary>How far a free finger's tip stays off the strings, and how far apart the hand's surfaces melt together.</summary>
     private const float HoverFront = 0.3f, HandBlend = 0.05f;
+    /// <summary>A finger changing strings, at the top of its arc: how much further off the strings it is (in hovers) and
+    /// how far back toward the hand's edge it curls (in string gaps).</summary>
+    private const float LiftOff = 0.8f, LiftBack = 0.9f;
 
     private readonly Vector3[] _fingerTips = new Vector3[4];
     private readonly float[] _fingerPress = new float[4];
@@ -165,6 +168,10 @@ public sealed partial class HighwayView
             // finger most of all.
             var beside = MathF.Max(f > 0 ? _handPose[f - 1].Press * _handPose[f - 1].Placed : 0, f < 3 ? _handPose[f + 1].Press * _handPose[f + 1].Placed : 0);
             var hover = float.Lerp(HoverFront * (1 - (f >= 2 ? 0.5f : 0.3f) * beside), 0.01f, press);
+            // On its way to another string it comes off in an arc: further off the strings, and curled back toward the
+            // hand's edge (seen along the depth, a finger that only lifts looks like it slides over).
+            hover += HoverFront * LiftOff * finger.Lift;
+            y += (Options.LowStringOnTop ? -1 : 1) * LiftBack * GapAt(x) * finger.Lift;
             _fingerPress[f] = press;
             _fingerFirst[f] = Math.Clamp(on, 0, n - 1);
             _fingerLast[f] = Math.Clamp((int)MathF.Round(finger.String + finger.Barre), 0, n - 1);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Fretbuzz.Game;
+using Fretbuzz.Songs.Library;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
@@ -11,6 +12,9 @@ using Fretbuzz.Views;
 // ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
 //
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom]
+//     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
+//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
 //
 // Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
 
@@ -30,7 +34,7 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at";
 }
 
 var groups = Catalog.Groups();
@@ -40,6 +44,38 @@ using var target = new RenderTarget(window.Renderer, samples: 4);
 var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
 var highway = new HighwayView(window.Renderer, font) { Options = options };
 var charts = new Dictionary<int, ChartData>();
+
+if (Value("--song") is { } songPath)
+{
+    var song = Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
+    var track = song.Tracks.FirstOrDefault(t => t.Name == Value("--track")) ?? song.Tracks[0];
+    var played = new ChartData(song, track);
+    (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
+    var moments = new List<double>();
+    foreach (var part in (Value("--at") ?? "0").Split(','))
+    {
+        var run = part.Split(':').Select(double.Parse).ToArray();
+        if (run.Length == 3) for (var t = run[0]; t <= run[1] + 1e-6; t += run[2]) moments.Add(t);
+        else moments.Add(run[0]);
+    }
+    var close = args.Contains("--close");
+    var last = double.NegativeInfinity;
+    foreach (var time in moments)
+    {
+        // Run up to the moment as the game would (the hands and the camera ease); on from the still before when it is near.
+        for (var t = Math.Max(time - 1.5, last + 1 / 60.0); t < time - 1e-6; t += 1 / 60.0) highway.Draw(target, width, height, played, t);
+        int w = close ? width * 2 : width, h = close ? height * 2 : height;
+        highway.Draw(target, w, h, played, time);
+        last = time;
+        var pixels = target.ReadPixels();
+        if (close) (pixels, w, h) = Cut(pixels, w, h, new Crop(0.1f, 0.4f, 0.6f, 0.6f));
+        var file = Path.Combine(folder, $"song-{time:000.00}.png");
+        Png.Write(file, pixels, w, h);
+        Console.WriteLine(file);
+    }
+    highway.Dispose();
+    return;
+}
 
 var html = new StringBuilder();
 html.Append("""

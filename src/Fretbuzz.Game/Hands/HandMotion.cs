@@ -17,6 +17,9 @@ public struct FingerPose
     public float Wire;
     /// <summary>0: pressed down to the fret; 1: only laid on the string, which it stops (a dead note).</summary>
     public float Light;
+    /// <summary>On its way from one note to the next: 0 on a string, 1 at the top of its arc (a finger changing strings
+    /// lifts off, curls back and comes down on the next one; it doesn't slide over).</summary>
+    public float Lift;
     /// <summary>The picking hand's taps only. 0: a finger taps; 1: the pick's edge is on the string (a pick scrape).</summary>
     public float Pick;
 }
@@ -88,6 +91,14 @@ public sealed class HandMotion
     public HandMotion(Note[] notes, Fingering fingering, int[] nextOnString, Picking picking)
     {
         var taps = new List<Hold>();
+        // Whether the finger of note i plays, at that moment, a string the hold already lies on (at its fret).
+        bool Under(in Hold hold, int i)
+        {
+            for (var j = i; j < notes.Length && notes[j].Time - notes[i].Time < 0.002; j++)
+                if (fingering.Fingers[j] == fingering.Fingers[i] && !fingering.Picking[j] && notes[j].Fret == hold.Fret
+                    && notes[j].String >= hold.String - 0.5f && notes[j].String <= hold.String + hold.Across + 0.5f) return true;
+            return false;
+        }
         var holds = new List<Hold>[4];
         for (var f = 0; f < 4; f++) holds[f] = [];
         for (var i = 0; i < notes.Length; i++)
@@ -135,11 +146,16 @@ public sealed class HandMotion
                 list[^1] = same with { End = end, Cut = end + 0.05, String = far, Across = Math.Max(same.String + same.Across, note.String) - far };
                 continue;
             }
-            // Tied to the note before it: the same hold goes on.
-            if (list.Count > 0 && list[^1].EndFret == note.Fret && Math.Abs(list[^1].String - note.String) < 0.5f && note.Time <= list[^1].End + 0.02
-                && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret)
+            // Tied to the note before it: the same hold goes on. So does a note at its fret under the barre it holds, and
+            // one beside the barre struck together with a string under it: the barre grows (a barre chord strummed in
+            // parts is one barre, laid once; a finger that goes over to the next string is not).
+            if (list.Count > 0 && list[^1].EndFret == note.Fret && note.Time <= list[^1].End + 0.02
+                && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret
+                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && Under(list[^1], i))))
             {
-                list[^1] = list[^1] with { End = Math.Max(list[^1].End, end), Cut = Math.Min(list[^1].Cut, cut) };
+                var same = list[^1];
+                var far = Math.Min(same.String, note.String);
+                list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), String = far, Across = Math.Max(same.String + same.Across, note.String) - far };
                 continue;
             }
             // (A harmonic's finger leaves the string at once: it would stop it.)
@@ -263,7 +279,9 @@ public sealed class HandMotion
     }
 
     /// <summary>How long a finger takes from one place to another: longer for further, as a hand moves.</summary>
-    private static double Travel(float frets, float strings) => Math.Clamp(0.05 + 0.03 * Math.Abs(frets) + 0.015 * Math.Abs(strings), 0.05, 0.45);
+    // (To another string a finger lifts off and comes down again: that takes longer than moving along one.)
+    private static double Travel(float frets, float strings) =>
+        Math.Clamp(0.05 + 0.03 * Math.Abs(frets) + 0.015 * Math.Abs(strings) + 0.07 * Math.Min(1, Math.Abs(strings)), 0.05, 0.45);
 
     /// <summary>The hand at <paramref name="time"/>.</summary>
     public void At(double time, ref HandPose pose)
@@ -365,6 +383,7 @@ public sealed class HandMotion
                     Press = Math.Max(1 - lifted, Coming(next, time)),
                     Placed = 1,
                     Barre = float.Lerp(on.Across, next.Across, u),
+                    Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String) + Math.Abs(next.Fret - fret), 0, 1),
                     Wire = on.Wire + (next.Wire - on.Wire) * u,
                     Light = on.Light + (next.Light - on.Light) * u,
                     Pick = on.Pick + (next.Pick - on.Pick) * u,

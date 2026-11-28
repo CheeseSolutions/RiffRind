@@ -113,13 +113,13 @@ if (args.Contains("--fingering"))
     var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false) : chart.Fingering;
     if (args.Contains("--poses"))
     {
-        // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed).
+        // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
         var at = new Fretbuzz.Game.Hands.HandPose();
         for (var t = from; t < to; t += 0.05)
         {
             chart.Hands.At(t, ref at);
             Console.Write($"  {t,8:0.00}  pos {at.Position,5:0.0}");
-            for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0}");
+            for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0} b{at[f].Barre,3:0.0}");
             Console.Write($"  | tap f{at.Tap.Fret,5:0.0} s{at.Tap.String,4:0.0} p{at.Tap.Press,4:0.0} w{at.Tap.Placed,4:0.00}");
             Console.WriteLine();
         }

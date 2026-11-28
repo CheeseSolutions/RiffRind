@@ -84,6 +84,16 @@ could not get to theirs by leaning. Now, in `DrawNeckHand` and `LayoutHands`, al
   a real barre chord.
 Other chords are placed as before.
 
+Wanted Dead or Alive (the user, 2026-11-28: "broken fingers" at the F chord, the Cadd9 to G change "just slides"):
+- The F is strummed in parts (four strings, then six). `HandMotion` made a new hold of each, so the barring index
+  hopped between two strings it already covered and the hand flipped between the barre's posture and the plain one.
+  A note at the hold's fret under its barre now continues the hold, and a strum that covers a string already under
+  the barre grows it (`Under`); a finger going over to the next string (Cadd9 to G) is still a move.
+- A finger changing strings lifts off in an arc: `FingerPose.Lift` (0 on a string, 1 at the top), drawn further off
+  the strings and curled back toward the hand's edge (`LiftOff`, `LiftBack`), and it takes 70 ms longer (`Travel`).
+- `tools/Fretbuzz.Shots --song <file> --at 74.4:74.7:0.03 [--close]` writes stills of a real song (a film strip of a
+  change); `tools/Fretbuzz.Takes --fingering <song> --poses` lists the barre too.
+
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
 
