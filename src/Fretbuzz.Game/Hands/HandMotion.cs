@@ -150,7 +150,7 @@ public sealed class HandMotion
             // one beside the barre struck together with a string under it: the barre grows (a barre chord strummed in
             // parts is one barre, laid once; a finger that goes over to the next string is not).
             if (list.Count > 0 && list[^1].EndFret == note.Fret && note.Time <= list[^1].End + 0.02
-                && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret
+                && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret && (note.Has(Technique.Mute) ? 1f : 0f) == list[^1].Light
                 && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && Under(list[^1], i))))
             {
                 var same = list[^1];
@@ -383,7 +383,7 @@ public sealed class HandMotion
                     Press = Math.Max(1 - lifted, Coming(next, time)),
                     Placed = 1,
                     Barre = float.Lerp(on.Across, next.Across, u),
-                    Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String) + Math.Abs(next.Fret - fret), 0, 1),
+                    Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1),
                     Wire = on.Wire + (next.Wire - on.Wire) * u,
                     Light = on.Light + (next.Light - on.Light) * u,
                     Pick = on.Pick + (next.Pick - on.Pick) * u,

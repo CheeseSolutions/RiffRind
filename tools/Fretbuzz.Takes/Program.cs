@@ -147,7 +147,8 @@ if (args.Contains("--fingering"))
                         ref readonly var n = ref c.Notes[i];
                         // (Only what the string plays now: a newer note on it has ended the one before.)
                         if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Picking[i] || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
-                        if (n.String > pose[f].String + 0.5 && n.String < pose[f].String + pose[f].Barre + 0.5 && n.Fret < pose[f].Fret - 0.5)
+                        // (The finger takes a moment to let go when the lower note is struck.)
+                        if (time - n.Time > 0.06 && n.String > pose[f].String + 0.5 && n.String < pose[f].String + pose[f].Barre + 0.5 && n.Fret < pose[f].Fret - 0.5)
                             Fault($"finger {f + 1} lies across a string sounding lower", time);
                     }
                 }

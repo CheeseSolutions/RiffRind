@@ -10,8 +10,11 @@ public sealed record NeckSettings
 {
     public const string Custom = "custom";
     public const string DefaultPreset = "lespaul";
-    /// <summary>The largest radius the sliders reach; beyond it the board is flat.</summary>
-    public const float MaxRadiusMm = 508f;
+    /// <summary>The radii the sliders reach (7" to 20"); beyond the largest the board is flat.</summary>
+    public const float MinRadiusMm = 177.8f, MaxRadiusMm = 508f;
+    /// <summary>What the other measures may be (the look screen's sliders and <see cref="Normalized"/> agree on them).</summary>
+    public const float MinGapMm = 5f, MaxNutGapMm = 12f, MaxBridgeGapMm = 16f, MinThicknessMm = 16f, MaxThicknessMm = 28f, MinCurveScale = 1f, MaxCurveScale = 4f;
+    public const int MinFrets = 19, MaxFrets = 27;
 
     /// <summary>A preset's id (<c>Fretbuzz.Views.NeckShape.Presets</c>) or <see cref="Custom"/>.</summary>
     public string Preset { get; set; } = DefaultPreset;
@@ -31,20 +34,26 @@ public sealed record NeckSettings
     public bool IsCustom => Preset == Custom;
 
     /// <summary>Repairs what a hand-edited file put out of range.</summary>
-    internal NeckSettings Normalized() => this with
+    internal NeckSettings Normalized()
     {
-        Preset = string.IsNullOrWhiteSpace(Preset) ? DefaultPreset : Preset,
-        NutRadiusMm = Radius(NutRadiusMm),
-        BridgeRadiusMm = Radius(BridgeRadiusMm),
-        NutGapMm = Clamp(NutGapMm, 5, 12, 7),
-        BridgeGapMm = Clamp(BridgeGapMm, 5, 16, 10.4f),
-        ThicknessMm = Clamp(ThicknessMm, 16, 28, 22),
-        CurveScale = Clamp(CurveScale, 1, 4, 4),
-        Frets = Math.Clamp(Frets, 19, 27),
-    };
+        // (A board is flat at both ends or at neither.)
+        float nut = Radius(NutRadiusMm), bridge = Radius(BridgeRadiusMm);
+        if (nut <= 0 || bridge <= 0) nut = bridge = 0;
+        return this with
+        {
+            Preset = string.IsNullOrWhiteSpace(Preset) ? DefaultPreset : Preset,
+            NutRadiusMm = nut,
+            BridgeRadiusMm = bridge,
+            NutGapMm = Clamp(NutGapMm, MinGapMm, MaxNutGapMm, 7),
+            BridgeGapMm = Clamp(BridgeGapMm, MinGapMm, MaxBridgeGapMm, 10.4f),
+            ThicknessMm = Clamp(ThicknessMm, MinThicknessMm, MaxThicknessMm, 22),
+            CurveScale = Clamp(CurveScale, MinCurveScale, MaxCurveScale, 4),
+            Frets = Math.Clamp(Frets, MinFrets, MaxFrets),
+        };
+    }
 
-    /// <summary>A radius the sliders can show: 0 (flat) or 7" to 20".</summary>
-    private static float Radius(float mm) => !float.IsFinite(mm) || mm <= 0 || mm > MaxRadiusMm ? 0 : Math.Max(mm, 177.8f);
+    /// <summary>A radius the sliders can show: 0 (flat) or between the smallest and the largest.</summary>
+    private static float Radius(float mm) => !float.IsFinite(mm) || mm <= 0 || mm > MaxRadiusMm ? 0 : Math.Max(mm, MinRadiusMm);
 
     private static float Clamp(float value, float min, float max, float otherwise) =>
         float.IsFinite(value) ? Math.Clamp(value, min, max) : otherwise;

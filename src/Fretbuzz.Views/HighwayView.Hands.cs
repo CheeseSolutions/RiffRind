@@ -6,8 +6,9 @@ using Fretbuzz.Render;
 namespace Fretbuzz.Views;
 
 /// <summary>
-/// The ghost hands at the now line: translucent hands showing how the notes are played, seen as the player sees
-/// their own: the picture looks at the neck from the player's side, through it. The fretting hand's wrist is under
+/// The ghost hands at the now line: translucent hands showing how the notes are played. Described here for the neck
+/// facing away (<see cref="NeckFacing.Away"/>), as the player sees their own: the picture looks at the neck from the
+/// player's side, through it; facing the player everything is the mirror image in depth (<see cref="Front"/>). The fretting hand's wrist is under
 /// the neck and toward the player, its palm faces the player, the thumb lies on the neck's back (nearest), and the
 /// fingers go around the highest string's edge to the strings' far side and press them toward the player: one sees
 /// their pads. Both are drawn over the picture (ghosts seen through the neck). The picking hand is at the
@@ -123,6 +124,8 @@ public sealed partial class HighwayView
         // the way in and just behind the wire): low on the neck, where the frets are wider than the hand, the outer
         // fingers meet the hand halfway instead of splaying. (Not beside a full barre, which binds the hand, nor a
         // harmonic, touched over its wire.)
+        var barred = 0f;
+        for (var g = 0; g < 4; g++) barred = MathF.Max(barred, (float)Easing.Smooth(_handPose[g].Placed) * _handPose[g].Press * FullBarre(_handPose[g].Barre));
         for (var pass = 0; pass < 2 && weight > 0.01f; pass++)
         {
             var centre = fit / weight;
@@ -131,14 +134,12 @@ public sealed partial class HighwayView
             {
                 ref readonly var finger = ref _handPose[f];
                 if (finger.Placed <= 0) continue;
-                var bound = 0f;
-                for (var g = 0; g < 4; g++) bound = MathF.Max(bound, (float)Easing.Smooth(_handPose[g].Placed) * _handPose[g].Press * FullBarre(_handPose[g].Barre));
                 float from = FretScale.Wire(finger.Fret - 1) + 0.3f * FretScale.Width(finger.Fret), to = FretScale.Wire(finger.Fret - 1) + 0.88f * FretScale.Width(finger.Fret);
                 var met = Math.Clamp(centre + (f - 1.5f) * tipGap, from, to);
                 // (Fingers sharing a fret keep their order and their room.)
                 for (var g = 0; g < f; g++)
                     if (_handPose[g].Placed > 0.5f && MathF.Abs(_handPose[g].Fret - finger.Fret) < 0.5f) met = MathF.Max(met, placed[g] + thick * (f - g));
-                placed[f] = float.Lerp(placed[f], met, (1 - bound) * (1 - finger.Wire) * (1 - Math.Clamp(finger.Barre, 0, 1)));
+                placed[f] = float.Lerp(placed[f], met, (1 - barred) * (1 - finger.Wire) * (1 - Math.Clamp(finger.Barre, 0, 1)));
                 fit += finger.Placed * (0.15f + 0.85f * finger.Press) * (placed[f] - (f - 1.5f) * tipGap);
             }
         }
@@ -190,7 +191,7 @@ public sealed partial class HighwayView
             // A pressing finger goes with its string where a bend or a vibrato pushes it.
             var on = (int)MathF.Round(finger.String);
             if ((uint)on < (uint)n) y += pulls[on].Y * press;
-            // The fingertips are on the strings' far side.
+            // The fingertips are on the strings' other side from the board.
             // A free finger hovers lower beside one that presses: the fingers share tendons, the ring and the little
             // finger most of all.
             var beside = MathF.Max(f > 0 ? _handPose[f - 1].Press * _handPose[f - 1].Placed : 0, f < 3 ? _handPose[f + 1].Press * _handPose[f + 1].Placed : 0);
@@ -258,7 +259,7 @@ public sealed partial class HighwayView
         var pickX = _camX + Mirror * (_halfView - 1.0f);
         var pickY = RowHeight(_pickPose.Row, n, pickX);
         // Through the strings at a stroke, lifted off them in between.
-        // (On the strings' far side, like the fretting fingers: the picture looks at the guitar from the player's side.)
+        // (On the fretting fingers' side of the strings.)
         _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) + _face * (PickThrough - (1 - _pickPose.Through) * (PickThrough + 0.1f)));
         var tapAlong = 0f;
         if (onNeck > 0)
@@ -481,8 +482,6 @@ public sealed partial class HighwayView
             ref readonly var bones = ref HandRig.Fingers[HandRig.Index + f];
             var radius = bones.Radius * scale;
             var knuckle = Knuckle(f, knuckles);
-            // As a real finger bends where that gets it to its string; else the tip is on its string first (a pressing
-            // finger that ends beside its string teaches the wrong thing) and the knuckle gives.
             var flat = nears[f] - tips[f];
             if (lone && f > 0) HandRig.Curl(knuckle, forward, volar, bones, scale, 1.0f + 0.08f * f, 1.5f, 1.0f, joints);
             else

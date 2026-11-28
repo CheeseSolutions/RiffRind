@@ -89,8 +89,9 @@ Wanted Dead or Alive (the user, 2026-11-28: "broken fingers" at the F chord, the
   hopped between two strings it already covered and the hand flipped between the barre's posture and the plain one.
   A note at the hold's fret under its barre now continues the hold, and a strum that covers a string already under
   the barre grows it (`Under`); a finger going over to the next string (Cadd9 to G) is still a move.
-- A finger changing strings lifts off in an arc: `FingerPose.Lift` (0 on a string, 1 at the top), drawn further off
-  the strings and curled back toward the hand's edge (`LiftOff`, `LiftBack`), and it takes 70 ms longer (`Travel`).
+- A finger changing strings lifts off in an arc: `FingerPose.Lift` (0 on a string, 1 at the top; along one string
+  it stays 0), drawn further off the strings and curled back toward the hand's edge (`LiftOff`, `LiftBack`), and it
+  takes 70 ms longer (`Travel`).
 - `tools/Fretbuzz.Shots --song <file> --at 74.4:74.7:0.03 [--close]` writes stills of a real song (a film strip of a
   change); `tools/Fretbuzz.Takes --fingering <song> --poses` lists the barre too.
 
@@ -99,6 +100,20 @@ way to the F's position, gave the ring finger both fret-3 notes on the low E and
 open strings. `FingeringPlanner.Enumerate` never looked under a barre: now no finger lies across a string that
 sounds open or lower in the chord (`Lies`), and a little-finger barre is dear (`PinkyBarre`). Hurricane's scores are
 unchanged (lead 98.6 %, rhythm 100 %). Tests: `FingeringTests`.
+
+The last round before the merge (2026-11-28, asked for by the user: idle fingers "look like they need to finger
+something down"; then a check of both of the user's songs):
+- A finger with nothing to play leans back, well off the strings (`FreeBack`).
+- Low on the neck the highway's frets are wider than the hand: within its fret a finger comes down where the hand
+  has it (between a third of the way in and just behind the wire; `LayoutHands`), instead of splaying.
+- The hand is centred on its pressing fingers, is never further behind them than `PalmBehind` (in a slide it goes
+  with them), comes no closer than a curled finger allows, and turns when one finger is short of its string while
+  another is fully curled (the little finger on a low string, the middle one on a high one).
+- Two whole-song checks: `tools/Fretbuzz.Takes --fingering <song> --check` (the plan, every part: jumps, crossings,
+  spans, a finger lying across a string that sounds lower, notes without a finger) and
+  `tools/Fretbuzz.Shots [folder] --song <song> [--track name] --check` (the drawn hand: where a pressing finger was
+  bent out of shape, `HighwayView.HandStrain`, in finger lengths). Run both after a change to the hands. On the
+  user's songs what is left is brief (a few frames at a shift), except Hurricane's 12-fret slide at 194 s.
 
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.

@@ -109,7 +109,7 @@ internal sealed class ChartViewsPanel : IDisposable
             return NeckShape.Presets[0];
         }
         static float Radius(float mm) => mm <= 0 ? float.PositiveInfinity : mm;
-        return new NeckShape("Custom", neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
+        return new NeckShape(NeckSettings.Custom, neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
             neck.ThicknessMm, neck.CurveScale);
     }
 

@@ -87,9 +87,6 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     public static float BoardDepth(int s, int count, float along) => CrownDepth(s, count, along) + 2 * WireHalf;
     public static float CrownDepth(int s, int count, float along) => ThickestString + Clearance(along) - StringHalf(s, count);
 
-    /// <summary>World units per millimetre of the real neck.</summary>
-    public float UnitsPerMm => nutGap / shape.NutGapMm;
-
     /// <summary>Share of the way from the nut to the bridge (0 at the nut, 1 at the bridge).</summary>
     private static float Share(float along) => Math.Clamp(along / FretScale.Bridge, -0.05f, 1f);
 

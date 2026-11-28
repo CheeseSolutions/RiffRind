@@ -39,7 +39,7 @@ public sealed partial class HighwayView
             _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
         }
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
-        // inlays (two on the octaves), and every wire standing up behind the strings as a fret bar, with the inlays
+        // inlays (two on the octaves), and every wire standing up as a fret bar on the board's side of the strings, with the inlays
         // between the strings as on a real fretboard.
         float near = (BoardNear + (Options.Hands ? HandBoard : 0)) * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;

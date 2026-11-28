@@ -96,10 +96,13 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
         if (ui.Button(shell.T("profiles.look")))
         {
+            // (The gear in the profile's seat, else one that is the profile's.)
             string? gear = null;
+            foreach (var g in settings.Machine.Gears)
+                if (gear is null && g.Profile == p.Id) gear = g.Id;
             foreach (var seat in settings.Seats)
                 if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
-            shell.Screens.Push(new LookScreen(shell, p.Id, gear ?? settings.Machine.Gears.FirstOrDefault(g => g.Profile == p.Id)?.Id));
+            shell.Screens.Push(new LookScreen(shell, p.Id, gear));
         }
         var colorBlind = p.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { ColorBlindStrings = colorBlind });
