@@ -1,6 +1,6 @@
 # ADR 0017: Ghost hands
 
-- Status: accepted (2026-11-28, built with the user stage by stage on branch `ghost-hands`).
+- Status: accepted (2026-11-28, built with the user stage by stage; merged into `main`).
 - Context: the highway shows what to play, not how: which finger, when the hand shifts, which hand taps, how the
   notes are picked. The user asked for translucent hands that play the chart in a plausible, recommended way.
   The history, with what was tried and rejected, is in [ghost-hands.md](../ghost-hands.md).

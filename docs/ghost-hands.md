@@ -3,7 +3,7 @@
 Asked for by the user (2026-11-27): translucent hands on the highway that show a plausible, recommended way to
 play the chart: which finger frets which note, when the hand shifts, how the fingers prepare, which hand taps, how
 the notes are picked. For beginners and intermediate players; for left- and right-handed players. On by default
-(`ViewSettings.GhostHands`, Profiles → Ghost hands). Built on branch `ghost-hands`; the decisions are in
+(`ViewSettings.GhostHands`, Profiles → Ghost hands). Merged into `main` 2026-11-28; the decisions are in
 [ADR 0017](adr/0017-ghost-hands.md).
 
 Decided with the user: **stylized hands built in code** (rounded segments, no art assets, no dependencies) and a
