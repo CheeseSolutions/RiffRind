@@ -316,9 +316,11 @@ public sealed class TabView : IDisposable
         }
         _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, patch);
         _text.AddCentered(label, x, y, _fretPx, labelColor, face: 1);
-        if (_technical && Options.Fingers && note.Finger >= 0)
+        // The finger: the chart's own, else the one worked out for it.
+        var finger = chart.Fingering.Fingers[i];
+        if (_technical && Options.Fingers && finger >= 0)
         {
-            Span<char> f = [note.Finger == 0 ? 'T' : (char)('0' + note.Finger)];
+            Span<char> f = [finger == 0 ? 'T' : (char)('0' + finger)];
             _text.AddCentered(f, x + half + _gap * 0.16f, y + _gap * 0.3f, _gap * 0.4f, Fade(new Vector4(0.55f, 0.75f, 1f, 1), past));
         }
     }

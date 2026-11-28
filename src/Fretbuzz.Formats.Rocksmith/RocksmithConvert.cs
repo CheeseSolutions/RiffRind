@@ -151,6 +151,7 @@ internal static class RocksmithConvert
                 MaxBend = n.MaxBend,
                 Bend = n.Bends.Length > 0 ? [.. n.Bends.Select(b => new BendPoint(b.Time, b.Step))] : null,
                 Finger = n.LeftHand >= 0 ? n.LeftHand : -1,
+                Stroke = n.Pick == 1 ? Stroke.Up : Stroke.Unknown,
             });
         }
     }

@@ -1,3 +1,4 @@
+using Fretbuzz.Game.Hands;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Game;
@@ -38,6 +39,12 @@ public sealed class ChartData
     public int[] HoldCount { get; }
     /// <summary>Chord names and degrees, keys, scales and progressions (<see cref="ChartTheory"/>).</summary>
     public ChartTheory Theory { get; }
+    /// <summary>A finger per note and the fretting hand's positions (<see cref="FingeringPlanner"/>).</summary>
+    public Fingering Fingering { get; }
+    /// <summary>How the fretting hand moves through the chart.</summary>
+    public HandMotion Hands { get; }
+    /// <summary>How the picking hand plays the chart.</summary>
+    public Picking Picking { get; }
 
     public ChartData(Song song, Track track)
     {
@@ -76,6 +83,9 @@ public sealed class ChartData
         }
 
         Theory = new ChartTheory(song, track);
+        Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString);
+        Picking = new Picking(Notes, Chords, Beats, NextOnString);
+        Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
     }
 
     /// <summary>Index of the first note that may still be visible at <paramref name="time"/> (sustains included).</summary>

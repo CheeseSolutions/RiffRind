@@ -10,7 +10,7 @@ namespace Fretbuzz.Views;
 /// close in where the hand stays put and pulled back where the notes wander, and has moved before the notes arrive
 /// (<see cref="HighwayCamera"/>). Draws into a <see cref="RenderTarget"/>; nothing allocates per frame.
 /// The parts: this file (the frame and the camera), the neck and what lies on it (HighwayView.Neck.cs), chords and
-/// notes (HighwayView.Notes.cs), the words over the picture (HighwayView.Hud.cs).
+/// notes (HighwayView.Notes.cs), the ghost hands (HighwayView.Hands.cs), the words over the picture (HighwayView.Hud.cs).
 /// </summary>
 public sealed partial class HighwayView : IDisposable
 {
@@ -25,12 +25,21 @@ public sealed partial class HighwayView : IDisposable
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
     private readonly BoxBatch _opaque, _translucent;
+    /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
+    private readonly BodyBatch _frettingHand, _pickingHand, _tappingHand;
+    /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
+    private readonly CapsuleBatch _handMarks;
+    /// <summary>The pick: flat, among the strings (they hide what of it is behind them).</summary>
+    private readonly FlatBatch _pickShape;
     private readonly TextBatch _text;
     /// <summary>Technique marks drawn over the picture (bend arrows, vibrato waves), under the text.</summary>
     private readonly ShapeBatch _shapes;
     private readonly char[] _buffer = new char[128];
     private readonly HighwayCamera _camera = new();
-    private float _camX, _camWidth = 4, _zoom = 1.1f;
+    private float _camX, _camWidth = 4, _zoom = 1.1f, _halfView = 3;
+    private Vector3 _eye;
+    /// <summary>Where bends and vibrato push the strings at the now line this frame (the strings and the fingers on them).</summary>
+    private Vector2[] _pulls = new Vector2[8];
     private Matrix4x4 _viewProj;
     private int _width, _height;
     private float _textScale;
@@ -43,6 +52,11 @@ public sealed partial class HighwayView : IDisposable
     {
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
+        _frettingHand = new BodyBatch(renderer);
+        _pickingHand = new BodyBatch(renderer);
+        _tappingHand = new BodyBatch(renderer);
+        _handMarks = new CapsuleBatch(renderer, 96);
+        _pickShape = new FlatBatch(renderer, 32);
         _text = new TextBatch(renderer, font);
         _shapes = new ShapeBatch(renderer, 16384);
     }
@@ -90,8 +104,16 @@ public sealed partial class HighwayView : IDisposable
         DrawBeats(chart, time);
         DrawChords(chart, time);
         DrawNotes(chart, time);
+        DrawHands(chart, time);
         _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
+        // What the hands hold and press first: it shows through them.
+        _pickShape.Draw(_viewProj);
+        _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
+        // The picking hand is at the strings, or on the neck to tap: one fades into the other.
+        DrawHand(_pickingHand, _handPresence * (1 - _tapping), height);
+        DrawHand(_tappingHand, _handPresence * _tapping, height);
+        DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
         _shapes.Flush(width, height);
@@ -99,7 +121,17 @@ public sealed partial class HighwayView : IDisposable
         target.End();
     }
 
+    /// <summary>A hand's body at <paramref name="presence"/> (0: not there, and not worth the pixels).</summary>
+    private void DrawHand(BodyBatch hand, float presence, int height)
+    {
+        if (presence <= 0.004f) return;
+        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+    }
+
     // ---------------- camera ----------------
+
+    /// <summary>How much of the picture's width (world units along the neck) is kept free on the bridge's side for the picking hand.</summary>
+    private const float PickRoom = 2.2f;
 
     private void UpdateCamera(ChartData chart, double time, float aspect)
     {
@@ -107,6 +139,9 @@ public sealed partial class HighwayView : IDisposable
         _camera.Update(chart, time, Options.Frets);
         // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
         float low = FretScale.Wire(_camera.Low), high = FretScale.Wire(_camera.High);
+        // The picking hand has the bridge's side of the picture to itself: the frets played are framed beside it.
+        var pickRoom = Options.Hands ? PickRoom : 0;
+        high += pickRoom;
         _camX = Mirror * (low + high) / 2;
         _camWidth = high - low;
         // Close enough that the framed frets (and a little neck on both sides) fill the picture's width at the strings.
@@ -116,14 +151,15 @@ public sealed partial class HighwayView : IDisposable
         zoom = _zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
         // Never show empty space past the nut (or past the board's end): slide the picture along the neck instead, which
         // shows more frets at once low on the neck.
-        var halfView = HalfView(zoom, aspect);
+        var halfView = _halfView = HalfView(zoom, aspect);
         var along = Mirror * _camX;
-        along = MathF.Min(along, _boardEnd + BoardMargin - halfView);
+        along = MathF.Min(along, _boardEnd + BoardMargin + pickRoom - halfView);
         along = MathF.Max(along, halfView - EdgeMargin);
         _camX = Mirror * along;
-        var eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
+        var eye = _eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
         // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
-        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f, -7.2f * zoom), Vector3.UnitY);
+        // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
+        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f - (Options.Hands ? HandRoom * zoom : 0), -7.2f * zoom), Vector3.UnitY);
         var proj = Matrix4x4.CreatePerspectiveFieldOfView(Fov, aspect, 0.1f, 120f);
         _viewProj = view * proj;
     }
@@ -150,6 +186,11 @@ public sealed partial class HighwayView : IDisposable
     {
         _opaque.Dispose();
         _translucent.Dispose();
+        _frettingHand.Dispose();
+        _pickingHand.Dispose();
+        _tappingHand.Dispose();
+        _handMarks.Dispose();
+        _pickShape.Dispose();
         _text.Dispose();
         _shapes.Dispose();
     }

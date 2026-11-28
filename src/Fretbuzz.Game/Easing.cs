@@ -1,7 +1,7 @@
-namespace Fretbuzz.Views;
+namespace Fretbuzz.Game;
 
-/// <summary>The easing curves the views move things along (0 → 1 over 0 → 1, clamped).</summary>
-internal static class Easing
+/// <summary>The easing curves things move along (0 → 1 over 0 → 1, clamped): the hands' motion here, the views' drawing.</summary>
+public static class Easing
 {
     /// <summary>Smoothstep: eases in and out, flat at both ends.</summary>
     public static double Smooth(double u)

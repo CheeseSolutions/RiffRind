@@ -84,6 +84,7 @@ internal sealed class ChartViewsPanel : IDisposable
         _options.ScalePositions = view.ScalePositions;
         _options.MiddleForward = view.Curve == FretboardCurve.MiddleForward;
         _options.Frets = view.Frets;
+        _options.Hands = view.GhostHands;
         if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
         _paletteOf = palette;
     }

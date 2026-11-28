@@ -33,6 +33,8 @@ public sealed class ViewOptions
     public bool Numerals { get; set; } = true;
     /// <summary>With <see cref="Theory"/>: the passage's scale ghosted on the highway's strings.</summary>
     public bool ScalePositions { get; set; } = true;
+    /// <summary>Highway: translucent hands showing how the notes are played.</summary>
+    public bool Hands { get; set; } = true;
     /// <summary>
     /// The colour of string s (0 = lowest-pitched) of n: the theme's string palette, so a string looks the same in
     /// the views and the screens. Set it once, not per frame (a new delegate allocates).

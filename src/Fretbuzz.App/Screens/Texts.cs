@@ -498,6 +498,7 @@ internal static class Texts
         ["profiles.theory"] = "Music theory",
         ["profiles.scalepositions"] = "Scale positions on the highway",
         ["profiles.curve"] = "Fretboard curve",
+        ["profiles.hands"] = "Ghost hands",
         ["profiles.frets"] = "Frets on the neck",
         ["gear.title"] = "Gear",
         ["gear.help"] = "A gear is an instrument on an input.",

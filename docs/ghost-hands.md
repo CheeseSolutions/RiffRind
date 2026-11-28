@@ -1,0 +1,430 @@
+# Ghost hands
+
+Asked for by the user (2026-11-27): translucent hands on the highway that show a plausible, recommended way to
+play the chart: which finger frets which note, when the hand shifts, how the fingers prepare, which hand taps, how
+the notes are picked. For beginners and intermediate players; for left- and right-handed players. On by default
+(`ViewSettings.GhostHands`, Profiles → Ghost hands). Merged into `main` 2026-11-28; the decisions are in
+[ADR 0017](adr/0017-ghost-hands.md).
+
+Decided with the user: **stylized hands built in code** (rounded segments, no art assets, no dependencies) and a
+**picking hand that floats at the bridge-side edge of the picture** (the real bridge is rarely in the picture) and
+comes onto the frets for taps.
+
+## How it is built
+
+```
+Songs (model)  →  Game/Hands (plan, built once in ChartData)  →  Views (pose per frame)  →  Render (BodyBatch, CapsuleBatch)
+```
+
+- **Fingering** (`Fretbuzz.Game/Hands`, stage G2): a finger and a hand per note and the hand's positions over
+  time. The chart's own data wins where it has any (`Note.Finger`, `ChordShape.Fingers`, `HandPosition`,
+  `ShapeSpans`); the rest is worked out by dynamic programming over hand positions (stretch, shifts against the time
+  available, hammer-on chains, slides keep their finger, bends prefer the ring finger).
+- **Motion** (stage G3): keyframes per finger: press, lift, travel at a realistic speed, arrival a moment before the
+  note, free fingers hovering over their fret; fading out in long rests.
+- **Picking** (stage G4): strokes from the chart where it has them (the importers drop pick direction, picking finger
+  and which hand taps today), else from rules (down on the beat, alternate by subdivision).
+- **Pose** (`HandRig`, Views): a finger is three bones in one plane; its two outer joints bend together, so the
+  knuckle and the tip decide the whole finger. Bones are an average adult hand's in millimetres, scaled by the
+  highway's string gap (a real neck's 7 mm at the nut).
+- **Drawing** (Render): `BodyBatch` draws a hand as one smooth body: rounded segments (a radius and an opacity per
+  end) that melt into each other where they meet, found per pixel by walking along the line of sight to the surface
+  of the blended segments (a distance field, one triangle over the picture, bounded by a sphere around the body).
+  Fingers grow out of the palm without seams, and a translucent body shows one surface. `CapsuleBatch` (instanced
+  rounded segments as meshes) draws what the hands press and hold: the fingertip pads and the pick, before the
+  hands, so they show through them.
+
+## Stage G1: the look (2026-11-27)
+
+What is there: `BodyBatch`, `CapsuleBatch`, `HandRig`, `HighwayView.Hands.cs`. The fretting hand takes the pose of
+the notes being played from the chart's own fingers and hand positions (a finger without one is guessed from the
+hand position) and eases between poses; the picking hand only follows the string. No planning yet: timing,
+preparations and strokes are G2–G4.
+
+**First try, rejected by the user ("very inhumane", "disjointed"):** separate tubes per finger bone, no palm, no
+thumb, fingers nearly straight and reaching in from the bottom of the picture. The user also wants the fingertips
+toward the player, as a setting.
+
+**Second try, rejected by the user:** one smooth body per hand, hanging over the strings from above at 60 % of
+real size, with a setting for the direction. The user couldn't tell its orientation ("upside down?") and saw joint
+angles no finger has. The user's rule: the wrist is under and behind the neck, the palm toward the neck.
+
+**Third try, rejected by the user:** the hand held the neck from under it, but stood in front of the strings, its
+back to the camera: "the head of the hand, not the palm side", not what a player holding the guitar sees.
+
+**Fourth try: the perspective is accepted by the user** ("perspective now looks good"), who asked for the palm in
+the picture and noted that fingertips sat a little below their strings. Since then:
+
+- **Room under the strings**: with the hands on, the camera looks further down (`HandRoom`) and the board in front
+  of the strings reaches further toward the player (`HandBoard`). The fingers' bases, the knuckles' creases and the
+  thumb are in the picture; the palm proper is still mostly below its edge. The price: the highway's far end is
+  higher in the picture, under the section heading.
+- **The palm is tilted 57° away** (`PalmTilt`): the fingers leave the knuckles away from the player and curl back.
+  Less tilted, a finger on the strings nearest the hand needed its knuckle bent backward beyond what a knuckle
+  does, was stopped by the limit and ended below its string.
+- **80 % of real size**, so that more of the hand is in the picture.
+
+After the user's next look ("keep as is" for the palm; a power chord's fingers crossed and split in a way no hand
+does; the thumb lay over the index; the picking hand belongs at the right extreme):
+
+- **Fingers sharing a fret lie side by side in it**, the lower finger nearer the nut (a power chord's ring finger
+  and pinky had the same place along the neck and crossed).
+- **A free finger stays where a relaxed hand has it**, between its neighbours and never crossing them: the hand's
+  place along the neck is fitted to its pressing fingers. (Free fingers hovered over the frets of a hand position
+  worked out from the lowest finger, which put the middle finger on the index.)
+- **The thumb rests well to the nut's side of the index.**
+- **The picking hand is at the very edge of the picture on the bridge's side**: the pick just inside it, the hand
+  mostly past it.
+
+**Fifth try (2026-11-27), a misreading, undone:** after the user's photo of their fretting hand I turned the hand
+around in depth (palm behind the neck, nails toward the viewer). Wrong: "I should see a translation, not a mirror
+image". The fourth try's orientation stands: the player's own hand moved onto the screen, seen from where the
+player sits (thumb and palm nearest, fingers on the strings' far side). What the user had read as nails on the
+wrong side were the bright pad marks; they are now small dots in the string's colour. From the photo, kept:
+
+- **The neck's edge rests where the fingers begin**: the knuckles are just past the highest string's edge
+  (`KnucklesPast` 14 mm, was 30; 10 mm since), so less of the fingers hangs below the strings; fingers at full thickness.
+- **A pressing fingertip is always on its string and fret**: where the joint limits stop a finger short
+  (`HandRig.Flex` false), the knuckle gives instead (`HandRig.Reach`); the hand drops from the edge when a string
+  is closer than a curled finger gets.
+
+The look as accepted:
+
+
+- **The picture looks at the neck from the player's side, through it.** The wrist is under the neck and toward the
+  player, the palm faces the player, the thumb lies on the neck's back (nearest, its nail toward the player), and
+  the fingers go around the highest string's edge to the strings' far side and press them toward the player: one
+  sees their pads. That edge is the bottom of the strings with the low string on top, else the top.
+- **The fretting hand is drawn over the picture**, whatever is in front of it: the highway's board lies where the
+  neck's back and the palm are.
+- **Skin**: two fine creases around each joint, and nails on the backs of the fingertips (`BodyBatch.Add`'s
+  `creaseA`/`creaseB`/`nail`). Nails tell the back of a finger from its pad: the fretting fingers show none, the
+  thumb shows its own.
+- **Fingers bend only as a real hand's can** (`HandRig.Flex`): sideways at the knuckle by at most 24°, at the
+  knuckle between 17° back and a right angle toward the palm, the two outer joints together and toward the palm
+  only. A tip no such finger reaches is missed, not forced; the hand comes further around the neck until its
+  furthest fingertip is in reach.
+- 80 % of real size (the fingers 85 % as thick of that), a quarter wider, as the highway's frets are for its string gap.
+- No direction setting: the string order decides. Profiles → Ghost hands switches them on and off.
+- A pad in the string's colour marks where each finger presses, seen through the hand; the pick likewise.
+
+Known rough: the palm proper is below the picture's edge; the picking hand is a fist at the picture's edge, its thumb and the fretting thumb not bound by the
+joint limits; a chord's gems at the now line hide the pads under them; a barre is one fingertip on its furthest
+string; the hand doesn't turn toward the frets it stretches for.
+
+Cost: each hand is a pass over the pixels inside its bounding sphere (up to 64 steps of about 20 segments); not
+measured yet, to be measured in G3 with both hands moving and two seats.
+
+## Stage G2: fingering (2026-11-27)
+
+`Fretbuzz.Game/Hands`: `FingeringPlanner.Plan` → `ChartData.Fingering` (a finger per note, which notes the picking
+hand taps, which fingers are the chart's own, the hand's positions over time). The ghost hands and the technical
+tab's finger digits read it, so charts without fingers (Guitar Pro files mostly) get them.
+
+How it works: the notes struck together are an event; each event has the ways a hand can hold it (a position of
+the index finger and a finger per note) with a price, and a dynamic programme finds the cheapest path through them.
+
+- **The chart's own fingers** are the only way to hold an event when every fretted note has one and a hand can
+  hold them like that (no higher finger on a lower fret, one finger on one fret, a hand's span).
+- **Chords of three and more fretted notes** without fingers get a chord book's (`ChordFingerings.Assign`).
+- **One or two notes**: a finger per fret from every position that reaches them; one fret below the index or above
+  the pinky is a stretch (the index stretches more gladly: three notes a string with whole steps are 1-2-4).
+- **The chart's hand positions** (Rocksmith anchors) pull the hand to them.
+- **Between events**: a shift costs mostly for lifting the hand at all (one shift of three frets, not three of
+  one; the first version priced only the distance and crept down the neck a fret at a time: 80-84 % agreement),
+  more the less time there is for it and nearly nothing after a rest; a slide carries the hand along for free and
+  keeps its finger; hammer-ons and pull-offs stay in one position on different fingers; a finger hopping to
+  another string in a hurry costs; bends and vibrato want the ring finger.
+- Tapped notes are the picking hand's; open strings take no finger.
+
+**Measured** with `tools/Fretbuzz.Takes --fingering <song> --score`, which fingers every part without the chart's
+fingers and hand positions and compares:
+
+| Song / part | Fingers as the chart's | Hand within a fret of the chart's |
+|---|---|---|
+| Rock You Like A Hurricane / Lead | 89.2 % of 836 | 97.2 % of 1344 |
+| Rock You Like A Hurricane / Rhythm | 89.4 % of 1729 | 97.8 % of 1837 |
+| Rock You Like A Hurricane / Lead 2 | 87.2 % of 704 | 97.2 % of 1228 |
+| Rock You Like A Hurricane / Bass | (none in the chart) | 98.4 % of 448 |
+| Technique Tour / Lead (fingers from our own generator: a weak reference) | 80.0 % of 50 | 80.9 % of 110 |
+
+`--fingering <song> [track] [--from s] [--to s]` lists a passage: string, fret, finger (* = the chart's own) and
+the hand's shifts.
+
+Not yet: fingers held while their notes ring (a finger is free again at the next event), held shapes
+(`ShapeSpans`), the thumb unless the chart gives it, barres as such (a barre is one finger on several notes),
+which hand taps when the chart says (the importers drop it; G4).
+
+## Stage G3: the fretting hand in motion (2026-11-27)
+
+`Fretbuzz.Game/Hands/HandMotion` (`ChartData.Hands`), built once from the fingering; `At(time, ref HandPose)` per
+frame allocates nothing. Per finger a list of holds (start, end, string, fret, the fret a slide ends on); from them:
+
+- **A finger presses at its note** and comes down 35 ms before it.
+- **It prepares**: as soon as it is free it travels to its next note (50 ms plus 30 ms a fret and 15 ms a string,
+  280 ms at most then, 450 ms since for far shifts; less only when the chart leaves less) and waits over it, off the string.
+- **It stays planted** after its note: until it must leave for its next one (the same note again: it never
+  lifts), a lower note on its string wants it off (a pull-off), or, with nothing coming within a second, 0.6 s
+  have passed. (First version: it lifted 85 ms before every note, also the one it was already on; found by the
+  user on a repeated fret 9.)
+- **It goes along with its slide**, eased as the highway draws the tail.
+- **With nothing to play for a second it relaxes** (hangs where a relaxed hand has it) and goes to its next note
+  half a second before it.
+- **The hand shifts** between the fingering's positions just before each is needed, and **fades out** when nothing
+  is played for two seconds (both hands).
+
+In the view (`HighwayView.Hands.cs`) the hand is where the pose puts it, without the first look's easing; a
+pressing finger goes with its string where a bend or a vibrato pushes it (the same `StringPulls` the string is
+drawn from).
+
+- **A planted finger lets go when the hand moves on without it**: another finger takes a place this one can't
+  stay behind (a higher finger on a lower fret, further than a hand spans).
+
+`tools/Fretbuzz.Takes --fingering <song> [track] --motion [--from s --to s]` scans the motion for what the eye
+only glimpses: fingers moving more than half a fret in 5 ms, and pressing fingers that cross. Hurricane: lead 6
+jumps and 2 crossings (19 crossings before planted fingers let go), lead 2 7 and 1, rhythm and bass none. What
+is left is where the chart leaves a finger less time than it needs, and slides passing a planted finger.
+
+After the user's captures of the solo (two fingers stretched to unreal lengths during the slide to fret 15; the
+neck seemed to rest on the fingers' first bones, not on the palm):
+
+- A planted finger also lets go for a finger whose **slide** will pass it (the ring finger stayed on fret 10
+  while the middle finger slid to 15: the hand was stretched over five frets).
+- In the view no fingertip is further from its place in the hand than fingers spread, and the pressing fingers
+  say where the hand is (one on its way has little say).
+- **The knuckles are at the neck's edge in depth too** (`KnucklesNear` −2 mm: they were 12 mm toward the player,
+  so the first bones ran under the neck), and **the palm is nearly solid** (`PalmOpacity`), so one sees where the
+  hand is under the neck.
+- `tools/Fretbuzz.Takes --fingering <song> [track] --poses --from s --to s` prints the pose every 50 ms.
+
+**The palm is one piece** (asked by the user: it was a tube from the wrist to each knuckle, which read as the
+fingers' bones going on): five thick bars across the hand from the knuckles' row to the wrist, melting together.
+
+**Tapping** (asked by the user for Hurricane's solo, 2026-11-27): the chart's tapped notes are the picking hand's
+(`Fingering.Picking`); `HandMotion` moves one finger of that hand as it moves a fretting finger (`HandPose.Tap`:
+onto the neck half a second before the first tap, staying while taps follow within a second, off the string when
+the fretting hand's next note on it comes: the pull-off). In the view the picking hand fades from the strings at
+the picture's edge to a hand on the neck that comes in from the bridge's side over the lowest string's edge, its
+index on the tapped note (`DrawNeckHand`: the fretting hand's mirror image across the neck; a third `BodyBatch`).
+The fretting hand's fingers stay down under a tap. Not yet: which finger taps, taps the chart doesn't mark
+(the importers drop the fretting hand's taps; stretches no hand makes are not turned into taps), several
+tapping fingers.
+
+Not yet: barres and muting fingers laid flat, the arc of a travelling finger off the string, a pull-off's sideways
+flick, the picking hand (G4). The draw cost is still unmeasured.
+
+## Stage G4: the picking hand (2026-11-27)
+
+`Fretbuzz.Game/Hands/Picking` (`ChartData.Picking`): the strokes of a pick, built once; `At(time, ref PickPose)`
+per frame (where the pick is across the strings, whether it goes through them, the palm mute).
+
+- **Picked** are the notes that aren't hammer-ons, pull-offs, taps, or run into by a tie or a linked slide. Notes
+  struck together are one stroke over their strings (a strum takes 12 ms a string longer).
+- **The stroke**: the chart's own where it says; else down when there is time (notes 0.22 s apart and more), and
+  in a faster run down on the even places of the beat and up on the odd ones, counted in the run's note length
+  (sixteenths: down-up-down-up from the beat; a run entering off the beat starts up).
+- **Tremolo** swings the pick over its string as long as the note lasts (13 strokes a second).
+- **Palm mute**: the hand comes down toward the bridge, a pale bar across the strings where its heel lies; it stays
+  down between muted strokes.
+- Between strokes the pick lifts and goes to the side its next stroke starts from.
+
+Model and importers: `Note.Stroke` (Guitar Pro pick strokes on single notes; Rocksmith's pick direction from SNG
+and XML, where only "up" (1) says anything: every note carries 0), `Technique.FretHandTap` (Guitar Pro's
+left-hand tap: such a note is the fretting hand's). Hurricane's lead has no up-strokes of its own, so the rules
+are **not measured against a chart**; a Guitar Pro file with written strokes would do it. Fixed on the way: the
+Rocksmith XML reader took `slap="-1"`/`pluck="-1"` (the toolkit's "not set") as set.
+
+`--fingering` lists the stroke per note (v down, ^ up, * the chart's, ~ tremolo, m palm muted).
+
+Not yet: fingerstyle and bass (index and middle alternating), slap and pop, the pick's tilt, strums that leave
+strings out, sweeps (one stroke over notes on neighbouring strings in a row), hybrid picking.
+
+## Shapes, not notes (2026-11-28)
+
+The user's critique after G4, on Wanted Dead or Alive's acoustic part and the end of Hurricane's solo: harmonics over
+one fret were fingered one by one, the hand was late for the chord after them, sixths down the neck had a new fingering
+at every pair, the picking around a D chord found "weird individual fingerings instead of just holding the D", a double
+stop under one finger showed the finger on one string, and the picking hand came back late from a tap. One cause for
+most of it: the planner fingered events, and a hand holds shapes. Rebuilt around that:
+
+- **What rings is held.** An event's candidates finger the notes still ringing (let ring, or sustained; at most three)
+  together with the ones struck, by enumeration (`Enumerate`: every assignment of up to four notes, fret order kept,
+  barres, stretch). Dropping a ringing note costs (`LetGo`); a held note keeps its finger. `Fingering.HeldUntil` tells
+  the motion how long each finger stays down.
+- **A shape slides.** A shift with the same fingers on the same strings is cheap (`GuidedShift`), another finger on a
+  string the hand moves along costs (`Guide`, `Reshaped`): sixths keep the G string's finger all the way down.
+- **The same note, the same finger**, the more so the more of the shape stays (`Restruck` × the notes in common).
+- **Chord book and habits.** A full chord takes the chord book's fingers (`ChordFingerings.Assign`); other ways are
+  offered at a price, so a sus4 out of a held chord adds the little finger instead of re-fingering. Then a second
+  pass: the fingers of the song's full chords are its habits (`Habit`), and notes picked one by one out of a chord
+  follow them. A barre by another finger than the index costs more.
+- **A chord struck where a slide ends** is formed anew (the sliding finger needn't stay).
+- A hold's position counts from its lowest fret (squeezed fingers no longer pull the hand a fret down).
+- **Motion:** one finger on two strings is a barre (`FingerPose.Barre`, drawn lying across, a pad mark per string);
+  harmonics over one fret on neighbouring strings are one finger, touched briefly; the hand shifts early when there
+  is time (it used to cross eleven frets in 0.4 s while the fingers were already reaching); the tapping hand is back
+  at the strings 40 ms before its next stroke.
+
+Blind agreement with Hurricane's own fingers (`--fingering --score`; `--list` prints the disagreements, `--blind`
+lists the blind plan):
+
+| Part | Fingers | Hand within a fret |
+|---|---|---|
+| Lead | 98.6 % of 836 | 96.1 % of 1344 |
+| Rhythm | 100.0 % of 1729 | 100.0 % of 1837 |
+| Lead 2 | 98.3 % of 704 | 95.7 % of 1228 |
+| Bass | (none in the chart) | 78.1 % of 448 |
+
+(The hand figures aren't comparable with G2's: the position is counted differently now. The bass's hand is worse:
+open.) Wanted Dead or Alive (no fingers in the file), read from the listing: harmonics 1-1, sixths 2 on the G string
+with 3 or 1 on the high E, the D as 1-3-2 throughout with 4 added on the high E's 3rd fret; no jumps, no crossings.
+
+Open: a single note picked before its chord has been seen can still take the "wrong" finger of two good ones; the
+planner runs twice at load (its cost is not measured on its own; `--score` over Hurricane, which plans every part again blind, took 1.7 s as a whole before the second pass).
+
+## The right hand in one piece, the left hand moving as one (2026-11-28)
+
+The user after the round above: the picking hand's posture is odd (a photo of a pick held: the thumb flat over the
+pick, the point sticking out past its side); a tap is the index reaching out; in a pick scrape the pick is slanted;
+the right hand "goes spastic", jumps back several times and teleports at the end of its parts; the left hand is
+jumpier than natural down the sixths of Wanted Dead or Alive; natural harmonics are touched on the fret wire.
+
+- **The right hand's flicker** was a rule fighting a pose: the tap finger was made to be "back for the next
+  stroke" per stroke, so after a tap its presence went up and down with every picked note that followed. Now the
+  picking hand's time on the neck is planned once (`HandMotion.Visit`): taps with no stroke between them (and not
+  more than `Idle` apart) are one visit, with one way there (after the stroke before, at most 0.4 s) and one way
+  back (in time for the next stroke). `HandPose.Tap.Placed` rises once and falls once (a test counts the turns).
+- **A dead note "tapped"** (Hurricane's solo ends its tapping with one: low E, fret 22, sliding to 7) is a pick
+  scrape: `FingerPose.Pick`. The view takes the picking hand itself onto the neck for it, the pick slanted along
+  the string, and along the slide.
+- **A tap** is drawn with the index reaching out and the other fingers curled in (`DrawNeckHand(lone:)`).
+- **The pick grip** (`DrawPickingHand`): the forearm comes from the bridge's side over the bass strings, the back
+  of the hand faces the viewer, the index is curled with the pick on the side of its last bone, the thumb lies
+  nearly straight over the pick along the strings, the other fingers are a loose fist. The palm is solid like the
+  fretting hand's. The pick's point is a string gap's width inside the picture's edge, so the grip is in the picture.
+- **The left hand lurched** because each finger left for its next note at its own time (one finger of the shape
+  jumped, the hand followed it, then the next). Now, at a shift of the hand's position, every finger that isn't
+  where the new position has it, or whose next note is elsewhere soon, lets go at one moment (after the last note
+  before the shift, at most `ShiftLead` 0.3 s ahead) and goes along, to hover over its next note. A finger with
+  time to spare moves over up to 0.15 s instead of dashing and waiting.
+- **Natural harmonics** are touched over the fret wire (`FingerPose.Wire`), not behind it.
+
+Checked in the pose listing (`--fingering --poses`, which now prints the tap finger) and on screenshots; not yet
+by the user in motion. Open: the picking hand is drawn behind the strings and the other two over them; a tap that
+slides (Hurricane: 17 to 24) is followed as the chart has it.
+
+**After the user's next look (2026-11-28):**
+
+- **The picking hand was on the wrong side**: its pick pointed away from the camera. The picture looks at the guitar
+  from the player's side, through the neck (the fretting fingers are on the strings' far side and press toward the
+  viewer), so the picking hand is beyond the strings too, its palm and the pick's point toward the viewer; it is
+  drawn over the picture like the other hands. (The first grip was also a left hand's: back to the viewer, thumb up.)
+- **Fingers lingered on a chord left ringing** until the last moment and then dashed (Wanted Dead or Alive: the
+  Dsus2 before the sixths, twelve frets in 0.1 s). A shifting hand now leaves as early as the way is long
+  (`Travel`, up to 0.45 s, plus a margin), and an open string before the shift doesn't keep it: only the last
+  fretted note does.
+- **A finger lying across strings** bent backward sharply at its end joint. The hand now drops back from the neck's
+  edge until that finger is nearly straight (the index and little finger may bend back a little, the others less).
+
+**Snapping (2026-11-28, the user: "spastic and unnatural" in slow play; a barred harmonic snaps the hand there
+and back; a finger lingers on the high E's 1st fret after the descent).** The causes were switches, not speeds:
+
+- A finger lying across strings was on or off (`Barre` only while it pressed), and since the round before it took
+  the whole palm with it. Now the pose's `Barre` eases in as the finger comes and out as it leaves, the view rolls
+  the finger flat by that amount (`Lying`), and the palm's drop-back is weighted by it.
+- Other on/off switches in the drawing are gradual too: fingers sharing a fret make room as the other arrives,
+  the "put the tip on its string anyway" fallback blends in with the press, the cramped-hand drop is weighted.
+- **The palm has weight**: its knuckles follow where the fingers want them over `PalmLag` (60 ms of the song;
+  not across a seek). The fingertips stay exact.
+- **Fingers leave with the hand**: one that had let go of its note earlier waits over its place until the hand
+  shifts (`Hold.Leave`), instead of setting off alone and stretching the hand over a dozen frets.
+- **A finger done with its note lets go when the playing goes on without it** (the next note struck after its own
+  ended; a note left ringing gets a second). A note left ringing is kept in the held shape for long only when the
+  same note comes back on its string (`RingLongest`), else for a second (`RingOnce`): the F on the high E after the
+  descent is let go, the D shape is still held.
+
+Seen in motion by the user afterwards: "all looks good".
+
+**Room for the picking hand, a lower fretting hand (2026-11-28).** The user: the picking hand regularly collides
+with the fretting hand; middle and ring look crossed in the sixths of Wanted Dead or Alive's intro.
+
+- With the hands on, the camera frames the frets played plus `PickRoom` (2.2 units along the neck) on the bridge's
+  side, and may slide that much past the board's end: the picking hand has that part of the picture to itself.
+  The price: a slightly wider picture (smaller frets).
+- A finger pressing the string next to the hand's edge was curled into a ball right at its knuckle (the hand only
+  dropped away until the tip was 0.38 finger lengths from the knuckle), with the neighbour reaching over it to a
+  string further in. The hand now drops until it is 0.6 finger lengths away: an arched finger, not a balled one.
+  Judged from the geometry; the crossing itself was not caught in a still.
+
+## Before the merge (2026-11-28)
+
+The user: all looks good; review it, tidy up, apply what is known of hands. An independent review of the branch
+found no crash and no per-frame allocation, and these, all fixed:
+
+- A barring finger with another note soon stood up in one frame (the same snapping as before, in the one path the
+  round before missed).
+- A slide that outlasts the notes after it left the hand's position at the slide's end.
+- The stroke after a tremolo was counted from the tremolo's end (always "down" by accident).
+- The picking plan was searched by where strokes begin, which isn't in order when a wide strum follows a note.
+- A tap on a string stopped the search for the note that frees the finger below it.
+- A chart that fingers only some notes of a group lost those fingers.
+- Pads took a neighbouring string's colour in a wide bend (the view guessed the string from the geometry; it is
+  told now).
+- A one-string part had no direction for the picking hand.
+- Dead code and stale comments; one set of easing curves (`Fretbuzz.Game.Easing`) for the motion and the drawing;
+  `HandPose`'s indexer without `Unsafe`; the building of `HandMotion` no longer quadratic in the notes.
+
+Anatomy added: each finger spreads sideways as far as it does on a hand (`FingerBones.Spread`: index and little
+finger freely, middle and ring about half), and a free finger hovers lower beside one that presses (the fingers
+share tendons, ring and little finger most).
+
+**Cost**: 1.0-1.1 ms a frame with the hands, 1.0 ms without (one seat, Hurricane's lead, this machine). A hand that
+is faded out is not drawn.
+
+**The thumb and the pick (2026-11-28, the user: the thumb "looks like an unnaturally long finger" with three
+moving sections; the pick should look like a pick).** The thumb was a finger with three free bones (92 mm of it).
+Now its first bone is what it is on a hand, the ball of the thumb: inside the palm, as thick as the palm, webbed
+to the index's side, and it only swings a little toward where the thumb is wanted (`HandRig.Oppose`,
+`ThumbSwing`). Two short thick bones are free, with one joint (`ThumbBend`). A place they don't get to is
+pointed at. The pick was a cone; it is a standard pick's outline now (`PickOutline`: bowed sides, round shoulders),
+flat, drawn over the hand that holds it (`ShapeBatch`), and it leans toward the low strings (`PickLean`) so that
+one sees its face coming down onto the string rather than its edge end-on.
+
+**The pick among the strings (2026-11-28, the user: it was drawn over all the strings).** The pick is a flat shape
+in the picture's space now (`Render.FlatBatch`: coloured triangles, depth-tested), its edge thin capsules: the
+strings in front of its body hide it, its point comes through between them at a stroke (`PickThrough`), and the
+thumb lies over it.
+
+Looked into, and not glitches of the hands:
+- The tap "sliding 17 → 24" in Hurricane's solo is the chart's (an unpitched slide out of the tap, then the pick
+  scrape from 22 down to 7). `tools/Fretbuzz.Takes --chart` lists slides now.
+- The gems that vanish at Hurricane's double stop are a missed sustained note's (the screenshots are taken with
+  nobody playing); the same with the hands off.
+- The seven "jumps" `--motion` counted in Hurricane's lead are the solo's own leaps (12 frets in 0.16 s, 5 frets
+  between two sixteenths). A rushed finger now leaves its note after half a touch, which gives it a little longer
+  for the way; the tool's limit is 0.75 fret per 5 ms. Two leaps are still counted (5 frets in 0.12 s): the hand
+  is as fast as the chart asks.
+
+**A free finger pulled across a pressing one (2026-11-28, the user: a severe crossing at the start of Hurricane's
+second solo, index on the 12th fret and ring on the 15th).** The hand is stretched there, and the rule that keeps
+a free finger near its place in the hand pulled the little finger back across the ring finger. A finger that
+isn't pressing now keeps to its own side of every finger that is, by as much as that one presses (no switch).
+In `HandMotion`, a finger taken along by one shift keeps that moment when a later shift would take it too.
+
+**Open:**
+- With the low string at the bottom (not the user's setting) the fretting hand comes over the strings from above
+  and lies over the notes arriving; its palm is cut off there. Never judged by anyone.
+- Bass: fingerstyle, slap and pop are drawn as a pick; the planner's positions agree with the chart's 80 % of the time.
+- The thumb doesn't fret; harmonics are touched at the wire but pressed like notes otherwise.
+- Wait mode and practice speed: the hands follow the song's time, which is what those change; not looked at.
+- The three hands each compile the same shader.
+
+## Stages
+
+| Stage | What | State |
+|---|---|---|
+| G1 | Look: smooth body, rig, the player's own view | accepted by the user |
+| G2 | Fingering planner, `--fingering` dump and agreement score, finger digits in the tab | done |
+| G3 | Fretting hand in motion | done, accepted |
+| G4 | Picking hand: model fields, importers, strokes with a pick | done, accepted |
+| G5 | Tapping, harmonics at the wire: done. Thumb, fingerstyle, slap/pop, the low string at the bottom: open | |

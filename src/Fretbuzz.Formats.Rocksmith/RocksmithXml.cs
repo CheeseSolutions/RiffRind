@@ -132,7 +132,7 @@ public static class RocksmithXml
                 var bends = Bends(n);
                 notes.Add(new SngNote(NoteMask(n) | SngMask.Single, (float)time, (sbyte)I(n, "string"), (sbyte)I(n, "fret"), -1, -1, -1, IterationAt(time),
                     (sbyte)I(n, "slideTo", -1), (sbyte)I(n, "slideUnpitchTo", -1), (sbyte)I(n, "leftHand", -1), (short)I(n, "vibrato"),
-                    (float)F(n, "sustain"), bends.Length > 0 ? bends.Max(b => b.Step) : (float)F(n, "bend"), bends));
+                    (float)F(n, "sustain"), bends.Length > 0 ? bends.Max(b => b.Step) : (float)F(n, "bend"), bends) { Pick = (sbyte)I(n, "pickDirection", -1) });
             }
             foreach (var c in Items(level, "chords", "chord"))
             {
@@ -209,7 +209,8 @@ public static class RocksmithXml
     private static uint NoteMask(XElement n)
     {
         uint m = 0;
-        void Flag(string attribute, uint bit) { if (I(n, attribute) != 0) m |= bit; }
+        // (The toolkit writes slap="-1" and pluck="-1" for "not set".)
+        void Flag(string attribute, uint bit) { if (I(n, attribute) > 0) m |= bit; }
         Flag("hammerOn", SngMask.HammerOn);
         Flag("pullOff", SngMask.PullOff);
         Flag("palmMute", SngMask.PalmMute);

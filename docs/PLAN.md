@@ -222,6 +222,8 @@ fretbuzz/
   - Recording needs taps that **never drop**: larger rings (seconds), a dedicated writer thread, and a dropped-sample counter surfaced in the UI.
   - The DI recording should be the exact engine input (before gain), so re-amping reproduces the take.
 
+- **Ghost hands** (asked for 2026-11-27): translucent hands on the highway showing fingering, shifts, picking and tapping. Built 2026-11-27/28 ([ghost-hands.md](ghost-hands.md), [ADR 0017](adr/0017-ghost-hands.md)); open: thumb, fingerstyle, slap/pop, the view with the low string at the bottom.
+
 ## 9c. Open verification (postponed by the user)
 
 - **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.

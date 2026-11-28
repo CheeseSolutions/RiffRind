@@ -214,7 +214,12 @@ public enum Technique : uint
     Arpeggio = 1 << 18,
     /// <summary>A repeated chord drawn without frets (Rocksmith high density).</summary>
     HighDensity = 1 << 19,
+    /// <summary>With <see cref="Tap"/>: tapped by the fretting hand (a hammer-on from nowhere), not the picking hand.</summary>
+    FretHandTap = 1 << 20,
 }
+
+/// <summary>The picking hand's stroke: down is toward the highest string.</summary>
+public enum Stroke : byte { Unknown, Down, Up }
 
 /// <summary>A point of a bend: <see cref="Time"/> in seconds from the song start, <see cref="Semitones"/> above the fretted pitch.</summary>
 public readonly record struct BendPoint(double Time, double Semitones);
@@ -235,6 +240,8 @@ public readonly record struct Note(double Time, int String, int Fret)
     public BendPoint[]? Bend { get; init; }
     /// <summary>Fretting finger 1–4 (index–pinky), 0 thumb, -1 unknown.</summary>
     public int Finger { get; init; } = -1;
+    /// <summary>How the note is picked, when the chart says.</summary>
+    public Stroke Stroke { get; init; }
     /// <summary>Index into <see cref="Track.Chords"/> when this note belongs to a chord, else -1.</summary>
     public int Chord { get; init; } = -1;
 

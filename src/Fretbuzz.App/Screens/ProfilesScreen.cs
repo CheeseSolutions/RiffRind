@@ -100,6 +100,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         if (ui.Slider(shell.T("profiles.frets"), ref frets, 19, 27, 1, "0")) Set(view with { Frets = (int)MathF.Round(frets) });
         var curve = (int)view.Curve;
         if (ui.Choice(shell.T("profiles.curve"), ref curve, CurveNames)) Set(view with { Curve = (FretboardCurve)curve });
+        var hands = view.GhostHands;
+        if (ui.Toggle(shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var fingers = view.ShowFingers;
