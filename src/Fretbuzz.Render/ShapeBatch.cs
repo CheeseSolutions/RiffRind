@@ -91,6 +91,36 @@ public sealed class ShapeBatch : IDisposable
         }
     }
 
+    /// <summary>
+    /// A filled capsule: every point within <paramref name="radius"/> of the segment from <paramref name="a"/> to
+    /// <paramref name="b"/> (a disc when they are the same point). Its triangles don't overlap, so a translucent one is
+    /// evenly translucent.
+    /// </summary>
+    public void Capsule(Vector2 a, Vector2 b, float radius, Vector4 color, int segments = 12)
+    {
+        var d = b - a;
+        var length = d.Length();
+        var dir = length > 1e-4f ? d / length : new Vector2(1, 0);
+        var normal = new Vector2(-dir.Y, dir.X);
+        var centre = (a + b) / 2;
+        // Around the outline: half a circle around b, then half a circle around a; a fan from the middle.
+        var total = 2 * (segments + 1);
+        Vector2 Rim(int k)
+        {
+            var end = k <= segments ? b : a;
+            var angle = MathF.PI * (k <= segments ? k : k - segments - 1) / segments;
+            var side = k <= segments ? 1 : -1;
+            return end + (normal * MathF.Cos(angle) + dir * MathF.Sin(angle)) * (radius * side);
+        }
+        var before = Rim(0);
+        for (var k = 1; k <= total; k++)
+        {
+            var rim = Rim(k % total);
+            Quad(centre, before, rim, rim, color);
+            before = rim;
+        }
+    }
+
     public void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Vector4 color)
     {
         if (_quads >= _max) return;

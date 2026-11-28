@@ -35,6 +35,9 @@ public sealed class ViewOptions
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool Hands { get; set; } = true;
+    /// <summary>Highway: the finger pressing each note as a number on a white disc: at the ghost hand's fingertip, or
+    /// without the hands in the middle of the note's fret.</summary>
+    public bool FingerNumbers { get; set; } = true;
     /// <summary>Highway: a string shimmers while its note sounds.</summary>
     public bool Ringing { get; set; } = true;
     /// <summary>Highway: bends and vibrato pull the string aside.</summary>

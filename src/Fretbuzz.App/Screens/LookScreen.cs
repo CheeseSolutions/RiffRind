@@ -140,6 +140,8 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
+        var fingers = view.FingerNumbers;
+        if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var press = view.StringPress;
         if (ui.Toggle(_shell.T("look.press"), ref press)) Set(view with { StringPress = press });
         var bends = view.StringBends;

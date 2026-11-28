@@ -484,3 +484,50 @@ at 30.3 s: ring and little finger on fret 10), then played by the user: "really 
 lower on other songs than on Hurricane, which the costs were tuned on (chords the chord book fingers differently,
 dyads); a non-index barre the planner chooses itself for notes that ring; Guitar Pro arpeggios without let-ring
 marks are still fingered note by note.
+
+## Finger labels and a livelier picking hand (2026-11-28)
+
+Asked for by the user: the coloured fingertip beads were hard to read in the colours around them, and the picking
+hand was stiff.
+
+- **Finger labels** (`HighwayView.DrawFingerLabels`): every pressing finger gets a white disc with a dark rim and
+  its number (1 index to 4 little finger), drawn in screen space over everything (`ShapeBatch.Capsule`, then the
+  digit in the text batch). A finger lying across strings is a white bar over them with its number in the middle.
+  A tapped note gets "T". The size follows the gap between the strings at the hand.
+- **Pull-offs flick** (`FingerPose.Flick`, `HandMotion`): a hold let go for a pull-off (the next note on the string
+  is marked as one, and every tap that a fretted note follows) flicks toward the floor (the higher strings' side)
+  and off the string over 90 ms. A tapping finger also cocks well off the string before it strikes.
+- **Strokes** (`Picking`): each stroke speeds up into its strings and follows through past them (up to 1.1 strings,
+  0.35 palm-muted), instead of starting and stopping at full speed. `PickPose` has `Swing` (the pick's speed and
+  direction), `Arm` (0 wrist, 1 forearm: strums of four or more strings) and `Rest` (the hand comes away between
+  strokes that are far apart).
+- **The picking hand** (`DrawPickingHand`): the forearm follows the pick slowly (`WristLag`). With single notes the
+  hand turns about the pick so that the wrist makes the stroke, while strums move the whole arm. The hand rolls with
+  each stroke and relaxes, with looser fingers, while it rests.
+- **Palm mute**: the hand comes further into the picture (`MuteIn`) and turns down about the grip until its heel
+  (a new part of the body, halfway up the palm on the little finger's side) rests on the strings. They move a
+  little toward the fret wires under it (`HeelShift`: 45 % of their height over the wires) but are not pressed down;
+  pressing down is the fretting hand's job, as the user pointed out (`HeelDepth` in `HighwayView.Press.cs`; the
+  strings are drawn before the hands, so they show last frame's heel). The fingers curl closer, the strokes get smaller, and a pale band lies where the heel stops the
+  strings.
+- **Tapping hand** (`DrawTappingHand`, its own rig since the user's second look: the mirrored fretting hand was "an
+  odd posture" with a confusing thumb): the hand points along the neck toward the nut, palm to the strings, the
+  forearm from the bridge's side. The index reaches out and down to the note, the other fingers are curled into a
+  loose fist over the strings, and the thumb rests on the neck's edge by the lowest string as an anchor. Going onto
+  the neck and back it is one hand that changes its posture (`HandFrame`: both postures' bones, blended as it
+  moves), not one hand fading into another.
+- **Pre-bends** (user: "the string bends by itself and then the finger holds on"): a pre-bent note's finger is
+  down `HandMotion.PreBendDown` (0.42 s) before the note, as early as it is free, and the highway lets the string
+  rise only once it is (`HandMotion.PreBendFrom`), so that the finger bends it up and holds it.
+- **Helper fingers** (`HandMotion.AddHelpers`): a bend by the middle, ring or little finger is pushed by the
+  fingers below it too, each on the same string a fret lower per finger (at most two), when they have nothing else
+  to do from 0.25 s before the bend to 0.15 s after it. They press and let go with the bending finger and rise with
+  the string, a little less than it (`Pushed`: the string rises toward the bend). Not on slides, barres, harmonics
+  or dead notes. The fingering plan (the technical tab's digits) doesn't know them: they are motion, not fingering.
+- **Finger numbers as a switch of their own** (`ViewSettings.FingerNumbers`, on by default; Profiles → Highway look
+  → Finger numbers): with the ghost hands at the fingertips, without them in the middle of the note's fret from
+  the fingering plan (`HighwayView.ChartFingerLabels`: while the note is held, fading in just before it, along with
+  slides and bends; one finger at one fret on several strings is a bar; taps are T).
+
+The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
+run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.

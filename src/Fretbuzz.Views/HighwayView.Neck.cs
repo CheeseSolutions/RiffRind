@@ -110,7 +110,7 @@ public sealed partial class HighwayView
         StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
         var prev = 0f;
         var presses = PressesOf(s);
-        Span<float> corners = stackalloc float[1 + PressesPerString];
+        Span<float> corners = stackalloc float[1 + PressesPerString + HeelCorners.Length];
         for (var k = 1; k <= _frets + 1; k++)
         {
             var next = k <= _frets ? FretScale.Wire(k) : _stringsEnd;
@@ -119,6 +119,10 @@ public sealed partial class HighwayView
             if (lift != 0 && finger > prev && finger < next) corners[count++] = finger;
             foreach (ref readonly var press in presses)
                 if (press.Along > prev && press.Along < next) corners[count++] = press.Along;
+            // (And where a palm mute's heel bends it.)
+            if (_heelPress > 0)
+                foreach (var c in HeelCorners)
+                    if (_heelAlong + c > prev && _heelAlong + c < next) corners[count++] = _heelAlong + c;
             for (var i = 1; i < count; i++)
                 for (var j = i; j > 0 && corners[j] < corners[j - 1]; j--) (corners[j], corners[j - 1]) = (corners[j - 1], corners[j]);
             for (var i = 0; i < count; i++)
@@ -264,6 +268,9 @@ public sealed partial class HighwayView
             var bend = PreBend(next);
             if (next.Fret <= 0 || bend <= 0) continue;
             var from = next.Time - PreBendLead;
+            // (With the ghost hands, once its finger is down: the finger bends it.)
+            if (Options.Hands && coming[s] < chart.Hands.PreBendFrom.Length && !double.IsNaN(chart.Hands.PreBendFrom[coming[s]]))
+                from = Math.Max(from, Math.Min(chart.Hands.PreBendFrom[coming[s]], next.Time - 0.06));
             if (latest[s] >= 0)
             {
                 ref readonly var before = ref chart.Notes[latest[s]];
