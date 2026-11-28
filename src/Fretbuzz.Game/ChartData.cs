@@ -83,7 +83,7 @@ public sealed class ChartData
         }
 
         Theory = new ChartTheory(song, track);
-        Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString);
+        Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans);
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
     }

@@ -102,7 +102,9 @@ public sealed class HandMotion
             return false;
         }
         var holds = new List<Hold>[4];
-        for (var f = 0; f < 4; f++) holds[f] = [];
+        // Per finger: until when the fingering keeps its current hold down (a held shape, a note left ringing).
+        Span<double> kept = stackalloc double[4];
+        for (var f = 0; f < 4; f++) (holds[f], kept[f]) = ([], double.MinValue);
         for (var i = 0; i < notes.Length; i++)
         {
             ref readonly var note = ref notes[i];
@@ -131,6 +133,10 @@ public sealed class HandMotion
                 cut = notes[j].Time;
                 break;
             }
+            // (A finger of a held shape lies across all its strings from the start, and is down before its note.)
+            float lies = fingering.LiesFrom[i], across = fingering.LiesTo[i] - lies;
+            var keeps = kept[finger - 1] >= note.Time - 0.002;
+            kept[finger - 1] = Math.Max(keeps ? kept[finger - 1] : double.MinValue, fingering.HeldUntil[i]);
             if (list.Count > 0 && note.Time - list[^1].Start < 0.002)
             {
                 // One finger on several notes struck together (a barre): the string furthest from the hand's edge.
@@ -153,15 +159,25 @@ public sealed class HandMotion
             // parts is one barre, laid once; a finger that goes over to the next string is not).
             if (list.Count > 0 && list[^1].EndFret == note.Fret && note.Time <= list[^1].End + 0.02
                 && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret && (note.Has(Technique.Mute) ? 1f : 0f) == list[^1].Light
-                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && Under(list[^1], i))))
+                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && (keeps || Under(list[^1], i)))))
             {
+                // (Also a note at its fret on another string while the fingering keeps the finger down: it can only lie
+                // across both. It lies down on that string for this note, not from the hold's start: until then the
+                // string may have played something lower.)
                 var same = list[^1];
-                var far = Math.Min(same.String, note.String);
-                list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), String = far, Across = Math.Max(same.String + same.Across, note.String) - far };
+                var far = Math.Min(same.String, lies);
+                var reach = Math.Max(same.String + same.Across, lies + across) - far;
+                if (Math.Abs(same.String - note.String) >= 0.5f && !Under(same, i) && (far < same.String - 0.5f || reach > same.Across + 0.5f))
+                    list.Add(same with { Start = note.Time, End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), String = far, Across = reach, Note = i, Leave = double.MinValue });
+                else list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), String = far, Across = reach };
                 continue;
             }
+            // Down before its note, with the rest of its shape: as early as the finger is free of its note before.
+            var start = note.Time;
+            if (fingering.HeldFrom[i] < start && !harmonic)
+                start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
             // (A harmonic's finger leaves the string at once: it would stop it.)
-            list.Add(new Hold(note.Time, end, harmonic ? Math.Min(cut, end + 0.05) : cut, note.String, note.Fret, note.SlideEnd(), i, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0));
+            list.Add(new Hold(start, end, harmonic ? Math.Min(cut, end + 0.05) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0));
         }
         // A planted finger also lets go when the hand moves on without it: another finger takes a place this one
         // can't stay behind (a higher finger on a lower fret, the same fret under a lower finger's, further than a hand spans).
@@ -345,10 +361,13 @@ public sealed class HandMotion
             // (With its next note coming soon it stays down until it leaves for it; the same note again: it never lifts.)
             var soon = hasNext && holds[n].Start - on.End <= Idle;
             var release = Math.Min(on.Cut, soon ? double.MaxValue : on.End + Planted);
+            var again = false;
             if (hasNext)
             {
                 ref readonly var next = ref holds[n];
-                var again = next.Fret == on.EndFret && Math.Abs(next.String - on.String) < 0.5f;
+                // (The same place again, or the same fret with more or fewer strings under the finger: it stays down.)
+                again = next.Fret == on.EndFret && next.Wire == on.Wire && next.Light == on.Light
+                    && next.String <= on.String + on.Across + 0.5f && on.String <= next.String + next.Across + 0.5f;
                 release = Math.Min(release, again ? next.Start : next.Start - Strike - Travel(next.Fret - on.EndFret, next.String - on.String));
             }
             // (Rushed to its next note, it is off this one sooner: half a touch.)
@@ -359,6 +378,13 @@ public sealed class HandMotion
             if (time < release)
             {
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = on.Light, Pick = on.Pick };
+                // (It rolls onto the strings its next note adds, or off the ones it leaves, just before that note.)
+                if (again && release >= holds[n].Start)
+                {
+                    var roll = (float)Ease((time - (holds[n].Start - 2 * Strike)) / (2 * Strike));
+                    pose.String = float.Lerp(on.String, holds[n].String, roll);
+                    pose.Barre = float.Lerp(on.Across, holds[n].Across, roll);
+                }
                 return;
             }
             var lifted = (float)Ease((time - release) / 0.04);

@@ -146,7 +146,7 @@ if (args.Contains("--fingering"))
                     {
                         ref readonly var n = ref c.Notes[i];
                         // (Only what the string plays now: a newer note on it has ended the one before.)
-                        if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Picking[i] || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
+                        if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Picking[i] || c.Fingering.Fingers[i] == f + 1 || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
                         // (The finger takes a moment to let go when the lower note is struck.)
                         if (time - n.Time > 0.06 && n.String > pose[f].String + 0.5 && n.String < pose[f].String + pose[f].Barre + 0.5 && n.Fret < pose[f].Fret - 0.5)
                             Fault($"finger {f + 1} lies across a string sounding lower", time);
@@ -214,11 +214,18 @@ if (args.Contains("--fingering"))
         return;
     }
     var shift = 0;
+    int span = 0, anchor = 0;
     for (var i = 0; i < chart.Notes.Length; i++)
     {
         var n = chart.Notes[i];
         if (n.Time < from || n.Time > to) continue;
         var shifts = fg.Positions;
+        // The chart's own held shapes and hand positions (Rocksmith handshapes and anchors), where it has them.
+        for (; span < track.ShapeSpans.Count && track.ShapeSpans[span].Start <= n.Time + 1e-6; span++)
+            if (track.ShapeSpans[span] is { } held && held.End >= from && held.Shape >= 0 && held.Shape < track.Shapes.Count)
+                Console.WriteLine($"  {held.Start,8:0.000}  chart shape until {held.End:0.000}{(held.IsArpeggio ? " (arpeggio)" : "")}: {track.Shapes[held.Shape].Name} frets {string.Join(" ", track.Shapes[held.Shape].Frets.Select(f => f < 0 ? "x" : f.ToString()))} fingers {string.Join(" ", track.Shapes[held.Shape].Fingers.Select(f => f < 0 ? "-" : f.ToString()))}");
+        for (; anchor < chart.HandPositions.Length && chart.HandPositions[anchor].Time <= n.Time + 1e-6; anchor++)
+            if (chart.HandPositions[anchor].Time >= from) Console.WriteLine($"  {chart.HandPositions[anchor].Time,8:0.000}  chart anchor {chart.HandPositions[anchor].Fret} wide {chart.HandPositions[anchor].Width}");
         while (shift < shifts.Length && shifts[shift].Time <= n.Time + 1e-6)
         {
             if (shifts[shift].Time >= from) Console.WriteLine($"  {shifts[shift].Time,8:0.000}  hand at fret {shifts[shift].Fret}");
@@ -230,7 +237,7 @@ if (args.Contains("--fingering"))
         foreach (var e in chart.Picking.Events)
             if (Math.Abs(e.Time - n.Time) < 0.003 && n.String >= e.LowString && n.String <= e.HighString)
                 stroke = $"{(e.Up ? "^" : "v")}{(e.FromChart ? "*" : "")}{(e.Tremolo ? "~" : "")}{(e.PalmMute ? "m" : "")}";
-        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (fg.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}");
+        Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (fg.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}{(n.MaxBend > 0 ? $"  bend {n.MaxBend:0.#}" : "")}{(n.SlideTarget > 0 ? $"  slide to {n.SlideTarget}" : "")}{(n.Sustain > 0 ? $"  for {n.Sustain:0.00}" : "")}{(fg.HeldUntil[i] > n.Time + Math.Max(n.Sustain, 0.01) ? $"  held until {fg.HeldUntil[i]:0.000}" : "")}{(fg.HeldFrom[i] < n.Time - 0.01 ? $"  down from {fg.HeldFrom[i]:0.000}" : "")}");
     }
     return;
 }
