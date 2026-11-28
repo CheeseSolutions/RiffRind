@@ -486,3 +486,33 @@ Branch `l1-lessons`, [ADR 0018](adr/0018-lessons.md).
 
 For the user to check: the format (are the steps, texts and figures right for a beginner?), Watch through your tone,
 a Try in wait mode and in time.
+
+## 11. L2: what was built (2026-11-28)
+
+Branch `l2-quizzes` (on `main` after L1 was merged). **Not yet checked by the user; nothing heard or played with a guitar.**
+
+- **Quiz step** (`QuizStep`, `Quiz`, `Question`, answers `PlayNote` / `PlayChord` / `Choose`): questions are made when
+  asked (`Quiz.Ask(random, index)`), new ones each time. `QuizRun` (AppCore) runs them: a note is judged by the
+  tuner's analysis on its own tap (`NoteListener`, never mutes the output, a note counts after 120 ms steady), a chord
+  by `ChordListener` (root and kind, any voicing); a ringing answer doesn't answer the next question. A question counts
+  when right the first time; a wrong played answer says what was heard and keeps the question; "Show the answer"
+  draws where it is (a neck dot or a chord box). Ear questions play their sound by themselves. Passed at 80 %, the score
+  goes into the lesson progress like a try's.
+- **Rhythm judging**: a try in time ends with the mean offset (early/late, ms) and the spread of its hits
+  (`LessonRun.LastTiming`). Not yet: the player's hits drawn under the rhythm strip (§5).
+- **Figures**: `ChordFigure` (boxes side by side, the sounding one lit; on a bass a standard guitar's shapes, said in
+  the lesson), `RhythmFigure` (beat grid, counting "1 e & a"/"1 trip let", strokes, rests). A figure's sounding mark
+  counts attacks, so chords light one box each.
+- **Builder**: `ChartBuilder.Chord` (by shape or by `ChordSymbol`, the easiest fingering for the tuning; a bass plays
+  the root), `LessonBuilder.Quiz`/`Ask`/`Shared` (texts many lessons share: interval names, "Higher"),
+  `Sound(chords)`/`Together`; `LessonContext.Fingering`/`Lowest`/`OctaveUp`; `Text.Of` for literal options (note and
+  chord names). Content helpers in `Lessons/Common.cs`.
+- **Content**: T1.4–T1.6, T2.1–T2.7, T3.1–T3.6, T4.1–T4.8, P2.1–P2.6, P3.1–P3.9, E1.1–E1.4, E2.1 (with L1: 53 of
+  125 lessons). Everything is worked out per tuning: positions by pitch, interval shapes on the first pair of strings a
+  fourth apart, the B-string shift only where a pair is a third apart, power chords as one finger in drop tunings.
+- **Tests**: every quiz of every lesson on every context, 20 seeds: options distinct and in range, the place shown for a
+  note plays that note, a chord's box plays only chord tones, prompts worded and filled; one wording per text key across
+  instruments; frets within 15, count-in a bar of the lesson's meter.
+
+What to check: a beginner through stage 1–2 (§3); whether chord answers are heard reliably by `ChordListener`
+(strummed open chords, barres, power chords through a driven tone); whether note answers react quickly enough.

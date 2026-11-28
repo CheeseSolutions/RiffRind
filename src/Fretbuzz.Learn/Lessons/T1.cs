@@ -1,4 +1,5 @@
 using static Fretbuzz.Learn.LessonBuilder;
+using static Fretbuzz.Learn.Lessons.Common;
 
 namespace Fretbuzz.Learn.Lessons;
 
@@ -136,6 +137,150 @@ internal static class T1
             b.Try("try", "Your turn",
                 "Play {said}, saying each name. Think of the name first, then find the fret from a landmark.",
                 b.Exercise(chart, new LessonView { Theory = false, FretNumbers = true }), Arg("said", said)),
+        ];
+    }
+
+    public static IReadOnlyList<Step> Octaves(LessonBuilder b)
+    {
+        var c = b.Context;
+        var root = (S: 0, F: 3);
+        var up = c.OctaveUp(root.S, root.F);
+                // The shift: where two strings up crosses a pair tuned a third apart (G–B in standard), the octave is a fret further.
+        var shifted = Enumerable.Range(0, Math.Max(0, c.Strings - 2)).Select(s => (S: s, Gap: c.Tuning[s + 2] - c.Tuning[s])).FirstOrDefault(x => x.Gap < 10, (S: -1, Gap: 10));
+        var dots = new List<FigureDot> { new(root.S, root.F, c.NoteName(root.S, root.F), DotKind.Root), new(root.S, root.F + 12, c.NoteName(root.S, root.F), DotKind.Root) };
+        if (up is { } u) dots.Add(new FigureDot(u.String, u.Fret, c.NoteName(u.String, u.Fret), DotKind.Root));
+        var chart = b.Chart(70);
+        var beat = 0.0;
+        foreach (var pc in new[] { 7, 9, 0, 2 }) // G A C D
+        {
+            var s0 = pc is 0 or 2 ? Math.Min(1, c.Highest) : 0;
+            var f0 = c.FretOf(s0, pc, 1);
+            chart.Note(beat, s0, f0, 2);
+            if (c.OctaveUp(s0, f0) is { } o) chart.Note(beat + 2, o.String, o.Fret, 2);
+            beat += 4;
+        }
+        var exercise = b.Exercise(chart, Hands);
+        ReadStep shapeRead = b.Read("shape", "The octave shape",
+            "An octave is the same note, higher: its name doesn't change. On the {instrument} there is a shape for it: two strings " +
+            "up and two frets up. Here {note} on the {s0} string and its octave on the {up} string.\n\n" +
+            "The first and third fingers play it, the string between them is muted by the first finger touching it lightly.",
+            new NeckFigure(8, dots.Take(1).Concat(dots.Skip(2)).ToList(), Lit: up is { } uu ? [root.S, uu.String] : [root.S], Sound: up is { } x ? b.Sound([(root.S, root.F), (x.String, x.Fret)], 70, 2) : null),
+            Arg("note", c.NoteName(root.S, root.F)), Arg("up", up is { } w ? c.StringName(w.String) : "-"));
+        return
+        [
+            shapeRead,
+            b.Read("twelve", "The 12th fret",
+                "The 12th fret is half of the string: it sounds the open string an octave up. Twelve frets are twelve half steps, " +
+                "one octave, so every note comes back twelve frets higher on the same string.\n\n" +
+                "{note} at fret {f} is also at fret {f12}.",
+                new NeckFigure(15, [dots[0], dots[1]], Lit: [root.S], Sound: b.Sound([(root.S, root.F), (root.S, root.F + 12)], 70, 2)),
+                Arg("note", c.NoteName(root.S, root.F)), Arg("f", root.F), Arg("f12", root.F + 12)),
+            shifted.S >= 0
+                ? b.Read("shift", "The shift",
+                    "Two strings and two frets works as long as the strings are a fourth apart. The {a} and {b} strings are closer than " +
+                    "that, so when the shape crosses the {b} string the octave is one fret further: two strings and three frets.\n\n" +
+                    "Here {note} on the {s} string, and its octave.",
+                    ShiftFigure(c, shifted.S),
+                    Arg("a", c.StringName(shifted.S + 1)), Arg("b", c.StringName(Math.Min(c.Highest, shifted.S + 2))), Arg("s", c.StringName(shifted.S)),
+                    Arg("note", c.NoteName(shifted.S, 2)))
+                : b.Read("shift.none", "The same everywhere",
+                    "Your strings are all a fourth apart, so the octave shape is the same on every pair of strings: two strings up, two frets up."),
+            b.Watch("watch", "Notes and their octaves",
+                "Each note, then its octave two strings up: {said}. Watch the shape: two strings, two frets.", exercise,
+                Arg("said", "G, A, C, D")),
+            b.Try("try", "Your turn", "Play each note and then its octave. The shape stays the same; only where it starts moves.", exercise),
+            b.Quiz("quiz", "Find the octave", "A note is shown. Play it an octave higher, anywhere you like.", 6, (random, i) =>
+            {
+                var (s, f) = LowNote(c, random);
+                var pitch = c.Pitch(s, f) + 12;
+                return new Question(b.Ask("octave", "Play the octave above this {note}.", Arg("note", c.NoteName(s, f))),
+                    new PlayNote(pitch, false, c.OctaveUp(s, f) ?? (s, f + 12)), b.Sound([(s, f)], 70, 2), Dot(c, s, f, 8));
+            }),
+        ];
+    }
+
+    private static NeckFigure ShiftFigure(LessonContext c, int s)
+    {
+        var f = 2;
+        var o = c.OctaveUp(s, f);
+        List<FigureDot> dots = [new(s, f, c.NoteName(s, f), DotKind.Root)];
+        if (o is { } x) dots.Add(new FigureDot(x.String, x.Fret, c.NoteName(x.String, x.Fret), DotKind.Root));
+        return new NeckFigure(7, dots, Lit: o is { } y ? [s, y.String] : [s]);
+    }
+
+    public static IReadOnlyList<Step> EveryNote(LessonBuilder b)
+    {
+        var c = b.Context;
+        var cs = new List<FigureDot>();
+        for (var s = 0; s < c.Strings; s++)
+            for (var f = 0; f <= 12; f++)
+                if (((c.Pitch(s, f) % 12) + 12) % 12 == 0) cs.Add(new FigureDot(s, f, "C", s < 2 ? DotKind.Root : DotKind.Note));
+        var chart = b.Chart(70);
+        var beat = 0.0;
+        foreach (var d in cs.OrderBy(d => c.Pitch(d.String, d.Fret)).ThenBy(d => d.String))
+        {
+            chart.Note(beat, d.String, d.Fret, 2);
+            beat += 2;
+        }
+        return
+        [
+            b.Read("map", "From the root strings",
+                "You know the notes on the two lowest strings. Every other note on the neck is an octave of one of them: find the " +
+                "note on the {s0} or {s1} string, then use the octave shapes to jump up.\n\n" +
+                "Here is every C up to the 12th fret. The ones on the root strings are gold; the others are their octaves.",
+                new NeckFigure(12, cs, Lit: [.. Enumerable.Range(0, c.Strings)], Sound: b.Sound([.. cs.OrderBy(d => c.Pitch(d.String, d.Fret)).Select(d => (d.String, d.Fret))], 100))),
+            b.Read("patterns", "Patterns repeat",
+                "The same picture appears for every note, only moved along the neck: move it two frets up and every C becomes a D.\n\n" +
+                "Learn one note's picture well and you have all of them."),
+            b.Watch("watch", "Every C", "All the Cs from the lowest up. Watch the octave shapes connect them.", b.Exercise(chart, Drill)),
+            b.Try("try", "Your turn", "Play every C from the lowest to the highest.", b.Exercise(chart, Drill)),
+            b.Quiz("quiz", "Find the note", "Play the named note anywhere on the neck. Any octave counts.", 8, (random, i) =>
+            {
+                var pc = random.Next(12);
+                var name = Music.Notes.PitchClass(pc, signs: true);
+                var at = c.Lowest(pc);
+                return new Question(b.Ask("find", "Play any {note}.", Arg("note", name)), new PlayNote(c.Pitch(at.String, at.Fret), true, at));
+            }),
+        ];
+    }
+
+    public static IReadOnlyList<Step> WhyTuning(LessonBuilder b)
+    {
+        var c = b.Context;
+        var pairs = Enumerable.Range(0, c.Strings - 1).Select(s => (S: s, Fret: c.Tuning[s + 1] - c.Tuning[s])).ToArray();
+        var odd = pairs.Where(p => p.Fret != 5).ToArray();
+        var chart = b.Chart(60);
+        var beat = 0.0;
+        foreach (var (s, fret) in pairs)
+        {
+            if (fret < 0 || fret > 12) continue;
+            chart.Note(beat, s, fret, 2);
+            chart.Note(beat + 2, s + 1, 0, 2);
+            beat += 4;
+        }
+        var figureDots = pairs.Where(p => p.Fret is >= 0 and <= 12).Select(p => new FigureDot(p.S, p.Fret, c.NoteName(p.S, p.Fret), p.Fret == 5 ? DotKind.Note : DotKind.Root)).ToList();
+        return
+        [
+            b.Read("unison", "Two strings, one note",
+                "Fret a string at the 5th fret and it plays the same note as the next string up, open. That's how the strings are " +
+                "tuned: each a fourth (five half steps) above the one below.\n\n" +
+                "Two strings playing the same note are in unison. When they're slightly apart you hear a slow wobble, the beating; " +
+                "when they match, it stops.",
+                new NeckFigure(7, figureDots, Lit: [.. Enumerable.Range(0, c.Strings)])),
+            odd.Length > 0
+                ? b.Read("odd", "Where it's different",
+                    "Not every pair is five frets apart in your tuning: {odd}. The gold dots show where the unison is for those.",
+                    new NeckFigure(7, figureDots, Lit: [.. Enumerable.Range(0, c.Strings)]),
+                    Arg("odd", string.Join(", ", odd.Select(p => $"{c.StringName(p.S)}–{c.StringName(p.S + 1)}: fret {p.Fret}"))))
+                : b.Read("same", "Every pair the same", "In your tuning every pair of strings is five frets apart."),
+            b.Read("a440", "A = 440",
+                "Somewhere it has to start: the note A above middle C is agreed to be 440 vibrations a second. The tuner measures " +
+                "against it. Tune one string with the tuner and the others can follow it by unisons."),
+            b.Watch("watch", "Listen to the unisons", "Each fretted note, then the open string above it. They should sound the same.", b.Exercise(chart, Drill)),
+            b.Try("try", "Your turn",
+                "Play each pair and listen: same note, or a wobble? If one is off, tune the higher string until the wobble stops, " +
+                "then check with the tuner.", b.Exercise(chart, Drill)),
+            b.Tool("tuner", "Check with the tuner", "Open the tuner and see how close you got by ear.", LessonTool.Tuner),
         ];
     }
 }
