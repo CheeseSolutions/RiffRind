@@ -202,6 +202,7 @@ public sealed class HandMotion
             // (A harmonic's finger leaves the string at once: it would stop it.)
             list.Add(new Hold(start, end, harmonic ? Math.Min(cut, end + 0.05) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic));
         }
+        AddHelpers(holds, notes);
         // A planted finger also lets go when the hand moves on without it: another finger takes a place this one
         // can't stay behind (a higher finger on a lower fret, the same fret under a lower finger's, further than a hand spans).
         Span<int> from = stackalloc int[4];
@@ -455,6 +456,47 @@ public sealed class HandMotion
         var placed = (float)Ease((time - (to.Start - Approach)) / Relax);
         if (placed <= pose.Placed) return;
         pose = new FingerPose { Fret = to.Fret, String = to.String, Press = Coming(to, time), Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick };
+    }
+
+    /// <summary>At most this many fingers help a bend, and they are free this long around it.</summary>
+    private const int Helpers = 2;
+    private const double HelperBefore = 0.25, HelperAfter = 0.15;
+
+    /// <summary>
+    /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, each on
+    /// the same string a fret lower per finger, as players do (more strength, more control). Only fingers that have
+    /// nothing else to do around the bend help (the next free one down, then the one below it); they press and let
+    /// go with the bending finger, and go with the string (the highway pushes every finger on it).
+    /// </summary>
+    private static void AddHelpers(List<Hold>[] holds, Note[] notes)
+    {
+        bool Free(List<Hold> list, double from, double to)
+        {
+            foreach (var other in list)
+                if (other.Start - 0.1 < to && Math.Min(other.End, other.Cut) > from) return false;
+            return true;
+        }
+        for (var f = 1; f < 4; f++)
+        {
+            // (Over the holds as they were: helpers added below aren't helped in turn.)
+            var count = holds[f].Count;
+            for (var h = 0; h < count; h++)
+            {
+                var hold = holds[f][h];
+                if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0 || hold.EndFret != hold.Fret || hold.Across > 0.5f || notes[hold.Note].MaxBend <= 0) continue;
+                var end = Math.Min(hold.End, hold.Cut);
+                var helped = 0;
+                for (var g = f - 1; g >= 0 && helped < Helpers; g--)
+                {
+                    var fret = hold.Fret - (f - g);
+                    if (fret < 1 || !Free(holds[g], hold.Start - HelperBefore, end + HelperAfter)) break;
+                    var at = 0;
+                    while (at < holds[g].Count && holds[g][at].Start <= hold.Start) at++;
+                    holds[g].Insert(at, new Hold(hold.Start, hold.End, hold.Cut, hold.String, fret, fret, hold.Note));
+                    helped++;
+                }
+            }
+        }
     }
 
     /// <summary>Whether a note is struck already bent (its bend's first point is at its attack).</summary>

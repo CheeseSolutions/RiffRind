@@ -78,10 +78,11 @@ internal static class Catalog
 
         // Moments through a stroke or a tap (seconds of the demo), each a still.
         var picking = new List<Shot>();
-        void Run(string scene, string what, params double[] times)
+        void Run(string scene, string what, params double[] times) => RunWith(d, scene, what, times);
+        void RunWith(Look look, string scene, string what, params double[] times)
         {
             var still = DemoChart.SceneOf(scene).Still;
-            foreach (var time in times) picking.Add(new Shot(scene, d, $"{what} at {time:0.00} s", Offset: time - still));
+            foreach (var time in times) picking.Add(new Shot(scene, look, $"{what} at {time:0.00} s", Offset: time - still));
         }
         Run("chord", "Strum", 0.9, 0.97, 1.0, 1.03, 1.1, 1.6);
         Run("barre", "Barre label", 5.4);
@@ -89,6 +90,13 @@ internal static class Catalog
         Run("scale", "Scale run (wrist picking)", 41.0, 41.06, 41.25, 41.5, 41.75);
         Run("tap", "Tap", 37.2, 37.3, 37.4, 37.47, 37.5, 37.9, 38.0, 38.03, 38.06, 38.1, 39.95, 40.05, 40.15);
         Run("prebend", "Pre-bend", 12.5, 12.6, 12.7, 12.8, 12.9, 13.0);
+        Run("bend", "Bend with helper fingers", 9.0, 9.4, 9.8);
+        // The finger numbers without the hands: mid-fret, from the fingering plan.
+        RunWith(d with { Hands = false }, "chord", "Finger numbers, no hands", 1.5);
+        RunWith(d with { Hands = false }, "barre", "Finger numbers, no hands", 5.5);
+        RunWith(d with { Hands = false }, "bend", "Finger numbers, no hands", 9.8);
+        RunWith(d with { Hands = false }, "tap", "Finger numbers, no hands", 37.6);
+        RunWith(d with { FingerNumbers = false }, "barre", "No finger numbers", 5.5);
         Run("hammer", "Pull-off (fretting hand)", 34.0, 34.03, 34.06);
         groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap (the hand going onto the neck and back) and its pull-off, a fretting pull-off and a pre-bend: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, the finger bending the string before a pre-bent note, and the finger labels.", picking));
         return groups;

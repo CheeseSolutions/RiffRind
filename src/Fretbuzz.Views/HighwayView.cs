@@ -118,6 +118,7 @@ public sealed partial class HighwayView : IDisposable
         DrawChords(chart, time);
         DrawNotes(chart, time);
         DrawHands(chart);
+        if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
         _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.

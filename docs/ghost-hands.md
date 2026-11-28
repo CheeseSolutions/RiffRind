@@ -519,6 +519,15 @@ hand was stiff.
 - **Pre-bends** (user: "the string bends by itself and then the finger holds on"): a pre-bent note's finger is
   down `HandMotion.PreBendDown` (0.42 s) before the note, as early as it is free, and the highway lets the string
   rise only once it is (`HandMotion.PreBendFrom`), so that the finger bends it up and holds it.
+- **Helper fingers** (`HandMotion.AddHelpers`): a bend by the middle, ring or little finger is pushed by the
+  fingers below it too, each on the same string a fret lower per finger (at most two), when they have nothing else
+  to do from 0.25 s before the bend to 0.15 s after it. They press and let go with the bending finger and rise with
+  the string, a little less than it (`Pushed`: the string rises toward the bend). Not on slides, barres, harmonics
+  or dead notes. The fingering plan (the technical tab's digits) doesn't know them: they are motion, not fingering.
+- **Finger numbers as a switch of their own** (`ViewSettings.FingerNumbers`, on by default; Profiles → Highway look
+  → Finger numbers): with the ghost hands at the fingertips, without them in the middle of the note's fret from
+  the fingering plan (`HighwayView.ChartFingerLabels`: while the note is held, fading in just before it, along with
+  slides and bends; one finger at one fret on several strings is a bar; taps are T).
 
 The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
 run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.

@@ -35,6 +35,8 @@ public sealed record ViewSettings
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool GhostHands { get; set; } = true;
+    /// <summary>Highway: which finger presses each note, a number on a white disc (at the ghost fingertip, else mid-fret).</summary>
+    public bool FingerNumbers { get; set; } = true;
     /// <summary>Highway: which way the neck looks; the board's curve, the strings over the frets and the ghost hands follow.</summary>
     public NeckFacing Facing { get; set; } = NeckFacing.Away;
     /// <summary>Highway: a string shimmers while its note sounds.</summary>

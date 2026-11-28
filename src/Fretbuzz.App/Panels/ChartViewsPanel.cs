@@ -92,6 +92,7 @@ internal sealed class ChartViewsPanel : IDisposable
         _options.ScalePositions = view.ScalePositions;
         _options.Facing = view.Facing == AppCore.NeckFacing.Toward ? Views.NeckFacing.Toward : Views.NeckFacing.Away;
         _options.Hands = view.GhostHands;
+        _options.FingerNumbers = view.FingerNumbers;
         _options.Ringing = view.RingingStrings;
         _options.StringBends = view.StringBends;
         _options.StringPress = view.StringPress;

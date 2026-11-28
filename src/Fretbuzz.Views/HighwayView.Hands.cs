@@ -209,9 +209,10 @@ public sealed partial class HighwayView
             var x = Mirror * along[f];
             // (Pulling off, it flicks across toward the floor: the higher strings' side.)
             var y = RowHeight(float.Lerp(_restString, finger.String, finger.Placed) + FlickReach * finger.Flick, n, x);
-            // A pressing finger goes with its string where a bend or a vibrato pushes it.
+            // A pressing finger goes with its string where a bend or a vibrato pushes it (a helper finger behind the
+            // bending one a little less: the string rises toward the bend).
             var on = (int)MathF.Round(finger.String);
-            if ((uint)on < (uint)n) y += pulls[on].Y * press;
+            if ((uint)on < (uint)n) y += Pushed(along[f], Mirror * pulls[on].X, pulls[on].Y) * press;
             // The fingertips are on the strings' other side from the board.
             // A free finger hovers lower beside one that presses: the fingers share tendons, the ring and the little
             // finger most of all.
@@ -279,7 +280,7 @@ public sealed partial class HighwayView
         ReadOnlySpan<Vector2> pulls = _pulls.AsSpan(0, n);
         float tipGap = TipGap, tipRadius = TipRadius;
         DrawNeckHand(_frettingHand, n, _fingerTips, _fingerNear, _fingerPress, ref _frettingKnuckles, ref _frettingThere);
-        DrawFingerLabels(n);
+        if (Options.FingerNumbers) DrawFingerLabels(n);
 
         // The picking hand: over the string being played, at the very edge of the picture on the bridge's side (the
         // pick just inside it, the hand itself mostly past it). For a tap or a pick scrape it goes onto the neck, one
@@ -339,7 +340,7 @@ public sealed partial class HighwayView
         _handFrame.Emit(_pickingHand, PalmOpacity);
         // The tapped note is marked like a fretted one, T for tap (the pick's edge scraping isn't a finger).
         var at = new Vector3(tip.X, tipY, LineZ(tip.X, tipY));
-        FingerLabel("T", at, at, LabelRadius(tappedString, n, at.X), (float)Easing.Smooth(press * 1.5f) * _handPresence);
+        if (Options.FingerNumbers) FingerLabel("T", at, at, LabelRadius(tappedString, n, at.X), (float)Easing.Smooth(press * 1.5f) * _handPresence);
     }
 
     /// <summary>How high over the strings the tapping hand's knuckles are (millimetres of hand): its curled fingers
@@ -425,6 +426,58 @@ public sealed partial class HighwayView
                 to = new Vector3(x, y2, LineZ(x, y2));
             }
             FingerLabel(FingerDigits[f], from, to, LabelRadius(first, strings, x), alpha);
+        }
+    }
+
+    /// <summary>
+    /// The finger labels without the ghost hands, from the fingering plan: on each string's note while it is held, in
+    /// the middle of its fret (along with its slide and its bend), from <see cref="PressLead"/> before it; a finger on
+    /// several strings at one fret (a barre) is one bar. A tapped note is T.
+    /// </summary>
+    private void ChartFingerLabels(ChartData chart, double time)
+    {
+        var n = chart.Strings;
+        Span<int> finger = stackalloc int[n];
+        Span<float> along = stackalloc float[n], alpha = stackalloc float[n];
+        finger.Clear();
+        alpha.Clear();
+        var fingers = chart.Fingering.Fingers;
+        var picking = chart.Fingering.Picking;
+        var held = chart.Fingering.HeldUntil;
+        for (var i = chart.FirstNote(time - RingLookBack); i < chart.Notes.Length; i++)
+        {
+            ref readonly var note = ref chart.Notes[i];
+            if (note.Time > time + PressLead) break;
+            var s = note.String;
+            if ((uint)s >= (uint)n || note.Fret <= 0) continue;
+            var f = picking[i] ? 5 : fingers[i];
+            if (f is < 1 or > 5) continue;
+            float a;
+            if (note.Time > time) a = (float)Easing.Smooth(1 - (note.Time - time) / PressLead);
+            else
+            {
+                var sounds = note.Time + note.Sustain;
+                var end = Math.Max(sounds, held[i]);
+                a = time <= end ? 1 : (float)(1 - Easing.Smooth((time - end) / StringRelease));
+            }
+            // (The string's latest note wins, a coming one once it is nearer than the one before is held.)
+            if (a <= 0.02f || (note.Time > time && alpha[s] >= a)) continue;
+            finger[s] = f;
+            alpha[s] = a;
+            along[s] = note.Time > time ? FretScale.Middle(note.Fret) : Mirror * TailX(note, FretX(note.Fret), Math.Min(time, note.Time + note.Sustain));
+        }
+        ReadOnlySpan<Vector2> pulls = _pulls.AsSpan(0, n);
+        for (var s = 0; s < n; s++)
+        {
+            if (finger[s] == 0) continue;
+            // A barre: the same finger at the same place on further strings, drawn once from the first to the last.
+            var last = s;
+            for (var t = s + 1; t < n; t++)
+                if (finger[t] == finger[s] && finger[s] < 5 && MathF.Abs(along[t] - along[s]) < 0.01f) { last = t; finger[t] = 0; }
+            var x = Mirror * along[s];
+            float y0 = StringY(s, n, x) + pulls[s].Y, y1 = StringY(last, n, x) + pulls[last].Y;
+            FingerLabel(finger[s] == 5 ? "T" : FingerDigits[finger[s] - 1], new Vector3(x, y0, LineZ(x, y0)), new Vector3(x, y1, LineZ(x, y1)),
+                LabelRadius(s, n, x), alpha[s]);
         }
     }
 
