@@ -480,7 +480,7 @@ The listing (`--fingering <song>`) prints the chart's shapes and anchors between
 sustains, and how long a finger is held ("held until", "down from").
 
 Checked in listings, the pose table and stills (Black Hole Sun at 30 s: the index across three strings; Hurricane
-at 30.3 s: ring and little finger on fret 10); **not yet seen in motion by the user**. Open: blind agreement is far
+at 30.3 s: ring and little finger on fret 10), then played by the user: "really nice improvement, satisfied with it". Open: blind agreement is far
 lower on other songs than on Hurricane, which the costs were tuned on (chords the chord book fingers differently,
 dyads); a non-index barre the planner chooses itself for notes that ring; Guitar Pro arpeggios without let-ring
 marks are still fingered note by note.
