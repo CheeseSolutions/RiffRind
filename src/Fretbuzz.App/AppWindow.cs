@@ -26,7 +26,7 @@ internal static class AppWindow
         }
     }
 
-    /// <param name="startScreen">--screen: songs, settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
+    /// <param name="startScreen">--screen: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
     /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
     public static void Run(AppHost app, string? startScreen, double? seek)
     {
@@ -36,6 +36,7 @@ internal static class AppWindow
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
         ui.Strings.Add(Texts.English);
+        ui.Strings.Add(Learn.Curriculum.English);
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
         var events = new Events(ui.Input);
@@ -44,6 +45,14 @@ internal static class AppWindow
 
         screens.Push(new MainMenuScreen(shell));
         if (startScreen == "songs") screens.Push(new SongsScreen(shell));
+        if (startScreen is not null && startScreen.StartsWith("learn", StringComparison.Ordinal))
+        {
+            screens.Push(new LearnScreen(shell));
+            // --screen learn:<lesson id>[:<step>] opens a lesson (at a step: screenshots).
+            var parts = startScreen.Split(':');
+            if (parts.Length > 1 && Learn.Curriculum.Find(parts[1]) is { Ready: true } lesson)
+                screens.Push(new LessonScreen(shell, lesson, 0, parts.Length > 2 && int.TryParse(parts[2], out var step) ? step - 1 : -1));
+        }
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen is "studio" or "tone") screens.Push(new StudioScreen(shell));

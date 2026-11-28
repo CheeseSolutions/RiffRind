@@ -159,7 +159,7 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 | M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level. *Merged 2026-11-17, verified by the user (live feedback, calibration, a full technique-tour take). String ID and chord-hold tuning moved to later, see `docs/M9-detection.md`. Next: plan the real application (app shell and user flow) in a separate session.* |
 | A1–A7, P1 | App shell | The real application's shell, planned 2026-11-18 ([ADR 0012](adr/0012-app-shell.md)), before M10. See the table below |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty). *M9 shows hits/misses (highway bursts, tab colours, streak HUD) but the user finds them "not super outstanding": the hit/miss visuals need a real design pass here.* |
-| M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking |
+| M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking. *Replaced by Learn (planned 2026-11-28 with the user, milestones L1–L6 in [learn.md](learn.md), ADR 0018); the riff repeater and speed-up already came with F1.* |
 | M12 | Local multiplayer | N players × own input device + tone chain + arrangement, split-screen views |
 | M13 | Extras | Native song format + charting editor, backing-track separation (Demucs), online / mixed multiplayer |
 

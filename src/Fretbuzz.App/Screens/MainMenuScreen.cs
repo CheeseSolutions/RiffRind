@@ -7,7 +7,7 @@ using Fretbuzz.App.Panels;
 namespace Fretbuzz.App.Screens;
 
 /// <summary>
-/// The first screen, the hub (docs/flows.md): Play, Studio, Tuner, Profiles, Gear,
+/// The first screen, the hub (docs/flows.md): Play, Learn, Studio, Tuner, Profiles, Gear,
 /// Settings, Quit on the left; on the right who sits where (<see cref="SeatsPanel"/>).
 /// </summary>
 internal sealed class MainMenuScreen(ShellContext shell) : IScreen
@@ -28,6 +28,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
         ui.Space(20);
         ui.FocusByDefault();
         if (ui.Button(shell.T("menu.play"), primary: true)) shell.Screens.Push(new SongsScreen(shell));
+        if (ui.Button(shell.T("menu.learn"))) shell.Screens.Push(new LearnScreen(shell));
         if (ui.Button(shell.T("menu.studio"))) shell.Screens.Push(new StudioScreen(shell));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (ui.Button(shell.T("menu.profiles"))) shell.Screens.Push(new ProfilesScreen(shell));

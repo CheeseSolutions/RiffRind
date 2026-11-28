@@ -1,0 +1,174 @@
+using System.Diagnostics;
+using Fretbuzz.Game;
+using Fretbuzz.Game.Playback;
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Library;
+
+namespace Fretbuzz.AppCore;
+
+/// <summary>
+/// One run of a lesson's exercise chart for the player on <see cref="Seat"/> (docs/learn.md §1):
+/// <list type="bullet">
+/// <item><b>Listen</b>: a synthesized guitar plays the chart through the seat's tone, with the click mixed in, and
+/// the views follow what is heard (<see cref="PartAudition"/>). Without audio the chart moves on a plain timer.</item>
+/// <item><b>Try</b>: the chart is opened as the song being played, its audio a metronome; the player's notes are
+/// judged as in practice, waiting for each note when <see cref="Wait"/> is set.</item>
+/// </list>
+/// Nothing of it goes into the song progress or the last song. UI thread; one at a time.
+/// </summary>
+public sealed class LessonRun : IDisposable
+{
+    /// <summary>The click's level in a listen (it goes through the tone, so it stays under the guitar).</summary>
+    private const float ListenClick = 0.18f;
+
+    private readonly AppHost _app;
+    private readonly Song _song;
+    private readonly Stopwatch _timer = new();
+    private bool _listening, _trying, _wasHolding, _started;
+    private PlayDetection? _detection;
+    private SongPart? _part;
+    private readonly ChartData _own;
+
+    public LessonRun(AppHost app, Song song, int seat)
+    {
+        _app = app;
+        _song = song;
+        Seat = seat;
+        Chart = _own = new ChartData(song, song.Tracks[0]);
+    }
+
+    public int Seat { get; }
+    /// <summary>The chart as the views draw it.</summary>
+    public ChartData Chart { get; private set; }
+    /// <summary>The judged notes of a try (null while listening, or when nothing is judged: no seat, detection off).</summary>
+    public NoteResults? Results => _trying ? _detection?.Results : null;
+    public bool Listening => _listening;
+    public bool Trying => _trying;
+    /// <summary>A try waits at each note until it is played.</summary>
+    public bool Wait { get; private set; }
+    /// <summary>The song waits for a note right now.</summary>
+    public bool Holding => _detection?.Holding ?? false;
+    /// <summary>The audio is running (a listen without it is silent; a try without it is not judged).</summary>
+    public bool Audible => _app.Engine.IsRunning;
+    /// <summary>The seat's notes are judged in a try.</summary>
+    public bool Judged => _trying && (_detection?.Listening ?? false);
+
+    /// <summary>The chart time to draw now.</summary>
+    public double ViewTime
+    {
+        get
+        {
+            var session = _app.Session;
+            if (_trying) return session.ViewTime;
+            if (!_listening) return 0;
+            var audition = _app.Audition;
+            return audition.Playing || _started
+                ? audition.Time - session.OutputLatency + session.VideoLatency
+                : _timer.Elapsed.TotalSeconds;
+        }
+    }
+
+    /// <summary>The run reached the chart's end (then <see cref="Stop"/> it).</summary>
+    public bool Finished { get; private set; }
+
+    /// <summary>Hits among the chart's notes so far, and how many notes it has.</summary>
+    public (int Hits, int Notes) Score
+    {
+        get
+        {
+            if (Results is not { } results) return (0, Chart.Notes.Length);
+            var hits = 0;
+            foreach (var state in results.State) if (state == NoteState.Hit) hits++;
+            return (hits, results.State.Length);
+        }
+    }
+
+    /// <summary>The last try's score when it ended (by its end or by <see cref="Stop"/>), and whether its notes were judged; null before one.</summary>
+    public (int Hits, int Notes, bool Judged, bool Wait)? LastTry { get; private set; }
+
+    /// <summary>Plays the chart for the player to hear and watch.</summary>
+    public void Listen()
+    {
+        Stop();
+        _listening = true;
+        Finished = false;
+        _started = false;
+        var beats = _song.Beats;
+        var end = _song.Length;
+        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) => Clicks.Mix(samples, rate, 0, beats, ListenClick)))
+            _timer.Restart(); // no audio: the chart moves without sound
+    }
+
+    /// <summary>Starts a try: the chart from its count-in, judged; <paramref name="wait"/>: the song waits at each note until it is played.</summary>
+    public void Try(bool wait)
+    {
+        Stop();
+        Wait = wait;
+        Finished = false;
+        _trying = true;
+        _app.BeginPlay();
+        var song = new Song
+        {
+            Info = _song.Info, Beats = _song.Beats, Tempos = _song.Tempos, TimeSignatures = _song.TimeSignatures,
+            Sections = _song.Sections, Tracks = _song.Tracks,
+        };
+        var wav = Clicks.Wav(song.Beats, song.Length + 1);
+        song.Audio = new SongAudio { Format = "wav", Name = "click", Open = () => new MemoryStream(wav, writable: false) };
+        var session = _app.Session;
+        session.Speed = 1;
+        session.Loop = null;
+        // Every place up to the seat plays the one part, so the seat's detection finds it.
+        session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song, [.. Enumerable.Repeat(0, Seat + 1)]);
+        _part = session.Parts.Count > Seat ? session.Parts[Seat] : null;
+        if (_part is not null) Chart = _part.Chart;
+        session.Clock?.Seek(0);
+        _detection = _app.Detection(Seat);
+        _detection.WaitForNotes = wait;
+        session.Clock?.Play();
+    }
+
+    /// <summary>Every frame while the run shows: detection, waiting for notes, the end.</summary>
+    public void Update()
+    {
+        if (_listening)
+        {
+            var audition = _app.Audition;
+            _started |= audition.Playing;
+            if (_timer.IsRunning ? _timer.Elapsed.TotalSeconds >= _song.Length : _started && !audition.Playing) Finished = true;
+            return;
+        }
+        if (!_trying || _detection is null) return;
+        var session = _app.Session;
+        session.Update();
+        _detection.Update();
+        var holding = _detection.Holding;
+        if (_wasHolding && !holding) session.Clock?.Play();
+        _wasHolding = holding;
+        if (!holding && session.ChartTime >= _song.Length - 0.25) Finished = true;
+    }
+
+    /// <summary>Ends what runs: the audition stops, a try's song is closed and the seats are free again.</summary>
+    public void Stop()
+    {
+        if (_listening)
+        {
+            _app.Audition.Stop();
+            _timer.Reset();
+            _listening = false;
+        }
+        if (!_trying) return;
+        var (hits, notes) = Score;
+        LastTry = (hits, notes, Judged, Wait);
+        _trying = false;
+        _detection?.Dispose();
+        _detection = null;
+        var session = _app.Session;
+        session.Clock?.Pause();
+        _app.SongTones.Release();
+        session.Close();
+        _app.Settings.SeatsFrozen = false;
+        Chart = _own;
+    }
+
+    public void Dispose() => Stop();
+}

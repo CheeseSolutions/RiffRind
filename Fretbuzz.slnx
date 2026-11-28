@@ -36,6 +36,7 @@
     <Project Path="src/Fretbuzz.Formats.Wem/Fretbuzz.Formats.Wem.csproj" />
     <Project Path="src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
     <Project Path="src/Fretbuzz.Hosting/Fretbuzz.Hosting.csproj" />
+    <Project Path="src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
     <Project Path="src/Fretbuzz.Music/Fretbuzz.Music.csproj" />
     <Project Path="src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
     <Project Path="src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
@@ -63,6 +64,7 @@
     <Project Path="tests/Fretbuzz.Engine.Tests/Fretbuzz.Engine.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Game.Tests/Fretbuzz.Game.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Hosting.Tests/Fretbuzz.Hosting.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Learn.Tests/Fretbuzz.Learn.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Music.Tests/Fretbuzz.Music.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Plugins.Tests/Fretbuzz.Plugins.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Sdk.Tests/Fretbuzz.Sdk.Tests.csproj" />

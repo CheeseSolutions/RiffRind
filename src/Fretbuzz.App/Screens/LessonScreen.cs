@@ -1,0 +1,307 @@
+using Fretbuzz.AppCore;
+using Fretbuzz.Learn;
+using Fretbuzz.Render;
+using Fretbuzz.Ui;
+using Fretbuzz.App.Panels;
+
+namespace Fretbuzz.App.Screens;
+
+/// <summary>
+/// A lesson (docs/learn.md §1), step by step: read (words and a figure that sounds), watch (the chart played for the
+/// player through their tone), try (the chart judged, waiting for each note or in time), or a tool of the app (the
+/// tuner). Built for the player's instrument; the exercise views show what the lesson forces. Progress is kept per
+/// profile: the step reached, the exercise's score, done.
+/// </summary>
+internal sealed class LessonScreen : IScreen
+{
+    private static readonly NavHint[] Hints =
+    [
+        new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
+    ];
+    private const float FooterHeight = 44;
+
+    private readonly ShellContext _shell;
+    private readonly Lesson _lesson;
+    private readonly int _player;
+    private readonly LessonContext _context;
+    private readonly LessonPlan _plan;
+    private readonly string _title;
+    private readonly string[] _titles, _bodies;
+    private readonly ChartViewsPanel _views;
+    private int _step = -1;
+    private LessonRun? _run;
+    private bool _wait = true, _figurePlaying;
+    private string _result = "";
+    private bool _passed;
+    private Profile? _profileOf;
+    private Profile _shown = null!;
+
+    /// <param name="step">The step to open on (from 0); −1: where the player left it.</param>
+    public LessonScreen(ShellContext shell, Lesson lesson, int player, int step = -1)
+    {
+        _shell = shell;
+        _lesson = lesson;
+        _player = player;
+        var settings = shell.App.Settings;
+        _context = Lessons.ContextOf(settings, player);
+        _plan = lesson.Build(_context);
+        _title = Say(lesson.Title);
+        _titles = [.. _plan.Steps.Select(s => Say(s.Title))];
+        _bodies = [.. _plan.Steps.Select(s => Say(s.Body))];
+        _views = new ChartViewsPanel(shell);
+        // Back where the player left it, unless it was finished.
+        var done = shell.App.Progress.Lesson(settings.ProfileOf(player).Id, lesson.Id);
+        GoTo(step >= 0 ? step : done is { Done: false } p ? Math.Clamp(p.Step, 0, _plan.Steps.Count - 1) : 0);
+    }
+
+    private string Say(Text text) => text.Fill(_shell.T(text.Key));
+
+    private Profile Profile => _shell.App.Settings.ProfileOf(_player);
+
+    private Step Current => _plan.Steps[_step];
+
+    public void Leave()
+    {
+        _run?.Dispose();
+        _run = null;
+        _shell.App.Audition.Stop();
+        _views.Dispose();
+    }
+
+    private void GoTo(int step)
+    {
+        _run?.Dispose();
+        _run = null;
+        _shell.App.Audition.Stop();
+        _figurePlaying = false;
+        _result = "";
+        _passed = false;
+        _step = Math.Clamp(step, 0, _plan.Steps.Count - 1);
+        _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, null, false, DateTime.Now);
+        var seat = Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1));
+        switch (Current)
+        {
+            case WatchStep watch:
+                _run = new LessonRun(_shell.App, watch.Exercise.Song, seat);
+                _run.Listen();
+                break;
+            case TryStep tried:
+                _run = new LessonRun(_shell.App, tried.Exercise.Song, _player);
+                break;
+        }
+        _shell.Ui.Focus = 0;
+    }
+
+    public void Draw(Gui ui, bool active)
+    {
+        var theme = ui.Theme;
+        var content = ui.Page;
+        _run?.Update();
+        if (_run is { Finished: true } finished) Ended(finished);
+        if (active && _run is { Listening: true } or { Trying: true }) _shell.GuitarBusy = true;
+
+        // The lesson and where in it.
+        var head = new RectF(content.X, content.Y, content.W, 64);
+        ui.TextIn(head with { H = 38 }, _title, theme.Text, TextStyle.Heading);
+        Span<char> text = stackalloc char[64];
+        text.TryWrite($"{_shell.T("learnui.step")} {_step + 1} / {_plan.Steps.Count}", out var n);
+        ui.TextIn(head with { H = 38 }, text[..n], theme.TextDim, TextStyle.Small, Align.Right);
+        DrawSteps(ui, new RectF(head.X, head.Y + 40, head.W, 20));
+
+        var body = new RectF(content.X, head.Bottom + 8, content.W, content.Bottom - head.Bottom - 8 - FooterHeight - 8);
+        var footer = new RectF(content.X, content.Bottom - FooterHeight, content.W, FooterHeight);
+        switch (Current)
+        {
+            case ReadStep read: DrawRead(ui, body, read); break;
+            case WatchStep watch: DrawExercise(ui, body, watch.Exercise, false); break;
+            case TryStep tried: DrawExercise(ui, body, tried.Exercise, true); break;
+            case ToolStep tool: DrawTool(ui, body); break;
+        }
+        DrawFooter(ui, footer);
+
+        ui.HintBar(Hints);
+        if (!active || !ui.Back()) return;
+        if (_run is { Listening: true } or { Trying: true }) _run.Stop();
+        else _shell.Screens.Pop();
+    }
+
+    /// <summary>The steps as small chips: done ones dim, the current one lit.</summary>
+    private void DrawSteps(Gui ui, RectF strip)
+    {
+        var theme = ui.Theme;
+        var count = _plan.Steps.Count;
+        var w = (strip.W - (count - 1) * 6) / count;
+        for (var i = 0; i < count; i++)
+        {
+            var cell = new RectF(strip.X + i * (w + 6), strip.Y, w, strip.H);
+            ui.Draw.Rect(ui.Px(cell with { Y = cell.Bottom - 4, H = 4 }), i == _step ? theme.Accent : i < _step ? theme.TextDim : theme.Control);
+            ui.TextIn(cell with { H = cell.H - 6 }, _titles[i], i == _step ? theme.Text : theme.TextDim, TextStyle.Small);
+        }
+    }
+
+    private void DrawRead(Gui ui, RectF area, ReadStep read)
+    {
+        var audition = _shell.App.Audition;
+        _figurePlaying &= audition.Playing;
+        if (read.Figure is not { } figure)
+        {
+            ui.BeginPanel(new RectF(area.X, area.Y + 10, Math.Min(area.W, 760), area.H - 10));
+            ui.Label(_titles[_step], TextStyle.Heading);
+            ui.Paragraph(_bodies[_step]);
+            ui.EndPanel();
+            return;
+        }
+        var textWidth = MathF.Round(area.W * 0.42f);
+        ui.BeginPanel(new RectF(area.X, area.Y + 10, textWidth, area.H - 10));
+        ui.Label(_titles[_step], TextStyle.Heading);
+        ui.Paragraph(_bodies[_step]);
+        ui.EndPanel();
+
+        var fx = area.X + textWidth + 28;
+        var fw = area.Right - fx;
+        var fh = Math.Min(LessonFigures.Height(figure, _context, fw), area.H - 60);
+        var place = new RectF(fx, area.Y + Math.Max(20, (area.H - fh) * 0.35f), fw, fh);
+        LessonFigures.Draw(ui, place, figure, _context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop, _figurePlaying ? Sounding(figure) : -1);
+    }
+
+    /// <summary>Which dot or column of a figure sounds now, when the figure has one per note of its sound.</summary>
+    private int Sounding(Figure figure)
+    {
+        if (figure.Sound is not { } sound) return -1;
+        var count = figure switch { NeckFigure neck => neck.Dots.Count, TabFigure tab => tab.Columns.Count, _ => 0 };
+        var notes = sound.Tracks[0].Notes;
+        if (notes.Count != count) return -1;
+        var time = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
+        var index = -1;
+        for (var i = 0; i < notes.Count && notes[i].Time <= time; i++) index = i;
+        return index;
+    }
+
+    private void DrawExercise(Gui ui, RectF area, Exercise exercise, bool judged)
+    {
+        var theme = ui.Theme;
+        var band = Math.Min(area.W, 1000);
+        var said = MathF.Ceiling(ui.ParagraphHeight(_bodies[_step], band)) + 10;
+        ui.BeginPanel(new RectF(area.X, area.Y + 4, band, said));
+        ui.Paragraph(_bodies[_step]);
+        ui.EndPanel();
+        var views = new RectF(area.X, area.Y + said, area.W, area.H - said);
+        if (_run is not { } run) return;
+        var settings = _shell.App.Settings;
+        var profile = Profile;
+        if (!ReferenceEquals(profile, _profileOf))
+        {
+            _profileOf = profile;
+            _shown = profile with { View = Lessons.Apply(profile.View, exercise.View) };
+        }
+        _views.Results = run.Results;
+        _views.Draw(ui, ui.Px(views), run.Chart, run.ViewTime, _shown, settings.NeckOf(_player));
+        if (exercise.View.ForcesAnything)
+        {
+            var chip = new RectF(views.Right - 132, views.Y + 8, 124, 24);
+            ui.Draw.Rect(ui.Px(chip), theme.Surface with { W = 0.85f }, 12 * ui.Unit);
+            ui.TextIn(chip, _shell.T("learnui.lessonview"), theme.Accent, TextStyle.Small, Align.Center);
+        }
+        // What is going on, over the views (in the middle: the highway's own score sits top left).
+        var line = new RectF(views.X + views.W * 0.25f, views.Y + 8, views.W * 0.5f, 24);
+        if (!run.Audible) ui.TextIn(line, _shell.T(judged ? "learnui.audio.off.try" : "learnui.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
+        else if (run.Trying && !run.Judged) ui.TextIn(line, _shell.T("learnui.notjudged"), theme.Warn, TextStyle.Small, Align.Center);
+        else if (run.Trying && run.Holding) ui.TextIn(line, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
+
+    }
+
+    private void DrawTool(Gui ui, RectF area)
+    {
+        ui.BeginPanel(new RectF(area.X, area.Y + 10, Math.Min(area.W, 760), area.H - 10));
+        ui.Label(_titles[_step], TextStyle.Heading);
+        ui.Paragraph(_bodies[_step]);
+        ui.EndPanel();
+    }
+
+    private void DrawFooter(Gui ui, RectF footer)
+    {
+        var last = _step == _plan.Steps.Count - 1;
+        var running = _run is { Listening: true } or { Trying: true };
+        ui.BeginPanel(footer);
+        ui.BeginRow([200, 200, 0, 180, 200], FooterHeight);
+        switch (Current)
+        {
+            case ReadStep { Figure.Sound: { } sound }:
+                if (ui.Button(_shell.T("learnui.hear")))
+                {
+                    _figurePlaying = _shell.App.Audition.Play(sound.Tracks[0], 0, sound.Length, Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1)));
+                    if (!_figurePlaying) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+                }
+                ui.Reserve();
+                break;
+            case WatchStep:
+                if (running) { if (ui.Button(_shell.T("learnui.stop"))) _run!.Stop(); }
+                else if (ui.Button(_shell.T("learnui.again"))) _run?.Listen();
+                ui.Reserve();
+                break;
+            case TryStep:
+                if (running)
+                {
+                    if (ui.Button(_shell.T("learnui.stop"))) _run!.Stop();
+                    ui.Reserve();
+                }
+                else
+                {
+                    ui.FocusByDefault();
+                    if (ui.Button(_result.Length > 0 ? _shell.T("learnui.again") : _shell.T("learnui.play"), primary: !_passed)) _run?.Try(_wait);
+                    ui.Toggle(_shell.T("learnui.wait"), ref _wait);
+                }
+                break;
+            case ToolStep:
+                ui.FocusByDefault();
+                if (ui.Button(_shell.T("learnui.tuner"), primary: true)) _shell.Screens.Push(new TunerScreen(_shell));
+                ui.Reserve();
+                break;
+            default:
+                ui.Reserve();
+                ui.Reserve();
+                break;
+        }
+        // The middle: how the last try went.
+        var middle = ui.Reserve();
+        if (!running && _result.Length > 0 && Current is TryStep)
+            ui.TextIn(middle, _result, _passed ? ui.Theme.Good : ui.Theme.Text, TextStyle.Small, Align.Center);
+        ui.BeginDisabled(_step == 0);
+        if (ui.Button(_shell.T("learnui.previous"))) GoTo(_step - 1);
+        ui.EndDisabled();
+        if (Current is ReadStep or WatchStep || _passed) ui.FocusByDefault();
+        var primary = Current is ReadStep or WatchStep || (Current is TryStep && _passed);
+        if (ui.Button(last ? _shell.T("learnui.finish") : _shell.T("learnui.next"), primary: primary))
+        {
+            if (last) Finish();
+            else GoTo(_step + 1);
+        }
+        ui.EndRow();
+        ui.EndPanel();
+    }
+
+    /// <summary>A run reached its end: a try's score is said and kept.</summary>
+    private void Ended(LessonRun run)
+    {
+        var trying = run.Trying;
+        run.Stop();
+        if (!trying || run.LastTry is not { } t) return;
+        if (!t.Judged || t.Notes == 0)
+        {
+            _result = _shell.T("learnui.done.unjudged");
+            return;
+        }
+        var score = (double)t.Hits / t.Notes;
+        var pass = Current is TryStep step ? step.Pass : 0.8;
+        _passed |= score >= pass;
+        _result = $"{t.Hits} / {t.Notes} ({score * 100:0} %) · {_shell.T(score >= pass ? (t.Wait ? "learnui.passed.wait" : "learnui.passed") : "learnui.again.hint")}";
+        _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, score, false, DateTime.Now);
+    }
+
+    private void Finish()
+    {
+        _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, null, true, DateTime.Now);
+        _shell.Ui.Toast($"{_shell.T("learnui.finished")}: {_title}", ToastKind.Good, 4);
+        _shell.Screens.Pop();
+    }
+}
