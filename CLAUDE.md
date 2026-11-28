@@ -69,3 +69,4 @@ Ghost hands 2 merged into `main` (2026-11-28), asked for by the user and checked
 - Windows code can be smoke-tested here under Wine 11: `dotnet publish tools/Fretbuzz.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared` (Wine refuses exclusive mode).
 - NativeAOT links with gcc here (no clang). The ILCompiler pack is pinned to 10.0.15 because of an advisory on Fedora's 10.0.13. Both are set in `Directory.Build.targets`.
 - Unsafe code is off by default: a project that needs it sets `AllowUnsafeBlocks` in its own project file.
+Learn planned (2026-11-28), asked for by the user, **waiting for the user's review**: a Learn item under Play with theory and technique lessons, hands-on exercises, sounds, and "Check out X in song Y" links from a library index. Curriculum, path, milestones L1–L6 and open decisions in `docs/learn.md`. Branch `learn`.
