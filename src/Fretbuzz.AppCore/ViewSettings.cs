@@ -8,9 +8,9 @@ public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 /// </summary>
 public enum TheoryLabels { Off, Names, NamesAndNumerals }
 
-/// <summary>Which way the highway's curved fretboard bends: its edges toward the player (the middle further away),
-/// or its middle toward the player, as on a guitar you look down at.</summary>
-public enum FretboardCurve { EdgesForward, MiddleForward }
+/// <summary>Which way the highway's neck looks: away from the player (their own view, through the neck: the strings
+/// beyond the fret wires, the fingers behind them) or toward the player (as in a mirror: strings and hands in front).</summary>
+public enum NeckFacing { Away, Toward }
 
 /// <summary>
 /// How a player wants to see the chart (saved in their profile). The screens turn it into the views' own options
@@ -35,8 +35,22 @@ public sealed record ViewSettings
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool GhostHands { get; set; } = true;
-    /// <summary>Highway: the neck's frets (a chart that goes higher gets more).</summary>
-    public int Frets { get; set; } = 22;
-    /// <summary>Highway: which way the fretboard's radius bends.</summary>
-    public FretboardCurve Curve { get; set; } = FretboardCurve.EdgesForward;
+    /// <summary>Highway: which way the neck looks; the board's curve, the strings over the frets and the ghost hands follow.</summary>
+    public NeckFacing Facing { get; set; } = NeckFacing.Away;
+    /// <summary>Highway: a string shimmers while its note sounds.</summary>
+    public bool RingingStrings { get; set; } = true;
+    /// <summary>Highway: bends and vibrato pull the string aside.</summary>
+    public bool StringBends { get; set; } = true;
+    /// <summary>Highway: a fretted string is pressed down to the board behind its fret wire.</summary>
+    public bool StringPress { get; set; } = true;
+
+    /// <summary>Repairs what a hand-edited file put out of range.</summary>
+    internal ViewSettings Normalized() => this with
+    {
+        NoteSpeed = float.IsFinite(NoteSpeed) ? Math.Clamp(NoteSpeed, 4, 20) : 9,
+        TabSpeed = float.IsFinite(TabSpeed) ? Math.Clamp(TabSpeed, 80, 600) : 220,
+        Mode = Enum.IsDefined(Mode) ? Mode : ViewMode.Highway,
+        Theory = Enum.IsDefined(Theory) ? Theory : TheoryLabels.NamesAndNumerals,
+        Facing = Enum.IsDefined(Facing) ? Facing : NeckFacing.Away,
+    };
 }

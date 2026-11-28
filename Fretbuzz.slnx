@@ -48,6 +48,7 @@
   <Folder Name="/tools/">
     <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
     <Project Path="tools/Fretbuzz.Probe/Fretbuzz.Probe.csproj" />
+    <Project Path="tools/Fretbuzz.Shots/Fretbuzz.Shots.csproj" />
     <Project Path="tools/Fretbuzz.Sync/Fretbuzz.Sync.csproj" />
     <Project Path="tools/Fretbuzz.Takes/Fretbuzz.Takes.csproj" />
     <Project Path="tools/Fretbuzz.TechniqueTour/Fretbuzz.TechniqueTour.csproj" />

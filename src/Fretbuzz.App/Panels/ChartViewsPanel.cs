@@ -22,6 +22,7 @@ internal sealed class ChartViewsPanel : IDisposable
     private readonly float _minTab;
     private ViewSettings? _settingsOf;
     private StringPalette? _paletteOf;
+    private NeckSettings? _neckOf;
 
     /// <param name="minTab">The tab's least height (pixels) when it shares the view with the highway.</param>
     public ChartViewsPanel(ShellContext shell, float minTab = 120)
@@ -43,11 +44,12 @@ internal sealed class ChartViewsPanel : IDisposable
         set => _highway.Results = _tab.Results = value;
     }
 
-    /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for <paramref name="profile"/>.</summary>
-    public void Draw(Gui ui, RectF pixels, ChartData chart, double time, Profile profile)
+    /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for
+    /// <paramref name="profile"/> on a gear with <paramref name="neck"/>.</summary>
+    public void Draw(Gui ui, RectF pixels, ChartData chart, double time, Profile profile, NeckSettings neck)
     {
         var view = profile.View;
-        Apply(view, ShellContext.PaletteOf(profile));
+        Apply(view, neck, ShellContext.PaletteOf(profile));
         var tabHeight = view.Mode switch
         {
             ViewMode.Highway => 0,
@@ -69,8 +71,14 @@ internal sealed class ChartViewsPanel : IDisposable
     }
 
     /// <summary>The player's settings in the views' terms, when they changed (records are replaced on a change).</summary>
-    private void Apply(ViewSettings view, StringPalette palette)
+    private void Apply(ViewSettings view, NeckSettings neck, StringPalette palette)
     {
+        if (!ReferenceEquals(neck, _neckOf))
+        {
+            _neckOf = neck;
+            _options.Neck = Shape(neck);
+            _options.Frets = neck.Frets;
+        }
         if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;
         _settingsOf = view;
         _options.NoteSpeed = view.NoteSpeed;
@@ -82,11 +90,27 @@ internal sealed class ChartViewsPanel : IDisposable
         _options.Theory = view.Theory != TheoryLabels.Off;
         _options.Numerals = view.Theory == TheoryLabels.NamesAndNumerals;
         _options.ScalePositions = view.ScalePositions;
-        _options.MiddleForward = view.Curve == FretboardCurve.MiddleForward;
-        _options.Frets = view.Frets;
+        _options.Facing = view.Facing == AppCore.NeckFacing.Toward ? Views.NeckFacing.Toward : Views.NeckFacing.Away;
         _options.Hands = view.GhostHands;
+        _options.Ringing = view.RingingStrings;
+        _options.StringBends = view.StringBends;
+        _options.StringPress = view.StringPress;
         if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
         _paletteOf = palette;
+    }
+
+    /// <summary>A gear's neck in the views' terms: the preset it names, or its own measures (0: a flat board).</summary>
+    public static NeckShape Shape(NeckSettings neck)
+    {
+        if (!neck.IsCustom)
+        {
+            foreach (var preset in NeckShape.Presets)
+                if (preset.Id == neck.Preset) return preset;
+            return NeckShape.Presets[0];
+        }
+        static float Radius(float mm) => mm <= 0 ? float.PositiveInfinity : mm;
+        return new NeckShape("Custom", neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
+            neck.ThicknessMm, neck.CurveScale);
     }
 
     public void Dispose()

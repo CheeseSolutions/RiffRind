@@ -76,6 +76,10 @@ public sealed partial class HighwayView : IDisposable
     private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
     /// <summary>Where the board's curve puts a point at (x, y) in depth: 0 in the middle, behind it toward the edges.</summary>
     private float LineZ(float x, float y) => _shape.ArchZ(y, Mirror * x);
+    /// <summary>The side of the strings the board is on, in depth (<see cref="NeckGeometry.Face"/>): +1 toward the
+    /// camera, the player's own view; -1 the mirror image. Everything off the strings' plane is placed by it.</summary>
+    private float _face = 1;
+    private Vector3 Front => new(0, 0, _face);
     /// <summary>The slope of string <paramref name="s"/> across the neck at <paramref name="x"/> (height per unit x):
     /// the strings fan out, so anything lying along a string tilts with it.</summary>
     private float StringSlope(int s, int strings, float x) => StringY(s, strings, x + 0.5f) - StringY(s, strings, x - 0.5f);
@@ -92,7 +96,8 @@ public sealed partial class HighwayView : IDisposable
         target.Begin(width, height, Background);
 
         _strings = chart.Strings;
-        _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.MiddleForward);
+        _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
+        _face = _shape.Face;
         _frets = Neck.Frets(chart, Options.Frets);
         PlaceEnds(_frets);
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));

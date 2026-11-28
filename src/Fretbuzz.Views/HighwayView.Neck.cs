@@ -50,7 +50,8 @@ public sealed partial class HighwayView
         {
             var w = f == 0 ? 0.05f : 0.022f;
             _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
-            FretBar(FretLineX(f), chart.Strings, w * 0.7f, f == 0 ? bone : wire);
+            // (Seen through the neck the wires pass in front of the strings: slimmer, so the strings read.)
+            FretBar(FretLineX(f), chart.Strings, w * (f == 0 || _face < 0 ? 0.7f : 0.5f), f == 0 ? bone : wire, nut: f == 0);
         }
         // Gaps between strings for the inlays: the middle one, and a quarter in from each side for the octaves' pairs.
         var gaps = chart.Strings - 2;
@@ -86,7 +87,7 @@ public sealed partial class HighwayView
         StringRings(chart, time);
         for (var s = 0; s < chart.Strings; s++)
         {
-            var thick = 0.010f + 0.010f * (chart.Strings - 1 - s) / Math.Max(1, chart.Strings - 1) * (chart.Strings > 1 ? 1 : 0) + 0.004f;
+            var thick = NeckGeometry.StringHalf(s, chart.Strings);
             var color = StringColor(s, chart.Strings);
             DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _opaque, 0.35f, how: Vibration.Now);
             if (!Rings(s)) continue;
@@ -181,10 +182,12 @@ public sealed partial class HighwayView
     private float Pushed(float along, float finger, float lift) =>
         lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, FretScale.Bridge - along) / (FretScale.Bridge - finger);
 
-    /// <summary>A fret wire standing up behind the strings at <paramref name="x"/>, from the floor to above the top
-    /// string: in pieces leaning along the board's curve.</summary>
-    private void FretBar(float x, int strings, float halfWidth, Vector4 color)
+    /// <summary>A fret wire standing up at <paramref name="x"/>, from the floor to above the top string, on the board's
+    /// side of the strings and clear of them (<see cref="NeckGeometry.WireZ"/>): in pieces leaning along the board's
+    /// curve. The <paramref name="nut"/> stands among the strings: they lie in its slots.</summary>
+    private void FretBar(float x, int strings, float halfWidth, Vector4 color, bool nut = false)
     {
+        var along = Mirror * x;
         var prev = 0f;
         for (var row = 0; row <= strings; row++)
         {
@@ -195,8 +198,8 @@ public sealed partial class HighwayView
             for (var k = 0; k < Pieces && half > 0; k++)
             {
                 float y0 = prev + half * 2 * k, y1 = y0 + 2 * half;
-                float z0 = LineZ(x, y0), z1 = LineZ(x, y1);
-                _opaque.Add(new Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(halfWidth, half, 0.014f), color, slopeZ: (z1 - z0) / (y1 - y0));
+                float z0 = nut ? LineZ(x, y0) : _shape.WireZ(y0, along), z1 = nut ? LineZ(x, y1) : _shape.WireZ(y1, along);
+                _opaque.Add(new Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(halfWidth, half, nut ? 0.03f : NeckGeometry.WireHalf), color, slopeZ: (z1 - z0) / (y1 - y0));
             }
             prev = next;
         }
@@ -273,9 +276,9 @@ public sealed partial class HighwayView
     /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
     private float GapY(int gap, int strings, float x) => (StringY(gap, strings, x) + StringY(gap + 1, strings, x)) / 2;
 
-    /// <summary>A round inlay standing just behind the strings.</summary>
+    /// <summary>A round inlay in the board's face, between the strings.</summary>
     private void Dot(float x, float y, float r, Vector4 color) =>
-        _opaque.Add(new Vector3(x, y, LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
+        _opaque.Add(new Vector3(x, y, _shape.BoardZ(y, Mirror * x)), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
 
     private void DrawHandPositions(ChartData chart, double time)
     {

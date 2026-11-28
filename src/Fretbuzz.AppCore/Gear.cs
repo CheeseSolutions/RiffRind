@@ -34,6 +34,8 @@ public sealed record Gear
     /// <summary>The open strings (MIDI, lowest first) and cent offset the tuner last found it in; null: never checked.</summary>
     public int[]? Tuned { get; set; }
     public double TunedCents { get; set; }
+    /// <summary>How its neck looks on the highway.</summary>
+    public NeckSettings Neck { get; set; } = new();
 
     /// <summary>
     /// The gear as another instrument: in that instrument's standard tuning, and no longer known to be tuned (a tuning
@@ -89,6 +91,7 @@ public sealed record Gear
                 Tone = g.Tone ?? "",
                 Profile = g.Profile ?? "",
                 Calibration = calibration,
+                Neck = (g.Neck ?? new()).Normalized(),
             });
         }
         return list;

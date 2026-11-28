@@ -261,7 +261,7 @@ internal sealed class SongSyncScreen : IScreen
     private void DrawViews(Gui ui, RectF cell)
     {
         if (_chart is not { } chart || _edit is not { } edit) return;
-        _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0));
+        _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0), _shell.App.Settings.NeckOf(0));
     }
 
     private void ChooseFile(SongSyncEditor edit)

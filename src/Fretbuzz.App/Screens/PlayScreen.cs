@@ -197,7 +197,7 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, app.Settings.ProfileOf(p.Index));
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, app.Settings.ProfileOf(p.Index), app.Settings.NeckOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.

@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using Fretbuzz.Game;
+using Fretbuzz.Render;
+using Fretbuzz.Ui;
+using Fretbuzz.Views;
+
+// Draws a catalog of highway stills across the look settings and writes them with an index.html to look through
+// (docs/look-settings.md): the demo chart (Fretbuzz.Game.DemoChart) at fixed moments, one group per question
+// ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
+//
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
+//
+// Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+var folder = args.FirstOrDefault(a => !a.StartsWith("--") && !IsValueOf(a))
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
+var only = Value("--only");
+var size = (Value("--size") ?? "1280x720").Split('x');
+int width = int.Parse(size[0]), height = int.Parse(size[1]);
+Directory.CreateDirectory(folder);
+
+string? Value(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+bool IsValueOf(string a)
+{
+    var i = Array.IndexOf(args, a);
+    return i > 0 && args[i - 1] is "--only" or "--size";
+}
+
+var groups = Catalog.Groups();
+using var window = new GameWindow("Fretbuzz shots", 320, 200, vsync: false, hidden: true);
+using var font = new Font();
+using var target = new RenderTarget(window.Renderer, samples: 4);
+var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
+var highway = new HighwayView(window.Renderer, font) { Options = options };
+var charts = new Dictionary<int, ChartData>();
+
+var html = new StringBuilder();
+html.Append("""
+    <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fretbuzz look catalog</title>
+    <style>
+    :root { color-scheme: dark; }
+    body { background: #14141a; color: #e6e6ee; font: 15px/1.45 system-ui, sans-serif; margin: 0 16px 48px; }
+    h1 { font-size: 22px; margin: 20px 0 4px; } h2 { font-size: 18px; margin: 36px 0 2px; }
+    p { color: #a8a8b8; margin: 2px 0 12px; max-width: 900px; }
+    nav a { color: #9ecbff; margin-right: 14px; white-space: nowrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+    .grid.wide { grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); }
+    figure { margin: 0; background: #1d1d26; border-radius: 6px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 6px 10px 8px; font-size: 13px; } figcaption b { color: #fff; font-weight: 600; }
+    figcaption span { color: #a8a8b8; }
+    </style></head><body>
+    <h1>Fretbuzz look catalog</h1>
+    <p>Highway stills from the built-in demo chart. Each caption names the passage and what differs from the default
+    settings (own view through the neck, right-handed, low string at the bottom, Les Paul neck, everything on). Click a still for its full size.</p>
+    <nav>
+    """);
+foreach (var g in groups) html.Append($"<a href=\"#{g.Id}\">{WebUtility.HtmlEncode(g.Title)}</a>");
+html.Append("</nav>\n");
+
+var count = 0;
+foreach (var group in groups)
+{
+    if (only is not null && group.Id != only) continue;
+    html.Append($"<h2 id=\"{group.Id}\">{WebUtility.HtmlEncode(group.Title)}</h2><p>{WebUtility.HtmlEncode(group.About)}</p><div class=\"grid{(group.Wide ? " wide" : "")}\">\n");
+    var n = 0;
+    foreach (var shot in group.Shots)
+    {
+        var look = shot.Look;
+        if (!charts.TryGetValue(look.Strings, out var chart))
+        {
+            var song = DemoChart.Build(look.Strings);
+            charts[look.Strings] = chart = new ChartData(song, song.Tracks[0]);
+        }
+        look.Apply(options);
+        var scene = DemoChart.SceneOf(shot.Scene);
+        var time = scene.Still + shot.Offset;
+        // The hands and the camera ease toward where they are: run up to the moment as the game would.
+        for (var t = time - 1.0; t < time - 1e-6; t += 1 / 60.0) highway.Draw(target, width, height, chart, t);
+        highway.Draw(target, width, height, chart, time);
+        var pixels = target.ReadPixels();
+        int w = width, h = height;
+        if (shot.Crop is { } crop) (pixels, w, h) = Cut(pixels, width, height, crop);
+        var name = $"{group.Id}-{++n:00}.png";
+        Png.Write(Path.Combine(folder, name), pixels, w, h);
+        var differs = look.Describe();
+        html.Append($"<figure><a href=\"{name}\"><img loading=\"lazy\" src=\"{name}\" width=\"{w}\" height=\"{h}\" alt=\"\"></a><figcaption><b>{WebUtility.HtmlEncode(shot.Label ?? scene.Name)}</b> <span>{WebUtility.HtmlEncode(differs)}</span></figcaption></figure>\n");
+        count++;
+    }
+    html.Append("</div>\n");
+}
+html.Append("</body></html>\n");
+if (only is null) File.WriteAllText(Path.Combine(folder, "index.html"), html.ToString());
+highway.Dispose();
+Console.WriteLine($"{count} stills in {folder}" + (only is null ? $"; open {Path.Combine(folder, "index.html")}" : ""));
+
+static (byte[], int, int) Cut(byte[] rgb, int width, int height, Crop crop)
+{
+    int x0 = (int)(crop.X * width), y0 = (int)(crop.Y * height), w = (int)(crop.W * width), h = (int)(crop.H * height);
+    var cut = new byte[w * h * 3];
+    for (var y = 0; y < h; y++) Buffer.BlockCopy(rgb, ((y0 + y) * width + x0) * 3, cut, y * w * 3, w * 3);
+    return (cut, w, h);
+}
+
+/// <summary>A part of the picture, in shares of its width and height.</summary>
+internal readonly record struct Crop(float X, float Y, float W, float H);
+
+/// <summary>The look settings of one still; the defaults are the game's.</summary>
+internal sealed record Look
+{
+    public NeckFacing Facing { get; init; }
+    public bool LeftHanded { get; init; }
+    public bool LowStringOnTop { get; init; }
+    public bool Hands { get; init; } = true;
+    public bool Ringing { get; init; } = true;
+    public bool Bends { get; init; } = true;
+    public bool Press { get; init; } = true;
+    public bool Scales { get; init; } = true;
+    public bool Theory { get; init; } = true;
+    public bool Numbers { get; init; } = true;
+    public NeckShape Neck { get; init; } = NeckShape.LesPaul;
+    public int Frets { get; init; } = 22;
+    public int Strings { get; init; } = 6;
+
+    public void Apply(ViewOptions o)
+    {
+        o.Facing = Facing;
+        o.LeftHanded = LeftHanded;
+        o.LowStringOnTop = LowStringOnTop;
+        o.Hands = Hands;
+        o.Ringing = Ringing;
+        o.StringBends = Bends;
+        o.StringPress = Press;
+        o.ScalePositions = Scales;
+        o.Theory = o.Numerals = Theory;
+        o.FretNumbersOnNotes = Numbers;
+        o.Neck = Neck;
+        o.Frets = Frets;
+    }
+
+    /// <summary>What differs from the defaults, in words.</summary>
+    public string Describe()
+    {
+        var d = new Look();
+        var parts = new List<string>();
+        if (Facing != d.Facing) parts.Add("facing you");
+        if (LeftHanded) parts.Add("left-handed");
+        if (LowStringOnTop) parts.Add("low string on top");
+        if (!Hands) parts.Add("no hands");
+        if (!Ringing) parts.Add("no ringing");
+        if (!Bends) parts.Add("no string bends");
+        if (!Press) parts.Add("no pinch-in");
+        if (!Scales) parts.Add("no scale outlines");
+        if (!Theory) parts.Add("no theory labels");
+        if (!Numbers) parts.Add("no fret numbers");
+        if (Neck != d.Neck) parts.Add(Neck.Name + (Neck.ArchScale != 4 ? $", curve x{Neck.ArchScale:0.#}" : ""));
+        if (Frets != d.Frets) parts.Add($"{Frets} frets");
+        if (Strings != d.Strings) parts.Add($"{Strings} strings");
+        return parts.Count == 0 ? "defaults" : string.Join(", ", parts);
+    }
+}
+
+internal sealed record Shot(string Scene, Look Look, string? Label = null, Crop? Crop = null, double Offset = 0);
+
+internal sealed record Group(string Id, string Title, string About, List<Shot> Shots, bool Wide = false);

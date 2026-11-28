@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws a catalog of highway stills across the look settings (docs/look-settings.md). Development tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fretbuzz.Views/Fretbuzz.Views.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
+  </ItemGroup>
+</Project>
