@@ -36,7 +36,7 @@ internal static class Catalog
         groups.Add(new("necks", "3. Neck shapes", "Every preset close up without hands (strings must clear the fret wires on every curve), in both facings; then the neck's thickness, which moves the thumb.", necks));
 
         var pinch = new List<Shot>();
-        foreach (var scene in new[] { "chord", "barre", "slide", "harmonic", "dead", "tap", "hammer" })
+        foreach (var scene in new[] { "chord", "barre", "slide", "harmonic", "dead", "tap", "hammer", "scale" })
             foreach (var hands in new[] { true, false })
                 foreach (var press in new[] { true, false })
                     pinch.Add(new Shot(scene, d with { Hands = hands, Press = press }, Crop: Close));

@@ -14,12 +14,13 @@ public enum BoxShape { Box, Disc, FloorDisc }
 /// A box can be sheared along x and y over its depth (<c>skew</c>, <c>skewY</c>: offset per unit z), so boxes laid
 /// end to end draw a continuous curve: slides, bends and vibrato tails; and along y over its width (<c>slopeY</c>:
 /// offset per unit x), so a box lying across can tilt: a string pulled by a bend; and in depth over its height (<c>slopeZ</c>:
-/// offset per unit y), so a box standing up can lean: a fret bar following a curved fretboard. A box can also be cut round (<see cref="BoxShape"/>).
+/// offset per unit y), so a box standing up can lean: a fret bar following a curved fretboard; and in depth over its width
+/// (<c>slopeXZ</c>: offset per unit x): a string pressed down to the board. A box can also be cut round (<see cref="BoxShape"/>).
 /// Fill per frame, then <see cref="Draw"/>; buffers are preallocated.
 /// </summary>
 public sealed class BoxBatch : IDisposable
 {
-    private const int Floats = 16; // center xyz, half xyz, rgba, skew x, glow, skew y, slope y, shape, slope z
+    private const int Floats = 17; // center xyz, half xyz, rgba, skew x, glow, skew y, slope y, shape, slope z, slope z along x
     private readonly GL _gl;
     private readonly uint _program, _vao, _cube, _instances;
     private readonly int _uViewProj, _uLight, _uFog, _uFogColor, _uOpaque;
@@ -40,14 +41,14 @@ public sealed class BoxBatch : IDisposable
             layout(location = 3) in vec3 iHalf;
             layout(location = 4) in vec4 iColor;
             layout(location = 5) in vec4 iSkewGlow; // x skew, glow, y skew, y slope along x
-            layout(location = 6) in vec2 iShape; // shape, z slope along y
+            layout(location = 6) in vec3 iShape; // shape, z slope along y, z slope along x
             uniform mat4 uViewProj;
             out vec3 vNormal; out vec4 vColor; out float vDepth; out float vGlow; out vec3 vLocal; flat out int vShape;
             void main() {
                 vec3 world = iCenter + aPos * iHalf;
                 world.x += (world.z - iCenter.z) * iSkewGlow.x;
                 world.y += (world.z - iCenter.z) * iSkewGlow.z + aPos.x * iHalf.x * iSkewGlow.w;
-                world.z += aPos.y * iHalf.y * iShape.y;
+                world.z += aPos.y * iHalf.y * iShape.y + aPos.x * iHalf.x * iShape.z;
                 gl_Position = uViewProj * vec4(world, 1.0);
                 vNormal = aNormal; vColor = iColor; vDepth = -world.z; vGlow = iSkewGlow.y;
                 vLocal = aPos; vShape = int(iShape.x + 0.5);
@@ -102,7 +103,7 @@ public sealed class BoxBatch : IDisposable
         _instances = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _data, BufferUsageARB.StreamDraw); // allocates the storage (the data is still zeros)
-        uint[] sizes = [3, 3, 4, 4, 2];
+        uint[] sizes = [3, 3, 4, 4, 3];
         var offset = 0;
         for (uint a = 0; a < 5; a++)
         {
@@ -117,14 +118,14 @@ public sealed class BoxBatch : IDisposable
     public int Count => _count;
     public void Clear() => _count = 0;
 
-    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0, float skewY = 0, BoxShape shape = BoxShape.Box, float slopeY = 0, float slopeZ = 0)
+    public void Add(Vector3 center, Vector3 half, Vector4 color, float skew = 0, float glow = 0, float skewY = 0, BoxShape shape = BoxShape.Box, float slopeY = 0, float slopeZ = 0, float slopeXZ = 0)
     {
         if (_count >= _max) return;
         var d = _data.AsSpan(_count++ * Floats, Floats);
         d[0] = center.X; d[1] = center.Y; d[2] = center.Z;
         d[3] = half.X; d[4] = half.Y; d[5] = half.Z;
         d[6] = color.X; d[7] = color.Y; d[8] = color.Z; d[9] = color.W;
-        d[10] = skew; d[11] = glow; d[12] = skewY; d[13] = slopeY; d[14] = (float)shape; d[15] = slopeZ;
+        d[10] = skew; d[11] = glow; d[12] = skewY; d[13] = slopeY; d[14] = (float)shape; d[15] = slopeZ; d[16] = slopeXZ;
     }
 
     /// <summary>

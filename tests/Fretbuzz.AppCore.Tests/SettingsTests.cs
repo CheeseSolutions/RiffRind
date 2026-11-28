@@ -160,6 +160,28 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_gear_keeps_its_neck_and_a_profile_its_look()
+    {
+        var store = new SettingsStore(_paths);
+        var gear = store.AddGear("cable", 0);
+        Assert.Equal(new NeckSettings(), store.NeckOf(0));
+        Assert.Equal(new NeckSettings(), store.NeckOf(3)); // nobody there: the default neck
+        store.Set(store.Machine.FindGear(gear.Id)! with
+        {
+            // Out of range by hand: repaired. A radius of 0 is a flat board.
+            Neck = new NeckSettings { Preset = NeckSettings.Custom, NutRadiusMm = 0, BridgeRadiusMm = 5000, ThicknessMm = 99, CurveScale = 0, Frets = 40 },
+        });
+        var profile = store.Seats[0].Profile;
+        store.Set(profile with { View = profile.View with { Facing = NeckFacing.Toward, StringPress = false, RingingStrings = false, NoteSpeed = 900 } });
+        var loaded = Reloaded(store);
+        var neck = loaded.NeckOf(0);
+        Assert.True(neck.IsCustom);
+        Assert.Equal((0f, 0f, 28f, 1f, 27), (neck.NutRadiusMm, neck.BridgeRadiusMm, neck.ThicknessMm, neck.CurveScale, neck.Frets));
+        var view = loaded.Seats[0].Profile.View;
+        Assert.Equal((NeckFacing.Toward, false, false, true, 20f), (view.Facing, view.StringPress, view.RingingStrings, view.StringBends, view.NoteSpeed));
+    }
+
+    [Fact]
     public void Profiles_round_trip_and_feed_the_play_settings()
     {
         var store = new SettingsStore(_paths);

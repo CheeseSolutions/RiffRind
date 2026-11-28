@@ -284,3 +284,43 @@ public class HandMotionTests
         }
     }
 }
+
+public class DemoChartTests
+{
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void The_demo_builds_for_every_instrument_with_all_its_passages(int strings)
+    {
+        var song = DemoChart.Build(strings);
+        var chart = new ChartData(song, song.Tracks[0]);
+        Assert.Equal(strings, chart.Strings);
+        Assert.All(chart.Notes, n => Assert.InRange(n.String, 0, strings - 1));
+        Assert.Equal(chart.Notes.Length, chart.Fingering.Fingers.Length);
+        foreach (var scene in DemoChart.Scenes)
+        {
+            Assert.InRange(scene.Still, scene.Start, DemoChart.Length);
+            Assert.Contains(chart.Notes, n => n.Time >= scene.Start - 0.01 && n.Time < scene.Start + 4);
+        }
+        Assert.True(song.Length <= DemoChart.Length + 0.01);
+    }
+
+    [Fact]
+    public void A_dead_note_is_only_lain_on_and_a_fretted_one_pressed_down()
+    {
+        var track = new Track
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [new Note(1, 2, 7) { Techniques = Technique.Mute }, new Note(3, 2, 7) { Sustain = 0.5 }],
+        };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        var pose = new HandPose();
+        chart.Hands.At(1.001, ref pose);
+        var dead = pose[chart.Fingering.Fingers[0] - 1];
+        Assert.Equal(1, dead.Press);
+        Assert.Equal(1, dead.Light);
+        chart.Hands.At(3.1, ref pose);
+        Assert.Equal(0, pose[chart.Fingering.Fingers[1] - 1].Light);
+    }
+}

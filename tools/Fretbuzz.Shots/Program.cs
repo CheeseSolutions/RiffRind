@@ -85,10 +85,11 @@ foreach (var group in groups)
         var time = scene.Still + shot.Offset;
         // The hands and the camera ease toward where they are: run up to the moment as the game would.
         for (var t = time - 1.0; t < time - 1e-6; t += 1 / 60.0) highway.Draw(target, width, height, chart, t);
-        highway.Draw(target, width, height, chart, time);
+        // A close-up is cut from a picture drawn twice as large.
+        int w = shot.Crop is null ? width : width * 2, h = shot.Crop is null ? height : height * 2;
+        highway.Draw(target, w, h, chart, time);
         var pixels = target.ReadPixels();
-        int w = width, h = height;
-        if (shot.Crop is { } crop) (pixels, w, h) = Cut(pixels, width, height, crop);
+        if (shot.Crop is { } crop) (pixels, w, h) = Cut(pixels, w, h, crop);
         var name = $"{group.Id}-{++n:00}.png";
         Png.Write(Path.Combine(folder, name), pixels, w, h);
         var differs = look.Describe();

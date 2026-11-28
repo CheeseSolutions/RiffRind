@@ -81,10 +81,7 @@ public sealed partial class HighwayView
         DrawEnds(chart.Strings);
         // The strings at the now line, pulled where a bend or a vibrato pushes them, shimmering where they ring: the
         // string as it is now, and a faint blur as far as it swings either way.
-        if (_pulls.Length < chart.Strings) _pulls = new Vector2[chart.Strings];
         var pulls = _pulls.AsSpan(0, chart.Strings);
-        StringPulls(chart, time, pulls);
-        StringRings(chart, time);
         for (var s = 0; s < chart.Strings; s++)
         {
             var thick = NeckGeometry.StringHalf(s, chart.Strings);
@@ -112,13 +109,23 @@ public sealed partial class HighwayView
         var post = Post(row, strings);
         StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
         var prev = 0f;
+        var presses = PressesOf(s);
+        Span<float> corners = stackalloc float[1 + PressesPerString];
         for (var k = 1; k <= _frets + 1; k++)
         {
             var next = k <= _frets ? FretScale.Wire(k) : _stringsEnd;
-            if (lift != 0 && finger > prev && finger < next)
+            // The string's corners inside this fret, in order: where a bend pushes it and where fingers press it down.
+            var count = 0;
+            if (lift != 0 && finger > prev && finger < next) corners[count++] = finger;
+            foreach (ref readonly var press in presses)
+                if (press.Along > prev && press.Along < next) corners[count++] = press.Along;
+            for (var i = 1; i < count; i++)
+                for (var j = i; j > 0 && corners[j] < corners[j - 1]; j--) (corners[j], corners[j - 1]) = (corners[j - 1], corners[j]);
+            for (var i = 0; i < count; i++)
             {
-                StringSpan(s, row, prev, finger, finger, lift, thick, deep, color, batch, glow, front, how);
-                prev = finger;
+                if (corners[i] <= prev) continue;
+                StringSpan(s, row, prev, corners[i], finger, lift, thick, deep, color, batch, glow, front, how);
+                prev = corners[i];
             }
             StringSpan(s, row, prev, next, finger, lift, thick, deep, color, batch, glow, front, how);
             prev = next;
@@ -160,11 +167,16 @@ public sealed partial class HighwayView
         float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift) + Vibrated(s, along0, how),
             y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift) + Vibrated(s, along1, how);
         var y = (y0 + y1) / 2;
-        StringPiece(along0, y0, along1, y1, thick, deep, color, batch, glow, front, _shape.ArchZ(y, (along0 + along1) / 2));
+        // Pressed down toward the board where a finger holds it (the board's side is the facing's).
+        float d0 = PressDepth(s, along0), d1 = PressDepth(s, along1);
+        StringPiece(along0, y0, along1, y1, thick, deep, color, batch, glow, front + _face * (d0 + d1) / 2, _shape.ArchZ(y, (along0 + along1) / 2),
+            along1 > along0 ? _face * (d1 - d0) / (along1 - along0) : 0);
     }
 
-    /// <summary>A straight piece of string from (along0, y0) to (along1, y1) at depth <paramref name="z"/>.</summary>
-    private void StringPiece(float along0, float y0, float along1, float y1, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front, float z)
+    /// <summary>A straight piece of string from (along0, y0) to (along1, y1) at depth <paramref name="z"/> in its
+    /// middle, running <paramref name="depthSlope"/> deeper per unit along the neck.</summary>
+    private void StringPiece(float along0, float y0, float along1, float y1, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front, float z,
+        float depthSlope = 0)
     {
         var half = (along1 - along0) / 2;
         if (half <= 0) return;
@@ -174,7 +186,7 @@ public sealed partial class HighwayView
         // The slope is per unit along the neck; a left-handed neck runs the other way in x. A tilted box is thinner
         // across its path: thicken it back (the slopes are gentle, this only matters at the first fret).
         batch.Add(new Vector3(Mirror * along, y, z + front), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), deep),
-            color, glow: glow, slopeY: Mirror * slope);
+            color, glow: glow, slopeY: Mirror * slope, slopeXZ: Mirror * depthSlope);
     }
 
     /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
@@ -276,9 +288,10 @@ public sealed partial class HighwayView
     /// <summary>The height halfway between strings <paramref name="gap"/> and <paramref name="gap"/> + 1.</summary>
     private float GapY(int gap, int strings, float x) => (StringY(gap, strings, x) + StringY(gap + 1, strings, x)) / 2;
 
-    /// <summary>A round inlay in the board's face, between the strings.</summary>
+    /// <summary>A round inlay between the strings: in the board's face where the neck faces the player; seen through
+    /// the neck it stands just behind the strings instead (in front of them it would cover the notes).</summary>
     private void Dot(float x, float y, float r, Vector4 color) =>
-        _opaque.Add(new Vector3(x, y, _shape.BoardZ(y, Mirror * x)), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
+        _opaque.Add(new Vector3(x, y, _face < 0 ? _shape.BoardZ(y, Mirror * x) : LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
 
     private void DrawHandPositions(ChartData chart, double time)
     {

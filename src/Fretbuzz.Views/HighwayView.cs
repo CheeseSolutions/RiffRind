@@ -103,13 +103,22 @@ public sealed partial class HighwayView : IDisposable
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();
+        // What the strings do this frame, before anything is drawn on them: pulled by bends, ringing, pressed down by
+        // the hands' fingers (or, without hands, where the chart's notes are fretted).
+        if (_pulls.Length < chart.Strings) _pulls = new Vector2[chart.Strings];
+        if (Options.StringBends) StringPulls(chart, time, _pulls.AsSpan(0, chart.Strings));
+        else Array.Clear(_pulls);
+        StringRings(chart, time);
+        ClearPresses(chart.Strings);
+        LayoutHands(chart, time);
+        if (!_handsLaid) ChartPresses(chart, time);
         DrawNeck(chart, time);
         DrawHandPositions(chart, time);
         DrawScalePositions(chart, time);
         DrawBeats(chart, time);
         DrawChords(chart, time);
         DrawNotes(chart, time);
-        DrawHands(chart, time);
+        DrawHands(chart);
         _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.
