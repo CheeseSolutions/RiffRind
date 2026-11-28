@@ -59,8 +59,11 @@ hands are the mirror image in depth, on the camera's side. `NeckShape.ThicknessM
 A pressing finger always reaches its string (2026-11-28, the user's report: the pinky in Hurricane's intro, the ring
 and little fingers of a full barre chord ended two strings short). The hand used to drop back from the neck's edge
 until a barring index lay straight, which put the shorter fingers out of reach; now it comes back as far as the
-shortest-reaching pressing finger needs (`DrawNeckHand`, the last pass before the palm's smoothing), and the barre
-bends a little instead.
+shortest-reaching pressing finger needs (`DrawNeckHand`, the last pass before the palm's smoothing). The cause was
+in the barre itself: the last bone was stretched from the tip to the last string covered (five string gaps for a
+full barre) and the other two bones hung past the neck's edge. The bones now keep their lengths: the last one lies
+along the strings from the tip, the other two run on nearly straight to the knuckle, so across many strings the whole
+finger lies, its knuckle just past the edge.
 
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.

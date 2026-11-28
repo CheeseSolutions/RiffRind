@@ -302,7 +302,9 @@ public sealed partial class HighwayView
             cramped = MathF.Max(cramped, presses[f] * (HandRig.Fingers[HandRig.Index + f].Length * scale * 0.6f - Vector3.Distance(Knuckle(f, knuckles), tips[f])));
         knuckles += edge * (excess > 0 ? -excess * 1.2f : MathF.Max(cramped, 0));
         // A finger lying across strings is nearly straight: its end joint hardly bends backward (the index's and the
-        // little finger's a little, the others' less). The hand drops back from the edge until it is.
+        // little finger's a little, the others' less). The hand drops back from the edge until it is. (Its last bone
+        // lies along the strings from the tip, the other two run on to the knuckle: across many strings the whole
+        // finger lies, its knuckle a finger's length from its tip. The bones keep their lengths.)
         for (var pass = 0; pass < 2; pass++)
         {
             var back = 0f;
@@ -311,7 +313,7 @@ public sealed partial class HighwayView
                 var flat = nears[f] - tips[f];
                 if (flat.LengthSquared() <= 1e-6f) continue;
                 ref readonly var bones = ref HandRig.Fingers[HandRig.Index + f];
-                var end = tips[f] + Vector3.Normalize(flat) * MathF.Max(bones.Distal * scale, flat.Length());
+                var end = tips[f] + Vector3.Normalize(flat) * (bones.Distal * scale);
                 var straight = (bones.Proximal + bones.Middle) * scale * (f is 0 or 3 ? 0.95f : 0.985f);
                 back = MathF.Max(back, Lying(flat) * (straight - Vector3.Distance(Knuckle(f, knuckles), end)));
             }
@@ -358,9 +360,10 @@ public sealed partial class HighwayView
                 if (lying > 0)
                 {
                     // A barre: the last bone flat on the strings from the tip toward the last string covered; the two
-                    // bones before it reach its joint from the knuckle, bulging away from the palm. (By as much as
+                    // bones before it reach its joint from the knuckle, bulging away from the palm (nearly straight
+                    // when the hand has dropped back for it: the whole finger then lies across the strings). (By as much as
                     // the finger lies: it rolls flat, it doesn't switch.)
-                    var end = tips[f] + Vector3.Normalize(flat) * MathF.Max(bones.Distal * scale, flat.Length());
+                    var end = tips[f] + Vector3.Normalize(flat) * (bones.Distal * scale);
                     float a = bones.Proximal * scale, b = bones.Middle * scale;
                     var to = end - knuckle;
                     var d = Math.Clamp(to.Length(), MathF.Abs(a - b) + 1e-4f, a + b - 1e-4f);
