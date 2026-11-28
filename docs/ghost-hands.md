@@ -238,6 +238,49 @@ Rocksmith XML reader took `slap="-1"`/`pluck="-1"` (the toolkit's "not set") as 
 Not yet: fingerstyle and bass (index and middle alternating), slap and pop, the pick's tilt, strums that leave
 strings out, sweeps (one stroke over notes on neighbouring strings in a row), hybrid picking.
 
+## Shapes, not notes (2026-11-28)
+
+The user's critique after G4, on Wanted Dead or Alive's acoustic part and the end of Hurricane's solo: harmonics over
+one fret were fingered one by one, the hand was late for the chord after them, sixths down the neck had a new fingering
+at every pair, the picking around a D chord found "weird individual fingerings instead of just holding the D", a double
+stop under one finger showed the finger on one string, and the picking hand came back late from a tap. One cause for
+most of it: the planner fingered events, and a hand holds shapes. Rebuilt around that:
+
+- **What rings is held.** An event's candidates finger the notes still ringing (let ring, or sustained; at most three)
+  together with the ones struck, by enumeration (`Enumerate`: every assignment of up to four notes, fret order kept,
+  barres, stretch). Dropping a ringing note costs (`LetGo`); a held note keeps its finger. `Fingering.HeldUntil` tells
+  the motion how long each finger stays down.
+- **A shape slides.** A shift with the same fingers on the same strings is cheap (`GuidedShift`), another finger on a
+  string the hand moves along costs (`Guide`, `Reshaped`): sixths keep the G string's finger all the way down.
+- **The same note, the same finger**, the more so the more of the shape stays (`Restruck` × the notes in common).
+- **Chord book and habits.** A full chord takes the chord book's fingers (`ChordFingerings.Assign`); other ways are
+  offered at a price, so a sus4 out of a held chord adds the little finger instead of re-fingering. Then a second
+  pass: the fingers of the song's full chords are its habits (`Habit`), and notes picked one by one out of a chord
+  follow them. A barre by another finger than the index costs more.
+- **A chord struck where a slide ends** is formed anew (the sliding finger needn't stay).
+- A hold's position counts from its lowest fret (squeezed fingers no longer pull the hand a fret down).
+- **Motion:** one finger on two strings is a barre (`FingerPose.Barre`, drawn lying across, a pad mark per string);
+  harmonics over one fret on neighbouring strings are one finger, touched briefly; the hand shifts early when there
+  is time (it used to cross eleven frets in 0.4 s while the fingers were already reaching); the tapping hand is back
+  at the strings 40 ms before its next stroke.
+
+Blind agreement with Hurricane's own fingers (`--fingering --score`; `--list` prints the disagreements, `--blind`
+lists the blind plan):
+
+| Part | Fingers | Hand within a fret |
+|---|---|---|
+| Lead | 98.6 % of 836 | 96.1 % of 1344 |
+| Rhythm | 100.0 % of 1729 | 100.0 % of 1837 |
+| Lead 2 | 98.3 % of 704 | 95.7 % of 1228 |
+| Bass | (none in the chart) | 78.1 % of 448 |
+
+(The hand figures aren't comparable with G2's: the position is counted differently now. The bass's hand is worse:
+open.) Wanted Dead or Alive (no fingers in the file), read from the listing: harmonics 1-1, sixths 2 on the G string
+with 3 or 1 on the high E, the D as 1-3-2 throughout with 4 added on the high E's 3rd fret; no jumps, no crossings.
+
+Open: a single note picked before its chord has been seen can still take the "wrong" finger of two good ones; the
+planner runs twice at load (its cost is not measured on its own; `--score` over Hurricane, which plans every part again blind, took 1.7 s as a whole before the second pass).
+
 ## Stages
 
 | Stage | What | State |

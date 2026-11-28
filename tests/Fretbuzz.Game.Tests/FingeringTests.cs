@@ -169,4 +169,13 @@ public class FingeringTests
         chart.Hands.At(1.3, ref pose);
         Assert.Equal(1, pose.Index.Press); // it stays between them
     }
+
+    [Fact]
+    public void A_sus4_out_of_a_chord_adds_the_little_finger_and_picked_notes_follow_the_chords_fingers()
+    {
+        Note[] D(double t, int top) => [Ring(t, 3, 2), Ring(t, 4, 3), Ring(t, 5, top)];
+        // The G and B strings of a D picked alone, then D, Dsus4, D strummed.
+        var f = Plan([Ring(1, 3, 2), Ring(1.2, 4, 3), .. D(2, 2), .. D(2.2, 3), .. D(2.4, 2)]);
+        Assert.Equal([1, 3, 1, 3, 2, 1, 3, 4, 1, 3, 2], f.Fingers.Select(x => (int)x));
+    }
 }
