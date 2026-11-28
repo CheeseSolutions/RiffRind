@@ -22,6 +22,9 @@ internal static class HandRig
     public const int Thumb = 0, Index = 1, Pinky = 4;
     /// <summary>How far the middle joint bends at most (radians), and the end joint's share of it.</summary>
     public const float MaxBend = 1.92f, EndShare = 0.67f;
+    /// <summary>The thumb's first bone is the one inside the palm (the ball of the thumb): how much of the way toward
+    /// its target it swings from where it rests, and how far the joint between its two free bones bends (radians).</summary>
+    public const float ThumbSwing = 0.3f, ThumbBend = 1.3f;
     /// <summary>The space between two knuckles (mm).</summary>
     public const float KnuckleGap = 20f;
     /// <summary>From the wrist to the middle finger's knuckle (mm), and how thick the hand is there (a radius).</summary>
@@ -33,7 +36,7 @@ internal static class HandRig
     /// <summary>Thumb, index, middle, ring, pinky.</summary>
     public static readonly FingerBones[] Fingers =
     [
-        new(38, 30, 24, 10f, 0.6f),
+        new(46, 32, 26, 10f, 0.6f),
         new(40, 23, 18, 8.5f, 0.38f),
         new(44, 27, 19, 8.5f, 0.24f),
         new(41, 25, 18, 8f, 0.24f),
@@ -81,6 +84,38 @@ internal static class HandRig
         joints[1] = Place(p1);
         joints[2] = Place(p2);
         joints[3] = Place(p3);
+        return reached;
+    }
+
+    /// <summary>
+    /// Poses a thumb. Its first bone lies in the hand, from <paramref name="root"/> (at the wrist) toward
+    /// <paramref name="home"/> (where the thumb's knuckle rests beside the palm), and only swings a little toward the
+    /// <paramref name="tip"/> wanted (<see cref="ThumbSwing"/>): it opposes, it doesn't reach. The two free bones go
+    /// on from there to the tip, their one joint bulging toward <paramref name="pole"/> and bending
+    /// <see cref="ThumbBend"/> at most. A tip they don't get to is pointed at: false.
+    /// </summary>
+    public static bool Oppose(Vector3 root, Vector3 home, Vector3 tip, Vector3 pole, in FingerBones bones, float scale, Span<Vector3> joints)
+    {
+        float l1 = bones.Proximal * scale, l2 = bones.Middle * scale, l3 = bones.Distal * scale;
+        var rest = Vector3.Normalize(home - root);
+        var wanted = tip - root;
+        var first = wanted.LengthSquared() > 1e-10f ? Vector3.Normalize(Vector3.Lerp(rest, Vector3.Normalize(wanted), ThumbSwing)) : rest;
+        joints[0] = root;
+        joints[1] = root + first * l1;
+        var to = tip - joints[1];
+        var d = to.Length();
+        var e1 = d > 1e-6f ? to / d : first;
+        var side = pole - Vector3.Dot(pole, e1) * e1;
+        if (side.LengthSquared() < 1e-8f) side = first - Vector3.Dot(first, e1) * e1;
+        var e2 = side.LengthSquared() > 1e-8f ? Vector3.Normalize(side) : Vector3.Zero;
+        // Two bones: the joint's place from the distance, which the joint's bend limits from below.
+        var shortest = MathF.Sqrt(l2 * l2 + l3 * l3 + 2 * l2 * l3 * MathF.Cos(ThumbBend));
+        var reached = d <= l2 + l3 && d >= shortest;
+        var span = Math.Clamp(d, shortest, l2 + l3 - 1e-5f);
+        var along = (l2 * l2 + span * span - l3 * l3) / (2 * span);
+        var up = MathF.Sqrt(MathF.Max(0, l2 * l2 - along * along));
+        joints[2] = joints[1] + e1 * along + e2 * up;
+        joints[3] = joints[1] + e1 * span;
         return reached;
     }
 

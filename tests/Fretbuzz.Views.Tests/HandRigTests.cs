@@ -106,4 +106,27 @@ public class HandRigTests
         Span<Vector3> joints = stackalloc Vector3[HandRig.Joints];
         Assert.True(HandRig.Flex(Knuckle, forward, volar, across, tip, bones, Scale, joints));
     }
+
+    [Fact]
+    public void A_thumb_opposes_from_the_palm_with_two_short_bones()
+    {
+        var bones = HandRig.Fingers[HandRig.Thumb];
+        Span<Vector3> joints = stackalloc Vector3[HandRig.Joints];
+        var root = new Vector3(1, 2, 3);
+        var home = root + new Vector3(-0.4f, 1, 0.1f);
+        foreach (var tip in new[] { root + new Vector3(-0.3f, 1, 0.4f) * (90 * Scale), root + new Vector3(-2, 0.2f, 1), root + new Vector3(-0.2f, 0.5f, 0.1f) * (40 * Scale) })
+        {
+            var reached = HandRig.Oppose(root, home, tip, Vector3.UnitZ, bones, Scale, joints);
+            // Its bones keep their lengths, whatever is asked of it.
+            Assert.Equal(bones.Proximal * Scale, Vector3.Distance(joints[0], joints[1]), 4);
+            Assert.Equal(bones.Middle * Scale, Vector3.Distance(joints[1], joints[2]), 4);
+            Assert.Equal(bones.Distal * Scale, Vector3.Distance(joints[2], joints[3]), 3);
+            // The bone in the palm stays near where it rests; the free joint bends only so far.
+            var swing = MathF.Acos(Vector3.Dot(Vector3.Normalize(joints[1] - root), Vector3.Normalize(home - root)));
+            Assert.InRange(swing, 0, 1.0f);
+            var bend = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(joints[2] - joints[1]), Vector3.Normalize(joints[3] - joints[2])), -1, 1));
+            Assert.InRange(bend, 0, HandRig.ThumbBend + 0.02f);
+            if (reached) Assert.Equal(0, Vector3.Distance(joints[3], tip), 3);
+        }
+    }
 }

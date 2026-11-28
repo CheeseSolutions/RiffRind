@@ -381,6 +381,15 @@ share tendons, ring and little finger most).
 **Cost**: 1.0-1.1 ms a frame with the hands, 1.0 ms without (one seat, Hurricane's lead, this machine). A hand that
 is faded out is not drawn.
 
+**The thumb and the pick (2026-11-28, the user: the thumb "looks like an unnaturally long finger" with three
+moving sections; the pick should look like a pick).** The thumb was a finger with three free bones (92 mm of it).
+Now its first bone is what it is on a hand, the ball of the thumb: inside the palm, as thick as the palm, webbed
+to the index's side, and it only swings a little toward where the thumb is wanted (`HandRig.Oppose`,
+`ThumbSwing`). Two short thick bones are free, with one joint (`ThumbBend`). A place they don't get to is
+pointed at. The pick was a cone; it is a standard pick's outline now (`PickOutline`: bowed sides, round shoulders),
+flat, drawn over the hand that holds it (`ShapeBatch`), and it leans toward the low strings (`PickLean`) so that
+one sees its face coming down onto the string rather than its edge end-on.
+
 **Open:**
 - With the low string at the bottom (not the user's setting) the fretting hand comes over the strings from above
   and lies over the notes arriving; its palm is cut off there. Never judged by anyone.
