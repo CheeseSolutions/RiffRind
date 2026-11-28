@@ -344,6 +344,17 @@ and back; a finger lingers on the high E's 1st fret after the descent).** The ca
 
 Not yet seen in motion by anyone: stills can't show it.
 
+**Room for the picking hand, a lower fretting hand (2026-11-28).** The user: the picking hand regularly collides
+with the fretting hand; middle and ring look crossed in the sixths of Wanted Dead or Alive's intro.
+
+- With the hands on, the camera frames the frets played plus `PickRoom` (2.2 units along the neck) on the bridge's
+  side, and may slide that much past the board's end: the picking hand has that part of the picture to itself.
+  The price: a slightly wider picture (smaller frets).
+- A finger pressing the string next to the hand's edge was curled into a ball right at its knuckle (the hand only
+  dropped away until the tip was 0.38 finger lengths from the knuckle), with the neighbour reaching over it to a
+  string further in. The hand now drops until it is 0.6 finger lengths away: an arched finger, not a balled one.
+  Judged from the geometry; the crossing itself was not caught in a still.
+
 ## Stages
 
 | Stage | What | State |

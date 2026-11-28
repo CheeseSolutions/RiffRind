@@ -117,12 +117,18 @@ public sealed partial class HighwayView : IDisposable
 
     // ---------------- camera ----------------
 
+    /// <summary>How much of the picture's width (world units along the neck) is kept free on the bridge's side for the picking hand.</summary>
+    private const float PickRoom = 2.2f;
+
     private void UpdateCamera(ChartData chart, double time, float aspect)
     {
         // Which frets are in the picture is the camera's business: a path planned for the chart (HighwayCamera).
         _camera.Update(chart, time, Options.Frets);
         // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
         float low = FretScale.Wire(_camera.Low), high = FretScale.Wire(_camera.High);
+        // The picking hand has the bridge's side of the picture to itself: the frets played are framed beside it.
+        var pickRoom = Options.Hands ? PickRoom : 0;
+        high += pickRoom;
         _camX = Mirror * (low + high) / 2;
         _camWidth = high - low;
         // Close enough that the framed frets (and a little neck on both sides) fill the picture's width at the strings.
@@ -134,7 +140,7 @@ public sealed partial class HighwayView : IDisposable
         // shows more frets at once low on the neck.
         var halfView = _halfView = HalfView(zoom, aspect);
         var along = Mirror * _camX;
-        along = MathF.Min(along, _boardEnd + BoardMargin - halfView);
+        along = MathF.Min(along, _boardEnd + BoardMargin + pickRoom - halfView);
         along = MathF.Max(along, halfView - EdgeMargin);
         _camX = Mirror * along;
         var eye = _eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);

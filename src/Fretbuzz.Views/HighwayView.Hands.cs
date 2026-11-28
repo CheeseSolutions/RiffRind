@@ -236,7 +236,7 @@ public sealed partial class HighwayView
         // Nor closer than a curled finger gets: then the hand drops away from the edge.
         var cramped = 0f;
         for (var f = 0; f < 4; f++)
-            cramped = MathF.Max(cramped, presses[f] * (HandRig.Fingers[HandRig.Index + f].Length * scale * 0.38f - Vector3.Distance(Knuckle(f, knuckles), tips[f])));
+            cramped = MathF.Max(cramped, presses[f] * (HandRig.Fingers[HandRig.Index + f].Length * scale * 0.6f - Vector3.Distance(Knuckle(f, knuckles), tips[f])));
         knuckles += edge * (excess > 0 ? -excess * 1.2f : MathF.Max(cramped, 0));
         // A finger lying across strings is nearly straight: its end joint hardly bends backward (the index's and the
         // little finger's a little, the others' less). The hand drops back from the edge until it is.
