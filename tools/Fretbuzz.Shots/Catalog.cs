@@ -87,9 +87,10 @@ internal static class Catalog
         Run("barre", "Barre label", 5.4);
         Run("palm", "Palm mute", 45.7, 45.98, 46.0, 46.05, 46.25, 46.5);
         Run("scale", "Scale run (wrist picking)", 41.0, 41.06, 41.25, 41.5, 41.75);
-        Run("tap", "Tap", 37.4, 37.47, 37.5, 37.9, 38.0, 38.03, 38.06, 38.1);
+        Run("tap", "Tap", 37.2, 37.3, 37.4, 37.47, 37.5, 37.9, 38.0, 38.03, 38.06, 38.1, 39.95, 40.05, 40.15);
+        Run("prebend", "Pre-bend", 12.5, 12.6, 12.7, 12.8, 12.9, 13.0);
         Run("hammer", "Pull-off (fretting hand)", 34.0, 34.03, 34.06);
-        groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap and its pull-off, and a fretting pull-off: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, and the finger labels.", picking));
+        groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap (the hand going onto the neck and back) and its pull-off, a fretting pull-off and a pre-bend: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, the finger bending the string before a pre-bent note, and the finger labels.", picking));
         return groups;
     }
 }

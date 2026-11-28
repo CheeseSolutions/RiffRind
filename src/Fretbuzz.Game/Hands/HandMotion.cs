@@ -79,6 +79,12 @@ public sealed class HandMotion
     private const double Rest = 2.0, Fade = 0.5;
     /// <summary>A hand that shifts lets go of what it holds this long before it has to be there, at the earliest.</summary>
     private const double ShiftLead = 0.3;
+    /// <summary>A pre-bent note: its finger is down this long before the note at the latest, and bends the string up
+    /// after it is down (the highway draws the string rising from <see cref="PreBendFrom"/>).</summary>
+    public const double PreBendDown = 0.42, PreBendAfter = 0.05;
+
+    /// <summary>Per note: from when its string may rise for a pre-bend, its finger being down (NaN: not pre-bent).</summary>
+    public double[] PreBendFrom { get; }
 
     private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0, double Leave = double.MinValue, float Light = 0, bool PullsOff = false);
 
@@ -95,6 +101,8 @@ public sealed class HandMotion
 
     public HandMotion(Note[] notes, Fingering fingering, int[] nextOnString, Picking picking)
     {
+        PreBendFrom = new double[notes.Length];
+        Array.Fill(PreBendFrom, double.NaN);
         var taps = new List<Hold>();
         // Whether the finger of note i plays, at that moment, a string the hold already lies on (at its fret).
         bool Under(in Hold hold, int i)
@@ -182,6 +190,15 @@ public sealed class HandMotion
             var start = note.Time;
             if (fingering.HeldFrom[i] < start && !harmonic)
                 start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+            // A pre-bent note: the finger is down first and bends the string up before it is struck (as early as it
+            // is free of its note before).
+            if (!harmonic && PreBent(note))
+            {
+                var down = note.Time - PreBendDown;
+                start = Math.Min(start, list.Count == 0 ? down
+                    : Math.Max(down, Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+                PreBendFrom[i] = start + PreBendAfter;
+            }
             // (A harmonic's finger leaves the string at once: it would stop it.)
             list.Add(new Hold(start, end, harmonic ? Math.Min(cut, end + 0.05) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic));
         }
@@ -439,6 +456,9 @@ public sealed class HandMotion
         if (placed <= pose.Placed) return;
         pose = new FingerPose { Fret = to.Fret, String = to.String, Press = Coming(to, time), Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick };
     }
+
+    /// <summary>Whether a note is struck already bent (its bend's first point is at its attack).</summary>
+    private static bool PreBent(in Note note) => note.Bend is { Length: > 0 } bend && bend[0].Time <= note.Time + 1e-3 && bend[0].Semitones > 0;
 
     /// <summary>How long a pull-off's flick takes: out across the string and back off it.</summary>
     private const double FlickTime = 0.09;

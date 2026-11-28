@@ -26,7 +26,7 @@ public sealed partial class HighwayView : IDisposable
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
-    private readonly BodyBatch _frettingHand, _pickingHand, _tappingHand;
+    private readonly BodyBatch _frettingHand, _pickingHand;
     /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
     private readonly CapsuleBatch _handMarks;
     /// <summary>The pick: flat, among the strings (they hide what of it is behind them).</summary>
@@ -54,7 +54,6 @@ public sealed partial class HighwayView : IDisposable
         _translucent = new BoxBatch(renderer, 16384);
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
-        _tappingHand = new BodyBatch(renderer);
         _handMarks = new CapsuleBatch(renderer, 96);
         _pickShape = new FlatBatch(renderer, 32);
         _text = new TextBatch(renderer, font);
@@ -124,9 +123,8 @@ public sealed partial class HighwayView : IDisposable
         // What the hands hold and press first: it shows through them.
         _pickShape.Draw(_viewProj);
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
-        // The picking hand is at the strings, or on the neck to tap: one fades into the other.
-        DrawHand(_pickingHand, _handPresence * (1 - _tapping), height);
-        DrawHand(_tappingHand, _handPresence * _tapping, height);
+        // The picking hand, at the strings or on the neck to tap.
+        DrawHand(_pickingHand, _handPresence, height);
         DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
@@ -202,7 +200,6 @@ public sealed partial class HighwayView : IDisposable
         _translucent.Dispose();
         _frettingHand.Dispose();
         _pickingHand.Dispose();
-        _tappingHand.Dispose();
         _handMarks.Dispose();
         _pickShape.Dispose();
         _text.Dispose();

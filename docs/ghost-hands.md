@@ -505,14 +505,20 @@ hand was stiff.
   hand turns about the pick so that the wrist makes the stroke, while strums move the whole arm. The hand rolls with
   each stroke and relaxes, with looser fingers, while it rests.
 - **Palm mute**: the hand comes further into the picture (`MuteIn`) and turns down about the grip until its heel
-  (a new part of the body, halfway up the palm on the little finger's side) sinks into the strings, which bend
-  under it (`HeelDepth` in `HighwayView.Press.cs`; the strings are drawn before the hands, so they show last
-  frame's heel). The fingers curl closer, the strokes get smaller, and a pale band lies where the heel stops the
+  (a new part of the body, halfway up the palm on the little finger's side) rests on the strings. They move a
+  little toward the fret wires under it (`HeelShift`: 45 % of their height over the wires) but are not pressed down;
+  pressing down is the fretting hand's job, as the user pointed out (`HeelDepth` in `HighwayView.Press.cs`; the
+  strings are drawn before the hands, so they show last frame's heel). The fingers curl closer, the strokes get smaller, and a pale band lies where the heel stops the
   strings.
 - **Tapping hand** (`DrawTappingHand`, its own rig since the user's second look: the mirrored fretting hand was "an
   odd posture" with a confusing thumb): the hand points along the neck toward the nut, palm to the strings, the
   forearm from the bridge's side. The index reaches out and down to the note, the other fingers are curled into a
-  loose fist over the strings, and the thumb rests on the neck's edge by the lowest string as an anchor.
+  loose fist over the strings, and the thumb rests on the neck's edge by the lowest string as an anchor. Going onto
+  the neck and back it is one hand that changes its posture (`HandFrame`: both postures' bones, blended as it
+  moves), not one hand fading into another.
+- **Pre-bends** (user: "the string bends by itself and then the finger holds on"): a pre-bent note's finger is
+  down `HandMotion.PreBendDown` (0.42 s) before the note, as early as it is free, and the highway lets the string
+  rise only once it is (`HandMotion.PreBendFrom`), so that the finger bends it up and holds it.
 
 The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
 run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.
