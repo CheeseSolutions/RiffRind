@@ -190,11 +190,11 @@ public class HandMotionTests
         int a = chart.Fingering.Fingers[0] - 1, b = chart.Fingering.Fingers[1] - 1;
         double Leaves(int finger)
         {
-            for (var t = 1.45; t < 1.8; t += 0.002) if (At(chart, t)[finger].Press < 0.5f) return t;
+            for (var t = 1.41; t < 1.8; t += 0.002) if (At(chart, t)[finger].Press < 0.5f) return t;
             return double.NaN;
         }
         Assert.Equal(Leaves(a), Leaves(b), 2);
-        Assert.InRange(Leaves(a), 1.6, 1.75); // after the open string is struck
+        Assert.InRange(Leaves(a), 1.44, 1.75); // after the last fretted note (the open string is time to move in)
         // And the one that plays later is already over its place when the first note there is struck.
         Assert.Equal(10, At(chart, 1.8)[b].Fret, 1);
     }

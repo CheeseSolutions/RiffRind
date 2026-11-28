@@ -167,8 +167,12 @@ public sealed class HandMotion
         {
             var shift = positions[p];
             if (shift.Fret == positions[p - 1].Fret) continue;
+            // (An open string before the shift is time to move in; a far shift takes longer, and a chord left ringing
+            // doesn't keep the hand until the last moment.)
             var last = ChartData.LowerBound(notes, shift.Time - 0.002, static n => n.Time) - 1;
-            var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, shift.Time - ShiftLead);
+            while (last >= 0 && (notes[last].Fret <= 0 || fingering.Picking[last])) last--;
+            var lead = Math.Max(ShiftLead, Strike + 0.06 + Travel(shift.Fret - positions[p - 1].Fret, 0));
+            var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, shift.Time - lead);
             if (depart >= shift.Time - Strike) continue; // no time: the fingers go as they can
             for (var f = 0; f < 4; f++)
                 for (var h = holds[f].Count - 1; h >= 0; h--)
@@ -218,7 +222,7 @@ public sealed class HandMotion
     }
 
     /// <summary>How long a finger takes from one place to another: longer for further, as a hand moves.</summary>
-    private static double Travel(float frets, float strings) => Math.Clamp(0.05 + 0.03 * Math.Abs(frets) + 0.015 * Math.Abs(strings), 0.05, 0.28);
+    private static double Travel(float frets, float strings) => Math.Clamp(0.05 + 0.03 * Math.Abs(frets) + 0.015 * Math.Abs(strings), 0.05, 0.45);
 
     /// <summary>The hand at <paramref name="time"/>.</summary>
     public void At(double time, ref HandPose pose)

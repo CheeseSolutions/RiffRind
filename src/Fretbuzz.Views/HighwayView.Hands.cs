@@ -138,13 +138,14 @@ public sealed partial class HighwayView
         var pickX = _camX + Mirror * (_halfView - 1.0f);
         var pickY = RowHeight(_pickPose.Row, n, pickX);
         // Through the strings at a stroke, lifted off them in between.
-        _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) + 0.02f + (1 - _pickPose.Through) * 0.1f);
+        // (On the strings' far side, like the fretting fingers: the picture looks at the guitar from the player's side.)
+        _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) - 0.02f - (1 - _pickPose.Through) * 0.1f);
         var tapAlong = 0f;
         if (onNeck > 0)
         {
             tapAlong = FretScale.Wire(tap.Fret - 1) + 0.72f * FretScale.Width(tap.Fret);
             float x = Mirror * tapAlong, y = RowHeight(tap.String, n, x);
-            _pick = Vector3.Lerp(_pick, new Vector3(x, y, LineZ(x, y) + 0.02f + (1 - tap.Press) * 0.1f), onNeck);
+            _pick = Vector3.Lerp(_pick, new Vector3(x, y, LineZ(x, y) - 0.02f - (1 - tap.Press) * 0.1f), onNeck);
         }
         // A palm mute: the hand comes down, its heel on the strings toward the bridge (a pale bar across them).
         var mute = _pickPose.Mute * (1 - onNeck);
@@ -225,6 +226,23 @@ public sealed partial class HighwayView
             if (presses[f] > 0.5f)
                 cramped = MathF.Max(cramped, HandRig.Fingers[HandRig.Index + f].Length * scale * 0.38f - Vector3.Distance(Knuckle(f, knuckles), tips[f]));
         knuckles += edge * (excess > 0 ? -excess * 1.2f : MathF.Max(cramped, 0));
+        // A finger lying across strings is nearly straight: its end joint hardly bends backward (the index's and the
+        // little finger's a little, the others' less). The hand drops back from the edge until it is.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var back = 0f;
+            for (var f = 0; f < 4; f++)
+            {
+                var flat = nears[f] - tips[f];
+                if (flat.LengthSquared() <= 1e-6f) continue;
+                ref readonly var bones = ref HandRig.Fingers[HandRig.Index + f];
+                var end = tips[f] + Vector3.Normalize(flat) * MathF.Max(bones.Distal * scale, flat.Length());
+                var straight = (bones.Proximal + bones.Middle) * scale * (f is 0 or 3 ? 0.95f : 0.985f);
+                back = MathF.Max(back, straight - Vector3.Distance(Knuckle(f, knuckles), end));
+            }
+            if (back <= 0) break;
+            knuckles += edge * back;
+        }
         var wrist = knuckles - forward * (HandRig.PalmLength * scale) + volar * (4 * scale);
         var palm = HandRig.PalmRadius * scale * HandSlim;
         for (var f = 0; f < 4; f++)
@@ -337,7 +355,8 @@ public sealed partial class HighwayView
 
     /// <summary>
     /// The picking hand holding a pick whose point is at <see cref="_pick"/>, as a player holds one: the forearm comes
-    /// from the bridge's side over the bass strings, the back of the hand faces the viewer, the index is curled with the
+    /// from the bridge's side over the bass strings, the hand is on the strings' far side with its palm and the pick's
+    /// point toward the viewer (as the fretting fingers press toward the viewer), the index is curled with the
     /// pick lying on the side of its last bone, and the thumb lies flat over the pick, nearly straight, along the
     /// strings: the pick's point sticks out past the thumb's side, toward the strings. <paramref name="bass"/>: the
     /// way to the lowest string. <paramref name="mute"/>: the heel comes down on the strings (a palm mute).
@@ -350,10 +369,12 @@ public sealed partial class HighwayView
         var unit = scale / HandScale;
         var toBridge = new Vector3(Mirror, 0, 0);
         // The pick stands off the string; slanted along it for a scrape.
-        var off = Vector3.Normalize(Vector3.UnitZ + toBridge * (0.9f * scrape));
-        var arm = Vector3.Normalize(toBridge * 0.8f + bass * 0.5f + Vector3.UnitZ * float.Lerp(0.3f, 0.02f, mute));
+        // The hand is beyond the strings, as the fretting fingers are: the pick points at the viewer.
+        var away = -Vector3.UnitZ;
+        var off = Vector3.Normalize(away + toBridge * (0.9f * scrape));
+        var arm = Vector3.Normalize(toBridge * 0.8f + bass * 0.5f + away * float.Lerp(0.3f, 0.02f, mute));
         var forward = -arm;                                                                        // from the wrist to the fingers
-        var back = Vector3.Normalize(Vector3.UnitZ - Vector3.Dot(Vector3.UnitZ, forward) * forward); // the back of the hand: to the viewer
+        var back = Vector3.Normalize(away - Vector3.Dot(away, forward) * forward);                   // the back of the hand: away, the palm to the viewer
         var treble = -bass - Vector3.Dot(-bass, forward) * forward;
         var across = Vector3.Normalize(treble - Vector3.Dot(treble, back) * back);                  // index to pinky: toward the high strings
 

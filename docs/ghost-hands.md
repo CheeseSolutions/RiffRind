@@ -312,6 +312,19 @@ Checked in the pose listing (`--fingering --poses`, which now prints the tap fin
 by the user in motion. Open: the picking hand is drawn behind the strings and the other two over them; a tap that
 slides (Hurricane: 17 to 24) is followed as the chart has it.
 
+**After the user's next look (2026-11-28):**
+
+- **The picking hand was on the wrong side**: its pick pointed away from the camera. The picture looks at the guitar
+  from the player's side, through the neck (the fretting fingers are on the strings' far side and press toward the
+  viewer), so the picking hand is beyond the strings too, its palm and the pick's point toward the viewer; it is
+  drawn over the picture like the other hands. (The first grip was also a left hand's: back to the viewer, thumb up.)
+- **Fingers lingered on a chord left ringing** until the last moment and then dashed (Wanted Dead or Alive: the
+  Dsus2 before the sixths, twelve frets in 0.1 s). A shifting hand now leaves as early as the way is long
+  (`Travel`, up to 0.45 s, plus a margin), and an open string before the shift doesn't keep it: only the last
+  fretted note does.
+- **A finger lying across strings** bent backward sharply at its end joint. The hand now drops back from the neck's
+  edge until that finger is nearly straight (the index and little finger may bend back a little, the others less).
+
 ## Stages
 
 | Stage | What | State |

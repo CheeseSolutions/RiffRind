@@ -105,7 +105,7 @@ public sealed partial class HighwayView : IDisposable
         // What the hands hold and press first: it shows through them.
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         // The picking hand is at the strings, or on the neck to tap: one fades into the other.
-        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * (1 - _tapping) }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * (1 - _tapping) }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         _tappingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * _tapping }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
         DrawFretNumbers(chart, time);
