@@ -1,0 +1,86 @@
+# Look settings and string enhancements
+
+Asked for by the user (2026-11-28): the highway's looks had grown one by one (neck shape, ringing and bent strings,
+ghost hands, the board's curve, handedness, string order, scale outlines), only some were settings, and nobody had
+looked at them together. Two things were wrong with the strings: they ran through the fret wires, and a fretted
+string wasn't pressed down. Branch `look-settings`. **Checked in stills only (the catalog below), not played.**
+
+## Decisions (with the user)
+
+| Question | Decision |
+|---|---|
+| Which way the neck looks | One setting, `ViewSettings.Facing`, replaces "Fretboard curve". **Away** (default): the player's own view through the neck: the board's middle is furthest away, the strings lie beyond the fret wires, fingers come from behind and press toward the player. **Toward**: the mirror image in depth: middle forward, strings in front of the wires, the hands on the camera's side. |
+| Where the neck's settings live | On the gear (`Gear.Neck`, a `NeckSettings`): the neck belongs to the instrument. Handedness, string order, facing and the switches stay in the profile's `ViewSettings`. A view without a gear (a guest, the sync screen) gets the default neck (`SettingsStore.NeckOf`). |
+| How detailed the neck is | Presets (`NeckShape.Presets`: Les Paul 12", Stratocaster 9.5", Modern 16", Compound 10"-16", Classical flat, Flat) or **Custom**: radius at the nut and the bridge (or flat), string spacing at both ends, thickness, and how many times stronger than real the curve is drawn (1-4). Frets on the neck are the gear's too. |
+| Where they are set | A screen with a live preview: `LookScreen` (`--screen look`), opened from Profiles → Highway look and Gear → Neck on the highway. |
+| Pinch-in | A switch (`ViewSettings.StringPress`), on by default. |
+
+New switches in the profile: `RingingStrings`, `StringBends`, `StringPress` (with the old `GhostHands`,
+`ScalePositions`, `ShowFretNumbersOnNotes`). No migration (standing decision): `Frets` and `Curve` in an old profile
+are ignored.
+
+## Strings and fret wires
+
+The strings stay on the plane everything rides on (`NeckGeometry.ArchZ`). The **fret wires moved off it**, to the
+board's side (`NeckGeometry.CrownZ`/`WireZ`/`BoardZ`, by `Face`: +1 toward the camera when the neck faces away, -1
+when it faces the player), following the board's radius as before. The nut stays among the strings (they lie in its
+slots).
+
+- Away, the wires pass in front of the strings: they are slimmer there so the strings read.
+- The inlay dots are in the board's face when the neck faces the player; seen through the neck they stay just behind
+  the strings (in front they covered the notes). The headstock always stands behind the strings. Both are liberties.
+- **The action is drawn several times a real one** (`NeckGeometry.Clearance`, `WireHalf`), like the board's curve:
+  the camera looks nearly along the depth (about 17 degrees down), so a depth of d shows as about 0.3 d on the screen.
+  At a real action neither the gap nor the pinch-in could be seen.
+
+## Pinch-in
+
+A string held down runs from the nut over the crown of the wire behind the finger, onto the board at the finger, up
+onto the crown of the wire in front (where it sounds from) and from there straight to the bridge (`StringPress`,
+tested). Where it comes from:
+
+- **With ghost hands**: the fingertips. Their layout (`HighwayView.LayoutHands`) now runs before the strings are
+  drawn; `DrawHands` only draws. A finger presses by `Press x Placed`, a barre every string it lies across, the
+  picking hand's tapping finger its string. Not pressed: a natural harmonic (`FingerPose.Wire`) and a dead note
+  (`FingerPose.Light`, new: the finger only lies on the string). The fingertip goes down with its string.
+- **Without**: the chart (`HighwayView.ChartPresses`): each string's latest note while it is held (as long as the
+  fingering keeps a finger on it, `Fingering.HeldUntil`), in the middle of its fret, along with its slide; the next
+  note from 60 ms before it. Open strings, natural harmonics and dead notes aren't pressed.
+
+Several fingers on one string each press it; the string takes the deepest at every place. `BoxBatch` got a slope in
+depth along x (`slopeXZ`) so a string piece can run toward the board. While a note sustains, its gem covers most of
+its fret: the pinch shows at the gem's sides and after short notes.
+
+## The hands and the facing
+
+`HighwayView.Hands.cs` places everything off the strings' plane by `Front` (the board's side): facing the player the
+hands are the mirror image in depth, on the camera's side. `NeckShape.ThicknessMm` places the thumb (the neck's back).
+
+Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
+`docs/ghost-hands.md`); a new profile still starts that way.
+
+## The catalog
+
+`tools/Fretbuzz.Shots` draws stills of the highway across the settings and writes them with an `index.html`:
+
+    dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
+
+Default folder `~/.cache/fretbuzz/shots`. It needs a display (a hidden window gives the graphics context) but no
+song: it draws `Fretbuzz.Game.DemoChart`, a song made in code that goes through an open chord, a barre, a bend, a
+pre-bend, a slide, vibrato, harmonics, dead notes, hammer-ons, taps, a scale run and palm mutes (the look screen's
+preview plays the same). Groups: the base settings on every passage; facing x handedness x string order; neck
+shapes (close-ups) and thickness; pinch-in (hands x switch x technique, close-ups); bends and ringing; each switch
+off; instruments (4 to 8 strings, frets). The base is the game's defaults with the low string on top.
+
+## Tests
+
+`StringPressTests` (every string clears the wires on every preset in both facings; the pressed string's shape),
+`NeckShapeTests` (the mirror image, presets, exaggeration), `DemoChartTests` (the demo builds for 4-8 strings; a
+dead note is only lain on), `SettingsTests` (a gear keeps its neck, a profile its look, out-of-range values are
+repaired).
+
+## Open
+
+- Played by nobody yet; the pinch-in's strength and the wires in front of the strings (Away) are the user's to judge.
+- `tools/Fretbuzz.Takes --motion` was not rerun (the fingertip layout moved, its arithmetic didn't).
+- Inlay styles per neck preset; a bridge; the low-string-at-the-bottom hand.

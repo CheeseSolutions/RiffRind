@@ -59,8 +59,10 @@ html.Append("""
     figcaption span { color: #a8a8b8; }
     </style></head><body>
     <h1>Fretbuzz look catalog</h1>
-    <p>Highway stills from the built-in demo chart. Each caption names the passage and what differs from the default
-    settings (own view through the neck, right-handed, low string at the bottom, Les Paul neck, everything on). Click a still for its full size.</p>
+    <p>Highway stills from the built-in demo chart. Each caption names the passage and what differs from the base
+    settings: your own view through the neck, right-handed, low string on top, Les Paul neck, everything switched on
+    (the game's defaults, except that a new profile has the low string at the bottom). Close-ups are cut from a
+    picture drawn twice as large. Click a still for its full size.</p>
     <nav>
     """);
 foreach (var g in groups) html.Append($"<a href=\"#{g.Id}\">{WebUtility.HtmlEncode(g.Title)}</a>");
@@ -114,12 +116,14 @@ static (byte[], int, int) Cut(byte[] rgb, int width, int height, Crop crop)
 /// <summary>A part of the picture, in shares of its width and height.</summary>
 internal readonly record struct Crop(float X, float Y, float W, float H);
 
-/// <summary>The look settings of one still; the defaults are the game's.</summary>
+/// <summary>The look settings of one still. The defaults are the game's, but for the low string on top: the order the
+/// ghost hands were made for (with the low string at the bottom the fretting hand lies over the arriving notes, an
+/// open point of docs/ghost-hands.md); the facing group shows both orders.</summary>
 internal sealed record Look
 {
     public NeckFacing Facing { get; init; }
     public bool LeftHanded { get; init; }
-    public bool LowStringOnTop { get; init; }
+    public bool LowStringOnTop { get; init; } = true;
     public bool Hands { get; init; } = true;
     public bool Ringing { get; init; } = true;
     public bool Bends { get; init; } = true;
@@ -154,7 +158,7 @@ internal sealed record Look
         var parts = new List<string>();
         if (Facing != d.Facing) parts.Add("facing you");
         if (LeftHanded) parts.Add("left-handed");
-        if (LowStringOnTop) parts.Add("low string on top");
+        if (!LowStringOnTop) parts.Add("low string at the bottom");
         if (!Hands) parts.Add("no hands");
         if (!Ringing) parts.Add("no ringing");
         if (!Bends) parts.Add("no string bends");
@@ -165,7 +169,7 @@ internal sealed record Look
         if (Neck != d.Neck) parts.Add(Neck.Name + (Neck.ArchScale != 4 ? $", curve x{Neck.ArchScale:0.#}" : ""));
         if (Frets != d.Frets) parts.Add($"{Frets} frets");
         if (Strings != d.Strings) parts.Add($"{Strings} strings");
-        return parts.Count == 0 ? "defaults" : string.Join(", ", parts);
+        return parts.Count == 0 ? "base settings" : string.Join(", ", parts);
     }
 }
 

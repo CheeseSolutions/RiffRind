@@ -14,7 +14,7 @@ internal static class Catalog
 
         var baseline = new List<Shot>();
         foreach (var scene in DemoChart.Scenes) baseline.Add(new Shot(scene.Id, d));
-        groups.Add(new("baseline", "1. Defaults, every passage", "The demo's passages with the default settings.", baseline));
+        groups.Add(new("baseline", "1. Base settings, every passage", "The demo's passages with the base settings.", baseline));
 
         var facing = new List<Shot>();
         foreach (var scene in new[] { "barre", "bend" })
