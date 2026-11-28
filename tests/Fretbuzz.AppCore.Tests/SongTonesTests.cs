@@ -104,6 +104,45 @@ public sealed class SongTonesTests : IDisposable
     }
 
     [Fact]
+    public void A_tone_nobody_chose_for_plays_as_the_chart_describes_it()
+    {
+        var track = _song.Tracks[0];
+        var block = new SongToneBlock("rotary", new Dictionary<string, float> { ["rate"] = 6 }, "Pedal_BakedRotatoe");
+        track.ToneDefinitions = [new SongTone("Solo tone", [block]), new SongTone("Rhythm tone", [block with { Type = "tremolo", Params = new Dictionary<string, float>() }])];
+        var key = SongTones.Key(_entry, track);
+        Assert.Equal(0, _songTones.Unassigned(key, track));
+
+        _session.Open(_entry, _song);
+        _session.Clock!.Play();
+        At(12);
+        var chain = _engine.Chains[0];
+        Assert.Equal("rotary", chain.Blocks.Single().Type); // no choice, no library tone called "Solo tone": the chart's
+        Assert.Equal(6f, chain.Blocks[0].Params["rate"]);
+        Assert.Equal("Solo tone", _songTones.Playing());
+        Assert.True(_songTones.PlayingChart());
+        At(1);
+        Assert.Equal("r", Playing);                          // a library tone of the name comes first
+        Assert.False(_songTones.PlayingChart());
+
+        _songTones.Choose(key, "Rhythm tone", SongTones.FromChart); // unless the chart's is asked for
+        _songTones.Update();
+        Assert.Equal("tremolo", _engine.Chains[0].Blocks.Single().Type);
+
+        _songTones.Choose(key, "Solo tone", "Lead boost");   // a choice wins over the chart
+        At(12);
+        Assert.Equal("s", Playing);
+        _songTones.Choose(key, "Solo tone", "");             // and so does "my own tone"
+        _songTones.Update();
+        Assert.Equal("mine", Playing);
+
+        _songTones.Choose(key, "Solo tone", SongTones.FromChart);
+        _songTones.Update();
+        Assert.Equal("rotary", _engine.Chains[0].Blocks.Single().Type);
+        _songTones.Release();
+        Assert.Equal("mine", Playing);
+    }
+
+    [Fact]
     public void A_paused_song_keeps_its_tone_and_closing_it_restores_the_players()
     {
         _session.Open(_entry, _song);

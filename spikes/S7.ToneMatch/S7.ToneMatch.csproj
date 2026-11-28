@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- S7: can an effect chain be assembled by ear (analysis of a recording + the chart) and from the chart's own tone description? -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
+  </ItemGroup>
+</Project>

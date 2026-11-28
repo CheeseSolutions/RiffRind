@@ -75,8 +75,8 @@ public class EffectTests(ITestOutputHelper output)
         var (l, r) = Run(e, x);
         Assert.All(l, v => Assert.True(float.IsFinite(v)));
         Assert.All(r, v => Assert.True(float.IsFinite(v)));
-        // Everything but the reverb (2 s decay) and the delay (feedback repeats) is silent after 1.5 s of silence.
-        if (type is not ("reverb" or "delay")) Assert.True(Measure.Rms(l.AsSpan(l.Length - 4800)) < 1e-4, $"tail rms {Measure.Rms(l.AsSpan(l.Length - 4800))}");
+        // Everything but the reverbs (seconds of decay) and the delays (feedback repeats) is silent after 1.5 s of silence.
+        if (type is not ("reverb" or "delay" or "spring" or "tape")) Assert.True(Measure.Rms(l.AsSpan(l.Length - 4800)) < 1e-4, $"tail rms {Measure.Rms(l.AsSpan(l.Length - 4800))}");
     }
 
     public static TheoryData<string, string> ContinuousParams()

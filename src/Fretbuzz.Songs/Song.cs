@@ -113,6 +113,11 @@ public sealed class Track
     /// <summary>Tone changes (Rocksmith tone names) over time.</summary>
     public List<ToneChange> Tones { get; set; } = [];
     /// <summary>
+    /// What the chart says its tones are made of, by tone name (a Rocksmith tone's gear, translated to Fretbuzz
+    /// effects); empty when the source only names its tones or has none.
+    /// </summary>
+    public List<SongTone> ToneDefinitions { get; set; } = [];
+    /// <summary>
     /// The part's own sections where they differ from the song's (each Rocksmith arrangement has its own: the rhythm
     /// part plays a "Verse" where the bass has "No guitar"); null to use <see cref="Song.Sections"/>.
     /// See <see cref="Song.SectionsOf"/>.
@@ -263,6 +268,15 @@ public readonly record struct HandPosition(double Time, int Fret, int Width);
 public readonly record struct ShapeSpan(double Start, double End, int Shape, bool IsArpeggio);
 
 public readonly record struct ToneChange(double Time, string Name);
+
+/// <summary>
+/// A tone as a chart describes it: effect blocks in signal order. <see cref="SongToneBlock.Type"/> and the parameter
+/// ids are those of Fretbuzz's built-in effects (as a stored chain names them), values in the effects' own units.
+/// </summary>
+public sealed record SongTone(string Name, IReadOnlyList<SongToneBlock> Blocks);
+
+/// <param name="Source">What the block stands for in the chart (a Rocksmith gear key), for display.</param>
+public sealed record SongToneBlock(string Type, IReadOnlyDictionary<string, float> Params, string Source);
 
 /// <summary>A phrase occurrence: dynamic difficulty raises or lowers <see cref="MaxLevel"/> phrase by phrase.</summary>
 public sealed record Phrase(string Name, double Start, double End, int MaxLevel, bool IsSolo = false);

@@ -14,11 +14,17 @@ public sealed class ToneService : IDisposable
 {
     private readonly SettingsStore _settings;
     private readonly PluginLibrary _plugins;
-    private readonly string?[] _songTones = new string?[EngineAbi.MaxInputs];
+    private readonly Wanted?[] _songTones = new Wanted?[EngineAbi.MaxInputs];
     private readonly string[] _playing = new string[EngineAbi.MaxInputs];
     private readonly ChainSpec?[] _installed = new ChainSpec?[EngineAbi.MaxInputs];
     private static readonly ChainSpec Empty = new();
-    private string? _audition;
+    private Wanted? _audition;
+
+    /// <summary>A tone to play: of the library by name, or (<paramref name="Chain"/> given) a chain that isn't in it, like a chart's own tone.</summary>
+    private sealed record Wanted(string Name, ChainSpec? Chain)
+    {
+        public bool Is(string? name, ChainSpec? chain) => name == Name && ReferenceEquals(chain, Chain);
+    }
     private volatile bool _pluginsChanged;
 
     public ToneService(IEngine engine, SettingsStore settings, PluginLibrary plugins, NativePluginCatalog catalog)
@@ -55,11 +61,10 @@ public sealed class ToneService : IDisposable
     /// <summary>The tone a gear plays outside songs: its own, else the machine's default.</summary>
     public string ToneOf(Gear gear) => gear.Tone.Length > 0 && Library.Find(gear.Tone) is not null ? gear.Tone : _settings.Machine.DefaultTone;
 
-    private string Wanted(int seat)
+    private Wanted WantedOn(int seat)
     {
-        if (seat >= _settings.Seats.Count) return "";
-        if (_audition is not null) return _audition;
-        return _songTones[seat] ?? ToneOf(_settings.Seats[seat].Gear);
+        if (seat >= _settings.Seats.Count) return new Wanted("", null);
+        return _audition ?? _songTones[seat] ?? new Wanted(ToneOf(_settings.Seats[seat].Gear), null);
     }
 
     /// <summary>Installs every seat's chain (start-up, after plugins changed). Inputs without a seat get an empty one.</summary>
@@ -69,8 +74,9 @@ public sealed class ToneService : IDisposable
     {
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
         {
-            var name = Wanted(k);
-            var chain = name.Length == 0 ? Empty : Library.Find(name)?.Chain ?? Empty;
+            var wanted = WantedOn(k);
+            var name = wanted.Name;
+            var chain = wanted.Chain ?? (name.Length == 0 ? Empty : Library.Find(name)?.Chain ?? Empty);
             if (!force && ReferenceEquals(chain, _installed[k]) && name == _playing[k]) continue;
             _playing[k] = name;
             Install(k, chain);
@@ -79,23 +85,28 @@ public sealed class ToneService : IDisposable
 
     /// <summary>
     /// Plays the tone called <paramref name="tone"/> on a seat's input for the song being played, without touching
-    /// the gear's own tone (ADR 0014); null goes back to that. The engine switches without a click.
+    /// the gear's own tone (ADR 0014); null goes back to that. With <paramref name="chain"/> it is that chain under
+    /// the name, not a tone of the library (the chart's own tone). The engine switches without a click.
     /// </summary>
-    public void PlaySongTone(int seat, string? tone)
+    public void PlaySongTone(int seat, string? tone, ChainSpec? chain = null)
     {
-        if ((uint)seat >= (uint)_songTones.Length || _songTones[seat] == tone) return;
-        _songTones[seat] = tone;
+        if ((uint)seat >= (uint)_songTones.Length) return;
+        if (_songTones[seat] is { } now ? now.Is(tone, chain) : tone is null) return;
+        _songTones[seat] = tone is null ? null : new Wanted(tone, chain);
         Apply(force: false);
     }
 
     /// <summary>Whether a song's tone, not the gear's own, is on the seat's input.</summary>
     public bool HasSongTone(int seat) => (uint)seat < (uint)_songTones.Length && _songTones[seat] is not null;
 
-    /// <summary>Plays a tone on every seat while it is tried or edited in the Studio; null ends that.</summary>
-    public void Audition(string? tone)
+    /// <summary>
+    /// Plays a tone on every seat while it is tried or edited in the Studio; null ends that. With
+    /// <paramref name="chain"/> it is that chain under the name, not a tone of the library.
+    /// </summary>
+    public void Audition(string? tone, ChainSpec? chain = null)
     {
-        if (_audition == tone) return;
-        _audition = tone;
+        if (_audition is { } now ? now.Is(tone, chain) : tone is null) return;
+        _audition = tone is null ? null : new Wanted(tone, chain);
         Problem = null;
         Apply(force: false);
     }
@@ -112,6 +123,7 @@ public sealed class ToneService : IDisposable
         for (var k = 0; k < EngineAbi.MaxInputs; k++)
         {
             if (!string.Equals(_playing[k], tone.Name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (WantedOn(k).Chain is not null) continue; // a chain of that name that isn't the library's
             if (rebuild) Install(k, tone.Chain);
             else _installed[k] = tone.Chain; // the engine has it already
         }

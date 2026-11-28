@@ -236,7 +236,7 @@ internal sealed class SongsScreen : IScreen
         foreach (var track in Tracks(song, seats))
         {
             named += track.ToneNames.Count;
-            _tonesOpen += App.SongTones.Unassigned(SongTones.Key(entry, track), track.ToneNames);
+            _tonesOpen += App.SongTones.Unassigned(SongTones.Key(entry, track), track);
         }
         if (named == 0) _tonesOpen = -1;
         _tonesLabel = $"{_tonesOpen} {T("songs.tones.open")}";

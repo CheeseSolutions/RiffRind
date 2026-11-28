@@ -5,6 +5,7 @@
   <Folder Name="/spikes/">
     <Project Path="spikes/S4.Detection/S4.Detection.csproj" />
     <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
+    <Project Path="spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
