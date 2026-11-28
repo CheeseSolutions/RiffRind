@@ -94,6 +94,12 @@ Wanted Dead or Alive (the user, 2026-11-28: "broken fingers" at the F chord, the
 - `tools/Fretbuzz.Shots --song <file> --at 74.4:74.7:0.03 [--close]` writes stills of a real song (a film strip of a
   change); `tools/Fretbuzz.Takes --fingering <song> --poses` lists the barre too.
 
+The same song's G before the F (3 2 0 0 3 3; the user: "not correct in any quality"): the planner, already on its
+way to the F's position, gave the ring finger both fret-3 notes on the low E and the B string, a barre across two
+open strings. `FingeringPlanner.Enumerate` never looked under a barre: now no finger lies across a string that
+sounds open or lower in the chord (`Lies`), and a little-finger barre is dear (`PinkyBarre`). Hurricane's scores are
+unchanged (lead 98.6 %, rhythm 100 %). Tests: `FingeringTests`.
+
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
 
