@@ -291,6 +291,13 @@ public sealed partial class HighwayView
         var knuckles = new Vector3(middleX, edgeY, LineZ(middleX, edgeY)) + edge * (KnucklesPast * scale) + Front * (KnucklesNear * scale);
         Vector3 Knuckle(int f, Vector3 middle) =>
             middle + across * ((f - 1.5f) * HandRig.KnuckleGap * scale * HandWiden) - forward * (HandRig.KnuckleBack[f] * scale);
+        // A finger lying across many strings lies along its fret: its knuckle is at that fret too, straight past the
+        // neck's edge from its tip (the other fingers reach over to their frets from there, as in a barre chord).
+        for (var f = 0; f < 4; f++)
+        {
+            var whole = Lying(nears[f] - tips[f]) * WholeFinger(nears[f] - tips[f], HandRig.Fingers[HandRig.Index + f], scale) * presses[f];
+            if (whole > 0) knuckles.X += whole * (tips[f].X - Knuckle(f, knuckles).X);
+        }
         // No finger out of reach: the hand comes further around the neck for the furthest fingertip (the others curl more).
         var excess = 0f;
         var reaching = lone ? 1 : 4;
@@ -313,9 +320,11 @@ public sealed partial class HighwayView
                 var flat = nears[f] - tips[f];
                 if (flat.LengthSquared() <= 1e-6f) continue;
                 ref readonly var bones = ref HandRig.Fingers[HandRig.Index + f];
-                var end = tips[f] + Vector3.Normalize(flat) * (bones.Distal * scale);
+                var end = BarrePoint(tips[f], nears[f], bones.Distal * scale);
                 var straight = (bones.Proximal + bones.Middle) * scale * (f is 0 or 3 ? 0.95f : 0.985f);
-                back = MathF.Max(back, Lying(flat) * (straight - Vector3.Distance(Knuckle(f, knuckles), end)));
+                // (Lying across many strings, its middle bone lies on them too: only the first runs on to the knuckle.)
+                var first = bones.Proximal * scale * 0.97f - Vector3.Distance(Knuckle(f, knuckles), BarrePoint(tips[f], nears[f], (bones.Distal + bones.Middle) * scale));
+                back = MathF.Max(back, Lying(flat) * float.Lerp(straight - Vector3.Distance(Knuckle(f, knuckles), end), first, WholeFinger(flat, bones, scale)));
             }
             if (back <= 0) break;
             knuckles += edge * back;
@@ -363,7 +372,7 @@ public sealed partial class HighwayView
                     // bones before it reach its joint from the knuckle, bulging away from the palm (nearly straight
                     // when the hand has dropped back for it: the whole finger then lies across the strings). (By as much as
                     // the finger lies: it rolls flat, it doesn't switch.)
-                    var end = tips[f] + Vector3.Normalize(flat) * (bones.Distal * scale);
+                    var end = BarrePoint(tips[f], nears[f], bones.Distal * scale);
                     float a = bones.Proximal * scale, b = bones.Middle * scale;
                     var to = end - knuckle;
                     var d = Math.Clamp(to.Length(), MathF.Abs(a - b) + 1e-4f, a + b - 1e-4f);
@@ -371,7 +380,10 @@ public sealed partial class HighwayView
                     var side = -volar - Vector3.Dot(-volar, e) * e;
                     side = side.LengthSquared() > 1e-8f ? Vector3.Normalize(side) : across;
                     var cosA = (a * a + d * d - b * b) / (2 * a * d);
-                    joints[1] = Vector3.Lerp(joints[1], knuckle + e * (a * cosA) + side * (a * MathF.Sqrt(MathF.Max(0, 1 - cosA * cosA))), lying);
+                    var arched = knuckle + e * (a * cosA) + side * (a * MathF.Sqrt(MathF.Max(0, 1 - cosA * cosA)));
+                    // Across many strings the middle bone lies on them as well, along the fret and the board's curve.
+                    var lain = BarrePoint(tips[f], nears[f], (bones.Distal + bones.Middle) * scale);
+                    joints[1] = Vector3.Lerp(joints[1], Vector3.Lerp(arched, lain, WholeFinger(flat, bones, scale)), lying);
                     joints[2] = Vector3.Lerp(joints[2], end, lying);
                     joints[3] = tips[f];
                 }
@@ -419,6 +431,22 @@ public sealed partial class HighwayView
         // The arm, fading out.
         hand.Add(wrist, palm * 2f, wrist - forward * (50 * scale) + volar * (10 * scale), palm * 2.1f, PalmOpacity, 0);
     }
+
+    /// <summary>
+    /// A point on a barring finger's line: <paramref name="along"/> from its <paramref name="tip"/> toward the last
+    /// string it covers (<paramref name="near"/>) and on past it, straight across the strings at the tip's fret, as far
+    /// off the strings as the tip is (so it follows the board's curve).
+    /// </summary>
+    private Vector3 BarrePoint(Vector3 tip, Vector3 near, float along)
+    {
+        var y = tip.Y + MathF.Sign(near.Y - tip.Y) * along;
+        return new Vector3(tip.X, y, LineZ(tip.X, y) + tip.Z - LineZ(tip.X, tip.Y));
+    }
+
+    /// <summary>How much of a lying finger lies on the strings: 0 while only its last bone does (two or three strings,
+    /// the rest arches up to the knuckle), 1 once its middle bone lies on them too (a full barre).</summary>
+    private static float WholeFinger(Vector3 flat, in FingerBones bones, float scale) =>
+        (float)Easing.Smooth((flat.Length() - bones.Distal * scale) / (bones.Middle * scale));
 
     /// <summary>How much a finger lies across strings (0: on its tip, 1: flat), from how far its tip is from the last string it covers.</summary>
     private static float Lying(Vector3 flat) => (float)Easing.Smooth(flat.Length() / (StringGap * 0.8f));

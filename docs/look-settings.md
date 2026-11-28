@@ -61,9 +61,12 @@ and little fingers of a full barre chord ended two strings short). The hand used
 until a barring index lay straight, which put the shorter fingers out of reach; now it comes back as far as the
 shortest-reaching pressing finger needs (`DrawNeckHand`, the last pass before the palm's smoothing). The cause was
 in the barre itself: the last bone was stretched from the tip to the last string covered (five string gaps for a
-full barre) and the other two bones hung past the neck's edge. The bones now keep their lengths: the last one lies
-along the strings from the tip, the other two run on nearly straight to the knuckle, so across many strings the whole
-finger lies, its knuckle just past the edge.
+full barre) and the other two bones hung past the neck's edge. Rebuilt after two more of the user's reports (a folded index, then one
+lifted off the G, B and high E strings): a barre is a line along the fret (`BarrePoint`: straight across the strings
+at the tip's fret, on the board's curve). The last bone always lies on it; across many strings (`WholeFinger`) the
+middle bone does too and only the first runs on to the knuckle, and **the hand lines up with it**: the barring
+finger's knuckle goes to its fret, straight past the neck's edge, and the other fingers reach over to theirs. Over two
+or three strings the rest of the finger still arches up to the knuckle as before. Bones keep their lengths.
 
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
