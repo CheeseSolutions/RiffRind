@@ -75,6 +75,21 @@ internal static class Catalog
         instruments.Add(new Shot("tap", d with { Frets = 19 }));
         instruments.Add(new Shot("chord", d with { Neck = NeckShape.Classical, Frets = 19 }));
         groups.Add(new("instruments", "7. Instruments", "Basses, seven and eight strings, more and fewer frets.", instruments));
+
+        // Moments through a stroke or a tap (seconds of the demo), each a still.
+        var picking = new List<Shot>();
+        void Run(string scene, string what, params double[] times)
+        {
+            var still = DemoChart.SceneOf(scene).Still;
+            foreach (var time in times) picking.Add(new Shot(scene, d, $"{what} at {time:0.00} s", Offset: time - still));
+        }
+        Run("chord", "Strum", 0.9, 0.97, 1.0, 1.03, 1.1, 1.6);
+        Run("barre", "Barre label", 5.4);
+        Run("palm", "Palm mute", 45.7, 45.98, 46.0, 46.05, 46.25, 46.5);
+        Run("scale", "Scale run (wrist picking)", 41.0, 41.06, 41.25, 41.5, 41.75);
+        Run("tap", "Tap", 37.4, 37.47, 37.5, 37.9, 38.0, 38.03, 38.06, 38.1);
+        Run("hammer", "Pull-off (fretting hand)", 34.0, 34.03, 34.06);
+        groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap and its pull-off, and a fretting pull-off: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, and the finger labels.", picking));
         return groups;
     }
 }

@@ -19,6 +19,9 @@ public static class ViewColors
     /// <summary>The ghost hands' body (faint: the notes show through) and the pick.</summary>
     public static readonly Vector4 Hand = new(0.78f, 0.86f, 1f, 0.34f), Pick = new(1f, 0.85f, 0.4f, 0.95f),
         PickEdge = new(0.45f, 0.3f, 0.05f, 0.95f), PalmMute = new(1f, 1f, 1f, 0.3f);
+    /// <summary>Where a ghost finger presses: a white disc (a bar for a barre) with a dark rim and the finger's number.</summary>
+    public static readonly Vector4 FingerLabel = new(1f, 1f, 1f, 0.97f), FingerLabelEdge = new(0.05f, 0.05f, 0.08f, 0.8f),
+        FingerDigit = new(0.04f, 0.04f, 0.06f, 1f);
     /// <summary>Muted (dead) notes.</summary>
     public static readonly Vector4 Muted = new(0.55f, 0.55f, 0.6f, 1);
 }

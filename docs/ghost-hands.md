@@ -484,3 +484,29 @@ at 30.3 s: ring and little finger on fret 10), then played by the user: "really 
 lower on other songs than on Hurricane, which the costs were tuned on (chords the chord book fingers differently,
 dyads); a non-index barre the planner chooses itself for notes that ring; Guitar Pro arpeggios without let-ring
 marks are still fingered note by note.
+
+## Finger labels and a livelier picking hand (2026-11-28)
+
+Asked for by the user: the coloured fingertip beads were hard to read in the colours around them, and the picking
+hand was stiff.
+
+- **Finger labels** (`HighwayView.DrawFingerLabels`): every pressing finger gets a white disc with a dark rim and
+  its number (1 index to 4 little finger), drawn in screen space over everything (`ShapeBatch.Capsule`, then the
+  digit in the text batch). A finger lying across strings is a white bar over them with its number in the middle.
+  A tapped note gets "T". The size follows the gap between the strings at the hand.
+- **Pull-offs flick** (`FingerPose.Flick`, `HandMotion`): a hold let go for a pull-off (the next note on the string
+  is marked as one, and every tap that a fretted note follows) flicks toward the floor (the higher strings' side)
+  and off the string over 90 ms. A tapping finger also cocks well off the string before it strikes.
+- **Strokes** (`Picking`): each stroke speeds up into its strings and follows through past them (up to 1.1 strings,
+  0.35 palm-muted), instead of starting and stopping at full speed. `PickPose` has `Swing` (the pick's speed and
+  direction), `Arm` (0 wrist, 1 forearm: strums of four or more strings) and `Rest` (the hand comes away between
+  strokes that are far apart).
+- **The picking hand** (`DrawPickingHand`): the forearm follows the pick slowly (`WristLag`). With single notes the
+  hand turns about the pick so that the wrist makes the stroke, while strums move the whole arm. The hand rolls with
+  each stroke and relaxes, with looser fingers, while it rests.
+- **Palm mute**: the hand comes about a fret's width further into the picture (`MuteIn`) and turns down about the
+  grip until its heel (a new part of the body, on the little finger's side) lies on the strings. The fingers curl
+  closer, the strokes get smaller, and a pale band lies where the heel stops the strings.
+
+The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
+run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.
