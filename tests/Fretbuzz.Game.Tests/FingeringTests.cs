@@ -197,4 +197,33 @@ public class FingeringTests
         var plan = Plan([new Note(1, 2, 5), new Note(1, 3, 7) { Finger = want }]);
         Assert.Equal(want, plan.Fingers[1]);
     }
+
+    [Fact]
+    public void No_finger_lies_across_an_open_string_that_sounds()
+    {
+        // Fret 3 on the A and the high E string with the open G between them: one finger across would stop the G.
+        Note[] notes = [new Note(1, 1, 3), new Note(1, 3, 0), new Note(1, 5, 3)];
+        var fingering = Plan(notes);
+        Assert.NotEqual(fingering.Fingers[0], fingering.Fingers[2]);
+    }
+
+    [Fact]
+    public void A_barre_strummed_in_parts_is_laid_once()
+    {
+        // An F barre: the high strings first, then all six, then the high strings again. The index stays across all.
+        (int String, int Fret, int Finger)[] f = [(0, 1, 1), (1, 3, 3), (2, 3, 4), (3, 2, 2), (4, 1, 1), (5, 1, 1)];
+        var notes = new List<Note>();
+        foreach (var (time, from) in new[] { (1.0, 2), (1.4, 0), (1.6, 0), (1.8, 4) })
+            foreach (var n in f)
+                if (n.String >= from) notes.Add(new Note(time, n.String, n.Fret) { Finger = n.Finger, Sustain = 0.3, Techniques = Technique.LetRing });
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = notes };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        var pose = new HandPose();
+        for (var t = 1.45; t < 2.0; t += 0.01)
+        {
+            chart.Hands.At(t, ref pose);
+            Assert.Equal(0f, pose.Index.String, 2);
+            Assert.Equal(5f, pose.Index.Barre, 2);
+        }
+    }
 }

@@ -15,8 +15,8 @@ public sealed class ViewOptions
     public NeckShape Neck { get; set; } = NeckShape.LesPaul;
     /// <summary>How many frets the highway's neck has (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = Views.Neck.DefaultFrets;
-    /// <summary>The curved fretboard bends with its middle toward the player instead of its edges.</summary>
-    public bool MiddleForward { get; set; }
+    /// <summary>Which way the neck looks: the player's own view through it, or facing the player as in a mirror.</summary>
+    public NeckFacing Facing { get; set; }
     /// <summary>Mirror the neck: low frets on the right.</summary>
     public bool LeftHanded { get; set; }
     /// <summary>Draw the lowest-pitched string on top instead of at the bottom.</summary>
@@ -35,6 +35,12 @@ public sealed class ViewOptions
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool Hands { get; set; } = true;
+    /// <summary>Highway: a string shimmers while its note sounds.</summary>
+    public bool Ringing { get; set; } = true;
+    /// <summary>Highway: bends and vibrato pull the string aside.</summary>
+    public bool StringBends { get; set; } = true;
+    /// <summary>Highway: a fretted string is pressed down to the board behind its fret wire.</summary>
+    public bool StringPress { get; set; } = true;
     /// <summary>
     /// The colour of string s (0 = lowest-pitched) of n: the theme's string palette, so a string looks the same in
     /// the views and the screens. Set it once, not per frame (a new delegate allocates).

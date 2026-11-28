@@ -23,7 +23,7 @@ if (args.Contains("--gallery"))
     return;
 }
 
-// fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|details|tone|tuner|record|setup|latency|guitar|folders|songdetails|sync|play] [--seek <seconds>]
+// fretbuzz [--in-process] [--config <folder>] [--screen songs|settings|details|tuner|setup|latency|guitar|folders|songdetails|sync|play|practice|studio|profiles|gear|look] [--seek <seconds>]
 // --config: another configuration folder than the user's (settings, presets, caches): a second setup, or a test.
 // --screen: the screen to start on instead of the main menu (play: the last song). --seek: where that song starts.
 var inProcess = args.Contains("--in-process");

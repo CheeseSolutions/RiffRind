@@ -22,6 +22,10 @@ internal static class FretScale
     /// <summary>The distance from the nut to fret wire <paramref name="fret"/> (fractions allowed; below 0 continues past the nut).</summary>
     public static float Wire(float fret) => Sum * (1 - MathF.Pow(Ratio, fret));
 
+    /// <summary>The fret at <paramref name="along"/> the neck from the nut (the inverse of <see cref="Wire"/>): 6.5 is
+    /// halfway through the seventh fret's space in frets.</summary>
+    public static float FretAt(float along) => MathF.Log(MathF.Max(1e-6f, 1 - along / Sum)) / MathF.Log(Ratio);
+
     /// <summary>The middle of fret <paramref name="fret"/>'s space (between wires fret − 1 and fret).</summary>
     public static float Middle(float fret) => (Wire(fret - 1) + Wire(fret)) / 2;
 

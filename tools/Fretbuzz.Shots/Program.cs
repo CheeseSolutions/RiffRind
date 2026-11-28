@@ -1,0 +1,325 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using Fretbuzz.Game;
+using Fretbuzz.Songs.Library;
+using Fretbuzz.Render;
+using Fretbuzz.Ui;
+using Fretbuzz.Views;
+
+// Draws a catalog of highway stills across the look settings and writes them with an index.html to look through
+// (docs/look-settings.md): the demo chart (Fretbuzz.Game.DemoChart) at fixed moments, one group per question
+// ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
+//
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom]
+//     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
+//     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
+//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
+//
+// Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+var folder = args.FirstOrDefault(a => !a.StartsWith("--") && !IsValueOf(a))
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
+var only = Value("--only");
+var size = (Value("--size") ?? "1280x720").Split('x');
+int width = int.Parse(size[0]), height = int.Parse(size[1]);
+Directory.CreateDirectory(folder);
+
+string? Value(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+bool IsValueOf(string a)
+{
+    var i = Array.IndexOf(args, a);
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at";
+}
+
+var groups = Catalog.Groups();
+using var window = new GameWindow("Fretbuzz shots", 320, 200, vsync: false, hidden: true);
+using var font = new Font();
+using var target = new RenderTarget(window.Renderer, samples: 4);
+var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
+var highway = new HighwayView(window.Renderer, font) { Options = options };
+var charts = new Dictionary<int, ChartData>();
+
+if (Value("--song") is { } songPath)
+{
+    var song = Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
+    var track = song.Tracks.FirstOrDefault(t => t.Name == Value("--track")) ?? song.Tracks[0];
+    var played = new ChartData(song, track);
+    (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
+    var moments = new List<double>();
+    foreach (var part in (Value("--at") ?? "0").Split(','))
+    {
+        var run = part.Split(':').Select(double.Parse).ToArray();
+        if (run.Length == 3) for (var t = run[0]; t <= run[1] + 1e-6; t += run[2]) moments.Add(t);
+        else moments.Add(run[0]);
+    }
+    if (args.Contains("--check"))
+    {
+        // --check: the whole part drawn at 30 frames a second (small, nothing written), listing where a pressing
+        // finger of the ghost hand was bent out of shape (HighwayView.HandStrain) and by how much at its worst.
+        var runs = new List<(double From, double To, float Worst, double At)>();
+        for (var t = 0.0; t < song.Length; t += 1 / 30.0)
+        {
+            highway.Draw(target, 320, 180, played, t);
+            if (highway.HandStrain < 0.08f) continue;
+            if (runs.Count > 0 && t - runs[^1].To < 0.5) runs[^1] = (runs[^1].From, t, Math.Max(runs[^1].Worst, highway.HandStrain), highway.HandStrain > runs[^1].Worst ? t : runs[^1].At);
+            else runs.Add((t, t, highway.HandStrain, t));
+        }
+        Console.WriteLine($"{song.Info.Title} / {track.Name}: {runs.Count} passages with a finger out of shape");
+        foreach (var r in runs.OrderByDescending(r => r.Worst).Take(25)) Console.WriteLine($"  {r.From,7:0.00}-{r.To,7:0.00}  worst {r.Worst:0.00} of a finger's length at {r.At:0.00}");
+        // And where the hand jerks: the knuckles' way and the hand's turn from one frame to the next at 60 frames a
+        // second (world units, a fret low on the neck is about 1; degrees).
+        var jerks = new List<(double At, float Moved, float Turned)>();
+        var (was, wasAcross, wasThere) = (default(System.Numerics.Vector3), default(System.Numerics.Vector3), false);
+        double Number(string name, double otherwise)
+        {
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
+        }
+        double from = Number("--from", 0), to = Number("--to", song.Length);
+        for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
+        {
+            highway.Draw(target, 320, 180, played, t);
+            var there = highway.HandPresence > 0.5f;
+            if (there && wasThere && t >= from)
+            {
+                var moved = System.Numerics.Vector3.Distance(highway.HandKnuckles, was);
+                var turned = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(highway.HandAcross, wasAcross), -1, 1)) * 180 / MathF.PI;
+                if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
+                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
+            }
+            (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
+        }
+        Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
+        else foreach (var j in jerks.OrderByDescending(j => j.Moved / 0.12f + j.Turned / 2.5f).Take(25)) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
+        highway.Dispose();
+        return;
+    }
+    var close = args.Contains("--close");
+    var last = double.NegativeInfinity;
+    foreach (var time in moments)
+    {
+        // Run up to the moment as the game would (the hands and the camera ease); on from the still before when it is near.
+        for (var t = Math.Max(time - 1.5, last + 1 / 60.0); t < time - 1e-6; t += 1 / 60.0) highway.Draw(target, width, height, played, t);
+        int w = close ? width * 2 : width, h = close ? height * 2 : height;
+        highway.Draw(target, w, h, played, time);
+        last = time;
+        var pixels = target.ReadPixels();
+        if (close) (pixels, w, h) = Cut(pixels, w, h, new Crop(0.1f, 0.4f, 0.6f, 0.6f));
+        var file = Path.Combine(folder, $"song-{time:000.00}.png");
+        Png.Write(file, pixels, w, h);
+        Console.WriteLine(file);
+    }
+    highway.Dispose();
+    return;
+}
+
+var html = new StringBuilder();
+html.Append("""
+    <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fretbuzz look catalog</title>
+    <style>
+    :root { color-scheme: dark; }
+    body { background: #14141a; color: #e6e6ee; font: 15px/1.45 system-ui, sans-serif; margin: 0 16px 48px; }
+    h1 { font-size: 22px; margin: 20px 0 4px; } h2 { font-size: 18px; margin: 36px 0 2px; }
+    p { color: #a8a8b8; margin: 2px 0 12px; max-width: 900px; }
+    nav a { color: #9ecbff; margin-right: 14px; white-space: nowrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+    .grid.wide { grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); }
+    figure { margin: 0; background: #1d1d26; border-radius: 6px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 6px 10px 8px; font-size: 13px; } figcaption b { color: #fff; font-weight: 600; }
+    figcaption span { color: #a8a8b8; }
+    figure a { cursor: zoom-in; }
+    #viewer { position: fixed; inset: 0; background: rgba(8, 8, 12, 0.96); display: none; flex-direction: column; z-index: 10; }
+    #viewer.open { display: flex; }
+    #viewer .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px 64px 0; }
+    #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+    #viewer .about { padding: 10px 72px 16px; text-align: center; font-size: 16px; }
+    #viewer .about small { display: block; color: #a8a8b8; font-size: 13px; margin-bottom: 2px; }
+    #viewer .about b { color: #fff; } #viewer .about span { color: #c4c4d0; }
+    #viewer button { position: absolute; background: rgba(40, 40, 54, 0.85); color: #e6e6ee; border: 0; border-radius: 6px; font-size: 26px; cursor: pointer; }
+    #viewer button:hover { background: #3a3a50; }
+    #viewer .prev, #viewer .next { top: 50%; transform: translateY(-50%); width: 48px; height: 96px; }
+    #viewer .prev { left: 8px; } #viewer .next { right: 8px; }
+    #viewer .close { top: 8px; right: 8px; width: 40px; height: 40px; font-size: 20px; }
+    </style></head><body>
+    <h1>Fretbuzz look catalog</h1>
+    <p>Highway stills from the built-in demo chart. Each caption names the passage and what differs from the base
+    settings: your own view through the neck, right-handed, low string on top, Les Paul neck, everything switched on
+    (the game's defaults, except that a new profile has the low string at the bottom). Close-ups are cut from a
+    picture drawn twice as large. Click a still to see it large; the left and right keys go through them all.</p>
+    <nav>
+    """);
+foreach (var g in groups) html.Append($"<a href=\"#{g.Id}\">{WebUtility.HtmlEncode(g.Title)}</a>");
+html.Append("</nav>\n");
+
+var count = 0;
+foreach (var group in groups)
+{
+    if (only is not null && group.Id != only) continue;
+    html.Append($"<h2 id=\"{group.Id}\">{WebUtility.HtmlEncode(group.Title)}</h2><p>{WebUtility.HtmlEncode(group.About)}</p><div class=\"grid{(group.Wide ? " wide" : "")}\">\n");
+    var n = 0;
+    foreach (var shot in group.Shots)
+    {
+        var look = shot.Look;
+        if (!charts.TryGetValue(look.Strings, out var chart))
+        {
+            var song = DemoChart.Build(look.Strings);
+            charts[look.Strings] = chart = new ChartData(song, song.Tracks[0]);
+        }
+        look.Apply(options);
+        var scene = DemoChart.SceneOf(shot.Scene);
+        var time = scene.Still + shot.Offset;
+        // The hands and the camera ease toward where they are: run up to the moment as the game would.
+        for (var t = time - 1.0; t < time - 1e-6; t += 1 / 60.0) highway.Draw(target, width, height, chart, t);
+        // A close-up is cut from a picture drawn twice as large.
+        int w = shot.Crop is null ? width : width * 2, h = shot.Crop is null ? height : height * 2;
+        highway.Draw(target, w, h, chart, time);
+        var pixels = target.ReadPixels();
+        if (shot.Crop is { } crop) (pixels, w, h) = Cut(pixels, w, h, crop);
+        var name = $"{group.Id}-{++n:00}.png";
+        Png.Write(Path.Combine(folder, name), pixels, w, h);
+        var differs = look.Describe();
+        html.Append($"<figure><a href=\"{name}\"><img loading=\"lazy\" src=\"{name}\" width=\"{w}\" height=\"{h}\" alt=\"\"></a><figcaption><b>{WebUtility.HtmlEncode(shot.Label ?? scene.Name)}</b> <span>{WebUtility.HtmlEncode(differs)}</span></figcaption></figure>\n");
+        count++;
+    }
+    html.Append("</div>\n");
+}
+html.Append("""
+    <div id="viewer" role="dialog" aria-modal="true" aria-label="Still">
+      <div class="stage"><img alt=""></div>
+      <div class="about"><small></small><b></b> <span></span></div>
+      <button class="prev" aria-label="Previous still">&#8249;</button>
+      <button class="next" aria-label="Next still">&#8250;</button>
+      <button class="close" aria-label="Close">&#10005;</button>
+    </div>
+    <script>
+    // Click a still: it opens large with its caption; left and right (keys or the arrows at the sides) go through
+    // all the stills in order, Escape or a click beside the picture closes.
+    (function () {
+      var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
+      var viewer = document.getElementById('viewer');
+      var image = viewer.querySelector('img'), group = viewer.querySelector('small');
+      var name = viewer.querySelector('b'), differs = viewer.querySelector('span');
+      var at = -1;
+      function show(i) {
+        at = (i + figures.length) % figures.length;
+        var figure = figures[at];
+        image.src = figure.querySelector('a').getAttribute('href');
+        var heading = figure.parentElement.previousElementSibling;
+        while (heading && heading.tagName !== 'H2') heading = heading.previousElementSibling;
+        group.textContent = (heading ? heading.textContent + '  \u00b7  ' : '') + (at + 1) + ' / ' + figures.length;
+        name.textContent = figure.querySelector('figcaption b').textContent;
+        differs.textContent = figure.querySelector('figcaption span').textContent;
+        viewer.classList.add('open');
+      }
+      function close() {
+        viewer.classList.remove('open');
+        if (at >= 0) figures[at].scrollIntoView({ block: 'nearest' });
+        at = -1;
+      }
+      figures.forEach(function (figure, i) {
+        figure.querySelector('a').addEventListener('click', function (e) { e.preventDefault(); show(i); });
+      });
+      viewer.querySelector('.prev').addEventListener('click', function (e) { e.stopPropagation(); show(at - 1); });
+      viewer.querySelector('.next').addEventListener('click', function (e) { e.stopPropagation(); show(at + 1); });
+      viewer.querySelector('.close').addEventListener('click', close);
+      viewer.addEventListener('click', function (e) { if (e.target !== image) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (at < 0) return;
+        if (e.key === 'ArrowLeft') show(at - 1);
+        else if (e.key === 'ArrowRight' || e.key === ' ') show(at + 1);
+        else if (e.key === 'Home') show(0);
+        else if (e.key === 'End') show(figures.length - 1);
+        else if (e.key === 'Escape') close();
+        else return;
+        e.preventDefault();
+      });
+    })();
+    </script>
+    </body></html>
+
+    """);
+if (only is null) File.WriteAllText(Path.Combine(folder, "index.html"), html.ToString());
+highway.Dispose();
+Console.WriteLine($"{count} stills in {folder}" + (only is null ? $"; open {Path.Combine(folder, "index.html")}" : ""));
+
+static (byte[], int, int) Cut(byte[] rgb, int width, int height, Crop crop)
+{
+    int x0 = (int)(crop.X * width), y0 = (int)(crop.Y * height), w = (int)(crop.W * width), h = (int)(crop.H * height);
+    var cut = new byte[w * h * 3];
+    for (var y = 0; y < h; y++) Buffer.BlockCopy(rgb, ((y0 + y) * width + x0) * 3, cut, y * w * 3, w * 3);
+    return (cut, w, h);
+}
+
+/// <summary>A part of the picture, in shares of its width and height.</summary>
+internal readonly record struct Crop(float X, float Y, float W, float H);
+
+/// <summary>The look settings of one still. The defaults are the game's, but for the low string on top: the order the
+/// ghost hands were made for (with the low string at the bottom the fretting hand lies over the arriving notes, an
+/// open point of docs/ghost-hands.md); the facing group shows both orders.</summary>
+internal sealed record Look
+{
+    public NeckFacing Facing { get; init; }
+    public bool LeftHanded { get; init; }
+    public bool LowStringOnTop { get; init; } = true;
+    public bool Hands { get; init; } = true;
+    public bool Ringing { get; init; } = true;
+    public bool Bends { get; init; } = true;
+    public bool Press { get; init; } = true;
+    public bool Scales { get; init; } = true;
+    public bool Theory { get; init; } = true;
+    public bool Numbers { get; init; } = true;
+    public NeckShape Neck { get; init; } = NeckShape.LesPaul;
+    public int Frets { get; init; } = 22;
+    public int Strings { get; init; } = 6;
+
+    public void Apply(ViewOptions o)
+    {
+        o.Facing = Facing;
+        o.LeftHanded = LeftHanded;
+        o.LowStringOnTop = LowStringOnTop;
+        o.Hands = Hands;
+        o.Ringing = Ringing;
+        o.StringBends = Bends;
+        o.StringPress = Press;
+        o.ScalePositions = Scales;
+        o.Theory = o.Numerals = Theory;
+        o.FretNumbersOnNotes = Numbers;
+        o.Neck = Neck;
+        o.Frets = Frets;
+    }
+
+    /// <summary>What differs from the defaults, in words.</summary>
+    public string Describe()
+    {
+        var d = new Look();
+        var parts = new List<string>();
+        if (Facing != d.Facing) parts.Add("facing you");
+        if (LeftHanded) parts.Add("left-handed");
+        if (!LowStringOnTop) parts.Add("low string at the bottom");
+        if (!Hands) parts.Add("no hands");
+        if (!Ringing) parts.Add("no ringing");
+        if (!Bends) parts.Add("no string bends");
+        if (!Press) parts.Add("no pinch-in");
+        if (!Scales) parts.Add("no scale outlines");
+        if (!Theory) parts.Add("no theory labels");
+        if (!Numbers) parts.Add("no fret numbers");
+        if (Neck != d.Neck) parts.Add(Neck.Name + (Neck.ArchScale != 4 ? $", curve x{Neck.ArchScale:0.#}" : ""));
+        if (Frets != d.Frets) parts.Add($"{Frets} frets");
+        if (Strings != d.Strings) parts.Add($"{Strings} strings");
+        return parts.Count == 0 ? "base settings" : string.Join(", ", parts);
+    }
+}
+
+internal sealed record Shot(string Scene, Look Look, string? Label = null, Crop? Crop = null, double Offset = 0);
+
+internal sealed record Group(string Id, string Title, string About, List<Shot> Shots, bool Wide = false);

@@ -61,7 +61,7 @@ public static class FingeringPlanner
 {
     private const double Together = 0.002;
     private const float IndexStretch = 1.2f, PinkyStretch = 1.5f, PinkyUse = 0.25f, AnchorPull = 2.5f, BrokenLegato = 6f, BrokenSlide = 8f, Hop = 1.2f,
-        ShiftBase = 1.5f, ShiftFret = 0.5f, Impossible = 20f, LetGo = 0.8f, Guide = 0.4f, Squeeze = 0.05f, GuidedShift = 0.3f, Restruck = 1f, Reshaped = 1.2f, Known = 1f, Habit = 0.6f;
+        ShiftBase = 1.5f, ShiftFret = 0.5f, Impossible = 20f, LetGo = 0.8f, Guide = 0.4f, Squeeze = 0.05f, GuidedShift = 0.3f, Restruck = 1f, Reshaped = 1.2f, Known = 1f, Habit = 0.6f, PinkyBarre = 1.5f;
     private const double ShiftTime = 0.5, RingLongest = 4, RingOnce = 1;
     private const int Keep = 28;
 
@@ -262,9 +262,11 @@ public static class FingeringPlanner
     {
         var struck = new List<int>();
         int low = int.MaxValue, high = 0;
+        var open = new bool[Math.Max(strings, 1)];
         for (var k = 0; k < e.Count; k++)
         {
             ref readonly var note = ref notes[e.First + k];
+            if (note.Fret == 0 && (uint)note.String < (uint)open.Length) open[note.String] = true;
             if (!Fretted(note)) continue;
             struck.Add(e.First + k);
             low = Math.Min(low, note.Fret);
@@ -304,7 +306,7 @@ public static class FingeringPlanner
                 if (e.Ring.Length == 0)
                 {
                     var others = new List<Hold>();
-                    Enumerate([.. struck], notes, 2 * Known, others);
+                    Enumerate([.. struck], notes, 2 * Known, others, open);
                     foreach (var other in others.OrderBy(h => h.Cost + Pull(h.Position)).Take(Keep)) e.Holds.Add(other with { Cost = other.Cost + Pull(other.Position) });
                     return;
                 }
@@ -315,7 +317,7 @@ public static class FingeringPlanner
         if (e.Ring.Length > 0 && struck.Count + e.Ring.Length <= 4)
         {
             int[] all = [.. e.Ring, .. struck];
-            Enumerate(all, notes, 0, found);
+            Enumerate(all, notes, 0, found, open);
             // The shape they make together, as a chord book fingers it, is the one hands know.
             // (Not with a hammered or pulled-off note among them: that one is added to a shape, it doesn't make one.)
             if (all.Length >= 3 && !all.Any(i => notes[i].Has(Technique.HammerOn) || notes[i].Has(Technique.PullOff)))
@@ -333,7 +335,7 @@ public static class FingeringPlanner
                     }
             }
         }
-        if (struck.Count <= 4) Enumerate([.. struck], notes, 0, found);
+        if (struck.Count <= 4) Enumerate([.. struck], notes, 0, found, open);
         foreach (var hold in found.OrderBy(h => h.Cost + Pull(h.Position)).Take(Keep)) e.Holds.Add(hold with { Cost = hold.Cost + Pull(hold.Position) });
         if (e.Holds.Count == 0)
         {
@@ -344,13 +346,30 @@ public static class FingeringPlanner
     }
 
     /// <summary>Every assignment of fingers to <paramref name="set"/> a hand can make, with its cost, into <paramref name="found"/>.</summary>
-    private static void Enumerate(int[] set, Note[] notes, float extra, List<Hold> found)
+    /// <paramref name="open"/>: the strings that sound open with them (a finger can't lie across those).
+    private static void Enumerate(int[] set, Note[] notes, float extra, List<Hold> found, bool[] open)
     {
         var assigned = new sbyte[set.Length];
+        // A finger lying across strings stops every string between its notes at its fret: none of them may sound
+        // lower there (an open string, another finger's note behind it).
+        bool Lies()
+        {
+            for (var a = 0; a < set.Length; a++)
+                for (var b = a + 1; b < set.Length; b++)
+                {
+                    if (assigned[a] != assigned[b]) continue;
+                    int from = Math.Min(notes[set[a]].String, notes[set[b]].String), until = Math.Max(notes[set[a]].String, notes[set[b]].String);
+                    for (var on = from + 1; on < until; on++) if ((uint)on < (uint)open.Length && open[on]) return false;
+                    for (var q = 0; q < set.Length; q++)
+                        if (notes[set[q]].String > from && notes[set[q]].String < until && notes[set[q]].Fret < notes[set[a]].Fret) return false;
+                }
+            return true;
+        }
         void Next(int k, float cost)
         {
             if (k == set.Length)
             {
+                if (!Lies()) return;
                 // The index finger's fret, from the lowest note; and the same hold with the hand a fret higher (the
                 // index reaching back) or lower (the pinky reaching up).
                 int lowest = 0, highest = 0;
@@ -380,8 +399,8 @@ public static class FingeringPlanner
                     {
                         // One finger on two notes: lying across one fret.
                         if (other.Fret != note.Fret) ok = false;
-                        // (The index lies flat by nature; another finger does it when it has to.)
-                        else c += (Math.Abs(other.String - note.String) == 1 ? 0.3f : 0.6f) + (finger == 1 ? 0 : 0.35f);
+                        // (The index lies flat by nature; another finger does it when it has to, the little one hardly ever.)
+                        else c += (Math.Abs(other.String - note.String) == 1 ? 0.3f : 0.6f) + (finger == 1 ? 0 : finger == 4 ? PinkyBarre : 0.35f);
                         continue;
                     }
                     // Fingers in fret order; on one fret the lower string has the lower finger.

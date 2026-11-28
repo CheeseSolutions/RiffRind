@@ -79,6 +79,7 @@ if (args.Contains("--theory"))
 
 // --fingering <song file> [track] [--from seconds] [--to seconds]: the fingering the ghost hands play (docs/ghost-hands.md):
 // per note the string, fret, finger and the pick's stroke (v down, ^ up; * = the chart's own), and the hand's shifts.
+// --fingering <song file> --check: every part, start to end, for what a hand can't do (see below).
 // --fingering <song file> --score: every part fingered without the chart's fingers and hand positions, against them:
 // how often the planner agrees with the chart (the measure of the planner).
 if (args.Contains("--fingering"))
@@ -105,6 +106,61 @@ if (args.Contains("--fingering"))
         }
         return;
     }
+    if (args.Contains("--check"))
+    {
+        // --check: every part of the song, from start to end, for what a hand can't do or wouldn't: fingers jumping
+        // or crossing (as --motion), a hand spanning more than five frets, a finger lying across a string that
+        // sounds lower than its fret (it would stop it), barres by other fingers than the index (listed, not wrong),
+        // fretted notes without a finger.
+        foreach (var t in song.Tracks)
+        {
+            var c = new ChartData(song, t);
+            if (c.Notes.Length == 0) continue;
+            var faults = new SortedDictionary<string, List<double>>();
+            void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
+            for (var i = 0; i < c.Notes.Length; i++)
+                if (c.Notes[i].Fret > 0 && !c.Fingering.Picking[i] && c.Fingering.Fingers[i] is < 0 or > 4) Fault("fretted note without a finger", c.Notes[i].Time);
+            var pose = new Fretbuzz.Game.Hands.HandPose();
+            var before = pose;
+            var sounding = 0;
+            for (var time = 0.0; time < song.Length; time += 0.005)
+            {
+                c.Hands.At(time, ref pose);
+                while (sounding < c.Notes.Length && c.Notes[sounding].Time + Math.Max(c.Notes[sounding].Sustain, 0.15) < time - 8) sounding++;
+                float low = 99, high = 0;
+                for (var f = 0; f < 4; f++)
+                {
+                    if (pose[f].Placed >= 1 && before[f].Placed >= 1 && (Math.Abs(pose[f].Fret - before[f].Fret) > 0.75 || Math.Abs(pose[f].String - before[f].String) > 1))
+                        Fault($"finger {f + 1} jumps", time);
+                    if (pose[f].Press <= 0.9) continue;
+                    low = Math.Min(low, pose[f].Fret); high = Math.Max(high, pose[f].Fret);
+                    for (var g = f + 1; g < 4; g++)
+                    {
+                        if (pose[g].Press <= 0.9) continue;
+                        if (pose[g].Fret < pose[f].Fret - 0.5) Fault($"finger {g + 1} on a lower fret than finger {f + 1}", time);
+                        if (Math.Abs(pose[g].Fret - pose[f].Fret) < 0.5 && Math.Abs(pose[g].String - pose[f].String) < 0.5) Fault($"fingers {f + 1} and {g + 1} on one note", time);
+                    }
+                    if (pose[f].Barre < 0.5) continue;
+                    if (f > 0) Fault($"barre by finger {f + 1} (listed only)", time);
+                    for (var i = sounding; i < c.Notes.Length && c.Notes[i].Time <= time; i++)
+                    {
+                        ref readonly var n = ref c.Notes[i];
+                        // (Only what the string plays now: a newer note on it has ended the one before.)
+                        if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Picking[i] || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
+                        // (The finger takes a moment to let go when the lower note is struck.)
+                        if (time - n.Time > 0.06 && n.String > pose[f].String + 0.5 && n.String < pose[f].String + pose[f].Barre + 0.5 && n.Fret < pose[f].Fret - 0.5)
+                            Fault($"finger {f + 1} lies across a string sounding lower", time);
+                    }
+                }
+                if (high - low > 4.5 && low < 12) Fault("hand spans more than five frets", time);
+                before = pose;
+            }
+            Console.WriteLine($"{song.Info.Title} / {t.Name}: {(faults.Count == 0 ? "nothing found" : "")}");
+            foreach (var (what, at) in faults)
+                Console.WriteLine($"  {what}: {at.Count}x  {string.Join(" ", at.Take(12).Select(x => x.ToString("0.0")))}{(at.Count > 12 ? " ..." : "")}");
+        }
+        return;
+    }
     var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
     var chart = new ChartData(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
@@ -113,13 +169,13 @@ if (args.Contains("--fingering"))
     var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false) : chart.Fingering;
     if (args.Contains("--poses"))
     {
-        // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed).
+        // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
         var at = new Fretbuzz.Game.Hands.HandPose();
         for (var t = from; t < to; t += 0.05)
         {
             chart.Hands.At(t, ref at);
             Console.Write($"  {t,8:0.00}  pos {at.Position,5:0.0}");
-            for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0}");
+            for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0} b{at[f].Barre,3:0.0}");
             Console.Write($"  | tap f{at.Tap.Fret,5:0.0} s{at.Tap.String,4:0.0} p{at.Tap.Press,4:0.0} w{at.Tap.Placed,4:0.00}");
             Console.WriteLine();
         }

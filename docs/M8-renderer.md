@@ -88,6 +88,9 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   ▼ hammer-on, ▲ pull-off, ▼ under a bar tap, a light X dead note, a dark X edged light palm mute, a ring harmonic,
   two rings pinch harmonic, S/P slap and pop, chevrons for a bend (one per half step, up, or down for a released
   pre-bend), an arrow toward a slide's target (dashed: unpitched). An accent is a white frame around the gem.
+- **Look settings** (2026-11-28, `docs/look-settings.md`): the neck's shape is the gear's (presets or custom), the
+  curve's direction became the facing (`ViewOptions.Facing`; what follows about `MiddleForward` and `ArchScale` as a
+  constant is history), the fret wires stand on the board's side of the strings, fretted strings are pressed down.
 - **Neck shape** (2026-11-27, asked for by the user; presets and inlay styles later): `NeckShape` holds a real
   neck's measures (string gap at the nut and the bridge, radius at the nut and the bridge, so compound radii work),
   `ViewOptions.Neck` picks it (`NeckShape.LesPaul` by default: 7.0 → 10.4 mm, 12"; `NeckShape.Flat` is the old

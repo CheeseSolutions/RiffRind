@@ -27,14 +27,33 @@ public sealed class NeckShapeTests
     }
 
     [Fact]
-    public void Middle_forward_puts_the_outer_strings_behind_the_middle()
+    public void A_neck_facing_the_player_is_the_mirror_image_in_depth()
     {
-        var neck = new NeckGeometry(NeckShape.LesPaul, 0.2f, 0.14f, 6, middleForward: true);
+        var away = LesPaul;
+        var toward = new NeckGeometry(NeckShape.LesPaul, 0.2f, 0.14f, 6, NeckFacing.Toward);
         var along = FretScale.Wire(7);
-        Assert.Equal(0, neck.ArchZ(neck.RowY(2.5f, along), along), 5);
-        float inner = neck.ArchZ(neck.RowY(2, along), along), outer = neck.ArchZ(neck.RowY(0, along), along);
-        Assert.True(outer < inner && inner < 0);
-        Assert.Equal(outer, neck.ArchZ(neck.RowY(5, along), along), 5);
+        Assert.Equal(1, away.Face);
+        Assert.Equal(-1, toward.Face);
+        for (var row = 0f; row <= 5; row += 0.5f)
+            Assert.Equal(-away.ArchZ(away.RowY(row, along), along), toward.ArchZ(toward.RowY(row, along), along), 6);
+        Assert.True(toward.ArchZ(toward.RowY(2.5f, along), along) > 0);
+    }
+
+    [Fact]
+    public void A_rounder_board_and_a_stronger_exaggeration_curve_more()
+    {
+        var along = FretScale.Wire(7);
+        float Depth(NeckShape shape)
+        {
+            var neck = new NeckGeometry(shape, 0.2f, 0.14f, 6);
+            return -neck.ArchZ(neck.RowY(2.5f, along), along);
+        }
+        Assert.True(Depth(NeckShape.Strat) > Depth(NeckShape.LesPaul));
+        Assert.True(Depth(NeckShape.LesPaul) > Depth(NeckShape.Modern));
+        Assert.Equal(0, Depth(NeckShape.Classical));
+        Assert.Equal(Depth(NeckShape.LesPaul) / 4, Depth(NeckShape.LesPaul with { ArchScale = 1 }), 5);
+        Assert.All(NeckShape.Presets, p => Assert.NotEqual("", p.Id));
+        Assert.Equal(NeckShape.Presets.Count, NeckShape.Presets.Select(p => p.Id).Distinct().Count());
     }
 
     [Fact]

@@ -26,7 +26,8 @@ public sealed unsafe class GameWindow : IDisposable
     public static string ClipboardText => SDL_GetClipboardText() ?? "";
 
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
-    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0)
+    /// <param name="hidden">Never shown: a graphics context for drawing into <see cref="RenderTarget"/>s (tools).</param>
+    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false)
     {
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException($"SDL_Init: {SDL_GetError()}");
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -40,7 +41,8 @@ public sealed unsafe class GameWindow : IDisposable
             SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_MULTISAMPLESAMPLES, samples);
         }
         _window = SDL_CreateWindow(title, width, height,
-            SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY);
+            SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY
+            | (hidden ? SDL_WindowFlags.SDL_WINDOW_HIDDEN : 0));
         if (_window is null) throw new InvalidOperationException($"SDL_CreateWindow: {SDL_GetError()}");
         _context = SDL_GL_CreateContext(_window);
         if (_context is null) throw new InvalidOperationException($"SDL_GL_CreateContext: {SDL_GetError()}");

@@ -38,3 +38,9 @@
 - Added after the flows (2026-11-19): `Song.Lyrics` (Rocksmith vocals, PSARC and XML) with `LyricLines`;
   `ChordGuesser` + `ChordListener` and `IntonationScreen` in the tuner; `PlayDetection.WaitForNotes`; speed-up
   after a good round; `ProgressStore` (`progress/<profile>.json`); `GuitarWake` (guitar controls sleep and wake).
+
+## Amendment (2026-11-28): the neck's look is the gear's
+
+How the neck looks on the highway (shape preset or custom measures, thickness, frets) is saved with the gear
+(`Gear.Neck`, `NeckSettings`), not the profile: it is the instrument's. The profile keeps what is the human's:
+handedness, string order, which way the neck faces, what is switched on. See `docs/look-settings.md`.

@@ -23,3 +23,9 @@
 - A view with the hands costs about 0.1 ms more per frame here.
 - The planner runs twice per track when a chart opens.
 - Picking is a pick: fingerstyle, slap and pop wait for a hand that can show them.
+
+## Amendment (2026-11-28): the hands follow the facing
+
+"No direction setting" held for the hands alone. With `ViewSettings.Facing` the whole neck has one: facing away is the
+view described above; facing the player everything off the strings' plane is mirrored in depth, the hands with it.
+The fingertips' layout runs before the strings are drawn, so pressed strings can follow them (`docs/look-settings.md`).

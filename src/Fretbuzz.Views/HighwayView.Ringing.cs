@@ -47,6 +47,7 @@ public sealed partial class HighwayView
     {
         if (_rings.Length < chart.Strings) _rings = new StringRing[chart.Strings];
         Array.Clear(_rings);
+        if (!Options.Ringing) return;
         Span<int> latest = stackalloc int[chart.Strings];
         Span<double> attack = stackalloc double[chart.Strings];
         latest.Fill(-1);

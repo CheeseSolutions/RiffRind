@@ -64,6 +64,9 @@ public sealed class SettingsStore
     public IPlayerSettings Player(int player) => _players[Math.Clamp(player, 0, _players.Length - 1)];
     /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
     public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
+    /// <summary>The neck of player k's gear, or the default neck for someone without one (a guest, someone watching).</summary>
+    public NeckSettings NeckOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear.Neck : DefaultNeck;
+    private static readonly NeckSettings DefaultNeck = new();
 
     /// <summary>Adds a profile that isn't playing to the session, without an input (<see cref="Guests"/>).</summary>
     public void AddGuest(string profileId)
