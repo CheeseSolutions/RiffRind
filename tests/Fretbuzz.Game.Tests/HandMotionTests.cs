@@ -141,4 +141,61 @@ public class HandMotionTests
         var ring = At(chart, 1.5)[2];
         Assert.Equal((3f, 1f, 1f), (ring.String, ring.Barre, ring.Press));
     }
+
+    [Fact]
+    public void The_picking_hand_makes_one_trip_to_the_neck_for_taps_with_no_stroke_between()
+    {
+        // Tap, pull-off, hammer-on, tap again; then picked notes in quick succession.
+        var chart = Chart(new(1, 4, 12), new(1.3, 4, 17) { Techniques = Technique.Tap, Sustain = 0.1 }, new(1.5, 4, 12) { Techniques = Technique.PullOff },
+            new(1.7, 4, 15) { Techniques = Technique.HammerOn }, new(1.9, 4, 17) { Techniques = Technique.Tap, Sustain = 0.1 }, new(2.1, 4, 12) { Techniques = Technique.PullOff },
+            new(2.6, 3, 12), new(2.72, 3, 14), new(2.84, 3, 12), new(2.96, 3, 14));
+        // It rises once, stays, falls once: never back and forth.
+        var turns = 0;
+        float before = 0, direction = 0;
+        for (var t = 0.5; t < 3.2; t += 0.005)
+        {
+            var placed = At(chart, t).Tap.Placed;
+            var d = MathF.Abs(placed - before) < 1e-5f ? 0 : MathF.Sign(placed - before);
+            if (d != 0 && d != direction) { turns++; direction = d; }
+            before = placed;
+        }
+        Assert.Equal(2, turns);
+        Assert.Equal(1, At(chart, 1.6).Tap.Placed, 3);
+        Assert.Equal(0, At(chart, 2.56).Tap.Placed, 3);
+    }
+
+    [Fact]
+    public void A_dead_note_tapped_is_a_pick_scrape()
+    {
+        var chart = Chart(new Note(1, 0, 22) { Techniques = Technique.Tap | Technique.Mute, Sustain = 0.8, UnpitchedSlideTo = 7 });
+        var pose = At(chart, 1.4);
+        Assert.Equal((1f, 1f), (pose.Tap.Pick, pose.Tap.Placed));
+        Assert.InRange(pose.Tap.Fret, 8, 21);
+    }
+
+    [Fact]
+    public void A_natural_harmonic_is_touched_over_the_fret_wire()
+    {
+        var chart = Chart(new(1, 2, 12) { Techniques = Technique.Harmonic }, new(3, 2, 5));
+        Assert.Equal(1, At(chart, 1.02)[0].Wire + At(chart, 1.02)[1].Wire + At(chart, 1.02)[2].Wire + At(chart, 1.02)[3].Wire);
+        Assert.Equal(0, At(chart, 3.02)[0].Wire + At(chart, 3.02)[1].Wire + At(chart, 3.02)[2].Wire + At(chart, 3.02)[3].Wire);
+    }
+
+    [Fact]
+    public void A_shifting_hand_lets_go_with_all_its_fingers_at_once()
+    {
+        // Two notes left ringing, an open string, the same shape two frets lower: both fingers leave together.
+        Note Ring(double t, int s, int f) => new(t, s, f) { Techniques = Technique.LetRing, Sustain = 0.2 };
+        var chart = Chart(Ring(1, 3, 12), Ring(1.2, 5, 12), Ring(1.4, 3, 12), Ring(1.6, 2, 0), Ring(1.8, 3, 10), Ring(2.0, 5, 10), Ring(2.2, 3, 10));
+        int a = chart.Fingering.Fingers[0] - 1, b = chart.Fingering.Fingers[1] - 1;
+        double Leaves(int finger)
+        {
+            for (var t = 1.45; t < 1.8; t += 0.002) if (At(chart, t)[finger].Press < 0.5f) return t;
+            return double.NaN;
+        }
+        Assert.Equal(Leaves(a), Leaves(b), 2);
+        Assert.InRange(Leaves(a), 1.6, 1.75); // after the open string is struck
+        // And the one that plays later is already over its place when the first note there is struck.
+        Assert.Equal(10, At(chart, 1.8)[b].Fret, 1);
+    }
 }

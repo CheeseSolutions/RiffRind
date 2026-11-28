@@ -281,6 +281,37 @@ with 3 or 1 on the high E, the D as 1-3-2 throughout with 4 added on the high E'
 Open: a single note picked before its chord has been seen can still take the "wrong" finger of two good ones; the
 planner runs twice at load (its cost is not measured on its own; `--score` over Hurricane, which plans every part again blind, took 1.7 s as a whole before the second pass).
 
+## The right hand in one piece, the left hand moving as one (2026-11-28)
+
+The user after the round above: the picking hand's posture is odd (a photo of a pick held: the thumb flat over the
+pick, the point sticking out past its side); a tap is the index reaching out; in a pick scrape the pick is slanted;
+the right hand "goes spastic", jumps back several times and teleports at the end of its parts; the left hand is
+jumpier than natural down the sixths of Wanted Dead or Alive; natural harmonics are touched on the fret wire.
+
+- **The right hand's flicker** was a rule fighting a pose: the tap finger was made to be "back for the next
+  stroke" per stroke, so after a tap its presence went up and down with every picked note that followed. Now the
+  picking hand's time on the neck is planned once (`HandMotion.Visit`): taps with no stroke between them (and not
+  more than `Idle` apart) are one visit, with one way there (after the stroke before, at most 0.4 s) and one way
+  back (in time for the next stroke). `HandPose.Tap.Placed` rises once and falls once (a test counts the turns).
+- **A dead note "tapped"** (Hurricane's solo ends its tapping with one: low E, fret 22, sliding to 7) is a pick
+  scrape: `FingerPose.Pick`. The view takes the picking hand itself onto the neck for it, the pick slanted along
+  the string, and along the slide.
+- **A tap** is drawn with the index reaching out and the other fingers curled in (`DrawNeckHand(lone:)`).
+- **The pick grip** (`DrawPickingHand`): the forearm comes from the bridge's side over the bass strings, the back
+  of the hand faces the viewer, the index is curled with the pick on the side of its last bone, the thumb lies
+  nearly straight over the pick along the strings, the other fingers are a loose fist. The palm is solid like the
+  fretting hand's. The pick's point is a string gap's width inside the picture's edge, so the grip is in the picture.
+- **The left hand lurched** because each finger left for its next note at its own time (one finger of the shape
+  jumped, the hand followed it, then the next). Now, at a shift of the hand's position, every finger that isn't
+  where the new position has it, or whose next note is elsewhere soon, lets go at one moment (after the last note
+  before the shift, at most `ShiftLead` 0.3 s ahead) and goes along, to hover over its next note. A finger with
+  time to spare moves over up to 0.15 s instead of dashing and waiting.
+- **Natural harmonics** are touched over the fret wire (`FingerPose.Wire`), not behind it.
+
+Checked in the pose listing (`--fingering --poses`, which now prints the tap finger) and on screenshots; not yet
+by the user in motion. Open: the picking hand is drawn behind the strings and the other two over them; a tap that
+slides (Hurricane: 17 to 24) is followed as the chart has it.
+
 ## Stages
 
 | Stage | What | State |

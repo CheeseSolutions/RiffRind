@@ -120,6 +120,7 @@ if (args.Contains("--fingering"))
             chart.Hands.At(t, ref at);
             Console.Write($"  {t,8:0.00}  pos {at.Position,5:0.0}");
             for (var f = 0; f < 4; f++) Console.Write($"  | f{at[f].Fret,5:0.0} s{at[f].String,4:0.0} p{at[f].Press,4:0.0} w{at[f].Placed,4:0.0}");
+            Console.Write($"  | tap f{at.Tap.Fret,5:0.0} s{at.Tap.String,4:0.0} p{at.Tap.Press,4:0.0} w{at.Tap.Placed,4:0.00}");
             Console.WriteLine();
         }
         return;
