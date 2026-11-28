@@ -100,3 +100,5 @@ Effect behaviour:
 3. Load **Ambient**, play a chord and switch to **Lead** while it rings. The reverb tail should carry over, because the reverb's id is kept.
 4. Save a preset under your own name, restart the app, and load it again. The chain itself is also restored from settings.
 5. With several inputs, each one has its own chain.
+
+More effects (rotary, tape echo, spring reverb, pitch, built-in amp and cabinet, ...): [effects-2.md](effects-2.md).
