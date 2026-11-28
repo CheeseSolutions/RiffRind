@@ -296,7 +296,24 @@ public sealed partial class HighwayView
         for (var f = 0; f < 4; f++)
         {
             var whole = Lying(nears[f] - tips[f]) * WholeFinger(nears[f] - tips[f], HandRig.Fingers[HandRig.Index + f], scale) * presses[f];
-            if (whole > 0) knuckles.X += whole * (tips[f].X - Knuckle(f, knuckles).X);
+            if (whole <= 0) continue;
+            // As far as the other pressing fingers can still get to their frets without splaying further sideways than
+            // fingers do: the barring finger's first bone leans for the rest.
+            var shift = whole * (tips[f].X - Knuckle(f, knuckles).X);
+            var share = 1f;
+            for (var g = 0; g < 4; g++)
+            {
+                if (g == f || presses[g] <= 0.01f) continue;
+                ref readonly var bones = ref HandRig.Fingers[HandRig.Index + g];
+                var from = Knuckle(g, knuckles);
+                var ahead = MathF.Max(MathF.Abs(tips[g].Y - from.Y), 0.25f * bones.Length * scale);
+                var aside = tips[g].X - from.X;
+                var allowed = MathF.Max(MathF.Tan(bones.Spread + SplayBeyond) * ahead, MathF.Abs(aside));
+                // |aside - t * shift| <= allowed for the largest t in 0..1.
+                var most = shift > 0 ? (aside + allowed) / shift : (aside - allowed) / shift;
+                share = MathF.Min(share, float.Lerp(1, Math.Clamp(most, 0, 1), presses[g]));
+            }
+            knuckles.X += shift * share;
         }
         // No finger out of reach: the hand comes further around the neck for the furthest fingertip (the others curl more).
         var excess = 0f;
@@ -431,6 +448,9 @@ public sealed partial class HighwayView
         // The arm, fading out.
         hand.Add(wrist, palm * 2f, wrist - forward * (50 * scale) + volar * (10 * scale), palm * 2.1f, PalmOpacity, 0);
     }
+
+    /// <summary>How much further sideways than its own spread a finger leans from its knuckle for a barre's sake (radians).</summary>
+    private const float SplayBeyond = 0.1f;
 
     /// <summary>
     /// A point on a barring finger's line: <paramref name="along"/> from its <paramref name="tip"/> toward the last

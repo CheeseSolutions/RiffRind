@@ -65,7 +65,9 @@ full barre) and the other two bones hung past the neck's edge. Rebuilt after two
 lifted off the G, B and high E strings): a barre is a line along the fret (`BarrePoint`: straight across the strings
 at the tip's fret, on the board's curve). The last bone always lies on it; across many strings (`WholeFinger`) the
 middle bone does too and only the first runs on to the knuckle, and **the hand lines up with it**: the barring
-finger's knuckle goes to its fret, straight past the neck's edge, and the other fingers reach over to theirs. Over two
+finger's knuckle goes toward its fret past the neck's edge, as far as the other pressing fingers can still get to
+their frets without leaning further sideways than their spread and a little (`SplayBeyond`; the user: the middle
+finger "bends unreasonably"); the barring finger's first bone leans for the rest. Over two
 or three strings the rest of the finger still arches up to the knuckle as before. Bones keep their lengths.
 
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
