@@ -4,8 +4,8 @@ using Silk.NET.OpenGL;
 namespace Fretbuzz.Render;
 
 /// <summary>
-/// Rounded segments between two points, each end with its own radius and colour (a finger bone, a tapering palm),
-/// drawn instanced in one mesh. Meant for translucent bodies built from many overlapping segments (the ghost hands):
+/// Rounded segments between two points, each end with its own radius and colour, drawn instanced in one mesh (what the
+/// ghost hands hold and press: fingertip pads, the pick). Meant for translucent things built from overlapping segments:
 /// <see cref="Draw"/> first writes the whole batch's depth and then its colour, so only the surface nearest the
 /// camera shows and overlapping segments read as one body instead of darkening where they cross. The edges are more
 /// opaque than the faces (a rim), which keeps a faint body readable. Draw it after everything else in the picture.

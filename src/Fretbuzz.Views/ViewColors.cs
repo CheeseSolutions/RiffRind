@@ -17,7 +17,8 @@ public static class ViewColors
     /// <summary>A wrong attack on the note to play.</summary>
     public static readonly Vector4 Wrong = new(1f, 0.7f, 0.2f, 1);
     /// <summary>The ghost hands' body (faint: the notes show through) and the pick.</summary>
-    public static readonly Vector4 Hand = new(0.78f, 0.86f, 1f, 0.34f), Pick = new(1f, 0.85f, 0.4f, 0.95f);
+    public static readonly Vector4 Hand = new(0.78f, 0.86f, 1f, 0.34f), Pick = new(1f, 0.85f, 0.4f, 0.95f),
+        PalmMute = new(1f, 1f, 1f, 0.3f);
     /// <summary>Muted (dead) notes.</summary>
     public static readonly Vector4 Muted = new(0.55f, 0.55f, 0.6f, 1);
 }

@@ -36,6 +36,8 @@ public sealed partial class HighwayView : IDisposable
     private readonly HighwayCamera _camera = new();
     private float _camX, _camWidth = 4, _zoom = 1.1f, _halfView = 3;
     private Vector3 _eye;
+    /// <summary>Where bends and vibrato push the strings at the now line this frame (the strings and the fingers on them).</summary>
+    private Vector2[] _pulls = new Vector2[8];
     private Matrix4x4 _viewProj;
     private int _width, _height;
     private float _textScale;
@@ -105,14 +107,21 @@ public sealed partial class HighwayView : IDisposable
         // What the hands hold and press first: it shows through them.
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         // The picking hand is at the strings, or on the neck to tap: one fades into the other.
-        _pickingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * (1 - _tapping) }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
-        _tappingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence * _tapping }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
-        _frettingHand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * _handPresence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, over: true);
+        DrawHand(_pickingHand, _handPresence * (1 - _tapping), height);
+        DrawHand(_tappingHand, _handPresence * _tapping, height);
+        DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
         _shapes.Flush(width, height);
         _text.Flush(width, height);
         target.End();
+    }
+
+    /// <summary>A hand's body at <paramref name="presence"/> (0: not there, and not worth the pixels).</summary>
+    private void DrawHand(BodyBatch hand, float presence, int height)
+    {
+        if (presence <= 0.004f) return;
+        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
     }
 
     // ---------------- camera ----------------

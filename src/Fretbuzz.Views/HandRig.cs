@@ -2,8 +2,9 @@ using System.Numerics;
 
 namespace Fretbuzz.Views;
 
-/// <summary>A finger's bones in millimetres, from the knuckle to the tip, and its thickness at the knuckle.</summary>
-internal readonly record struct FingerBones(float Proximal, float Middle, float Distal, float Radius)
+/// <summary>A finger's bones in millimetres, from the knuckle to the tip, its thickness at the knuckle, and how far it
+/// spreads sideways at the knuckle (radians, either way).</summary>
+internal readonly record struct FingerBones(float Proximal, float Middle, float Distal, float Radius, float Spread)
 {
     public float Length => Proximal + Middle + Distal;
 }
@@ -29,25 +30,14 @@ internal static class HandRig
     /// <summary>Index to pinky: how far behind the middle finger's knuckle each knuckle lies (mm): they form an arc.</summary>
     public static ReadOnlySpan<float> KnuckleBack => [3, 0, 5, 15];
 
-    /// <summary>
-    /// The knuckle of finger <paramref name="finger"/> (0 = index … 3 = pinky) of a hand whose knuckle row has its
-    /// middle at <paramref name="middle"/>: <paramref name="across"/> points from the index to the pinky,
-    /// <paramref name="forward"/> from the wrist to the fingers.
-    /// </summary>
-    public static Vector3 Knuckle(Vector3 middle, Vector3 across, Vector3 forward, int finger, float scale) =>
-        middle + across * ((finger - 1.5f) * KnuckleGap * scale) - forward * (KnuckleBack[finger] * scale);
-
-    /// <summary>The wrist of that hand.</summary>
-    public static Vector3 Wrist(Vector3 middle, Vector3 forward, float scale) => middle - forward * (PalmLength * scale);
-
     /// <summary>Thumb, index, middle, ring, pinky.</summary>
     public static readonly FingerBones[] Fingers =
     [
-        new(38, 30, 24, 10f),
-        new(40, 23, 18, 8.5f),
-        new(44, 27, 19, 8.5f),
-        new(41, 25, 18, 8f),
-        new(32, 18, 16, 7f),
+        new(38, 30, 24, 10f, 0.6f),
+        new(40, 23, 18, 8.5f, 0.38f),
+        new(44, 27, 19, 8.5f, 0.24f),
+        new(41, 25, 18, 8f, 0.24f),
+        new(32, 18, 16, 7f, MaxSpread),
     ];
 
     /// <summary>
@@ -94,13 +84,14 @@ internal static class HandRig
         return reached;
     }
 
-    /// <summary>How far a finger spreads sideways at its knuckle at most, and how far the knuckle bends back and forward (radians).</summary>
+    /// <summary>How far the freest finger (the little one) spreads sideways at its knuckle; the index nearly as far, the
+    /// middle and ring fingers about half (<see cref="FingerBones.Spread"/>). And how far a knuckle bends back and forward (radians).</summary>
     public const float MaxSpread = 0.42f, KnuckleExtend = 0.3f, KnuckleFlex = 1.6f;
 
     /// <summary>
     /// Bends a finger of a hand toward <paramref name="tip"/> as a real finger can: it leaves the
     /// <paramref name="knuckle"/> along <paramref name="forward"/> (from the wrist to the fingers), spreads sideways along
-    /// <paramref name="across"/> by at most <see cref="MaxSpread"/>, and bends only toward <paramref name="volar"/> (the
+    /// <paramref name="across"/> by at most its <see cref="FingerBones.Spread"/>, and bends only toward <paramref name="volar"/> (the
     /// palm's side): at the knuckle between a little backward and a right angle, at the outer joints together. The three
     /// directions are unit vectors at right angles. A tip no such finger gets to is met as nearly as it can: false.
     /// </summary>
@@ -112,7 +103,7 @@ internal static class HandRig
         // Sideways first: the plane the finger bends in.
         // (A tip beside or behind the knuckle asks for no more spread than one a quarter finger ahead.)
         var wanted = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * (l1 + l2 + l3)));
-        var spread = Math.Clamp(wanted, -MaxSpread, MaxSpread);
+        var spread = Math.Clamp(wanted, -bones.Spread, bones.Spread);
         var along = forward * MathF.Cos(spread) + across * MathF.Sin(spread);
         float u = Vector3.Dot(to, along), v = Vector3.Dot(to, volar);
         var d = MathF.Sqrt(u * u + v * v);

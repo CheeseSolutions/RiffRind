@@ -9,7 +9,7 @@ namespace Fretbuzz.Render;
 /// segment as its own mesh, the body is one surface: for every pixel inside the body's bounds the shader walks along
 /// the line of sight to the surface of the blended segments (a distance field). Each segment's ends have their own
 /// radius and opacity, so a body can fade out (toward a wrist). Outlines are more opaque than faces (a rim).
-/// Draw it after everything else in the picture; it is tested against the picture's depth and writes its own.
+/// Draw it after everything else in the picture: it goes over all of it, whatever is in front (a ghost seen through things).
 /// Fill per frame, then <see cref="Draw"/>; nothing allocates.
 /// </summary>
 public sealed class BodyBatch : IDisposable
@@ -157,17 +157,16 @@ public sealed class BodyBatch : IDisposable
     /// Draws the body in <paramref name="color"/> (its alpha: how opaque its faces are). <paramref name="blend"/>:
     /// how far apart surfaces start to melt together; <paramref name="rim"/>: how much more opaque the outline is.
     /// <paramref name="height"/>: the picture's height in pixels, <paramref name="fov"/>: the camera's vertical field of view.
-    /// <paramref name="over"/>: drawn over the whole picture, whatever is in front of the body (a ghost seen through things).
     /// </summary>
     public void Draw(Matrix4x4 viewProj, Vector3 eye, Vector3 light, Vector4 color, float blend, int height, float fov,
-        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f, bool over = false)
+        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f)
     {
         if (_count == 0 || !Matrix4x4.Invert(viewProj, out var inverse)) return;
         var center = (_min + _max) / 2;
         var radius = (_max - _min).Length() / 2 + blend;
         _gl.Enable(EnableCap.DepthTest);
-        _gl.DepthFunc(over ? DepthFunction.Always : DepthFunction.Lequal);
-        _gl.DepthMask(!over);
+        _gl.DepthFunc(DepthFunction.Always);
+        _gl.DepthMask(false);
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
         _gl.UseProgram(_program);

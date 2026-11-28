@@ -1,3 +1,5 @@
+using Fretbuzz.Game;
+
 namespace Fretbuzz.Views.Tests;
 
 public class BendLabelTests

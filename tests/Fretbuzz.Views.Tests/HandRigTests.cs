@@ -84,7 +84,7 @@ public class HandRigTests
             Vector3 b1 = Vector3.Normalize(joints[1] - joints[0]), b2 = Vector3.Normalize(joints[2] - joints[1]), b3 = Vector3.Normalize(joints[3] - joints[2]);
             // Sideways only at the knuckle, and little.
             var spread = MathF.Asin(Math.Clamp(Vector3.Dot(b1, across), -1, 1));
-            Assert.InRange(MathF.Abs(spread), 0, HandRig.MaxSpread + 1e-3f);
+            Assert.InRange(MathF.Abs(spread), 0, bones.Spread + 1e-3f);
             // The knuckle: from a little back to a right angle forward, toward the palm.
             var flex = MathF.Atan2(Vector3.Dot(b1, volar), Vector3.Dot(b1, forward * MathF.Cos(spread) + across * MathF.Sin(spread)));
             Assert.InRange(flex, -HandRig.KnuckleExtend - 1e-3f, HandRig.KnuckleFlex + 1e-3f);

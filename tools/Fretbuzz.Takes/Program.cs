@@ -127,14 +127,14 @@ if (args.Contains("--fingering"))
     }
     if (args.Contains("--motion"))
     {
-        // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than a fret in 10 ms,
+        // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than half a fret
         // or a string in 5 ms), and pressing fingers that cross (a higher finger on a lower fret).
         var pose = new Fretbuzz.Game.Hands.HandPose();
         var before = pose;
         chart.Hands.At(from, ref before);
         int fast = 0, crossed = 0;
         double lastFast = -1, lastCross = -1;
-        for (var t = from + 0.005; t < Math.Min(to, song.Info.Length); t += 0.005)
+        for (var t = from + 0.005; t < Math.Min(to, song.Length); t += 0.005)
         {
             chart.Hands.At(t, ref pose);
             for (var f = 0; f < 4; f++)

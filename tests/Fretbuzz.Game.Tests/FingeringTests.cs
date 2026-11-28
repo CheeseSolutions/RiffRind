@@ -178,4 +178,23 @@ public class FingeringTests
         var f = Plan([Ring(1, 3, 2), Ring(1.2, 4, 3), .. D(2, 2), .. D(2.2, 3), .. D(2.4, 2)]);
         Assert.Equal([1, 3, 1, 3, 2, 1, 3, 4, 1, 3, 2], f.Fingers.Select(x => (int)x));
     }
+
+    [Fact]
+    public void A_slide_that_outlasts_the_next_notes_does_not_leave_the_hand_where_it_ends()
+    {
+        var plan = Plan([new Note(1, 0, 5) { Sustain = 1, SlideTo = 9 }, new Note(1.5, 3, 7), new Note(2.5, 3, 7), new Note(3, 3, 7)]);
+        var positions = plan.Positions;
+        for (var p = 1; p < positions.Length; p++) Assert.True(positions[p].Time > positions[p - 1].Time);
+        Assert.InRange(plan.PositionAt(2.6), 4, 7);
+    }
+
+    [Fact]
+    public void A_finger_the_chart_gives_one_note_of_two_is_kept()
+    {
+        // A double stop the planner would play with the index and the ring finger: the chart wants the middle on one.
+        var free = Plan([new Note(1, 2, 5), new Note(1, 3, 7)]);
+        var want = (sbyte)(free.Fingers[1] == 4 ? 3 : 4);
+        var plan = Plan([new Note(1, 2, 5), new Note(1, 3, 7) { Finger = want }]);
+        Assert.Equal(want, plan.Fingers[1]);
+    }
 }

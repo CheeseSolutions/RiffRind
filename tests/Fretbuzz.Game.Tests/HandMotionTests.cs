@@ -29,7 +29,6 @@ public class HandMotionTests
             Assert.Equal(1, finger.Press);
             Assert.Equal(note.Fret, finger.Fret, 3);
             Assert.Equal(note.String, finger.String, 3);
-            Assert.Equal(i, finger.Note);
         }
     }
 
@@ -46,7 +45,7 @@ public class HandMotionTests
     }
 
     [Fact]
-    public void Fingers_move_no_faster_than_a_hand()
+    public void Fingers_never_jump()
     {
         var chart = Chart(new(1, 0, 5), new(1.2, 0, 8), new(1.4, 1, 5), new(1.6, 1, 7), new(1.8, 3, 5), new(2.0, 5, 8), new(2.2, 0, 5));
         var before = At(chart, 0.99);
@@ -121,8 +120,20 @@ public class HandMotionTests
     public void The_hand_shifts_between_its_positions()
     {
         var chart = Chart(new(1, 2, 2), new(3, 2, 12));
+        Assert.NotEqual(chart.Fingering.PositionAt(1), chart.Fingering.PositionAt(3));
         Assert.Equal(chart.Fingering.PositionAt(1), At(chart, 1.5).Position, 3);
         Assert.Equal(chart.Fingering.PositionAt(3), At(chart, 3).Position, 3);
+        // On its way in between, not all at once.
+        var before = At(chart, 1.5).Position;
+        var between = false;
+        for (var t = 1.5; t < 3; t += 0.005)
+        {
+            var now = At(chart, t).Position;
+            Assert.InRange(MathF.Abs(now - before), 0, 0.6f);
+            between |= now > chart.Fingering.PositionAt(1) + 1 && now < chart.Fingering.PositionAt(3) - 1;
+            before = now;
+        }
+        Assert.True(between);
     }
 
     [Fact]
@@ -188,6 +199,7 @@ public class HandMotionTests
         Note Ring(double t, int s, int f) => new(t, s, f) { Techniques = Technique.LetRing, Sustain = 0.2 };
         var chart = Chart(Ring(1, 3, 12), Ring(1.2, 5, 12), Ring(1.4, 3, 12), Ring(1.6, 2, 0), Ring(1.8, 3, 10), Ring(2.0, 5, 10), Ring(2.2, 3, 10));
         int a = chart.Fingering.Fingers[0] - 1, b = chart.Fingering.Fingers[1] - 1;
+        Assert.NotEqual(a, b);
         double Leaves(int finger)
         {
             for (var t = 1.41; t < 1.8; t += 0.002) if (At(chart, t)[finger].Press < 0.5f) return t;
@@ -220,5 +232,55 @@ public class HandMotionTests
             before = barre;
         }
         Assert.Equal(1, At(chart, 2.2)[2].Barre);
+    }
+
+    [Fact]
+    public void A_finger_gets_up_from_a_barre_gradually_for_its_next_note()
+    {
+        var chart = Chart(new Note(2, 3, 7) { Finger = 3, Sustain = 0.3 }, new Note(2, 4, 7) { Finger = 3, Sustain = 0.3 }, new Note(2.8, 4, 8) { Finger = 3 });
+        Assert.Equal(1, At(chart, 2.2)[2].Barre);
+        var before = At(chart, 2.2)[2].Barre;
+        for (var t = 2.2; t < 3; t += 0.005)
+        {
+            var barre = At(chart, t)[2].Barre;
+            Assert.InRange(MathF.Abs(barre - before), 0, 0.25f);
+            before = barre;
+        }
+        Assert.Equal(0, At(chart, 2.8)[2].Barre, 3);
+    }
+
+    [Theory]
+    [InlineData(6, "none")]
+    [InlineData(6, "open")]
+    [InlineData(6, "taps")]
+    [InlineData(4, "notes")]
+    [InlineData(8, "notes")]
+    [InlineData(1, "notes")]
+    public void Any_chart_has_hands(int strings, string what)
+    {
+        Note[] notes = what switch
+        {
+            "none" => [],
+            "open" => [new(1, 0, 0), new(1.5, 1, 0), new(2, 0, 0)],
+            "taps" => [new(1, 0, 12) { Techniques = Technique.Tap }, new(1.5, 0, 15) { Techniques = Technique.Tap }],
+            _ => [new(1, 0, 3), new(1.25, strings - 1, 5), new(1.5, strings / 2, 7), new(1.5, strings - 1, 7), new(2, 0, 1) { Sustain = 1, SlideTo = 12 }],
+        };
+        var tuning = new int[strings];
+        for (var s = 0; s < strings; s++) tuning[s] = 28 + 5 * s;
+        var track = new Track { Name = "Part", Tuning = tuning, Notes = [.. notes] };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        var pick = new PickPose();
+        for (var t = 0.0; t < 4; t += 0.01)
+        {
+            var pose = At(chart, t);
+            chart.Picking.At(t, ref pick);
+            Assert.True(float.IsFinite(pose.Position) && float.IsFinite(pose.Presence) && float.IsFinite(pick.Row) && float.IsFinite(pick.Through));
+            for (var f = 0; f < 4; f++)
+            {
+                Assert.True(float.IsFinite(pose[f].Fret) && float.IsFinite(pose[f].String) && float.IsFinite(pose[f].Barre));
+                Assert.InRange(pose[f].String, 0, strings - 1);
+                Assert.InRange(pose[f].Press, 0, 1);
+            }
+        }
     }
 }

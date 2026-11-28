@@ -158,6 +158,16 @@ public static class FingeringPlanner
             while (ringing.Count > 3) ringing.RemoveAt(0);
             e.Ring = [.. ringing.Select(r => r.Note)];
             Candidates(e, notes, strings, useChart ? hands : [], useChart);
+            // Where the chart fingers only some of the notes, those fingers are still what it wants.
+            if (useChart && !e.Fixed)
+                for (var h = 0; h < e.Holds.Count; h++)
+                {
+                    var hold = e.Holds[h];
+                    var against = 0;
+                    for (var k = 0; k < hold.Notes.Length; k++)
+                        if (hold.Notes[k] >= e.First && notes[hold.Notes[k]].Finger is >= 1 and <= 4 && notes[hold.Notes[k]].Finger != hold.Fingers[k]) against++;
+                    if (against > 0) e.Holds[h] = hold with { Cost = hold.Cost + against * 2 * Known };
+                }
             if (e.Holds.Count > 0) events.Add(e);
             for (var k = i; k < j; k++)
             {
@@ -230,7 +240,8 @@ public static class FingeringPlanner
                     fromChart[note] = e.Fixed;
                 }
                 if (positions.Count == 0 || positions[^1].Fret != hold.Position) positions.Add(new HandShift(e.Time, hold.Position));
-                if (e.Slide != 0 && hold.Position + e.Slide >= 1) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide));
+                // (Where a slide takes the hand, unless other notes are played before it gets there.)
+                if (e.Slide != 0 && hold.Position + e.Slide >= 1 && (n + 1 >= events.Count || e.SlideEnd <= events[n + 1].Time)) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide));
             }
         }
         return new Fingering(fingers, picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil);
@@ -286,7 +297,7 @@ public static class FingeringPlanner
                 sbyte[] hold = [.. struck.Select(i => (sbyte)perString[notes[i].String])];
                 var position = PositionOf(struck, notes, hold);
                 e.Holds.Add(new Hold(position, [.. struck], hold, Pull(position) - (e.Ring.Length > 0 ? Known : 0)));
-                // With notes ringing under it the other ways stay open (the hand may keep the fingers it has down).
+                // (More notes than there are other ways worth trying.)
                 if (struck.Count > 4) return;
                 // Nothing rings: the book's way first, the others (dearer) for a hand that keeps most of its fingers
                 // where they were (a sus4 out of the chord adds the little finger).

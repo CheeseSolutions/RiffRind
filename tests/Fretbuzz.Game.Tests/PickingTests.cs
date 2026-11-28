@@ -77,4 +77,32 @@ public class PickingTests
         }
         Assert.True(low < 1.7 && high > 2.3);
     }
+
+    [Fact]
+    public void The_stroke_after_a_tremolo_is_counted_from_the_beat_like_any_other()
+    {
+        // A tremolo that lasts until the next note, which is off the beat in eighths: up, then down on the beat.
+        var chart = Chart([new(1, 2, 5) { Techniques = Technique.Tremolo, Sustain = 0.75 }, new(1.75, 2, 7), new(2, 2, 5)]);
+        Assert.True(chart.Picking.Events[1].Up);
+        Assert.False(chart.Picking.Events[2].Up);
+    }
+
+    [Fact]
+    public void A_wide_strum_right_after_a_note_does_not_confuse_the_pick()
+    {
+        Note[] notes = [new(1, 0, 3), .. Enumerable.Range(0, 6).Select(s => new Note(1.01, s, 3))];
+        var chart = Chart(notes);
+        var pose = new PickPose();
+        // (The two strokes overlap: the pick goes over to the strum once, it doesn't flicker between them.)
+        var before = float.NaN;
+        var jumps = 0;
+        for (var t = 0.9; t < 1.2; t += 0.001)
+        {
+            chart.Picking.At(t, ref pose);
+            Assert.True(float.IsFinite(pose.Row));
+            if (!float.IsNaN(before) && MathF.Abs(pose.Row - before) > 1) jumps++;
+            before = pose.Row;
+        }
+        Assert.InRange(jumps, 0, 1);
+    }
 }

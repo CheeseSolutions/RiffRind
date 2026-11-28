@@ -85,7 +85,8 @@ public sealed class Picking
                 {
                     // In a run: where the note is in its beat, counted in the run's note length. Even: down.
                     while (beat + 1 < beats.Length && beats[beat + 1].Time <= time + 0.01) beat++;
-                    var step = Math.Min(since, until);
+                    // (After a tremolo the run's step is counted from its start: its end is where the next note is.)
+                    var step = Math.Max(Math.Min(events.Count > 0 ? time - events[^1].Time : double.MaxValue, until), 0.03);
                     if (beats.Length > 1 && beats[beat].Time <= time + 0.01)
                     {
                         var length = beat + 1 < beats.Length ? beats[beat + 1].Time - beats[beat].Time : beats[beat].Time - beats[beat - 1].Time;
@@ -111,15 +112,10 @@ public sealed class Picking
     {
         pose = default;
         if (Events.Length == 0) return;
-        // A stroke is centred on its note: the next event is the first that hasn't begun.
-        var n = 0;
-        int lo = 0, hi = Events.Length;
-        while (lo < hi)
-        {
-            var mid = (lo + hi) / 2;
-            if (Events[mid].Time - Length(Events[mid]) / 2 <= time) lo = mid + 1; else hi = mid;
-        }
-        n = lo;
+        // A stroke is centred on its note: the next event is the first that hasn't begun. (Found by the notes' times,
+        // which are in order; a wide strum begins earlier than a single note just before it.)
+        var n = ChartData.LowerBound(Events, time + 1e-9, static e => e.Time);
+        if (n < Events.Length && Events[n].Time - Length(Events[n]) / 2 <= time) n++;
         if (n == 0)
         {
             pose.Row = From(Events[0]);
@@ -164,9 +160,5 @@ public sealed class Picking
         pose.Mute = (float)was;
     }
 
-    private static double Ease(double u)
-    {
-        u = Math.Clamp(u, 0, 1);
-        return u * u * u * (u * (u * 6 - 15) + 10);
-    }
+    private static double Ease(double u) => Easing.Smoother(u);
 }

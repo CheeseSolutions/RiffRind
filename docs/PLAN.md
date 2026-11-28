@@ -222,7 +222,7 @@ fretbuzz/
   - Recording needs taps that **never drop**: larger rings (seconds), a dedicated writer thread, and a dropped-sample counter surfaced in the UI.
   - The DI recording should be the exact engine input (before gain), so re-amping reproduces the take.
 
-- **Ghost hands** (asked for 2026-11-27): translucent hands on the highway showing fingering, shifts, picking and tapping. Stages G1–G5 in [ghost-hands.md](ghost-hands.md).
+- **Ghost hands** (asked for 2026-11-27): translucent hands on the highway showing fingering, shifts, picking and tapping. Built 2026-11-27/28 ([ghost-hands.md](ghost-hands.md), [ADR 0017](adr/0017-ghost-hands.md)); open: thumb, fingerstyle, slap/pop, the view with the low string at the bottom.
 
 ## 9c. Open verification (postponed by the user)
 

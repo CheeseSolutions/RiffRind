@@ -80,7 +80,8 @@ public sealed partial class HighwayView
         DrawEnds(chart.Strings);
         // The strings at the now line, pulled where a bend or a vibrato pushes them, shimmering where they ring: the
         // string as it is now, and a faint blur as far as it swings either way.
-        Span<Vector2> pulls = stackalloc Vector2[chart.Strings];
+        if (_pulls.Length < chart.Strings) _pulls = new Vector2[chart.Strings];
+        var pulls = _pulls.AsSpan(0, chart.Strings);
         StringPulls(chart, time, pulls);
         StringRings(chart, time);
         for (var s = 0; s < chart.Strings; s++)
