@@ -390,14 +390,28 @@ pointed at. The pick was a cone; it is a standard pick's outline now (`PickOutli
 flat, drawn over the hand that holds it (`ShapeBatch`), and it leans toward the low strings (`PickLean`) so that
 one sees its face coming down onto the string rather than its edge end-on.
 
+**The pick among the strings (2026-11-28, the user: it was drawn over all the strings).** The pick is a flat shape
+in the picture's space now (`Render.FlatBatch`: coloured triangles, depth-tested), its edge thin capsules: the
+strings in front of its body hide it, its point comes through between them at a stroke (`PickThrough`), and the
+thumb lies over it.
+
+Looked into, and not glitches of the hands:
+- The tap "sliding 17 → 24" in Hurricane's solo is the chart's (an unpitched slide out of the tap, then the pick
+  scrape from 22 down to 7). `tools/Fretbuzz.Takes --chart` lists slides now.
+- The gems that vanish at Hurricane's double stop are a missed sustained note's (the screenshots are taken with
+  nobody playing); the same with the hands off.
+- The seven "jumps" `--motion` counted in Hurricane's lead are the solo's own leaps (12 frets in 0.16 s, 5 frets
+  between two sixteenths). A rushed finger now leaves its note after half a touch, which gives it a little longer
+  for the way; the tool's limit is 0.75 fret per 5 ms. Two leaps are still counted (5 frets in 0.12 s): the hand
+  is as fast as the chart asks.
+
 **Open:**
 - With the low string at the bottom (not the user's setting) the fretting hand comes over the strings from above
   and lies over the notes arriving; its palm is cut off there. Never judged by anyone.
 - Bass: fingerstyle, slap and pop are drawn as a pick; the planner's positions agree with the chart's 80 % of the time.
 - The thumb doesn't fret; harmonics are touched at the wire but pressed like notes otherwise.
 - Wait mode and practice speed: the hands follow the song's time, which is what those change; not looked at.
-- The three hands each compile the same shader; a tap sliding 17 → 24 in Hurricane; notes hidden behind the hand
-  at Hurricane's double stop.
+- The three hands each compile the same shader.
 
 ## Stages
 

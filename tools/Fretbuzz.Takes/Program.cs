@@ -127,8 +127,9 @@ if (args.Contains("--fingering"))
     }
     if (args.Contains("--motion"))
     {
-        // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than half a fret
-        // or a string in 5 ms), and pressing fingers that cross (a higher finger on a lower fret).
+        // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than three
+        // quarters of a fret or a string in 5 ms; the fastest shifts a chart asks for peak at 0.6-0.7: Hurricane's solo
+        // goes 12 frets in 0.16 s), and pressing fingers that cross (a higher finger on a lower fret).
         var pose = new Fretbuzz.Game.Hands.HandPose();
         var before = pose;
         chart.Hands.At(from, ref before);
@@ -139,7 +140,7 @@ if (args.Contains("--fingering"))
             chart.Hands.At(t, ref pose);
             for (var f = 0; f < 4; f++)
             {
-                if (pose[f].Placed >= 1 && before[f].Placed >= 1 && (Math.Abs(pose[f].Fret - before[f].Fret) > 0.5 || Math.Abs(pose[f].String - before[f].String) > 1) && t - lastFast > 0.05)
+                if (pose[f].Placed >= 1 && before[f].Placed >= 1 && (Math.Abs(pose[f].Fret - before[f].Fret) > 0.75 || Math.Abs(pose[f].String - before[f].String) > 1) && t - lastFast > 0.05)
                 {
                     fast++; lastFast = t;
                     Console.WriteLine($"  {t,8:0.000}  finger {f + 1} jumps: fret {before[f].Fret:0.0} -> {pose[f].Fret:0.0}, string {before[f].String:0.0} -> {pose[f].String:0.0}");
@@ -195,7 +196,7 @@ if (args.Contains("--chart"))
         var g = chart.Groups[gi];
         if (g.Time < from || g.Time > to) continue;
         var notes = string.Join(" ", Enumerable.Range(g.First, g.Count).Where(i => chart.GroupOfNote[i] == gi).Select(i => chart.Notes[i])
-            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}{(n.Bend is { Length: > 0 } b ? " bend[" + string.Join(" ", b.Select(p => $"{p.Time - n.Time:0.00}:{p.Semitones:0.#}")) + "]" : "")}"));
+            .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}{(n.SlideTo >= 0 ? $" slide>{n.SlideTo}" : "")}{(n.UnpitchedSlideTo >= 0 ? $" slide~>{n.UnpitchedSlideTo}" : "")}{(n.Bend is { Length: > 0 } b ? " bend[" + string.Join(" ", b.Select(p => $"{p.Time - n.Time:0.00}:{p.Semitones:0.#}")) + "]" : "")}"));
         Console.WriteLine($"  #{gi,-4} {g.Time,8:0.000}  {notes,-40} {(g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))))}");
     }
     return;

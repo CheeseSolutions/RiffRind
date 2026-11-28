@@ -29,6 +29,8 @@ public sealed partial class HighwayView : IDisposable
     private readonly BodyBatch _frettingHand, _pickingHand, _tappingHand;
     /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
     private readonly CapsuleBatch _handMarks;
+    /// <summary>The pick: flat, among the strings (they hide what of it is behind them).</summary>
+    private readonly FlatBatch _pickShape;
     private readonly TextBatch _text;
     /// <summary>Technique marks drawn over the picture (bend arrows, vibrato waves), under the text.</summary>
     private readonly ShapeBatch _shapes;
@@ -53,7 +55,8 @@ public sealed partial class HighwayView : IDisposable
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
         _tappingHand = new BodyBatch(renderer);
-        _handMarks = new CapsuleBatch(renderer, 64);
+        _handMarks = new CapsuleBatch(renderer, 96);
+        _pickShape = new FlatBatch(renderer, 32);
         _text = new TextBatch(renderer, font);
         _shapes = new ShapeBatch(renderer, 16384);
     }
@@ -105,6 +108,7 @@ public sealed partial class HighwayView : IDisposable
         _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.
+        _pickShape.Draw(_viewProj);
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         // The picking hand is at the strings, or on the neck to tap: one fades into the other.
         DrawHand(_pickingHand, _handPresence * (1 - _tapping), height);
@@ -186,6 +190,7 @@ public sealed partial class HighwayView : IDisposable
         _pickingHand.Dispose();
         _tappingHand.Dispose();
         _handMarks.Dispose();
+        _pickShape.Dispose();
         _text.Dispose();
         _shapes.Dispose();
     }

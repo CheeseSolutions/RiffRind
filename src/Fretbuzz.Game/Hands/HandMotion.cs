@@ -328,7 +328,9 @@ public sealed class HandMotion
                 var again = next.Fret == on.EndFret && Math.Abs(next.String - on.String) < 0.5f;
                 release = Math.Min(release, again ? next.Start : next.Start - Strike - Travel(next.Fret - on.EndFret, next.String - on.String));
             }
-            release = Math.Max(release, on.Start + Touch);
+            // (Rushed to its next note, it is off this one sooner: half a touch.)
+            var rushed = hasNext && holds[n].Start - Strike - (on.Start + Touch) < Travel(holds[n].Fret - on.EndFret, holds[n].String - on.String);
+            release = Math.Max(release, on.Start + (rushed ? Touch / 2 : Touch));
             var slid = on.EndFret == on.Fret ? 0 : (float)Easing.Slide((time - on.Start) / Math.Max(1e-3, on.End - on.Start));
             var fret = on.Fret + (on.EndFret - on.Fret) * slid;
             if (time < release)

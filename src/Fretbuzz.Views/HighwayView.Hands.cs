@@ -53,6 +53,7 @@ public sealed partial class HighwayView
         _handMarks.Clear();
         _tappingHand.Clear();
         _tapping = 0;
+        _pickShape.Clear();
         // (A jump in time, back or far ahead: no catching up, the hands are where they are.)
         var passed = time - _handsTime;
         _handFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / PalmLag)) : 1;
@@ -158,13 +159,13 @@ public sealed partial class HighwayView
         var pickY = RowHeight(_pickPose.Row, n, pickX);
         // Through the strings at a stroke, lifted off them in between.
         // (On the strings' far side, like the fretting fingers: the picture looks at the guitar from the player's side.)
-        _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) - 0.02f - (1 - _pickPose.Through) * 0.1f);
+        _pick = new Vector3(pickX, pickY, LineZ(pickX, pickY) + PickThrough - (1 - _pickPose.Through) * (PickThrough + 0.1f));
         var tapAlong = 0f;
         if (onNeck > 0)
         {
             tapAlong = FretScale.Wire(tap.Fret - 1) + 0.72f * FretScale.Width(tap.Fret);
             float x = Mirror * tapAlong, y = RowHeight(tap.String, n, x);
-            _pick = Vector3.Lerp(_pick, new Vector3(x, y, LineZ(x, y) - 0.02f - (1 - tap.Press) * 0.1f), onNeck);
+            _pick = Vector3.Lerp(_pick, new Vector3(x, y, LineZ(x, y) + PickThrough - (1 - tap.Press) * (PickThrough + 0.1f)), onNeck);
         }
         // A palm mute: the hand comes down, its heel on the strings toward the bridge (a pale bar across them).
         var mute = _pickPose.Mute * (1 - onNeck);
@@ -381,31 +382,33 @@ public sealed partial class HighwayView
     /// <summary>
     /// The pick, its point at <see cref="_pick"/> and its body along <paramref name="axis"/> into the grip: a flat
     /// rounded triangle (a standard pick's shape, a little larger than life so that it reads), as wide
-    /// along <paramref name="along"/> (the strings: its faces look across them, the way it strikes). Flat, so drawn as its outline in the picture, over
-    /// the hand that holds it.
+    /// along <paramref name="along"/> (the strings: its faces look across them, the way it strikes). A flat shape among the strings: those in front of it hide it,
+    /// its point comes through between them.
     /// </summary>
     private void DrawPick(Vector3 axis, Vector3 along, float scale)
     {
         var alpha = _handPresence * (1 - _tapping);
         var wide = along - Vector3.Dot(along, axis) * axis;
-        if (alpha <= 0.01f || wide.LengthSquared() < 1e-8f || !Project(_pick, out var point, out _)) return;
+        if (alpha <= 0.01f || wide.LengthSquared() < 1e-8f) return;
         wide = Vector3.Normalize(wide);
-        float length = 32 * scale, half = 13.5f * scale;
+        float length = 32 * scale, half = 13.5f * scale, edge = 0.7f * scale;
         Vector4 fill = ViewColors.Pick with { W = ViewColors.Pick.W * alpha }, line = ViewColors.PickEdge with { W = ViewColors.PickEdge.W * alpha };
-        var thickness = MathF.Max(1, 1.5f * _textScale);
-        var before = point;
+        var before = _pick;
         // Around the outline: up one side, over the far edge, down the other, back to the point.
         var outline = PickOutline;
         for (var k = 0; k < 2 * outline.Length - 1; k++)
         {
             var at = k < outline.Length ? outline[k] : outline[2 * outline.Length - 2 - k] * new Vector2(1, -1);
-            if (!Project(_pick + axis * (length * at.X) + wide * (half * at.Y), out var rim, out _)) return;
-            if (k > 0) _shapes.Quad(point, before, rim, rim, fill);
-            _shapes.Line(before.X, before.Y, rim.X, rim.Y, thickness, line);
+            var rim = _pick + axis * (length * at.X) + wide * (half * at.Y);
+            if (k > 0) _pickShape.Add(_pick, before, rim, fill);
+            _handMarks.Add(before, edge, rim, edge, line);
             before = rim;
         }
-        _shapes.Line(before.X, before.Y, point.X, point.Y, thickness, line);
+        _handMarks.Add(before, edge, _pick, edge, line);
     }
+
+    /// <summary>How far the pick's point comes through the strings toward the viewer at a stroke.</summary>
+    private const float PickThrough = 0.035f;
 
     /// <summary>How far the pick leans from pointing straight at the viewer toward lying along the strings' plane.</summary>
     private const float PickLean = 0.55f;
