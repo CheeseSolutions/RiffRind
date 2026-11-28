@@ -428,3 +428,59 @@ In `HandMotion`, a finger taken along by one shift keeps that moment when a late
 | G3 | Fretting hand in motion | done, accepted |
 | G4 | Picking hand: model fields, importers, strokes with a pick | done, accepted |
 | G5 | Tapping, harmonics at the wire: done. Thumb, fingerstyle, slap/pop, the low string at the bottom: open | |
+
+## The chart's held shapes, and hands that keep them (2026-11-28)
+
+The user, after importing every Rocksmith DLC: the Rocksmith chart of Wanted Dead or Alive is fingered wildly where
+the Guitar Pro file is fine (switches around the D variants, the run of sixths); Black Hole Sun's three notes on one
+fret are one fingertip going from string to string instead of a barre; arpeggiated power chords should be a hand
+that stays, with only the picking going through it; in Hurricane a bend and the next string at the same fret (10)
+are one finger, where a player bends with one and takes the other note with the next.
+
+One cause for nearly all of it: **Rocksmith writes an arpeggio as single notes without fingers and a handshape over
+them** (`Track.ShapeSpans` → `Track.Shapes`: "x x x 12 12 12, fingers 1 1 1", "x x x x 10 10, fingers 3 4"), and
+the planner never read the handshapes. Its anchors then said "a finger per fret from here", which puts two notes
+on one fret under one finger and takes a D chord's high string from the middle finger.
+
+- **Held shapes** (`FingeringPlanner.HeldShapes`): a note inside a shape's span, on a string the shape frets, at
+  its fret, has the shape's finger (as if the chart had written it on the note: `FromChart`). The hand is where
+  the whole shape has it, whichever note is played. The shape's notes count as ringing until the shape ends, so
+  the notes played around it are fingered with the fingers that are free (pinned: the DP can't re-finger or drop
+  them). `Fingering.HeldUntil` runs to the shape's end, `HeldFrom` from its start (every finger of the shape comes
+  down at once, not each at its note; not while its string still plays something else, and a slide starts at its
+  note), `LiesFrom`/`LiesTo` say which strings a finger of the shape lies across.
+- **Motion**: a finger whose hold the fingering keeps (a held shape, a note left ringing) and that gets another
+  string at the same fret lies across both: a barre that stays, instead of a fingertip hopping. Where a finger
+  gains or loses strings between two notes it rolls onto or off them just before the note (it used to be a barre
+  for the whole hold, also while the string still played something lower, or to snap).
+- **Bends**: a finger that bends one string doesn't hold another still (`BendBarre`), and after a bend another
+  finger takes the next string at the same fret (`BendHop`). Hurricane's passage has the chart's shape (ring bends,
+  little finger above); without the chart the planner gives middle and ring.
+- **A chord's note picked alone** takes the chord's finger with the hand where the chord has it (`Habits.Near`: the
+  chord just before or after, within 8 s); before, the D chord's high string alone was "the index finger's, a
+  finger per fret", or cost a shift of the hand. A hold without the index finger may also count as a fret further
+  up (`Tucked`).
+- **Chord to chord a fret apart** (F to D) is formed by the fingers, not a shift of the hand (`NearChord`), and
+  isn't priced as a shape sliding along the neck. The D after an F used to keep the F's middle finger and lay it
+  across three strings.
+- **Fingers stay in fret order from note to note** (`Crossed`), on one fret the lower string has the lower finger
+  (`Order`); neither into a chord, whose fingers are all placed anew.
+- One ringing note may be let go for the note struck (its finger may be the one needed), not only all of them; a
+  finger other than the index doesn't lie down just to keep a note ringing (`LaidLater`).
+
+**Measured.** Blind (no chart fingers, anchors or shapes, as a Guitar Pro file is planned) over 18 songs of the
+DLC library (every 60th, plus the three above; 39 334 fingered notes): fingers as the chart's 85.9 → 86.8 %, hand
+within a fret 96.8 → 96.9 %; Black Hole Sun's lead 47.4 → 80.8 %; Hurricane's lead 98.6 % as before (hand 96.1 →
+99.0 %). `--fingering --check` over the same songs: 52 → 26 faults (crossings, jumps, barres over a string sounding
+lower), most of the rest jumps in passages faster than a finger travels and slides the check misreads. The Guitar
+Pro Wanted Dead or Alive: "nothing found" as before; its sixths are 2-3 and 2-1 throughout now, the D after the F a
+D shape.
+
+The listing (`--fingering <song>`) prints the chart's shapes and anchors between the notes, bends, slides,
+sustains, and how long a finger is held ("held until", "down from").
+
+Checked in listings, the pose table and stills (Black Hole Sun at 30 s: the index across three strings; Hurricane
+at 30.3 s: ring and little finger on fret 10); **not yet seen in motion by the user**. Open: blind agreement is far
+lower on other songs than on Hurricane, which the costs were tuned on (chords the chord book fingers differently,
+dyads); a non-index barre the planner chooses itself for notes that ring; Guitar Pro arpeggios without let-ring
+marks are still fingered note by note.

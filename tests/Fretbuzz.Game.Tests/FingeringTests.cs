@@ -226,4 +226,70 @@ public class FingeringTests
             Assert.Equal(5f, pose.Index.Barre, 2);
         }
     }
+
+    private static ChartData Held(Note[] notes, ChordShape shape, double start, double end, HandPosition[]? hands = null)
+    {
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], Shapes = [shape], ShapeSpans = [new ShapeSpan(start, end, 0, true)], HandPositions = [.. hands ?? []] };
+        return new ChartData(new Song { Tracks = [track] }, track);
+    }
+
+    [Fact]
+    public void An_arpeggio_under_a_held_shape_takes_the_shapes_fingers()
+    {
+        // Rocksmith writes an arpeggio as single notes without fingers and the shape over them: here two fingers
+        // side by side on the 12th fret, where the anchor alone says "the 12th fret is the middle finger's".
+        var chart = Held(Run((3, 12), (5, 12), (3, 12)), new ChordShape("", [-1, -1, -1, 12, -1, 12], [-1, -1, -1, 2, -1, 3]), 1, 1.7, [new HandPosition(1, 11, 4)]);
+        Assert.Equal([2, 3, 2], chart.Fingering.Fingers.Select(x => (int)x));
+        Assert.All(chart.Fingering.FromChart, Assert.True);
+        Assert.Equal([new HandShift(1, 11)], chart.Fingering.Positions);
+        // Both fingers are down from the shape's start to its end.
+        var pose = new HandPose();
+        foreach (var time in new[] { 1.01, 1.2, 1.4, 1.65 })
+        {
+            chart.Hands.At(time, ref pose);
+            Assert.Equal((1f, 12f, 3f), (pose.Middle.Press, pose.Middle.Fret, pose.Middle.String));
+            Assert.Equal((1f, 12f, 5f), (pose.Ring.Press, pose.Ring.Fret, pose.Ring.String));
+        }
+    }
+
+    [Fact]
+    public void Notes_on_one_fret_under_a_held_shapes_finger_are_a_barre_that_stays()
+    {
+        // Three strings at the 12th fret, picked one by one under the index finger: it lies across them and doesn't move.
+        var chart = Held(Run((3, 12), (4, 12), (5, 12), (4, 12), (3, 12)), new ChordShape("Em", [-1, -1, -1, 12, 12, 12], [-1, -1, -1, 1, 1, 1]), 1, 2.2);
+        Assert.Equal([1, 1, 1, 1, 1], chart.Fingering.Fingers.Select(x => (int)x));
+        var pose = new HandPose();
+        for (var time = 1.01; time < 2.2; time += 0.01)
+        {
+            chart.Hands.At(time, ref pose);
+            Assert.Equal((1f, 12f, 3f, 2f), (pose.Index.Press, pose.Index.Fret, pose.Index.String, pose.Index.Barre));
+        }
+    }
+
+    [Fact]
+    public void A_note_outside_a_held_shape_takes_a_free_finger()
+    {
+        // Index and middle hold the shape; the note on the 5th string's 3rd fret is neither's.
+        var chart = Held([new(1, 3, 2), new(1.25, 4, 3), new(1.5, 1, 3), new(1.75, 3, 2)], new ChordShape("Dsus2", [-1, -1, 0, 2, 3, 0], [-1, -1, -1, 1, 2, -1]), 1, 2);
+        Assert.Equal([1, 2, 3, 1], chart.Fingering.Fingers.Select(x => (int)x));
+    }
+
+    [Fact]
+    public void After_a_bend_another_finger_takes_the_next_string_at_the_same_fret()
+    {
+        var f = Plan([new(1, 4, 10) { Bend = [new BendPoint(0, 0), new BendPoint(0.2, 2)], MaxBend = 2, Sustain = 0.4 }, new(1.5, 5, 10), new(1.75, 4, 10) { Bend = [new BendPoint(0, 0), new BendPoint(0.2, 2)], MaxBend = 2, Sustain = 0.4 }]);
+        Assert.Equal(f.Fingers[0], f.Fingers[2]);
+        Assert.NotEqual(f.Fingers[0], f.Fingers[1]);
+        Assert.Equal(f.Fingers[0] + 1, f.Fingers[1]);
+    }
+
+    [Fact]
+    public void A_chords_note_picked_alone_keeps_the_chords_finger_and_the_hand_its_place()
+    {
+        // A D chord (index, ring, middle), then its high string alone: still the middle finger's, the hand not a fret lower for it.
+        Note[] d = [new(1, 3, 2), new(1, 4, 3), new(1, 5, 2), new(2, 3, 2), new(2, 4, 3), new(2, 5, 2), new(2.6, 5, 2), new(3, 3, 2), new(3, 4, 3), new(3, 5, 2)];
+        var f = Plan(d, [new HandPosition(1, 2, 4)]);
+        Assert.Equal(2, f.Fingers[6]);
+        Assert.Single(f.Positions);
+    }
 }
