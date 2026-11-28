@@ -37,7 +37,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - `BoxBatch` (instanced lit boxes with fog), `ShapeBatch` (2D);
   - `RenderTarget` (MSAA FBO), `KeyTimes`.
 - **Fretbuzz.Views:**
-  - `ChartData`, built once per track: sorted notes, chord frames, hand positions, rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
+  - `ChartData`, built once per track: sorted notes, chord frames, hand positions (`HandAt`: the chart's anchors, or the planned fingering's positions where the format has none, so a Guitar Pro chart's open strings are drawn at the hand like a Rocksmith chart's), rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
   - `HighwayView`, `TabView` (plain and technical), `ViewColors`, `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `docs/cleanup-2.md`).
   - Nothing allocates per frame; draw time is about 1 ms.
 - **Fretbuzz.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.

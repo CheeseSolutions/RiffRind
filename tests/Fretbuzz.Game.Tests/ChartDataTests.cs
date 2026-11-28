@@ -75,6 +75,22 @@ public class ChartDataTests
     }
 
     [Fact]
+    public void A_chart_without_hand_positions_takes_the_planned_ones()
+    {
+        // Guitar Pro has no anchors: an open string between fretted notes is drawn where the hand is, not at the nut.
+        var track = new Track
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [new(1, 2, 12), new(1.5, 3, 0), new(2, 2, 14)],
+        };
+        var song = new Song { Tracks = [track] };
+        var c = new ChartData(song, track);
+        Assert.Empty(c.HandPositions);
+        Assert.InRange(c.HandAt(1.5)!.Value.Fret, 9, 12);
+        Assert.Null(new ChartData(song, new Track { Name = "Open", Tuning = track.Tuning, Notes = [new(1, 3, 0)] }).HandAt(1));
+    }
+
+    [Fact]
     public void Silent_clock_plays_pauses_seeks_and_stops_at_the_end()
     {
         var clock = new SilentClock(10);
