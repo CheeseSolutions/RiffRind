@@ -318,6 +318,17 @@ public sealed partial class HighwayView
             if (back <= 0) break;
             knuckles += edge * back;
         }
+        // Whatever the hand gave way to above: a pressing finger reaches its string (one that ends beside it teaches the
+        // wrong thing). The hand comes back toward the strings as far as its shortest-reaching finger needs; a barre
+        // then bends a little instead of lying dead straight.
+        for (var pass = 0; pass < 4; pass++)
+        {
+            var beyond = 0f;
+            for (var f = 0; f < reaching; f++)
+                beyond = MathF.Max(beyond, presses[f] * (Vector3.Distance(Knuckle(f, knuckles), tips[f]) - HandRig.Fingers[HandRig.Index + f].Length * scale * 0.96f));
+            if (beyond <= 0) break;
+            knuckles -= edge * (beyond * 1.3f);
+        }
         // The palm follows where its fingers want it, smoothly.
         if (there) knuckles = Vector3.Lerp(last, knuckles, _handFollow);
         last = knuckles;

@@ -56,6 +56,12 @@ its fret: the pinch shows at the gem's sides and after short notes.
 `HighwayView.Hands.cs` places everything off the strings' plane by `Front` (the board's side): facing the player the
 hands are the mirror image in depth, on the camera's side. `NeckShape.ThicknessMm` places the thumb (the neck's back).
 
+A pressing finger always reaches its string (2026-11-28, the user's report: the pinky in Hurricane's intro, the ring
+and little fingers of a full barre chord ended two strings short). The hand used to drop back from the neck's edge
+until a barring index lay straight, which put the shorter fingers out of reach; now it comes back as far as the
+shortest-reaching pressing finger needs (`DrawNeckHand`, the last pass before the palm's smoothing), and the barre
+bends a little instead.
+
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
 
