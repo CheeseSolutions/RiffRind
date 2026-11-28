@@ -96,7 +96,7 @@ internal sealed class PlayScreen : IScreen
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         if (session.Entry is not { } entry) return;
         var open = 0;
-        foreach (var part in session.Parts) open += app.SongTones.Unassigned(SongTones.Key(entry, part.Track), part.Track.ToneNames);
+        foreach (var part in session.Parts) open += app.SongTones.Unassigned(SongTones.Key(entry, part.Track), part.Track);
         if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
     }
 

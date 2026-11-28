@@ -7,7 +7,9 @@ namespace Fretbuzz.AppCore;
 
 /// <summary>
 /// Songs follow the chart's tones (ADR 0014): a chart names tones ("Clean", "Dist") and when they change; the user
-/// says which tone of the library plays for each (<see cref="MachineSettings.SongTones"/>). While the song plays,
+/// says which tone of the library plays for each (<see cref="MachineSettings.SongTones"/>). A tone nobody chose
+/// for plays the library tone of its name, else the tone the chart itself describes (<see cref="Track.ToneDefinitions"/>,
+/// its gear translated into our effects), else the gear's own tone. While the song plays,
 /// every player's input has the tone of their part at the current position; the engine switches chains without a
 /// click. The gears' own tones are not changed and come back when the song is released or closed. One thread (the UI's).
 /// </summary>
@@ -20,6 +22,13 @@ public sealed class SongTones
     private readonly ToneService _tones;
     private readonly SongSession _session;
     private readonly State[] _states = new State[EngineAbi.MaxInputs];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SongTone, ChainSpec> _chartChains = [];
+
+    /// <summary>The choice "the tone the chart describes" in <see cref="MachineSettings.SongTones"/> (no library tone can have the name).</summary>
+    public const string FromChart = "<chart>";
+
+    /// <summary>What plays for a tone of a song: a library tone by name, or (<paramref name="Chart"/> given) the chart's own chain.</summary>
+    public readonly record struct Played(string Name, ChainSpec? Chart);
     private bool _released = true;
 
     private struct State
@@ -27,6 +36,7 @@ public sealed class SongTones
         public Track? Track;
         public string Key, Current;
         public string? Playing;   // the tone on the input, null: the gear's own tone
+        public bool Chart;        // it is the chart's own tone, not one of the library
         public bool Stale;        // look the tone up again
     }
 
@@ -40,30 +50,50 @@ public sealed class SongTones
 
     /// <summary>The chart's tone at the current position for a player ("" when it names none).</summary>
     public string Current(int player = 0) => (uint)player < (uint)_states.Length ? _states[player].Current : "";
-    /// <summary>The library tone playing for it, or null while the gear's own tone plays.</summary>
+    /// <summary>The tone playing for it (a library tone's name or the chart's tone's), or null while the gear's own tone plays.</summary>
     public string? Playing(int player = 0) => (uint)player < (uint)_states.Length ? _states[player].Playing : null;
+    /// <summary>Whether that is the chart's own tone, not one of the library.</summary>
+    public bool PlayingChart(int player = 0) => (uint)player < (uint)_states.Length && _states[player].Chart;
 
     /// <summary>The key of a song's track in <see cref="MachineSettings.SongTones"/>.</summary>
     public static string Key(LibraryEntry entry, Track track) => $"{entry.Key}|{track.Name}";
     public static string Key(LibraryEntry entry, string track) => $"{entry.Key}|{track}";
 
     /// <summary>
-    /// The tone that plays for <paramref name="tone"/> of the song's track: the user's choice, else a library tone of
-    /// the same name, else null (the gear's own tone). An empty choice means "the gear's own tone" on purpose.
+    /// What plays for <paramref name="tone"/> of the song's track: the user's choice (a library tone, the chart's own,
+    /// or "" for the gear's own tone on purpose); without one the library tone of the same name, else the chart's
+    /// own. Null: the gear's own tone.
     /// </summary>
-    public Tone? ToneFor(string key, string tone)
+    public Played? PlayedFor(string key, Track track, string tone)
     {
-        var name = ChoiceFor(key, tone) ?? tone;
-        return name.Length == 0 ? null : _tones.Library.Find(name);
+        if (tone.Length == 0) return null;
+        var choice = ChoiceFor(key, tone);
+        if (choice is { Length: 0 }) return null;
+        if (choice is not null && choice != FromChart) return _tones.Library.Find(choice) is { } chosen ? new Played(chosen.Name, null) : null;
+        if (choice is null && _tones.Library.Find(tone) is { } named) return new Played(named.Name, null);
+        if (ChartChain(track, tone) is { } chart) return new Played(tone, chart);
+        return _tones.Library.Find(tone) is { } fallback ? new Played(fallback.Name, null) : null;
+    }
+
+    /// <summary>The chain of the tone the chart describes under that name, or null when it describes none (or nothing we have an effect for).</summary>
+    public ChainSpec? ChartChain(Track track, string tone)
+    {
+        var definition = track.ToneDefinitions.Find(d => string.Equals(d.Name, tone, StringComparison.OrdinalIgnoreCase));
+        if (definition is null || definition.Blocks.Count == 0) return null;
+        // One chain per definition for as long as the song is loaded: the tone service tells chains apart by reference.
+        return _chartChains.GetValue(definition, static d => new ChainSpec
+        {
+            Blocks = [.. d.Blocks.Select((b, i) => new BlockSpec { Id = $"chart{i + 1}-{b.Type}", Type = b.Type, Params = new Dictionary<string, float>(b.Params) })],
+        });
     }
 
     /// <summary>The user's choice for a tone: a library tone's name, "" for the gear's own tone, null when they made none.</summary>
     public string? ChoiceFor(string key, string tone) =>
         _settings.Machine.SongTones.TryGetValue(key, out var map) && map.TryGetValue(tone, out var chosen) ? chosen : null;
 
-    /// <summary>How many of the tones a part names have neither a choice nor a library tone of their name.</summary>
-    public int Unassigned(string key, IEnumerable<string> toneNames) =>
-        toneNames.Count(tone => ChoiceFor(key, tone) is null && _tones.Library.Find(tone) is null);
+    /// <summary>How many of the tones a part names have no choice, no library tone of their name and no description in the chart.</summary>
+    public int Unassigned(string key, Track track) =>
+        track.ToneNames.Count(tone => ChoiceFor(key, tone) is null && _tones.Library.Find(tone) is null && ChartChain(track, tone) is null);
 
     /// <summary>Sets the library tone for a tone of a song's track ("" for the gear's own tone).</summary>
     public void Choose(string key, string tone, string choice)
@@ -104,8 +134,10 @@ public sealed class SongTones
             if (tone == s.Current && !s.Stale) continue;
             s.Current = tone;
             s.Stale = false;
-            s.Playing = tone.Length > 0 ? ToneFor(s.Key, tone)?.Name : null;
-            _tones.PlaySongTone(k, s.Playing);
+            var played = PlayedFor(s.Key, s.Track, tone);
+            s.Playing = played?.Name;
+            s.Chart = played?.Chart is not null;
+            _tones.PlaySongTone(k, played?.Name, played?.Chart);
         }
     }
 

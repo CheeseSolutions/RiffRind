@@ -27,3 +27,24 @@ Not checked here: the sound of a switch. No audio ran.
 ## To verify
 
 See [the shell checklist](shell-checklist.md).
+
+## The chart's own tone (2026-11-28)
+
+Rocksmith charts describe their tones (pedals, amp, cabinet, racks with knob values). `RocksmithTones` translates
+them into our effects (`Track.ToneDefinitions`, see [S7](spikes/S7-tone-matching.md) and [effects-2.md](effects-2.md)).
+What plays for a tone of a song, first match (`SongTones.PlayedFor`):
+
+1. the user's choice: a library tone, "My own tone", or "From the chart" (`SongTones.FromChart` in `machine.json`);
+2. a library tone with the chart tone's name;
+3. the chart's own tone, when the chart describes one;
+4. the gear's own tone.
+
+The chart's chain is not a tone of the library: `ToneService.PlaySongTone(seat, name, chain)` and
+`Audition(name, chain)` take it as it is. The Song tones screen lists its effects under the tone and has
+"From the chart" in the dropdown; Listen plays it. The "tones of this song have no tone of yours" notes count only
+tones without a description.
+
+Not heard by ear: how loud the translated chains are against the user's own tones, and how close they sound.
+To check: play a Rocksmith song without choosing anything (Black Hole Sun's lead: the rotary comes in at the
+"rotomod" passages), then pause → Tones of this song, switch one between "From the chart" and a tone of yours.
+

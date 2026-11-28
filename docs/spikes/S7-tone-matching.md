@@ -8,7 +8,7 @@ pedalboards?
 
 | Source of the tone | Works? | Use |
 |---|---|---|
-| The chart's own description (Rocksmith manifests list every pedal, amp, cabinet and rack unit with its knobs) | Yes: 871 of 871 archives, 5154 tones, every one of the 22 684 translated blocks builds | **The default route.** `RocksmithTones` (in `Fretbuzz.Formats.Rocksmith`), `Track.ToneDefinitions` |
+| The chart's own description (Rocksmith manifests list every pedal, amp, cabinet and rack unit with its knobs) | Yes: 871 of 871 archives, 5154 tones, every one of the 22 684 translated blocks builds | **The default route**, and what a song plays when nothing else was chosen. `RocksmithTones` (in `Fretbuzz.Formats.Rocksmith`), `Track.ToneDefinitions` |
 | By ear from an **isolated guitar** (a stem, a DI through an unknown rig, a solo intro) | Mostly: gain class, amp family, EQ, compressor, one modulation with its rate, delay time; reverb about half the time | Feasible as a tool: 6-16 s per tone, 60-150 chains tried |
 | By ear from the **full mix** | No. The spectrum can be matched, a wobble is heard but put down to the wrong effect, delays and reverbs are guesses | Only for trimming a known chain's EQ, and even that is doubtful |
 
@@ -111,8 +111,9 @@ dotnet run -c Release --project spikes/S7.ToneMatch -- gear
 
 ## Open
 
-- The application doesn't use `Track.ToneDefinitions` yet. Proposed: a song tone without a library tone assigned
-  plays its chart's translation (Song tones screen: "From the chart"). The user's call.
+- Done (2026-11-28, the user's decision): a song tone nobody chose for, with no library tone of its name, plays the
+  chart's translation; the Song tones screen offers it as "From the chart" ([A6-song-tones.md](../A6-song-tones.md)).
+  The translated chains' loudness against the user's own tones hasn't been checked.
 - By ear on a real isolated guitar hasn't been tried (no stems here; the synthesized guitar on both sides flatters
   the result). A DI take replayed through a known chain would be the next test.
 - Reverb detection; tape against digital delay; drive pedal against amp gain; wah and pitch effects aren't searched.
