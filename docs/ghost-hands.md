@@ -504,9 +504,15 @@ hand was stiff.
 - **The picking hand** (`DrawPickingHand`): the forearm follows the pick slowly (`WristLag`). With single notes the
   hand turns about the pick so that the wrist makes the stroke, while strums move the whole arm. The hand rolls with
   each stroke and relaxes, with looser fingers, while it rests.
-- **Palm mute**: the hand comes about a fret's width further into the picture (`MuteIn`) and turns down about the
-  grip until its heel (a new part of the body, on the little finger's side) lies on the strings. The fingers curl
-  closer, the strokes get smaller, and a pale band lies where the heel stops the strings.
+- **Palm mute**: the hand comes further into the picture (`MuteIn`) and turns down about the grip until its heel
+  (a new part of the body, halfway up the palm on the little finger's side) sinks into the strings, which bend
+  under it (`HeelDepth` in `HighwayView.Press.cs`; the strings are drawn before the hands, so they show last
+  frame's heel). The fingers curl closer, the strokes get smaller, and a pale band lies where the heel stops the
+  strings.
+- **Tapping hand** (`DrawTappingHand`, its own rig since the user's second look: the mirrored fretting hand was "an
+  odd posture" with a confusing thumb): the hand points along the neck toward the nut, palm to the strings, the
+  forearm from the bridge's side. The index reaches out and down to the note, the other fingers are curled into a
+  loose fist over the strings, and the thumb rests on the neck's edge by the lowest string as an anchor.
 
 The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
 run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.

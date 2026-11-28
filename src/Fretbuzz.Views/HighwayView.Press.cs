@@ -18,6 +18,15 @@ public sealed partial class HighwayView
     private StringPress[] _presses = new StringPress[8 * PressesPerString];
     private int[] _pressCount = new int[8];
 
+    /// <summary>A palm mute's heel on the strings past the board: where along the neck (from the nut) and how firmly
+    /// (0: not there). Set where the picking hand is drawn, so the strings show last frame's heel (the hand moves smoothly).</summary>
+    private float _heelAlong, _heelPress;
+    /// <summary>How far the heel pushes the strings toward the board (world units), the half width of where it lies
+    /// flat on them, and how far past that the strings rise back.</summary>
+    private const float HeelSink = 0.06f, HeelFlat = 0.12f, HeelSlope = 0.3f;
+    /// <summary>Where a string drawn under the heel bends, from the heel's middle.</summary>
+    private static readonly float[] HeelCorners = [-HeelFlat - HeelSlope, -HeelFlat - HeelSlope / 2, -HeelFlat, HeelFlat, HeelFlat + HeelSlope / 2, HeelFlat + HeelSlope];
+
     private void ClearPresses(int strings)
     {
         if (_pressCount.Length < strings)
@@ -49,7 +58,15 @@ public sealed partial class HighwayView
     {
         var depth = 0f;
         foreach (ref readonly var press in PressesOf(s)) depth = MathF.Max(depth, press.Depth(along, s, _strings));
-        return depth;
+        return MathF.Max(depth, HeelDepth(along));
+    }
+
+    /// <summary>How far toward the board a palm mute's heel pushes the strings at <paramref name="along"/>.</summary>
+    private float HeelDepth(float along)
+    {
+        if (_heelPress <= 0) return 0;
+        var off = MathF.Abs(along - _heelAlong) - HeelFlat;
+        return HeelSink * _heelPress * (off <= 0 ? 1 : (float)Easing.Smooth(1 - off / HeelSlope));
     }
 
     /// <summary>Whether a note's string is pressed down to the fret: not an open string, a natural harmonic (touched
