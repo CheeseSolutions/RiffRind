@@ -191,6 +191,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             settings.Set(gear.WithInstrument((Instrument)instrument));
         if (ui.Button(_tuningLabel)) OpenTunings(gear);
         if (ui.Button(_toneLabel)) OpenTones(gear);
+        // Its neck on the highway, with a preview in the view of whoever plays it.
+        if (ui.Button(T("gear.neck")))
+            shell.Screens.Push(new LookScreen(shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));
 
         ui.Space(8);
         ui.Label(T("gear.calibration"), TextStyle.Heading);

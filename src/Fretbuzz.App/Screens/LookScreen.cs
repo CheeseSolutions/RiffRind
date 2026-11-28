@@ -1,0 +1,189 @@
+using Fretbuzz.App.Panels;
+using Fretbuzz.AppCore;
+using Fretbuzz.Game;
+using Fretbuzz.Music;
+using Fretbuzz.Render;
+using Fretbuzz.Ui;
+using Fretbuzz.Views;
+
+namespace Fretbuzz.App.Screens;
+
+/// <summary>
+/// How the highway looks (docs/look-settings.md): on the left a profile's own view (handedness, string order, which
+/// way the neck faces, ghost hands, what the strings show) and a gear's neck (a preset or its own measures, its
+/// frets); on the right the highway itself, playing a demo that goes through the techniques
+/// (<see cref="DemoChart"/>), so every change shows at once. Opened from Profiles (the profile, with the neck of the
+/// gear it plays) and from Gear (the gear, with the view of its player).
+/// </summary>
+internal sealed class LookScreen : IScreen
+{
+    private static readonly NavHint[] Hints =
+    [
+        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
+    ];
+    private const float Inch = 25.4f;
+
+    private readonly ShellContext _shell;
+    private readonly string _profileId;
+    private readonly string? _gearId;
+    private readonly ChartViewsPanel _views;
+    private readonly string[] _facings, _passages, _necks;
+    private ChartData? _chart;
+    private int _strings, _passage;
+    private double _time;
+    private static readonly NeckSettings DefaultNeck = new();
+
+    /// <param name="gearId">The gear whose neck is shown and changed; null: the default neck, shown only.</param>
+    public LookScreen(ShellContext shell, string profileId, string? gearId)
+    {
+        _shell = shell;
+        _profileId = profileId;
+        _gearId = gearId;
+        _views = new ChartViewsPanel(shell);
+        _facings = [shell.T("look.facing.away"), shell.T("look.facing.toward")];
+        _passages = [shell.T("look.passage.all"), .. DemoChart.Scenes.Select(s => s.Name)];
+        _necks = [.. NeckShape.Presets.Select(p => p.Name), shell.T("look.neck.custom")];
+    }
+
+    public void Leave() => _views.Dispose();
+
+    public void Draw(Gui ui, bool active)
+    {
+        var settings = _shell.App.Settings;
+        var profile = settings.Profiles[0];
+        foreach (var p in settings.Profiles)
+            if (p.Id == _profileId) profile = p;
+        var gear = _gearId is null ? null : settings.Machine.FindGear(_gearId);
+        var neck = gear?.Neck ?? DefaultNeck;
+
+        // The demo for the gear's instrument, going round; one passage alone when one is chosen.
+        var strings = gear?.Instrument == Instrument.Bass ? 4 : 6;
+        if (_chart is null || strings != _strings)
+        {
+            var song = DemoChart.Build(_strings = strings);
+            _chart = new ChartData(song, song.Tracks[0]);
+        }
+        _time += _shell.Dt;
+        double from = 0, to = DemoChart.Length;
+        if (_passage > 0)
+        {
+            from = DemoChart.Scenes[_passage - 1].Start - 1.5;
+            to = from + 5.5;
+        }
+        if (_time < from || _time >= to) _time = from;
+
+        var content = ui.Page;
+        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
+        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
+        ui.Label(_shell.T("look.title"), TextStyle.Title);
+        ui.BeginScroll("look", ui.Remaining);
+        ui.FocusByDefault();
+        if (ui.Choice(_shell.T("look.passage"), ref _passage, _passages)) _time = double.NaN;
+        ui.Space(8);
+        ui.Label(profile.Name, TextStyle.Heading);
+        DrawView(ui, settings, profile);
+        ui.Space(8);
+        ui.Label(gear is null ? _shell.T("look.neck") : $"{_shell.T("look.neck")} · {gear.Name}", TextStyle.Heading);
+        if (gear is null) ui.Label(_shell.T("look.neck.nogear"), TextStyle.Small, dim: true);
+        else DrawNeck(ui, settings, gear);
+        ui.Space(8);
+        ui.EndScroll();
+        ui.EndPanel();
+
+        var preview = new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H);
+        if (double.IsNaN(_time)) _time = _passage > 0 ? DemoChart.Scenes[_passage - 1].Start - 1.5 : 0;
+        _views.Draw(ui, ui.Px(preview), _chart, _time, profile.View.Mode == ViewMode.Highway ? profile : Shown(profile), neck);
+
+        ui.HintBar(Hints);
+        if (active && ui.Back()) _shell.Screens.Pop();
+    }
+
+    // The preview is always the highway, whatever the profile's view mode: one stand-in profile, remade only when the
+    // profile's view changes (the panel applies settings by reference).
+    private Profile? _shownOf, _shown;
+    private Profile Shown(Profile profile)
+    {
+        if (!ReferenceEquals(profile, _shownOf))
+        {
+            _shownOf = profile;
+            _shown = profile with { View = profile.View with { Mode = ViewMode.Highway } };
+        }
+        return _shown!;
+    }
+
+    private void DrawView(Gui ui, SettingsStore settings, Profile p)
+    {
+        var view = p.View;
+        void Set(ViewSettings next) => settings.Set(p with { View = next });
+        var facing = (int)view.Facing;
+        if (ui.Choice(_shell.T("look.facing"), ref facing, _facings)) Set(view with { Facing = (AppCore.NeckFacing)facing });
+        var left = view.LeftHanded;
+        if (ui.Toggle(_shell.T("settings.lefthanded"), ref left)) Set(view with { LeftHanded = left });
+        var lowTop = view.LowStringOnTop;
+        if (ui.Toggle(_shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
+        var hands = view.GhostHands;
+        if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
+        var press = view.StringPress;
+        if (ui.Toggle(_shell.T("look.press"), ref press)) Set(view with { StringPress = press });
+        var bends = view.StringBends;
+        if (ui.Toggle(_shell.T("look.bends"), ref bends)) Set(view with { StringBends = bends });
+        var ringing = view.RingingStrings;
+        if (ui.Toggle(_shell.T("look.ringing"), ref ringing)) Set(view with { RingingStrings = ringing });
+        ui.BeginDisabled(view.Theory == TheoryLabels.Off);
+        var scales = view.ScalePositions;
+        if (ui.Toggle(_shell.T("look.scales"), ref scales)) Set(view with { ScalePositions = scales });
+        ui.EndDisabled();
+        var numbers = view.ShowFretNumbersOnNotes;
+        if (ui.Toggle(_shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
+        var speed = view.NoteSpeed;
+        if (ui.Slider(_shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) Set(view with { NoteSpeed = speed });
+    }
+
+    private void DrawNeck(Gui ui, SettingsStore settings, Gear gear)
+    {
+        var neck = gear.Neck;
+        void Set(NeckSettings next) => settings.Set(gear with { Neck = next });
+        var presets = NeckShape.Presets;
+        var preset = presets.Count; // custom
+        for (var i = 0; i < presets.Count; i++)
+            if (!neck.IsCustom && presets[i].Id == neck.Preset) preset = i;
+        if (!neck.IsCustom && preset == presets.Count) preset = 0;
+        if (ui.Dropdown(_shell.T("look.neck.shape"), ref preset, _necks))
+        {
+            // A preset is used as it is; "custom" starts from the neck that was showing.
+            if (preset < presets.Count) Set(neck with { Preset = presets[preset].Id });
+            else Set(Measures(neck, ChartViewsPanel.Shape(neck)) with { Preset = NeckSettings.Custom });
+        }
+        float frets = neck.Frets;
+        if (ui.Slider(_shell.T("profiles.frets"), ref frets, 19, 27, 1, "0")) Set(neck with { Frets = (int)MathF.Round(frets) });
+
+        // The measures: a preset's own (to read), or the custom neck's (to change).
+        var shown = neck.IsCustom ? neck : Measures(neck, ChartViewsPanel.Shape(neck));
+        ui.BeginDisabled(!neck.IsCustom);
+        var flat = shown.NutRadiusMm <= 0 && shown.BridgeRadiusMm <= 0;
+        if (ui.Toggle(_shell.T("look.neck.flat"), ref flat)) Set(neck with { NutRadiusMm = flat ? 0 : 12 * Inch, BridgeRadiusMm = flat ? 0 : 12 * Inch });
+        ui.BeginDisabled(flat);
+        float nut = Inches(shown.NutRadiusMm), bridge = Inches(shown.BridgeRadiusMm);
+        if (ui.Slider(_shell.T("look.neck.radius.nut"), ref nut, 7, 20, 0.5f, "0.0", "\"")) Set(neck with { NutRadiusMm = nut * Inch });
+        if (ui.Slider(_shell.T("look.neck.radius.bridge"), ref bridge, 7, 20, 0.5f, "0.0", "\"")) Set(neck with { BridgeRadiusMm = bridge * Inch });
+        var curve = shown.CurveScale;
+        if (ui.Slider(_shell.T("look.neck.curve"), ref curve, 1, 4, 0.5f, "0.0", "x")) Set(neck with { CurveScale = curve });
+        ui.EndDisabled();
+        float nutGap = shown.NutGapMm, bridgeGap = shown.BridgeGapMm, thick = shown.ThicknessMm;
+        if (ui.Slider(_shell.T("look.neck.gap.nut"), ref nutGap, 5, 12, 0.1f, "0.0", " mm")) Set(neck with { NutGapMm = nutGap });
+        if (ui.Slider(_shell.T("look.neck.gap.bridge"), ref bridgeGap, 5, 16, 0.1f, "0.0", " mm")) Set(neck with { BridgeGapMm = bridgeGap });
+        if (ui.Slider(_shell.T("look.neck.thickness"), ref thick, 16, 28, 0.5f, "0.0", " mm")) Set(neck with { ThicknessMm = thick });
+        ui.EndDisabled();
+    }
+
+    /// <summary>A radius for the slider: a flat board's shows as the flattest.</summary>
+    private static float Inches(float mm) => mm <= 0 ? 20 : mm / Inch;
+
+    /// <summary>A neck's settings with the measures of <paramref name="shape"/>.</summary>
+    private static NeckSettings Measures(NeckSettings neck, NeckShape shape) => neck with
+    {
+        NutRadiusMm = float.IsFinite(shape.NutRadiusMm) ? shape.NutRadiusMm : 0,
+        BridgeRadiusMm = float.IsFinite(shape.BridgeRadiusMm) ? shape.BridgeRadiusMm : 0,
+        NutGapMm = shape.NutGapMm, BridgeGapMm = shape.BridgeGapMm, ThicknessMm = shape.ThicknessMm, CurveScale = shape.ArchScale,
+    };
+}

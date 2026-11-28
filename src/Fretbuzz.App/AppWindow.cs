@@ -50,6 +50,12 @@ internal static class AppWindow
         if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
         if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
         if (startScreen == "gear") screens.Push(new GearScreen(shell));
+        if (startScreen == "look")
+        {
+            screens.Push(new ProfilesScreen(shell));
+            var seated = app.Settings.Seats.Count > 0 ? app.Settings.Seats[0] : null;
+            screens.Push(new LookScreen(shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, seated?.Gear.Id ?? app.Settings.Machine.Gears.FirstOrDefault()?.Id));
+        }
         if (startScreen is "latency" or "guitar" or "folders")
             screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
         // The first start (no output chosen yet), or asked for.

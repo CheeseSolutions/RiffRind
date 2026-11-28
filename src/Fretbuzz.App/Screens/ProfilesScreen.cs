@@ -87,26 +87,20 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         void Set(ViewSettings next) => settings.Set(p with { View = next });
         var mode = (int)view.Mode;
         if (ui.Choice(shell.T("settings.view"), ref mode, ViewNames)) Set(view with { Mode = (ViewMode)mode });
-        var left = view.LeftHanded;
-        if (ui.Toggle(shell.T("settings.lefthanded"), ref left)) Set(view with { LeftHanded = left });
-        var lowTop = view.LowStringOnTop;
-        if (ui.Toggle(shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
-        var speed = view.NoteSpeed;
-        if (ui.Slider(shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) Set(view with { NoteSpeed = speed });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
-        var hands = view.GhostHands;
-        if (ui.Toggle(shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
-        var numbers = view.ShowFretNumbersOnNotes;
-        if (ui.Toggle(shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var fingers = view.ShowFingers;
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
         var theory = (int)view.Theory;
         if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) Set(view with { Theory = (TheoryLabels)theory });
-        ui.BeginDisabled(view.Theory == TheoryLabels.Off);
-        var scales = view.ScalePositions;
-        if (ui.Toggle(shell.T("profiles.scalepositions"), ref scales)) Set(view with { ScalePositions = scales });
-        ui.EndDisabled();
+        // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
+        if (ui.Button(shell.T("profiles.look")))
+        {
+            string? gear = null;
+            foreach (var seat in settings.Seats)
+                if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
+            shell.Screens.Push(new LookScreen(shell, p.Id, gear ?? settings.Machine.Gears.FirstOrDefault(g => g.Profile == p.Id)?.Id));
+        }
         var colorBlind = p.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { ColorBlindStrings = colorBlind });
 
