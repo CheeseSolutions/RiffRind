@@ -14,6 +14,7 @@ using Fretbuzz.Views;
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom]
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
+//     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
 //     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
 //
 // Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
@@ -57,6 +58,23 @@ if (Value("--song") is { } songPath)
         var run = part.Split(':').Select(double.Parse).ToArray();
         if (run.Length == 3) for (var t = run[0]; t <= run[1] + 1e-6; t += run[2]) moments.Add(t);
         else moments.Add(run[0]);
+    }
+    if (args.Contains("--check"))
+    {
+        // --check: the whole part drawn at 30 frames a second (small, nothing written), listing where a pressing
+        // finger of the ghost hand was bent out of shape (HighwayView.HandStrain) and by how much at its worst.
+        var runs = new List<(double From, double To, float Worst, double At)>();
+        for (var t = 0.0; t < song.Length; t += 1 / 30.0)
+        {
+            highway.Draw(target, 320, 180, played, t);
+            if (highway.HandStrain < 0.08f) continue;
+            if (runs.Count > 0 && t - runs[^1].To < 0.5) runs[^1] = (runs[^1].From, t, Math.Max(runs[^1].Worst, highway.HandStrain), highway.HandStrain > runs[^1].Worst ? t : runs[^1].At);
+            else runs.Add((t, t, highway.HandStrain, t));
+        }
+        Console.WriteLine($"{song.Info.Title} / {track.Name}: {runs.Count} passages with a finger out of shape");
+        foreach (var r in runs.OrderByDescending(r => r.Worst).Take(25)) Console.WriteLine($"  {r.From,7:0.00}-{r.To,7:0.00}  worst {r.Worst:0.00} of a finger's length at {r.At:0.00}");
+        highway.Dispose();
+        return;
     }
     var close = args.Contains("--close");
     var last = double.NegativeInfinity;
