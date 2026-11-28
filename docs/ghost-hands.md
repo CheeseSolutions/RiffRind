@@ -405,6 +405,12 @@ Looked into, and not glitches of the hands:
   for the way; the tool's limit is 0.75 fret per 5 ms. Two leaps are still counted (5 frets in 0.12 s): the hand
   is as fast as the chart asks.
 
+**A free finger pulled across a pressing one (2026-11-28, the user: a severe crossing at the start of Hurricane's
+second solo, index on the 12th fret and ring on the 15th).** The hand is stretched there, and the rule that keeps
+a free finger near its place in the hand pulled the little finger back across the ring finger. A finger that
+isn't pressing now keeps to its own side of every finger that is, by as much as that one presses (no switch).
+In `HandMotion`, a finger taken along by one shift keeps that moment when a later shift would take it too.
+
 **Open:**
 - With the low string at the bottom (not the user's setting) the fretting hand comes over the strings from above
   and lies over the notes arriving; its palm is cut off there. Never judged by anyone.

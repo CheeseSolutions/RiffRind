@@ -223,7 +223,8 @@ public sealed class HandMotion
                     var leaves = h + 1 < holds[f].Count && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start - shift.Time <= Idle;
                     if (Math.Abs(hold.EndFret - (shift.Fret + f)) <= 1 && !leaves) continue;
                     // (One that has let go already waits where it is: it goes when the hand goes.)
-                    if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = depart };
+                    // (At the first shift that takes it along: a later one doesn't keep it back.)
+                    if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = hold.Leave == double.MinValue ? depart : Math.Min(hold.Leave, depart) };
                 }
         }
         for (var f = 0; f < 4; f++) _holds[f] = [.. holds[f]];

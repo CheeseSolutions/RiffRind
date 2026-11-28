@@ -120,6 +120,19 @@ public sealed partial class HighwayView
             var reach = tipGap * float.Lerp(0.9f, 3f, _handPose[f].Press);
             along[f] = Math.Clamp(float.Lerp(free, placed[f], _handPose[f].Placed), home - reach, home + reach);
         }
+        // A finger on its way doesn't pass through one that presses: it keeps to its own side of it.
+        for (var f = 0; f < 4; f++)
+        {
+            var moving = 1 - _handPose[f].Press * _handPose[f].Placed;
+            for (var g = 0; g < 4 && moving > 0; g++)
+            {
+                if (g == f) continue;
+                var firm = _handPose[g].Press * _handPose[g].Placed * moving;
+                var bound = along[g] + thick * (f - g);
+                if (g < f) along[f] += MathF.Max(0, bound - along[f]) * firm;
+                else along[f] -= MathF.Max(0, along[f] - bound) * firm;
+            }
+        }
 
         float tipRadius = HandRig.Fingers[HandRig.Index].Radius * FrettingScale * 0.7f * 0.6f;
         for (var f = 0; f < 4; f++)
