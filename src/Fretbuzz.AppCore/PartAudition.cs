@@ -41,7 +41,13 @@ public sealed class PartAudition : IDisposable
     /// into <paramref name="seat"/>'s input. The stretch is rendered in the background (a second or so) and starts
     /// once it is ready, as <see cref="Playing"/> is polled. False when the engine isn't running.
     /// </summary>
-    public bool Play(Track track, double from, double to, int seat)
+    public bool Play(Track track, double from, double to, int seat) => Play(track, from, to, seat, null);
+
+    /// <summary>
+    /// As <see cref="Play(Track, double, double, int)"/>, with <paramref name="mix"/> adding to the rendered samples
+    /// before they are played (samples, rate; the first sample is chart time <paramref name="from"/>): a lesson's click.
+    /// </summary>
+    public bool Play(Track track, double from, double to, int seat, Action<float[], int>? mix)
     {
         Stop();
         _rate = (int)_engine.Status.SampleRate;
@@ -49,7 +55,12 @@ public sealed class PartAudition : IDisposable
         var rate = _rate;
         _seat = seat;
         From = from;
-        _render = Task.Run(() => PartSynth.Render(track, from, to, rate));
+        _render = Task.Run(() =>
+        {
+            var samples = PartSynth.Render(track, from, to, rate);
+            mix?.Invoke(samples, rate);
+            return samples;
+        });
         return true;
     }
 

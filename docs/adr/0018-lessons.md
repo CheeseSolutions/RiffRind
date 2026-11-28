@@ -1,0 +1,26 @@
+# ADR 0018: Lessons
+
+- Status: accepted (2026-11-28, planned with the user in [learn.md](../learn.md); L1 built on `l1-lessons`).
+- Context: the user wants the app to teach guitar and music theory with organised lessons, hands-on practice and
+  links into the player's songs. The lessons must work for any instrument the app supports (4–8 strings, bass, any
+  tuning, left-handed), so nothing in them can be written down for one guitar.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Where it lives | **`Fretbuzz.Learn`** (Music + Songs only): the catalog (courses → units → lessons), the steps, figures and exercise charts. Content, no engine and no screen. **AppCore** adds who a lesson is for (`Lessons.ContextOf`: the seat's gear and tuning, the profile's hand), what its views force (`Lessons.Apply`), running an exercise (`LessonRun`) and the progress (`ProgressStore`, `LessonProgress`). **App** draws: `LearnScreen`, `LessonScreen`, `Panels/LessonFigures`. |
+| Lessons are code | A lesson is a C# function of a `LessonBuilder` (user's decision D6): positions, names and charts are worked out from the `LessonContext`, so a lesson is right in drop D, on a 7-string or on a bass. |
+| Words | Every text is a key of the string table. The English words are written next to the lesson that uses them (`LessonBuilder.T`) and collected by building every lesson once per test instrument (`Curriculum.English`); the app adds them to `Strings`. A translation replaces keys. Placeholders (`{low}`, `{s1}`…) are filled per instrument. This is content, so ADR 0011's "words belong to the screens" doesn't apply to it; the screens' own words stay in `Texts`. |
+| Steps | Read (words + a figure that sounds), Watch (the chart played for the player), Try (the chart judged), Tool (an app screen, e.g. the tuner). Quizzes, Listen and Check out join in later milestones. |
+| Exercise charts | A `Song` with one track, a bar of count-in and the beat grid (`ChartBuilder`, in beats). Watch plays it with `PartSynth` into the seat's input, so it sounds through the player's tone, with the click mixed in (`PartAudition` + `Clicks.Mix`); the views follow the audition's clock. Try opens it as the song being played, its audio a metronome WAV made in memory (`Clicks.Wav`), and judges it with the ordinary `PlayDetection` (wait mode or in time). Nothing of it reaches the song progress or the last song. |
+| Forced views | A lesson's exercise names what the views must show (`LessonView`); the rest stays the profile's. A "Lesson view" chip says so (D9). |
+| Progress | Per profile in `progress/<profile>.json` (`Lessons`): the step reached, best and last score in percent, done. No stars (D10). |
+| Open lessons | Nothing is locked (D2); `Curriculum.Path` only decides Continue. Lessons not written yet are listed, dimmed. |
+
+## Consequences
+
+- `PartSynth` is the one synthesizer for lessons, the tour and song tones' Listen (D5): improving it improves all.
+- A Watch without audio moves on a timer, silently; a Try without a seat is played but not judged.
+- The tests build every lesson for 6, 7 and 8 strings, drop D, a 4- and a 5-string bass and left-handed, and check
+  that every text has words and no placeholder is left.

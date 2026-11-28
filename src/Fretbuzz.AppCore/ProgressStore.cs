@@ -19,10 +19,27 @@ public sealed record PartProgress
 
 public sealed record SectionProgress(double Best, double Last, int Rounds);
 
+/// <summary>
+/// How far a profile got with one lesson (docs/learn.md §8): the step it reached, its exercise scores (0 to 1, −1 when
+/// it hasn't played one yet) and whether it finished it.
+/// </summary>
+public sealed record LessonProgress
+{
+    /// <summary>The furthest step reached (0: the first).</summary>
+    public int Step { get; set; }
+    public double Best { get; set; } = -1;
+    public double Last { get; set; } = -1;
+    /// <summary>Every step was gone through to the end.</summary>
+    public bool Done { get; set; }
+    public DateTime LastDone { get; set; }
+}
+
 /// <summary>Everything a profile has played: song and part (<see cref="SongTones.Key(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
 public sealed record ProfileProgress
 {
     public Dictionary<string, PartProgress> Parts { get; set; } = new();
+    /// <summary>Per lesson id (<c>Fretbuzz.Learn.Lesson.Id</c>).</summary>
+    public Dictionary<string, LessonProgress> Lessons { get; set; } = new();
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
@@ -62,6 +79,7 @@ public sealed class ProgressStore(AppPaths paths)
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ProgressUnreadable, e.Message, paths.ProgressFile(profileId)); }
         read ??= new ProfileProgress();
         read.Parts ??= new();
+        read.Lessons ??= new();
         return _loaded[profileId] = read;
     }
 
@@ -124,6 +142,35 @@ public sealed class ProgressStore(AppPaths paths)
         Version++;
         Save(profileId, all);
         return true;
+    }
+
+    /// <summary>What <paramref name="profileId"/> did of lesson <paramref name="lessonId"/>, or null when it never opened it.</summary>
+    public LessonProgress? Lesson(string profileId, string lessonId) => Of(profileId).Lessons.GetValueOrDefault(lessonId);
+
+    /// <summary>
+    /// Records a lesson's progress: the step reached (kept when an earlier one is opened again), an exercise score when
+    /// one was just played (null: none), and that the lesson was finished.
+    /// </summary>
+    public void RecordLesson(string profileId, string lessonId, int step, double? score, bool done, DateTime now)
+    {
+        var all = Of(profileId);
+        var before = all.Lessons.GetValueOrDefault(lessonId);
+        var next = (before ?? new LessonProgress()) with { };
+        next.Step = Math.Max(next.Step, step);
+        if (score is { } s)
+        {
+            next.Last = s;
+            next.Best = Math.Max(next.Best, s);
+        }
+        if (done)
+        {
+            next.Done = true;
+            next.LastDone = now;
+        }
+        if (before is not null && before == next) return;
+        all.Lessons[lessonId] = next;
+        Version++;
+        Save(profileId, all);
     }
 
     private void Save(string profileId, ProfileProgress progress)

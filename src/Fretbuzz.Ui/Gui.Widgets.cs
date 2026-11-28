@@ -22,6 +22,64 @@ public sealed partial class Gui
         TextIn(rect, text, Disabled ? Theme.TextDisabled : dim ? Theme.TextDim : Theme.Text, style, align);
     }
 
+    /// <summary>
+    /// Text wrapped to the column's width at the spaces; a line break starts a new line, an empty line leaves half a
+    /// line of space (paragraphs). Nothing is allocated.
+    /// </summary>
+    public void Paragraph(ReadOnlySpan<char> text, TextStyle style = TextStyle.Body, bool dim = false)
+    {
+        var line = Theme.Size(style) * 1.45f;
+        var width = Current.Horizontal ? Math.Max(0, Current.Area.Right - Current.Cursor) : Current.Area.W;
+        var height = Wrap(text, width, style, line, default, default);
+        if (height <= 0) return;
+        var rect = Reserve(height);
+        Wrap(text, width, style, line, rect, Disabled ? Theme.TextDisabled : dim ? Theme.TextDim : Theme.Text);
+    }
+
+    /// <summary>How tall <see cref="Paragraph"/> makes <paramref name="text"/> in a column <paramref name="width"/> units wide.</summary>
+    public float ParagraphHeight(ReadOnlySpan<char> text, float width, TextStyle style = TextStyle.Body) =>
+        Wrap(text, width, style, Theme.Size(style) * 1.45f, default, default);
+
+    /// <summary>Lays out (and with a colour, draws into <paramref name="rect"/>) wrapped text; returns its height.</summary>
+    private float Wrap(ReadOnlySpan<char> text, float width, TextStyle style, float line, RectF rect, Vector4 color)
+    {
+        var draw = color.W > 0;
+        var y = 0f;
+        while (true)
+        {
+            var nl = text.IndexOf('\n');
+            var para = nl < 0 ? text : text[..nl];
+            if (para.IsEmpty) y += line * 0.5f;
+            while (!para.IsEmpty)
+            {
+                var cut = Fit(para, width, style);
+                if (draw) TextIn(new RectF(rect.X, rect.Y + y, width, line), para[..cut].TrimEnd(' '), color, style);
+                y += line;
+                para = para[cut..].TrimStart(' ');
+            }
+            if (nl < 0) break;
+            text = text[(nl + 1)..];
+        }
+        return y;
+    }
+
+    /// <summary>How much of <paramref name="text"/> fits a line of <paramref name="width"/>: up to a space where it can, else as many characters as fit (at least one).</summary>
+    private int Fit(ReadOnlySpan<char> text, float width, TextStyle style)
+    {
+        if (TextWidth(text, style) <= width) return text.Length;
+        var last = -1;
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i] != ' ') continue;
+            if (TextWidth(text[..i], style) > width) break;
+            last = i;
+        }
+        if (last > 0) return last + 1;
+        var n = 1;
+        while (n < text.Length && TextWidth(text[..(n + 1)], style) <= width) n++;
+        return n;
+    }
+
     /// <summary>A thin line across the column.</summary>
     public void Separator()
     {

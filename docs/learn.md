@@ -6,7 +6,7 @@ player from knowing nothing to naming chords, recognising scales and progression
 applies, "Check out X in song Y" links into the player's own library. Supersedes M11's "exercises" (PLAN §8); the riff
 repeater and speed-up already exist in practice mode.
 
-**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** Next: L1.
+**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** L1 built on `l1-lessons`, **waiting for the user's check** (§10).
 
 ## 1. What the player sees
 
@@ -459,3 +459,30 @@ Each L is its own branch, checked before it is merged, like the A and P mileston
 | D10 | Scoring | **Raw percent only**, no stars or grades until M10's real scoring |
 | D11 | Curriculum | **Fine as a first pass** |
 | — | Gaps in the theory code | Expected: the theory library grows as needed (§8) |
+
+## 10. L1: what was built (2026-11-28)
+
+Branch `l1-lessons`, [ADR 0018](adr/0018-lessons.md).
+
+- **Main menu → Learn** (`LearnScreen`, `--screen learn`): Continue (the next lesson of the path not done), the units
+  with their course and how many lessons are done, the unit's lessons (✓ and the best score, "started", "later" for
+  those not written), the lesson card (unit, minutes, summary, best/last score, the player when several play, Start /
+  Go on where you left it).
+- **Lesson screen** (`LessonScreen`, `--screen learn:<id>[:<step>]`): the steps as chips over the top, Previous / Next /
+  Finish at the bottom. Read: words left, figure right, "Hear it" plays the figure through the seat's tone and lights
+  the dot or tab column sounding. Watch: plays by itself; Stop / Again. Try: "Wait for each note" (on at first) and
+  Play it; the score afterwards in the footer ("12 / 20 (60 %) · go again: slow is fine."), kept when the notes were
+  judged. Tool: opens the tuner. Back stops what plays, else leaves; the lesson opens again on the step reached.
+- **Content**: T1.1 Strings, frets and tab · T1.2 The musical alphabet · T1.3 Notes on the two lowest strings (renamed
+  from "low E and A": on a 7-string or in drop D they are other strings) · P1.1–P1.6. Their exercises force fret
+  numbers and switch the theory labels off (a key label over a fingering drill only confuses); P1 forces the ghost
+  hands, P1.4 the finger numbers, T1.1 and P1.6 the tab.
+- **Figures**: the neck (`Gui.Fretboard`) with dots (note names, frets, fingers; gold for the marked ones, dim for
+  the in-between ones), a line of tab. `Gui.Paragraph` wraps text.
+- **Checked here**: tests (`Fretbuzz.Learn.Tests`: every lesson on every test instrument, texts, the path;
+  `LessonTests` in AppCore; `ClicksTests` in Game), stills of every step kind with the user's configuration copied
+  (drop D: the lessons say "the low D string"), a try started by a scripted key (judged, 0 / 20 with nobody playing).
+  **Not heard or played with a guitar.**
+
+For the user to check: the format (are the steps, texts and figures right for a beginner?), Watch through your tone,
+a Try in wait mode and in time.

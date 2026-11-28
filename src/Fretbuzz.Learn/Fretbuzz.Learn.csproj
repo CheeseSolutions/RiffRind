@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lessons (docs/learn.md, ADR 0018): courses, units and lessons, their steps, figures and generated exercise charts,
+       worked out for the player's instrument, tuning and hand. Content only: no engine, no screen. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Learn.Tests" />
+    <ProjectReference Include="../Fretbuzz.Music/Fretbuzz.Music.csproj" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+  </ItemGroup>
+</Project>

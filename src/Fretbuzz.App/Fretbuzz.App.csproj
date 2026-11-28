@@ -13,6 +13,7 @@
     <ProjectReference Include="../Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
     <ProjectReference Include="../Fretbuzz.Views/Fretbuzz.Views.csproj" />
     <ProjectReference Include="../Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
     <!-- The application without a screen: settings, engine session, tones, songs (ADR 0012). -->
     <ProjectReference Include="../Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
     <!-- The engine through its contract only; the in-process engine is the development fallback (ADR 0001). -->
