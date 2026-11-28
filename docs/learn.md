@@ -6,16 +6,18 @@ player from knowing nothing to naming chords, recognising scales and progression
 applies, "Check out X in song Y" links into the player's own library. Supersedes M11's "exercises" (PLAN §8); the riff
 repeater and speed-up already exist in practice mode.
 
-**Status: plan, waiting for the user's review.** Open decisions are in §9.
+**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** Next: L1.
 
 ## 1. What the player sees
 
 Main menu: **Play · Learn · Studio · Tuner · Profiles · Gear · Settings · Quit**.
 
 **Learn screen** (one screen, like Songs):
-- Left: the courses (**Theory**, **Technique**, later **Bass** and **Ear**) and **Reference**. Under each course its units.
-- Middle: the lessons of the focused unit, with a state each: new, started, done (with 1–3 stars from the
-  exercise score). At the top, **Continue**: the next lesson of the suggested path (§3).
+- Left: the courses (**Theory**, **Technique**, **Ear**) and **Reference**. Under each course its units. All
+  lessons are open (§9 D2): newcomers follow the path, players with gaps pick what they miss.
+- Middle: the lessons of the focused unit, with a state each: new, started, done, and the best score in percent
+  (no stars or grades until M10's scoring design, §9 D10). At the top, **Continue**: the next lesson of the
+  suggested path (§3).
 - Right: the focused lesson's card: what it teaches in one line, its parts, how long (≈ minutes), what it builds on,
   the best score, and a preview of its song links.
 
@@ -35,10 +37,10 @@ Lessons are written for **any instrument**: string count, tuning, handedness and
 profile, so every fret position, shape and exercise is worked out, not written down (as `ChordFingerings` already
 does). A lesson that only makes sense on a guitar says so on a bass.
 
-**Forced view settings.** Inside a lesson, and in a song opened from a lesson's Check out, the lesson decides what
+**Forced view settings** (§9 D9). Inside a lesson, and in a song opened from a lesson's Check out, the lesson decides what
 the highway shows, whatever the profile says: e.g. the scale lesson shows scale positions (its own scale, not the
 one the passage was named by), with **degree labels** (1 ♭3 4 5 ♭7) on the outlines instead of plain rings; the
-progression lesson shows numerals. The profile's settings come back when the lesson or song is left. A small chip on
+progression lesson shows numerals. The profile's settings come back when the lesson or song is left; only what the lesson is about is forced. A small chip on
 the play bar says "Lesson view" so it isn't a surprise.
 
 **Reference** (always open, no exercises): chord dictionary (any root and kind, all fingerings in the gear's tuning),
@@ -61,7 +63,7 @@ string-specific ideas (octave shapes, the B-string shift) check pitch and *show*
 
 ## 3. The suggested path
 
-Lessons are never locked (proposal, §9 D2); the path only decides **Continue** and the order in the list. It
+Lessons are never locked (§9 D2); the path only decides **Continue** and the order in the list. It
 interleaves the two courses so theory is used on the guitar as soon as it is learned:
 
 | Stage | Goal | Lessons (ids from §4) |
@@ -71,6 +73,7 @@ interleaves the two courses so theory is used on the guitar as soon as it is lea
 | 3 Rhythm guitar | Power chords, palm mutes, barre chords; notes on the low strings; keys and I–IV–V | P3.6–P3.9, P7.1–P7.3, T1.4–T1.6, T3.1–T3.4, T5.1–T5.3, T6.1–T6.3 |
 | 4 First lead | Minor pentatonic, bends, slides, hammer-ons, vibrato; relative minor; blues | T5.4–T5.7, P4, P5, P6.1–P6.4, T6.4–T6.5 |
 | 5 Fluent | All pentatonic boxes, the major scale on the whole neck, borrowed chords, transposition, capo, tunings, seventh chords | T5.8–T5.10, T6.6–T6.8, T7, T8.1–T8.3, P6.5–P6.7, P8, P9 |
+| — Ear, alongside | Intervals and chord kinds by ear from stage 2, progressions and the home note from stage 4, transcribing in stage 6 | E1 with stage 2, E2 with stage 3, E3 with stage 4–5, E4 with stage 6 |
 | 6 Advanced | Extensions and voicings, modes, harmonic minor, arpeggios, playing over changes, tapping, sweeps, fingerstyle | T8.4–T8.6, T9, T10, P10, P11 |
 
 "A really good standard for everyday guitar" is the end of stage 5: name any chord from its shape, say the key and
@@ -312,9 +315,29 @@ Ids: **T** = theory, **P** = playing technique. ~"Try" is the hands-on part; "Li
 | P11.2 | Travis picking | Alternating thumb bass, melody on top | A Travis pattern on C and G | — |
 | P11.3 | Pinch and pluck | Thumb + finger together, plucked chords | Patterns | — |
 
-Count: 10 theory units, 68 lessons; 11 technique units, 46 lessons; plus unit reviews. Later courses (§9 D1):
-**Bass** (fingers alternating, root–fifth–octave, walking lines, slap and pop, muting) and **Ear** (intervals,
-chord kinds, progressions, transcribing a riff from a library song).
+### Ear
+
+The sounds come from `PartSynth` through the seat's tone. Answers are chosen or played back; theory lessons reuse
+these as quiz kinds from L2 (T4.2's "major or minor", T6.8, T6.9), the course gathers and extends them.
+
+| Id | Lesson | Teaches | Try | Links |
+|---|---|---|---|---|
+| E1.1 | Higher or lower | Pitch direction, same or different | Two notes: which is higher | — |
+| E1.2 | Play it back | Matching a heard note on the guitar | The app plays a note, the player finds it (judged by pitch) | — |
+| E1.3 | Intervals by ear: 3rds, 4ths, 5ths, octaves | Hearing each one's character | Name the interval; then play it back from the given root | — |
+| E1.4 | Intervals by ear: all of them | Seconds, sixths, sevenths, the tritone | Name and play back | — |
+| E2.1 | Major or minor | The two triads' colours | Name the chord kind | — |
+| E2.2 | Chord kinds | 5, sus, 7, maj7, m7, dim, aug | Name the kind | — |
+| E2.3 | Bass notes | Hearing the lowest note of a chord, inversions | Play the bass note back | — |
+| E3.1 | The home note | Hearing the tonic of a phrase | Play the note that sounds like home | — |
+| E3.2 | Progressions by ear | I, IV, V, vi, ♭VII heard in a key | Name the numerals (T6.9 uses it) | Progressions in the player's songs |
+| E3.3 | Melodies by ear | Short phrases of 3–6 notes in a scale | Play the phrase back (wait mode judges each note) | — |
+| E4.1 | Transcribing a riff | Finding a riff from the song's audio, slowed down | Play along until it is right, then compare with the chart | Riffs from the player's library (charts hidden) |
+
+Count: 10 theory units, 68 lessons; 11 technique units, 46 lessons; 4 ear units, 11 lessons; plus unit reviews.
+
+Not planned now: a **Bass** course (root–fifth–octave, walking lines, slap and pop, muting). The user has no bass
+experience to check it by, so it waits; lessons already work on a bass where they make sense.
 
 ## 5. New figures and views
 
@@ -351,8 +374,8 @@ Today `PartSynth` (Karplus-Strong) follows bends and slides; every other techniq
    These say "a bit flat", "uneven", "not muted", not a hard pass/fail, until they are measured on the user's takes
    like detection was.
 
-**Recorded examples** for what a synth fakes badly (pinch harmonics, palm-muted chugs, tapping) are an option: DI
-takes recorded by the user once, played through the seat's tone (§9 D5).
+**One synthesizer for everything** (§9 D5): the techniques go into `PartSynth` itself, not a lesson-only copy, so the
+song tones' Listen, the technique tour (`--synth`) and the lessons all get better together. No recorded examples.
 
 ## 7. Check out X in song Y
 
@@ -393,11 +416,15 @@ this song teaches" (the other direction, cheap once the index exists).
 - **`Fretbuzz.Learn`** (new project, between Game and AppCore; ADR 0018 when built): the lesson model (course, unit,
   lesson, steps), exercise generators (a scale in a key from a fret, a chord change drill, an interval quiz…) that
   produce a `Song` for the gear's instrument, tuning and handedness, quiz generators, the queries for §7.
-- **Lessons are C# definitions** with a small builder, not JSON (proposal, §9 D6): exercises are computed per tuning
+- **Lessons are C# definitions** with a small builder, not JSON (§9 D6): exercises are computed per tuning
   and randomised, which data files would need a language for. Texts go in the string table (`Strings`), so wording
   can be changed without touching the logic.
-- **`LessonProgress`** per profile (`progress/<profile>.json` grows a `Lessons` part): step reached, best exercise
-  score, quiz results per question kind (so the unit review asks more of what went wrong), when last done.
+- **`LessonProgress`** per profile (`progress/<profile>.json` grows a `Lessons` part): step reached, best and last
+  exercise score in percent, quiz results per question kind (so the unit review asks more of what went wrong), when
+  last done.
+- **The theory library grows with it** (`Fretbuzz.Music`): 7♯9, 7♭9, 11, 13 in `ChordQuality.All`, melodic minor,
+  phrygian dominant and locrian in `Scale.All`, intervals as a type, CAGED and pentatonic box shapes for any tuning,
+  harmonising a scale, transposing. Song labels (`ChartTheory`) pick the new kinds up where they fit.
 - The technique tour (`tools/Fretbuzz.TechniqueTour`) becomes the first technique lessons' exercise source and is
   kept as a test chart.
 - Tests: generators against tunings (6/7/8 strings, bass, drop, left-handed), quizzes' answers checked by the theory
@@ -408,26 +435,27 @@ this song teaches" (the other direction, cheap once the index exists).
 | L | Scope | Content | Check by the user |
 |---|---|---|---|
 | L1 | Learn screen, lesson screen with Read / Watch / Try, fretboard map, forced view settings, lesson progress | T1.1–T1.3, P1.1–P1.6 | The format: do the steps and texts feel right? |
-| L2 | Quizzes answered by playing or choosing, rhythm judging, the rest of the figures | T1–T4, P2, P3 | A beginner (the user's first outside user?) goes through stage 1–2 |
+| L2 | Quizzes answered by playing or choosing (ear quizzes included), rhythm judging, the rest of the figures | T1–T4, P2, P3, E1, E2.1 | A beginner (the user's first outside user?) goes through stage 1–2 |
 | L3 | `LearnIndex`, queries, ranking, Check out → practice | Links on all lessons so far | Are the suggestions right and wanted? |
-| L4 | Technique sounds, right/wrong examples, your take vs the example, measured feedback (§6) | P4–P9 | By ear with the guitar |
-| L5 | Reference (dictionary, scale explorer, key wheel) | T5–T7 | Stage 3–5 |
-| L6 | Advanced | T8–T10, P10, P11; Bass and Ear if chosen | — |
+| L4 | Technique sounds in `PartSynth`, right/wrong examples, your take vs the example, measured feedback (§6) | P4–P9 | By ear with the guitar (also the tour and song tones' Listen) |
+| L5 | Reference (dictionary, scale explorer, key wheel) | T5–T7, E2.2–E3.3 | Stage 3–5 |
+| L6 | Advanced | T8–T10, P10, P11, E4 | — |
 
 Each L is its own branch, checked before it is merged, like the A and P milestones.
 
-## 9. Open decisions (for the user)
+## 9. Decisions (the user, 2026-11-28)
 
-| # | Question | Proposal |
+| # | Question | Decided |
 |---|---|---|
-| D1 | Courses beyond guitar theory + technique: a **Bass** course? An **Ear** course (intervals, chord kinds, progressions by ear)? | Ear: yes, as quizzes inside the theory lessons from L2, a course of its own in L6. Bass: L6 |
-| D2 | Locked lessons or all open? | All open; the path only drives Continue; a unit review can be taken any time to mark a unit known |
-| D3 | Which system for scale shapes: CAGED, 3-notes-per-string, or both? | CAGED first (it ties chords to scales and gives the pentatonic boxes), 3NPS in T10.1 |
-| D4 | Standard notation (the staff)? | No: tab, highway and rhythm strips only. Maybe a reading unit much later |
-| D5 | Technique sounds: synthesized only, or DI takes the user records once for the hard ones (pinch harmonics, chugs, tapping), kept in the repo as our own recordings? | Synth for all, user DI takes for those three if the synth doesn't convince |
-| D6 | Lessons as C# definitions or data files? | C# with texts in the string table |
-| D7 | Lessons with several seats: one player, or everyone at once? | One player (chosen on the lesson card) in L1–L5 |
-| D8 | Note names: English only (B, B♭), or also H/B (German/Hungarian)? | English only, maybe an option later |
-| D9 | Forced view settings in lessons and in songs opened from them, even when the profile has theory off? | Yes, with the "Lesson view" chip |
-| D10 | Stars/score: is "done at 80 %, stars at 90/100 %" enough until M10's scoring design? | Yes |
-| D11 | The curriculum itself: missing topics, too much, wrong order? | Review §3 and §4 |
+| D1 | More courses? | **Ear**: yes, a course of its own (§4) and quizzes in the theory lessons. **Bass**: not now, noted for later (no bass to check it by) |
+| D2 | Locked lessons? | **All open**: some players are complete newcomers, some have gaps. The path only drives Continue; a unit review can be taken any time |
+| D3 | Scale shape system | **CAGED first**, 3-notes-per-string in T10.1 |
+| D4 | Standard notation? | **No**: tab, highway and rhythm strips only |
+| D5 | Technique sounds | **The existing synthesizer** (`PartSynth`), improved in place so the tour, tone tests and lessons all gain. No recorded examples |
+| D6 | Lessons as code or data? | **C# definitions**, texts in the string table |
+| D7 | Several seats | **One player** per lesson (chosen on the lesson card) |
+| D8 | Note names | **English only** (B, B♭) |
+| D9 | Forced view settings | **Forced where relevant to the lesson**, whatever the profile says (scale patterns most of all: burning the pattern in is the point), with the "Lesson view" chip |
+| D10 | Scoring | **Raw percent only**, no stars or grades until M10's real scoring |
+| D11 | Curriculum | **Fine as a first pass** |
+| — | Gaps in the theory code | Expected: the theory library grows as needed (§8) |
