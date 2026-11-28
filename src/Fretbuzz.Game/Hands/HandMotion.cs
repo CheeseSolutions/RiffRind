@@ -59,7 +59,7 @@ public sealed class HandMotion
     /// <summary>A hand that shifts lets go of what it holds this long before it has to be there, at the earliest.</summary>
     private const double ShiftLead = 0.3;
 
-    private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0);
+    private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0, double Leave = double.MinValue);
 
     /// <summary>The picking hand on the neck: it leaves the strings at <see cref="Leave"/>, is there by <see cref="Arrive"/>, stays
     /// for the taps <see cref="First"/> to <see cref="Last"/>, starts back at <see cref="Depart"/> and picks again from <see cref="Back"/>.</summary>
@@ -159,6 +159,18 @@ public sealed class HandMotion
                 }
                 holds[f][h] = hold with { Cut = cut };
             }
+        // A planted finger with nothing more to play soon lets go when the playing goes on without it: at the next
+        // note struck after its own has ended (it doesn't linger on a fret that is done with).
+        for (var f = 0; f < 4; f++)
+            for (var h = 0; h < holds[f].Count; h++)
+            {
+                var hold = holds[f][h];
+                if (h + 1 < holds[f].Count && holds[f][h + 1].Start - hold.End <= Idle) continue;
+                // (A note left ringing gets a moment to ring.)
+                var ring = hold.Note >= 0 && notes[hold.Note].Has(Technique.LetRing) ? hold.Start + 1.0 : 0;
+                var after = ChartData.LowerBound(notes, Math.Max(hold.End, ring) - 0.002, static n => n.Time);
+                if (after < notes.Length) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, Math.Max(notes[after].Time, hold.Start + Touch)) };
+            }
         // The hand moves as one: when it shifts, every finger whose place isn't in the new position lets go at the
         // same moment (after the last note before the shift, in good time for it) and goes along, to hover over its
         // next note. Else each finger would leave for its own note at its own time, and the hand would lurch.
@@ -179,13 +191,15 @@ public sealed class HandMotion
                 {
                     var hold = holds[f][h];
                     if (hold.Start >= shift.Time - 0.002) continue;
+                    if (h + 1 < holds[f].Count && holds[f][h + 1].Start < shift.Time - 0.002) break; // not its last before the shift
                     if (Math.Min(hold.Cut, hold.End) < depart - 2) break;
                     // (Where a slide takes it is where it should be; a finger within a fret of its place stays.)
                     if (hold.End > shift.Time - 0.002 && hold.EndFret != hold.Fret) continue;
                     // (Unless its next note is elsewhere and soon: then it goes with the hand.)
                     var leaves = h + 1 < holds[f].Count && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start - shift.Time <= Idle;
                     if (Math.Abs(hold.EndFret - (shift.Fret + f)) <= 1 && !leaves) continue;
-                    if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart) };
+                    // (One that has let go already waits where it is: it goes when the hand goes.)
+                    if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = depart };
                 }
         }
         for (var f = 0; f < 4; f++) _holds[f] = [.. holds[f]];
@@ -299,8 +313,16 @@ public sealed class HandMotion
                 return;
             }
             var lifted = (float)Ease((time - release) / 0.04);
-            if (hasNext && holds[n].Start - release <= Idle)
+            // (Let go early, it stays over its place until the hand leaves.)
+            var leave = Math.Max(release, hasNext ? Math.Min(on.Leave, holds[n].Start - Strike - 0.05) : release);
+            if (hasNext && holds[n].Start - leave <= Idle && time < leave)
             {
+                pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1, Note = -1, Barre = on.Across * (1 - lifted), Wire = on.Wire, Pick = on.Pick };
+                return;
+            }
+            if (hasNext && holds[n].Start - leave <= Idle)
+            {
+                release = leave;
                 // On its way to the next note, then waiting over it: it prepares.
                 ref readonly var next = ref holds[n];
                 // (With more time than it needs it takes most of it, up to a calm move's length: no dash and wait.)
@@ -313,6 +335,7 @@ public sealed class HandMotion
                     String = on.String + (next.String - on.String) * u,
                     Press = Math.Max(1 - lifted, Coming(next, time)),
                     Placed = 1,
+                    Barre = next.Across * u,
                     Wire = on.Wire + (next.Wire - on.Wire) * u,
                     Pick = on.Pick + (next.Pick - on.Pick) * u,
                 };
@@ -320,14 +343,14 @@ public sealed class HandMotion
             }
             // Nothing to do for a while: it leaves the string and relaxes.
             var relaxed = (float)Ease((time - release) / Relax);
-            pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1 - relaxed, Wire = on.Wire, Pick = on.Pick };
+            pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1 - relaxed, Barre = on.Across * (1 - relaxed), Wire = on.Wire, Pick = on.Pick };
         }
         if (!hasNext) return;
         // From relaxed to its next note.
         ref readonly var to = ref holds[n];
         var placed = (float)Ease((time - (to.Start - Approach)) / Relax);
         if (placed <= pose.Placed) return;
-        pose = new FingerPose { Fret = to.Fret, String = to.String, Press = Coming(to, time), Placed = placed, Wire = to.Wire, Pick = to.Pick };
+        pose = new FingerPose { Fret = to.Fret, String = to.String, Press = Coming(to, time), Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Pick = to.Pick };
     }
 
     /// <summary>A finger comes down on its note just before it.</summary>

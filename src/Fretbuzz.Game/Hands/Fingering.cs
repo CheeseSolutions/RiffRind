@@ -62,7 +62,7 @@ public static class FingeringPlanner
     private const double Together = 0.002;
     private const float IndexStretch = 1.2f, PinkyStretch = 1.5f, PinkyUse = 0.25f, AnchorPull = 2.5f, BrokenLegato = 6f, BrokenSlide = 8f, Hop = 1.2f,
         ShiftBase = 1.5f, ShiftFret = 0.5f, Impossible = 20f, LetGo = 0.8f, Guide = 0.4f, Squeeze = 0.05f, GuidedShift = 0.3f, Restruck = 1f, Reshaped = 1.2f, Known = 1f, Habit = 0.6f;
-    private const double ShiftTime = 0.5, RingLongest = 4;
+    private const double ShiftTime = 0.5, RingLongest = 4, RingOnce = 1;
     private const int Keep = 28;
 
     /// <summary>A way to hold an event: the index finger's fret, and a finger for each of <see cref="Notes"/> (chart
@@ -165,7 +165,14 @@ public static class FingeringPlanner
                 // A harmonic rings by itself; a slide is not a shape to hold.
                 if (!Fretted(note) || note.Has(Technique.Harmonic) || note.SlideTarget > 0) continue;
                 var until = note.Time + note.Sustain;
-                if (note.Has(Technique.LetRing)) until = Math.Max(until, nextOnString[k] >= 0 ? notes[nextOnString[k]].Time : note.Time + RingLongest);
+                if (note.Has(Technique.LetRing))
+                {
+                    // Left ringing until its string is played again: for as long as that takes when the same note
+                    // comes back (a shape that is held), else for a moment (it isn't kept down under what follows).
+                    var next = nextOnString[k];
+                    var again = next >= 0 && notes[next].Fret == note.Fret;
+                    until = Math.Max(until, Math.Min(next >= 0 ? notes[next].Time : double.MaxValue, note.Time + (again ? RingLongest : RingOnce)));
+                }
                 ringing.Add((k, Math.Min(until, note.Time + RingLongest)));
             }
             i = j;

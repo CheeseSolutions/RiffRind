@@ -325,6 +325,25 @@ slides (Hurricane: 17 to 24) is followed as the chart has it.
 - **A finger lying across strings** bent backward sharply at its end joint. The hand now drops back from the neck's
   edge until that finger is nearly straight (the index and little finger may bend back a little, the others less).
 
+**Snapping (2026-11-28, the user: "spastic and unnatural" in slow play; a barred harmonic snaps the hand there
+and back; a finger lingers on the high E's 1st fret after the descent).** The causes were switches, not speeds:
+
+- A finger lying across strings was on or off (`Barre` only while it pressed), and since the round before it took
+  the whole palm with it. Now the pose's `Barre` eases in as the finger comes and out as it leaves, the view rolls
+  the finger flat by that amount (`Lying`), and the palm's drop-back is weighted by it.
+- Other on/off switches in the drawing are gradual too: fingers sharing a fret make room as the other arrives,
+  the "put the tip on its string anyway" fallback blends in with the press, the cramped-hand drop is weighted.
+- **The palm has weight**: its knuckles follow where the fingers want them over `PalmLag` (60 ms of the song;
+  not across a seek). The fingertips stay exact.
+- **Fingers leave with the hand**: one that had let go of its note earlier waits over its place until the hand
+  shifts (`Hold.Leave`), instead of setting off alone and stretching the hand over a dozen frets.
+- **A finger done with its note lets go when the playing goes on without it** (the next note struck after its own
+  ended; a note left ringing gets a second). A note left ringing is kept in the held shape for long only when the
+  same note comes back on its string (`RingLongest`), else for a second (`RingOnce`): the F on the high E after the
+  descent is let go, the D shape is still held.
+
+Not yet seen in motion by anyone: stills can't show it.
+
 ## Stages
 
 | Stage | What | State |

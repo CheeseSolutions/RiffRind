@@ -105,7 +105,7 @@ public class HandMotionTests
         for (var t = 1.0; t < 2.3; t += 0.005) Assert.Equal(1, At(chart, t)[finger].Press);
         // And the finger on 12 stays down between its notes too.
         var other = chart.Fingering.Fingers[1] - 1;
-        for (var t = 1.3; t < 2.3; t += 0.005) Assert.Equal(1, At(chart, t)[other].Press);
+        for (var t = 1.3; t < 2.19; t += 0.005) Assert.Equal(1, At(chart, t)[other].Press);
     }
 
     [Fact]
@@ -197,5 +197,28 @@ public class HandMotionTests
         Assert.InRange(Leaves(a), 1.44, 1.75); // after the last fretted note (the open string is time to move in)
         // And the one that plays later is already over its place when the first note there is struck.
         Assert.Equal(10, At(chart, 1.8)[b].Fret, 1);
+    }
+
+    [Fact]
+    public void A_finger_done_with_its_note_lets_go_when_the_playing_goes_on_without_it()
+    {
+        var chart = Chart(new(1, 5, 1) { Sustain = 0.5 }, new(1.5, 1, 0), new(1.7, 1, 0), new(4, 5, 1));
+        var finger = chart.Fingering.Fingers[0] - 1;
+        Assert.Equal(1, At(chart, 1.45)[finger].Press);
+        Assert.Equal(0, At(chart, 1.6)[finger].Press);
+    }
+
+    [Fact]
+    public void A_finger_lies_down_across_strings_gradually()
+    {
+        var chart = Chart(new Note(2, 3, 7) { Finger = 3, Sustain = 0.5 }, new Note(2, 4, 7) { Finger = 3, Sustain = 0.5 });
+        var before = 0f;
+        for (var t = 1.0; t < 4; t += 0.005)
+        {
+            var barre = At(chart, t)[2].Barre;
+            Assert.InRange(MathF.Abs(barre - before), 0, 0.2f);
+            before = barre;
+        }
+        Assert.Equal(1, At(chart, 2.2)[2].Barre);
     }
 }
