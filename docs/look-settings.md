@@ -70,6 +70,20 @@ their frets without leaning further sideways than their spread and a little (`Sp
 finger "bends unreasonably"); the barring finger's first bone leans for the rest. Over two
 or three strings the rest of the finger still arches up to the knuckle as before. Bones keep their lengths.
 
+The full barre's posture, rebuilt once more from the user's photos of a real one (2026-11-28; the fingers beside the
+barre "crook into a weird posture", "the barre index can go much higher, relieving the other fingers"). The
+highway's frets are about 1.5 times wider for the hand than a real neck's, so fingers bound to the barre's fret
+could not get to theirs by leaning. Now, in `DrawNeckHand` and `LayoutHands`, all eased in by how full the barre is:
+- the barring finger goes on past the last string, its tip beyond the neck's far edge (`BarrePast`, up to 1.3 of its
+  last bone), so the hand stays close under the neck;
+- there the other fingers come down curled (`BarreCurl`: tips as near as 0.42 finger lengths to their knuckles, 0.6
+  without a barre);
+- the hand turns toward the other fingers' frets (`HandTurn`, at most 0.4 rad), the barring finger's knuckle staying
+  at its fret: the fingers go side by side, none leans from its knuckle alone (this replaces `SplayBeyond`);
+- the barring finger lies right behind its wire and the others nearer the middle of their frets (`FullBarre`), as in
+  a real barre chord.
+Other chords are placed as before.
+
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
 
