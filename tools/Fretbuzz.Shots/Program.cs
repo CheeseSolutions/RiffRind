@@ -57,12 +57,25 @@ html.Append("""
     figure img { display: block; width: 100%; height: auto; }
     figcaption { padding: 6px 10px 8px; font-size: 13px; } figcaption b { color: #fff; font-weight: 600; }
     figcaption span { color: #a8a8b8; }
+    figure a { cursor: zoom-in; }
+    #viewer { position: fixed; inset: 0; background: rgba(8, 8, 12, 0.96); display: none; flex-direction: column; z-index: 10; }
+    #viewer.open { display: flex; }
+    #viewer .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px 64px 0; }
+    #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+    #viewer .about { padding: 10px 72px 16px; text-align: center; font-size: 16px; }
+    #viewer .about small { display: block; color: #a8a8b8; font-size: 13px; margin-bottom: 2px; }
+    #viewer .about b { color: #fff; } #viewer .about span { color: #c4c4d0; }
+    #viewer button { position: absolute; background: rgba(40, 40, 54, 0.85); color: #e6e6ee; border: 0; border-radius: 6px; font-size: 26px; cursor: pointer; }
+    #viewer button:hover { background: #3a3a50; }
+    #viewer .prev, #viewer .next { top: 50%; transform: translateY(-50%); width: 48px; height: 96px; }
+    #viewer .prev { left: 8px; } #viewer .next { right: 8px; }
+    #viewer .close { top: 8px; right: 8px; width: 40px; height: 40px; font-size: 20px; }
     </style></head><body>
     <h1>Fretbuzz look catalog</h1>
     <p>Highway stills from the built-in demo chart. Each caption names the passage and what differs from the base
     settings: your own view through the neck, right-handed, low string on top, Les Paul neck, everything switched on
     (the game's defaults, except that a new profile has the low string at the bottom). Close-ups are cut from a
-    picture drawn twice as large. Click a still for its full size.</p>
+    picture drawn twice as large. Click a still to see it large; the left and right keys go through them all.</p>
     <nav>
     """);
 foreach (var g in groups) html.Append($"<a href=\"#{g.Id}\">{WebUtility.HtmlEncode(g.Title)}</a>");
@@ -100,7 +113,61 @@ foreach (var group in groups)
     }
     html.Append("</div>\n");
 }
-html.Append("</body></html>\n");
+html.Append("""
+    <div id="viewer" role="dialog" aria-modal="true" aria-label="Still">
+      <div class="stage"><img alt=""></div>
+      <div class="about"><small></small><b></b> <span></span></div>
+      <button class="prev" aria-label="Previous still">&#8249;</button>
+      <button class="next" aria-label="Next still">&#8250;</button>
+      <button class="close" aria-label="Close">&#10005;</button>
+    </div>
+    <script>
+    // Click a still: it opens large with its caption; left and right (keys or the arrows at the sides) go through
+    // all the stills in order, Escape or a click beside the picture closes.
+    (function () {
+      var figures = Array.prototype.slice.call(document.querySelectorAll('figure'));
+      var viewer = document.getElementById('viewer');
+      var image = viewer.querySelector('img'), group = viewer.querySelector('small');
+      var name = viewer.querySelector('b'), differs = viewer.querySelector('span');
+      var at = -1;
+      function show(i) {
+        at = (i + figures.length) % figures.length;
+        var figure = figures[at];
+        image.src = figure.querySelector('a').getAttribute('href');
+        var heading = figure.parentElement.previousElementSibling;
+        while (heading && heading.tagName !== 'H2') heading = heading.previousElementSibling;
+        group.textContent = (heading ? heading.textContent + '  \u00b7  ' : '') + (at + 1) + ' / ' + figures.length;
+        name.textContent = figure.querySelector('figcaption b').textContent;
+        differs.textContent = figure.querySelector('figcaption span').textContent;
+        viewer.classList.add('open');
+      }
+      function close() {
+        viewer.classList.remove('open');
+        if (at >= 0) figures[at].scrollIntoView({ block: 'nearest' });
+        at = -1;
+      }
+      figures.forEach(function (figure, i) {
+        figure.querySelector('a').addEventListener('click', function (e) { e.preventDefault(); show(i); });
+      });
+      viewer.querySelector('.prev').addEventListener('click', function (e) { e.stopPropagation(); show(at - 1); });
+      viewer.querySelector('.next').addEventListener('click', function (e) { e.stopPropagation(); show(at + 1); });
+      viewer.querySelector('.close').addEventListener('click', close);
+      viewer.addEventListener('click', function (e) { if (e.target !== image) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (at < 0) return;
+        if (e.key === 'ArrowLeft') show(at - 1);
+        else if (e.key === 'ArrowRight' || e.key === ' ') show(at + 1);
+        else if (e.key === 'Home') show(0);
+        else if (e.key === 'End') show(figures.length - 1);
+        else if (e.key === 'Escape') close();
+        else return;
+        e.preventDefault();
+      });
+    })();
+    </script>
+    </body></html>
+
+    """);
 if (only is null) File.WriteAllText(Path.Combine(folder, "index.html"), html.ToString());
 highway.Dispose();
 Console.WriteLine($"{count} stills in {folder}" + (only is null ? $"; open {Path.Combine(folder, "index.html")}" : ""));
