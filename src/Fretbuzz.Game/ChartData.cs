@@ -13,7 +13,11 @@ public sealed class ChartData
     public Track Track { get; }
     public Note[] Notes { get; }
     public Chord[] Chords { get; }
+    /// <summary>The chart's own hand positions (Rocksmith anchors); empty when the format has none.</summary>
     public HandPosition[] HandPositions { get; }
+    /// <summary>What <see cref="HandAt"/> answers from: the chart's hand positions, or the planned fingering's where
+    /// the chart has none (Guitar Pro, MusicXML), a finger per fret wide.</summary>
+    private readonly HandPosition[] _hands;
     public Beat[] Beats { get; }
     public Section[] Sections { get; }
     public IReadOnlyList<TimeSignature> TimeSignatures => Song.TimeSignatures;
@@ -84,6 +88,7 @@ public sealed class ChartData
 
         Theory = new ChartTheory(song, track);
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans);
+        _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.Positions.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
     }
@@ -94,11 +99,12 @@ public sealed class ChartData
     public int FirstOnset(double time) => LowerBound(Onsets, time, static o => o.Time);
     public int FirstBeat(double time) => LowerBound(Beats, time - 0.5, static b => b.Time);
 
-    /// <summary>The hand position in effect at <paramref name="time"/>, or null.</summary>
+    /// <summary>The hand position in effect at <paramref name="time"/> (the chart's, or the planned fingering's where
+    /// the chart has none), or null when nothing is fretted.</summary>
     public HandPosition? HandAt(double time)
     {
-        var i = LowerBound(HandPositions, time + 1e-6, static h => h.Time) - 1;
-        return i >= 0 ? HandPositions[i] : HandPositions.Length > 0 ? HandPositions[0] : null;
+        var i = LowerBound(_hands, time + 1e-6, static h => h.Time) - 1;
+        return i >= 0 ? _hands[i] : _hands.Length > 0 ? _hands[0] : null;
     }
 
     public int SectionAt(double time)
