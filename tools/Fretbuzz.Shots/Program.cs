@@ -73,6 +73,32 @@ if (Value("--song") is { } songPath)
         }
         Console.WriteLine($"{song.Info.Title} / {track.Name}: {runs.Count} passages with a finger out of shape");
         foreach (var r in runs.OrderByDescending(r => r.Worst).Take(25)) Console.WriteLine($"  {r.From,7:0.00}-{r.To,7:0.00}  worst {r.Worst:0.00} of a finger's length at {r.At:0.00}");
+        // And where the hand jerks: the knuckles' way and the hand's turn from one frame to the next at 60 frames a
+        // second (world units, a fret low on the neck is about 1; degrees).
+        var jerks = new List<(double At, float Moved, float Turned)>();
+        var (was, wasAcross, wasThere) = (default(System.Numerics.Vector3), default(System.Numerics.Vector3), false);
+        double Number(string name, double otherwise)
+        {
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
+        }
+        double from = Number("--from", 0), to = Number("--to", song.Length);
+        for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
+        {
+            highway.Draw(target, 320, 180, played, t);
+            var there = highway.HandPresence > 0.5f;
+            if (there && wasThere && t >= from)
+            {
+                var moved = System.Numerics.Vector3.Distance(highway.HandKnuckles, was);
+                var turned = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(highway.HandAcross, wasAcross), -1, 1)) * 180 / MathF.PI;
+                if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
+                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
+            }
+            (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
+        }
+        Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
+        else foreach (var j in jerks.OrderByDescending(j => j.Moved / 0.12f + j.Turned / 2.5f).Take(25)) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
         highway.Dispose();
         return;
     }

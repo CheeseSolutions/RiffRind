@@ -68,6 +68,8 @@ public sealed class HandMotion
     /// <summary>A finger comes down this long before its note; a note is held at least this long; a finger stays
     /// planted this long after its note ends; it leaves a place it has no more use for over this long.</summary>
     private const double Strike = 0.035, Touch = 0.04, Planted = 0.6, Relax = 0.3;
+    /// <summary>From one note of a finger to its next on another string: this soon it hardly lifts, this late it arcs fully.</summary>
+    private const double QuickHop = 0.2, CalmHop = 0.5;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
     private const double Idle = 1.0, Approach = 0.5;
     /// <summary>The hand fades out when nothing is played for this long, over this long.</summary>
@@ -383,7 +385,8 @@ public sealed class HandMotion
                     Press = Math.Max(1 - lifted, Coming(next, time)),
                     Placed = 1,
                     Barre = float.Lerp(on.Across, next.Across, u),
-                    Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1),
+                    // (In quick playing a finger keeps close to the strings: the full arc needs a calm change.)
+                    Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1) * (float)Math.Clamp((next.Start - on.Start - QuickHop) / (CalmHop - QuickHop), 0.2, 1),
                     Wire = on.Wire + (next.Wire - on.Wire) * u,
                     Light = on.Light + (next.Light - on.Light) * u,
                     Pick = on.Pick + (next.Pick - on.Pick) * u,

@@ -115,6 +115,19 @@ something down"; then a check of both of the user's songs):
   bent out of shape, `HighwayView.HandStrain`, in finger lengths). Run both after a change to the hands. On the
   user's songs what is left is brief (a few frames at a shift), except Hurricane's 12-fret slide at 194 s.
 
+Twitches (2026-11-28, the user saw the hand "spazzing out" at the end of Hurricane's solo and snappy moves after it):
+- `Shots --song <song> --check` also lists where the hand jerks: the knuckles' way and the hand's turn per frame at
+  60 fps (`HighwayView.HandKnuckles`/`HandAcross`; `--from`/`--to`, `--all`, `--trace`). Long runs are shifts and
+  slides; a single frame that stands out is a twitch.
+- In the 12-fret slide the fingers still on their way pulled the hand back: while a finger presses, only pressing
+  fingers say where the hand is (`Say`).
+- Between two notes of a quick passage the hand wandered a fret toward its position and snapped back at the next
+  note: a finger over its place now holds the hand as firmly as one that presses.
+- A barre letting go swung the hand back about 22° within one frame (Wanted Dead or Alive): the hand's turn follows
+  over time, like the palm.
+- A finger hopping to the next string in quick playing hardly lifts (`QuickHop`/`CalmHop`); the full arc is for a
+  calm change.
+
 Known: with the low string at the bottom the fretting hand lies over the arriving notes (already open in
 `docs/ghost-hands.md`); a new profile still starts that way.
 
