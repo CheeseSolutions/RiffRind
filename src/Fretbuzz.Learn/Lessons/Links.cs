@@ -27,6 +27,13 @@ internal static class Links
         _ => 0.4,
     };
 
+    /// <summary>Sweeps: arpeggio notes that come fast (charts mark no sweep as such).</summary>
+    private static LinkQuery Sweeps(LessonBuilder b)
+    {
+        var q = Find.Counted(b, "fastarpeggios", Count.Arpeggio, 12, "{n} arpeggio notes, fast");
+        return q with { Weight = s => s.NotesPerSecond >= 6 ? q.Weight(s) : 0 };
+    }
+
     public static Func<LessonBuilder, CheckOutStep>? Of(string id) => id switch
     {
         "P1.6" => b => b.CheckOut(Drill, Plain(id), Find.EasyRiff(b)),
@@ -64,6 +71,9 @@ internal static class Links
         "P9.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "tremolo", nameof(Technique.Tremolo), 2, "{n} tremolo-picked notes")),
         "P9.2" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "gallops", Count.Gallop, 6, "{n} gallops")),
         "P9.3" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "accents", nameof(Technique.Accent), 8, "{n} accents")),
+        // Fret-hand taps are counted with the others (the index has no count of their own).
+        "P10.1" or "P10.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "taps", nameof(Technique.Tap), 6, "{n} tapped notes")),
+        "P10.3" => b => b.CheckOut(View, Plain(id), Sweeps(b)),
         "T5.2" or "T5.9" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "major", "major")),
         "T5.4" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "minorpenta", "minor pentatonic")),
         "T5.5" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "naturalminor", "natural minor")),
