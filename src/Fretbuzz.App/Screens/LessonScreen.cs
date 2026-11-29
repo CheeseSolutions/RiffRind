@@ -35,6 +35,9 @@ internal sealed class LessonScreen : IScreen
     private string[] _linkLines = [], _linkDetails = [];
     private int _linksOf = -1;
     private bool _moreLinks;
+    private LessonTake? _feedbackOf;
+    private int _example = -1;
+    private string[] _feedback = [];
     private Question? _askedOf;
     private string _prompt = "";
     private string[] _options = [];
@@ -148,6 +151,7 @@ internal sealed class LessonScreen : IScreen
             case ToolStep tool: DrawTool(ui, body); break;
             case QuizStep: DrawQuiz(ui, body); break;
             case CheckOutStep checkOut: DrawCheckOut(ui, body, checkOut); break;
+            case ListenStep listen: DrawListen(ui, body, listen); break;
         }
         DrawFooter(ui, footer);
 
@@ -252,7 +256,77 @@ internal sealed class LessonScreen : IScreen
         if (!run.Audible) ui.TextIn(line, _shell.T(judged ? "learnui.audio.off.try" : "learnui.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && !run.Judged) ui.TextIn(line, _shell.T("learnui.notjudged"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && run.Holding) ui.TextIn(line, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
+        if (judged && !run.Trying && run.LastTry is not null) DrawTake(ui, views, run);
 
+    }
+
+    /// <summary>The right way and its mistakes, a button each; the one playing is lit (docs/learn.md §6).</summary>
+    private void DrawListen(Gui ui, RectF area, ListenStep step)
+    {
+        var theme = ui.Theme;
+        var audition = _shell.App.Audition;
+        if (!audition.Playing) _example = -1;
+        var textWidth = MathF.Round(area.W * 0.42f);
+        ui.BeginPanel(new RectF(area.X, area.Y + 10, textWidth, area.H - 10));
+        ui.Label(_titles[_step], TextStyle.Heading);
+        ui.Paragraph(_bodies[_step]);
+        ui.EndPanel();
+
+        var x = area.X + textWidth + 28;
+        var w = area.Right - x;
+        var y = area.Y + 20;
+        if (step.Figure is { } figure)
+        {
+            var fh = Math.Min(LessonFigures.Height(figure, _context, w), area.H * 0.45f);
+            LessonFigures.Draw(ui, new RectF(x, y, w, fh), figure, _context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop, -1);
+            y += fh + 20;
+        }
+        ui.BeginPanel(new RectF(x, y, w, area.Bottom - y));
+        for (var i = 0; i < step.Examples.Count; i++)
+        {
+            var example = step.Examples[i];
+            ui.BeginRow([28, 0], -1);
+            // A mark before each: the right way green, a mistake in the warning colour.
+            var cell = ui.Reserve();
+            var dot = new RectF(cell.X + 4, cell.Y + cell.H / 2 - 8, 16, 16);
+            ui.Draw.Rect(ui.Px(dot), example.Right ? theme.Good : theme.Warn, 8 * ui.Unit);
+            if (i == 0) ui.FocusByDefault();
+            if (ui.Button(Say(example.Label), primary: _example == i))
+            {
+                var seat = Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1));
+                if (audition.Play(example.Sound.Tracks[0], 0, example.Sound.Length, seat)) _example = i;
+                else _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+            }
+            ui.EndRow();
+        }
+        ui.EndPanel();
+    }
+
+    /// <summary>After a try: its recording against the example, and how its techniques measured (docs/learn.md §6).</summary>
+    private void DrawTake(Gui ui, RectF views, LessonRun run)
+    {
+        var theme = ui.Theme;
+        var take = run.LastTake;
+        if (!ReferenceEquals(take, _feedbackOf))
+        {
+            _feedbackOf = take;
+            _feedback = take?.Report is { Any: true } report ? [.. TakeFeedback.Lines(report, _shell.T)] : [];
+        }
+        var width = Math.Min(560, views.W - 32);
+        var lineHeight = 22f;
+        var height = 16 + (_feedback.Length + (run.ReadingTake ? 1 : 0)) * lineHeight + 44 + 16;
+        var box = new RectF(views.X + 16, views.Bottom - height - 16, width, height);
+        ui.Draw.Rect(ui.Px(box), theme.Surface with { W = 0.92f }, 10 * ui.Unit);
+        ui.BeginPanel(new RectF(box.X + 12, box.Y + 12, box.W - 24, box.H - 24));
+        foreach (var text in _feedback) ui.Label(text, TextStyle.Small);
+        if (run.ReadingTake) ui.Label(_shell.T("learnui.take.reading"), TextStyle.Small, dim: true);
+        ui.BeginRow([0, 0], 40);
+        ui.BeginDisabled(take is null);
+        if (ui.Button(_shell.T("learnui.take.mine")) && !run.PlayTake()) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+        ui.EndDisabled();
+        if (ui.Button(_shell.T("learnui.take.example")) && !run.PlayExample()) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+        ui.EndRow();
+        ui.EndPanel();
     }
 
     private void DrawQuiz(Gui ui, RectF area)
@@ -510,8 +584,8 @@ internal sealed class LessonScreen : IScreen
         ui.BeginDisabled(_step == 0);
         if (ui.Button(_shell.T("learnui.previous"))) GoTo(_step - 1);
         ui.EndDisabled();
-        if (Current is ReadStep or WatchStep || _passed) ui.FocusByDefault();
-        var primary = Current is ReadStep or WatchStep || (Current is TryStep or QuizStep && _passed);
+        if (Current is ReadStep or WatchStep or ListenStep || _passed) ui.FocusByDefault();
+        var primary = Current is ReadStep or WatchStep or ListenStep || (Current is TryStep or QuizStep && _passed);
         if (ui.Button(last ? _shell.T("learnui.finish") : _shell.T("learnui.next"), primary: primary))
         {
             if (last) Finish();

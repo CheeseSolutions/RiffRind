@@ -36,8 +36,42 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         var sustain = beats >= 2 ? (beats - 0.25) * SecondsPerBeat : 0;
         _notes.Add(new Note(Time(beat), s, fret) { Sustain = sustain, Finger = finger, Stroke = stroke, Techniques = techniques });
         _last = Math.Max(_last, beat + beats);
+        _lastBeat = beat;
+        _lastBeats = beats;
         return this;
     }
+
+    private double _lastBeat, _lastBeats;
+
+    /// <summary>The note added last, changed by <paramref name="change"/>; it rings for its length (a technique needs the tail).</summary>
+    public ChartBuilder Last(Func<Note, Note> change)
+    {
+        if (_notes.Count == 0) return this;
+        var note = _notes[^1];
+        _notes[^1] = change(note with { Sustain = Math.Max(note.Sustain, (_lastBeats - 0.1) * SecondsPerBeat) });
+        return this;
+    }
+
+    /// <summary>
+    /// The last note bent: <paramref name="points"/> are (beats after its start, semitones), eased between, as a chart
+    /// writes them. A bend up and back: (0.5, 1), (1.5, 1), (2, 0). A pre-bend starts at (0, x).
+    /// </summary>
+    public ChartBuilder Bend(params (double Beat, double Semitones)[] points)
+    {
+        var start = Time(_lastBeat);
+        return Last(n => n with
+        {
+            Bend = [.. points.Select(p => new BendPoint(start + p.Beat * SecondsPerBeat, p.Semitones))],
+            MaxBend = points.Max(p => p.Semitones),
+        });
+    }
+
+    /// <summary>The last note slides to <paramref name="fret"/> over its tail (<paramref name="unpitched"/>: to nowhere in particular, an unpitched slide).</summary>
+    public ChartBuilder Slide(int fret, bool unpitched = false) =>
+        Last(n => unpitched ? n with { UnpitchedSlideTo = fret } : n with { SlideTo = fret });
+
+    /// <summary>Adds <paramref name="techniques"/> to the last note, which rings for its length.</summary>
+    public ChartBuilder With(Technique techniques) => Last(n => n with { Techniques = n.Techniques | techniques });
 
     /// <summary>Notes one after the other from <paramref name="beat"/>, each <paramref name="beats"/> long; returns the beat after them.</summary>
     /// <param name="alternate">Picked down, up, down, up (else every note down).</param>

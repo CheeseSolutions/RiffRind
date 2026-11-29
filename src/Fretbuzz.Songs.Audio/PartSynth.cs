@@ -15,7 +15,9 @@ namespace Fretbuzz.Songs.Audio;
 /// detuned loop (the string's other plane of motion) gives the slow beating and two-stage decay of a real string. The
 /// pickup hears the string at one point (a comb) through its own resonance (a low-pass near 2 kHz). A new note
 /// on a string stops the one ringing there; hammer-ons, pull-offs and taps start softer and darker without a pick
-/// click; dead notes thud; palm mutes die quickly. Timing and force vary a little, chords are strummed.
+/// click; dead notes thud; palm mutes die quickly (with a dead note's flag too, choked: the heel too far in); natural
+/// harmonics ring pure and long at their node's pitch; pinch harmonics squeal a 3rd partial over a weak note;
+/// tremolo-picked notes are many quick picks; staccato notes are stopped short; accents are louder. Timing and force vary a little, chords are strummed.
 /// </para>
 /// </summary>
 public static class PartSynth
@@ -59,6 +61,16 @@ public static class PartSynth
     private const double PickupHz = 1600, PickupQ = 0.8;
     /// <summary>Noise in the pick's shape (a real pick isn't a clean triangle).</summary>
     private const double Noise = 0.03;
+    /// <summary>Tremolo picking: picks a second (a fast player's sixteenths at 200 bpm), each a little off the grid.</summary>
+    private const double TremoloRate = 13, TremoloJitter = 0.004;
+    /// <summary>A staccato note: the hand stops it this soon (or halfway to the next note, if that comes sooner).</summary>
+    private const double StaccatoHold = 0.12;
+    /// <summary>
+    /// A pinch harmonic: the thumb catches the string at a node of its 3rd partial (19 half steps up) right after the
+    /// pick; the fretted note is still there, much weaker.
+    /// </summary>
+    private const int PinchInterval = 19;
+    private const double PinchFundamental = 0.2;
 
     /// <summary>
     /// The notes of <paramref name="track"/> that start in [<paramref name="from"/>, <paramref name="to"/>), mono at
@@ -66,13 +78,20 @@ public static class PartSynth
     /// </summary>
     public static float[] Render(Track track, double from, double to, int sampleRate, int seed = 1)
     {
-        var notes = track.Notes.Where(n => n.Time >= from && n.Time < to && n.String < track.Tuning.Length).OrderBy(n => n.Time).ThenBy(n => n.String).ToArray();
+        var notes = Expand(track.Notes.Where(n => n.Time >= from && n.Time < to && n.String < track.Tuning.Length), seed)
+            .OrderBy(n => n.Time).ThenBy(n => n.String).ToArray();
         var length = (int)Math.Ceiling((to - from + 1.0) * sampleRate);
         var output = new float[Math.Max(1, length)];
         if (notes.Length == 0) return output;
         var random = new Random(seed);
         var voice = new Voice(sampleRate);
         var busy = new List<(int String, int From, int To)>();
+        // A note tied from the one before it on its string (a slide's landing) isn't picked again: the string goes on.
+        var tied = new bool[notes.Length];
+        for (var i = 0; i < notes.Length; i++)
+            if (notes[i].Has(Technique.LinkNext))
+                for (var j = i + 1; j < notes.Length; j++)
+                    if (notes[j].String == notes[i].String && notes[j].Time > notes[i].Time + 1e-4) { tied[j] = true; break; }
         for (var i = 0; i < notes.Length; i++)
         {
             var note = notes[i];
@@ -83,15 +102,28 @@ public static class PartSynth
                 if (notes[j].String == note.String && notes[j].Time > note.Time + 1e-4)
                 {
                     if (notes[j].Time > stop) break;
-                    var legatoNext = notes[j].Has(Technique.HammerOn) || notes[j].Has(Technique.PullOff) || notes[j].Has(Technique.Tap);
+                    var legatoNext = notes[j].Has(Technique.HammerOn) || notes[j].Has(Technique.PullOff) || notes[j].Has(Technique.Tap) || tied[j];
+                    if (note.Has(Technique.Staccato)) break; // stopped by the hand already, below
                     if (legatoNext) (stop, release) = (notes[j].Time, Repick); // the other finger takes over at once
                     else if (note.Sustain < 0.05 && notes[j].Time - note.Time < Quick) (stop, release) = (note.Time + Held * (notes[j].Time - note.Time), LetGo);
                     else (stop, release) = (notes[j].Time - Contact, Repick); // rings up to the pick, which stops it
                     break;
                 }
+            if (note.Has(Technique.Staccato))
+            {
+                var next = notes.Skip(i + 1).FirstOrDefault(x => x.String == note.String && x.Time > note.Time + 1e-4);
+                var gap = next.Time > note.Time ? next.Time - note.Time : double.MaxValue;
+                (stop, release) = (note.Time + Math.Min(StaccatoHold, gap / 2), LetGo);
+            }
             // Never before the stretch: a note right at its start jittered earlier would be lost (a lesson's first note).
             var start = Math.Max(from, note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004);
-            voice.Pluck(track, note, start - from, stop - from, release, output, random);
+            if (note.Has(Technique.PinchHarmonic))
+            {
+                // The squeal: the 3rd partial, bright; under it the fretted note, weak.
+                voice.Pluck(track, note, start - from, stop - from, release, output, random, pitch: track.Pitch(note) + PinchInterval, level: 0.9, bell: false);
+                voice.Pluck(track, note, start - from, stop - from, release, output, random, level: PinchFundamental);
+            }
+            else voice.Pluck(track, note, start - from, stop - from, release, output, random, tied: tied[i]);
             busy.Add((note.String, (int)((start - from) * sampleRate), (int)((stop - from + release * 0.3) * sampleRate)));
         }
         Sympathetic(track, output, busy, sampleRate);
@@ -100,6 +132,35 @@ public static class PartSynth
         if (peak > 1e-6f) TensorPrimitives.Multiply(output, Peak / peak, output);
         AddFloor(output, sampleRate, random);
         return output;
+    }
+
+    /// <summary>
+    /// Notes as picked: a tremolo-picked note is many short picks of its pitch, over its sustain, each a little off the
+    /// grid (a real hand is never exact). The rest pass through.
+    /// </summary>
+    private static IEnumerable<Note> Expand(IEnumerable<Note> notes, int seed)
+    {
+        var random = new Random(seed + 7);
+        foreach (var note in notes)
+        {
+            if (!note.Has(Technique.Tremolo) || note.Sustain < 2 / TremoloRate)
+            {
+                yield return note;
+                continue;
+            }
+            var count = (int)Math.Floor(note.Sustain * TremoloRate);
+            var step = note.Sustain / count;
+            for (var k = 0; k < count; k++)
+            {
+                var jitter = k == 0 ? 0 : (random.NextDouble() * 2 - 1) * TremoloJitter;
+                yield return note with
+                {
+                    Time = note.Time + k * step + jitter, Sustain = 0,
+                    Techniques = note.Techniques & ~Technique.Tremolo,
+                    Bend = null, SlideTo = -1,
+                };
+            }
+        }
     }
 
     /// <summary>
@@ -204,21 +265,29 @@ public static class PartSynth
         private readonly float[] _burst = new float[(int)(rate / LowestHz) + 8];
         private readonly double[] _stiffA = new double[2 * Stiffness], _stiffB = new double[2 * Stiffness];
 
-        public void Pluck(Track track, in Note note, double start, double stop, double release, float[] output, Random random)
+        /// <param name="pitch">Another pitch than the note's (a pinch harmonic's partial).</param>
+        /// <param name="level">Louder or softer than the note would be.</param>
+        /// <param name="bell">Sounded as a harmonic: a round attack with few partials, ringing long (natural harmonics).</param>
+        public void Pluck(Track track, in Note note, double start, double stop, double release, float[] output, Random random,
+            double? pitch = null, double level = 1, bool? bell = null, bool tied = false)
         {
             var first = (int)Math.Round(start * rate);
             if (first < 0 || first >= output.Length || stop <= start) return;
             var stopAt = (int)Math.Round(stop * rate);
             var last = Math.Min(output.Length, stopAt + (int)(release * rate * 3));
-            var basePitch = ((note.Has(Technique.Harmonic) ? track.AttackPitch(note) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
-            var dead = note.Has(Technique.Mute);
+            // A harmonic at a fret without a known node (a tapped one, 12 frets over the fretted note) rings at that fret's pitch.
+            var harmonic = bell ?? note.Has(Technique.Harmonic);
+            var basePitch = (pitch ?? (harmonic && pitch is null ? track.AttackPitch(note) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
             var palm = note.Has(Technique.PalmMute);
-            var legato = note.Has(Technique.HammerOn) || note.Has(Technique.PullOff) || note.Has(Technique.Tap);
-            var level = (dead ? 0.4 : legato ? 0.5 : note.Has(Technique.Accent) ? 1.25 : 1) * (0.9 + 0.2 * random.NextDouble());
-            // Lower strings ring longer; a palm mute or a dead note hardly at all.
-            var t60 = dead ? 0.04 : palm ? 1.5 : 12 - 1.2 * note.String; // a real take: the fundamental loses 3 dB in 0.6 s
+            // Both flags: the heel too far onto the strings, the pitch choked away (a palm mute's usual mistake).
+            var choked = palm && note.Has(Technique.Mute);
+            var dead = note.Has(Technique.Mute) && !choked;
+            var legato = note.Has(Technique.HammerOn) || note.Has(Technique.PullOff) || note.Has(Technique.Tap) || tied;
+            level *= (tied ? 1.4 : 1) * (dead ? 0.4 : choked ? 0.55 : harmonic ? 0.6 : legato ? 0.5 : note.Has(Technique.Accent) ? 1.6 : 1) * (0.9 + 0.2 * random.NextDouble());
+            // Lower strings ring longer; a palm mute or a dead note hardly at all; a harmonic (only high partials left) long.
+            var t60 = dead ? 0.04 : choked ? 0.15 : palm ? 0.6 : harmonic ? 8 : 12 - 1.2 * note.String; // a real take: the fundamental loses 3 dB in 0.6 s
             // The loop filter: how much darker each trip round the string makes it.
-            var damping = dead ? 0.85 : palm ? 0.6 : 0.12 + 0.03 * Math.Max(0, 3 - note.String);
+            var damping = dead ? 0.85 : choked ? 0.8 : palm ? 0.6 : harmonic ? 0.55 : 0.12 + 0.03 * Math.Max(0, 3 - note.String);
             var hz0 = Hz(basePitch);
             var period = rate / hz0;
             var n = Math.Min(_burst.Length - 4, (int)Math.Ceiling(period));
@@ -226,7 +295,8 @@ public static class PartSynth
             // The string's shape when the pick lets go: a triangle with its apex where it was struck (harmonics falling
             // 12 dB an octave, the ones with a node there missing), rounded by the pick's width, a little noise in it.
             var pickAt = period * (0.1 + 0.08 * random.NextDouble());
-            var soft = dead || palm ? 0.25 : legato ? 0.35 : 0.08 - 0.04 * random.NextDouble() + 0.04;
+            // A harmonic's string is touched at a node: what's left is nearly a sine, started gently.
+            var soft = harmonic ? 1.2 : dead || palm ? 0.25 : legato ? 0.35 : 0.08 - 0.04 * random.NextDouble() + 0.04;
             double mean = 0;
             for (var k = 0; k < n; k++)
             {

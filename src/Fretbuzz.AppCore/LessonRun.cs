@@ -24,7 +24,8 @@ public sealed class LessonRun : IDisposable
     private readonly AppHost _app;
     private readonly Song _song;
     private readonly Stopwatch _timer = new();
-    private bool _listening, _trying, _wasHolding, _started;
+    private bool _listening, _trying, _wasHolding, _started, _recording;
+    private Task<LessonTake?>? _take;
     private PlayDetection? _detection;
     private SongPart? _part;
     private readonly ChartData _own;
@@ -105,6 +106,33 @@ public sealed class LessonRun : IDisposable
             _timer.Restart(); // no audio: the chart moves without sound
     }
 
+    /// <summary>
+    /// The last try's recording, measured; null while it is being read or when there is none (no input, nothing
+    /// heard). Polled.
+    /// </summary>
+    public LessonTake? LastTake => _take is { IsCompletedSuccessfully: true } t ? t.Result : null;
+    /// <summary>The last try's recording is still being read and measured.</summary>
+    public bool ReadingTake => _take is { IsCompleted: false };
+
+    /// <summary>Plays the last try's recording, from its first note to its end, through the seat's tone.</summary>
+    public bool PlayTake()
+    {
+        if (LastTake is not { } take) return false;
+        var notes = _song.Tracks[0].Notes;
+        if (notes.Count == 0) return false;
+        Stop();
+        return _app.Audition.Play(take.Stretch(notes[0].Time, notes.Max(n => n.Time + n.Sustain)), take.Rate, Seat);
+    }
+
+    /// <summary>Plays the example (the chart on the synthesized guitar, without the click or the views), for comparing with the take.</summary>
+    public bool PlayExample()
+    {
+        var notes = _song.Tracks[0].Notes;
+        if (notes.Count == 0) return false;
+        Stop();
+        return _app.Audition.Play(_song.Tracks[0], notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
+    }
+
     /// <summary>Starts a try: the chart from its count-in, judged; <paramref name="wait"/>: the song waits at each note until it is played.</summary>
     public void Try(bool wait)
     {
@@ -144,6 +172,12 @@ public sealed class LessonRun : IDisposable
             return;
         }
         if (!_trying || _detection is null) return;
+        // The try is recorded from when detection hears the input (for playing it back and measuring it).
+        if (!_recording && _detection.Listening)
+        {
+            _recording = true;
+            _detection.StartTake(_app.Paths.LessonTakeFile);
+        }
         var session = _app.Session;
         session.Update();
         _detection.Update();
@@ -167,8 +201,22 @@ public sealed class LessonRun : IDisposable
         LastTry = (hits, notes, Judged, Wait);
         LastTiming = Timing(Results);
         _trying = false;
-        _detection?.Dispose();
+        var recorded = _recording && _detection is not null;
+        _detection?.StopTake();
+        _detection?.Dispose(); // joins the detection thread: the WAV is closed after this
         _detection = null;
+        _recording = false;
+        if (recorded)
+        {
+            var path = _app.Paths.LessonTakeFile;
+            var track = _song.Tracks[0];
+            _take = Task.Run(() =>
+            {
+                var take = LessonTake.Load(path);
+                take?.Measure(track);
+                return take;
+            });
+        }
         var session = _app.Session;
         session.Clock?.Pause();
         _app.SongTones.Release();

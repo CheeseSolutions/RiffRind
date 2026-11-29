@@ -60,6 +60,20 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public TryStep Try(string name, string title, string body, Exercise exercise, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), exercise);
 
+    /// <summary>
+    /// The right way and its usual mistakes, to hear one after the other: <paramref name="examples"/> are (name, label,
+    /// sound); the first is the right one.
+    /// </summary>
+    public ListenStep Listen(string name, string title, string body, IEnumerable<(string Name, string Label, Song Sound)> examples, Figure? figure = null, params TextArg[] args) =>
+        new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)),
+            [.. examples.Select((e, i) => new Example(T($"{name}.{e.Name}", e.Label, With(args)), e.Sound, i == 0))], figure);
+
+    /// <summary>A sound: <paramref name="chart"/> (made without a count-in) as a song.</summary>
+    public Song Sound(ChartBuilder chart) => chart.Build(lessonId, "");
+
+    /// <summary>A chart for a sound: no count-in.</summary>
+    public ChartBuilder Phrase(double bpm, int beatsPerBar = 4) => new(context, bpm, beatsPerBar, countInBars: 0);
+
     /// <summary>A quiz of <paramref name="count"/> questions made by <paramref name="ask"/> (texts in it come from <see cref="T"/> as everywhere).</summary>
     public QuizStep Quiz(string name, string title, string body, int count, Func<Random, int, Question> ask, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), new Quiz(count, ask));

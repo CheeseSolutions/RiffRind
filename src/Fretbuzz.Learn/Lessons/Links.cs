@@ -1,3 +1,4 @@
+using Fretbuzz.Songs;
 using Fretbuzz.Learn.Index;
 using static Fretbuzz.Learn.Index.SongFacts;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -11,6 +12,9 @@ namespace Fretbuzz.Learn.Lessons;
 /// </summary>
 internal static class Links
 {
+    /// <summary>Technique sections: the hands and the finger numbers, as in the technique lessons.</summary>
+    private static readonly LessonView View = Hands with { FingerNumbers = true };
+
 
     /// <summary>
     /// How plain a link must be: the first units want the concept on its own (a power chord riff without palm muting,
@@ -45,6 +49,21 @@ internal static class Links
         "P3.3" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "gcd", "G", "C", "D"), Find.Progression(b, "one-four-five", "I IV V")),
         "P3.4" or "P3.5" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "openstrums", Count.OpenChord, 16, "{n} open chords", chords: true)),
         "P3.9" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "arpeggio", Count.Arpeggio, 8, "{n} arpeggiated notes", chords: true)),
+        "P4.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "hammers", nameof(Technique.HammerOn), 4, "{n} hammer-ons")),
+        "P4.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "pulls", nameof(Technique.PullOff), 4, "{n} pull-offs")),
+        "P4.3" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "hammers", nameof(Technique.HammerOn), 4, "{n} hammer-ons"), Find.Counted(b, "pulls", nameof(Technique.PullOff), 4, "{n} pull-offs")),
+        "P5.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "slides", Count.Slide, 3, "{n} slides")),
+        "P5.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "slidesout", Count.UnpitchedSlide, 2, "{n} slides in or out")),
+        "P6.1" or "P6.2" or "P6.3" or "P6.5" or "P6.6" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "bends", Count.Bend, 3, "{n} bends")),
+        "P6.4" or "P6.7" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "vibrato", nameof(Technique.Vibrato), 3, "{n} notes with vibrato")),
+        "P7.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "palmmutes", nameof(Technique.PalmMute), 12, "{n} palm mutes", chords: false)),
+        "P7.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "deadnotes", nameof(Technique.Mute), 8, "{n} dead notes")),
+        "P7.3" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "palmmutes", nameof(Technique.PalmMute), 12, "{n} palm mutes") with { Topic = [nameof(Technique.PalmMute), nameof(Technique.Accent)] }),
+        "P8.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "harmonics", nameof(Technique.Harmonic), 3, "{n} harmonics")),
+        "P8.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "pinches", nameof(Technique.PinchHarmonic), 2, "{n} pinch harmonics")),
+        "P9.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "tremolo", nameof(Technique.Tremolo), 2, "{n} tremolo-picked notes")),
+        "P9.2" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "gallops", Count.Gallop, 6, "{n} gallops")),
+        "P9.3" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "accents", nameof(Technique.Accent), 8, "{n} accents")),
         _ => null,
     };
 }
