@@ -66,7 +66,7 @@ internal static class T5
     private static QuizStep PlayDegrees(LessonBuilder b, string title, string body, int root, string scaleName, IReadOnlyList<int> scale, ScaleShape shape, int count = 8)
     {
         var c = b.Context;
-        return b.Quiz("degrees", title, body, count, (random, i) =>
+        return b.Quiz("find", title, body, count, (random, i) =>
         {
             var interval = scale[1 + random.Next(scale.Count - 1)];
             var at = shape.Notes.First(n => n.Interval == interval);
@@ -142,10 +142,10 @@ internal static class T5
                 "Thinking in degrees is what lets you move everything to another key later.",
                 Reference.ScaleStrip(b, root, Scale.All.First(x => x.Name == "major"))),
             b.Read("box", "One position",
-                "Here is {key} in one position, the hand over frets {low}–{high}, one finger per fret: every note from the root on " +
+                "Here is {key} in one position, the hand over frets {from}–{to}, one finger per fret: every note from the root on " +
                 "the {s0} string up two octaves where the strings reach. The gold dots are the roots: start and end there.",
                 ShapeFigure(b, shape, Major, b.Sound([.. shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).Select(n => (n.String, n.Fret))], 120, 0.5)),
-                Arg("key", key.Name()), Arg("low", shape.LowFret), Arg("high", shape.HighFret)),
+                Arg("key", key.Name()), Arg("from", shape.LowFret), Arg("to", shape.HighFret)),
             b.Watch("watch", "Up and down", "The scale from the lowest root up and back, twice.", b.Exercise(chart, ScaleView)),
             b.Try("try", "Your turn", "Slowly, one finger per fret. Say the degrees as you play.", b.Exercise(chart, ScaleView)),
             PlayDegrees(b, "Find the degree", "Play the degree asked for, anywhere: the shape is shown to help.", root, "major", Major, shape),
@@ -330,7 +330,9 @@ internal static class T5
             var at = round * 8.0;
             var seq = new[] { line[1], line[2], line[3], line[2], line[1], line[0] };
             for (var k = 0; k < seq.Length; k++) lick.Note(at + k * 0.5, seq[k].String, seq[k].Fret, k == seq.Length - 1 ? 2 : 0.5, Finger(seq[k].Fret, shape.LowFret));
-            lick.Note(at + 5, six.String, six.Fret, 1, Finger(six.Fret, shape.LowFret)).Note(at + 6, line[0].String, line[0].Fret, 1.5, Finger(line[0].Fret, shape.LowFret));
+            // The 6 rises a third to the root above it.
+            var home = byPitch.First(n => n.Interval == 0 && c.Pitch(n.String, n.Fret) > c.Pitch(six.String, six.Fret));
+            lick.Note(at + 5, six.String, six.Fret, 1, Finger(six.Fret, shape.LowFret)).Note(at + 6, home.String, home.Fret, 1.5, Finger(home.Fret, shape.LowFret));
         }
         return
         [
@@ -375,7 +377,9 @@ internal static class T5
         {
             var at = round * 8.0;
             lick.Note(at, four.String, four.Fret, 2, 3).Bend((0, 0), (0.5, 1), (1.4, 1), (1.9, 0));
-            var down = Enumerable.Reverse(lower).Take(3).ToList();
+            // Down the box to the first root below.
+            var down = Enumerable.Reverse(lower).ToList();
+            down = down.Take(down.FindIndex(n => n.Interval == 0) + 1).ToList();
             for (var k = 0; k < down.Count; k++) lick.Note(at + 2 + k, down[k].String, down[k].Fret, k == down.Count - 1 ? 2 : 1, Finger(down[k].Fret, shape.LowFret));
         }
         var run = b.Chart(70);

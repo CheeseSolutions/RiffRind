@@ -23,6 +23,17 @@ public class HarmonyTests
         Assert.Equal(notes, string.Join(' ', Harmony.Spelled(new MusicalKey(tonic, minor), signs: false)));
 
     [Theory]
+    [InlineData(7, false, 5, "F")]
+    [InlineData(7, false, 3, "Eb")]
+    [InlineData(7, false, 10, "Bb")]
+    [InlineData(9, true, 8, "G#")]
+    [InlineData(2, true, 1, "C#")]
+    [InlineData(5, false, 3, "Eb")]
+    [InlineData(5, false, 8, "Ab")]
+    public void Spells_notes_outside_the_key_as_borrowed_or_raised_degrees(int tonic, bool minor, int pc, string name) =>
+        Assert.Equal(name, Harmony.Spell(new MusicalKey(tonic, minor), pc, signs: false));
+
+    [Theory]
     [InlineData(0, false, 0)]
     [InlineData(7, false, 1)]
     [InlineData(4, false, 4)]

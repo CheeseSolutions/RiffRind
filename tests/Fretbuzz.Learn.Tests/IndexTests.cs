@@ -149,4 +149,15 @@ public sealed class FigureSoundTests
                     Assert.True(times.Zip(times.Skip(1)).All(x => x.First < x.Second), $"{lesson.Id}: marks out of order");
                 }
     }
+
+    [Theory]
+    [InlineData(new[] { 40, 45, 50, 55, 59, 64 }, "")]
+    [InlineData(new[] { 38, 45, 50, 55, 59, 64 }, "drop D")]
+    [InlineData(new[] { 39, 44, 49, 54, 58, 63 }, "half step down")]
+    [InlineData(new[] { 38, 43, 48, 53, 57, 62 }, "D standard")]
+    [InlineData(new[] { 38, 43, 50, 55, 59, 62 }, "open G")]
+    [InlineData(new[] { 35, 40, 45, 50, 55, 59, 64 }, "")]
+    [InlineData(new[] { 36, 43, 48, 53, 57, 62 }, "drop C")]
+    public void Tunings_are_named(int[] tuning, string name) =>
+        Assert.Equal(name, Index.SongFacts.TuningName(tuning, Music.Instrument.Guitar));
 }

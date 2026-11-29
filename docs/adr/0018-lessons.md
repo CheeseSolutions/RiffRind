@@ -49,3 +49,10 @@ combined into one sound (palm mute + dead note = choked). A lesson try is record
 recording (the same WAV + sidecar as `tools/Fretbuzz.Takes` reads) and measured offline by
 `Analysis.Technique.TechniqueMeter`; its numbers are worded in the app, as descriptions with first-guess limits, until
 measured on real takes.
+
+## Amendment (2026-11-29): reference and harmony
+
+The Reference is built from the same pieces as the lessons (`Fretbuzz.Learn.Reference` makes the figures and sounds,
+the app only draws and plays them), so a lesson's figure and the Reference never disagree. Harmony (`Harmony`) and
+scale shapes (`ScaleShapes`) are worked out, not looked up, like chord fingerings: any tuning gets its boxes and CAGED
+shapes, and a progression is written once as numerals and placed in any key.

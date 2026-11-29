@@ -40,13 +40,27 @@ public static class Harmony
         return names;
     }
 
-    /// <summary>The note <paramref name="pitchClass"/> as this key spells it (a scale note by its letter; others as the key prefers).</summary>
+    /// <summary>
+    /// The note <paramref name="pitchClass"/> as this key spells it: a scale note by its letter. A note from outside a
+    /// major key is spelled as a lowered degree (the ♭VII and ♭VI it borrows: F and E♭ in G), in a minor key as a raised
+    /// one (the ♯7 of its major V: G♯ in A minor).
+    /// </summary>
     public static string Spell(MusicalKey key, int pitchClass, bool signs = true)
     {
         var pc = (pitchClass % 12 + 12) % 12;
         var notes = NotesOf(key);
         var i = Array.IndexOf(notes, pc);
-        return i >= 0 ? Spelled(key, signs)[i] : Notes.PitchClass(pc, key.PrefersFlats, signs);
+        if (i >= 0) return Spelled(key, signs)[i];
+        // The letter of the scale note above (lowered) or below (raised), with one accidental more.
+        var spelled = Spelled(key, signs: false);
+        var j = key.Minor ? Array.IndexOf(notes, (pc + 11) % 12) : Array.IndexOf(notes, (pc + 1) % 12);
+        if (j < 0) return Notes.PitchClass(pc, !key.Minor, signs);
+        var name = spelled[j] + (key.Minor ? "#" : "b");
+        // Simplify a double accidental or a cancelled one (E♯♭ is E).
+        name = name.Replace("#b", "").Replace("b#", "");
+        if (name.Contains("##") || name.Contains("bb") || name.Length > 2) return Notes.PitchClass(pc, !key.Minor, signs);
+        // The letter is upper case, so only the accidental is touched.
+        return signs ? name.Replace("#", "♯").Replace("b", "♭") : name;
     }
 
     /// <summary>

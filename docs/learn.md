@@ -6,7 +6,7 @@ player from knowing nothing to naming chords, recognising scales and progression
 applies, "Check out X in song Y" links into the player's own library. Supersedes M11's "exercises" (PLAN §8); the riff
 repeater and speed-up already exist in practice mode.
 
-**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** L1 built on `l1-lessons`, **waiting for the user's check** (§10).
+**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** L1–L4 merged; L5 built on `l5-reference`, waiting for the user's check (§14).
 
 ## 1. What the player sees
 
@@ -599,3 +599,31 @@ Branch `l4-techniques`, **not yet checked by the user; nothing heard by ear**.
 - **Content**: P4.1–P9.4 (22 lessons; P8.3 has no try, charts don't mark tapped harmonics), each with a Listen step;
   P7.1 has an ear quiz (where was the heel?); song links for all but P8.3 and P9.4. Every example sound was listed
   next to its words and checked (the rule from L3).
+
+## 14. L5: what was built (2026-11-29)
+
+Branch `l5-reference`, **not yet checked by the user; nothing heard by ear**.
+
+- **Reference** (`ReferenceScreen`, Learn → Reference, `--screen reference[:chords|scales|intervals|keys]`; content in
+  `Fretbuzz.Learn.Reference`, shared with the lessons): a chord dictionary (any root and kind, up to four fingerings
+  in the gear's tuning, the chord's notes over the neck; on a bass only the notes), a scale explorer (eleven scales,
+  whole neck or one of five shapes, degrees or note names, the scale strip), an interval map around any note, keys
+  (the circle of fifths with the key's chords and numerals, signature, relative key, its sevenths). Everything sounds
+  through the first seat's tone.
+- **Theory** (`Fretbuzz.Music`): `Harmony` (a key's scale spelled with each letter once, its triads and sevenths,
+  numerals both ways, signatures, the circle of fifths, transposing; notes outside a key spelled as borrowed (♭) in
+  major, raised (♯) in minor), `ScaleShapes` (the five pentatonic boxes, two notes a string, and the five CAGED shapes
+  of a seven-note scale, the box plus its two other notes, for any tuning; six-note scales build on their pentatonic).
+- **Figures**: `KeyFigure` (the circle of fifths, the key's chords lit with their numerals, the sounding one
+  brightest) and `ScaleFigure` (notes to the octave, degrees, W/H steps). `LessonFigures.Sounding` is shared.
+- **Content**: T5.1–T5.10, T6.1–T6.9, T7.1–T7.6, E2.2, E2.3, E3.1–E3.3 (30 lessons). Scales are rooted where the
+  lowest string has the root at fret 0, 3 or 5, so the same lesson works on any instrument. Quizzes are answered by
+  playing (a degree, a chord from a numeral, the home note, a bass note, a melody note by note) or by choosing (keys,
+  numerals, cadences and progressions by ear). Every sound was listed next to its words and checked.
+- **Links**: scales (major, pentatonics, natural minor, blues), progressions by numerals (I–IV–V, the 12-bar's
+  V–IV–I, i–VI–VII, the four pop progressions, ♭VII), and from the index's new facts: key changes, capo, tunings
+  (`SectionFacts.KeyChange`/`Capo`/`Tuning`, cache version 3, rebuilt once).
+- A text key worded twice in one lesson now throws when the string table is built (two T5.2 steps had the same name).
+- Not done: the highway's scale outlines with the lesson's own scale and degree labels (§1; exercises play the scale,
+  so the passage is named by it anyway), backing loops and drones (a run ending on the home chord instead), links for
+  "the player's most played key" (T5.3), cadences (T6.8) and taste (T6.9), a capo try (charts carry no capo).
