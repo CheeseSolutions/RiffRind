@@ -35,7 +35,7 @@ internal sealed class ChartViewsPanel : IDisposable
         _minTab = minTab;
         _options.Texts = new ViewTexts(shell.T("view.next"), shell.T("view.in"), shell.T("view.seconds"), shell.T("view.firstnote"),
             shell.T("view.streak"), shell.T("view.of"), shell.T("view.miss"), shell.T("view.early"), shell.T("view.late"),
-            shell.T("view.downto"), shell.T("view.upto"), shell.T("view.to"), shell.T("view.fret"), shell.T("view.frets"));
+            shell.T("view.downto"), shell.T("view.upto"), shell.T("view.to"), shell.T("view.fret"), shell.T("view.frets"), shell.T("view.arpeggio"));
     }
 
     /// <summary>Detection results to show; null shows the chart only.</summary>

@@ -200,4 +200,115 @@ public static class ChordFingerings
         used = next - 1;
         return true;
     }
+
+    /// <summary>
+    /// Every way four fingers can hold a shape (frets per string, lowest first; −1 not played, 0 open), the chord
+    /// book's (<see cref="Assign"/>) first: fingers in fret order, on one fret the lower string's finger lower or the
+    /// same one lying across (no string under it sounding lower), no wider than a finger per fret and one stretch.
+    /// Each with what it costs beyond the book's: a little per note fingered otherwise, more for the little finger.
+    /// </summary>
+    public static IReadOnlyList<(int[] Fingers, double Cost)> Ways(int[] frets)
+    {
+        var book = new int[frets.Length];
+        var ways = new List<(int[], double)>();
+        if (!Assign(frets, book)) return ways;
+        ways.Add((book, 0));
+        var notes = Enumerable.Range(0, frets.Length).Where(s => frets[s] > 0).ToArray();
+        if (notes.Length is 0 or > 5) return ways;
+        var assigned = new int[notes.Length];
+        void Next(int k)
+        {
+            if (k == notes.Length)
+            {
+                var fingers = new int[frets.Length];
+                Array.Fill(fingers, -1);
+                for (var m = 0; m < notes.Length; m++) fingers[notes[m]] = assigned[m];
+                if (fingers.AsSpan().SequenceEqual(book)) return;
+                var cost = 0.0;
+                for (var m = 0; m < notes.Length; m++)
+                {
+                    cost += (assigned[m] != book[notes[m]] ? 0.3 : 0) + (assigned[m] == 4 && book[notes[m]] != 4 ? 0.5 : 0);
+                    // (A finger lying across strings the book doesn't lay: the index now and then, the others hardly.)
+                    if (m > 0 && Array.IndexOf(assigned, assigned[m], 0, m) >= 0 && book[notes[m]] != book[notes[Array.IndexOf(assigned, assigned[m], 0, m)]])
+                        cost += assigned[m] == 1 ? 1.5 : 3;
+                }
+                ways.Add((fingers, cost));
+                return;
+            }
+            for (var finger = 1; finger <= 4; finger++)
+            {
+                var ok = true;
+                for (var m = 0; m < k && ok; m++)
+                {
+                    int fa = frets[notes[m]], fb = frets[notes[k]], ga = assigned[m];
+                    if (ga == finger)
+                    {
+                        // One finger on two strings: across one fret, nothing under it sounding lower (nor, as the
+                        // book wouldn't, anything fretted higher: other fingers reaching over it).
+                        ok = fa == fb;
+                        for (var on = notes[m] + 1; on < notes[k] && ok; on++) ok = frets[on] < 0 || frets[on] == fa;
+                        continue;
+                    }
+                    var apart = (fb - fa) * Math.Sign(finger - ga);
+                    ok = apart >= 0 && apart <= Math.Abs(finger - ga) + 1 && !(apart == 0 && finger < ga);
+                }
+                if (!ok) continue;
+                assigned[k] = finger;
+                Next(k + 1);
+            }
+        }
+        Next(0);
+        return ways;
+    }
+
+    /// <summary>
+    /// Fingers several shapes (<paramref name="shapes"/>: frets per string each) as one hand plays them one after the
+    /// other: <paramref name="changes"/> are which shape follows which and how often. Each shape takes one of its
+    /// <see cref="Ways"/>, chosen so that the changes move as few fingers as possible (a finger on the same string and
+    /// fret in both stays down, a pivot), against what a way costs beyond the chord book's: E to Em lifts the index
+    /// (Em under the middle and ring finger), A to Am moves one finger (A under the middle, ring and little finger).
+    /// Returns a finger per string for each shape (−1 none).
+    /// </summary>
+    public static int[][] Together(IReadOnlyList<int[]> shapes, IReadOnlyList<(int From, int To, double Weight)> changes)
+    {
+        var ways = shapes.Select(Ways).ToArray();
+        var chosen = new int[shapes.Count];
+        // Per string: a note kept under the same finger costs nothing, one under another finger or at another fret
+        // a move, a note only one of the two has half of one (a finger put down or lifted).
+        double Change(int a, int[] fa, int b, int[] fb)
+        {
+            var cost = 0.0;
+            for (var s = 0; s < Math.Max(fa.Length, fb.Length); s++)
+            {
+                bool inA = s < fa.Length && fa[s] >= 1, inB = s < fb.Length && fb[s] >= 1;
+                if (inA && inB) cost += fa[s] == fb[s] && shapes[a][s] == shapes[b][s] ? 0 : 1;
+                else if (inA || inB) cost += 0.5;
+            }
+            return cost;
+        }
+        for (var round = 0; round < 8; round++)
+        {
+            var moved = false;
+            for (var i = 0; i < shapes.Count; i++)
+            {
+                if (ways[i].Count == 0) continue;
+                int best = chosen[i];
+                var bestCost = double.MaxValue;
+                for (var w = 0; w < ways[i].Count; w++)
+                {
+                    var cost = ways[i][w].Cost;
+                    foreach (var (from, to, weight) in changes)
+                    {
+                        if (from == to) continue;
+                        if (from == i && ways[to].Count > 0) cost += weight * Change(i, ways[i][w].Fingers, to, ways[to][chosen[to]].Fingers);
+                        else if (to == i && ways[from].Count > 0) cost += weight * Change(from, ways[from][chosen[from]].Fingers, i, ways[i][w].Fingers);
+                    }
+                    if (cost < bestCost - 1e-9) (bestCost, best) = (cost, w);
+                }
+                if (best != chosen[i]) (chosen[i], moved) = (best, true);
+            }
+            if (!moved) break;
+        }
+        return [.. shapes.Select((shape, i) => ways[i].Count > 0 ? ways[i][chosen[i]].Fingers : [.. shape.Select(_ => -1)])];
+    }
 }

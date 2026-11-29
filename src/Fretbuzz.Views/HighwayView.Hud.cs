@@ -15,7 +15,16 @@ public sealed partial class HighwayView
         if (section >= 0) _text.AddCentered(Options.Theory ? chart.Theory.SectionTitles[section] : chart.Sections[section].Name, _width / 2f, 30 * s, 26 * s, new Vector4(1, 1, 1, 0.95f), face: 1);
         // The scale of the passage being played (or coming within two seconds) under the section.
         var nextY = 58 * s;
-        if (Options.Theory && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
+        // (A chord picked string by string: its name instead.)
+        if (Options.Theory && chart.Theory.ArpeggioAt(time, ahead: 1) is var a and >= 0 && chart.Theory.ArpeggioNames[a].Length > 0)
+        {
+            var size = 20 * s;
+            var span = _buffer.AsSpan();
+            if (span.TryWrite($"{chart.Theory.ArpeggioNames[a]} {texts.Arpeggio}", out var n))
+                _text.AddCentered(span[..n], _width / 2f, nextY, size, ViewColors.Bend, face: 1);
+            nextY += 28 * s;
+        }
+        else if (Options.Theory && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
         {
             var phrase = chart.Theory.Phrases[p];
             var detail = PhraseDetail(chart, p);

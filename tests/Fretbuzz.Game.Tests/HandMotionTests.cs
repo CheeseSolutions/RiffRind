@@ -348,4 +348,26 @@ public class DemoChartTests
         chart.Hands.At(3.1, ref pose);
         Assert.Equal(0, pose[chart.Fingering.Fingers[1] - 1].Light);
     }
+
+    [Theory]
+    [InlineData(5, new[] { 5, 4 })]   // a wide fret: the middle finger right behind the ring finger, the index a fret lower
+    [InlineData(2, new[] { 2, 2 })]   // room for three
+    [InlineData(14, new[] { 13, 12 })] // high up: a fret lower per finger
+    public void Helper_fingers_push_a_bend_from_its_own_fret_where_there_is_room(int fret, int[] helpers)
+    {
+        var track = new Track
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [new Note(1, 3, fret) { Finger = 3, Sustain = 1, MaxBend = 1, Bend = [new BendPoint(1.3, 1)] }],
+        };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        var pose = new HandPose();
+        chart.Hands.At(1.5, ref pose);
+        Assert.Equal(1, pose[2].Press);
+        Assert.Equal(fret, pose[2].Fret, 3);
+        Assert.Equal(helpers[0], pose[1].Fret, 3);
+        Assert.Equal(helpers[1], pose[0].Fret, 3);
+        Assert.Equal(3, pose[1].String, 3);
+        Assert.Equal(1, pose[1].Press);
+    }
 }

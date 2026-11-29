@@ -47,6 +47,20 @@ if (only == "learn")
     return;
 }
 
+static Fretbuzz.Songs.Song LessonSong(string what)
+{
+    var parts = what.Split(':');
+    var lesson = Fretbuzz.Learn.Curriculum.Find(parts[1]) ?? throw new ArgumentException($"no lesson {parts[1]}");
+    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+    var step = parts.Length > 2 ? steps[int.Parse(parts[2])] : steps.First(x => x is Fretbuzz.Learn.WatchStep);
+    return step switch
+    {
+        Fretbuzz.Learn.WatchStep w => w.Exercise.Song,
+        Fretbuzz.Learn.TryStep t => t.Exercise.Song,
+        _ => throw new ArgumentException("not a Watch or Try step"),
+    };
+}
+
 var groups = Catalog.Groups();
 using var window = new GameWindow("Fretbuzz shots", 320, 200, vsync: false, hidden: true);
 using var font = new Font();
@@ -57,7 +71,9 @@ var charts = new Dictionary<int, ChartData>();
 
 if (Value("--song") is { } songPath)
 {
-    var song = Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
+    // (lesson:<id>[:<step>]: a lesson's exercise, its first Watch step or step number <step>, on a standard guitar.)
+    var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
+        : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
     var track = song.Tracks.FirstOrDefault(t => t.Name == Value("--track")) ?? song.Tracks[0];
     var played = new ChartData(song, track);
     (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);

@@ -54,11 +54,21 @@ public sealed record LessonContext(Instrument Instrument, int[] Tuning, bool Lef
     public string InstrumentWord => IsBass ? "bass" : "guitar";
     /// <summary>The tuning as the theory code takes it.</summary>
     public Tuning AsTuning => new("lesson", Instrument, Tuning);
-    /// <summary>How chord <paramref name="chord"/> is fingered here: the <paramref name="index"/>-th easiest way, or null when there is none.</summary>
+    /// <summary>
+    /// The lesson's chords as its hand plays them (<see cref="ChordVocabulary"/>): set for each lesson while it is
+    /// built, null elsewhere.
+    /// </summary>
+    public ChordVocabulary? Chords { get; init; }
+
+    /// <summary>
+    /// How chord <paramref name="chord"/> is fingered here: the <paramref name="index"/>-th easiest way, or null when
+    /// there is none. The easiest one with the fingers the lesson's changes want (<see cref="Chords"/>).
+    /// </summary>
     public ChordFingering? Fingering(ChordSymbol chord, int index = 0)
     {
         var all = ChordFingerings.For(chord, AsTuning, index + 1);
-        return index < all.Count ? all[index] : null;
+        if (index >= all.Count) return null;
+        return index == 0 && Chords is { } chords ? chords.Finger(all[0]) : all[index];
     }
     /// <summary>Where pitch class <paramref name="pitchClass"/> is lowest on the neck within the first frets, as (string, fret): a bass's root.</summary>
     public (int String, int Fret) Lowest(int pitchClass, int maxFret = 7)
@@ -238,3 +248,61 @@ public sealed record ScaleFigure(IReadOnlyList<string> Notes, IReadOnlyList<stri
 
 /// <summary>A lesson as it is played: its steps for one player's instrument.</summary>
 public sealed record LessonPlan(string Id, IReadOnlyList<Step> Steps);
+
+/// <summary>
+/// A lesson's chords fingered as one hand plays them one after the other. The lesson is built once to learn which of
+/// its chords follow which in its exercises (<see cref="Played"/>), then again with each chord's fingers chosen so
+/// that those changes move as few fingers as possible (<see cref="ChordFingerings.Together"/>): every box, exercise
+/// and ghost hand of the lesson then shows E to Em as the index lifting. Chords that never change into another keep
+/// the chord book's fingers.
+/// </summary>
+public sealed class ChordVocabulary
+{
+    private readonly List<(object Chart, double Beat, int[] Frets)> _played = [];
+    private Dictionary<string, int[]>? _fingers;
+
+    private static string Key(int[] frets) => string.Join(',', frets);
+
+    /// <summary>A chart played the chord <paramref name="frets"/> at <paramref name="beat"/>.</summary>
+    public void Played(object chart, double beat, int[] frets)
+    {
+        if (_fingers is null) _played.Add((chart, beat, frets));
+    }
+
+    /// <summary>Whether a first build found changes to finger for.</summary>
+    public bool HasChanges => Changes().Count > 0;
+
+    private List<(string From, string To)> Changes()
+    {
+        var changes = new List<(string, string)>();
+        foreach (var chart in _played.GroupBy(p => p.Chart))
+        {
+            string? last = null;
+            foreach (var (_, _, frets) in chart.OrderBy(p => p.Beat))
+            {
+                var key = Key(frets);
+                if (last is not null && last != key) changes.Add((last, key));
+                last = key;
+            }
+        }
+        return changes;
+    }
+
+    /// <summary>Works the fingers out from what was played (after the first build).</summary>
+    public void Settle()
+    {
+        var changes = Changes();
+        var shapes = _played.Select(p => p.Frets).DistinctBy(Key).ToList();
+        var index = shapes.Select((f, i) => (Key(f), i)).ToDictionary(x => x.Item1, x => x.i);
+        // (Each change once, either way: an exercise repeating a change doesn't make an odd shape worth it.)
+        var weighted = changes.Select(c => (A: Math.Min(index[c.From], index[c.To]), B: Math.Max(index[c.From], index[c.To]))).Distinct()
+            .Select(c => (c.A, c.B, 1.0)).ToList();
+        var fingers = ChordFingerings.Together(shapes, weighted);
+
+        _fingers = shapes.Select((f, i) => (Key(f), fingers[i])).ToDictionary(x => x.Item1, x => x.Item2);
+    }
+
+    /// <summary><paramref name="shape"/> with the lesson's fingers for it (itself when the lesson has none).</summary>
+    public ChordFingering Finger(ChordFingering shape) =>
+        _fingers is not null && _fingers.TryGetValue(Key(shape.Frets), out var fingers) ? shape with { Fingers = fingers } : shape;
+}

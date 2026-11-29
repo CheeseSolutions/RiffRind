@@ -327,23 +327,39 @@ public sealed partial class HighwayView
     /// Fades in a second before the passage. A passage that moves along the neck shows the frets around the hand only
     /// (the hand position a moment ahead, so the outlines are there before the notes).
     /// </summary>
+    /// A chord picked string by string (<see cref="ChartTheory.Arpeggios"/>) shows its own notes instead: the shape the
+    /// hand holds, its root gold, each note's degree in the chord.
     private void DrawScalePositions(ChartData chart, double time)
     {
-        const double FadeIn = 1.0, FadeOut = 0.4;
+        const double FadeIn = 1.0, FadeOut = 0.4, ChordFade = 0.25;
         if (!Options.Theory || !Options.ScalePositions) return;
-        var p = chart.Theory.PhraseAt(time - FadeOut, ahead: FadeIn + FadeOut);
-        if (p < 0) return;
-        var phrase = chart.Theory.Phrases[p];
-        var fade = (float)Math.Clamp(Math.Min((time - phrase.Start + FadeIn) / 0.5, (phrase.End + FadeOut - time) / FadeOut), 0, 1);
+        var theory = chart.Theory;
+        ScalePosition[] positions;
+        float fade;
+        int from = 0, to = int.MaxValue;
+        // (The chord fades in a moment before its first note, so that the next chord's shape isn't drawn over this one's.)
+        if (theory.ArpeggioAt(time, ahead: ChordFade) is var a and >= 0)
+        {
+            var held = theory.Arpeggios[a];
+            positions = theory.ArpeggioPositions[a];
+            fade = (float)Math.Clamp(Math.Min((time - held.Start + ChordFade) / ChordFade, (held.End - time) / ChordFade), 0, 1);
+        }
+        else
+        {
+            var p = theory.PhraseAt(time - FadeOut, ahead: FadeIn + FadeOut);
+            if (p < 0) return;
+            var phrase = theory.Phrases[p];
+            positions = phrase.Positions;
+            fade = (float)Math.Clamp(Math.Min((time - phrase.Start + FadeIn) / 0.5, (phrase.End + FadeOut - time) / FadeOut), 0, 1);
+            if (phrase.Wanders && chart.HandAt(time + 0.5) is { } hand)
+            {
+                from = hand.Fret - 1;
+                to = hand.Fret + Math.Max(4, hand.Width); // the hand's reach
+            }
+        }
         if (fade <= 0) return;
         var capo = chart.Track.Capo;
-        int from = 0, to = int.MaxValue;
-        if (phrase.Wanders && chart.HandAt(time + 0.5) is { } hand)
-        {
-            from = hand.Fret - 1;
-            to = hand.Fret + Math.Max(4, hand.Width); // the hand's reach
-        }
-        foreach (var position in phrase.Positions)
+        foreach (var position in positions)
         {
             if (position.String >= chart.Strings) continue;
             if (position.Fret > capo && (position.Fret < from || position.Fret > to)) continue;

@@ -18,8 +18,8 @@ var showMisses = args.Contains("--misses");
 var showFalse = args.Contains("--false");   // wrong pitches that were accepted
 // The takes skipped the techniques on purpose (no bends or slides, notes muted early): their holds should fail.
 var omitted = args.Contains("--omitted");
-var files = File.Exists(target) ? [target] : Directory.GetFiles(target, "*.json").Order().ToArray();
-if (files.Length == 0) { Console.WriteLine($"No takes in {target}"); return; }
+var files = File.Exists(target) ? [target] : Directory.Exists(target) ? Directory.GetFiles(target, "*.json").Order().ToArray() : [];
+if (files.Length == 0 && !args.Contains("--fingering")) { Console.WriteLine($"No takes in {target}"); return; }
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 
 // --open-strings: what the open string detector (guitar navigation, ADR 0013) makes of the takes: how many charted
@@ -135,13 +135,14 @@ if (args.Contains("--fingering"))
 {
     var rest = args.SkipWhile(a => a != "--fingering").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
-    var song = formats.OpenAsPlayed(rest[0]);
+    var song = OpenForFingering(rest[0]);
     if (args.Contains("--score"))
     {
         foreach (var t in song.Tracks)
         {
             var c = new ChartData(song, t);
-            var blind = Fretbuzz.Game.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false);
+            var blind = Fretbuzz.Game.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
+                arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords));
             int fingered = 0, same = 0, placed = 0, near = 0;
             for (var i = 0; i < c.Notes.Length; i++)
             {
@@ -172,6 +173,12 @@ if (args.Contains("--fingering"))
             var pose = new Fretbuzz.Game.Hands.HandPose();
             var before = pose;
             var sounding = 0;
+            bool Bending(float str, float fret, double time)
+            {
+                for (var i = sounding; i < c.Notes.Length && c.Notes[i].Time <= time + 0.3; i++)
+                    if (c.Notes[i].MaxBend > 0 && c.Notes[i].String == (int)str && c.Notes[i].Fret == (int)fret && time <= c.Notes[i].Time + Math.Max(c.Notes[i].Sustain, 0.15) + 0.2) return true;
+                return false;
+            }
             for (var time = 0.0; time < song.Length; time += 0.005)
             {
                 c.Hands.At(time, ref pose);
@@ -187,7 +194,9 @@ if (args.Contains("--fingering"))
                     {
                         if (pose[g].Press <= 0.9) continue;
                         if (pose[g].Fret < pose[f].Fret - 0.5) Fault($"finger {g + 1} on a lower fret than finger {f + 1}", time);
-                        if (Math.Abs(pose[g].Fret - pose[f].Fret) < 0.5 && Math.Abs(pose[g].String - pose[f].String) < 0.5) Fault($"fingers {f + 1} and {g + 1} on one note", time);
+                        // (Helpers pushing a bend share the bending finger's fret where it has room: not a fault.)
+                        if (Math.Abs(pose[g].Fret - pose[f].Fret) < 0.5 && Math.Abs(pose[g].String - pose[f].String) < 0.5 && !Bending(MathF.Round(pose[g].String), MathF.Round(pose[g].Fret), time))
+                            Fault($"fingers {f + 1} and {g + 1} on one note", time);
                     }
                     if (pose[f].Barre < 0.5) continue;
                     if (f > 0) Fault($"barre by finger {f + 1} (listed only)", time);
@@ -215,7 +224,10 @@ if (args.Contains("--fingering"))
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
-    var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false) : chart.Fingering;
+    var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
+        arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords)) : chart.Fingering;
+    // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
+    var heldAt = 0;
     if (args.Contains("--poses"))
     {
         // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
@@ -275,6 +287,9 @@ if (args.Contains("--fingering"))
                 Console.WriteLine($"  {held.Start,8:0.000}  chart shape until {held.End:0.000}{(held.IsArpeggio ? " (arpeggio)" : "")}: {track.Shapes[held.Shape].Name} frets {string.Join(" ", track.Shapes[held.Shape].Frets.Select(f => f < 0 ? "x" : f.ToString()))} fingers {string.Join(" ", track.Shapes[held.Shape].Fingers.Select(f => f < 0 ? "-" : f.ToString()))}");
         for (; anchor < chart.HandPositions.Length && chart.HandPositions[anchor].Time <= n.Time + 1e-6; anchor++)
             if (chart.HandPositions[anchor].Time >= from) Console.WriteLine($"  {chart.HandPositions[anchor].Time,8:0.000}  chart anchor {chart.HandPositions[anchor].Fret} wide {chart.HandPositions[anchor].Width}");
+        for (; heldAt < chart.Theory.Arpeggios.Length && chart.Theory.Arpeggios[heldAt].Start <= n.Time + 1e-6; heldAt++)
+            if (chart.Theory.Arpeggios[heldAt] is { } a && a.End >= from)
+                Console.WriteLine($"  {a.Start,8:0.000}  {(a.FromChart ? "chart" : "found")} arpeggio until {a.End:0.000}: {chart.Theory.ArpeggioNames[heldAt]} frets {string.Join(" ", a.Frets.Select(f => f < 0 ? "x" : f.ToString()))} fingers {string.Join(" ", a.Fingers.Select(f => f < 0 ? "-" : f.ToString()))}");
         while (shift < shifts.Length && shifts[shift].Time <= n.Time + 1e-6)
         {
             if (shifts[shift].Time >= from) Console.WriteLine($"  {shifts[shift].Time,8:0.000}  hand at fret {shifts[shift].Fret}");
@@ -289,6 +304,24 @@ if (args.Contains("--fingering"))
         Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (fg.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}{(n.MaxBend > 0 ? $"  bend {n.MaxBend:0.#}" : "")}{(n.SlideTarget > 0 ? $"  slide to {n.SlideTarget}" : "")}{(n.Sustain > 0 ? $"  for {n.Sustain:0.00}" : "")}{(fg.HeldUntil[i] > n.Time + Math.Max(n.Sustain, 0.01) ? $"  held until {fg.HeldUntil[i]:0.000}" : "")}{(fg.HeldFrom[i] < n.Time - 0.01 ? $"  down from {fg.HeldFrom[i]:0.000}" : "")}");
     }
     return;
+}
+
+// A song file, or lesson:<id>[:<step>]: a lesson's exercise (its first Watch step, or step number <step>, counted
+// from 0), as a standard-tuned guitar plays it.
+Song OpenForFingering(string what)
+{
+    if (!what.StartsWith("lesson:")) return formats.OpenAsPlayed(what);
+    var parts = what.Split(':');
+    var lesson = Fretbuzz.Learn.Curriculum.Find(parts[1]) ?? throw new ArgumentException($"no lesson {parts[1]}");
+    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+    for (var k = 0; k < steps.Count; k++) Console.Error.WriteLine($"  step {k}: {steps[k].GetType().Name} {steps[k].Title.Key}");
+    var step = parts.Length > 2 ? steps[int.Parse(parts[2])] : steps.First(x => x is Fretbuzz.Learn.WatchStep);
+    return step switch
+    {
+        Fretbuzz.Learn.WatchStep w => w.Exercise.Song,
+        Fretbuzz.Learn.TryStep t => t.Exercise.Song,
+        _ => throw new ArgumentException("not a Watch or Try step"),
+    };
 }
 
 // --chart <song file> [track] [--from seconds] [--to seconds]: the chart's note groups as the detection sees them

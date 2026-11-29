@@ -292,4 +292,42 @@ public class FingeringTests
         Assert.Equal(2, f.Fingers[6]);
         Assert.Single(f.Positions);
     }
+
+    [Fact]
+    public void An_arpeggio_is_held_as_its_chord_from_its_first_note()
+    {
+        // C picked string by string, up and back, as a Guitar Pro file writes it (no shape, no fingers).
+        (int S, int F)[] c = [(1, 3), (2, 2), (3, 0), (4, 1), (5, 0), (4, 1), (3, 0), (2, 2)];
+        var notes = c.Select((n, i) => new Note(1 + i * 0.3, n.S, n.F) { Sustain = 0.25 }).ToArray();
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        var chart = new ChartData(new Song { Tracks = [track] }, track);
+        var held = Assert.Single(chart.Theory.Arpeggios);
+        Assert.False(held.FromChart);
+        Assert.Equal("C", chart.Theory.ArpeggioNames[0]);
+        // The chord book's fingers, every finger down from the start.
+        Assert.Equal([3, 2, -1, 1, -1, 1, -1, 2], chart.Fingering.Fingers.Select(x => (int)x));
+        Assert.Equal(1, chart.Fingering.HeldFrom[3], 3);
+        Assert.True(chart.Fingering.HeldUntil[1] >= notes[^1].Time);
+    }
+
+    [Fact]
+    public void A_line_that_only_sounds_like_a_chord_is_not_held()
+    {
+        // Sixths over an open D: they make a D minor together, but no hand holds them as a chord.
+        var notes = new Note[] { new(1, 3, 14), new(1.2, 5, 13), new(1.4, 3, 14), new(1.6, 2, 0), new(1.8, 3, 14), new(2.0, 5, 13) };
+        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        Assert.Empty(new ChartData(new Song { Tracks = [track] }, track).Theory.Arpeggios);
+    }
+
+    [Fact]
+    public void A_chord_long_before_doesnt_finger_a_solo()
+    {
+        // C(add9) (x32033) holds the A string's 3rd fret with the middle finger; 20 s later a solo plays frets 3 and 5
+        // on that string with the hand at the 3rd fret: index and ring, as in Wanted Dead or Alive's solo.
+        var chord = new[] { new Note(1, 1, 3), new Note(1, 2, 2), new Note(1, 3, 0), new Note(1, 4, 3), new Note(1, 5, 3) };
+        var solo = new[] { (1, 5), (1, 3), (1, 3), (1, 5), (1, 3), (1, 3), (1, 5) }.Select((n, i) => new Note(21 + i * 0.2, n.Item1, n.Item2));
+        var f = Plan([.. chord, .. solo], [new HandPosition(0, 2, 4), new HandPosition(20.5, 3, 4)]);
+        Assert.Equal([3, 1, 1, 3, 1, 1, 3], f.Fingers.Skip(chord.Length).Select(x => (int)x));
+    }
 }
+

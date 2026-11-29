@@ -462,11 +462,22 @@ public sealed class HandMotion
     private const int Helpers = 2;
     private const double HelperBefore = 0.25, HelperAfter = 0.15;
 
+    /// <summary>How wide a fingertip's place on a string is (mm): fingers side by side behind one fret wire need this
+    /// much of the fret's space each.</summary>
+    private const double FingerRoom = 10.5, ScaleLength = 648;
+
+    /// <summary>How many fingertips fit side by side in fret <paramref name="fret"/>'s space of a real neck (25.5"):
+    /// two up to the 10th fret, three up to the 3rd.</summary>
+    internal static int Room(int fret) =>
+        Math.Max(1, (int)(ScaleLength * (Math.Pow(2, -(fret - 1) / 12.0) - Math.Pow(2, -fret / 12.0)) / FingerRoom));
+
     /// <summary>
-    /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, each on
-    /// the same string a fret lower per finger, as players do (more strength, more control). Only fingers that have
-    /// nothing else to do around the bend help (the next free one down, then the one below it); they press and let
-    /// go with the bending finger, and go with the string (the highway pushes every finger on it).
+    /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, on the
+    /// same string, as players do (more strength, more control): right behind the bending finger in its own fret
+    /// where the fret has room for them (<see cref="Room"/>: the fingers close together push best), else a fret
+    /// lower. Only fingers that have nothing else to do around the bend help (the next free one down, then the one
+    /// below it); they press and let go with the bending finger, and go with the string (the highway pushes every
+    /// finger on it).
     /// </summary>
     private static void AddHelpers(List<Hold>[] holds, Note[] notes)
     {
@@ -485,10 +496,11 @@ public sealed class HandMotion
                 var hold = holds[f][h];
                 if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0 || hold.EndFret != hold.Fret || hold.Across > 0.5f || notes[hold.Note].MaxBend <= 0) continue;
                 var end = Math.Min(hold.End, hold.Cut);
-                var helped = 0;
+                int helped = 0, fret = hold.Fret, there = 1;
                 for (var g = f - 1; g >= 0 && helped < Helpers; g--)
                 {
-                    var fret = hold.Fret - (f - g);
+                    if (there >= Room(fret)) (fret, there) = (fret - 1, 0);
+                    there++;
                     if (fret < 1 || !Free(holds[g], hold.Start - HelperBefore, end + HelperAfter)) break;
                     var at = 0;
                     while (at < holds[g].Count && holds[g][at].Start <= hold.Start) at++;

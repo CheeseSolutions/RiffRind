@@ -210,6 +210,7 @@ internal static class Texts
         ["view.to"] = "to",
         ["view.fret"] = "fret",
         ["view.frets"] = "frets",
+        ["view.arpeggio"] = "arpeggio",
         ["view.in"] = "in",
         ["view.seconds"] = "s",
         ["view.firstnote"] = "first note in",

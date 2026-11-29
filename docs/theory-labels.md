@@ -20,6 +20,11 @@ the song details. Branch `theory-labels`.
   when it plays them). A passage that moves further than a hand spans (more than 5 frets) shows only the frets around
   the hand position half a second ahead. Profiles → "Scale positions on the highway" (on by default,
   `ViewSettings.ScalePositions`; greyed out when Music theory is off). Data: `ScalePhrase.Positions`/`Wanders`.
+- **Arpeggios** (asked for by the user 2026-11-29): while a chord is picked string by string, the highway shows that
+  chord's notes instead of the scale's, the same dashed outlines (root gold, degrees in the chord with Scale degrees on),
+  from a quarter of a second before its first note, and its name under the section heading ("Am arpeggio"). Data:
+  `ChartTheory.Arpeggios`/`ArpeggioPositions`/`ArpeggioNames`, from `Game.Arpeggios.Find` (the chart's arpeggio
+  handshapes, or runs found in the notes, see docs/ghost-hands.md, last section). Same switch as the scale positions.
 - **Song details** (song list → Details, pause → About this song): the key and where sections leave it, and per
   part and section its chord progression ("E5 G5 A5 C5 D5 (i5 III5 iv5 VI5 VII5) ×4"; "×4+" when the last round
   stops early; longer than 12 chords is cut with "…") and the scales played. A section listed already with the

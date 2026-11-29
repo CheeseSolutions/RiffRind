@@ -62,10 +62,10 @@ public sealed class ViewOptions
 /// for the tools and tests that draw without one.
 /// </summary>
 public sealed record ViewTexts(string NextSection, string In, string Seconds, string FirstNoteIn, string Streak, string Of,
-    string Miss, string Early, string Late, string DownTo, string UpTo, string To, string Fret, string Frets)
+    string Miss, string Early, string Late, string DownTo, string UpTo, string To, string Fret, string Frets, string Arpeggio)
 {
     public static ViewTexts English { get; } = new("next:", "in", "s", "first note in", "streak", "of", "MISS", "early", "late",
-        "down to", "up to", "to", "fret", "frets");
+        "down to", "up to", "to", "fret", "frets", "arpeggio");
 
     /// <summary>Where a passage runs, in words: "A4 down to E3 · frets 5–8".</summary>
     public string Describe(PhraseRange r)

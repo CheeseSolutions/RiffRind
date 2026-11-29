@@ -531,3 +531,58 @@ hand was stiff.
 
 The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
 run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.
+
+## Real proportions, helpers in one fret, held arpeggios (2026-11-29)
+
+The user's feedback: the hand is too narrow (at the end of Wanted Dead or Alive's solo, index and ring a fret apart
+on frets 3 and 5 looked strained, where any hand reaches easily); helper fingers in a bend spread over frets where
+they fit in one; interval lessons ended up on the little finger; E to Em re-fingered the chord (see docs/learn.md
+§16); arpeggiated chords were fingered note by note instead of held; and, for the highway, an arpeggio could show its
+chord like a scale is shown.
+
+- **The hand against the highway's frets.** The highway's frets are wider than a real neck's for its string gap
+  (1.6 times low on the neck, 1.9 at the 12th fret, measured against the hand at `FrettingScale`), and the hand was
+  only widened at its knuckles (`HandWiden` 1.25), not in how far its fingers spread: a finger per fret low on the
+  neck had the index at its sideways limit. Now the fretting hand is posed on the neck squeezed along its length to a
+  real neck's proportions around the hand (fingertips and all) and the posed body is stretched back
+  (`HighwayView.Stretch`, `BodyBatch.StretchX`): it reaches the highway's frets as a hand reaches a real neck's. The
+  palm is wider along the neck accordingly; the thumb rests 26 mm (was 34) before the index so it doesn't drift away.
+  `TipGap` follows the same stretch. Checked in stills (Wanted Dead or Alive at 176.65 s, 178.65 s, 182.75 s).
+- **Helper fingers in the bending finger's fret** (`HandMotion.AddHelpers`, `Room`): a fret of a real 25.5" neck
+  holds as many fingertips side by side as it has 10.5 mm for: two up to the 10th fret, three up to the 3rd. The
+  helpers fill the bending finger's fret first, then the one below (fret 5: middle in 5, index in 4; fret 14: 13
+  and 12). The view already lays fingers sharing a fret side by side.
+- **The guide finger** (a string keeping its finger while the hand shifts) counts only in quick changes
+  (`GuideTime` 0.5 s, was 1 s): with time between, any finger may take the next note.
+- **Held arpeggios** (`Game.Arpeggios`, `HeldChord`): the chart's arpeggio handshapes (Rocksmith marks them, the
+  planner held them already), and, where the chart holds nothing, runs found in the notes: every string touched at
+  one fret, three strings or more, at least four strikes, at least half of them single notes, no more than 1.2 s
+  between them, within three frets; a lower string than any played so far starts the next chord. The run must lie
+  on one of the chord book's shapes for the chord it sounds (`ChordFingerings.For`), and is held with that shape's
+  fingers (the chart's own where it gives every one, as lessons do): sixths over an open string sound like a chord,
+  but no hand holds them as one. Not on a bass. The planner holds them like the chart's shapes
+  (`FingeringPlanner.Plan(arpeggios:)`, `HeldShapes(found:)`): every finger down from the first note
+  (`HeldFrom`). In blind mode (as a Guitar Pro file is planned) the found shapes' fingers count too. The listing
+  prints them ("found arpeggio until ...: Am frets x 0 2 2 1 0 fingers - - 2 3 1 -").
+- **On the highway**, see docs/theory-labels.md: the arpeggio's notes as dashed outlines, its name under the heading.
+
+**Measured** (blind, 15 songs of the DLC library, every 60th, plus Hurricane and Wanted Dead or Alive; fingers as
+the chart's / hand within a fret / `--check` faults): before 80.65 % / 94.78 % / 558, after 80.65 % / 94.59 % / 558. Rocksmith charts mark their arpeggios, so little is
+found there; first tries held strummed chords and bass lines as arpeggios (Voodoo Child dropped 67 → 62 %), hence the
+half-single-notes rule, the chord book check and no search on a bass. Found arpeggios are fingered together with the
+part's chords (`ChordFingerings.Together`): Wanted Dead or Alive's 12-string Dsus2 takes index and ring like the D
+around it.
+
+**Chord habits stay near their chords** (the user, Wanted Dead or Alive's solo start: frets 3 and 5 on the A string
+under middle and ring finger): the second pass charged every note of the song whose finger differed from the one the
+song's chords most often have on it, however far away the chord; the C(add9) 20 s before the solo has the middle
+finger on the A string's 3rd fret, so every index there paid. A shape struck together (chords, power chords) still follows the
+song's usual fingers (without it, Rise Above's G5 to A5 fell to 2-4 to spare the hand a shift: 89 → 63 %); a note
+picked alone follows only the nearest chord within `HabitNear` (`Habits.Nearest`). The solo plays 1-3 now. Measured
+on the sample: fingers 80.65 → 80.84 %, hand 94.59 → 94.68 %, faults 94 → 99 (helpers left down in a bend's fret
+after it). `--check` no longer counts bend helpers sharing the bending finger's fret as two fingers on one note
+(most of the 558 faults above).
+
+Tools: `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
+list and shoot a lesson's exercise; `--score --no-arpeggios` measures without the found arpeggios. Seen in stills only
+(P3.9's Am and G arpeggios, the bend at 178.65 s); not yet in motion by the user.
