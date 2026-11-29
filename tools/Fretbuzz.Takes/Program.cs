@@ -19,6 +19,12 @@ var showFalse = args.Contains("--false");   // wrong pitches that were accepted
 // The takes skipped the techniques on purpose (no bends or slides, notes muted early): their holds should fail.
 var omitted = args.Contains("--omitted");
 var files = File.Exists(target) ? [target] : Directory.Exists(target) ? Directory.GetFiles(target, "*.json").Order().ToArray() : [];
+if (args.Contains("--dump"))
+{
+    var formatsForDump = StandardFormats.Songs(RocksmithKeys.DefaultPath);
+    Dump.Run(args.SkipWhile(a => a != "--dump").Skip(1).TakeWhile(a => !a.StartsWith("--")), f => formatsForDump.OpenAsPlayed(f), Console.Out);
+    return;
+}
 if (files.Length == 0 && !args.Contains("--fingering")) { Console.WriteLine($"No takes in {target}"); return; }
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 
