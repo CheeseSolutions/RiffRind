@@ -44,6 +44,16 @@ public sealed class LessonRun : IDisposable
         Chart = _own = new ChartData(song, song.Tracks[0]);
     }
 
+    /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
+    public readonly record struct BendReading(double Target, double? Cents);
+
+    // The live bend meter (docs/learn.md §6.4): a pitch listener while a try of a chart with bends runs.
+    private NoteListener? _pitch;
+    private readonly Stopwatch _frame = new();
+
+    /// <summary>The bend at the chart's time in a try, measured live; null when no bend sounds now.</summary>
+    public BendReading? Bend { get; private set; }
+
     public int Seat { get; }
     /// <summary>The chart as the views draw it.</summary>
     public ChartData Chart { get; private set; }
@@ -181,6 +191,11 @@ public sealed class LessonRun : IDisposable
         if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);
         _detection = _app.Detection(Seat);
+        if (_song.Tracks[0].Notes.Exists(n => n.MaxBend > 0))
+        {
+            _pitch = new NoteListener(_app.Engine, _app.Settings, Seat);
+            _frame.Restart();
+        }
         _detection.WaitForNotes = wait;
         session.Clock?.Play();
     }
@@ -205,6 +220,7 @@ public sealed class LessonRun : IDisposable
         var session = _app.Session;
         session.Update();
         _detection.Update();
+        MeasureBend(session.ChartTime);
         var holding = _detection.Holding;
         if (_wasHolding && !holding) session.Clock?.Play();
         _wasHolding = holding;
@@ -226,6 +242,9 @@ public sealed class LessonRun : IDisposable
         LastTiming = Timing(Results);
         _trying = false;
         var recorded = _recording && _detection is not null;
+        _pitch?.Dispose();
+        _pitch = null;
+        Bend = null;
         _detection?.StopTake();
         _detection?.Dispose(); // joins the detection thread: the WAV is closed after this
         _detection = null;
@@ -247,6 +266,39 @@ public sealed class LessonRun : IDisposable
         session.Close();
         _app.Settings.SeatsFrozen = false;
         Chart = _own;
+    }
+
+    private void MeasureBend(double now)
+    {
+        Bend = null;
+        if (_pitch is null) return;
+        var dt = _frame.Elapsed.TotalSeconds;
+        _frame.Restart();
+        _pitch.Update(dt);
+        var track = _song.Tracks[0];
+        foreach (var n in track.Notes)
+        {
+            if (n.Time > now) break;
+            if (n.Bend is not { Length: > 0 } points || now > n.Time + Math.Max(n.Sustain, 0.3)) continue;
+            var semitones = BendAt(points, now);
+            if (semitones < 0.1) continue; // not bent (yet): nothing to aim at
+            var target = track.Pitch(n) + semitones;
+            var heard = _pitch.Midi is { } m && Math.Abs(m - target) < 1.5 ? (m - target) * 100 : (double?)null;
+            Bend = new BendReading(semitones, heard);
+        }
+    }
+
+    /// <summary>The bend's height at <paramref name="time"/>: straight lines between its points, flat before and after.</summary>
+    public static double BendAt(BendPoint[] points, double time)
+    {
+        if (time <= points[0].Time) return 0;
+        for (var i = 1; i < points.Length; i++)
+            if (time <= points[i].Time)
+            {
+                var (a, b) = (points[i - 1], points[i]);
+                return a.Semitones + (b.Semitones - a.Semitones) * (time - a.Time) / Math.Max(1e-6, b.Time - a.Time);
+            }
+        return points[^1].Semitones;
     }
 
     private static (double, double)? Timing(NoteResults? results)

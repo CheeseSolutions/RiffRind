@@ -147,8 +147,24 @@ internal static class T7
     public static IReadOnlyList<Step> Capo(LessonBuilder b)
     {
         string[] shapes = ["G", "C", "D", "A", "E", "Em", "Am"];
-        return
-        [
+        var c = b.Context;
+        // G, C and D shapes with the capo at 2: they sound A, D and E. A guitar only, with the shapes fingered from the capo.
+        const int At = 2;
+        ChartBuilder? withCapo = null;
+        var played = new[] { "G", "C", "D", "G" }.Select(n => (Shape: n, Fingering: c.IsBass ? null : c.Fingering(Chord(n)))).ToList();
+        if (played.All(p => p.Fingering is { } f && f.Frets.Max() + At <= 15))
+        {
+            withCapo = b.Chart(70).Capo(At).Hand(0, At + 1);
+            for (var bar = 0; bar < 8; bar++)
+            {
+                var (shape, fingering) = played[bar / 2 % played.Count];
+                var frets = fingering!.Frets.Select(f => f < 0 ? -1 : f + At).ToArray();
+                var sounds = Harmony.Transpose(Chord(shape), At).Name();
+                for (var beat = 0; beat < 4; beat += 2) withCapo.Chord(bar * 4 + beat, sounds, frets, fingering.Fingers, 2);
+            }
+        }
+        var steps = new List<Step>
+        {
             b.Read("what", "A movable nut",
                 "A capo clamps all the strings at one fret: it becomes the new nut. Everything you play sounds that many half steps " +
                 "higher, while your fingers make the same shapes. Capo at 2, a G shape sounds A.\n\n" +
@@ -157,7 +173,8 @@ internal static class T7
             b.Read("maths", "Capo maths",
                 "Shape + capo = what sounds. Count up the half steps: G shape, capo 3 → G, G♯, A, A♯: B♭ sounds. Going the other " +
                 "way: to sound in B♭ with G shapes, put the capo at 3.\n\n" +
-                "Tabs with a capo write the frets from the capo: 0 is the capo's fret. Fretbuzz shows charts with a capo that way too.",
+                "Tabs with a capo usually write the frets from the capo: 0 is the capo's fret. Fretbuzz's highway counts from the nut " +
+                "instead: with the capo at 2, an open string is played at fret 2.",
                 null),
             b.Quiz("quiz", "What sounds?", "A shape, a capo: name the chord that sounds.", 8, (random, i) =>
             {
@@ -172,7 +189,11 @@ internal static class T7
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("sounds", "A {shape} shape with the capo at {capo}: which chord sounds?", Arg("shape", name), Arg("capo", capo)), new Choose(options, correct));
             }),
-        ];
+        };
+        if (withCapo is not null)
+            steps.Insert(2, b.Try("try", "Capo at 2", "G, C and D shapes with the capo at fret 2: your fingers play G, C and D; you hear A, D and E. The highway counts frets from the nut, so the shapes sit two frets up.",
+                b.Exercise(withCapo, Chords)));
+        return steps;
     }
 
     public static IReadOnlyList<Step> Tunings(LessonBuilder b)

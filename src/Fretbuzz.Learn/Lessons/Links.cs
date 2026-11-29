@@ -77,6 +77,14 @@ internal static class Links
         "T6.5" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "rockminor", "i VI VII"), Find.Progression(b, "minorfour", "i iv")),
         "T6.6" => b => b.CheckOut(T6.Numerals, Plain(id), [.. T6.Pop.Select((x, i) => Find.Progression(b, "pop" + i, x))]),
         "T6.7" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "flatseven", "♭VII IV I"), Find.Progression(b, "flatseven.up", "I ♭VII"), Find.Progression(b, "minoriv", "IV iv")),
+        "T5.3" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Key(b, false), Find.Key(b, true)),
+        "T6.8" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "authentic", "V I"), Find.Progression(b, "plagal", "IV I"), Find.Progression(b, "deceptive", "V vi")),
+        "T6.9" => b => b.CheckOut(T6.Numerals, Plain(id), [.. T6.Pop.Concat(["I IV V", "i VI VII", "I ♭VII IV"]).Select((x, i) => Find.Progression(b, "heard" + i, x))]),
+        "E4.1" => b => b.CheckOut(new LessonView { HideNotes = true, Theory = false }, 0.7, Find.EasyRiff(b)) with
+        {
+            Body = b.T("checkout.body", "Riffs from your songs that have their own audio. Choose one: it opens slowed down, the notes hidden."),
+            Audio = true,
+        },
         "T7.2" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "fifties", "I vi IV V"), Find.Progression(b, "pop0", T6.Pop[0])),
         "T7.4" => b => b.CheckOut(Chords, Plain(id), Find.Capo(b)),
         "T7.5" => b => b.CheckOut(Drill, Plain(id), Find.Tuning(b)),

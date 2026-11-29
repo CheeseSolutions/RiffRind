@@ -83,6 +83,18 @@ public static class Find
         return new LinkQuery(id, s => s.Meter == beats && s.Notes >= 8 ? 1 : 0, _ => text);
     }
 
+    /// <summary>
+    /// A section with a clear key, <paramref name="minor"/> or major: ranking puts the player's own songs first, so these
+    /// are the keys they play in.
+    /// </summary>
+    public static LinkQuery Key(LessonBuilder b, bool minor)
+    {
+        var text = b.Shared("link.key", "in {key}");
+        var word = minor ? " minor" : " major";
+        return new LinkQuery("key" + word.Trim(), s => s.Key.EndsWith(word, StringComparison.Ordinal) && s.Notes >= 16 ? 1 : 0,
+            s => text with { Args = [Arg("key", s.Key)] }, true);
+    }
+
     /// <summary>A section in another key than the rest of the song.</summary>
     public static LinkQuery KeyChange(LessonBuilder b)
     {

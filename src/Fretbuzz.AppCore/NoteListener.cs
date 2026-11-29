@@ -21,6 +21,8 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
 
     /// <summary>The note (MIDI) held long enough to count, or null.</summary>
     public int? Note { get; private set; }
+    /// <summary>The pitch sounding now as a fractional MIDI note (a bend's cents), or null when nothing is pitched.</summary>
+    public double? Midi { get; private set; }
     /// <summary>Nothing has sounded for a moment.</summary>
     public bool Silent => _quiet >= SilentSeconds;
     /// <summary>The seat can be heard (audio on, a gear on it).</summary>
@@ -43,6 +45,7 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
         var reading = _analyzer.Latest;
         if (!reading.HasPitch || reading.Held)
         {
+            Midi = null;
             _quiet += dt;
             _last = -1;
             _held = 0;
@@ -50,7 +53,8 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
             return;
         }
         _quiet = 0;
-        var midi = (int)Math.Round(Notes.Midi(reading.Frequency, settings.Machine.ReferenceA));
+        Midi = Notes.Midi(reading.Frequency, settings.Machine.ReferenceA);
+        var midi = (int)Math.Round(Midi.Value);
         if (midi == _last) _held += dt;
         else
         {
@@ -70,6 +74,7 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
         _tap.Dispose();
         _tap = null;
         Note = null;
+        Midi = null;
         _last = -1;
     }
 

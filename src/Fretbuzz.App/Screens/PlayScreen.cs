@@ -41,7 +41,7 @@ internal sealed class PlayScreen : IScreen
     private readonly string _title, _hint;
     private readonly Practice? _practice;
     /// <summary>The views a lesson forces on the song it opened (null: the profiles' own).</summary>
-    private readonly Learn.LessonView? _forced;
+    private Learn.LessonView? _forced;
     private Profile?[] _forcedOf = [], _forcedShown = [];
     private readonly LyricLines? _lyrics;
     private string _practiceLine = "";
@@ -87,6 +87,17 @@ internal sealed class PlayScreen : IScreen
     }
 
     public IReadOnlyList<Player> Players => _players;
+
+    /// <summary>A lesson hides the notes (transcribing by ear) until the player asks for them.</summary>
+    public bool NotesHidden => _forced?.HideNotes == true;
+
+    /// <summary>Shows the hidden notes, to compare what was worked out by ear with the chart.</summary>
+    public void ShowNotes()
+    {
+        if (_forced is null) return;
+        _forced = _forced with { HideNotes = null };
+        Array.Clear(_forcedOf);
+    }
 
     /// <summary>The profile seat <paramref name="k"/> is drawn with: its own, with the lesson's views forced when a lesson opened the song.</summary>
     private Profile Shown(int k)

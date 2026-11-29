@@ -33,6 +33,12 @@ public readonly record struct Text(string Key, TextArg[]? Args = null, string? L
 /// </summary>
 public sealed record LessonContext(Instrument Instrument, int[] Tuning, bool LeftHanded = false)
 {
+    /// <summary>
+    /// How often the player missed each kind of question (<see cref="Question.Kind"/> → 0 to 1): a unit review asks more
+    /// of what went wrong. Empty when nothing is known.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> Misses { get; init; } = new Dictionary<string, double>();
+
     public static LessonContext Standard { get; } = new(Instrument.Guitar, [40, 45, 50, 55, 59, 64]);
 
     public int Strings => Tuning.Length;
@@ -147,7 +153,14 @@ public sealed record Quiz(int Count, Func<Random, int, Question> Ask);
 /// A question: what is asked, how it is answered, what it sounds like (played on Hear, and by itself once for an ear
 /// question), a figure beside it, and words said after it is answered.
 /// </summary>
-public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Figure? Figure = null, bool Ear = false);
+public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Figure? Figure = null, bool Ear = false)
+{
+    /// <summary>
+    /// The kind of question, for the results kept per kind (docs/learn.md §8): the quiz step it comes from (its title's
+    /// key). Null: the quiz step that asks it.
+    /// </summary>
+    public string? Kind { get; init; }
+}
 
 public abstract record Answer;
 
@@ -166,7 +179,11 @@ public sealed record Choose(IReadOnlyList<Text> Options, int Correct) : Answer;
 /// <see cref="Plain"/>: how strongly sections that lean on other techniques rank lower (1 in the first units, where a
 /// link should show the concept on its own; less as lessons get advanced).
 /// </summary>
-public sealed record CheckOutStep(Text Title, Text Body, IReadOnlyList<Index.LinkQuery> Queries, LessonView View, double Plain = 1) : Step(Title, Body);
+public sealed record CheckOutStep(Text Title, Text Body, IReadOnlyList<Index.LinkQuery> Queries, LessonView View, double Plain = 1) : Step(Title, Body)
+{
+    /// <summary>Only songs with their own audio (transcribing by ear needs the recording).</summary>
+    public bool Audio { get; init; }
+}
 
 /// <summary>A tool of the app used as part of the lesson (tuning up).</summary>
 public sealed record ToolStep(Text Title, Text Body, LessonTool Tool) : Step(Title, Body);

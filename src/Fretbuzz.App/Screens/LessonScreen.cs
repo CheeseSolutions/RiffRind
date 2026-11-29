@@ -56,7 +56,7 @@ internal sealed class LessonScreen : IScreen
         _lesson = lesson;
         _player = player;
         var settings = shell.App.Settings;
-        _context = Lessons.ContextOf(settings, player);
+        _context = Lessons.ContextOf(settings, player) with { Misses = shell.App.Progress.Misses(shell.App.Settings.ProfileOf(player).Id) };
         _plan = lesson.Build(_context);
         _title = Say(lesson.Title);
         _titles = [.. _plan.Steps.Select(s => Say(s.Title))];
@@ -109,7 +109,7 @@ internal sealed class LessonScreen : IScreen
                 _run = new LessonRun(_shell.App, tried.Exercise.Song, _player, tried.Exercise.Backing);
                 break;
             case QuizStep quiz:
-                _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, Environment.TickCount);
+                _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, Environment.TickCount, quiz.Title.Key);
                 break;
         }
         _shell.Ui.Focus = 0;
@@ -234,7 +234,37 @@ internal sealed class LessonScreen : IScreen
         else if (run.Trying && !run.Judged) ui.TextIn(line, _shell.T("learnui.notjudged"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && run.Holding) ui.TextIn(line, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
         if (judged && !run.Trying && run.LastTry is not null) DrawTake(ui, views, run);
+        if (run.Trying && run.Bend is { } bend) DrawBendMeter(ui, views, bend);
 
+    }
+
+    /// <summary>
+    /// The bend being played, live (docs/learn.md §6.4): how far it should go and a needle for the pitch heard, in cents
+    /// from the target (±50 across); green within 15 cents.
+    /// </summary>
+    private void DrawBendMeter(Gui ui, RectF views, LessonRun.BendReading bend)
+    {
+        var theme = ui.Theme;
+        var box = new RectF(views.X + views.W * 0.5f - 170, views.Y + 40, 340, 64);
+        ui.Draw.Rect(ui.Px(box), theme.Surface with { W = 0.9f }, 10 * ui.Unit);
+        var target = bend.Target switch { < 0.75 => _shell.T("learnui.bend.half"), < 1.5 => _shell.T("learnui.bend.whole"), _ => _shell.T("learnui.bend.more") };
+        var words = bend.Cents switch
+        {
+            null => _shell.T("learnui.bend.unheard"),
+            < -15 => _shell.T("learnui.bend.flat"),
+            > 15 => _shell.T("learnui.bend.sharp"),
+            _ => _shell.T("learnui.bend.right"),
+        };
+        ui.TextIn(new RectF(box.X, box.Y + 4, box.W, 22), $"{target} · {words}", theme.Text, TextStyle.Small, Align.Center);
+        // The scale: ±50 cents, the target in the middle.
+        var bar = new RectF(box.X + 20, box.Y + 36, box.W - 40, 8);
+        ui.Draw.Rect(ui.Px(bar), theme.TextDisabled with { W = 0.5f }, 4 * ui.Unit);
+        var mid = bar.X + bar.W / 2;
+        ui.Draw.Rect(ui.Px(new RectF(mid - 1, bar.Y - 6, 2, bar.H + 12)), theme.Text, 0);
+        if (bend.Cents is not { } cents) return;
+        var x = mid + (float)Math.Clamp(cents / 50, -1, 1) * bar.W / 2;
+        var color = Math.Abs(cents) <= 15 ? theme.Good : theme.Warn;
+        ui.Draw.Rect(ui.Px(new RectF(x - 6, bar.Y - 4, 12, bar.H + 8)), color, 6 * ui.Unit);
     }
 
     /// <summary>The right way and its mistakes, a button each; the one playing is lit (docs/learn.md §6).</summary>
@@ -408,6 +438,7 @@ internal sealed class LessonScreen : IScreen
         _passed |= quiz.Score >= pass;
         _result = _shell.T(quiz.Score >= pass ? "learnui.passed" : "learnui.quiz.again");
         _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, quiz.Score, false, DateTime.Now);
+        _shell.App.Progress.RecordQuiz(Profile.Id, quiz.Tally);
     }
 
     /// <summary>Places in the player's songs (docs/learn.md §7); found again while the index is still reading songs.</summary>
@@ -418,7 +449,7 @@ internal sealed class LessonScreen : IScreen
         if (_linksOf != index.Count)
         {
             _linksOf = index.Count;
-            _links = index.Find(step.Queries, _context, Profile.Id, plain: step.Plain);
+            _links = index.Find(step.Queries, _context, Profile.Id, plain: step.Plain, audio: step.Audio);
             _linkLines = [.. _links.Select(Line)];
             _linkDetails = [.. _links.Select(Details)];
         }
@@ -452,10 +483,13 @@ internal sealed class LessonScreen : IScreen
     }
 
     /// <summary>"32 power chords in the pre-chorus of Artist – Title" (section names as charts write them: "Solo2" is "solo").</summary>
-    private string Line(SongLink link)
+    private string Line(SongLink link) => LinkLine(_shell, link);
+
+    /// <summary>"E minor pentatonic in the solo of <i>Song</i>": a song link in words (also the Learn screen's card).</summary>
+    internal static string LinkLine(ShellContext shell, SongLink link)
     {
         var section = link.Section.Name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ').ToLowerInvariant();
-        return _shell.T("learnui.links.line").Replace("{what}", Say(link.What)).Replace("{section}", section)
+        return shell.T("learnui.links.line").Replace("{what}", link.What.Fill(shell.T(link.What.Key))).Replace("{section}", section)
             .Replace("{song}", ShellContext.TitleOf(link.Entry));
     }
 
@@ -477,7 +511,9 @@ internal sealed class LessonScreen : IScreen
         var parts = new string?[seats];
         parts[Math.Min(_player, seats - 1)] = link.Part;
         var view = ((CheckOutStep)Current).View;
-        _shell.NextPractice = new PracticeStart(link.Section.Index, link.Section.NotesPerSecond > 5 ? 80 : 100, view);
+        // By ear (notes hidden): slowed down, as a player transcribing would.
+        var speed = view.HideNotes == true ? 70 : link.Section.NotesPerSecond > 5 ? 80 : 100;
+        _shell.NextPractice = new PracticeStart(link.Section.Index, speed, view);
         _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, null, false, DateTime.Now);
         _shell.Open(link.Entry, parts, practice: true);
     }
@@ -531,7 +567,7 @@ internal sealed class LessonScreen : IScreen
                     if (ui.Button(_shell.T("learnui.again"), primary: !_passed))
                     {
                         _quiz.Dispose();
-                        _quiz = new QuizRun(_shell.App, ((QuizStep)Current).Quiz, _player, Environment.TickCount);
+                        _quiz = new QuizRun(_shell.App, ((QuizStep)Current).Quiz, _player, Environment.TickCount, Current.Title.Key);
                         _askedOf = null;
                         _result = "";
                     }

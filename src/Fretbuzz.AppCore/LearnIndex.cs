@@ -144,7 +144,8 @@ public sealed class LearnIndex
     /// whether it can be played as the gear is tuned, has audio, was played before (a mix of known and new songs) and how
     /// hard it is; different artists first.
     /// </summary>
-    public IReadOnlyList<SongLink> Find(IReadOnlyList<LinkQuery> queries, LessonContext context, string profileId, int count = 12, double plain = 1)
+    /// <param name="audio">Only songs with their own audio.</param>
+    public IReadOnlyList<SongLink> Find(IReadOnlyList<LinkQuery> queries, LessonContext context, string profileId, int count = 12, double plain = 1, bool audio = false)
     {
         Dictionary<string, LibraryEntry> entries = [];
         foreach (var e in _library.Songs) entries.TryAdd(e.Key, e);
@@ -155,7 +156,7 @@ public sealed class LearnIndex
         var best = new List<SongLink>();
         foreach (var (key, cached) in songs)
         {
-            if (!entries.TryGetValue(key, out var entry)) continue;
+            if (!entries.TryGetValue(key, out var entry) || (audio && !entry.HasAudio)) continue;
             SongLink? top = null;
             var songPlayed = played.Keys.Any(k => k.StartsWith(key + "|", StringComparison.Ordinal));
             foreach (var part in cached.Facts.Parts)

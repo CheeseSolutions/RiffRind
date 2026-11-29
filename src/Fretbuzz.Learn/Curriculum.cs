@@ -34,7 +34,7 @@ public static class Curriculum
 
     private static Unit U(string id, string title, params Lesson[] lessons) => new(id, Say($"learn.unit.{id}", title), lessons);
 
-    public static IReadOnlyList<Course> Courses { get; } =
+    public static IReadOnlyList<Course> Courses { get; } = WithReviews(
     [
         new("theory", Say("learn.course.theory", "Theory"),
         [
@@ -200,8 +200,26 @@ public static class Curriculum
                 L("E3.2", "Progressions by ear", "I, IV, V, vi, ♭VII in a key.", 8, Lessons.E2.Progressions),
                 L("E3.3", "Melodies by ear", "Short phrases played back.", 8, Lessons.E2.Melodies)),
             U("E4", "Transcribing",
-                L("E4.1", "Transcribing a riff", "From a song's audio, slowed down.")),
+                L("E4.1", "Transcribing a riff", "From a song's audio, slowed down.", 15, Lessons.E4.Transcribe)),
         ]),
+    ]);
+
+    /// <summary>
+    /// Every theory unit ends with a review (docs/learn.md §4): a quiz mixing its lessons' quizzes, more of the kinds the
+    /// player missed (<see cref="Lessons.Review"/>). Not on the path: it can be taken any time.
+    /// </summary>
+    private static IReadOnlyList<Course> WithReviews(IReadOnlyList<Course> courses) =>
+    [
+        .. courses.Select(course => course.Id != "theory" ? course : course with
+        {
+            Units = [.. course.Units.Select(unit => unit with
+            {
+                Lessons = [.. unit.Lessons, new Lesson(unit.Id + ".R",
+                    Say($"learn.{unit.Id}.R.title", "Review"),
+                    Say($"learn.{unit.Id}.R.summary", "Questions from the whole unit, more of what you missed."), 8,
+                    b => Lessons.Review.Of(b, unit.Lessons))],
+            })],
+        }),
     ];
 
     /// <summary>
