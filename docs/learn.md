@@ -426,7 +426,7 @@ this song teaches" (the other direction, cheap once the index exists).
   phrygian dominant and locrian in `Scale.All`, intervals as a type, CAGED and pentatonic box shapes for any tuning,
   harmonising a scale, transposing. Song labels (`ChartTheory`) pick the new kinds up where they fit.
 - The technique tour (`tools/Fretbuzz.TechniqueTour`) becomes the first technique lessons' exercise source and is
-  kept as a test chart.
+  kept as a test chart. (Retired in cleanup 3: the P lessons replace it, `Takes --synth` makes a perfect take of any chart.)
 - Tests: generators against tunings (6/7/8 strings, bass, drop, left-handed), quizzes' answers checked by the theory
   code, the index's queries on synthesized songs; stills of each figure in `tools/Fretbuzz.Shots --only learn`.
 

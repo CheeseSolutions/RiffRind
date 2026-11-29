@@ -1,3 +1,4 @@
+using Fretbuzz.Songs;
 using System.Numerics;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Hands;

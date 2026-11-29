@@ -35,14 +35,7 @@ public static class DemoChart
     {
         strings = Math.Clamp(strings, 4, 8);
         var shift = strings - 6;
-        int[] tuning = strings switch
-        {
-            4 => [28, 33, 38, 43],
-            5 => [23, 28, 33, 38, 43],
-            7 => [35, 40, 45, 50, 55, 59, 64],
-            8 => [30, 35, 40, 45, 50, 55, 59, 64],
-            _ => [40, 45, 50, 55, 59, 64],
-        };
+        var tuning = TuningPresets.StandardPitches(strings <= 5 ? Instrument.Bass : Instrument.Guitar, strings);
         var track = new Track
         {
             Name = strings <= 5 ? "Bass" : "Lead",

@@ -95,7 +95,7 @@ public class SyncTests
         foreach (var track in song.Tracks)
             foreach (var n in track.Notes)
             {
-                var hz = 440 * Math.Pow(2, (track.Pitch(n) + semitones - 69) / 12.0);
+                var hz = Music.Notes.Frequency(track.Pitch(n) + semitones);
                 var start = (int)Math.Round(place(n.Time) * Rate);
                 for (var i = 0; i < Rate * 0.8 && start + i < x.Length; i++)
                 {

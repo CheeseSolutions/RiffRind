@@ -1,3 +1,4 @@
+using Fretbuzz.Songs;
 using Fretbuzz.Game;
 
 namespace Fretbuzz.Views.Tests;

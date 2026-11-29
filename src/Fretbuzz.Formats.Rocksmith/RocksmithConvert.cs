@@ -10,8 +10,8 @@ internal sealed record RsArrangementInfo(string Name, TrackRole Role, bool IsBas
 /// <summary>Turns a parsed SNG (or Rocksmith XML read into the same shape) into a <see cref="Track"/> and the song grid.</summary>
 internal static class RocksmithConvert
 {
-    public static readonly int[] GuitarStandard = [40, 45, 50, 55, 59, 64];
-    public static readonly int[] BassStandard = [28, 33, 38, 43];
+    public static readonly int[] GuitarStandard = TuningPresets.StandardPitches(Instrument.Guitar, 6);
+    public static readonly int[] BassStandard = TuningPresets.StandardPitches(Instrument.Bass, 4);
 
     public static Track ToTrack(Sng sng, RsArrangementInfo info)
     {

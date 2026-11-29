@@ -65,7 +65,7 @@ public static class RocksmithXml
 
     /// <summary>
     /// The audio for an XML chart folder: an .ogg or .wav next to the XML (not a preview), timed to the chart like
-    /// Rocksmith's. XML has no audio of its own; DLC Builder folders and generated songs (the technique tour) keep it here.
+    /// Rocksmith's. XML has no audio of its own; DLC Builder folders and generated songs keep it here.
     /// </summary>
     private static SongAudio? FolderAudio(string folder)
     {

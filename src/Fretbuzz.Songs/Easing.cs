@@ -1,6 +1,6 @@
-namespace Fretbuzz.Game;
+namespace Fretbuzz.Songs;
 
-/// <summary>The easing curves things move along (0 → 1 over 0 → 1, clamped): the hands' motion here, the views' drawing.</summary>
+/// <summary>The easing curves things move along (0 → 1 over 0 → 1, clamped): the chart's bends and slides, the hands' motion, the views' drawing.</summary>
 public static class Easing
 {
     /// <summary>Smoothstep: eases in and out, flat at both ends.</summary>

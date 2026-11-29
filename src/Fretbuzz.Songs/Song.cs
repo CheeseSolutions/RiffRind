@@ -291,26 +291,21 @@ public readonly record struct Note(double Time, int String, int Fret)
     /// </summary>
     public double BendAt(double time)
     {
-        static double Ease(double u)
-        {
-            u = Math.Clamp(u, 0, 1);
-            return u * u * (3 - 2 * u);
-        }
         if (Bend is not { Length: > 0 } bend)
-            return MaxBend <= 0 ? 0 : MaxBend * Ease((time - Time) / Math.Max(1e-3, Math.Min(BendRiseLongest, Sustain / 3)));
+            return MaxBend <= 0 ? 0 : MaxBend * Easing.Smooth((time - Time) / Math.Max(1e-3, Math.Min(BendRiseLongest, Sustain / 3)));
         var first = bend[0];
         if (time <= first.Time)
         {
             if (PreBent) return first.Semitones;
             if (first.Time <= Time + PreBendWithin) return 0;
             var rise = Math.Min(BendRiseBefore, first.Time - Time);
-            return first.Semitones * Ease((time - (first.Time - rise)) / rise);
+            return first.Semitones * Easing.Smooth((time - (first.Time - rise)) / rise);
         }
         for (var i = 1; i < bend.Length; i++)
             if (time <= bend[i].Time)
             {
                 var (a, b) = (bend[i - 1], bend[i]);
-                return a.Semitones + (b.Semitones - a.Semitones) * Ease((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
+                return a.Semitones + (b.Semitones - a.Semitones) * Easing.Smooth((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
             }
         return bend[^1].Semitones;
     }

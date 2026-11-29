@@ -70,6 +70,23 @@ public static class TuningPresets
     public static Tuning Standard(Instrument instrument) => instrument == Instrument.Bass ? All.First(t => t.Instrument == Instrument.Bass) : Default;
 
     /// <summary>
+    /// The standard tuning of <paramref name="instrument"/> with <paramref name="strings"/> strings (a guitar 6–8, a
+    /// bass 4–6; other counts: the plain standard), as a new array of MIDI pitches, lowest string first.
+    /// </summary>
+    public static int[] StandardPitches(Instrument instrument, int strings)
+    {
+        var standard = Standard(instrument);
+        if (strings == standard.StringCount) return [.. standard.Strings];
+        foreach (var t in All)
+            if (t.Instrument == instrument && t.StringCount == strings && t.Name.EndsWith("standard", StringComparison.Ordinal))
+                return [.. t.Strings];
+        return [.. standard.Strings];
+    }
+
+    /// <summary>The preset called <paramref name="name"/> for <paramref name="instrument"/>.</summary>
+    public static Tuning Named(Instrument instrument, string name) => All.First(t => t.Instrument == instrument && t.Name == name);
+
+    /// <summary>
     /// The preset <paramref name="strings"/> are tuned like, whatever low strings an extended-range instrument adds
     /// (a seven-string guitar in standard is "Standard"; its top six are compared): one of the six- (four-) string
     /// presets, or null when it is none of them.

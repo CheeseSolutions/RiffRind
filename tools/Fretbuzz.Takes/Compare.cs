@@ -366,5 +366,5 @@ static class Compare
         return v.Length == 0 ? double.NaN : v[v.Length / 2];
     }
 
-    private static double Hz(double midi) => 440 * Math.Pow(2, (midi - 69) / 12);
+    private static double Hz(double midi) => Fretbuzz.Music.Notes.Frequency(midi);
 }

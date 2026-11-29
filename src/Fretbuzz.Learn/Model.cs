@@ -39,7 +39,7 @@ public sealed record LessonContext(Instrument Instrument, int[] Tuning, bool Lef
     /// </summary>
     public IReadOnlyDictionary<string, double> Misses { get; init; } = new Dictionary<string, double>();
 
-    public static LessonContext Standard { get; } = new(Instrument.Guitar, [40, 45, 50, 55, 59, 64]);
+    public static LessonContext Standard { get; } = new(Instrument.Guitar, TuningPresets.StandardPitches(Instrument.Guitar, 6));
 
     public int Strings => Tuning.Length;
     /// <summary>The highest-pitched string (the thinnest).</summary>

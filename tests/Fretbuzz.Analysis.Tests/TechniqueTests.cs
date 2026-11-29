@@ -19,7 +19,7 @@ public class TechniqueTests
         for (var i = 0; start + i < x.Length && i < Rate * 3; i++)
         {
             var t = i / (double)Rate;
-            var f0 = 440 * Math.Pow(2, (midiAt(t) - 69) / 12);
+            var f0 = Music.Notes.Frequency(midiAt(t));
             var damp = t < stopAfter ? 1 : Math.Exp(-(t - stopAfter) * 250);
             double v = 0;
             for (var h = 1; h <= 14; h++)

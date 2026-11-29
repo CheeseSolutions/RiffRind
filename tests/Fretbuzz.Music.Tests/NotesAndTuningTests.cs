@@ -50,4 +50,20 @@ public class NotesAndTuningTests
         Assert.Equal(0, i2);
         Assert.Equal(-140, c2, 6);
     }
+
+    [Theory]
+    [InlineData(Instrument.Guitar, 6, new[] { 40, 45, 50, 55, 59, 64 })]
+    [InlineData(Instrument.Guitar, 7, new[] { 35, 40, 45, 50, 55, 59, 64 })]
+    [InlineData(Instrument.Guitar, 8, new[] { 30, 35, 40, 45, 50, 55, 59, 64 })]
+    [InlineData(Instrument.Bass, 4, new[] { 28, 33, 38, 43 })]
+    [InlineData(Instrument.Bass, 5, new[] { 23, 28, 33, 38, 43 })]
+    [InlineData(Instrument.Bass, 6, new[] { 23, 28, 33, 38, 43, 48 })]
+    [InlineData(Instrument.Guitar, 9, new[] { 40, 45, 50, 55, 59, 64 })]
+    public void Standard_pitches_for_every_string_count(Instrument instrument, int strings, int[] expected)
+    {
+        var pitches = TuningPresets.StandardPitches(instrument, strings);
+        Assert.Equal(expected, pitches);
+        pitches[0] = 0; // a copy: the presets stay as they are
+        Assert.Equal(expected[0], TuningPresets.StandardPitches(instrument, strings)[0]);
+    }
 }

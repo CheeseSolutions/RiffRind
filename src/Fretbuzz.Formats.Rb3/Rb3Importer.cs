@@ -100,7 +100,7 @@ public static class Rb3Importer
     private static Track ConvertTrack(MidiTrack track, MidiClock clock, int division, bool bass, int[] offsets)
     {
         var strings = bass ? 4 : 6;
-        var standard = bass ? new[] { 28, 33, 38, 43 } : [40, 45, 50, 55, 59, 64];
+        var standard = TuningPresets.StandardPitches(bass ? Instrument.Bass : Instrument.Guitar, strings);
         var result = new Track
         {
             Name = bass ? "Pro Bass" : "Pro Guitar",

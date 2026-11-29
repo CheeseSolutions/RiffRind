@@ -99,7 +99,7 @@ static void ExportXml(Song song, string folder)
     static System.Xml.Linq.XAttribute A(string name, object value) => new(name, value is double d ? F(d) : value);
     foreach (var track in song.Tracks)
     {
-        var standard = track.Instrument == Fretbuzz.Music.Instrument.Bass ? new[] { 28, 33, 38, 43 } : [40, 45, 50, 55, 59, 64];
+        var standard = Fretbuzz.Music.TuningPresets.StandardPitches(track.Instrument, track.Instrument == Fretbuzz.Music.Instrument.Bass ? 4 : 6);
         var root = new System.Xml.Linq.XElement("song",
             new System.Xml.Linq.XElement("title", song.Info.Title + " (tab)"),
             new System.Xml.Linq.XElement("arrangement", track.Role == TrackRole.Bass ? "Bass" : track.Role == TrackRole.Rhythm ? "Rhythm" : "Lead"),

@@ -31,7 +31,7 @@ public sealed class PartSynthTests
         double R(int lag) { double s = 0; for (var i = 0; i < window; i++) s += x[start + i] * x[start + i + lag]; return s; }
         double a = R(best - 1), b = R(best), c = R(best + 1);
         var period = best + 0.5 * (a - c) / (a - 2 * b + c);
-        return 69 + 12 * Math.Log2(Rate / period / 440);
+        return Music.Notes.Midi(Rate / period);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class PartSynthTechniqueTests
         return Math.Sqrt(s1 * s1 + s2 * s2 - 2 * Math.Cos(w) * s1 * s2);
     }
 
-    private static double Hz(double midi) => 440 * Math.Pow(2, (midi - 69) / 12);
+    private static double Hz(double midi) => Music.Notes.Frequency(midi);
 
     /// <summary>Above 1.5 kHz against the whole: how bright.</summary>
     private static double Brightness(float[] x, double from) =>
