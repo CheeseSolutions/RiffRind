@@ -27,8 +27,9 @@ internal sealed class LookScreen : IScreen
     private readonly string _profileId;
     private readonly string? _gearId;
     private readonly ChartViewsPanel _views;
-    private readonly string[] _facings, _passages, _necks;
+    private readonly string[] _facings, _passages, _necks, _hands;
     private ChartData? _chart;
+    private Music.HandSize? _hand;
     private int _strings, _passage;
     private double _time;
     private static readonly NeckSettings DefaultNeck = new();
@@ -41,6 +42,7 @@ internal sealed class LookScreen : IScreen
         _gearId = gearId;
         _views = new ChartViewsPanel(shell);
         _facings = [shell.T("look.facing.away"), shell.T("look.facing.toward")];
+        _hands = [shell.T("look.reach.frets"), shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
         _passages = [shell.T("look.passage.all"), .. DemoChart.Scenes.Select(s => shell.T("look.passage." + s.Id))];
         _necks = [.. NeckShape.Presets.Select(p => shell.T(p.Id == "flat" ? "look.neck.flatboard" : "look.neck." + p.Id)), shell.T("look.neck.custom")];
     }
@@ -58,10 +60,10 @@ internal sealed class LookScreen : IScreen
 
         // The demo for the gear's instrument, going round; one passage alone when one is chosen.
         var strings = gear is null ? 6 : Math.Clamp(settings.Machine.TuningOf(gear).StringCount, 4, 8);
-        if (_chart is null || strings != _strings)
+        if (_chart is null || strings != _strings || profile.Hand != _hand)
         {
             var song = DemoChart.Build(_strings = strings);
-            _chart = new ChartData(song, song.Tracks[0]);
+            _chart = new ChartData(song, song.Tracks[0], _hand = profile.Hand);
         }
         _time += _shell.Dt;
         double from = 0, to = DemoChart.Length;
@@ -140,6 +142,9 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
+        // How far the fingers reach: the classic rule, or a real hand on a real neck (0: classic, then small to large).
+        var reach = p.Hand is { } size ? 1 + (int)size : 0;
+        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Hand = reach == 0 ? null : (Music.HandSize)(reach - 1) });
         var fingers = view.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var press = view.StringPress;

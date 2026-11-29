@@ -7,7 +7,7 @@ namespace Fretbuzz.Game.Hands;
 public static partial class FingeringPlanner
 {
     /// <summary>The ways to hold an event's notes, each with what it costs by itself.</summary>
-    private static void Candidates(Event e, Note[] notes, int strings, HandPosition[] hands, bool useChart, sbyte[] own, Held? held, Habits? habits)
+    private static void Candidates(Event e, Note[] notes, int strings, HandPosition[] hands, bool useChart, sbyte[] own, Held? held, Habits? habits, HandReach reach)
     {
         var struck = new List<int>();
         int low = int.MaxValue, high = 0;
@@ -27,7 +27,7 @@ public static partial class FingeringPlanner
         float Pull(Hold hold) => PullAt(hold.Position);
 
         // The chart's own fingers, when every fretted note has one and a hand can hold them.
-        if (ChartFingers(struck, notes, own) is { } chart)
+        if (ChartFingers(struck, notes, own, reach) is { } chart)
         {
             e.Fixed = true;
             // (Notes of one held shape: the hand is where the whole shape has it, whichever of its notes is played.)
@@ -62,7 +62,7 @@ public static partial class FingeringPlanner
                 if (e.Ring.Length == 0)
                 {
                     var others = new List<Hold>();
-                    Enumerate([.. struck], notes, OtherWay, others, open, null, e.First);
+                    Enumerate([.. struck], notes, OtherWay, others, open, null, e.First, reach);
                     foreach (var other in others.OrderBy(h => h.Cost + Pull(h)).Take(Keep)) e.Holds.Add(other with { Cost = other.Cost + Pull(other) });
                     return;
                 }
@@ -73,7 +73,7 @@ public static partial class FingeringPlanner
         if (e.Ring.Length > 0 && struck.Count + e.Ring.Length <= Fingers)
         {
             int[] all = [.. e.Ring, .. struck];
-            Enumerate(all, notes, 0, found, open, Pins(all), e.First);
+            Enumerate(all, notes, 0, found, open, Pins(all), e.First, reach);
             // The shape they make together, as a chord book fingers it, is the one hands know.
             // (Not with a hammered or pulled-off note among them: that one is added to a shape, it doesn't make one.)
             if (all.Length >= ChordNotes && !all.Any(i => notes[i].Has(Technique.HammerOn) || notes[i].Has(Technique.PullOff)))
@@ -94,9 +94,9 @@ public static partial class FingeringPlanner
         // (And with one of the ringing notes let go: its finger may be the one that is needed.)
         if (e.Ring.Length >= 2 && struck.Count + e.Ring.Length - 1 <= Fingers)
             foreach (var dropped in e.Ring)
-                if (!Pinned(dropped)) Enumerate([.. e.Ring.Where(r => r != dropped), .. struck], notes, 0, found, open, Pins([.. e.Ring.Where(r => r != dropped), .. struck]), e.First);
+                if (!Pinned(dropped)) Enumerate([.. e.Ring.Where(r => r != dropped), .. struck], notes, 0, found, open, Pins([.. e.Ring.Where(r => r != dropped), .. struck]), e.First, reach);
         // (A held shape isn't let go for a note the free fingers reach.)
-        if (struck.Count <= Fingers && !(found.Count > 0 && e.Ring.Any(Pinned))) Enumerate([.. struck], notes, 0, found, open, null, e.First);
+        if (struck.Count <= Fingers && !(found.Count > 0 && e.Ring.Any(Pinned))) Enumerate([.. struck], notes, 0, found, open, null, e.First, reach);
         // A note or two picked out of a chord played around them: as the chord has them, the hand where the chord
         // has it (a D chord's high string under the middle finger, the hand not a fret lower for it).
         // (With nothing held under them: what rings is fingered together with them above.)
@@ -129,7 +129,7 @@ public static partial class FingeringPlanner
     /// <paramref name="open"/>: the strings that sound open with them (a finger can't lie across those).
     /// <paramref name="pins"/>: per note the finger that has it already (0: any).
     /// <paramref name="first"/>: the event's first note (the notes before it are held from earlier).
-    private static void Enumerate(int[] set, Note[] notes, float extra, List<Hold> found, bool[] open, sbyte[]? pins, int first)
+    private static void Enumerate(int[] set, Note[] notes, float extra, List<Hold> found, bool[] open, sbyte[]? pins, int first, HandReach reach)
     {
         var assigned = new sbyte[set.Length];
         // A finger lying across strings stops every string between its notes at its fret: none of them may sound
@@ -199,8 +199,9 @@ public static partial class FingeringPlanner
                     int frets = FretHand.Spread(other.Fret, g, note.Fret, finger), apart = Math.Abs(finger - g);
                     if (frets < 0) { ok = false; break; }
                     if (frets == 0 && Math.Sign(note.String - other.String) != Math.Sign(finger - g)) c += OneFretOrder;
-                    if (frets > FretHand.Reach(apart)) { ok = false; break; }
-                    if (frets == FretHand.Reach(apart)) c += Math.Min(finger, g) >= 3 ? PinkyStretch : IndexStretch;
+                    var low = Math.Min(other.Fret, note.Fret);
+                    if (frets > reach.Most(low, apart)) { ok = false; break; }
+                    if (reach.Stretches(low, apart, frets)) c += Math.Min(finger, g) >= 3 ? PinkyStretch : IndexStretch;
                     else if (frets < apart) c += Squeeze * (apart - frets);
                 }
                 if (!ok) continue;
@@ -234,7 +235,7 @@ public static partial class FingeringPlanner
     private static float HarmonicFinger(int finger) => finger switch { 1 => 0f, 3 => 0.2f, 2 => 0.4f, _ => 0.8f };
 
     /// <summary>The chart's fingers for an event's fretted notes, or null when one has none or no hand holds them like that.</summary>
-    private static sbyte[]? ChartFingers(List<int> struck, Note[] notes, sbyte[] own)
+    private static sbyte[]? ChartFingers(List<int> struck, Note[] notes, sbyte[] own, HandReach reach)
     {
         var hold = new sbyte[struck.Count];
         for (var k = 0; k < hold.Length; k++)
@@ -251,7 +252,7 @@ public static partial class FingeringPlanner
                 int fa = notes[struck[a]].Fret, fb = notes[struck[b]].Fret;
                 if (hold[a] > hold[b] && fa < fb) return null;
                 if (hold[a] == hold[b] && fa != fb) return null;
-                if (Math.Abs(fa - fb) > FretHand.Reach(Math.Abs(hold[a] - hold[b])) + ChartSlack) return null;
+                if (Math.Abs(fa - fb) > reach.Most(Math.Min(fa, fb), Math.Abs(hold[a] - hold[b])) + ChartSlack) return null;
             }
         return hold;
     }

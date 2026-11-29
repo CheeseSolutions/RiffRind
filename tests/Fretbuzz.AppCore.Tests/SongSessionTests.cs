@@ -32,6 +32,19 @@ public sealed class SongSessionTests : IDisposable
     }
 
     [Fact]
+    public void Players_on_one_part_share_its_chart_only_with_the_same_hand()
+    {
+        _session.Open(_entry, _song, [0, 0, 0], [null, Music.HandSize.Small, null]);
+        var parts = _session.Parts;
+        Assert.Same(parts[0].Chart, parts[2].Chart);
+        Assert.NotSame(parts[0].Chart, parts[1].Chart);
+        Assert.Null(parts[0].Chart.Hand);
+        Assert.Equal(Music.HandSize.Small, parts[1].Chart.Hand);
+        Assert.True(parts[1].Chart.Fingering.Reach.Real);
+        Assert.False(parts[0].Chart.Fingering.Reach.Real);
+    }
+
+    [Fact]
     public void A_song_opened_again_starts_at_its_top()
     {
         _session.Open(_entry, _song);

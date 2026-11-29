@@ -19,6 +19,9 @@ public sealed record Profile
     public string Name { get; set; } = "";
 
     public ViewSettings View { get; set; } = new();
+    /// <summary>The hand fingerings are planned for: null for the classic rule (a finger per fret and one more,
+    /// anywhere on the neck), else a real hand of that size on a real neck (<see cref="Music.HandReach"/>).</summary>
+    public Music.HandSize? Hand { get; set; }
     /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
     public bool GuitarNavigation { get; set; } = true;
     /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>

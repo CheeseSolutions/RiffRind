@@ -156,11 +156,12 @@ Where rules live (`docs/cleanup-3.md`):
 
 - **Music holds every rule about the hand and the theory that more than one place needs.**
   - `FretHand`: a finger per fret, the stretch, barres, the index finger's fret.
+  - `HandReach`: how far the fingers reach, either the classic rule in frets or a real hand in millimetres on the instrument's neck (follow-up 3).
   - Named `Scale`s and `ChordQuality` kinds, with one spelling (`ChordSymbol.Name(MusicalKey)`) and one chord-tone degree rule.
   - `ChordVoicings` and `ScaleShapes` (boxes, CAGED, three per string), not lessons.
 
   Lessons and the game ask Music. They don't re-type scales or spell chords themselves.
-- **Songs holds the chart's own facts:** `Note.BendAt`/`PreBent`, the one bend curve that the views, the synth, detection, the hands and the lessons read, and `Song.Steady` for songs made in code.
+- **Songs holds the chart's own facts:** `Note.BendAt`/`PreBent`, the one bend curve, `Note.FretAt`/`VibratoAt` (one slide and one vibrato, follow-up 2), `Easing` (follow-up 1), that the views, the synth, detection, the hands and the lessons read, and `Song.Steady` for songs made in code.
 - **Game holds what a chart means for a hand:**
   - `Hands.RealNeck`: the real neck's size.
   - The planner's costs in one file.

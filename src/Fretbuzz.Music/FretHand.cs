@@ -24,10 +24,13 @@ public static class FretHand
     public static int Reach(int apart) => apart + 1;
 
     /// <summary>Whether two different fingers can hold their frets: in fret order and within <see cref="Reach"/>.</summary>
-    public static bool Fits(int fretA, int a, int fretB, int b)
+    public static bool Fits(int fretA, int a, int fretB, int b) => Fits(fretA, a, fretB, b, HandReach.Frets);
+
+    /// <summary>Whether two different fingers can hold their frets: in fret order and within what <paramref name="reach"/> allows there.</summary>
+    public static bool Fits(int fretA, int a, int fretB, int b, HandReach reach)
     {
         var spread = Spread(fretA, a, fretB, b);
-        return spread >= 0 && spread <= Reach(Math.Abs(b - a));
+        return spread >= 0 && spread <= reach.Most(Math.Min(fretA, fretB), Math.Abs(b - a));
     }
 
     /// <summary>

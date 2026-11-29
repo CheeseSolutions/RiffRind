@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.Game.Hands;
 using Fretbuzz.Songs;
 
@@ -50,10 +51,16 @@ public sealed class ChartData
     /// <summary>How the picking hand plays the chart.</summary>
     public Picking Picking { get; }
 
-    public ChartData(Song song, Track track)
+    /// <summary>The hand the fingering is planned for: null for the classic rule (a finger per fret and one more,
+    /// anywhere), else a real hand of that size on the part's instrument (<see cref="HandReach.RealHand"/>).</summary>
+    public HandSize? Hand { get; }
+
+    /// <param name="hand">See <see cref="Hand"/>.</param>
+    public ChartData(Song song, Track track, HandSize? hand = null)
     {
         Song = song;
         Track = track;
+        Hand = hand;
         Notes = [.. track.Notes.OrderBy(n => n.Time).ThenBy(n => n.String)];
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
@@ -87,7 +94,8 @@ public sealed class ChartData
         }
 
         Theory = new ChartTheory(song, track);
-        Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios);
+        Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
+            reach: hand is { } size ? HandReach.RealHand(track.Instrument, size) : HandReach.Frets);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);

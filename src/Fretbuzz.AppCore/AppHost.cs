@@ -117,7 +117,7 @@ public sealed class AppHost : IDisposable
             tracks[k] = name is null ? -1 : song.Tracks.FindIndex(t => t.Name == name);
             if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Tracks.Select(t => t.Name).ToList(), song.Tracks.Select(t => t.Role).ToList(), k);
         }
-        Session.Open(entry, song, tracks);
+        Session.Open(entry, song, tracks, [.. players.Select(p => p.Hand)]);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
         for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {

@@ -34,4 +34,43 @@ public class FretHandTests
         Assert.Equal(fingers[e][1], fingers[em][1]);
         Assert.Equal(fingers[e][2], fingers[em][2]);
     }
+
+    [Fact]
+    public void The_fret_rule_reaches_the_same_everywhere()
+    {
+        foreach (var fret in new[] { 1, 5, 12, 17 })
+        {
+            Assert.Equal(4, HandReach.Frets.Most(fret, 3));
+            Assert.Equal(2, HandReach.Frets.Most(fret, 1));
+            Assert.False(HandReach.Frets.Stretches(fret, 3, 3));
+            Assert.True(HandReach.Frets.Stretches(fret, 3, 4));
+        }
+    }
+
+    [Theory]
+    [InlineData(HandSize.Small, 5)]
+    [InlineData(HandSize.Medium, 3)]
+    [InlineData(HandSize.Large, 1)]
+    public void A_real_hand_stretches_as_the_fret_rule_at_its_reference_fret_less_below_more_above(HandSize size, int reference)
+    {
+        var hand = HandReach.RealHand(Instrument.Guitar, size);
+        Assert.Equal(4, hand.Most(reference, 3));                       // index to little finger: four frets with the stretch
+        Assert.False(hand.Stretches(reference, 3, 3));                  // a finger per fret is no stretch there
+        Assert.True(hand.Stretches(reference, 3, 4));
+        Assert.True(hand.Most(1, 3) <= 4 && hand.Most(15, 3) > 4);      // the wide frets at the nut, the narrow ones high up
+        Assert.True(hand.Most(15, 3) <= FretHand.Reach(3) + HandReach.MostBeyond);
+        Assert.True(hand.Most(1, 3) >= 3);                              // a finger per fret at the first fret, even a small hand
+    }
+
+    [Fact]
+    public void The_same_hand_covers_fewer_frets_on_a_bass()
+    {
+        var guitar = HandReach.RealHand(Instrument.Guitar, HandSize.Medium);
+        var bass = HandReach.RealHand(Instrument.Bass, HandSize.Medium);
+        Assert.Equal(2, bass.Most(1, 3));                               // 1-2-4: index on the 1st fret, little finger on the 3rd
+        foreach (var fret in new[] { 1, 5, 9, 12 }) Assert.True(bass.Most(fret, 3) < guitar.Most(fret, 3) || bass.Most(fret, 3) == 1);
+        Assert.False(FretHand.Fits(1, 1, 4, 4, bass));
+        Assert.True(FretHand.Fits(1, 1, 3, 4, bass));
+        Assert.True(FretHand.Fits(1, 1, 4, 4, guitar));
+    }
 }

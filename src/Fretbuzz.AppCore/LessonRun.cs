@@ -41,7 +41,7 @@ public sealed class LessonRun : IDisposable
         _song = song;
         _backing = backing;
         Seat = seat;
-        Chart = _own = new ChartData(song, song.Tracks[0]);
+        Chart = _own = new ChartData(song, song.Tracks[0], app.Settings.ProfileOf(seat).Hand);
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>

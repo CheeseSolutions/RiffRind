@@ -137,8 +137,13 @@ if (args.Contains("--theory"))
 // --fingering <song file> --check: every part, start to end, for what a hand can't do (see below).
 // --fingering <song file> --score: every part fingered without the chart's fingers and hand positions, against them:
 // how often the planner agrees with the chart (the measure of the planner).
+// --reach frets|small|medium|large: the fingers' reach the plan is made for (default frets: a finger per fret and one
+// more anywhere; a hand size: a real hand on the part's neck, Music.HandReach).
 if (args.Contains("--fingering"))
 {
+    HandSize? hand = Array.IndexOf(args, "--reach") is var ri and >= 0 && !args[ri + 1].Equals("frets", StringComparison.OrdinalIgnoreCase)
+        ? Enum.Parse<HandSize>(args[ri + 1], ignoreCase: true) : null;
+    HandReach ReachOf(Track t) => hand is { } h ? HandReach.RealHand(t.Instrument, h) : HandReach.Frets;
     var rest = args.SkipWhile(a => a != "--fingering").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
     var song = OpenForFingering(rest[0]);
@@ -146,16 +151,17 @@ if (args.Contains("--fingering"))
     {
         foreach (var t in song.Tracks)
         {
-            var c = new ChartData(song, t);
+            var c = new ChartData(song, t, hand);
             var blind = Fretbuzz.Game.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
-                arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords));
+                arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
+                reach: ReachOf(t));
             int fingered = 0, same = 0, placed = 0, near = 0;
             for (var i = 0; i < c.Notes.Length; i++)
             {
                 var n = c.Notes[i];
                 if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Technique.Tap)) continue;
                 if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; else if (args.Contains("--list")) Console.WriteLine($"    {n.Time,8:0.000} s{n.String} f{n.Fret}: chart {n.Finger}, planner {blind.Fingers[i]}"); }
-                if (c.HandAt(n.Time) is { } hand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - hand.Fret) <= 1) near++; }
+                if (c.HandAt(n.Time) is { } chartHand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - chartHand.Fret) <= 1) near++; }
             }
             Console.WriteLine($"{song.Info.Title} / {t.Name}: fingers {(fingered > 0 ? $"{100.0 * same / fingered:0.0} % of {fingered}" : "none in the chart")}, "
                 + $"hand within a fret of the chart's {(placed > 0 ? $"{100.0 * near / placed:0.0} % of {placed}" : "(no hand positions)")}");
@@ -170,7 +176,7 @@ if (args.Contains("--fingering"))
         // fretted notes without a finger.
         foreach (var t in song.Tracks)
         {
-            var c = new ChartData(song, t);
+            var c = new ChartData(song, t, hand);
             if (c.Notes.Length == 0) continue;
             var faults = new SortedDictionary<string, List<double>>();
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
@@ -226,12 +232,12 @@ if (args.Contains("--fingering"))
         return;
     }
     var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
-    var chart = new ChartData(song, track);
+    var chart = new ChartData(song, track, hand);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
     var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
-        arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords)) : chart.Fingering;
+        arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords), reach: ReachOf(track)) : chart.Fingering;
     // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
     var heldAt = 0;
     if (args.Contains("--poses"))

@@ -329,5 +329,23 @@ public class FingeringTests
         var f = Plan([.. chord, .. solo], [new HandPosition(0, 2, 4), new HandPosition(20.5, 3, 4)]);
         Assert.Equal([3, 1, 1, 3, 1, 1, 3], f.Fingers.ToArray().Skip(chord.Length).Select(x => (int)x));
     }
-}
 
+    [Fact]
+    public void How_far_the_fingers_reach_decides_a_wide_shape_at_the_nut_and_high_up()
+    {
+        // Struck together on the three lowest strings. (A shape no fingering fits is spread over the hand anyway, the
+        // lowest note the index, the highest the little finger: the middle note then lands on the index too.)
+        sbyte[] Fingers(Music.HandSize? hand, params int[] frets)
+        {
+            var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. frets.Select((f, s) => new Note(1, s, f) { Sustain = 0.5 })] };
+            return new ChartData(new Song { Tracks = [track] }, track, hand).Fingering.Fingers.ToArray();
+        }
+        // At the nut: four frets index to little finger is the classic rule's stretch and a large hand's, not a small one's.
+        Assert.Equal([1, 2, 4], Fingers(null, 1, 2, 5));
+        Assert.Equal([1, 2, 4], Fingers(Music.HandSize.Large, 1, 2, 5));
+        Assert.Equal([1, 1, 4], Fingers(Music.HandSize.Small, 1, 2, 5));
+        // High up five frets fit a real hand, even a small one; the classic rule never stretches that far.
+        Assert.Equal([1, 1, 4], Fingers(null, 12, 13, 17));
+        Assert.Equal([1, 2, 4], Fingers(Music.HandSize.Small, 12, 13, 17));
+    }
+}

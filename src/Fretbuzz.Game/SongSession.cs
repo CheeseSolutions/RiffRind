@@ -43,7 +43,8 @@ public sealed class SongSession : IDisposable
     /// Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.
     /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
     /// </summary>
-    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null)
+    /// <param name="hands">The hand each player's fingering is planned for (<see cref="ChartData.Hand"/>; missing: the classic rule).</param>
+    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<Music.HandSize?>? hands = null)
     {
         if (!ReferenceEquals(Song, song))
         {
@@ -62,7 +63,7 @@ public sealed class SongSession : IDisposable
             Clock ??= new SilentClock(song.Length);
             Clock.Speed = _speed;
         }
-        SetParts(tracks ?? [DefaultTrack(song)]);
+        SetParts(tracks ?? [DefaultTrack(song)], hands);
     }
 
     /// <summary>The first lead part (<paramref name="bass"/>: the first bass part), else the first part; −1 without tracks.</summary>
@@ -73,8 +74,11 @@ public sealed class SongSession : IDisposable
         return wanted >= 0 ? wanted : song.Tracks.Count > 0 ? 0 : -1;
     }
 
-    /// <summary>The track each player plays. Players on the same track share one chart; unknown tracks are left out.</summary>
-    public void SetParts(IReadOnlyList<int> tracks)
+    /// <summary>
+    /// The track each player plays, and the hand their fingering is planned for (missing: the classic rule). Players on
+    /// the same track with the same hand share one chart; unknown tracks are left out.
+    /// </summary>
+    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<Music.HandSize?>? hands = null)
     {
         var parts = new List<SongPart>();
         if (Song is { } song)
@@ -83,8 +87,9 @@ public sealed class SongSession : IDisposable
                 var index = tracks[k];
                 if (index < 0 || index >= song.Tracks.Count) index = DefaultTrack(song);
                 if (index < 0) break;
-                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, song.Tracks[index]))?.Chart
-                    ?? new ChartData(song, song.Tracks[index]);
+                var hand = hands is not null && k < hands.Count ? hands[k] : null;
+                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, song.Tracks[index]) && p.Chart.Hand == hand)?.Chart
+                    ?? new ChartData(song, song.Tracks[index], hand);
                 parts.Add(new SongPart(k, index, song.Tracks[index], chart));
             }
         Parts = parts;

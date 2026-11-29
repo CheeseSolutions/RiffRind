@@ -61,12 +61,13 @@ public static partial class FingeringPlanner
     /// <paramref name="arpeggios"/>: chords picked string by string that the chart doesn't mark (<see cref="Arpeggios.Find"/>):
     /// held like the chart's shapes (the ones it marks are read from <paramref name="spans"/>).
     public static Fingering Plan(Note[] notes, int strings, HandPosition[] hands, int[] nextOnString, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
-        IReadOnlyList<HeldChord>? arpeggios = null)
+        IReadOnlyList<HeldChord>? arpeggios = null, HandReach? reach = null)
     {
+        reach ??= HandReach.Frets;
         var found = arpeggios?.Where(a => !a.FromChart).ToArray() ?? [];
         var held = (useChart && shapes != null && spans != null) || found.Length > 0
             ? HeldShapes(notes, useChart ? shapes ?? [] : [], useChart ? spans ?? [] : [], found) : null;
-        var first = Plan(notes, strings, hands, nextOnString, useChart, null, held);
+        var first = Plan(notes, strings, hands, nextOnString, useChart, null, held, reach);
         // A player fingers a chord the same way every time, and its notes picked one by one are the chord too: the
         // fingers of the song's full chords are its habits, and a second pass leans on them.
         // (The chords around a note, not the whole song's: the same fret is another finger's in another chord.)
@@ -86,7 +87,7 @@ public static partial class FingeringPlanner
             i = j;
         }
         if (habits.Count == 0) return first;
-        return Plan(notes, strings, hands, nextOnString, useChart, habits, held);
+        return Plan(notes, strings, hands, nextOnString, useChart, habits, held, reach);
     }
 
     /// <summary>A chord had this note under <see cref="Finger"/> at <see cref="Time"/>, with the hand at <see cref="Position"/>.</summary>
@@ -132,7 +133,7 @@ public static partial class FingeringPlanner
         }
     }
 
-    private static Fingering Plan(Note[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Habits? habits, Held? held)
+    private static Fingering Plan(Note[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Habits? habits, Held? held, HandReach reach)
     {
         // The chart's own finger per note: the note's, else its held shape's (−1: none).
         var own = new sbyte[notes.Length];
@@ -171,7 +172,7 @@ public static partial class FingeringPlanner
             ringing.RemoveAll(r => r.End <= e.Time + EndsNow || Struck(notes, i, j, notes[r.Note].String));
             while (ringing.Count > MostRinging) ringing.RemoveAt(0);
             e.Ring = [.. ringing.Select(r => r.Note)];
-            Candidates(e, notes, strings, useChart ? hands : [], useChart, own, held, habits);
+            Candidates(e, notes, strings, useChart ? hands : [], useChart, own, held, habits, reach);
             // Where the chart fingers only some of the notes, those fingers are still what it wants.
             if (!e.Fixed)
                 for (var h = 0; h < e.Holds.Count; h++)
@@ -288,7 +289,7 @@ public static partial class FingeringPlanner
             // (A slide starts at its note.)
             if (notes[i].SlideTarget <= 0) heldFrom[i] = Math.Min(notes[i].Time, from);
         }
-        return new Fingering(fingers, picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil, heldFrom, liesFrom, liesTo);
+        return new Fingering(fingers, picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach };
     }
 
     private static bool Struck(Note[] notes, int first, int end, int onString)

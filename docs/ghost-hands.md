@@ -586,3 +586,14 @@ after it). `--check` no longer counts bend helpers sharing the bending finger's 
 Tools: `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise; `--score --no-arpeggios` measures without the found arpeggios. Seen in stills only
 (P3.9's Am and G arpeggios, the bend at 178.65 s); not yet in motion by the user.
+
+## How far the fingers reach (cleanup 3, follow-up 3)
+
+Asked for by the user: the classic rule (a finger per fret and one more, anywhere) stays the default, and a real hand
+on a real neck is a choice per profile (Profiles → Highway look → "Fingers reach"). `Music.HandReach` holds both;
+`FretHand.Fits`, the planner (`Enumerate`, `ChartFingers`) and `HandMotion`'s let-go pass ask it. A real hand of a
+size reaches what the classic rule gives at its reference fret on a guitar (small 5th, medium 3rd, large 1st) as a
+span in millimetres, on the instrument's own scale: fewer frets at the nut, more up the neck (capped at two more), a
+bass's 1-2-4 low on its neck. Measurements are in `docs/cleanup-3.md`; `--reach` in Takes' `--fingering` modes.
+The drawn hand still stretches over the guitar's 648 mm neck (`RealNeck`). Not checked in play.
+

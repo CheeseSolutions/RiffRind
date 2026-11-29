@@ -46,6 +46,16 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_profile_keeps_the_hand_its_fingerings_are_planned_for()
+    {
+        var store = new SettingsStore(_paths);
+        var profile = store.Profiles[0];
+        Assert.Null(profile.Hand);                                      // the classic rule unless chosen
+        store.Set(profile with { Hand = Music.HandSize.Large });
+        Assert.Equal(Music.HandSize.Large, Reloaded(store).Profiles[0].Hand);
+    }
+
+    [Fact]
     public void A_gear_that_is_plugged_in_sits_with_a_profile_of_its_own()
     {
         var store = new SettingsStore(_paths);

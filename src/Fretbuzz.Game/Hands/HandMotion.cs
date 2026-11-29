@@ -120,7 +120,7 @@ public sealed class HandMotion
         Array.Fill(PreBendFrom, double.NaN);
         var (holds, taps) = CollectHolds(notes, fingering, nextOnString, PreBendFrom);
         AddHelpers(holds, notes);
-        LetGoBehindOthers(holds);
+        LetGoBehindOthers(holds, fingering.Reach);
         LetGoWhenDone(holds, notes);
         ShiftTogether(holds, notes, fingering);
         for (var f = 0; f < 4; f++) _holds[f] = [.. holds[f]];
@@ -253,7 +253,7 @@ public sealed class HandMotion
     /// A planted finger also lets go when the hand moves on without it: another finger takes a place this one can't
     /// stay behind (a higher finger on a lower fret, the same fret under a lower finger's, further than a hand spans).
     /// </summary>
-    private static void LetGoBehindOthers(List<Hold>[] holds)
+    private static void LetGoBehindOthers(List<Hold>[] holds, HandReach reach)
     {
         Span<int> from = stackalloc int[4];
         for (var f = 0; f < 4; f++)
@@ -275,7 +275,7 @@ public sealed class HandMotion
                         if (other.Start >= Math.Min(until, cut)) break;
                         // How far ahead the other finger is, as fingers go: where its note starts and where a slide takes it.
                         // (Fingers are 0–3 here: their order and how far apart is what counts.)
-                        bool Fits(int fret) => FretHand.Fits(hold.EndFret, f, fret, g) && !(fret == hold.EndFret && Math.Abs(other.String - hold.String) < 0.5f);
+                        bool Fits(int fret) => FretHand.Fits(hold.EndFret, f, fret, g, reach) && !(fret == hold.EndFret && Math.Abs(other.String - hold.String) < 0.5f);
                         if (Fits(other.Fret) && Fits(other.EndFret)) continue;
                         cut = other.Start - Strike;
                         break;
