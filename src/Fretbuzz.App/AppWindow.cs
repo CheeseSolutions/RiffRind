@@ -36,7 +36,8 @@ internal static class AppWindow
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
         ui.Strings.Add(Texts.English);
-        ui.Strings.Add(Learn.Curriculum.English);
+        // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
+        ui.Strings.Fallback = Learn.Curriculum.Words;
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
         var events = new Events(ui.Input);

@@ -18,7 +18,13 @@ public sealed class Strings
         ["ui.strip.end"] = "Left / Right: end  ·  Select: move the start",
     };
 
-    public string this[string key] => _texts.TryGetValue(key, out var text) ? text : key;
+    public string this[string key] => _texts.TryGetValue(key, out var text) ? text : Fallback?.Invoke(key) ?? key;
+
+    /// <summary>
+    /// Asked for a key the table has no entry for: texts that are known only once the code that writes them has run
+    /// (a lesson's words, written as the lesson is built). Entries in the table (a translation) come first.
+    /// </summary>
+    public Func<string, string?>? Fallback { get; set; }
 
     /// <summary>Adds or replaces entries (a screen's own texts, or a translation).</summary>
     public Strings Add(IEnumerable<KeyValuePair<string, string>> entries)
