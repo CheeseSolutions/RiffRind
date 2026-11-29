@@ -84,6 +84,9 @@ internal static class AppWindow
 
         app.Start();
         var notices = new Notices(app, ui);
+        // FRETBUZZ_STILLS=<folder>[;<lesson id prefix>]: every lesson step with a figure, one still each, then quit
+        // (tools/Fretbuzz.Shots --only learn).
+        var stills = Environment.GetEnvironmentVariable("FRETBUZZ_STILLS") is { Length: > 0 } stillsOf ? new LessonStills(shell, stillsOf) : null;
         // Every seat's guitar presses buttons.
         var guitars = new GuitarNavigator[EngineAbi.MaxInputs];
         for (var k = 0; k < guitars.Length; k++) guitars[k] = new GuitarNavigator(app.Engine, app.Settings, k);
@@ -173,7 +176,7 @@ internal static class AppWindow
             }
             ui.End();
             renderer.Draw(ui.Draw, w, h);
-        }, () => shell.Quit);
+        }, () => shell.Quit || stills is { Done: true }, stills is null ? null : stills.Next);
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);

@@ -17,7 +17,8 @@ internal static class AppLoop
     /// <param name="idle">Runs instead of <paramref name="frame"/> while the window is minimized.</param>
     /// <param name="frame">Draws one frame; the argument is the time since the last one, in seconds.</param>
     /// <param name="quit">Asked after every frame: true ends the loop (the window's close button does too).</param>
-    public static void Run(GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null)
+    /// <param name="capture">Asked after every frame: a file to save this frame to (PPM), or null.</param>
+    public static void Run(GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
     {
         var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
         var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null;
@@ -45,6 +46,7 @@ internal static class AppLoop
             }
             frame(dt / 1000);
             var draw = clock.Elapsed.TotalMilliseconds - now;
+            if (capture?.Invoke() is { } still) window.Screenshot(still);
             if (screenshot is not null && now > Math.Max(2500, 800 + keys.Length * 100))
             {
                 window.Screenshot(screenshot);

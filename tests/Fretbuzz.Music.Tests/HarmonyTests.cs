@@ -131,3 +131,25 @@ public class ExtendedChordTests
             Assert.NotEmpty(ChordFingerings.For(new ChordSymbol(root, quality), TuningPresets.All[0], 2));
     }
 }
+
+public class ScaleShapeNoteTests
+{
+    [Theory]
+    [InlineData("locrian")]
+    [InlineData("harmonic minor")]
+    [InlineData("melodic minor")]
+    [InlineData("phrygian dominant")]
+    [InlineData("dorian")]
+    [InlineData("lydian")]
+    public void Every_shape_holds_only_the_scale_and_all_of_it(string name)
+    {
+        var scale = Scale.All.First(x => x.Name == name);
+        int[] tuning = [40, 45, 50, 55, 59, 64];
+        foreach (var shape in ScaleShapes.For(tuning, 9, scale.Intervals))
+        {
+            Assert.All(shape.Notes, n => Assert.True(scale.Has(n.Interval), $"{name}: {n.Interval}"));
+            Assert.All(shape.Notes, n => Assert.Equal(((tuning[n.String] + n.Fret - 9) % 12 + 12) % 12, n.Interval));
+            Assert.Equal(scale.Intervals.Order(), shape.Notes.Select(n => n.Interval).Distinct().Order());
+        }
+    }
+}
