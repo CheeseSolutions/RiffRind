@@ -158,6 +158,27 @@ public sealed class SongTonesTests : IDisposable
     }
 
     [Fact]
+    public void The_choices_list_the_own_tone_the_charts_and_the_library_and_say_which_plays()
+    {
+        var track = _song.Tracks[0];
+        var key = SongTones.Key(_entry, track);
+        var plain = _songTones.Choices(track, "Solo tone");
+        Assert.Equal(SongTones.ChoiceKind.Own, plain[0].Kind);
+        Assert.DoesNotContain(plain, c => c.Kind == SongTones.ChoiceKind.Chart); // the chart describes no tone yet
+        track.ToneDefinitions = [new SongTone("Solo tone", [new SongToneBlock("rotary", new Dictionary<string, float>(), "Pedal")])];
+        var choices = _songTones.Choices(track, "Solo tone");
+        Assert.Equal(SongTones.ChoiceKind.Chart, choices[1].Kind);
+        Assert.Equal(1, _songTones.Chosen(choices, key, track, "Solo tone")); // nothing chosen, no library tone of the name: the chart's
+
+        var boost = choices.ToList().FindIndex(c => c.Name == "Lead boost");
+        _songTones.Choose(key, "Solo tone", choices[boost]);
+        Assert.Equal(boost, _songTones.Chosen(choices, key, track, "Solo tone"));
+        _songTones.Choose(key, "Solo tone", choices[0]);
+        Assert.Equal("", _songTones.ChoiceFor(key, "Solo tone"));
+        Assert.Equal(0, _songTones.Chosen(choices, key, track, "Solo tone"));
+    }
+
+    [Fact]
     public void The_choices_are_stored_with_the_machine()
     {
         var key = SongTones.Key(_entry, _song.Tracks[0]);

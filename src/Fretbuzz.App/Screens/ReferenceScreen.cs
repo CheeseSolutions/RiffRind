@@ -109,7 +109,7 @@ internal sealed class ReferenceScreen : IScreen
         {
             if (figure is null) continue;
             var h = Math.Min(LessonFigures.Height(figure, _context, area.W), (area.H - 20) / (_top is null || _bottom is null ? 1 : 2) - 10);
-            LessonFigures.Draw(ui, new RectF(area.X, y, area.W, h), figure, _context, palette, onTop, ReferenceEquals(figure, _playing) ? LessonFigures.Sounding(figure, now) : -1);
+            LessonFigures.Draw(ui, new RectF(area.X, y, area.W, h), figure, _context, palette, onTop, ReferenceEquals(figure, _playing) ? figure.Sounding(now) : -1);
             y += h + 24;
         }
 
@@ -179,12 +179,21 @@ internal sealed class ReferenceScreen : IScreen
                 var sevenths = Harmony.ChordsOf(key, sevenths: true);
                 _facts =
                 [
-                    $"{_shell.T("reference.signature")}: {Reference.SignatureWords(key)}",
+                    Signature(key),
                     $"{_shell.T("reference.relative")}: {key.Relative.Name()}",
                     $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => ch.Name(key)))}",
                 ];
                 break;
             }
         }
+    }
+
+    /// <summary>"Key signature: 2 sharps (F♯ C♯)".</summary>
+    private string Signature(MusicalKey key)
+    {
+        var n = Harmony.Signature(key);
+        var notes = Reference.SignatureNotes(key);
+        var kind = n == 0 ? "none" : (n > 0 ? "sharp" : "flat") + (Math.Abs(n) == 1 ? "" : "s");
+        return _shell.T("reference.signature." + kind, ("n", Math.Abs(n)), ("notes", string.Join(' ', notes)));
     }
 }

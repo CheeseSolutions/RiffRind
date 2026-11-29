@@ -102,17 +102,13 @@ public sealed partial class HighwayView
     {
         up = true;
         if (note.MaxBend <= 0) return 0;
-        var start = PreBend(note);
+        var start = note.PreBend;
         var last = note.Bend is { Length: > 0 } b ? b[^1].Semitones : note.MaxBend;
         var span = note.MaxBend - start;
         if (start > 0 && last < start - 0.25) { up = false; span = start - last; }
         else if (span < 0.25) return 0; // held pre-bent: the gem's height says it
         return Math.Clamp((int)Math.Round(span), 1, 3);
     }
-
-    /// <summary>The bend a note is struck with (a pre-bend), in semitones; 0 for a note struck straight.</summary>
-    internal static double PreBend(in Note note) =>
-        note.Bend is { Length: > 0 } bend && bend[0].Time <= note.Time + 1e-3 ? Math.Max(0, bend[0].Semitones) : 0;
 
     private void Triangle(float cx, float cy, float s, bool down, Vector4 light, Vector4 dark)
     {

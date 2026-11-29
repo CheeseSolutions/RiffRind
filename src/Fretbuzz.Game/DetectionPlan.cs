@@ -40,7 +40,7 @@ public static class DetectionPlan
         {
             if (chart.GroupOfNote[i] != group || chart.Notes[i].Bend is not { Length: > 0 } bend) continue;
             var n = chart.Notes[i];
-            var pre = bend[0].Time <= n.Time + 0.01 && bend[0].Semitones > 0 ? Math.Round(bend[0].Semitones) : 0;
+            var pre = Math.Round(n.PreBend);
             low = Math.Min(low, -pre);
             high = Math.Max(high, n.MaxBend - pre);
         }

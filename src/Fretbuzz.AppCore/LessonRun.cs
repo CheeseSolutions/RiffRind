@@ -279,26 +279,13 @@ public sealed class LessonRun : IDisposable
         foreach (var n in track.Notes)
         {
             if (n.Time > now) break;
-            if (n.Bend is not { Length: > 0 } points || now > n.Time + Math.Max(n.Sustain, 0.3)) continue;
-            var semitones = BendAt(points, now);
+            if ((n.MaxBend <= 0 && n.Bend is not { Length: > 0 }) || now > n.Time + Math.Max(n.Sustain, 0.3)) continue;
+            var semitones = n.BendAt(now);
             if (semitones < 0.1) continue; // not bent (yet): nothing to aim at
             var target = track.Pitch(n) + semitones;
             var heard = _pitch.Midi is { } m && Math.Abs(m - target) < 1.5 ? (m - target) * 100 : (double?)null;
             Bend = new BendReading(semitones, heard);
         }
-    }
-
-    /// <summary>The bend's height at <paramref name="time"/>: straight lines between its points, flat before and after.</summary>
-    public static double BendAt(BendPoint[] points, double time)
-    {
-        if (time <= points[0].Time) return 0;
-        for (var i = 1; i < points.Length; i++)
-            if (time <= points[i].Time)
-            {
-                var (a, b) = (points[i - 1], points[i]);
-                return a.Semitones + (b.Semitones - a.Semitones) * (time - a.Time) / Math.Max(1e-6, b.Time - a.Time);
-            }
-        return points[^1].Semitones;
     }
 
     private static (double, double)? Timing(NoteResults? results)

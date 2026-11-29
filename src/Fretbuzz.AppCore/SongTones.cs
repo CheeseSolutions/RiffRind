@@ -29,6 +29,11 @@ public sealed class SongTones
 
     /// <summary>What plays for a tone of a song: a library tone by name, or (<paramref name="Chart"/> given) the chart's own chain.</summary>
     public readonly record struct Played(string Name, ChainSpec? Chart);
+
+    public enum ChoiceKind { Own, Chart, Library }
+
+    /// <summary>What a song's tone can be set to play: the gear's own tone, the chart's, or a library tone by <paramref name="Name"/>.</summary>
+    public readonly record struct Choice(ChoiceKind Kind, string Name = "");
     private bool _released = true;
 
     private struct State
@@ -95,7 +100,34 @@ public sealed class SongTones
     public int Unassigned(string key, Track track) =>
         track.ToneNames.Count(tone => ChoiceFor(key, tone) is null && _tones.Library.Find(tone) is null && ChartChain(track, tone) is null);
 
-    /// <summary>Sets the library tone for a tone of a song's track ("" for the gear's own tone).</summary>
+    /// <summary>The choices for <paramref name="tone"/> of a track: the gear's own, the chart's when it describes the tone, every library tone.</summary>
+    public IReadOnlyList<Choice> Choices(Track track, string tone)
+    {
+        var list = new List<Choice> { new(ChoiceKind.Own) };
+        if (ChartChain(track, tone) is not null) list.Add(new(ChoiceKind.Chart));
+        list.AddRange(_tones.Library.All.Select(t => new Choice(ChoiceKind.Library, t.Name)));
+        return list;
+    }
+
+    /// <summary>Which of <paramref name="choices"/> plays now (<see cref="PlayedFor"/>): the user's choice, else the library tone of the same name, else the chart's, else the gear's own.</summary>
+    public int Chosen(IReadOnlyList<Choice> choices, string key, Track track, string tone)
+    {
+        var played = PlayedFor(key, track, tone);
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var c = choices[i];
+            if (played is null ? c.Kind == ChoiceKind.Own
+                : played.Value.Chart is not null ? c.Kind == ChoiceKind.Chart
+                : c.Kind == ChoiceKind.Library && string.Equals(c.Name, played.Value.Name, StringComparison.OrdinalIgnoreCase)) return i;
+        }
+        return 0;
+    }
+
+    /// <summary>Sets what a tone of a song's track plays.</summary>
+    public void Choose(string key, string tone, Choice choice) =>
+        Choose(key, tone, choice.Kind switch { ChoiceKind.Own => "", ChoiceKind.Chart => FromChart, _ => choice.Name });
+
+    /// <summary>Sets the library tone for a tone of a song's track ("" for the gear's own tone, <see cref="FromChart"/> the chart's).</summary>
     public void Choose(string key, string tone, string choice)
     {
         var machine = _settings.Machine;

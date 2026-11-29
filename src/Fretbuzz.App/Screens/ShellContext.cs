@@ -49,6 +49,15 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
+    /// <summary>The text <paramref name="key"/> with its {placeholders} filled (numbers written invariantly).</summary>
+    public string T(string key, params (string Name, object Value)[] args)
+    {
+        var text = T(key);
+        foreach (var (name, value) in args)
+            text = text.Replace("{" + name + "}", value is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : value.ToString());
+        return text;
+    }
+
     /// <summary>An instrument's name on screen.</summary>
     public string Name(Music.Instrument instrument) => T(instrument == Music.Instrument.Bass ? "instrument.bass" : "instrument.guitar");
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
@@ -139,6 +148,3 @@ internal sealed class ShellContext
         else Play();
     }
 }
-
-/// <summary>A practice opened from a lesson's link: on one section, at a speed, with the lesson's views.</summary>
-public sealed record PracticeStart(int Section, float Speed, Learn.LessonView View);

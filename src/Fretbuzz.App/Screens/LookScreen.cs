@@ -111,7 +111,7 @@ internal sealed class LookScreen : IScreen
     private NeckSettings? _measuredOf, _measured;
     private NeckSettings Measured(NeckSettings neck)
     {
-        if (!ReferenceEquals(neck, _measuredOf)) _measured = Measures(_measuredOf = neck, ChartViewsPanel.Shape(neck));
+        if (!ReferenceEquals(neck, _measuredOf)) _measured = Necks.Measures(_measuredOf = neck, Necks.Shape(neck));
         return _measured!;
     }
 
@@ -165,10 +165,7 @@ internal sealed class LookScreen : IScreen
         var neck = gear.Neck;
         void Set(NeckSettings next) => settings.Set(gear with { Neck = next });
         var presets = NeckShape.Presets;
-        var preset = presets.Count; // custom
-        for (var i = 0; i < presets.Count; i++)
-            if (!neck.IsCustom && presets[i].Id == neck.Preset) preset = i;
-        if (!neck.IsCustom && preset == presets.Count) preset = 0;
+        var preset = Necks.PresetIndex(neck); // past the presets: custom
         if (ui.Dropdown(_shell.T("look.neck.shape"), ref preset, _necks))
         {
             // A preset is used as it is; "custom" starts from the neck that was showing.
@@ -199,12 +196,4 @@ internal sealed class LookScreen : IScreen
 
     /// <summary>A radius for the slider: a flat board's shows as the flattest.</summary>
     private static float Inches(float mm) => mm <= 0 ? MaxRadius : mm / Inch;
-
-    /// <summary>A neck's settings with the measures of <paramref name="shape"/>.</summary>
-    private static NeckSettings Measures(NeckSettings neck, NeckShape shape) => neck with
-    {
-        NutRadiusMm = float.IsFinite(shape.NutRadiusMm) ? shape.NutRadiusMm : 0,
-        BridgeRadiusMm = float.IsFinite(shape.BridgeRadiusMm) ? shape.BridgeRadiusMm : 0,
-        NutGapMm = shape.NutGapMm, BridgeGapMm = shape.BridgeGapMm, ThicknessMm = shape.ThicknessMm, CurveScale = shape.ArchScale,
-    };
 }

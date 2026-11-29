@@ -178,22 +178,22 @@ public class TailCurveTests
     public void Bends_ease_between_their_points()
     {
         var note = Bent((1, 0), (1.5, 2));
-        Assert.Equal(0, HighwayView.BendAt(note, 1), 6);
-        Assert.Equal(1, HighwayView.BendAt(note, 1.25), 6);
-        Assert.Equal(2, HighwayView.BendAt(note, 1.5), 6);
+        Assert.Equal(0, note.BendAt(1), 6);
+        Assert.Equal(1, note.BendAt(1.25), 6);
+        Assert.Equal(2, note.BendAt(1.5), 6);
         // Eased: slower than a straight line near the ends.
-        Assert.True(HighwayView.BendAt(note, 1.05) < 0.2 * 0.5);
-        Assert.True(HighwayView.BendAt(note, 1.45) > 2 - 0.2 * 0.5);
+        Assert.True(note.BendAt(1.05) < 0.2 * 0.5);
+        Assert.True(note.BendAt(1.45) > 2 - 0.2 * 0.5);
     }
 
     [Fact]
     public void A_bend_whose_first_point_comes_late_rises_to_it_instead_of_jumping()
     {
         var note = Bent((1.6, 2), (1.9, 0));
-        Assert.Equal(0, HighwayView.BendAt(note, 1.3), 6);
-        var before = HighwayView.BendAt(note, 1.54);
+        Assert.Equal(0, note.BendAt(1.3), 6);
+        var before = note.BendAt(1.54);
         Assert.InRange(before, 0.1, 1.9);
-        Assert.Equal(2, HighwayView.BendAt(note, 1.6), 6);
+        Assert.Equal(2, note.BendAt(1.6), 6);
     }
 
     [Fact]

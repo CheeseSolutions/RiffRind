@@ -227,16 +227,8 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         };
         var last = _backing.Count > 0 ? Math.Max(_last, _backing.Max(n => n.Time + n.Sustain) / SecondsPerBeat - CountIn) : _last;
         var bars = (int)Math.Ceiling((last + 0.001) / beatsPerBar) + countInBars + 1;
-        var song = new Song
-        {
-            Info = new SongInfo { Title = title, Artist = "Fretbuzz", Format = "lesson" },
-            Tracks = [track],
-        };
-        for (var b = 0; b < bars * beatsPerBar; b++)
-            song.Beats.Add(new Beat(b * SecondsPerBeat, b % beatsPerBar == 0 ? b / beatsPerBar + 1 : -1));
-        song.Info = song.Info with { Length = bars * beatsPerBar * SecondsPerBeat };
-        song.Tempos.Add(new TempoChange(0, bpm));
-        song.TimeSignatures.Add(new TimeSignature(0, beatsPerBar, 4));
+        var info = new SongInfo { Title = title, Artist = "Fretbuzz", Format = "lesson", Length = bars * beatsPerBar * SecondsPerBeat };
+        var song = Song.Steady(info, track, bpm, beatsPerBar, bars * beatsPerBar);
         song.Sections.Add(new Section(section, 0, song.Info.Length));
         return song;
     }

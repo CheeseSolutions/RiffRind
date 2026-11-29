@@ -403,21 +403,8 @@ public static class PartSynth
     private static double Offset(in Note note, double t)
     {
         var offset = 0.0;
-        if (note.Bend is { Length: > 0 } bend)
-        {
-            if (t <= bend[0].Time) offset = t >= note.Time && bend[0].Time <= note.Time + 0.01 ? bend[0].Semitones : 0;
-            else if (t >= bend[^1].Time) offset = bend[^1].Semitones;
-            else
-                for (var k = 1; k < bend.Length; k++)
-                    if (t < bend[k].Time)
-                    {
-                        // Eased, as a finger pushes a string.
-                        var u = (t - bend[k - 1].Time) / Math.Max(1e-6, bend[k].Time - bend[k - 1].Time);
-                        u = u * u * (3 - 2 * u);
-                        offset = bend[k - 1].Semitones + (bend[k].Semitones - bend[k - 1].Semitones) * u;
-                        break;
-                    }
-        }
+        // The bend as the highway draws it (from the attack: the string is struck where it is).
+        if (t >= note.Time) offset = note.BendAt(t);
         var slide = note.SlideTarget;
         if (slide >= 0 && note.Sustain > 0)
         {

@@ -37,43 +37,6 @@ internal static class LessonFigures
         }
     }
 
-    /// <summary>
-    /// Which mark of a figure sounds at <paramref name="now"/> seconds into its sound (−1: none): from its mark times,
-    /// or one mark per attack (a chord's notes are one) when it has as many attacks as marks.
-    /// </summary>
-    public static int Sounding(Figure figure, double now)
-    {
-        if (figure.Sound is not { } sound) return -1;
-        if (figure.MarkTimes is { Count: > 0 } times)
-        {
-            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
-            for (var i = times.Count - 1; i >= 0; i--)
-                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
-            return -1;
-        }
-        var notes = sound.Tracks[0].Notes;
-        var attacks = 0;
-        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
-        // Attacks past the marks (an interval's two notes played together at the end) light none.
-        var marks = Marks(figure);
-        if (attacks < marks) return -1;
-        var index = -1;
-        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
-            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
-        return index < marks ? index : -1;
-    }
-
-    /// <summary>The marks a figure has, in the order its sound plays them (dots, columns, chords, struck notes).</summary>
-    public static int Marks(Figure figure) => figure switch
-    {
-        NeckFigure n => n.Dots.Count,
-        TabFigure t => t.Columns.Count,
-        ChordFigure c => c.Chords.Count,
-        RhythmFigure r => r.Notes.Count(x => !x.Rest),
-        KeyFigure k => k.Played?.Count ?? 0,
-        ScaleFigure s => s.Notes.Count,
-        _ => 0,
-    };
 
     /// <summary>
     /// The circle of fifths: the twelve major keys outside, their relative minors inside, C at the top. The key's own

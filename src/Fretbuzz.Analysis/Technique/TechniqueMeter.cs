@@ -20,10 +20,49 @@ public enum Metered
 /// </summary>
 public readonly record struct MeteredNote(Metered Kind, double Start, double End, double Fretted, double Target);
 
-public sealed record BendMeasure(int Count, double MeanCents, double WorstCents);
-public sealed record VibratoMeasure(int Count, double RateHz, double WidthCents, double Unevenness);
-public sealed record TremoloMeasure(int Count, double PicksPerSecond, double SpreadMs);
-public sealed record MuteMeasure(int Count, double Decay, double Brightness);
+/// <summary>Where a pitch is against its target.</summary>
+public enum PitchVerdict { Flat, Right, Sharp }
+
+/// <summary>How a vibrato went.</summary>
+public enum VibratoVerdict { Even, Uneven, Narrow }
+
+/// <summary>
+/// The limits a measurement is judged by: first guesses until real takes are measured, as detection's were. The
+/// after-try feedback and the live bend meter both use them.
+/// </summary>
+public static class TechniqueLimits
+{
+    /// <summary>A bend is on pitch within this, cents.</summary>
+    public const double BendCents = 20;
+    /// <summary>Tremolo gaps are even within this spread, milliseconds.</summary>
+    public const double TremoloMs = 12;
+    /// <summary>A palm mute is muted under this share of an open note's ring.</summary>
+    public const double MuteDecay = 0.6;
+    /// <summary>A vibrato is uneven above this unevenness, narrow under this width (cents).</summary>
+    public const double VibratoUneven = 0.35, VibratoNarrow = 10;
+
+    public static PitchVerdict Bend(double cents) => cents < -BendCents ? PitchVerdict.Flat : cents > BendCents ? PitchVerdict.Sharp : PitchVerdict.Right;
+}
+
+public sealed record BendMeasure(int Count, double MeanCents, double WorstCents)
+{
+    public PitchVerdict Verdict => TechniqueLimits.Bend(MeanCents);
+}
+
+public sealed record VibratoMeasure(int Count, double RateHz, double WidthCents, double Unevenness)
+{
+    public VibratoVerdict Verdict => WidthCents < TechniqueLimits.VibratoNarrow ? VibratoVerdict.Narrow : Unevenness > TechniqueLimits.VibratoUneven ? VibratoVerdict.Uneven : VibratoVerdict.Even;
+}
+
+public sealed record TremoloMeasure(int Count, double PicksPerSecond, double SpreadMs)
+{
+    public bool Even => SpreadMs <= TechniqueLimits.TremoloMs;
+}
+
+public sealed record MuteMeasure(int Count, double Decay, double Brightness)
+{
+    public bool Muted => Decay < TechniqueLimits.MuteDecay;
+}
 public sealed record PinchMeasure(int Count, int Squealed);
 
 /// <summary>How a take's techniques went (null: nothing of that kind to measure).</summary>

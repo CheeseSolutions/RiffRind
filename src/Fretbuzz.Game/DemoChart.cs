@@ -134,10 +134,8 @@ public static class DemoChart
         for (var k = 0; k < 6; k++) Strum(t + 0.5 * k, "A5", [5, 7, 7, -1, -1, -1], [1, 3, 4, -1, -1, -1], 0.3, Technique.PalmMute);
 
         notes.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));
-        var song = new Song { Info = new SongInfo { Title = "Fretbuzz demo", Artist = "Fretbuzz", Length = Length, Format = "demo" }, Tracks = [track] };
-        for (var beat = 0; beat * 0.5 <= Length; beat++) song.Beats.Add(new Beat(beat * 0.5, beat % 4 == 0 ? beat / 4 + 1 : -1));
-        song.Tempos.Add(new TempoChange(0, 120));
-        song.TimeSignatures.Add(new TimeSignature(0, 4, 4));
+        var info = new SongInfo { Title = "Fretbuzz demo", Artist = "Fretbuzz", Length = Length, Format = "demo" };
+        var song = Song.Steady(info, track, 120, 4, (int)Math.Floor(Length / 0.5) + 1);
         for (var i = 0; i < Scenes.Count; i++)
             song.Sections.Add(new Section(Scenes[i].Name, i == 0 ? 0 : Scenes[i].Start - 0.5, i + 1 < Scenes.Count ? Scenes[i + 1].Start - 0.5 : Length));
         return song;

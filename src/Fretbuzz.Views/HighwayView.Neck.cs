@@ -265,7 +265,7 @@ public sealed partial class HighwayView
         {
             if (coming[s] < 0) continue;
             ref readonly var next = ref chart.Notes[coming[s]];
-            var bend = PreBend(next);
+            var bend = next.PreBend;
             if (next.Fret <= 0 || bend <= 0) continue;
             var from = next.Time - PreBendLead;
             // (With the ghost hands, once its finger is down: the finger bends it.)

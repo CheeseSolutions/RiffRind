@@ -236,7 +236,7 @@ public sealed class HandMotion
                 start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
             // A pre-bent note: the finger is down first and bends the string up before it is struck (as early as it
             // is free of its note before).
-            if (!harmonic && PreBent(note))
+            if (!harmonic && note.PreBent)
             {
                 var down = note.Time - PreBendDown;
                 start = Math.Min(start, list.Count == 0 ? down
@@ -560,7 +560,6 @@ public sealed class HandMotion
     }
 
     /// <summary>Whether a note is struck already bent (its bend's first point is at its attack).</summary>
-    private static bool PreBent(in Note note) => note.Bend is { Length: > 0 } bend && bend[0].Time <= note.Time + 1e-3 && bend[0].Semitones > 0;
 
     /// <summary>How long a pull-off's flick takes: out across the string and back off it.</summary>
     private const double FlickTime = 0.09;

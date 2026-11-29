@@ -9,7 +9,11 @@ using Fretbuzz.Songs.Library;
 namespace Fretbuzz.AppCore;
 
 /// <summary>A place in a song for a lesson's "In your songs" step: a section of a part, what it holds, how well it fits.</summary>
-public sealed record SongLink(LibraryEntry Entry, string Part, SectionFacts Section, Text What, double Score, bool Played, bool Playable);
+public sealed record SongLink(LibraryEntry Entry, string Part, SectionFacts Section, Text What, double Score, bool Played, bool Playable)
+{
+    /// <summary>The section's name as a kind of section: without the number charts add ("Solo2" is "Solo").</summary>
+    public string SectionKind => Section.Name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ');
+}
 
 /// <summary>
 /// The song index for lessons (docs/learn.md §7): <see cref="SongFacts"/> per song of the library, built in the

@@ -76,7 +76,7 @@ internal sealed class ChartViewsPanel : IDisposable
         if (!ReferenceEquals(neck, _neckOf))
         {
             _neckOf = neck;
-            _options.Neck = Shape(neck);
+            _options.Neck = Necks.Shape(neck);
             _options.Frets = neck.Frets;
         }
         if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;
@@ -100,20 +100,6 @@ internal sealed class ChartViewsPanel : IDisposable
         _options.StringPress = view.StringPress;
         if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
         _paletteOf = palette;
-    }
-
-    /// <summary>A gear's neck in the views' terms: the preset it names, or its own measures (0: a flat board).</summary>
-    public static NeckShape Shape(NeckSettings neck)
-    {
-        if (!neck.IsCustom)
-        {
-            foreach (var preset in NeckShape.Presets)
-                if (preset.Id == neck.Preset) return preset;
-            return NeckShape.Presets[0];
-        }
-        static float Radius(float mm) => mm <= 0 ? float.PositiveInfinity : mm;
-        return new NeckShape(NeckSettings.Custom, neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
-            neck.ThicknessMm, neck.CurveScale);
     }
 
     public void Dispose()

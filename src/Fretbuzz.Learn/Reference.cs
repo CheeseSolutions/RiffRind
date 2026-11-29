@@ -186,16 +186,16 @@ public static class Reference
         return list;
     }
 
-    /// <summary>The key's signature in words: "2 sharps (F♯ C♯)", "no sharps or flats".</summary>
-    public static string SignatureWords(MusicalKey key)
+    private static readonly string[] SharpOrder = ["F♯", "C♯", "G♯", "D♯", "A♯", "E♯", "B♯"], FlatOrder = ["B♭", "E♭", "A♭", "D♭", "G♭", "C♭", "F♭"];
+
+    /// <summary>The sharps or flats of the key's signature, in the order they are written (F♯ C♯ ...; B♭ E♭ ...).</summary>
+    public static IReadOnlyList<string> SignatureNotes(MusicalKey key)
     {
         var n = Harmony.Signature(key);
-        if (n == 0) return SignatureCount(0);
-        var order = n > 0 ? "F♯ C♯ G♯ D♯ A♯ E♯ B♯" : "B♭ E♭ A♭ D♭ G♭ C♭ F♭";
-        return $"{SignatureCount(n)} ({string.Join(' ', order.Split(' ').Take(Math.Abs(n)))})";
+        return (n >= 0 ? SharpOrder : FlatOrder)[..Math.Abs(n)];
     }
 
-    /// <summary>A signature of <paramref name="n"/> sharps (negative: flats) in words: "2 sharps", "1 flat", "no sharps or flats".</summary>
+    /// <summary>A signature of <paramref name="n"/> sharps (negative: flats) in a lesson's words: "2 sharps", "1 flat", "no sharps or flats".</summary>
     public static string SignatureCount(int n)
     {
         if (n == 0) return "no sharps or flats";

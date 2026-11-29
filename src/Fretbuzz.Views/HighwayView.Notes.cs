@@ -113,7 +113,7 @@ public sealed partial class HighwayView
             // where the finger is (along a slide, up with a bend or a vibrato).
             var riding = age >= 0 && end > time && note.Sustain >= 0.05;
             if (riding) Ride(note, ref x, ref y, ref halfX, time);
-            else y += (float)PreBend(note) * BendLift; // a pre-bent note flies in at the height it is struck at
+            else y += (float)note.PreBend * BendLift; // a pre-bent note flies in at the height it is struck at
             var lineZ = LineZ(x, y); // where the board's curve puts it
             var slope = StringSlope(note.String, strings, x); // and how its string tilts there
             if (look.Judged && age >= 0)
@@ -324,7 +324,7 @@ public sealed partial class HighwayView
     /// string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
     private static float Lift(in Note note, double t)
     {
-        var lift = (float)BendAt(note, t) * BendLift;
+        var lift = (float)note.BendAt(t) * BendLift;
         if (note.Has(Technique.Vibrato))
         {
             // Swells in over a fifth of a second, as a hand starts shaking: small bends, pushing the string up and
@@ -335,32 +335,6 @@ public sealed partial class HighwayView
             lift += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
         }
         return lift;
-    }
-
-    /// <summary>
-    /// The bend in semitones at <paramref name="time"/> as the highway draws it: eased between the chart's points (a
-    /// string rises and settles, it doesn't move in straight lines). A bend whose first point comes after the attack
-    /// rises to it over a moment before; a bend without a curve rises to its largest value early in the sustain.
-    /// </summary>
-    internal static double BendAt(in Note note, double time)
-    {
-        if (note.Bend is not { Length: > 0 } bend)
-            return note.MaxBend <= 0 ? 0 : note.MaxBend * Easing.Smooth((time - note.Time) / Math.Max(1e-3, Math.Min(0.15, note.Sustain / 3)));
-        var first = bend[0];
-        if (time <= first.Time)
-        {
-            if (first.Time <= note.Time + 1e-3) return first.Semitones;
-            var rise = Math.Min(0.12, first.Time - note.Time);
-            return first.Semitones * Easing.Smooth((time - (first.Time - rise)) / rise);
-        }
-        for (var i = 1; i < bend.Length; i++)
-            if (time <= bend[i].Time)
-            {
-                var a = bend[i - 1];
-                var b = bend[i];
-                return a.Semitones + (b.Semitones - a.Semitones) * Easing.Smooth((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
-            }
-        return bend[^1].Semitones;
     }
 
     /// <summary>Fret number and technique marks above an approaching gem.</summary>

@@ -16,6 +16,20 @@ public sealed class Song
     public List<TimeSignature> TimeSignatures { get; set; } = [];
     public List<Section> Sections { get; set; } = [];
     public List<Track> Tracks { get; set; } = [];
+
+    /// <summary>
+    /// A song made in code (a lesson's chart, the demo) at one steady tempo: <paramref name="beats"/> beats of
+    /// <paramref name="bpm"/> from 0, a bar every <paramref name="beatsPerBar"/> (bars numbered from 1), in /4.
+    /// </summary>
+    public static Song Steady(SongInfo info, Track track, double bpm, int beatsPerBar, int beats)
+    {
+        var song = new Song { Info = info, Tracks = [track] };
+        var secondsPerBeat = 60 / bpm;
+        for (var b = 0; b < beats; b++) song.Beats.Add(new Beat(b * secondsPerBeat, b % beatsPerBar == 0 ? b / beatsPerBar + 1 : -1));
+        song.Tempos.Add(new TempoChange(0, bpm));
+        song.TimeSignatures.Add(new TimeSignature(0, beatsPerBar, 4));
+        return song;
+    }
     /// <summary>The words as they are sung, syllable by syllable, in time order; empty when the source has none.</summary>
     public List<Lyric> Lyrics { get; set; } = [];
     /// <summary>Where the backing audio comes from, if the source has any.</summary>
@@ -192,7 +206,7 @@ public sealed class Track
         }
         var pitch = Pitch(n);
         // A pre-bend sounds bent from the attack.
-        if (n.Bend is { Length: > 0 } bend && bend[0].Time <= n.Time + 0.01 && bend[0].Semitones > 0) pitch += (int)Math.Round(bend[0].Semitones);
+        if (n.PreBent) pitch += (int)Math.Round(n.PreBend);
         return pitch;
     }
 }
@@ -259,6 +273,51 @@ public readonly record struct Note(double Time, int String, int Fret)
     public int Chord { get; init; } = -1;
 
     public bool Has(Technique t) => (Techniques & t) != 0;
+
+    /// <summary>A bend whose first point comes this soon after the attack starts there: the string is up when struck.</summary>
+    public const double PreBendWithin = 0.01;
+
+    /// <summary>Bent before it is struck: the bend's first point, at the attack, is above the fretted pitch.</summary>
+    public bool PreBent => Bend is { Length: > 0 } bend && bend[0].Time <= Time + PreBendWithin && bend[0].Semitones > 0;
+
+    /// <summary>How far a pre-bent note is bent when struck, semitones (0: not pre-bent).</summary>
+    public double PreBend => PreBent ? Bend![0].Semitones : 0;
+
+    /// <summary>
+    /// The bend in semitones at <paramref name="time"/>, as the highway draws it, the synth plays it and the lessons
+    /// measure against: eased between the chart's points (a string rises and settles, it doesn't move in straight
+    /// lines). A bend whose first point comes after the attack rises to it over a moment before; a bend without a
+    /// curve rises to its largest value early in the sustain. Before the attack: 0 (a pre-bend: already up).
+    /// </summary>
+    public double BendAt(double time)
+    {
+        static double Ease(double u)
+        {
+            u = Math.Clamp(u, 0, 1);
+            return u * u * (3 - 2 * u);
+        }
+        if (Bend is not { Length: > 0 } bend)
+            return MaxBend <= 0 ? 0 : MaxBend * Ease((time - Time) / Math.Max(1e-3, Math.Min(BendRiseLongest, Sustain / 3)));
+        var first = bend[0];
+        if (time <= first.Time)
+        {
+            if (PreBent) return first.Semitones;
+            if (first.Time <= Time + PreBendWithin) return 0;
+            var rise = Math.Min(BendRiseBefore, first.Time - Time);
+            return first.Semitones * Ease((time - (first.Time - rise)) / rise);
+        }
+        for (var i = 1; i < bend.Length; i++)
+            if (time <= bend[i].Time)
+            {
+                var (a, b) = (bend[i - 1], bend[i]);
+                return a.Semitones + (b.Semitones - a.Semitones) * Ease((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
+            }
+        return bend[^1].Semitones;
+    }
+
+    /// <summary>A bend without a curve reaches its top within this (or a third of the sustain); one whose first point
+    /// comes after the attack rises to it over this before it, seconds.</summary>
+    private const double BendRiseLongest = 0.15, BendRiseBefore = 0.12;
 }
 
 /// <summary>A chord shape: fret (-1 not played) and finger per string, lowest string first.</summary>

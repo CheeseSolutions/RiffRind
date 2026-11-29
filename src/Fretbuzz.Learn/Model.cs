@@ -133,7 +133,11 @@ public sealed record Exercise(Song Song, LessonView View, Track? Backing = null)
 }
 
 /// <summary>A step of a lesson, done in order. Every step has a title and words; the kinds add what is done.</summary>
-public abstract record Step(Text Title, Text Body);
+public abstract record Step(Text Title, Text Body)
+{
+    /// <summary>A try or a quiz passes from this share right unless it says otherwise.</summary>
+    public const double DefaultPass = 0.8;
+}
 
 /// <summary>An idea to read, with a figure that can sound.</summary>
 public sealed record ReadStep(Text Title, Text Body, Figure? Figure) : Step(Title, Body);
@@ -151,10 +155,10 @@ public sealed record ListenStep(Text Title, Text Body, IReadOnlyList<Example> Ex
 public sealed record Example(Text Label, Song Sound, bool Right);
 
 /// <summary>A chart for the player to play, judged; passed at <see cref="Pass"/> (0–1) of its notes.</summary>
-public sealed record TryStep(Text Title, Text Body, Exercise Exercise, double Pass = 0.8) : Step(Title, Body);
+public sealed record TryStep(Text Title, Text Body, Exercise Exercise, double Pass = Step.DefaultPass) : Step(Title, Body);
 
 /// <summary>Questions to answer by playing or choosing, made up anew each time; passed at <see cref="Pass"/> of them right the first time.</summary>
-public sealed record QuizStep(Text Title, Text Body, Quiz Quiz, double Pass = 0.8) : Step(Title, Body);
+public sealed record QuizStep(Text Title, Text Body, Quiz Quiz, double Pass = Step.DefaultPass) : Step(Title, Body);
 
 /// <summary><see cref="Count"/> questions, each made by <see cref="Ask"/> from a random source and its number (0 first, so a quiz can grow harder).</summary>
 public sealed record Quiz(int Count, Func<Random, int, Question> Ask);
@@ -170,6 +174,33 @@ public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Fi
     /// key). Null: the quiz step that asks it.
     /// </summary>
     public string? Kind { get; init; }
+
+    /// <summary>
+    /// What is shown once the answer is given away: a played note added to the question's neck (its gold root stays;
+    /// a neck of its own when the question has none), a played chord in a box; null when the answer is a choice or
+    /// has no place to show.
+    /// </summary>
+    public Figure? AnswerFigure()
+    {
+        switch (Answer)
+        {
+            case PlayNote { Where: { } at } note:
+                var dot = new FigureDot(at.String, at.Fret, Music.Notes.PitchClass(note.Pitch, signs: true), DotKind.Answer);
+                if (Figure is NeckFigure neck)
+                    return neck with
+                    {
+                        Frets = Math.Max(neck.Frets, at.Fret + 2),
+                        Dots = [.. neck.Dots, dot],
+                        Lit = neck.Lit is null ? null : [.. neck.Lit.Append(at.String).Distinct()],
+                        Sound = null,
+                    };
+                return new NeckFigure(Math.Max(5, at.Fret + 2), [dot], Lit: [at.String]);
+            case PlayChord { Shape: { } shape } chord:
+                return new ChordFigure([(chord.Chord.Name(), shape)]);
+            default:
+                return null;
+        }
+    }
 }
 
 public abstract record Answer;
@@ -203,6 +234,44 @@ public enum LessonTool { Tuner }
 /// <summary>A picture beside a step's words. <see cref="Sound"/>: what it sounds like (played on Confirm), or null.</summary>
 public abstract record Figure(Song? Sound)
 {
+    /// <summary>
+    /// Which mark of a figure sounds at <paramref name="now"/> seconds into its sound (−1: none): from its mark times,
+    /// or one mark per attack (a chord's notes are one) when it has as many attacks as marks.
+    /// </summary>
+    public int Sounding(double now)
+    {
+        if (Sound is not { } sound) return -1;
+        if (MarkTimes is { Count: > 0 } times)
+        {
+            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
+            for (var i = times.Count - 1; i >= 0; i--)
+                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
+            return -1;
+        }
+        var notes = sound.Tracks[0].Notes;
+        var attacks = 0;
+        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
+        // Attacks past the marks (an interval's two notes played together at the end) light none.
+        var marks = Marks;
+        if (attacks < marks) return -1;
+        var index = -1;
+        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
+            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
+        return index < marks ? index : -1;
+    }
+
+    /// <summary>The marks a figure has, in the order its sound plays them (dots, columns, chords, struck notes).</summary>
+    public int Marks => this switch
+    {
+        NeckFigure n => n.Dots.Count,
+        TabFigure t => t.Columns.Count,
+        ChordFigure c => c.Chords.Count,
+        RhythmFigure r => r.Notes.Count(x => !x.Rest),
+        KeyFigure k => k.Played?.Count ?? 0,
+        ScaleFigure s => s.Notes.Count,
+        _ => 0,
+    };
+
     /// <summary>
     /// When each mark (dot, column, box, rhythm note) is heard, in seconds into <see cref="Sound"/>, when that isn't simply
     /// one mark per attack (an arpeggio, a rhythm against a pulse, a pattern played after another). Null: one per attack.
