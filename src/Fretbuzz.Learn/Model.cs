@@ -151,7 +151,8 @@ public enum LessonTool { Tuner }
 /// <summary>A picture beside a step's words. <see cref="Sound"/>: what it sounds like (played on Confirm), or null.</summary>
 public abstract record Figure(Song? Sound);
 
-public enum DotKind { Note, Root, Dim }
+/// <summary>Root: gold. Answer: a quiz's answer, white, so it stands apart from the question's notes.</summary>
+public enum DotKind { Note, Root, Dim, Answer }
 
 /// <summary>A finger on the neck: string (0 lowest), fret (0 open), and what is written on it (a note, a finger, a fret).</summary>
 public readonly record struct FigureDot(int String, int Fret, string Label, DotKind Kind = DotKind.Note);

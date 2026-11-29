@@ -127,6 +127,7 @@ internal static class LessonFigures
             var color = dot.Kind switch
             {
                 DotKind.Root => theme.Warn,
+                DotKind.Answer => theme.Text,
                 DotKind.Dim => Vector4.Lerp(palette.Color(dot.String, strings), theme.Background, 0.55f),
                 _ => palette.Color(dot.String, strings),
             };

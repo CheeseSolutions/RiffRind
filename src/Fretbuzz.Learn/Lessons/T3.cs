@@ -48,7 +48,8 @@ internal static class T3
             var semis = kinds[i % kinds.Length];
             var (s, f) = LowNote(c, random);
             var pitch = c.Pitch(s, f) + semis;
-            var where = Across(c, s, f, semis);
+            // Small intervals are shown on the root's own string; from a fourth up across to the next one.
+            var where = semis < 5 ? (s, f + semis) : Across(c, s, f, semis);
             return new Question(b.Ask("above", "Play the {interval} above this {note}.", Arg("interval", IntervalWords(semis)), Arg("note", c.NoteName(s, f))),
                 new PlayNote(pitch, false, where), b.Sound([(s, f)], 70, 2), Dot(c, s, f, 9));
         });

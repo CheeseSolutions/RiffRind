@@ -516,3 +516,10 @@ Branch `l2-quizzes` (on `main` after L1 was merged). **Not yet checked by the us
 
 What to check: a beginner through stage 1–2 (§3); whether chord answers are heard reliably by `ChordListener`
 (strummed open chords, barres, power chords through a driven tone); whether note answers react quickly enough.
+
+**First round of the user's feedback (2026-11-29, intervals lesson):** Hear it was silent in quizzes, including ear
+questions' own first play: a `PartAudition` render reaches the engine only when `Playing` is polled, which only Read
+steps did; the lesson screen now polls it every frame. A wrong played answer no longer swaps the question's neck for
+the answer's (the root vanished, so the hint read as a new question): the question's figure stays, and "Show the
+answer" draws the answer on it as a white dot (`DotKind.Answer`) beside the gold root. Intervals below a fourth are
+shown on the root's own string.

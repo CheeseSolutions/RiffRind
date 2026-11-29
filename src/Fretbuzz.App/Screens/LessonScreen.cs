@@ -110,6 +110,8 @@ internal sealed class LessonScreen : IScreen
     {
         var theme = ui.Theme;
         var content = ui.Page;
+        // A sound handed to the audition reaches the engine when it is polled: poll it every frame, whatever the step.
+        _ = _shell.App.Audition.Playing;
         _run?.Update();
         if (_run is { Finished: true } finished) Ended(finished);
         if (active && _run is { Listening: true } or { Trying: true }) _shell.GuitarBusy = true;
@@ -271,7 +273,13 @@ internal sealed class LessonScreen : IScreen
                 ui.TextIn(status, quiz.Missed ? _shell.T("learnui.quiz.found") : _shell.T("learnui.quiz.yes"), theme.Good);
                 break;
             case QuizState.Wrong:
-                ui.TextIn(status, $"{_shell.T("learnui.quiz.itis")} {_answer}", theme.Warn);
+                var marked = _answerFigure is null ? "" : question.Answer switch
+                {
+                    PlayNote => " " + _shell.T("learnui.quiz.marked"),
+                    PlayChord => " " + _shell.T("learnui.quiz.boxed"),
+                    _ => "",
+                };
+                ui.TextIn(status, $"{_shell.T("learnui.quiz.itis")} {_answer}{marked}", theme.Warn);
                 break;
             case QuizState.Asking when playing && !quiz.Listening:
                 ui.Paragraph(_shell.T("learnui.quiz.deaf"), TextStyle.Small, dim: true);
@@ -286,8 +294,8 @@ internal sealed class LessonScreen : IScreen
         }
         ui.EndPanel();
 
-        // The question's figure; once it was missed, where the answer is.
-        var figure = (quiz.Missed || quiz.State == QuizState.Wrong) && _answerFigure is not null ? _answerFigure : question.Figure;
+        // The question's figure; once the answer is shown, the answer drawn on it (the question's notes stay).
+        var figure = quiz.State == QuizState.Wrong && _answerFigure is not null ? _answerFigure : question.Figure;
         if (figure is null) return;
         var fx = area.X + textWidth + 28;
         var fw = area.Right - fx;
@@ -303,13 +311,27 @@ internal sealed class LessonScreen : IScreen
         _options = question.Answer is Choose choose ? [.. choose.Options.Select(Say)] : [];
         (_answer, _answerFigure) = question.Answer switch
         {
-            PlayNote note => (Music.Notes.PitchClass(note.Pitch, signs: true),
-                note.Where is { } at ? new NeckFigure(Math.Max(5, at.Fret + 2), [new FigureDot(at.String, at.Fret, Music.Notes.PitchClass(note.Pitch, signs: true), DotKind.Root)], Lit: [at.String]) : null),
+            PlayNote note => (Music.Notes.PitchClass(note.Pitch, signs: true), note.Where is { } at ? AnswerOn(question.Figure, at, Music.Notes.PitchClass(note.Pitch, signs: true)) : null),
             PlayChord chord => (chord.Chord.Name(), chord.Shape is { } shape ? new ChordFigure([(chord.Chord.Name(), shape)]) : null),
             Choose c => (_options[c.Correct], (Figure?)null),
             _ => ("", null),
         };
         _shell.Ui.Focus = 0;
+    }
+
+    /// <summary>The answer's note added to the question's neck (its gold root stays), or a neck of its own when the question has none.</summary>
+    private static Figure AnswerOn(Figure? question, (int String, int Fret) at, string name)
+    {
+        var answer = new FigureDot(at.String, at.Fret, name, DotKind.Answer);
+        if (question is NeckFigure neck)
+            return neck with
+            {
+                Frets = Math.Max(neck.Frets, at.Fret + 2),
+                Dots = [.. neck.Dots, answer],
+                Lit = neck.Lit is null ? null : [.. neck.Lit.Append(at.String).Distinct()],
+                Sound = null,
+            };
+        return new NeckFigure(Math.Max(5, at.Fret + 2), [answer], Lit: [at.String]);
     }
 
     private void QuizEnded(QuizRun quiz)
