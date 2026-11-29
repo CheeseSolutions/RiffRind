@@ -27,10 +27,15 @@ public sealed class QuizRun : IDisposable
     private int? _judgedNote;
     private string _judgedChord = "";
 
-    public QuizRun(AppHost app, Quiz quiz, int seat, int seed)
+    private readonly string _kind;
+    private readonly Dictionary<string, (int Asked, int Right)> _tally = [];
+
+    /// <param name="kind">The kind of its questions when they don't say (<see cref="Question.Kind"/>): the quiz step's title key.</param>
+    public QuizRun(AppHost app, Quiz quiz, int seat, int seed, string kind = "")
     {
         _app = app;
         _quiz = quiz;
+        _kind = kind;
         _seat = seat;
         _random = new Random(seed);
         _notes = new NoteListener(app.Engine, app.Settings, seat);
@@ -124,8 +129,20 @@ public sealed class QuizRun : IDisposable
         State = QuizState.Wrong;
     }
 
+    /// <summary>Per kind of question: how many were answered and how many right the first time (<see cref="Question.Kind"/>).</summary>
+    public IReadOnlyDictionary<string, (int Asked, int Right)> Tally => _tally;
+
+    private void CountAnswer(bool right)
+    {
+        var kind = Current.Kind ?? _kind;
+        if (kind.Length == 0) return;
+        var (asked, got) = _tally.GetValueOrDefault(kind);
+        _tally[kind] = (asked + 1, got + (right ? 1 : 0));
+    }
+
     private void Answered(bool right)
     {
+        CountAnswer(right && !Missed);
         if (right && !Missed) Right++;
         State = QuizState.Right;
         _since = 0;
@@ -135,6 +152,8 @@ public sealed class QuizRun : IDisposable
     public void Next()
     {
         _app.Audition.Stop();
+        // A question left wrong (or revealed) counts as missed.
+        if (State == QuizState.Wrong) CountAnswer(false);
         Index++;
         if (Index >= Count)
         {

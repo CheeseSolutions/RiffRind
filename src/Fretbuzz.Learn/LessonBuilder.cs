@@ -125,5 +125,5 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     }
 
     /// <summary>The exercise <paramref name="chart"/> builds, shown as <paramref name="view"/> says.</summary>
-    public Exercise Exercise(ChartBuilder chart, LessonView? view = null) => new(chart.Build(lessonId, ""), view ?? LessonView.None);
+    public Exercise Exercise(ChartBuilder chart, LessonView? view = null) => new(chart.Build(lessonId, ""), view ?? LessonView.None, chart.BuildBacking());
 }

@@ -37,10 +37,12 @@ public static class Clicks
     /// The chart's beats as a stereo 32-bit float WAV file in memory, <paramref name="seconds"/> long: a song's audio
     /// that is only a metronome (a lesson's exercise).
     /// </summary>
-    public static byte[] Wav(IReadOnlyList<Beat> beats, double seconds, int rate = 48000, float level = 0.5f)
+    public static byte[] Wav(IReadOnlyList<Beat> beats, double seconds, int rate = 48000, float level = 0.5f, ReadOnlySpan<float> under = default)
     {
         var frames = (int)Math.Ceiling(seconds * rate);
         var mono = new float[frames];
+        // What plays under the click (a lesson's backing), from chart time 0.
+        under[..Math.Min(under.Length, frames)].CopyTo(mono);
         Mix(mono, rate, 0, beats, level);
         using var stream = new MemoryStream(44 + frames * 8);
         using (var w = new BinaryWriter(stream, System.Text.Encoding.ASCII, leaveOpen: true))

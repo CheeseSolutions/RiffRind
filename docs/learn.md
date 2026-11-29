@@ -6,7 +6,7 @@ player from knowing nothing to naming chords, recognising scales and progression
 applies, "Check out X in song Y" links into the player's own library. Supersedes M11's "exercises" (PLAN §8); the riff
 repeater and speed-up already exist in practice mode.
 
-**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** L1–L4 merged; L5 built on `l5-reference`, waiting for the user's check (§14).
+**Status: plan reviewed by the user (2026-11-28), curriculum accepted as a first pass; decisions in §9.** L1–L6 merged (L5 and L6 without the user's check, at their request); every lesson is written (§15).
 
 ## 1. What the player sees
 
@@ -627,3 +627,50 @@ Branch `l5-reference`, **not yet checked by the user; nothing heard by ear**.
 - Not done: the highway's scale outlines with the lesson's own scale and degree labels (§1; exercises play the scale,
   so the passage is named by it anyway), backing loops and drones (a run ending on the home chord instead), links for
   "the player's most played key" (T5.3), cadences (T6.8) and taste (T6.9), a capo try (charts carry no capo).
+
+## 15. L6: what was built (2026-11-29)
+
+Built on `l6-advanced` and merged at the user's request **without their check** ("we'll refine it later"; a user
+and they will go through the lessons together). **Nothing heard by ear.** With L6 every lesson of §4 is written:
+125 lessons, plus a review per theory unit.
+
+- **Content**: T8 (seventh chords and beyond: 7/maj7/m7, ø7/°7 in a minor ii–V–i, a key in sevenths, 6/add9/sus,
+  9/11/13 and what to leave out, voicings (shells, triads on string sets, drop-2) for one progression in three
+  places, 7♯9/7♭9), T9 (modes: each in a 3-notes-per-string shape over a drone or its chords; harmonic minor with
+  phrygian dominant, melodic minor), T10 (3NPS shapes joined, arpeggios over backing chords, a try with the 3rd of
+  each chord on the downbeat, one box vs following the changes, reading a whole song with the labels off), P10
+  (tapping, fret-hand tapping, three-string sweeps, whammy: charts don't mark the bar, so it is Reads and a Listen with
+  bends standing in for dives, saying so), P11 (p-i-m-a, Travis picking, pinch; ghost hands off, they only hold a
+  pick), E4.1 (transcribing: a riff from the player's songs that have audio opens in practice at 70 % with the notes
+  hidden, `LessonView.HideNotes`; the score still counts; the pause menu's "Show the notes" compares). Stage 6 is on
+  the path. Chord-kind quizzes answered by playing stay with `ChordQuality.Common` (what the listener can hear); the
+  rarer kinds are asked by ear and by note names.
+- **Theory**: `ChordQuality.All` gained m9, maj9, 7♯9, 7♭9, 11, 13 (fingerings may leave out the 9 and 11 of a 13,
+  the 3 and 9 of an 11: `ChordFingerings.MayLeaveOut`); `Scale.All` gained melodic minor, phrygian dominant, locrian
+  (also in the Reference). `ScaleShapes` builds a scale that holds neither pentatonic on its own five notes nearest a
+  pentatonic's places (locrian's boxes had a natural 5 before). The song index is rebuilt once (cache version 4).
+- **Highway in lessons** (§5): a part can say its scale (`Track.Scale`, `ChartBuilder.Scale`): its passages are named
+  by it, not by the scale found in the notes; scale outlines carry their degrees (`ViewOptions.ScaleDegrees`, forced
+  by the scale lessons, Profiles → Highway look → "Degrees on the scale outlines").
+- **Backing** (§4's T5.5, T5.8, T9, T10): `ChartBuilder.Backing` (chords) and `Drone` (the root once a bar) build
+  `Exercise.Backing`, a track heard under Watch (through the tone, with the click) and Try (mixed into the click
+  WAV, dry), never judged. T5.5 runs over a drone, T5.8's boxes over i–♭VII–♭VI–♭VII.
+- **Capo**: `ChartBuilder.Capo`; T7.4 has a try with G, C and D shapes at capo 2 (the highway counts frets from the
+  nut; there is no capo drawn).
+- **Live bend meter** (§6.4): a try of a chart with bends opens a pitch listener (`NoteListener.Midi`) and
+  `LessonRun.Bend` measures the bend sounding now against its target; the lesson screen draws "Bend: a whole step ·
+  push further" with a needle over ±50 cents, green within 15.
+- **Reviews**: every theory unit ends with `<unit>.R` (`Lessons.Review`): 12 questions drawn from its lessons'
+  quizzes for the player's instrument, each kind weighted 1 + 3 × how often the player missed it; T2 (played, not
+  quizzed) asks note values and bars instead. Not on the path.
+- **Quiz results per kind** (§8): `Question.Kind` (the quiz step's title key unless the question says),
+  `QuizRun.Tally`, `ProgressStore.RecordQuiz` into `ProfileProgress.Quizzes`, read back as `LessonContext.Misses`.
+- **Lesson card**: the Learn screen's card lists the lesson's first two song links.
+- **Links** added: T5.3 (keys, the player's songs first), T6.8 (V–I, IV–I, V–vi), T6.9 (common progressions), T8,
+  T9 (modes by scale), T10.1/T10.2/T10.4 (approximate), P10.1–P10.3 (taps; sweeps as fast arpeggios), E4.1.
+- **Stills**: `tools/Fretbuzz.Shots --only learn [--lesson T8]` runs the app with `FRETBUZZ_STILLS` (every step with a
+  figure, one still each, scratch configuration) and writes `learn/*.png` + `learn.html`.
+- Not done: links for P8.3 (tapped harmonics), down-picking and alternate picking (charts don't mark them), fret-hand
+  taps apart from taps (the index counts them together), P10.4/P11 (no chart flag); a try for tapped harmonics; ghost
+  hands for fingerstyle; the bend meter's limits and the take measurements are first guesses until measured on the
+  user's takes.

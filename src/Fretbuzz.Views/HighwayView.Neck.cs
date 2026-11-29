@@ -361,7 +361,11 @@ public sealed partial class HighwayView
                 halfX = 0.1f;
             }
             var color = position.Root ? ViewColors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
-            DashedOutline(x, StringY(position.String, chart.Strings, x), StringSlope(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+            var y = StringY(position.String, chart.Strings, x);
+            DashedOutline(x, y, StringSlope(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+            // The degree inside the outline, where the note will land.
+            if (Options.ScaleDegrees && position.Degree.Length > 0 && Project(new Vector3(x, y, LineZ(x, y) + 0.16f), out var at, out var scale))
+                _text.AddCentered(position.Degree, at.X, at.Y, Math.Clamp(17 * scale, 11, 28) * _textScale, (position.Root ? ViewColors.Mark : new Vector4(1, 1, 1, 1)) with { W = fade });
         }
     }
 

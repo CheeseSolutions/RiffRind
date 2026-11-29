@@ -24,6 +24,9 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
     private bool _placed;
     private string[] _playerNames = [];
     private IReadOnlyList<Profile>? _playersOf;
+    // The card's preview of the lesson's song links: for which lesson and player, at which index size.
+    private (string Lesson, int Player, int Songs) _previewOf;
+    private string[] _preview = [];
 
     private string T(Text text) => text.Fill(shell.T(text.Key));
 
@@ -136,8 +139,29 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             ui.Choice(shell.T("learnui.player"), ref _player, _playerNames);
         }
         if (_player >= settings.Seats.Count) ui.Paragraph(shell.T("learnui.noseat"), TextStyle.Small, dim: true);
+        DrawPreview(ui, lesson);
         ui.Space(6);
         if (ui.Button(done is { Step: > 0, Done: false } ? shell.T("learnui.resume") : shell.T("learnui.start"), primary: true)) Open(lesson);
+    }
+
+    /// <summary>The lesson's first song links (docs/learn.md §1), as its "In your songs" step would list them.</summary>
+    private void DrawPreview(Gui ui, Lesson lesson)
+    {
+        var index = shell.App.LearnIndex;
+        var key = (lesson.Id, _player, index.Count);
+        if (key != _previewOf)
+        {
+            _previewOf = key;
+            _preview = [];
+            var context = Lessons.ContextOf(shell.App.Settings, _player);
+            if (index.Count > 0 && lesson.Build(context).Steps.OfType<CheckOutStep>().FirstOrDefault() is { } step)
+                _preview = [.. index.Find(step.Queries, context, shell.App.Settings.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
+                    .Select(link => LessonScreen.LinkLine(shell, link))];
+        }
+        if (_preview.Length == 0) return;
+        ui.Space(6);
+        ui.Label(shell.T("learnui.card.songs"), TextStyle.Small, dim: true);
+        foreach (var line in _preview) ui.Label(line, TextStyle.Small);
     }
 
     private string State(Lesson lesson, LessonProgress? p)

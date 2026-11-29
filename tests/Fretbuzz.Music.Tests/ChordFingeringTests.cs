@@ -65,7 +65,9 @@ public sealed class ChordFingeringTests
                             Assert.True(note >= lowest);
                         }
                         Assert.Equal(root, lowest % 12);
-                        if (quality.Tones.Length >= 4 && quality.Tones.Contains(7)) sounding.Add((root + 7) % 12); // the fifth may be left out
+                        // Notes a fingering may leave out (the fifth, the 9 and 11 of a 13, ...)
+                        foreach (var t in quality.Tones)
+                            if (ChordFingerings.MayLeaveOut(quality, t)) sounding.Add((root + t) % 12);
                         Assert.Equal(quality.Tones.Select(t => (root + t) % 12).Order(), sounding.Order());
                         Assert.True(fingering.Fingers.Max() <= 4);
                     }

@@ -33,6 +33,10 @@ public sealed class ViewOptions
     public bool Numerals { get; set; } = true;
     /// <summary>With <see cref="Theory"/>: the passage's scale ghosted on the highway's strings.</summary>
     public bool ScalePositions { get; set; } = true;
+    /// <summary>The scale outlines carry their degree ("1", "♭3", "5"): lessons turn it on.</summary>
+    public bool ScaleDegrees { get; set; }
+    /// <summary>The notes are not drawn (nor the hands that would play them): transcribing by ear.</summary>
+    public bool HideNotes { get; set; }
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool Hands { get; set; } = true;
     /// <summary>Highway: the finger pressing each note as a number on a white disc: at the ghost hand's fingertip, or

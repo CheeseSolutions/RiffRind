@@ -36,7 +36,15 @@ public static class ScaleShapes
     {
         if (intervals.Count == 5) return [.. intervals];
         var minor = intervals.Contains(3) && !intervals.Contains(4);
-        return minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
+        int[] penta = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
+        if (penta.All(intervals.Contains)) return penta;
+        // A scale that holds neither pentatonic (locrian's ♭5, harmonic minor's 7, phrygian dominant's ♭2): its own five
+        // notes nearest to a pentatonic's places, root, third, fourth, fifth, seventh.
+        int[][] places = [[0], [3, 4, 2, 1], [5, 6, 4], [7, 6, 8], [10, 11, 9, 8]];
+        var own = new List<int>();
+        foreach (var place in places)
+            if (place.FirstOrDefault(i => intervals.Contains(i) && !own.Contains(i), -1) is var i and >= 0) own.Add(i);
+        return [.. own.Order()];
     }
 
     /// <summary>

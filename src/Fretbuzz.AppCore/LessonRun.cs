@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 
 namespace Fretbuzz.AppCore;
@@ -29,14 +30,29 @@ public sealed class LessonRun : IDisposable
     private PlayDetection? _detection;
     private SongPart? _part;
     private readonly ChartData _own;
+    private readonly Track? _backing;
+    /// <summary>The backing's level under the part (both go through the tone in a listen).</summary>
+    private const float BackingLevel = 0.5f;
 
-    public LessonRun(AppHost app, Song song, int seat)
+    /// <param name="backing">Chords or a drone under the exercise (<see cref="Learn.Exercise.Backing"/>), heard in a listen and a try.</param>
+    public LessonRun(AppHost app, Song song, int seat, Track? backing = null)
     {
         _app = app;
         _song = song;
+        _backing = backing;
         Seat = seat;
         Chart = _own = new ChartData(song, song.Tracks[0]);
     }
+
+    /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
+    public readonly record struct BendReading(double Target, double? Cents);
+
+    // The live bend meter (docs/learn.md §6.4): a pitch listener while a try of a chart with bends runs.
+    private NoteListener? _pitch;
+    private readonly Stopwatch _frame = new();
+
+    /// <summary>The bend at the chart's time in a try, measured live; null when no bend sounds now.</summary>
+    public BendReading? Bend { get; private set; }
 
     public int Seat { get; }
     /// <summary>The chart as the views draw it.</summary>
@@ -93,6 +109,12 @@ public sealed class LessonRun : IDisposable
     /// </summary>
     public (double Mean, double Spread)? LastTiming { get; private set; }
 
+    private static void AddBacking(float[] samples, int rate, Track backing, float level = BackingLevel)
+    {
+        var rendered = PartSynth.Render(backing, 0, samples.Length / (double)rate, rate, seed: 7);
+        for (var i = 0; i < samples.Length && i < rendered.Length; i++) samples[i] += level * rendered[i];
+    }
+
     /// <summary>Plays the chart for the player to hear and watch.</summary>
     public void Listen()
     {
@@ -102,7 +124,12 @@ public sealed class LessonRun : IDisposable
         _started = false;
         var beats = _song.Beats;
         var end = _song.Length;
-        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) => Clicks.Mix(samples, rate, 0, beats, ListenClick)))
+        var backing = _backing;
+        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) =>
+            {
+                if (backing is not null) AddBacking(samples, rate, backing);
+                Clicks.Mix(samples, rate, 0, beats, ListenClick);
+            }))
             _timer.Restart(); // no audio: the chart moves without sound
     }
 
@@ -146,7 +173,14 @@ public sealed class LessonRun : IDisposable
             Info = _song.Info, Beats = _song.Beats, Tempos = _song.Tempos, TimeSignatures = _song.TimeSignatures,
             Sections = _song.Sections, Tracks = _song.Tracks,
         };
-        var wav = Clicks.Wav(song.Beats, song.Length + 1);
+        // The backing in a try is the synthesized guitar without the tone (the song's audio doesn't go through it).
+        var under = Array.Empty<float>();
+        if (_backing is not null)
+        {
+            under = new float[(int)((song.Length + 1) * 48000)];
+            AddBacking(under, 48000, _backing, 0.35f);
+        }
+        var wav = Clicks.Wav(song.Beats, song.Length + 1, under: under);
         song.Audio = new SongAudio { Format = "wav", Name = "click", Open = () => new MemoryStream(wav, writable: false) };
         var session = _app.Session;
         session.Speed = 1;
@@ -157,6 +191,11 @@ public sealed class LessonRun : IDisposable
         if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);
         _detection = _app.Detection(Seat);
+        if (_song.Tracks[0].Notes.Exists(n => n.MaxBend > 0))
+        {
+            _pitch = new NoteListener(_app.Engine, _app.Settings, Seat);
+            _frame.Restart();
+        }
         _detection.WaitForNotes = wait;
         session.Clock?.Play();
     }
@@ -181,6 +220,7 @@ public sealed class LessonRun : IDisposable
         var session = _app.Session;
         session.Update();
         _detection.Update();
+        MeasureBend(session.ChartTime);
         var holding = _detection.Holding;
         if (_wasHolding && !holding) session.Clock?.Play();
         _wasHolding = holding;
@@ -202,6 +242,9 @@ public sealed class LessonRun : IDisposable
         LastTiming = Timing(Results);
         _trying = false;
         var recorded = _recording && _detection is not null;
+        _pitch?.Dispose();
+        _pitch = null;
+        Bend = null;
         _detection?.StopTake();
         _detection?.Dispose(); // joins the detection thread: the WAV is closed after this
         _detection = null;
@@ -223,6 +266,39 @@ public sealed class LessonRun : IDisposable
         session.Close();
         _app.Settings.SeatsFrozen = false;
         Chart = _own;
+    }
+
+    private void MeasureBend(double now)
+    {
+        Bend = null;
+        if (_pitch is null) return;
+        var dt = _frame.Elapsed.TotalSeconds;
+        _frame.Restart();
+        _pitch.Update(dt);
+        var track = _song.Tracks[0];
+        foreach (var n in track.Notes)
+        {
+            if (n.Time > now) break;
+            if (n.Bend is not { Length: > 0 } points || now > n.Time + Math.Max(n.Sustain, 0.3)) continue;
+            var semitones = BendAt(points, now);
+            if (semitones < 0.1) continue; // not bent (yet): nothing to aim at
+            var target = track.Pitch(n) + semitones;
+            var heard = _pitch.Midi is { } m && Math.Abs(m - target) < 1.5 ? (m - target) * 100 : (double?)null;
+            Bend = new BendReading(semitones, heard);
+        }
+    }
+
+    /// <summary>The bend's height at <paramref name="time"/>: straight lines between its points, flat before and after.</summary>
+    public static double BendAt(BendPoint[] points, double time)
+    {
+        if (time <= points[0].Time) return 0;
+        for (var i = 1; i < points.Length; i++)
+            if (time <= points[i].Time)
+            {
+                var (a, b) = (points[i - 1], points[i]);
+                return a.Semitones + (b.Semitones - a.Semitones) * (time - a.Time) / Math.Max(1e-6, b.Time - a.Time);
+            }
+        return points[^1].Semitones;
     }
 
     private static (double, double)? Timing(NoteResults? results)

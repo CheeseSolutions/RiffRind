@@ -56,3 +56,11 @@ The Reference is built from the same pieces as the lessons (`Fretbuzz.Learn.Refe
 the app only draws and plays them), so a lesson's figure and the Reference never disagree. Harmony (`Harmony`) and
 scale shapes (`ScaleShapes`) are worked out, not looked up, like chord fingerings: any tuning gets its boxes and CAGED
 shapes, and a progression is written once as numerals and placed in any key.
+
+## Amendment (2026-11-29): exercises carry their scale, backing and capo
+
+A lesson's chart is still an ordinary `Song`, so practice, detection and the views need nothing lesson-specific: what
+the lesson adds rides on the chart (`Track.Scale`, `Track.Capo`) or beside it (`Exercise.Backing`, a track that is
+heard and never judged). The views only gain switches (`ScaleDegrees`, `HideNotes`) that lessons force like the other
+view settings. Reviews are lessons built from other lessons' quizzes; quiz results are kept per kind of question so
+they can lean on what was missed.

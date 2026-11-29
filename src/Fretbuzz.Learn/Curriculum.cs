@@ -34,7 +34,7 @@ public static class Curriculum
 
     private static Unit U(string id, string title, params Lesson[] lessons) => new(id, Say($"learn.unit.{id}", title), lessons);
 
-    public static IReadOnlyList<Course> Courses { get; } =
+    public static IReadOnlyList<Course> Courses { get; } = WithReviews(
     [
         new("theory", Say("learn.course.theory", "Theory"),
         [
@@ -98,27 +98,27 @@ public static class Curriculum
                 L("T7.5", "Other tunings", "Half step down, drop D, open tunings.", 6, Lessons.T7.Tunings),
                 L("T7.6", "Modulation", "Key changes.", 6, Lessons.T7.Modulation)),
             U("T8", "Seventh chords and beyond",
-                L("T8.1", "Three sevenths", "7, maj7, m7: sound and job."),
-                L("T8.2", "Half-diminished and diminished 7", "m7♭5 and dim7."),
-                L("T8.3", "A key in sevenths", "Imaj7 ii7 iii7 IVmaj7 V7 vi7 viiø7."),
-                L("T8.4", "Sixths, add9 and sus", "Colours on top of a triad."),
-                L("T8.5", "Ninths and further", "9, 11, 13 and what to leave out."),
-                L("T8.6", "Voicings", "Shells, triads on string sets, drop-2."),
-                L("T8.7", "Altered chords", "7♯9, 7♭9 and their tension.")),
+                L("T8.1", "Three sevenths", "7, maj7, m7: sound and job.", 8, Lessons.T8.ThreeSevenths),
+                L("T8.2", "Half-diminished and diminished 7", "m7♭5 and dim7.", 8, Lessons.T8.HalfDiminished),
+                L("T8.3", "A key in sevenths", "Imaj7 ii7 iii7 IVmaj7 V7 vi7 viiø7.", 8, Lessons.T8.KeyInSevenths),
+                L("T8.4", "Sixths, add9 and sus", "Colours on top of a triad.", 8, Lessons.T8.Colours),
+                L("T8.5", "Ninths and further", "9, 11, 13 and what to leave out.", 8, Lessons.T8.Ninths),
+                L("T8.6", "Voicings", "Shells, triads on string sets, drop-2.", 10, Lessons.T8.Voicings),
+                L("T8.7", "Altered chords", "7♯9, 7♭9 and their tension.", 7, Lessons.T8.Altered)),
             U("T9", "Modes and more scales",
-                L("T9.1", "What a mode is", "The major scale from another degree."),
-                L("T9.2", "Dorian", "Minor with a natural 6."),
-                L("T9.3", "Mixolydian", "Major with a ♭7."),
-                L("T9.4", "Lydian and Phrygian", "♯4 dreamy, ♭2 dark."),
-                L("T9.5", "Locrian", "Why it is rare."),
-                L("T9.6", "Harmonic minor", "The raised 7th, phrygian dominant."),
-                L("T9.7", "Melodic minor", "The idea and its jazz use.")),
+                L("T9.1", "What a mode is", "The major scale from another degree.", 10, Lessons.T9.WhatIs),
+                L("T9.2", "Dorian", "Minor with a natural 6.", 8, Lessons.T9.DorianMode),
+                L("T9.3", "Mixolydian", "Major with a ♭7.", 8, Lessons.T9.MixolydianMode),
+                L("T9.4", "Lydian and Phrygian", "♯4 dreamy, ♭2 dark.", 8, Lessons.T9.LydianPhrygian),
+                L("T9.5", "Locrian", "Why it is rare.", 5, Lessons.T9.LocrianMode),
+                L("T9.6", "Harmonic minor", "The raised 7th, phrygian dominant.", 10, Lessons.T9.HarmonicMinorScale),
+                L("T9.7", "Melodic minor", "The idea and its jazz use.", 6, Lessons.T9.MelodicMinorScale)),
             U("T10", "Playing over chords",
-                L("T10.1", "Three notes per string", "For speed and range."),
-                L("T10.2", "Arpeggios", "Triads and sevenths across the neck."),
-                L("T10.3", "Chord tones", "Landing on the third of each chord."),
-                L("T10.4", "One scale or the changes", "When a pentatonic covers it, when to follow."),
-                L("T10.5", "Reading a whole song", "Form, key, progressions and scales.")),
+                L("T10.1", "Three notes per string", "For speed and range.", 10, Lessons.T10.ThreeNotes),
+                L("T10.2", "Arpeggios", "Triads and sevenths across the neck.", 10, Lessons.T10.Arpeggios),
+                L("T10.3", "Chord tones", "Landing on the third of each chord.", 8, Lessons.T10.ChordTones),
+                L("T10.4", "One scale or the changes", "When a pentatonic covers it, when to follow.", 10, Lessons.T10.OneScale),
+                L("T10.5", "Reading a whole song", "Form, key, progressions and scales.", 12, Lessons.T10.WholeSong)),
         ]),
         new("technique", Say("learn.course.technique", "Technique"),
         [
@@ -175,14 +175,14 @@ public static class Curriculum
                 L("P9.3", "Accents, staccato, let ring", "Dynamics and length.", 6, Lessons.P9.Dynamics),
                 L("P9.4", "Building speed", "Metronome, bursts, relaxing.", 8, Lessons.P9.Speed)),
             U("P10", "Advanced techniques",
-                L("P10.1", "Tapping", "The picking hand on the neck."),
-                L("P10.2", "Fret-hand tapping", "Hammer-ons from nowhere."),
-                L("P10.3", "Sweep picking", "One stroke across strings."),
-                L("P10.4", "Whammy and dives", "If the guitar has a bar.")),
+                L("P10.1", "Tapping", "The picking hand on the neck.", 8, Lessons.P10.Tapping),
+                L("P10.2", "Fret-hand tapping", "Hammer-ons from nowhere.", 6, Lessons.P10.FretHand),
+                L("P10.3", "Sweep picking", "One stroke across strings.", 8, Lessons.P10.Sweeps),
+                L("P10.4", "Whammy and dives", "If the guitar has a bar.", 3, Lessons.P10.Whammy)),
             U("P11", "Fingerstyle",
-                L("P11.1", "Thumb and fingers", "p-i-m-a."),
-                L("P11.2", "Travis picking", "Alternating thumb, melody on top."),
-                L("P11.3", "Pinch and pluck", "Thumb and finger together.")),
+                L("P11.1", "Thumb and fingers", "p-i-m-a.", 6, Lessons.P11.Fingers),
+                L("P11.2", "Travis picking", "Alternating thumb, melody on top.", 8, Lessons.P11.TravisPicking),
+                L("P11.3", "Pinch and pluck", "Thumb and finger together.", 6, Lessons.P11.Pinch)),
         ]),
         new("ear", Say("learn.course.ear", "Ear"),
         [
@@ -200,8 +200,26 @@ public static class Curriculum
                 L("E3.2", "Progressions by ear", "I, IV, V, vi, ♭VII in a key.", 8, Lessons.E2.Progressions),
                 L("E3.3", "Melodies by ear", "Short phrases played back.", 8, Lessons.E2.Melodies)),
             U("E4", "Transcribing",
-                L("E4.1", "Transcribing a riff", "From a song's audio, slowed down.")),
+                L("E4.1", "Transcribing a riff", "From a song's audio, slowed down.", 15, Lessons.E4.Transcribe)),
         ]),
+    ]);
+
+    /// <summary>
+    /// Every theory unit ends with a review (docs/learn.md §4): a quiz mixing its lessons' quizzes, more of the kinds the
+    /// player missed (<see cref="Lessons.Review"/>). Not on the path: it can be taken any time.
+    /// </summary>
+    private static IReadOnlyList<Course> WithReviews(IReadOnlyList<Course> courses) =>
+    [
+        .. courses.Select(course => course.Id != "theory" ? course : course with
+        {
+            Units = [.. course.Units.Select(unit => unit with
+            {
+                Lessons = [.. unit.Lessons, new Lesson(unit.Id + ".R",
+                    Say($"learn.{unit.Id}.R.title", "Review"),
+                    Say($"learn.{unit.Id}.R.summary", "Questions from the whole unit, more of what you missed."), 8,
+                    b => Lessons.Review.Of(b, unit.Lessons))],
+            })],
+        }),
     ];
 
     /// <summary>
@@ -217,6 +235,9 @@ public static class Curriculum
         "T5.4", "P4.1", "P4.2", "P4.3", "P5.1", "P5.2", "P6.1", "P6.2", "P6.3", "P6.4", "T5.5", "T5.6", "T5.7", "T6.4", "T6.5", "E3.1", "E3.2",
         "T5.8", "T5.9", "T5.10", "T6.6", "T6.7", "T6.8", "T6.9", "T7.1", "T7.2", "T7.3", "T7.4", "T7.5", "T7.6", "T8.1", "T8.2", "T8.3",
         "P6.5", "P6.6", "P6.7", "P8.1", "P8.2", "P8.3", "P9.1", "P9.2", "P9.3", "P9.4", "P3.9", "E1.4", "E2.2", "E2.3", "E3.3",
+        // Stage 6: advanced.
+        "T8.4", "T8.5", "T8.6", "T9.1", "T9.2", "T9.3", "P10.1", "P10.2", "T9.4", "T9.5", "T9.6", "T9.7", "T10.1", "P10.3",
+        "T10.2", "T10.3", "T10.4", "T8.7", "P10.4", "P11.1", "P11.2", "P11.3", "E4.1", "T10.5",
     ];
 
     /// <summary>Every lesson in catalog order.</summary>

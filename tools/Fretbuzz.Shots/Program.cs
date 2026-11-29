@@ -16,6 +16,9 @@ using Fretbuzz.Views;
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
 //     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
 //     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --only learn [--lesson T8]
+//     every lesson step with a figure (docs/learn.md §8), drawn by the app itself (FRETBUZZ_STILLS) with a scratch
+//     configuration (a guitar in standard tuning): learn/<lesson>-<step>.png and learn.html. Run from the repository.
 //
 // Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
 
@@ -35,7 +38,13 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson";
+}
+
+if (only == "learn")
+{
+    LessonStills.Write(folder, Value("--lesson") ?? "");
+    return;
 }
 
 var groups = Catalog.Groups();

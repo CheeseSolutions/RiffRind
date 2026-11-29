@@ -20,7 +20,7 @@ public static class Reference
     /// <summary>The scales the explorer offers: <see cref="Scale.All"/> in the order a player meets them.</summary>
     public static IReadOnlyList<Scale> Scales { get; } =
     [
-        .. new[] { "major", "natural minor", "minor pentatonic", "major pentatonic", "blues", "major blues", "dorian", "mixolydian", "lydian", "phrygian", "harmonic minor" }
+        .. new[] { "major", "natural minor", "minor pentatonic", "major pentatonic", "blues", "major blues", "dorian", "mixolydian", "lydian", "phrygian", "harmonic minor", "locrian", "phrygian dominant", "melodic minor" }
             .Select(n => Scale.All.First(s => s.Name == n)),
     ];
 

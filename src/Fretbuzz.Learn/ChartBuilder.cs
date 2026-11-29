@@ -14,6 +14,9 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
     private readonly List<HandPosition> _hands = [];
     private readonly List<ChordShape> _shapes = [];
     private readonly List<Chord> _chords = [];
+    private readonly List<Note> _backing = [];
+    private PartScale? _scale;
+    private int _capo;
     private double _last;
 
     public LessonContext Context => context;
@@ -147,6 +150,50 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         return Chord(beat, chord.Name(), shape.Frets, shape.Fingers, beats, stroke, techniques);
     }
 
+    /// <summary>The part is written in this scale (root pitch class, half steps, name): the highway's scale outlines show it.</summary>
+    public ChartBuilder Scale(int root, int[] intervals, string name)
+    {
+        _scale = new PartScale(((root % 12) + 12) % 12, intervals, name);
+        return this;
+    }
+
+    /// <summary>A capo at <paramref name="fret"/>: frets stay absolute (the capo's fret plays the open string).</summary>
+    public ChartBuilder Capo(int fret)
+    {
+        _capo = fret;
+        return this;
+    }
+
+    /// <summary>
+    /// A chord played under the exercise from <paramref name="beat"/> for <paramref name="beats"/>, struck on every beat
+    /// (<paramref name="every"/> beats apart): backing, heard but not played or judged.
+    /// </summary>
+    public ChartBuilder Backing(double beat, ChordSymbol chord, double beats, double every = 2)
+    {
+        if (context.Fingering(chord) is not { } shape) return this;
+        for (var at = beat; at < beat + beats - 1e-6; at += every)
+            for (var s = 0; s < shape.Frets.Length && s < context.Strings; s++)
+                if (shape.Frets[s] >= 0)
+                    _backing.Add(new Note(Time(at), s, shape.Frets[s]) { Sustain = Math.Min(every, beat + beats - at) * SecondsPerBeat * 0.95 });
+        return this;
+    }
+
+    /// <summary>The root <paramref name="pitchClass"/>, low, struck once a bar from <paramref name="beat"/> for <paramref name="beats"/>: a drone under the exercise.</summary>
+    public ChartBuilder Drone(double beat, int pitchClass, double beats)
+    {
+        var (s, fret) = context.Lowest(((pitchClass % 12) + 12) % 12, 7);
+        for (var at = beat; at < beat + beats - 1e-6; at += beatsPerBar)
+            _backing.Add(new Note(Time(at), s, fret) { Sustain = Math.Min(beatsPerBar, beat + beats - at) * SecondsPerBeat * 0.98 });
+        return this;
+    }
+
+    /// <summary>The backing (<see cref="Backing"/>, <see cref="Drone"/>) as a track of its own; null when there is none.</summary>
+    public Track? BuildBacking() => _backing.Count == 0 ? null : new Track
+    {
+        Name = "Backing", Role = TrackRole.Rhythm, Instrument = context.Instrument, Tuning = [.. context.Tuning],
+        Notes = [.. _backing.OrderBy(n => n.Time).ThenBy(n => n.String)],
+    };
+
     /// <summary>The fretting hand covers <paramref name="width"/> frets from <paramref name="fret"/> from beat <paramref name="beat"/> on.</summary>
     public ChartBuilder Hand(double beat, int fret, int width = 4)
     {
@@ -172,8 +219,11 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
             Shapes = [.. _shapes],
             Chords = [.. order.Select(i => _chords[i])],
             HandPositions = _hands.Count > 0 ? [.. _hands.OrderBy(h => h.Time)] : [new HandPosition(0, 1, 4)],
+            Scale = _scale,
+            Capo = _capo,
         };
-        var bars = (int)Math.Ceiling((_last + 0.001) / beatsPerBar) + countInBars + 1;
+        var last = _backing.Count > 0 ? Math.Max(_last, _backing.Max(n => n.Time + n.Sustain) / SecondsPerBeat - CountIn) : _last;
+        var bars = (int)Math.Ceiling((last + 0.001) / beatsPerBar) + countInBars + 1;
         var song = new Song
         {
             Info = new SongInfo { Title = title, Artist = "Fretbuzz", Format = "lesson" },

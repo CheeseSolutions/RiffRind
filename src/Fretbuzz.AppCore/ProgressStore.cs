@@ -40,6 +40,14 @@ public sealed record ProfileProgress
     public Dictionary<string, PartProgress> Parts { get; set; } = new();
     /// <summary>Per lesson id (<c>Fretbuzz.Learn.Lesson.Id</c>).</summary>
     public Dictionary<string, LessonProgress> Lessons { get; set; } = new();
+    /// <summary>Per kind of quiz question (<c>Fretbuzz.Learn.Question.Kind</c>): how many were asked and answered right the first time.</summary>
+    public Dictionary<string, QuizTally> Quizzes { get; set; } = new();
+}
+
+/// <summary>Quiz questions of one kind: asked, and answered right the first time.</summary>
+public sealed record QuizTally(int Asked, int Right)
+{
+    public double Missed => Asked == 0 ? 0 : 1 - (double)Right / Asked;
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
@@ -172,6 +180,23 @@ public sealed class ProgressStore(AppPaths paths)
         Version++;
         Save(profileId, all);
     }
+
+    /// <summary>Adds a quiz's results per kind of question (<see cref="QuizRun.Tally"/>).</summary>
+    public void RecordQuiz(string profileId, IReadOnlyDictionary<string, (int Asked, int Right)> tally)
+    {
+        if (tally.Count == 0) return;
+        var all = Of(profileId);
+        foreach (var (kind, (asked, right)) in tally)
+        {
+            var before = all.Quizzes.GetValueOrDefault(kind) ?? new QuizTally(0, 0);
+            all.Quizzes[kind] = new QuizTally(before.Asked + asked, before.Right + right);
+        }
+        Version++;
+        Save(profileId, all);
+    }
+
+    /// <summary>How often <paramref name="profileId"/> missed each kind of quiz question (for a lesson's <c>LessonContext.Misses</c>).</summary>
+    public IReadOnlyDictionary<string, double> Misses(string profileId) => Of(profileId).Quizzes.Where(x => x.Value.Asked > 0).ToDictionary(x => x.Key, x => x.Value.Missed);
 
     private void Save(string profileId, ProfileProgress progress)
     {

@@ -21,8 +21,8 @@ public sealed record ScalePhrase(double Start, double End, string Name, PhraseRa
 /// </summary>
 public readonly record struct PhraseRange(int First, int Last, int Low, int High, int LowFret, int HighFret, bool Flats, bool HandStays);
 
-/// <summary>A fret of the passage's scale on one string; <see cref="Root"/>: the scale's root note.</summary>
-public readonly record struct ScalePosition(int String, int Fret, bool Root);
+/// <summary>A fret of the passage's scale on one string; <see cref="Root"/>: the scale's root note; <see cref="Degree"/>: "1", "♭3".</summary>
+public readonly record struct ScalePosition(int String, int Fret, bool Root, string Degree = "");
 
 /// <summary>
 /// What a part is made of, in music theory: chord names and their degrees, the key per section, the scale of each
@@ -43,7 +43,7 @@ public sealed class ChartTheory
     public MusicalKey? Key { get; }
     /// <summary>Per section: its key (the song's unless the section changes key).</summary>
     public MusicalKey?[] SectionKeys { get; }
-    /// <summary>Per section: "Verse · G major" (the name alone when there is no key).</summary>
+    /// <summary>Per section: "Verse · G major" (the name alone when there is no key, the key alone when the section has no name).</summary>
     public string[] SectionTitles { get; }
     /// <summary>Per section: whether its key differs from the section before it (the first section's always does).</summary>
     public bool[] KeyChanges { get; }
@@ -75,7 +75,7 @@ public sealed class ChartTheory
         KeyChanges = new bool[_sections.Length];
         for (var i = 0; i < _sections.Length; i++)
         {
-            SectionTitles[i] = SectionKeys[i] is { } k ? $"{_sections[i].Name} · {k.Name()}" : _sections[i].Name;
+            SectionTitles[i] = SectionKeys[i] is not { } k ? _sections[i].Name : _sections[i].Name.Length == 0 ? k.Name() : $"{_sections[i].Name} · {k.Name()}";
             KeyChanges[i] = SectionKeys[i] is not null && (i == 0 || SectionKeys[i] != SectionKeys[i - 1]);
         }
 
@@ -193,7 +193,9 @@ public sealed class ChartTheory
             weights[(pitch % 12 + 12) % 12] += Math.Clamp(Math.Max(note.Sustain, next), 0.05, 1.0);
         }
         var key = KeyAt(run[0].Time);
-        if (ScaleFinder.Best(weights, key) is not { } found) return null;
+        // A part that says its scale (a lesson) is named by it.
+        var given = track.Scale is { } ps ? (Root: ps.Root, Scale: new Scale(ps.Name, ps.Intervals)) : ((int Root, Scale Scale)?)null;
+        if ((given ?? ScaleFinder.Best(weights, key)) is not { } found) return null;
         var flats = key?.PrefersFlats ?? false;
         var name = $"{Notes.PitchClass(found.Root, flats, signs: true)} {found.Scale.Name}";
 
@@ -229,7 +231,7 @@ public sealed class ChartTheory
             {
                 if (f > capo && f < lowFret) continue;
                 var interval = track.Tuning[s] + f - root;
-                if (scale.Has(interval)) positions.Add(new ScalePosition(s, f, (interval % 12 + 12) % 12 == 0));
+                if (scale.Has(interval)) positions.Add(new ScalePosition(s, f, (interval % 12 + 12) % 12 == 0, ScaleShapes.Degree(interval, scale.Intervals)));
             }
         return [.. positions];
     }

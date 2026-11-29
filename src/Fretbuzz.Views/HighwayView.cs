@@ -109,16 +109,24 @@ public sealed partial class HighwayView : IDisposable
         else Array.Clear(_pulls);
         StringRings(chart, time);
         ClearPresses(chart.Strings);
-        LayoutHands(chart, time);
-        if (!_handsLaid) ChartPresses(chart, time);
+        var hidden = Options.HideNotes;
+        if (!hidden) LayoutHands(chart, time);
+        else (_handsLaid, _handPresence) = (false, 0);
+        if (!_handsLaid && !hidden) ChartPresses(chart, time);
         DrawNeck(chart, time);
-        DrawHandPositions(chart, time);
-        DrawScalePositions(chart, time);
+        if (!hidden)
+        {
+            DrawHandPositions(chart, time);
+            DrawScalePositions(chart, time);
+        }
         DrawBeats(chart, time);
-        DrawChords(chart, time);
-        DrawNotes(chart, time);
-        DrawHands(chart);
-        if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
+        if (!hidden)
+        {
+            DrawChords(chart, time);
+            DrawNotes(chart, time);
+            DrawHands(chart);
+            if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
+        }
         _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
         // What the hands hold and press first: it shows through them.

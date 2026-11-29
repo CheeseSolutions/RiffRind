@@ -32,12 +32,16 @@ public static class Lessons
         var mode = view.Mode;
         if (forced.Tab == true && mode == ViewMode.Highway) mode = ViewMode.HighwayAndTab;
         if (forced.Tab == false && mode == ViewMode.HighwayAndTab) mode = ViewMode.Highway;
+        // Hidden notes: the tab would give them away.
+        if (forced.HideNotes == true) mode = ViewMode.Highway;
         return view with
         {
             ShowFretNumbersOnNotes = forced.FretNumbers ?? view.ShowFretNumbersOnNotes,
             FingerNumbers = forced.FingerNumbers ?? view.FingerNumbers,
             GhostHands = forced.GhostHands ?? view.GhostHands,
             ScalePositions = forced.ScalePositions ?? view.ScalePositions,
+            ScaleDegrees = forced.ScaleDegrees ?? view.ScaleDegrees,
+            HideNotes = forced.HideNotes ?? false,
             Theory = theory,
             Mode = mode,
         };

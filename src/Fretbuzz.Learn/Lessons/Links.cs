@@ -27,6 +27,13 @@ internal static class Links
         _ => 0.4,
     };
 
+    /// <summary>Sweeps: arpeggio notes that come fast (charts mark no sweep as such).</summary>
+    private static LinkQuery Sweeps(LessonBuilder b)
+    {
+        var q = Find.Counted(b, "fastarpeggios", Count.Arpeggio, 12, "{n} arpeggio notes, fast");
+        return q with { Weight = s => s.NotesPerSecond >= 6 ? q.Weight(s) : 0 };
+    }
+
     public static Func<LessonBuilder, CheckOutStep>? Of(string id) => id switch
     {
         "P1.6" => b => b.CheckOut(Drill, Plain(id), Find.EasyRiff(b)),
@@ -64,6 +71,9 @@ internal static class Links
         "P9.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "tremolo", nameof(Technique.Tremolo), 2, "{n} tremolo-picked notes")),
         "P9.2" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "gallops", Count.Gallop, 6, "{n} gallops")),
         "P9.3" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "accents", nameof(Technique.Accent), 8, "{n} accents")),
+        // Fret-hand taps are counted with the others (the index has no count of their own).
+        "P10.1" or "P10.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "taps", nameof(Technique.Tap), 6, "{n} tapped notes")),
+        "P10.3" => b => b.CheckOut(View, Plain(id), Sweeps(b)),
         "T5.2" or "T5.9" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "major", "major")),
         "T5.4" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "minorpenta", "minor pentatonic")),
         "T5.5" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "naturalminor", "natural minor")),
@@ -77,9 +87,31 @@ internal static class Links
         "T6.5" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "rockminor", "i VI VII"), Find.Progression(b, "minorfour", "i iv")),
         "T6.6" => b => b.CheckOut(T6.Numerals, Plain(id), [.. T6.Pop.Select((x, i) => Find.Progression(b, "pop" + i, x))]),
         "T6.7" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "flatseven", "♭VII IV I"), Find.Progression(b, "flatseven.up", "I ♭VII"), Find.Progression(b, "minoriv", "IV iv")),
+        "T5.3" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Key(b, false), Find.Key(b, true)),
+        "T6.8" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "authentic", "V I"), Find.Progression(b, "plagal", "IV I"), Find.Progression(b, "deceptive", "V vi")),
+        "T6.9" => b => b.CheckOut(T6.Numerals, Plain(id), [.. T6.Pop.Concat(["I IV V", "i VI VII", "I ♭VII IV"]).Select((x, i) => Find.Progression(b, "heard" + i, x))]),
+        "E4.1" => b => b.CheckOut(new LessonView { HideNotes = true, Theory = false }, 0.7, Find.EasyRiff(b)) with
+        {
+            Body = b.T("checkout.body", "Riffs from your songs that have their own audio. Choose one: it opens slowed down, the notes hidden."),
+            Audio = true,
+        },
+        "T8.1" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "sevenths", ["7", "maj7", "m7"], 4, "{n} seventh chords")),
+        "T8.2" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "diminished7", ["m7b5", "dim7"], 1, "{n} half-diminished or diminished 7 chords")),
+        "T8.3" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "twofive7", "ii7 V7 Imaj7"), Find.Progression(b, "twofive", "ii V I")),
+        "T8.4" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "colours", ["6", "m6", "add9", "madd9", "sus2", "sus4", "7sus4"], 2, "{n} sixth, add9 or sus chords")),
+        "T8.5" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "ninths", ["9", "m9", "maj9", "11", "13"], 1, "{n} ninth chords and beyond")),
+        "T8.7" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "altered", ["7#9", "7b9"], 1, "{n} altered chords")),
         "T7.2" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "fifties", "I vi IV V"), Find.Progression(b, "pop0", T6.Pop[0])),
         "T7.4" => b => b.CheckOut(Chords, Plain(id), Find.Capo(b)),
         "T7.5" => b => b.CheckOut(Drill, Plain(id), Find.Tuning(b)),
+        "T9.2" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "dorian", "dorian")),
+        "T9.3" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "mixolydian", "mixolydian")),
+        "T9.4" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "lydian", "lydian"), Find.Scale(b, "phrygian", "phrygian")),
+        "T9.6" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "harmonicminor", "harmonic minor"), Find.Scale(b, "phrygiandominant", "phrygian dominant")),
+        "T9.7" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "melodicminor", "melodic minor")),
+        "T10.1" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "major.long", "major", 20), Find.Scale(b, "naturalminor.long", "natural minor", 20)),
+        "T10.2" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "arpeggio", Count.Arpeggio, 8, "{n} arpeggiated notes", chords: true)),
+        "T10.4" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "dominants", "I7 IV7"), Find.Progression(b, "dominants.back", "IV7 I7")),
         _ => null,
     };
 }
