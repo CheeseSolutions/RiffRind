@@ -269,6 +269,18 @@ public static class Curriculum
 
     private static Dictionary<string, string>? _english;
 
+    /// <summary>Every lesson text a <see cref="LessonBuilder"/> has written so far in this process, by key.</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Written = new();
+
+    /// <summary>
+    /// The English words of a lesson text (null: not a lesson text, or its lesson hasn't been built yet): the app's
+    /// string table asks this (<c>Strings.Fallback</c>) instead of taking <see cref="English"/>, which builds every
+    /// lesson for every instrument and takes seconds. A lesson's words are written when it is built and a question's
+    /// when it is asked, both before they are shown.
+    /// </summary>
+    public static string? Words(string key) =>
+        CatalogTexts.TryGetValue(key, out var words) || Written.TryGetValue(key, out words) ? words : null;
+
     /// <summary>
     /// Every lesson text in English by key, for the string table: the catalog's, and each written lesson's (built
     /// once for a guitar and once for a bass, so the texts of either branch are in).

@@ -4,7 +4,8 @@ namespace Fretbuzz.Learn;
 
 /// <summary>
 /// What a lesson's content is written with: its texts (a key per text, the English words given right there and
-/// collected into the string table, <see cref="Curriculum.English"/>), its steps, charts and figures, for one
+/// known to the app as soon as they are written, <see cref="Curriculum.Words"/>, and all of them collected for the
+/// tests and translations, <see cref="Curriculum.English"/>), its steps, charts and figures, for one
 /// player's instrument (<see cref="Context"/>).
 /// </summary>
 public sealed class LessonBuilder(string lessonId, LessonContext context, IDictionary<string, string>? english = null)
@@ -34,6 +35,7 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     /// <summary>One key, one wording: two steps named alike (or a shared text worded twice) would show the first one's words for both.</summary>
     private void Register(string key, string words)
     {
+        Curriculum.Written.TryAdd(key, words);
         if (english is null) return;
         if (english.TryGetValue(key, out var had) && had != words)
             throw new InvalidOperationException($"Text {key} is worded twice: \"{had}\" and \"{words}\".");
