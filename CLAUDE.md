@@ -11,6 +11,14 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Instruments are data (string count, tuning): 4–8 strings, bass, left-handed.
 - Never commit Rocksmith decryption keys. Users provide them.
 
+## Code qualities (see `docs/code-quality.md`)
+- One source of truth per rule: search for the existing formula, threshold, curve or table before writing one, and merge copies as soon as you find them.
+- What is drawn, heard and judged reads one model of a note (bend, slide, vibrato, fingering).
+- Layers decide only what is theirs (ADR 0011): Views and App draw and word things, AppCore and Game decide, Music holds pure rules.
+- Use structure, not strings. Words are whole-sentence templates. Constants have names.
+- **Refactor instead of case-bashing.** When a function gains a third special case, a condition sprawls, a rule diverges between places, or the same mechanism gets a second report, redesign it: name the concept, give it one home, split it into passes, prove nothing else changed (dump, stills, effect hashes).
+- More realistic models go in beside the classic one as options, with the default unchanged and both measured.
+
 ## Workflow
 - One branch per milestone/spike group (e.g. `m0-spikes`, `m1-passthrough`). The user verifies before merging into `main`.
 - Claude handles commits. The user adds remotes (GitHub + Codeberg) when needed. Don't push unless asked.
