@@ -202,11 +202,12 @@ public sealed class AppHost : IDisposable
         if (Settings.Machine.AutoStart && Settings.Machine.IsConfigured) Engine.Start();
     }
 
-    /// <summary>Every frame, drawn or not: engine status, plugin upkeep, saving settings.</summary>
+    /// <summary>Every frame, drawn or not: engine status, plugin upkeep, auditions, saving settings.</summary>
     public void Update()
     {
         Engine.Update();
         SongTones.Update();
+        Audition.Update();
         Recording.Update();
         Tones.Update(Engine.Status.SampleRate);
         Settings.SaveIfDue();

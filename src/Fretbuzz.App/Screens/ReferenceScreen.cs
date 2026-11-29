@@ -29,6 +29,7 @@ internal sealed class ReferenceScreen : IScreen
     private (int, int, int, int, int, int, int, int, int, int) _builtFor = (-1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     private Figure? _top, _bottom;
     private Figure? _playing;
+    private Fretbuzz.Songs.Song? _intervalSound;
     private string _heading = "";
     private string[] _facts = [];
 
@@ -86,7 +87,7 @@ internal sealed class ReferenceScreen : IScreen
         }
         Build();
         ui.Space(12);
-        var sound = (Page)_page == Page.Intervals ? Reference.IntervalSound(_b, _string, _fret, _interval + 1) : (_top?.Sound ?? _bottom?.Sound);
+        var sound = (Page)_page == Page.Intervals ? _intervalSound : (_top?.Sound ?? _bottom?.Sound);
         if (sound is not null && ui.Button(_shell.T("learnui.hear"), primary: true))
         {
             _playing = (Page)_page == Page.Intervals ? null : _top?.Sound is not null ? _top : _bottom;
@@ -165,6 +166,7 @@ internal sealed class ReferenceScreen : IScreen
                 var chosenName = Reference.IntervalName(_interval + 1);
                 _top = map with { Dots = [.. map.Dots.Select(d => d.Label == chosenName ? d with { Kind = DotKind.Answer } : d)] };
                 _bottom = null;
+                _intervalSound = Reference.IntervalSound(_b, _string, _fret, _interval + 1);
                 _facts = [$"{chosenName}: {Reference.IntervalLongName(_interval + 1)}, {_interval + 1} {_shell.T("reference.halfsteps")}"];
                 break;
             }

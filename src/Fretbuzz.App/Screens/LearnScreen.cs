@@ -91,8 +91,9 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         {
             if (ui.ListRow(i, out var row)) activated = i;
             var lesson = lessons[i];
+            var done = progress.Lesson(profile.Id, lesson.Id);
             ui.TextIn(new RectF(row.X, row.Y, row.W - 120, row.H), T(lesson.Title), lesson.Ready ? theme.Text : theme.TextDisabled);
-            ui.TextIn(new RectF(row.Right - 120, row.Y, 120, row.H), State(lesson, progress.Lesson(profile.Id, lesson.Id)), StateColor(theme, lesson, progress.Lesson(profile.Id, lesson.Id)), TextStyle.Small, Align.Right);
+            ui.TextIn(new RectF(row.Right - 120, row.Y, 120, row.H), State(lesson, done), StateColor(theme, lesson, done), TextStyle.Small, Align.Right);
         }
         ui.EndList();
         ui.EndPanel();
@@ -154,7 +155,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             _previewOf = key;
             _preview = [];
             var context = Lessons.ContextOf(shell.App.Settings, _player);
-            if (index.Count > 0 && lesson.Build(context).Steps.OfType<CheckOutStep>().FirstOrDefault() is { } step)
+            if (index.Count > 0 && lesson.SongLinks(context) is { } step)
                 _preview = [.. index.Find(step.Queries, context, shell.App.Settings.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
                     .Select(link => LessonScreen.LinkLine(shell, link))];
         }

@@ -64,7 +64,28 @@ public class HarmonyTests
                 var key = new MusicalKey(tonic, minor);
                 foreach (var chord in Harmony.ChordsOf(key))
                     Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord)));
+                // Every kind on every root, in and out of the key, with signs and without.
+                foreach (var quality in ChordQuality.All)
+                    foreach (var root in Enumerable.Range(0, 12))
+                    {
+                        var chord = new ChordSymbol(root, quality);
+                        Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord)));
+                        Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord, signs: false)));
+                    }
             }
+    }
+
+    [Theory]
+    [InlineData("G#dim", "vii°")]
+    [InlineData("Gdim", "♭vii°")]
+    [InlineData("G#dim7", "vii°7")]
+    [InlineData("G", "VII")]
+    [InlineData("E", "V")]
+    public void Minor_keys_count_diminished_sevenths_from_the_raised_seventh(string chord, string numeral)
+    {
+        var aMinor = new MusicalKey(9, true);
+        Assert.Equal(numeral, aMinor.Numeral(ChordSymbol.Parse(chord)!.Value));
+        Assert.Equal(ChordSymbol.Parse(chord), Harmony.FromNumeral(aMinor, numeral));
     }
 
     [Fact]

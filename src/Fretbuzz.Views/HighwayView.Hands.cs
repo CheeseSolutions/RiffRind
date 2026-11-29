@@ -59,6 +59,8 @@ public sealed partial class HighwayView
     /// <summary>Where the picking hand's forearm is across the strings (a string index): it follows the pick slowly,
     /// so that the wrist makes the quick strokes.</summary>
     private float _wristRow = float.NaN;
+    /// <summary>This frame's time in sixtieths of a second (−1: a jump), for the resting string's blend.</summary>
+    private float _restFollow;
     /// <summary>How long the forearm takes to follow the pick (seconds of the song).</summary>
     private const double WristLag = 0.2;
     /// <summary>The palm catches up with where its fingers want it over about this long (seconds of the song).</summary>
@@ -87,6 +89,7 @@ public sealed partial class HighwayView
         var passed = time - _handsTime;
         _handFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / PalmLag)) : 1;
         _wristFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / WristLag)) : 1;
+        _restFollow = passed is >= 0 and < 0.25 ? (float)(passed * 60) : -1;
         _handsTime = time;
         if (!Options.Hands || chart.Notes.Length == 0) { _frettingThere = false; return; }
         var n = chart.Strings;
@@ -171,7 +174,9 @@ public sealed partial class HighwayView
             var held = 0f;
             for (var f = 0; f < 4; f++) held = MathF.Max(held, (float)Easing.Smooth(_handPose[f].Placed));
             hand = float.Lerp(hand, fit / weight, held);
-            _restString = float.Lerp(_restString, rest / weight, MathF.Min(1, weight));
+            // (It follows as firmly as the fingers say, per sixtieth of a second: the same at any frame rate.)
+            var keep = 1 - MathF.Min(1, weight);
+            _restString = float.Lerp(_restString, rest / weight, _restFollow < 0 ? 1 - keep : 1 - MathF.Pow(keep, _restFollow));
         }
         for (var f = 0; f < 4; f++)
         {
@@ -258,7 +263,7 @@ public sealed partial class HighwayView
     /// </summary>
     public float HandStrain { get; private set; }
     /// <summary>Where the fretting hand's knuckles were drawn last, and the direction from its index to its little
-    /// finger: for tools that look for a hand that jumps or twitches.</summary>
+    /// finger: for tools/Fretbuzz.Shots --check, which looks for a hand that jumps or twitches.</summary>
     public Vector3 HandKnuckles { get; private set; }
     public Vector3 HandAcross { get; private set; }
     /// <summary>How much of the fretting hand is there (0: none).</summary>

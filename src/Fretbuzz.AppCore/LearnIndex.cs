@@ -19,7 +19,7 @@ public sealed record SongLink(LibraryEntry Entry, string Part, SectionFacts Sect
 /// </summary>
 public sealed class LearnIndex
 {
-    private const int Version = 4; // 4: chords named with 7♯9, 7♭9, m9, maj9, 11, 13
+    private const int Version = 5; // 4: chords named with 7♯9, 7♭9, m9, maj9, 11, 13; 5: ♭vii° in minor
     private readonly string _path;
     private readonly SongLibrary _library;
     private readonly ProgressStore _progress;
@@ -27,7 +27,9 @@ public sealed class LearnIndex
     private Dictionary<string, Cached> _songs = [];
     private Task? _build;
     private int _done, _total;
-    private bool _again, _loaded;
+    /// <summary>A build runs (<see cref="_running"/>) and another was asked for meanwhile (<see cref="_again"/>): both under <see cref="_lock"/>.</summary>
+    private bool _running, _again;
+    private bool _loaded; // (the build task's own)
 
     public LearnIndex(string path, SongLibrary library, ProgressStore progress)
     {
@@ -39,7 +41,7 @@ public sealed class LearnIndex
     }
 
     /// <summary>Songs still being read, and how far it is.</summary>
-    public bool Building => _build is { IsCompleted: false };
+    public bool Building { get { lock (_lock) return _running; } }
     public (int Done, int Total) Progress => (Volatile.Read(ref _done), Volatile.Read(ref _total));
     /// <summary>Changes when songs were added to the index (the screens ask again).</summary>
     public int Count { get { lock (_lock) return _songs.Count; } }
@@ -90,51 +92,70 @@ public sealed class LearnIndex
     /// <summary>Reads the songs the index doesn't have yet (or that changed) in the background; drops the ones gone.</summary>
     public void Build()
     {
-        if (Building) { _again = true; return; }
+        lock (_lock)
+        {
+            // (A build that runs reads the library again when it is done.)
+            if (_running) { _again = true; return; }
+            _running = true;
+        }
         var entries = _library.Songs.ToArray();
         _build = Task.Run(() =>
         {
-            if (!_loaded) { Load(); _loaded = true; } // read off the UI thread: the file is several megabytes
-            do
+            try { Run(entries); }
+            catch
             {
-                _again = false;
-                var todo = new List<LibraryEntry>();
-                lock (_lock)
-                {
-                    var keep = entries.Select(e => e.Key).ToHashSet();
-                    foreach (var gone in _songs.Keys.Where(k => !keep.Contains(k)).ToList()) _songs.Remove(gone);
-                    foreach (var e in entries)
-                        if (!_songs.TryGetValue(e.Key, out var c) || (c.Size, c.Time) != Stamp(e.Path)) todo.Add(e);
-                }
-                _done = 0;
-                _total = todo.Count;
-                var sinceSave = 0;
-                // A file is read once for all its songs (a pack holds several).
-                Parallel.ForEach(todo.GroupBy(e => e.Path), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, file =>
-                {
-                    IReadOnlyList<Song> songs = [];
-                    try { songs = _library.OpenFile(file.Key); }
-                    catch (Exception e) when (e is not OutOfMemoryException) { } // a file that can't be read isn't in the index
-                    var (size, time) = Stamp(file.Key);
-                    foreach (var entry in file)
-                    {
-                        try
-                        {
-                            if (entry.Index < songs.Count)
-                            {
-                                var facts = SongFacts.Of(songs[entry.Index]);
-                                lock (_lock) _songs[entry.Key] = new Cached { Size = size, Time = time, Facts = facts };
-                            }
-                        }
-                        catch (Exception e) when (e is not OutOfMemoryException) { }
-                        Interlocked.Increment(ref _done);
-                    }
-                    if (Interlocked.Increment(ref sinceSave) % 200 == 0) Save();
-                });
-                if (todo.Count > 0) Save();
-                entries = _again ? _library.Songs.ToArray() : entries;
-            } while (_again);
+                lock (_lock) _running = false;
+                throw;
+            }
         });
+    }
+
+    private void Run(LibraryEntry[] entries)
+    {
+        if (!_loaded) { Load(); _loaded = true; } // read off the UI thread: the file is several megabytes
+        while (true)
+        {
+            var todo = new List<LibraryEntry>();
+            lock (_lock)
+            {
+                var keep = entries.Select(e => e.Key).ToHashSet();
+                foreach (var gone in _songs.Keys.Where(k => !keep.Contains(k)).ToList()) _songs.Remove(gone);
+                foreach (var e in entries)
+                    if (!_songs.TryGetValue(e.Key, out var c) || (c.Size, c.Time) != Stamp(e.Path)) todo.Add(e);
+            }
+            _done = 0;
+            _total = todo.Count;
+            var sinceSave = 0;
+            // A file is read once for all its songs (a pack holds several).
+            Parallel.ForEach(todo.GroupBy(e => e.Path), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, file =>
+            {
+                IReadOnlyList<Song> songs = [];
+                try { songs = _library.OpenFile(file.Key); }
+                catch (Exception e) when (e is not OutOfMemoryException) { } // a file that can't be read isn't in the index
+                var (size, time) = Stamp(file.Key);
+                foreach (var entry in file)
+                {
+                    try
+                    {
+                        if (entry.Index < songs.Count)
+                        {
+                            var facts = SongFacts.Of(songs[entry.Index]);
+                            lock (_lock) _songs[entry.Key] = new Cached { Size = size, Time = time, Facts = facts };
+                        }
+                    }
+                    catch (Exception e) when (e is not OutOfMemoryException) { }
+                    Interlocked.Increment(ref _done);
+                }
+                if (Interlocked.Increment(ref sinceSave) % 200 == 0) Save();
+            });
+            if (todo.Count > 0) Save();
+            lock (_lock)
+            {
+                if (!_again) { _running = false; return; }
+                _again = false;
+            }
+            entries = _library.Songs.ToArray();
+        }
     }
 
     /// <summary>

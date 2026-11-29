@@ -48,11 +48,14 @@ internal sealed class LessonScreen : IScreen
     private bool _passed;
     private Profile? _profileOf;
     private Profile _shown = null!;
+    private readonly int? _quizSeed;
 
     /// <param name="step">The step to open on (from 0); −1: where the player left it.</param>
-    public LessonScreen(ShellContext shell, Lesson lesson, int player, int step = -1)
+    /// <param name="quizSeed">The quizzes' questions from this seed (the lesson stills); null: different every time.</param>
+    public LessonScreen(ShellContext shell, Lesson lesson, int player, int step = -1, int? quizSeed = null)
     {
         _shell = shell;
+        _quizSeed = quizSeed;
         _lesson = lesson;
         _player = player;
         var settings = shell.App.Settings;
@@ -98,7 +101,7 @@ internal sealed class LessonScreen : IScreen
         _passed = false;
         _step = Math.Clamp(step, 0, _plan.Steps.Count - 1);
         _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, null, false, DateTime.Now);
-        var seat = Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1));
+        var seat = _shell.App.Settings.ToneSeatOf(_player);
         switch (Current)
         {
             case WatchStep watch:
@@ -109,7 +112,7 @@ internal sealed class LessonScreen : IScreen
                 _run = new LessonRun(_shell.App, tried.Exercise.Song, _player, tried.Exercise.Backing);
                 break;
             case QuizStep quiz:
-                _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, Environment.TickCount, quiz.Title.Key);
+                _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, _quizSeed ?? Environment.TickCount, quiz.Title.Key);
                 break;
         }
         _shell.Ui.Focus = 0;
@@ -119,8 +122,6 @@ internal sealed class LessonScreen : IScreen
     {
         var theme = ui.Theme;
         var content = ui.Page;
-        // A sound handed to the audition reaches the engine when it is polled: poll it every frame, whatever the step.
-        _ = _shell.App.Audition.Playing;
         _run?.Update();
         if (_run is { Finished: true } finished) Ended(finished);
         if (active && _run is { Listening: true } or { Trying: true }) _shell.GuitarBusy = true;
@@ -300,7 +301,7 @@ internal sealed class LessonScreen : IScreen
             if (i == 0) ui.FocusByDefault();
             if (ui.Button(Say(example.Label), primary: _example == i))
             {
-                var seat = Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1));
+                var seat = _shell.App.Settings.ToneSeatOf(_player);
                 if (audition.Play(example.Sound.Tracks[0], 0, example.Sound.Length, seat)) _example = i;
                 else _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
             }
@@ -537,7 +538,7 @@ internal sealed class LessonScreen : IScreen
             case ReadStep { Figure.Sound: { } sound }:
                 if (ui.Button(_shell.T("learnui.hear")))
                 {
-                    _figurePlaying = _shell.App.Audition.Play(sound.Tracks[0], 0, sound.Length, Math.Min(_player, Math.Max(0, _shell.App.Settings.Seats.Count - 1)));
+                    _figurePlaying = _shell.App.Audition.Play(sound.Tracks[0], 0, sound.Length, _shell.App.Settings.ToneSeatOf(_player));
                     if (!_figurePlaying) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
                 }
                 ui.Reserve();
@@ -567,7 +568,7 @@ internal sealed class LessonScreen : IScreen
                     if (ui.Button(_shell.T("learnui.again"), primary: !_passed))
                     {
                         _quiz.Dispose();
-                        _quiz = new QuizRun(_shell.App, ((QuizStep)Current).Quiz, _player, Environment.TickCount, Current.Title.Key);
+                        _quiz = new QuizRun(_shell.App, ((QuizStep)Current).Quiz, _player, _quizSeed ?? Environment.TickCount, Current.Title.Key);
                         _askedOf = null;
                         _result = "";
                     }

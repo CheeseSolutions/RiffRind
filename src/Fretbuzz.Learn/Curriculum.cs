@@ -1,7 +1,11 @@
 namespace Fretbuzz.Learn;
 
-/// <summary>A lesson in the catalog. <see cref="Content"/> writes its steps; null while it isn't written yet (listed, not playable).</summary>
-public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Func<LessonBuilder, IReadOnlyList<Step>>? Content)
+/// <summary>
+/// A lesson in the catalog. <see cref="Content"/> writes its steps; null while it isn't written yet (listed, not
+/// playable). <see cref="Links"/> writes its "In your songs" step, the last (docs/learn.md §7), when it has one.
+/// </summary>
+public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Func<LessonBuilder, IReadOnlyList<Step>>? Content,
+    Func<LessonBuilder, CheckOutStep>? Links = null)
 {
     public bool Ready => Content is not null;
 
@@ -11,10 +15,20 @@ public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Fu
     {
         if (Content is null) return new(Id, []);
         var chords = new ChordVocabulary();
-        var steps = Content(new LessonBuilder(Id, context with { Chords = chords }));
+        var steps = Steps(context with { Chords = chords });
         if (!chords.HasChanges) return new(Id, steps);
         chords.Settle();
-        return new(Id, Content(new LessonBuilder(Id, context with { Chords = chords })));
+        return new(Id, Steps(context with { Chords = chords }));
+    }
+
+    /// <summary>The lesson's song links for <paramref name="context"/> without building its steps (the lesson card's preview).</summary>
+    public CheckOutStep? SongLinks(LessonContext context) => Links?.Invoke(new LessonBuilder(Id, context));
+
+    private IReadOnlyList<Step> Steps(LessonContext context)
+    {
+        var b = new LessonBuilder(Id, context);
+        var steps = Content!(b);
+        return Links is null ? steps : [.. steps, Links(b)];
     }
 }
 
@@ -37,8 +51,7 @@ public static class Curriculum
     }
 
     private static Lesson L(string id, string title, string summary, int minutes = 8, Func<LessonBuilder, IReadOnlyList<Step>>? content = null) =>
-        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes,
-            content is null || Lessons.Links.Of(id) is not { } links ? content : b => [.. content(b), links(b)]);
+        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes, content, content is null ? null : Lessons.Links.Of(id));
 
     private static Unit U(string id, string title, params Lesson[] lessons) => new(id, Say($"learn.unit.{id}", title), lessons);
 
@@ -225,7 +238,7 @@ public static class Curriculum
                 Lessons = [.. unit.Lessons, new Lesson(unit.Id + ".R",
                     Say($"learn.{unit.Id}.R.title", "Review"),
                     Say($"learn.{unit.Id}.R.summary", "Questions from the whole unit, more of what you missed."), 8,
-                    b => Lessons.Review.Of(b, unit.Lessons))],
+                    b => Lessons.Review.Of(b, unit.Lessons, Lessons.Review.ExtraFor(unit.Id)))],
             })],
         }),
     ];
@@ -267,7 +280,7 @@ public static class Curriculum
     /// <summary>The first lesson along the path that is written and not done yet, or null when all are.</summary>
     public static Lesson? Next(Func<string, bool> done) => InPathOrder().FirstOrDefault(l => l.Ready && !done(l.Id));
 
-    private static Dictionary<string, string>? _english;
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> AllEnglish = new(CollectEnglish);
 
     /// <summary>Every lesson text a <see cref="LessonBuilder"/> has written so far in this process, by key.</summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Written = new();
@@ -285,24 +298,23 @@ public static class Curriculum
     /// Every lesson text in English by key, for the string table: the catalog's, and each written lesson's (built
     /// once for a guitar and once for a bass, so the texts of either branch are in).
     /// </summary>
-    public static IReadOnlyDictionary<string, string> English
+    public static IReadOnlyDictionary<string, string> English => AllEnglish.Value;
+
+    private static IReadOnlyDictionary<string, string> CollectEnglish()
     {
-        get
+        var texts = new Dictionary<string, string>(CatalogTexts);
+        foreach (var lesson in All)
         {
-            if (_english is not null) return _english;
-            var texts = new Dictionary<string, string>(CatalogTexts);
-            foreach (var lesson in All)
-            {
-                if (lesson.Content is not { } content) continue;
-                foreach (var context in Contexts)
-                    foreach (var step in content(new LessonBuilder(lesson.Id, context, texts)))
-                        if (step is QuizStep quiz)
-                            // Questions are made when they are asked: ask a few rounds so their words are in.
-                            for (var seed = 0; seed < 12; seed++)
-                                for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(seed), i);
-            }
-            return _english = texts;
+            if (lesson.Content is not { } content) continue;
+            foreach (var context in Contexts)
+                foreach (var step in content(new LessonBuilder(lesson.Id, context, texts)))
+                    if (step is QuizStep quiz)
+                        // Questions are made when they are asked: ask a few rounds so their words are in.
+                        for (var seed = 0; seed < 12; seed++)
+                            for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(seed), i);
+            foreach (var context in Contexts) lesson.Links?.Invoke(new LessonBuilder(lesson.Id, context, texts));
         }
+        return texts;
     }
 
     /// <summary>Instruments every lesson must build for: 6, 7 and 8 strings, drop D, a 4- and a 5-string bass, left-handed.</summary>

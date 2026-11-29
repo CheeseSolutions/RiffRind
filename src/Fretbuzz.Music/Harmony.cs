@@ -90,9 +90,6 @@ public static class Harmony
     /// <summary>The key's own chords, I to vii° (i to VII in minor).</summary>
     public static ChordSymbol[] ChordsOf(MusicalKey key, bool sevenths = false) => Harmonize(key.Tonic, ScaleOf(key), sevenths);
 
-    /// <summary>The chord on degree <paramref name="degree"/> (1–7) of the key.</summary>
-    public static ChordSymbol Degree(MusicalKey key, int degree, bool sevenths = false) => ChordsOf(key, sevenths)[(degree - 1) % 7];
-
     /// <summary>
     /// The chord a Roman numeral names in <paramref name="key"/>: "IV", "vi", "♭VII", "V7", "ii°", "i5". Case decides
     /// major or minor; a ♭ or ♯ moves the degree's root; what follows is the kind. Null when it isn't a numeral.
@@ -111,19 +108,18 @@ public static class Harmony
         for (var r = 0; r < romans.Length; r++)
         {
             if (!s.StartsWith(romans[r], StringComparison.OrdinalIgnoreCase)) continue;
-            var written = s[..romans[r].Length];
-            var minor = written.All(char.IsLower);
-            var rest = s[romans[r].Length..];
-            // In a minor key the numerals count from the minor scale (♭VI is the plain VI); here every key counts from the
-            // major scale, the way the app names chords.
-            var root = (key.Tonic + (key.Minor ? NaturalMinor : Major)[degrees[r] - 1] + shift + 12) % 12;
-            var suffix = rest switch
-            {
-                "°" or "o" => "dim", "°7" or "o7" => "dim7", "ø7" or "ø" => "m7b5", "+" => "aug",
-                "7" => minor ? "m7" : "7", "maj7" => "maj7", "" => minor ? "m" : "",
-                _ => rest == "5" ? "5" : minor ? "m" + rest : rest,
-            };
-            return ChordQuality.Find(suffix) is { } q ? new ChordSymbol(root, q) : null;
+            var minor = s[..romans[r].Length].All(char.IsLower);
+            var rest = s[romans[r].Length..].Replace('o', '°').Replace('b', '♭').Replace('#', '♯');
+            if (rest == "ø") rest = "ø7";
+            // The inverse of MusicalKey.Numeral: degrees count from the key's own scale (major or natural minor), the
+            // kind is the one whose numeral suffix is written, its third the numeral's case (a kind without a third
+            // takes either); a diminished chord on a minor key's seventh counts from the raised seventh.
+            var quality = ChordQuality.All.FirstOrDefault(q => q.NumeralSuffix == rest && (!q.HasThird || q.IsMinor == minor))
+                ?? ChordQuality.All.FirstOrDefault(q => q.NumeralSuffix == rest);
+            if (quality is null) return null;
+            var root = (key.Tonic + ScaleOf(key)[degrees[r] - 1] + shift + 12) % 12;
+            if (degrees[r] == 7 && MusicalKey.RaisedSeventh(key, quality)) root = (root + 1) % 12;
+            return new ChordSymbol(root, quality);
         }
         return null;
     }

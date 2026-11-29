@@ -60,7 +60,7 @@ internal sealed class LessonStills
             return null;
         }
         _frames = 0;
-        _shell.Screens.Push(new LessonScreen(_shell, _queue[_at].Lesson, 0, _queue[_at].Step));
+        _shell.Screens.Push(new LessonScreen(_shell, _queue[_at].Lesson, 0, _queue[_at].Step, quizSeed: 1));
         return null;
     }
 }

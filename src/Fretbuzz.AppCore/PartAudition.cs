@@ -22,15 +22,11 @@ public sealed class PartAudition : IDisposable
         engine.Stopping += _ => Stop();
     }
 
-    /// <summary>Playing: still being rendered, or the engine is still reading what was handed to it. Polled each frame.</summary>
-    public bool Playing
-    {
-        get
-        {
-            Hand();
-            return _render is not null || (_feed is not null && _feed.Ring.Count > 0);
-        }
-    }
+    /// <summary>Playing: still being rendered, or the engine is still reading what was handed to it.</summary>
+    public bool Playing => _render is not null || (_feed is not null && _feed.Ring.Count > 0);
+
+    /// <summary>Every frame (<see cref="AppHost.Update"/>): a rendered stretch is handed to the engine once it is ready.</summary>
+    public void Update() => Hand();
 
     /// <summary>Where the audition is, in the part's (chart) time.</summary>
     public double Time => _feed is null || _rate <= 0 ? From : From + (_length - _feed.Ring.Count) / (double)_rate;
@@ -39,7 +35,7 @@ public sealed class PartAudition : IDisposable
     /// <summary>
     /// Plays the notes of <paramref name="track"/> from <paramref name="from"/> to <paramref name="to"/> (chart time)
     /// into <paramref name="seat"/>'s input. The stretch is rendered in the background (a second or so) and starts
-    /// once it is ready, as <see cref="Playing"/> is polled. False when the engine isn't running.
+    /// once it is ready (<see cref="Update"/>). False when the engine isn't running.
     /// </summary>
     public bool Play(Track track, double from, double to, int seat) => Play(track, from, to, seat, null);
 
