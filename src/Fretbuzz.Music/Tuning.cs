@@ -66,6 +66,28 @@ public static class TuningPresets
 
     public static Tuning Default => All[0];
 
+    /// <summary>The standard tuning of <paramref name="instrument"/> (six strings, four on a bass).</summary>
+    public static Tuning Standard(Instrument instrument) => instrument == Instrument.Bass ? All.First(t => t.Instrument == Instrument.Bass) : Default;
+
+    /// <summary>
+    /// The preset <paramref name="strings"/> are tuned like, whatever low strings an extended-range instrument adds
+    /// (a seven-string guitar in standard is "Standard"; its top six are compared): one of the six- (four-) string
+    /// presets, or null when it is none of them.
+    /// </summary>
+    public static Tuning? Like(Instrument instrument, IReadOnlyList<int> strings)
+    {
+        var count = Standard(instrument).StringCount;
+        if (strings.Count < count) return null;
+        foreach (var p in All)
+        {
+            if (p.Instrument != instrument || p.StringCount != count) continue;
+            var same = true;
+            for (var i = 0; i < count && same; i++) same = strings[strings.Count - count + i] == p.Strings[i];
+            if (same) return p;
+        }
+        return null;
+    }
+
     /// <summary>"Drop D", "Half-step down"... when the strings are a preset's, else the notes ("D2 A2 D3 ...").</summary>
     public static string NameOf(Instrument instrument, ReadOnlySpan<int> strings)
     {

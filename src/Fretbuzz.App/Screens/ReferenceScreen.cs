@@ -175,13 +175,13 @@ internal sealed class ReferenceScreen : IScreen
                 var key = new MusicalKey(_root, _mode == 1);
                 _heading = key.Name();
                 _top = Reference.Key(_b, key);
-                _bottom = Reference.ScaleStrip(_b, _root, Scale.All.First(s => s.Name == (key.Minor ? "natural minor" : "major")));
+                _bottom = Reference.ScaleStrip(_b, _root, Scale.Of(key));
                 var sevenths = Harmony.ChordsOf(key, sevenths: true);
                 _facts =
                 [
                     $"{_shell.T("reference.signature")}: {Reference.SignatureWords(key)}",
                     $"{_shell.T("reference.relative")}: {key.Relative.Name()}",
-                    $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => Harmony.Spell(key, ch.Root) + ch.Quality.Suffix))}",
+                    $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => ch.Name(key)))}",
                 ];
                 break;
             }

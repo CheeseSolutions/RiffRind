@@ -12,47 +12,12 @@ namespace Fretbuzz.Learn.Lessons;
 /// </summary>
 internal static class T10
 {
-    private static readonly int[] Major = [0, 2, 4, 5, 7, 9, 11];
-    private static readonly int[] MinorPenta = [0, 3, 5, 7, 10];
+    private static readonly int[] Major = Scale.Major.Intervals, MinorPenta = Scale.MinorPentatonic.Intervals;
 
-    /// <summary>
-    /// A seven-note scale's three-notes-per-string shape: from the scale's <paramref name="degree"/>-th note (0 the
-    /// root) at the first fret from <paramref name="fromFret"/> on the lowest string, then the scale upward, three notes
-    /// a string. Notes in pitch order.
-    /// </summary>
-    internal static List<ShapeNote> ThreePerString(LessonContext c, int root, IReadOnlyList<int> scale, int degree, int fromFret)
-    {
-        int Interval(int p) => ((p - root) % 12 + 12) % 12;
-        var p = c.Tuning[0] + fromFret;
-        while (Interval(p) != scale[degree]) p++;
-        var notes = new List<ShapeNote>();
-        for (var s = 0; s < c.Strings; s++)
-            for (var k = 0; k < 3; k++)
-            {
-                notes.Add(new ShapeNote(s, p - c.Tuning[s], Interval(p)));
-                do p++; while (!scale.Contains(Interval(p)));
-            }
-        // A string tuned far down (drop tunings) can put a note below the nut: up an octave.
-        if (notes.Min(n => n.Fret) < 0) notes = [.. notes.Select(n => n with { Fret = n.Fret + 12 })];
-        return notes;
-    }
+    internal static List<ShapeNote> ThreePerString(LessonContext c, int root, IReadOnlyList<int> scale, int degree, int fromFret) =>
+        ScaleShapes.ThreePerString(c.Tuning, root, scale, degree, fromFret);
 
-    /// <summary>
-    /// The fretting finger of each note of a shape: per string, one finger per fret from the string's first note
-    /// (three notes a string: 1-2-4 for whole-whole and half-whole, 1-3-4 for whole-half); open strings none.
-    /// </summary>
-    internal static int Finger(IReadOnlyList<ShapeNote> shape, ShapeNote note)
-    {
-        if (note.Fret == 0) return -1;
-        var frets = shape.Where(n => n.String == note.String).Select(n => n.Fret).Order().ToArray();
-        if (frets[0] == 0) return Math.Clamp(note.Fret, 1, 4);
-        var low = frets[0];
-        if (frets.Length != 3) return Math.Clamp(note.Fret - low + 1, 1, 4);
-        var span = frets[2] - low;
-        if (note.Fret == low) return 1;
-        if (note.Fret == frets[2]) return span >= 3 ? 4 : 3;
-        return note.Fret - low == 1 ? 2 : span >= 4 ? 2 : 3;
-    }
+    internal static int Finger(IReadOnlyList<ShapeNote> shape, ShapeNote note) => ScaleShapes.FingerOf(shape, note);
 
     /// <summary>Plays <paramref name="notes"/> (from <paramref name="shape"/>) one after another, each <paramref name="step"/> beats; returns the beat after.</summary>
     internal static double Run(ChartBuilder chart, double beat, IReadOnlyList<ShapeNote> shape, IEnumerable<ShapeNote> notes, double step = 0.5)
@@ -114,11 +79,11 @@ internal static class T10
         var key = new MusicalKey(root, false);
         var first = ThreePerString(c, root, Major, 0, 1);
         var second = ThreePerString(c, root, Major, 1, first[0].Fret + 1);
-        var join = b.Chart(80).Scale(root, Major, "major");
+        var join = b.Chart(80).Scale(root, Scale.Major);
         var beat = Run(join, 0, first, first);
         Run(join, beat, second, Enumerable.Reverse(second));
         // Groups of three up the first shape: 1 2 3, 2 3 4, …
-        var groups = b.Chart(60).Scale(root, Major, "major");
+        var groups = b.Chart(60).Scale(root, Scale.Major);
         groups.Hand(0, Math.Max(1, first[0].Fret));
         beat = 0;
         for (var g = 0; g + 2 < first.Count; g++)
@@ -167,10 +132,10 @@ internal static class T10
         }
         var one = chords[0];
         var oneTones = InWindow(c, one, Lo, Hi);
-        var five7 = new ChordSymbol(chords[3].Root, ChordQuality.Find("7")!);
+        var five7 = new ChordSymbol(chords[3].Root, ChordQuality.Dominant7);
         var fiveTones = InWindow(c, five7, Lo, Hi);
         NeckFigure Tones(ChordSymbol chord, List<(int String, int Fret)> tones) => new(12,
-            [.. tones.Select(t => new FigureDot(t.String, t.Fret, ScaleShapes.Degree(c.Pitch(t.String, t.Fret) - chord.Root), ((c.Pitch(t.String, t.Fret) - chord.Root) % 12 + 12) % 12 == 0 ? DotKind.Root : DotKind.Note))],
+            [.. tones.Select(t => new FigureDot(t.String, t.Fret, chord.Quality.Degree(c.Pitch(t.String, t.Fret) - chord.Root), ((c.Pitch(t.String, t.Fret) - chord.Root) % 12 + 12) % 12 == 0 ? DotKind.Root : DotKind.Note))],
             Sound: b.Sound([.. tones], 120, 0.5));
         return
         [
@@ -259,7 +224,7 @@ internal static class T10
             b.Quiz("quiz", "Hear the 3rd", "A chord is played. Play its 3rd (any octave).", 8, (random, i) =>
             {
                 var minor = random.Next(2) == 0;
-                var chord = new ChordSymbol(random.Next(12), minor ? ChordQuality.Find("m")! : ChordQuality.Major);
+                var chord = new ChordSymbol(random.Next(12), minor ? ChordQuality.Minor : ChordQuality.Major);
                 var where = c.Lowest((chord.Root + (minor ? 3 : 4)) % 12, 7);
                 return new Question(b.Ask("third", "Play the 3rd of this chord."), new PlayNote(c.Pitch(where.String, where.Fret), true, where), b.Sound([chord], 70, 3), Ear: true);
             }),
@@ -285,7 +250,7 @@ internal static class T10
             [(2, .5), (3, .5), (4, .5), (5, .5), (6, 1), (5, 1)],
             [(4, .5), (3, .5), (2, .5), (1, .5), (0, 2)],
         ];
-        var one = b.Chart(80).Scale(root, MinorPenta, "minor pentatonic");
+        var one = b.Chart(80).Scale(root, Scale.MinorPentatonic);
         one.Hand(0, low);
         for (var bar = 0; bar < 8; bar++)
         {
@@ -298,8 +263,8 @@ internal static class T10
                 at += beats;
             }
         }
-        var i7 = new ChordSymbol(root, ChordQuality.Find("7")!);
-        var iv7 = new ChordSymbol((root + 5) % 12, ChordQuality.Find("7")!);
+        var i7 = new ChordSymbol(root, ChordQuality.Dominant7);
+        var iv7 = new ChordSymbol((root + 5) % 12, ChordQuality.Dominant7);
         var changes = b.Chart(70);
         for (var bar = 0; bar < 8; bar++)
         {
@@ -357,7 +322,7 @@ internal static class T10
             ("home", "Where does a song's key show most clearly?", "The chord it rests on at the end", ["Its fastest passage", "Its highest note", "The first chord of the bridge"]),
         ];
         var link = b.T("link", "{n} different chords");
-        var anySong = new LinkQuery("wholesong", s => s.Notes >= 40 && s.ChordNames.Length >= 3 && s.Key.Length > 0 ? 1 : 0,
+        var anySong = new LinkQuery("wholesong", s => s.Notes >= 40 && s.ChordNames.Length >= 3 && s.Key is not null ? 1 : 0,
             s => link with { Args = [Arg("n", s.ChordNames.Length)] }, true);
         return
         [

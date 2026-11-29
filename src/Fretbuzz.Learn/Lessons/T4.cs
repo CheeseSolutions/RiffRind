@@ -30,7 +30,7 @@ internal static class T4
         return b.Quiz(name, title, body, chords.Length, (random, i) =>
         {
             // Every chord once, in an order shuffled when the quiz starts (questions are asked from 0 up).
-            if (i == 0) order = [.. chords.OrderBy(_ => random.Next())];
+            if (i == 0) order = [.. chords.Shuffled(random)];
             var chord = Chord(order[i % order.Length]);
             return new Question(b.Ask("play", "Play {chord}.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(c, chord, barre)));
         });
@@ -94,7 +94,7 @@ internal static class T4
                 var right = Text.Of(Triad(minor ? 3 : 4));
                 var wrong = new[] { Text.Of(Triad(minor ? 4 : 3)), Text.Of($"{Name(root)} {Name(root + 5)} {Name(root + 7)}"), Text.Of($"{Name(root)} {Name(root + 4)} {Name(root + 8)}") };
                 var (options, correct) = Shuffle(random, right, wrong);
-                var chord = new ChordSymbol(root, minor ? ChordQuality.All[1] : ChordQuality.Major);
+                var chord = new ChordSymbol(root, ChordQuality.Triad(minor));
                 return new Question(b.Ask("notes", "Which notes make {chord}?", Arg("chord", chord.Name(flats))), new Choose(options, correct));
             }),
         ];
@@ -143,7 +143,7 @@ internal static class T4
                 string[] boxes = ["C", "G", "D", "A", "E", "Am", "Em", "Dm", "E7", "A7", "D7", "Cmaj7", "Dsus4", "Asus2"];
                 var name = boxes[random.Next(boxes.Length)];
                 var shape = Shape(c, Chord(name));
-                var wrong = boxes.Where(x => x != name).OrderBy(_ => random.Next()).Take(3).Select(Text.Of);
+                var wrong = boxes.Where(x => x != name).Shuffled(random).Take(3).Select(Text.Of);
                 var (options, correct) = Shuffle(random, Text.Of(name), wrong);
                 var chord = Shape(LessonContext.Standard, Chord(name));
                 return new Question(b.Ask("box", "Which chord is this?"), new Choose(options, correct), b.Sound([Chord(name)], 70, 3),

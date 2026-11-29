@@ -151,10 +151,10 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         return Chord(beat, chord.Name(), shape.Frets, shape.Fingers, beats, stroke, techniques);
     }
 
-    /// <summary>The part is written in this scale (root pitch class, half steps, name): the highway's scale outlines show it.</summary>
-    public ChartBuilder Scale(int root, int[] intervals, string name)
+    /// <summary>The part is written in <paramref name="scale"/> from <paramref name="root"/> (a pitch class): the highway's scale outlines show it.</summary>
+    public ChartBuilder Scale(int root, Music.Scale scale)
     {
-        _scale = new PartScale(((root % 12) + 12) % 12, intervals, name);
+        _scale = new PartScale(((root % 12) + 12) % 12, scale.Intervals, scale.Name);
         return this;
     }
 

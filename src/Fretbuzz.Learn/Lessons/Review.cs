@@ -60,14 +60,14 @@ internal static class Review
         yield return b.Quiz("values", "Note values", "How long notes last, in beats of 4/4.", 8, (random, i) =>
         {
             var (name, right) = Values[random.Next(Values.Length)];
-            var (options, correct) = Shuffle(random, Text.Of(right), beats.Where(x => x != right).OrderBy(_ => random.Next()).Take(3).Select(Text.Of));
+            var (options, correct) = Shuffle(random, Text.Of(right), beats.Where(x => x != right).Shuffled(random).Take(3).Select(Text.Of));
             return new Question(b.Ask("value", "How many beats does {value} last in 4/4?", Arg("value", name)), new Choose(options, correct));
         });
         string[] counts = ["4", "6", "8", "10", "12", "16"];
         yield return b.Quiz("bars", "Bars", "How many eighth notes fill a bar.", 6, (random, i) =>
         {
             var (signature, right) = Bars[random.Next(Bars.Length)];
-            var (options, correct) = Shuffle(random, Text.Of(right), counts.Where(x => x != right).OrderBy(_ => random.Next()).Take(3).Select(Text.Of));
+            var (options, correct) = Shuffle(random, Text.Of(right), counts.Where(x => x != right).Shuffled(random).Take(3).Select(Text.Of));
             return new Question(b.Ask("bar", "How many eighth notes fill a bar of {signature}?", Arg("signature", signature)), new Choose(options, correct));
         });
     }

@@ -82,7 +82,7 @@ internal static class T3
             var semis = kinds[random.Next(kinds.Length)];
             var (s, f) = LowNote(c, random);
             var figure = Pair(b, s, f, semis, across, named: false);
-            var wrong = kinds.Where(k => k != semis).OrderBy(_ => random.Next()).Take(3).Select(k => Interval(b, k));
+            var wrong = kinds.Where(k => k != semis).Shuffled(random).Take(3).Select(k => Interval(b, k));
             var (options, correct) = Shuffle(random, Interval(b, semis), wrong);
             return new Question(b.Ask("name", "What interval is this, from the gold note up?"), new Choose(options, correct), figure.Sound, figure with { Sound = null });
         });
@@ -277,7 +277,7 @@ internal static class T3
             {
                 int[] kinds = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11];
                 var semis = kinds[random.Next(kinds.Length)];
-                var wrong = kinds.Where(k => k != 12 - semis && k != semis).OrderBy(_ => random.Next()).Take(3).Select(k => Interval(b, k));
+                var wrong = kinds.Where(k => k != 12 - semis && k != semis).Shuffled(random).Take(3).Select(k => Interval(b, k));
                 var (options, correct) = Shuffle(random, Interval(b, 12 - semis), wrong);
                 return new Question(b.Ask("turn", "A {interval} turned over is a...", Arg("interval", IntervalWords(semis))), new Choose(options, correct));
             }),

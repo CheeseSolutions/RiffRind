@@ -102,7 +102,7 @@ public sealed class QuizRun : IDisposable
                 HeardChord = heard;
                 _judgedChord = name;
                 _armed = false;
-                if (heard.Root % 12 == chord.Chord.Root % 12 && heard.Quality.Suffix == chord.Chord.Quality.Suffix) Answered(true);
+                if (heard.SameChord(chord.Chord)) Answered(true);
                 else Missed = true;
                 break;
         }

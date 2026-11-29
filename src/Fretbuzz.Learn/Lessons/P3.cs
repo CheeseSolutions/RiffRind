@@ -52,7 +52,7 @@ internal static class P3
         var order = chords;
         return b.Quiz(name, "Play it from memory", "A chord is named: strum it. The box shows up if it isn't heard right.", chords.Length * 2, (random, i) =>
         {
-            if (i == 0) order = [.. chords.Concat(chords).OrderBy(_ => random.Next())];
+            if (i == 0) order = [.. chords.Concat(chords).Shuffled(random)];
             var chord = Chord(order[i % order.Length]);
             return new Question(b.Shared("q.strum", "Strum {chord}.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(c, chord)));
         });

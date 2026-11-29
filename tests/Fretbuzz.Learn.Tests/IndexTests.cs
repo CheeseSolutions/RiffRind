@@ -83,8 +83,8 @@ public sealed class IndexTests
     {
         var b = new LessonBuilder("T", C, new Dictionary<string, string>());
         var q = Find.Progression(b, "p", "I IV V");
-        Assert.True(q.Weight(new SectionFacts { Progression = "I IV V I IV V", Key = "G major" }) > 0);
-        Assert.Equal(0, q.Weight(new SectionFacts { Progression = "I V IV", Key = "A major" }));
+        Assert.True(q.Weight(new SectionFacts { Progression = "I IV V I IV V", Key = new Music.MusicalKey(7, false) }) > 0);
+        Assert.Equal(0, q.Weight(new SectionFacts { Progression = "I V IV", Key = new Music.MusicalKey(9, false) }));
         var chords = Find.Chords(b, "c", "Em", "Am");
         Assert.True(chords.Weight(new SectionFacts { ChordNames = ["Em", "Am", "C"] }) > chords.Weight(new SectionFacts { ChordNames = ["Em", "Am", "C", "G", "D"] }));
         Assert.Equal(0, chords.Weight(new SectionFacts { ChordNames = ["Em", "C"] }));
@@ -102,7 +102,7 @@ public sealed class IndexTests
             Assert.NotEmpty(step.Queries);
             foreach (var q in step.Queries)
             {
-                var what = q.What(new SectionFacts { Key = "E minor" });
+                var what = q.What(new SectionFacts { Key = new Music.MusicalKey(4, true) });
                 Assert.True(english.ContainsKey(what.Key), what.Key);
             }
         }
@@ -152,12 +152,14 @@ public sealed class FigureSoundTests
 
     [Theory]
     [InlineData(new[] { 40, 45, 50, 55, 59, 64 }, "")]
-    [InlineData(new[] { 38, 45, 50, 55, 59, 64 }, "drop D")]
-    [InlineData(new[] { 39, 44, 49, 54, 58, 63 }, "half step down")]
-    [InlineData(new[] { 38, 43, 48, 53, 57, 62 }, "D standard")]
-    [InlineData(new[] { 38, 43, 50, 55, 59, 62 }, "open G")]
+    [InlineData(new[] { 38, 45, 50, 55, 59, 64 }, "Drop D")]
+    [InlineData(new[] { 39, 44, 49, 54, 58, 63 }, "Half-step down")]
+    [InlineData(new[] { 38, 43, 48, 53, 57, 62 }, "Full-step down")]
+    [InlineData(new[] { 38, 43, 50, 55, 59, 62 }, "Open G")]
     [InlineData(new[] { 35, 40, 45, 50, 55, 59, 64 }, "")]
-    [InlineData(new[] { 36, 43, 48, 53, 57, 62 }, "drop C")]
+    [InlineData(new[] { 36, 43, 48, 53, 57, 62 }, "Drop C")]
+    [InlineData(new[] { 38, 45, 50, 55, 57, 62 }, "DADGAD")]
+    [InlineData(new[] { 40, 45, 50, 55, 59, 63 }, "other")]
     public void Tunings_are_named(int[] tuning, string name) =>
         Assert.Equal(name, Index.SongFacts.TuningName(tuning, Music.Instrument.Guitar));
 }

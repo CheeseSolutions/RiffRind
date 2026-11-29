@@ -84,43 +84,32 @@ internal static class LessonFigures
     {
         var theme = ui.Theme;
         var key = figure.Key;
-        var major = key.Minor ? key.Relative : key;
         var size = Math.Min(area.W * 0.62f, area.H);
         var center = new Vector2(area.X + size / 2, area.Y + area.H / 2);
         var disc = Math.Min(46, size * 0.15f);
         var outer = size / 2 - disc / 2 - 2;
         var inner = outer - disc * 1.12f;
-        var fifths = Music.Harmony.Fifths;
         var own = Music.Harmony.ChordsOf(key);
         Music.ChordSymbol? now = sounding >= 0 && figure.Played is { } played && sounding < played.Count ? played[sounding] : null;
-        for (var i = 0; i < 12; i++)
+        foreach (var cellChord in Learn.Reference.Wheel(key))
         {
-            var angle = MathF.PI * 2 * i / 12 - MathF.PI / 2;
+            var angle = MathF.PI * 2 * cellChord.Place / 12 - MathF.PI / 2;
             var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var pc = fifths[i];
-            for (var ring = 0; ring < 2; ring++)
+            var chord = cellChord.Chord;
+            var minor = chord.Quality.IsMinor;
+            var p = center + dir * (minor ? inner : outer);
+            var r = minor ? disc * 0.86f : disc;
+            var cell = new RectF(p.X - r / 2, p.Y - r / 2, r, r);
+            var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == minor;
+            var fill = lit ? theme.Text : cellChord.Tonic ? theme.Warn : cellChord.InKey ? theme.Accent : theme.Inset;
+            ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
+            var ink = cellChord.InKey || lit ? theme.Background : theme.TextDim;
+            if (!cellChord.InKey) ui.TextIn(cell, cellChord.Name, ink, TextStyle.Small, Align.Center);
+            else
             {
-                var minor = ring == 1;
-                var root = minor ? (pc + 9) % 12 : pc;
-                var chord = new Music.ChordSymbol(root, minor ? Music.ChordQuality.All[1] : Music.ChordQuality.Major);
-                var inKey = Array.IndexOf(own, chord) >= 0;
-                var p = center + dir * (minor ? inner : outer);
-                var r = minor ? disc * 0.86f : disc;
-                var cell = new RectF(p.X - r / 2, p.Y - r / 2, r, r);
-                var tonic = chord.Root == key.Tonic && minor == key.Minor;
-                var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == minor;
-                var fill = lit ? theme.Text : tonic ? theme.Warn : inKey ? theme.Accent : theme.Inset;
-                ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
-                var flats = new Music.MusicalKey(root, minor).PrefersFlats || (!minor && root == 6 && major.PrefersFlats);
-                var name = Music.Notes.PitchClass(root, flats, signs: true) + (minor ? "m" : "");
-                var ink = inKey || lit ? theme.Background : theme.TextDim;
-                if (!inKey) ui.TextIn(cell, name, ink, TextStyle.Small, Align.Center);
-                else
-                {
-                    // The key's own chords carry their numeral under the name.
-                    ui.TextIn(cell with { H = r * 0.58f }, name, ink, TextStyle.Small, Align.Center);
-                    ui.TextIn(cell with { Y = cell.Y + r * 0.46f, H = r * 0.44f }, key.Numeral(chord), ink, TextStyle.Small, Align.Center);
-                }
+                // The key's own chords carry their numeral under the name.
+                ui.TextIn(cell with { H = r * 0.58f }, cellChord.Name, ink, TextStyle.Small, Align.Center);
+                ui.TextIn(cell with { Y = cell.Y + r * 0.46f, H = r * 0.44f }, cellChord.Numeral, ink, TextStyle.Small, Align.Center);
             }
         }
         // Beside the wheel: the key, its chords in order with their numerals.
@@ -135,7 +124,7 @@ internal static class LessonFigures
         {
             var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == chord.Quality.IsMinor;
             ui.TextIn(new RectF(x, y, 56, 22), key.Numeral(chord), lit ? theme.Text : theme.TextDim, TextStyle.Body);
-            ui.TextIn(new RectF(x + 60, y, w - 60, 22), Music.Harmony.Spell(key, chord.Root) + chord.Quality.Suffix, lit ? theme.Text : theme.Accent, TextStyle.Body);
+            ui.TextIn(new RectF(x + 60, y, w - 60, 22), chord.Name(key), lit ? theme.Text : theme.Accent, TextStyle.Body);
             y += 24;
         }
     }

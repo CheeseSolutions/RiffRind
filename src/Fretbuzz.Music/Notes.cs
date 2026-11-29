@@ -25,6 +25,23 @@ public static class Notes
         (signs ? flats ? FlatSigns : SharpSigns : flats ? Flats : Sharps)[((midi % 12) + 12) % 12];
 
     /// <summary>Parses "E2", "C#3", "Eb1", "F#1", "B0" (case-insensitive letter; ♯ and ♭ too).</summary>
+    private const string LetterNames = "CDEFGAB";
+    private static readonly int[] LetterPitches = [0, 2, 4, 5, 7, 9, 11];
+
+    /// <summary>
+    /// <paramref name="pitchClass"/> spelled with the letter <paramref name="letters"/> above <paramref name="from"/>'s
+    /// ("A♯" for a fifth above "D♯"); null when that takes two accidentals.
+    /// </summary>
+    public static string? Above(string from, int pitchClass, int letters, bool signs = true)
+    {
+        var letter = LetterNames.IndexOf(from[0]);
+        if (letter < 0) return null;
+        letter = (letter + letters) % 7;
+        var shift = ((pitchClass - LetterPitches[letter]) % 12 + 18) % 12 - 6;
+        if (Math.Abs(shift) > 1) return null;
+        return LetterNames[letter] + (shift switch { < 0 => signs ? "♭" : "b", > 0 => signs ? "♯" : "#", _ => "" });
+    }
+
     public static int Parse(string name)
     {
         var s = name.Trim();

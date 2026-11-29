@@ -19,7 +19,7 @@ public sealed record SongLink(LibraryEntry Entry, string Part, SectionFacts Sect
 /// </summary>
 public sealed class LearnIndex
 {
-    private const int Version = 5; // 4: chords named with 7♯9, 7♭9, m9, maj9, 11, 13; 5: ♭vii° in minor
+    private const int Version = 6; // 4: chords named with 7♯9, 7♭9, m9, maj9, 11, 13; 5: ♭vii° in minor; 6: keys as values, preset tuning names, chords spelled for the key
     private readonly string _path;
     private readonly SongLibrary _library;
     private readonly ProgressStore _progress;

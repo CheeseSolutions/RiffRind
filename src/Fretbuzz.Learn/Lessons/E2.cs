@@ -40,7 +40,7 @@ internal static class E2
         {
             var c = b.Context;
             var root = random.Next(12);
-            var quality = random.Next(2) == 0 ? ChordQuality.Major : ChordQuality.All[1];
+            var quality = random.Next(2) == 0 ? ChordQuality.Major : ChordQuality.Minor;
             // Root position at first, inversions later.
             var bass = i < 3 ? root : (root + quality.Tones[random.Next(3)]) % 12;
             var chord = new ChordSymbol(root, quality, bass);
@@ -81,7 +81,7 @@ internal static class E2
     private static (int String, int Fret)[] Phrase(LessonContext c, Random random, int length)
     {
         var root = T5.RootAt(c, 3);
-        var shape = ScaleShapes.For(c.Tuning, root, [0, 2, 4, 5, 7, 9, 11])[0];
+        var shape = ScaleShapes.For(c.Tuning, root, Scale.Major.Intervals)[0];
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         var at = byPitch.FindIndex(n => n.Interval == 0);
         // Steps of a second or third, mostly; stays within the first octave and a half.

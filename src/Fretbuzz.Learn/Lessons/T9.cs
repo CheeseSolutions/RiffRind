@@ -11,16 +11,11 @@ namespace Fretbuzz.Learn.Lessons;
 /// </summary>
 internal static class T9
 {
-    internal static readonly int[] Ionian = [0, 2, 4, 5, 7, 9, 11];
-    internal static readonly int[] Dorian = [0, 2, 3, 5, 7, 9, 10];
-    internal static readonly int[] Phrygian = [0, 1, 3, 5, 7, 8, 10];
-    internal static readonly int[] Lydian = [0, 2, 4, 6, 7, 9, 11];
-    internal static readonly int[] Mixolydian = [0, 2, 4, 5, 7, 9, 10];
-    internal static readonly int[] Aeolian = [0, 2, 3, 5, 7, 8, 10];
-    internal static readonly int[] Locrian = [0, 1, 3, 5, 6, 8, 10];
-    internal static readonly int[] HarmonicMinor = [0, 2, 3, 5, 7, 8, 11];
-    internal static readonly int[] MelodicMinor = [0, 2, 3, 5, 7, 9, 11];
-    internal static readonly int[] PhrygianDominant = [0, 1, 4, 5, 7, 8, 10];
+    // (The modes by the names T9 teaches; ionian is the major scale, aeolian the natural minor.)
+    internal static readonly int[] Ionian = Scale.Major.Intervals, Dorian = Scale.Dorian.Intervals, Phrygian = Scale.Phrygian.Intervals,
+        Lydian = Scale.Lydian.Intervals, Mixolydian = Scale.Mixolydian.Intervals, Aeolian = Scale.NaturalMinor.Intervals,
+        Locrian = Scale.Locrian.Intervals, HarmonicMinor = Scale.HarmonicMinor.Intervals, MelodicMinor = Scale.MelodicMinor.Intervals,
+        PhrygianDominant = Scale.PhrygianDominant.Intervals;
 
     /// <summary>The seven modes of the major scale, from its 1st note to its 7th.</summary>
     private static readonly (string Name, int[] Intervals)[] Modes =
@@ -39,11 +34,10 @@ internal static class T9
         _ => b.Shared("mode." + name.Replace(' ', '-'), Reference.Title(name)),
     };
 
-    private static Scale ScaleNamed(string name) => Scale.All.First(s => s.Name == name);
 
     /// <summary>Whether a scale on <paramref name="root"/> is spelled with flats (as the key it sounds like).</summary>
     private static string Name(int root, IReadOnlyList<int> intervals, int pitchClass) =>
-        T5.Name(pitchClass, new MusicalKey(root, intervals.Contains(3)).PrefersFlats);
+        T5.Name(pitchClass, new MusicalKey(root, Scale.SoundsMinor(intervals)).PrefersFlats);
 
     /// <summary>The mode's shape from its root at fret <paramref name="fret"/> of the lowest string, up to two octaves above the root.</summary>
     private static List<ShapeNote> Shape(LessonContext c, int root, int[] intervals, int fret)
@@ -66,7 +60,7 @@ internal static class T9
     /// <summary>A mode's run over a drone of its root.</summary>
     private static ChartBuilder OverDrone(LessonBuilder b, int root, int[] intervals, string name, int fret, double bpm = 80)
     {
-        var chart = b.Chart(bpm).Scale(root, intervals, name);
+        var chart = b.Chart(bpm).Scale(root, new Scale(name, intervals));
         var end = UpAndDown(chart, Shape(b.Context, root, intervals, fret));
         chart.Drone(0, root, Math.Ceiling(end / 4) * 4);
         return chart;
@@ -151,7 +145,7 @@ internal static class T9
                 "Play {parent} major from its 2nd note, {d}, up to the next {d}: the same seven notes, but now {d} is home and " +
                 "the scale sounds minor. That is a mode: the major scale's notes with another of them as home.\n\n" +
                 "Hear {d} dorian, up one octave.",
-                Reference.ScaleStrip(b, d, ScaleNamed("dorian")), Arg("parent", spelled[0]), Arg("d", spelled[1])),
+                Reference.ScaleStrip(b, d, Scale.Dorian), Arg("parent", spelled[0]), Arg("d", spelled[1])),
             b.Read("seven", "Seven modes",
                 "Each note of the major scale gives a mode:\n\n" +
                 "1st ionian (the major scale itself)\n2nd dorian\n3rd phrygian\n4th lydian\n5th mixolydian\n" +
@@ -170,7 +164,7 @@ internal static class T9
             {
                 var k = random.Next(7);
                 var right = ModeName(b, Modes[k].Name);
-                var wrong = Enumerable.Range(0, 7).Where(x => x != k).OrderBy(_ => random.Next()).Take(3).Select(x => ModeName(b, Modes[x].Name));
+                var wrong = Enumerable.Range(0, 7).Where(x => x != k).Shuffled(random).Take(3).Select(x => ModeName(b, Modes[x].Name));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("which", "The major scale from its {n} note is…", Arg("n", Ordinals[k])), new Choose(options, correct));
             }),
@@ -180,7 +174,7 @@ internal static class T9
                 var k = 1 + random.Next(6);
                 var root = Harmony.Spell(home, (home.Tonic + Ionian[k]) % 12);
                 var right = Text.Of(home.Name());
-                var wrong = easy.Where(x => x != home.Tonic).OrderBy(_ => random.Next()).Take(3).Select(x => Text.Of(new MusicalKey(x, false).Name()));
+                var wrong = easy.Where(x => x != home.Tonic).Shuffled(random).Take(3).Select(x => Text.Of(new MusicalKey(x, false).Name()));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("parent", "{root} {mode} has the notes of…", Arg("root", root), Arg("mode", Modes[k].Name)), new Choose(options, correct));
             }),
@@ -194,14 +188,14 @@ internal static class T9
         var c = b.Context;
         var root = T5.RootAt(c, 5);
         var minor = new MusicalKey(root, true);
-        var i = new ChordSymbol(root, ChordQuality.Find("m")!);
+        var i = new ChordSymbol(root, ChordQuality.Minor);
         var iv = new ChordSymbol((root + 5) % 12, ChordQuality.Major);
         var shape = Shape(c, root, Dorian, 5);
-        var loop = b.Chart(80).Scale(root, Dorian, "dorian");
+        var loop = b.Chart(80).Scale(root, Scale.Dorian);
         var end = UpAndDown(loop, shape);
         for (var bar = 0; bar * 4 < end; bar++) loop.Backing(bar * 4, bar % 2 == 0 ? i : iv, 4);
         // A lick over the two chords that leans on the 6 (index 5), the 3rd of the IV.
-        var lick = b.Chart(80).Scale(root, Dorian, "dorian");
+        var lick = b.Chart(80).Scale(root, Scale.Dorian);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 16.0;
@@ -218,7 +212,7 @@ internal static class T9
                 "Dorian is 1 2 ♭3 4 5 6 ♭7: the natural minor with its 6 raised. That one note lifts it: still minor, but warmer " +
                 "and less sad. Funk, soul, Santana, a lot of rock and jazz.\n\n" +
                 "Hear {r} dorian up one octave.",
-                Reference.ScaleStrip(b, root, ScaleNamed("dorian")), Arg("r", name)),
+                Reference.ScaleStrip(b, root, Scale.Dorian), Arg("r", name)),
             b.Read("chords", "Its two chords",
                 "Its sound lives in two chords: {i} on the root and {iv} a fourth up. A major IV in a minor key holds the dorian 6 " +
                 "({six} is its 3rd), so the two together say dorian.\n\n" +
@@ -242,11 +236,11 @@ internal static class T9
         var key = new MusicalKey(root, false);
         var chords = T6.Prog(key, "I ♭VII IV I");
         var shape = Shape(c, root, Mixolydian, 5);
-        var loop = b.Chart(80).Scale(root, Mixolydian, "mixolydian");
+        var loop = b.Chart(80).Scale(root, Scale.Mixolydian);
         var end = UpAndDown(loop, shape);
         for (var bar = 0; bar * 4 < end; bar++) loop.Backing(bar * 4, chords[bar % 4], 4);
         // A line through the changes: 1 3 5 ♭7 over I, the ♭7 over ♭VII, the 4 and 6 over IV, home.
-        var riff = b.Chart(80).Scale(root, Mixolydian, "mixolydian");
+        var riff = b.Chart(80).Scale(root, Scale.Mixolydian);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 16.0;
@@ -264,7 +258,7 @@ internal static class T9
                 "Mixolydian is 1 2 3 4 5 6 ♭7: the major scale with its 7 lowered. Bright like major, but bluesy and never quite " +
                 "settled: rock riffs, jam bands, folk tunes.\n\n" +
                 "Hear {r} mixolydian up one octave.",
-                Reference.ScaleStrip(b, root, ScaleNamed("mixolydian")), Arg("r", name)),
+                Reference.ScaleStrip(b, root, Scale.Mixolydian), Arg("r", name)),
             b.Read("chords", "The ♭VII",
                 "The ♭7 makes the chord a whole step below the root a major one: {chords}, the classic mixolydian rock move.\n\n" +
                 "Hear it.",
@@ -289,7 +283,7 @@ internal static class T9
         var lydian = OverDrone(b, lyd, Lydian, "lydian", 3);
         var shape = Shape(c, phr, Phrygian, 0);
         // A phrygian riff on the low strings: the root, the ♭2 above it, the ♭3, back.
-        var riff = b.Chart(90).Scale(phr, Phrygian, "phrygian");
+        var riff = b.Chart(90).Scale(phr, Scale.Phrygian);
         var at = 0.0;
         for (var bar = 0; bar < 3; bar++) at = Line(riff, at, shape, (0, .5), (0, .5), (1, 1), (0, .5), (0, .5), (2, .5), (1, .5));
         Line(riff, at, shape, (0, 4));
@@ -301,12 +295,12 @@ internal static class T9
                 "Lydian is 1 2 3 ♯4 5 6 7: the major scale with its 4 raised. The ♯4 floats instead of resting: dreamy, open, " +
                 "film music and Steve Vai.\n\n" +
                 "Hear {l} lydian up one octave.",
-                Reference.ScaleStrip(b, lyd, ScaleNamed("lydian")), Arg("l", L)),
+                Reference.ScaleStrip(b, lyd, Scale.Lydian), Arg("l", L)),
             b.Read("phrygian", "Phrygian: the ♭2",
                 "Phrygian is 1 ♭2 ♭3 4 5 ♭6 ♭7: the natural minor with its 2 lowered. The ♭2 a half step above the root is dark " +
                 "and tense: flamenco, and countless metal riffs.\n\n" +
                 "Hear {p} phrygian up one octave.",
-                Reference.ScaleStrip(b, phr, ScaleNamed("phrygian")), Arg("p", P)),
+                Reference.ScaleStrip(b, phr, Scale.Phrygian), Arg("p", P)),
             b.Watch("lydian.watch", "Lydian over a drone", "{l} lydian over a drone of {l}: listen for the ♯4.", b.Exercise(lydian, T5.ScaleView), Arg("l", L)),
             b.Try("lydian.try", "Your turn", "{l} lydian up and down over the drone.", b.Exercise(lydian, T5.ScaleView), Arg("l", L)),
             b.Try("phrygian.try", "A phrygian riff", "Over a drone of {p}: the root, the ♭2 just above it, now and then the ♭3, always back to the root; the last bar rests on it.", b.Exercise(riff, T5.ScaleView), Arg("p", P)),
@@ -333,7 +327,7 @@ internal static class T9
                 "diminished: there is no stable home to come back to. That is why whole songs in locrian are rare; it turns up " +
                 "in short metal riffs over a ♭5.\n\n" +
                 "Hear {r} locrian up one octave.",
-                Reference.ScaleStrip(b, root, ScaleNamed("locrian")), Arg("r", name)),
+                Reference.ScaleStrip(b, root, Scale.Locrian), Arg("r", name)),
             b.Watch("watch", "Over a drone", "{r} locrian over a drone of {r}: listen for the ♭5 and how the run never settles.", b.Exercise(chart, T5.ScaleView), Arg("r", name)),
             b.Quiz("quiz", "Locrian", "What makes it what it is.", 3, (random, i) =>
             {
@@ -354,7 +348,7 @@ internal static class T9
                     {
                         var home = new MusicalKey(easy[random.Next(easy.Length)], false);
                         var right = Text.Of(home.Name());
-                        var wrong = easy.Where(x => x != home.Tonic).OrderBy(_ => random.Next()).Take(3).Select(x => Text.Of(new MusicalKey(x, false).Name()));
+                        var wrong = easy.Where(x => x != home.Tonic).Shuffled(random).Take(3).Select(x => Text.Of(new MusicalKey(x, false).Name()));
                         var (options, correct) = Shuffle(random, right, wrong);
                         return new Question(b.Ask("parent", "{root} locrian has the notes of…", Arg("root", Harmony.Spell(home, (home.Tonic + 11) % 12))), new Choose(options, correct));
                     }
@@ -370,12 +364,12 @@ internal static class T9
         var c = b.Context;
         var root = T5.RootAt(c, 5);
         var minor = new MusicalKey(root, true);
-        var i = new ChordSymbol(root, ChordQuality.Find("m")!);
+        var i = new ChordSymbol(root, ChordQuality.Minor);
         var five = new ChordSymbol((root + 7) % 12, ChordQuality.Major);
-        var fiveMinor = new ChordSymbol((root + 7) % 12, ChordQuality.Find("m")!);
+        var fiveMinor = new ChordSymbol((root + 7) % 12, ChordQuality.Minor);
         // The shape from the 7 below the root, so the lick can end 7 → 1.
         var shape = T10.ThreePerString(c, root, HarmonicMinor, 6, 4);
-        var lick = b.Chart(70).Scale(root, HarmonicMinor, "harmonic minor");
+        var lick = b.Chart(70).Scale(root, Scale.HarmonicMinor);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 12.0;
@@ -400,7 +394,7 @@ internal static class T9
                 "Harmonic minor is 1 2 ♭3 4 5 ♭6 7: the natural minor with its 7 raised. Between the ♭6 and the 7 is a step " +
                 "and a half, the exotic gap of classical and neo-classical metal.\n\n" +
                 "Hear {r} harmonic minor up one octave.",
-                Reference.ScaleStrip(b, root, ScaleNamed("harmonic minor")), Arg("r", r)),
+                Reference.ScaleStrip(b, root, Scale.HarmonicMinor), Arg("r", r)),
             b.Read("five", "A major V",
                 "Why raise the 7: it makes the V chord major. In {r} minor the V becomes {v} instead of {vm}, and its 3rd, " +
                 "{seven}, is a half step below the root, pulling hard to {i}.\n\n" +
@@ -411,7 +405,7 @@ internal static class T9
                 "Play harmonic minor from its 5th and you get phrygian dominant: 1 ♭2 3 4 5 ♭6 ♭7. It's the sound of flamenco, " +
                 "Middle Eastern melodies and many metal riffs, usually over a major chord on its root ({v}).\n\n" +
                 "Hear {five} phrygian dominant up one octave.",
-                Reference.ScaleStrip(b, (root + 7) % 12, ScaleNamed("phrygian dominant")), Arg("v", T6.Named(minor, five)), Arg("five", fifth)),
+                Reference.ScaleStrip(b, (root + 7) % 12, Scale.PhrygianDominant), Arg("v", T6.Named(minor, five)), Arg("five", fifth)),
             b.Watch("watch", "A neo-classical lick", "Down {r} harmonic minor in threes over {i} and {v}, then the raised 7 up to the root.", b.Exercise(lick, T5.ScaleView),
                 Arg("r", r), Arg("i", T6.Named(minor, i)), Arg("v", T6.Named(minor, five))),
             b.Try("try", "Your turn", "Slowly first: three notes to a beat, the hand still.", b.Exercise(lick, T5.ScaleView)),
@@ -440,7 +434,7 @@ internal static class T9
                 "Classical melodies raise them going up and use the natural minor coming down. Jazz uses it both ways, and its " +
                 "modes give the sounds played over altered dominant chords.\n\n" +
                 "Hear {r} melodic minor up one octave.",
-                Reference.ScaleStrip(b, root, ScaleNamed("melodic minor")), Arg("r", r)),
+                Reference.ScaleStrip(b, root, Scale.MelodicMinor), Arg("r", r)),
             b.Read("three", "Three minors",
                 "From the same root: natural minor has ♭6 and ♭7; harmonic minor ♭6 and 7; melodic minor 6 and 7. The bottom of " +
                 "the scale stays; only the top changes."),
@@ -450,7 +444,7 @@ internal static class T9
                 var k = random.Next(scales.Length);
                 var formula = string.Join(" ", scales[k].Intervals.Select(x => ScaleShapes.Degree(x, scales[k].Intervals)));
                 var right = ModeName(b, scales[k].Name);
-                var wrong = Enumerable.Range(0, scales.Length).Where(x => x != k).OrderBy(_ => random.Next()).Take(3).Select(x => ModeName(b, scales[x].Name));
+                var wrong = Enumerable.Range(0, scales.Length).Where(x => x != k).Shuffled(random).Take(3).Select(x => ModeName(b, scales[x].Name));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("formula", "Which scale is {formula}?", Arg("formula", formula)), new Choose(options, correct));
             }),

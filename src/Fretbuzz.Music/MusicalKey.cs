@@ -36,16 +36,28 @@ public readonly record struct MusicalKey(int Tonic, bool Minor)
     /// </summary>
     public string Numeral(ChordSymbol chord, bool signs = true)
     {
-        var interval = ((chord.Root - Tonic) % 12 + 12) % 12;
-        var (degree, shift) = (Minor ? MinorDegrees : MajorDegrees)[interval];
         var quality = chord.Quality;
-        // Without a third (power chords, sus) the numeral takes the case of the key's own chord on that degree:
-        // E5 in E minor is i5, G5 is III5; off the scale it is major, as borrowed chords mostly are (♭VII5).
-        var minor = quality.HasThird ? quality.IsMinor : shift == 0 && (Minor ? MinorTriads : MajorTriads)[degree];
-        if (interval == 6 && minor) (degree, shift) = (3, 1);                // ♯iv°, not ♭v°
+        var (degree, shift, minor) = DegreeOf(chord.Root, quality);
         if (degree == 6 && RaisedSeventh(this, quality)) shift--;          // vii° counts from the raised seventh
         var accidental = shift switch { < 0 => signs ? "♭" : "b", > 0 => signs ? "♯" : "#", _ => "" };
         return accidental + (minor ? Lower : Upper)[degree] + quality.NumeralSuffix;
+    }
+
+    /// <summary>
+    /// Which degree of the key (0–6) <paramref name="pitchClass"/> is, and its accidental against the key's scale
+    /// (−1 lowered, +1 raised): what a numeral writes and what a spelling follows (<see cref="Harmony.Spell"/>).
+    /// With a chord's <paramref name="quality"/>: whether its numeral is lower case, and a minor chord a tritone up is
+    /// the raised fourth's (♯iv°), not the lowered fifth's.
+    /// </summary>
+    internal (int Degree, int Shift, bool Minor) DegreeOf(int pitchClass, ChordQuality? quality = null)
+    {
+        var interval = ((pitchClass - Tonic) % 12 + 12) % 12;
+        var (degree, shift) = (Minor ? MinorDegrees : MajorDegrees)[interval];
+        // Without a third (power chords, sus) the numeral takes the case of the key's own chord on that degree:
+        // E5 in E minor is i5, G5 is III5; off the scale it is major, as borrowed chords mostly are (♭VII5).
+        var minor = quality is null ? false : quality.HasThird ? quality.IsMinor : shift == 0 && (Minor ? MinorTriads : MajorTriads)[degree];
+        if (interval == 6 && minor) (degree, shift) = (3, 1);                // ♯iv°, not ♭v°
+        return (degree, shift, minor);
     }
 
     /// <summary>

@@ -56,7 +56,7 @@ internal static class T7
                 var moved = to - from;
                 var target = c.NoteName(0, to);
                 var right = Text.Of($"{to}");
-                var wrong = new[] { to - 1, to + 1, to + 2, to - 2 }.Where(x => x > 0).OrderBy(_ => random.Next()).Take(3).Select(x => Text.Of($"{x}"));
+                var wrong = new[] { to - 1, to + 1, to + 2, to - 2 }.Where(x => x > 0).Shuffled(random).Take(3).Select(x => Text.Of($"{x}"));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("move", "A riff starts at fret {from} on the {s0} string ({note}). Which fret starts it from {target}?",
                     Arg("from", from), Arg("note", c.NoteName(0, from)), Arg("target", target)), new Choose(options, correct), Figure: Dot(c, 0, from, 12));
@@ -97,7 +97,7 @@ internal static class T7
     private static double PlaceTune(ChartBuilder chart, double beat, int root)
     {
         var c = chart.Context;
-        var shape = ScaleShapes.For(c.Tuning, root, [0, 2, 4, 5, 7, 9, 11])[0];
+        var shape = ScaleShapes.For(c.Tuning, root, Scale.Major.Intervals)[0];
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         var start = byPitch.FindIndex(n => n.Interval == 0);
         chart.Hand(beat, Math.Max(1, shape.LowFret));
@@ -136,7 +136,7 @@ internal static class T7
                 var p = progressions[random.Next(progressions.Length)];
                 var right = Text.Of(Names(to, Prog(to, p), "  "));
                 var wrong = new[] { 2, 5, 7, 10, 9 }.Select(d => new MusicalKey((to.Tonic + d) % 12, false)).Where(k => k.Tonic != from.Tonic)
-                    .OrderBy(_ => random.Next()).Take(3).Select(k => Text.Of(Names(k, Prog(k, p), "  ")));
+                    .Shuffled(random).Take(3).Select(k => Text.Of(Names(k, Prog(k, p), "  ")));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("move", "{chords} in {from}: what is it in {to}?", Arg("chords", Names(from, Prog(from, p), "  ")), Arg("from", from.Name()), Arg("to", to.Name())),
                     new Choose(options, correct));
@@ -232,7 +232,7 @@ internal static class T7
             var fret = random.Next(8);
             var name = Notes.PitchClass(2 + fret, (2 + fret) % 12 is 3 or 8 or 10, signs: true) + "5";
             var right = Text.Of(name);
-            var wrong = new[] { 1, 2, -1, 5, 7 }.Select(d => Notes.PitchClass(2 + fret + d, (2 + fret + d) % 12 is 3 or 8 or 10, signs: true) + "5").Distinct().Where(x => x != name).OrderBy(_ => random.Next()).Take(3).Select(Text.Of);
+            var wrong = new[] { 1, 2, -1, 5, 7 }.Select(d => Notes.PitchClass(2 + fret + d, (2 + fret + d) % 12 is 3 or 8 or 10, signs: true) + "5").Distinct().Where(x => x != name).Shuffled(random).Take(3).Select(Text.Of);
             var (options, correct) = Shuffle(random, right, wrong);
             return new Question(b.Ask("drop", "In drop D, one finger across the three lowest strings at fret {fret} plays…", Arg("fret", fret)), new Choose(options, correct));
         }));

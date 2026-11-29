@@ -35,9 +35,8 @@ public static class ScaleShapes
     public static int[] PentatonicOf(IReadOnlyList<int> intervals)
     {
         if (intervals.Count == 5) return [.. intervals];
-        var minor = intervals.Contains(3) && !intervals.Contains(4);
-        int[] penta = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
-        if (penta.All(intervals.Contains)) return penta;
+        var penta = Scale.SoundsMinor(intervals) ? Scale.MinorPentatonic.Intervals : Scale.MajorPentatonic.Intervals;
+        if (penta.All(intervals.Contains)) return [.. penta];
         // A scale that holds neither pentatonic (locrian's ♭5, harmonic minor's 7, phrygian dominant's ♭2): its own five
         // notes nearest to a pentatonic's places, root, third, fourth, fifth, seventh.
         int[][] places = [[0], [3, 4, 2, 1], [5, 6, 4], [7, 6, 8], [10, 11, 9, 8]];
@@ -134,6 +133,45 @@ public static class ScaleShapes
             for (var f = 0; f <= frets; f++)
                 if (intervals.Contains(Interval(tuning[s] + f, root))) notes.Add(new ShapeNote(s, f, Interval(tuning[s] + f, root)));
         return notes;
+    }
+
+    /// <summary>
+    /// A seven-note scale's three-notes-per-string shape: from the scale's <paramref name="degree"/>-th note (0 the
+    /// root) at the first fret from <paramref name="fromFret"/> on the lowest string, then the scale upward, three notes
+    /// a string. Notes in pitch order.
+    /// </summary>
+    public static List<ShapeNote> ThreePerString(int[] tuning, int root, IReadOnlyList<int> scale, int degree, int fromFret)
+    {
+        int Interval(int p) => ((p - root) % 12 + 12) % 12;
+        var p = tuning[0] + fromFret;
+        while (Interval(p) != scale[degree]) p++;
+        var notes = new List<ShapeNote>();
+        for (var s = 0; s < tuning.Length; s++)
+            for (var k = 0; k < 3; k++)
+            {
+                notes.Add(new ShapeNote(s, p - tuning[s], Interval(p)));
+                do p++; while (!scale.Contains(Interval(p)));
+            }
+        // A string tuned far down (drop tunings) can put a note below the nut: up an octave.
+        if (notes.Min(n => n.Fret) < 0) notes = [.. notes.Select(n => n with { Fret = n.Fret + 12 })];
+        return notes;
+    }
+
+    /// <summary>
+    /// The fretting finger of each note of a shape: per string, one finger per fret from the string's first note
+    /// (three notes a string: 1-2-4 for whole-whole and half-whole, 1-3-4 for whole-half); open strings none.
+    /// </summary>
+    public static int FingerOf(IReadOnlyList<ShapeNote> shape, ShapeNote note)
+    {
+        if (note.Fret == 0) return -1;
+        var frets = shape.Where(n => n.String == note.String).Select(n => n.Fret).Order().ToArray();
+        if (frets[0] == 0) return Math.Clamp(note.Fret, 1, 4);
+        var low = frets[0];
+        if (frets.Length != 3) return Math.Clamp(note.Fret - low + 1, 1, 4);
+        var span = frets[2] - low;
+        if (note.Fret == low) return 1;
+        if (note.Fret == frets[2]) return span >= 3 ? 4 : 3;
+        return note.Fret - low == 1 ? 2 : span >= 4 ? 2 : 3;
     }
 
     private static readonly string[] DegreeNames = ["1", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"];

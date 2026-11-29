@@ -3,20 +3,37 @@ namespace Fretbuzz.Music;
 /// <summary>A scale by its notes as semitones above the root; <see cref="Name"/> follows the root ("minor pentatonic").</summary>
 public sealed record Scale(string Name, int[] Intervals)
 {
+    public static readonly Scale MinorPentatonic = new("minor pentatonic", [0, 3, 5, 7, 10]), MajorPentatonic = new("major pentatonic", [0, 2, 4, 7, 9]),
+        Blues = new("blues", [0, 3, 5, 6, 7, 10]), MajorBlues = new("major blues", [0, 2, 3, 4, 7, 9]),
+        NaturalMinor = new("natural minor", [0, 2, 3, 5, 7, 8, 10]), Major = new("major", [0, 2, 4, 5, 7, 9, 11]),
+        Dorian = new("dorian", [0, 2, 3, 5, 7, 9, 10]), Mixolydian = new("mixolydian", [0, 2, 4, 5, 7, 9, 10]),
+        HarmonicMinor = new("harmonic minor", [0, 2, 3, 5, 7, 8, 11]), Phrygian = new("phrygian", [0, 1, 3, 5, 7, 8, 10]),
+        Lydian = new("lydian", [0, 2, 4, 6, 7, 9, 11]), MelodicMinor = new("melodic minor", [0, 2, 3, 5, 7, 9, 11]),
+        PhrygianDominant = new("phrygian dominant", [0, 1, 4, 5, 7, 8, 10]), Locrian = new("locrian", [0, 1, 3, 5, 6, 8, 10]);
+
     /// <summary>The scales a passage is named by, fewest notes first.</summary>
     public static readonly IReadOnlyList<Scale> All =
     [
-        new("minor pentatonic", [0, 3, 5, 7, 10]), new("major pentatonic", [0, 2, 4, 7, 9]),
-        new("blues", [0, 3, 5, 6, 7, 10]), new("major blues", [0, 2, 3, 4, 7, 9]),
-        new("natural minor", [0, 2, 3, 5, 7, 8, 10]), new("major", [0, 2, 4, 5, 7, 9, 11]),
-        new("dorian", [0, 2, 3, 5, 7, 9, 10]), new("mixolydian", [0, 2, 4, 5, 7, 9, 10]),
-        new("harmonic minor", [0, 2, 3, 5, 7, 8, 11]), new("phrygian", [0, 1, 3, 5, 7, 8, 10]),
-        new("lydian", [0, 2, 4, 6, 7, 9, 11]), new("melodic minor", [0, 2, 3, 5, 7, 9, 11]),
-        new("phrygian dominant", [0, 1, 4, 5, 7, 8, 10]), new("locrian", [0, 1, 3, 5, 6, 8, 10]),
+        MinorPentatonic, MajorPentatonic, Blues, MajorBlues, NaturalMinor, Major, Dorian, Mixolydian,
+        HarmonicMinor, Phrygian, Lydian, MelodicMinor, PhrygianDominant, Locrian,
     ];
 
+    /// <summary>The major or natural minor scale: a key's.</summary>
+    public static Scale Of(MusicalKey key) => key.Minor ? NaturalMinor : Major;
+
+    /// <summary>The scale called <paramref name="name"/> ("minor pentatonic"), or null.</summary>
+    public static Scale? Named(string name)
+    {
+        foreach (var s in All)
+            if (s.Name == name) return s;
+        return null;
+    }
+
     /// <summary>Whether the scale has a minor third (and so suits a minor key).</summary>
-    public bool IsMinor => Array.IndexOf(Intervals, 3) >= 0 && Array.IndexOf(Intervals, 4) < 0;
+    public bool IsMinor => SoundsMinor(Intervals);
+
+    /// <summary>Whether notes (semitones above a root) have a minor third and no major one: the one rule for "minor".</summary>
+    public static bool SoundsMinor(IReadOnlyList<int> intervals) => intervals.Contains(3) && !intervals.Contains(4);
 
     public bool Has(int interval) => Array.IndexOf(Intervals, (interval % 12 + 12) % 12) >= 0;
 }

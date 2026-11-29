@@ -13,7 +13,12 @@ namespace Fretbuzz.Game;
 /// <see cref="Wanders"/>: the passage moves along the neck, more than a hand spans, so only the frets around the hand
 /// are worth showing at any time.
 /// </summary>
-public sealed record ScalePhrase(double Start, double End, string Name, PhraseRange Range, bool Repeats, ScalePosition[] Positions, bool Wanders);
+public sealed record ScalePhrase(double Start, double End, string Name, PhraseRange Range, bool Repeats, ScalePosition[] Positions, bool Wanders)
+{
+    /// <summary>The scale's root (a pitch class) and the scale; <see cref="Name"/> is both as the key spells them.</summary>
+    public int Root { get; init; }
+    public Scale Scale { get; init; } = Scale.Major;
+}
 
 /// <summary>
 /// Where a passage runs: its first and last notes and its lowest and highest (MIDI, spelt with flats when the key
@@ -106,14 +111,14 @@ public sealed class ChartTheory
         for (var a = 0; a < Arpeggios.Length; a++)
         {
             var held = Arpeggios[a];
-            ArpeggioNames[a] = held.Chord is { } chord ? chord.Name(KeyAt(held.Start)?.PrefersFlats ?? false) : "";
+            ArpeggioNames[a] = held.Chord is { } chord ? (KeyAt(held.Start) is { } k ? chord.Name(k) : chord.Name()) : "";
             var positions = new List<ScalePosition>();
             for (var s = 0; s < held.Shape.Frets.Length && s < track.Tuning.Length; s++)
             {
                 if (held.Shape.Frets[s] < 0) continue;
                 var interval = held.Chord is { } c ? track.Tuning[s] + held.Shape.Frets[s] - c.Root : 0;
                 positions.Add(new ScalePosition(s, held.Shape.Frets[s], held.Chord is not null && (interval % 12 + 12) % 12 == 0,
-                    held.Chord is { } c2 ? ScaleShapes.Degree(interval, c2.Quality.Tones) : ""));
+                    held.Chord is { } c2 ? c2.Quality.Degree(interval) : ""));
             }
             ArpeggioPositions[a] = [.. positions];
         }
@@ -170,7 +175,7 @@ public sealed class ChartTheory
         ChordSymbol? symbol = ChordSymbol.Parse(shape.Name) is { } written && ChordNamer.Fits(written, span) ? written : null;
         if (symbol is null && !muted) symbol = ChordNamer.FromPitches(span);
         if (symbol is not { } chordSymbol) return (shape.Name.Trim(), "");
-        var name = chordSymbol.Name(key?.PrefersFlats ?? false);
+        var name = key is { } inKey ? chordSymbol.Name(inKey) : chordSymbol.Name();
         return (name, key is { } k && !muted ? k.Numeral(chordSymbol) : "");
     }
 
@@ -192,7 +197,7 @@ public sealed class ChartTheory
             {
                 var previous = phrases.Count > 0 ? phrases[^1] : null;
                 var repeats = previous is not null && previous.Name == named.Name && run[0].Time - previous.End < 8;
-                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Range, repeats, named.Positions, named.Wanders));
+                phrases.Add(new ScalePhrase(run[0].Time, end, named.Name, named.Range, repeats, named.Positions, named.Wanders) { Root = named.Root, Scale = named.Scale });
             }
             run.Clear();
         }
@@ -223,7 +228,7 @@ public sealed class ChartTheory
         return [.. phrases];
     }
 
-    private (string Name, PhraseRange Range, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
+    private (string Name, int Root, Scale Scale, PhraseRange Range, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
     {
         Span<double> weights = stackalloc double[12];
         for (var i = 0; i < run.Count; i++)
@@ -238,7 +243,7 @@ public sealed class ChartTheory
         var given = track.Scale is { } ps ? (Root: ps.Root, Scale: new Scale(ps.Name, ps.Intervals)) : ((int Root, Scale Scale)?)null;
         if ((given ?? ScaleFinder.Best(weights, key)) is not { } found) return null;
         var flats = key?.PrefersFlats ?? false;
-        var name = $"{Notes.PitchClass(found.Root, flats, signs: true)} {found.Scale.Name}";
+        var name = $"{(key is { } k ? Harmony.Spell(k, found.Root) : Notes.PitchClass(found.Root, signs: true))} {found.Scale.Name}";
 
         int first = track.Pitch(run[0]), last = track.Pitch(run[^1]), low = int.MaxValue, high = int.MinValue;
         int lowFret = int.MaxValue, highFret = int.MinValue;
@@ -254,7 +259,7 @@ public sealed class ChartTheory
         }
         var wanders = lowFret <= highFret && highFret - lowFret > HandSpan;
         var range = new PhraseRange(first, last, low, high, lowFret, highFret, flats, HandStays: lowFret <= highFret && !wanders);
-        return (name, range, Positions(track, found.Root, found.Scale, lowFret, highFret, open), wanders);
+        return (name, found.Root, found.Scale, range, Positions(track, found.Root, found.Scale, lowFret, highFret, open), wanders);
     }
 
     /// <summary>

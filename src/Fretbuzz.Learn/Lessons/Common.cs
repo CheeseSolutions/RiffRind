@@ -177,6 +177,12 @@ internal static class Common
         return (all, Array.IndexOf(all, right));
     }
 
+    /// <summary>
+    /// <paramref name="items"/> in a random order (a pool to take wrong answers from, an order to ask in). The random
+    /// numbers are drawn one per item as they are enumerated, so a seeded quiz asks the same.
+    /// </summary>
+    public static IOrderedEnumerable<T> Shuffled<T>(this IEnumerable<T> items, Random random) => items.OrderBy(_ => random.Next());
+
     /// <summary>A note picked low on the neck: string 0–1 (the root strings), fret 1–7.</summary>
     public static (int String, int Fret) LowNote(LessonContext c, Random random) => (random.Next(Math.Min(2, c.Strings)), 1 + random.Next(7));
 

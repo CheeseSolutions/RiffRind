@@ -16,16 +16,11 @@ internal static class T8
 {
     // ---- Helpers ------------------------------------------------------------------------------------------------
 
-    /// <summary>A chord's name as written in the lessons: "Bm7♭5", "E7♯9".</summary>
-    internal static string Pretty(string name) => name.Replace("b5", "♭5").Replace("#9", "♯9").Replace("b9", "♭9");
-
-    internal static string Pretty(ChordSymbol chord, bool flats = false) => Pretty(chord.Name(flats));
-
     /// <summary>Chord boxes with the lessons' names, easiest fingering each, and their sound (on a bass: a guitar's).</summary>
     private static ChordFigure Boxes(LessonBuilder b, params string[] names)
     {
         var c = SoundContext(b.Context);
-        return Figure(b, names.Select(n => (Pretty(n), Shape(c, Chord(n)))));
+        return Figure(b, names.Select(n => (Chord(n).Name(), Shape(c, Chord(n)))));
     }
 
     /// <summary>A figure of given shapes with a sound that strikes exactly them, one after the other.</summary>
@@ -37,65 +32,11 @@ internal static class T8
         return new ChordFigure(list, list.Count > 0 ? b.Sound(chart) : null);
     }
 
-    /// <summary>
-    /// <paramref name="chord"/> as a closed shape (no open strings) with its root lowest, on string <paramref name="s"/>,
-    /// as low on the neck as there is one; null when there is none within reach.
-    /// </summary>
-    internal static ChordFingering? Rooted(LessonContext c, ChordSymbol chord, int s)
-    {
-        if (c.IsBass || s >= c.Strings) return null;
-        return ChordFingerings.For(chord, c.AsTuning, 16)
-            .Where(f => Array.FindIndex(f.Frets, x => x >= 0) == s && !f.Frets.Contains(0) && f.Frets.Max() <= 15)
-            .OrderBy(f => f.Position).FirstOrDefault();
-    }
-
-    /// <summary>
-    /// One note of <paramref name="chord"/> per string from string <paramref name="from"/> up, the tones in
-    /// <paramref name="tones"/> order (half steps above the root, lowest string first), within four frets, no open
-    /// strings, as low as it goes from fret <paramref name="minFret"/>; null when the strings don't allow it.
-    /// </summary>
-    internal static ChordFingering? Stack(LessonContext c, ChordSymbol chord, int from, int[] tones, int minFret = 1)
-    {
-        if (c.IsBass || from < 0 || from + tones.Length > c.Strings) return null;
-        for (var p = minFret; p <= 12; p++)
-        {
-            var frets = Enumerable.Repeat(-1, c.Strings).ToArray();
-            var ok = true;
-            for (var k = 0; k < tones.Length && ok; k++)
-            {
-                var s = from + k;
-                var pc = (chord.Root + tones[k]) % 12;
-                var f = Enumerable.Range(p, 4).FirstOrDefault(x => (c.Tuning[s] + x) % 12 == pc, -1);
-                ok = f >= 0;
-                frets[s] = f;
-            }
-            if (!ok || frets.Where(x => x >= 0).Min() != p) continue;
-            var fingers = new int[c.Strings];
-            if (ChordFingerings.Assign(frets, fingers)) return new ChordFingering(frets, fingers);
-        }
-        return null;
-    }
-
-    /// <summary>The third and seventh of a seventh chord (half steps above the root).</summary>
-    private static (int Third, int Seventh) ThirdSeventh(ChordSymbol chord) =>
-        (chord.Quality.Has(3) && !chord.Quality.Has(4) ? 3 : 4, chord.Quality.Has(11) ? 11 : chord.Quality.Has(9) && !chord.Quality.Has(10) ? 9 : 10);
-
-    /// <summary>A shell: root on string <paramref name="s"/>, third and seventh on the next two strings (whichever order lies lower).</summary>
-    internal static ChordFingering? Shell(LessonContext c, ChordSymbol chord, int s)
-    {
-        var (third, seventh) = ThirdSeventh(chord);
-        var a = Stack(c, chord, s, [0, third, seventh]);
-        var b = Stack(c, chord, s, [0, seventh, third]);
-        return a is null ? b : b is null ? a : a.Position <= b.Position ? a : b;
-    }
-
-    /// <summary>A drop-2 voicing in root position: root, fifth, seventh, third on four neighbouring strings from <paramref name="s"/>.</summary>
-    internal static ChordFingering? Drop2(LessonContext c, ChordSymbol chord, int s)
-    {
-        var (third, seventh) = ThirdSeventh(chord);
-        var fifth = chord.Quality.Has(6) && !chord.Quality.Has(7) ? 6 : 7;
-        return Stack(c, chord, s, [0, fifth, seventh, third]);
-    }
+    // The voicings (ChordVoicings) for the lesson's instrument; a bass has none.
+    internal static ChordFingering? Rooted(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Rooted(c.AsTuning, chord, s);
+    internal static ChordFingering? Stack(LessonContext c, ChordSymbol chord, int from, int[] tones, int minFret = 1) => c.IsBass ? null : ChordVoicings.Stack(c.AsTuning, chord, from, tones, minFret);
+    internal static ChordFingering? Shell(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Shell(c.AsTuning, chord, s);
+    internal static ChordFingering? Drop2(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Drop2(c.AsTuning, chord, s);
 
     /// <summary>The middle four strings (on six: the second to the fifth), where drop-2 voicings sit.</summary>
     private static int Middle(LessonContext c) => Math.Max(0, c.Strings >= 6 ? c.Strings - 5 : c.Strings - 4);
@@ -122,15 +63,15 @@ internal static class T8
         var chord = new ChordSymbol(root, ChordQuality.Find(kinds[kind])!);
         var flats = new MusicalKey(root, chord.Quality.IsMinor).PrefersFlats;
         var right = Text.Of(Reference.ChordNotes(chord));
-        var wrong = kinds.Where((_, i) => i != kind).OrderBy(_ => random.Next()).Take(3)
+        var wrong = kinds.Where((_, i) => i != kind).Shuffled(random).Take(3)
             .Select(k => Text.Of(Reference.ChordNotes(new ChordSymbol(root, ChordQuality.Find(k)!))));
         var (options, correct) = Shuffle(random, right, wrong);
-        return new Question(b.Ask("notes", "Which notes make {chord}?", Arg("chord", Pretty(chord, flats))), new Choose(options, correct));
+        return new Question(b.Ask("notes", "Which notes make {chord}?", Arg("chord", chord.Name(flats))), new Choose(options, correct));
     }
 
     /// <summary>A play question: chord <paramref name="chord"/>, any voicing, with the easiest shape shown.</summary>
     private static Question Play(LessonBuilder b, ChordSymbol chord) =>
-        new(b.Ask("play", "Play {chord}, any voicing.", Arg("chord", Pretty(chord))), new PlayChord(chord, Shape(b.Context, chord)));
+        new(b.Ask("play", "Play {chord}, any voicing.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(b.Context, chord)));
 
     /// <summary>On a bass: what the lesson's chords mean for the player (they play the roots).</summary>
     private static IEnumerable<Step> OnBass(LessonBuilder b) => b.Context.IsBass
@@ -154,7 +95,7 @@ internal static class T8
                 var beat = bar * 4 + pattern[i];
                 var next = i + 1 < pattern.Length ? pattern[i + 1] : 4;
                 var stroke = Math.Abs(pattern[i] - Math.Round(pattern[i])) < 1e-6 ? Stroke.Down : Stroke.Up;
-                if (shape is not null && !b.Context.IsBass) chart.Chord(beat, Pretty(chord), shape.Frets, shape.Fingers, next - pattern[i], stroke);
+                if (shape is not null && !b.Context.IsBass) chart.Chord(beat, chord.Name(), shape.Frets, shape.Fingers, next - pattern[i], stroke);
                 else chart.Chord(beat, chord, next - pattern[i], stroke);
             }
             bar++;
@@ -173,8 +114,8 @@ internal static class T8
         var chart = T6.Changes(b, 70, 2, [prog]);
         // Closed shapes with the root on the two lowest strings: G on the lowest, C on the next.
         // (A maj7 rooted low skips a string in its barre form; the four-string voicing stands in for it.)
-        var low = new[] { "G7", "Gmaj7", "Gm7" }.Select(n => (Pretty(n), Rooted(s, Chord(n), 0) ?? Drop2(s, Chord(n), 0)));
-        var next = new[] { "C7", "Cmaj7", "Cm7" }.Select(n => (Pretty(n), Rooted(s, Chord(n), 1) ?? Drop2(s, Chord(n), 1)));
+        var low = new[] { "G7", "Gmaj7", "Gm7" }.Select(n => (Chord(n).Name(), Rooted(s, Chord(n), 0) ?? Drop2(s, Chord(n), 0)));
+        var next = new[] { "C7", "Cmaj7", "Cm7" }.Select(n => (Chord(n).Name(), Rooted(s, Chord(n), 1) ?? Drop2(s, Chord(n), 1)));
         string[] playable = ["7", "maj7", "m7"];
         return
         [
@@ -245,7 +186,7 @@ internal static class T8
         var key = new MusicalKey(0, false);
         var g = new MusicalKey(7, false);
         var chords = Harmony.ChordsOf(key, sevenths: true);
-        string Names(MusicalKey k, IEnumerable<ChordSymbol> list) => string.Join(" ", list.Select(ch => Pretty(T6.Named(k, ch))));
+        string Names(MusicalKey k, IEnumerable<ChordSymbol> list) => string.Join(" ", list.Select(ch => T6.Named(k, ch)));
         var all = T6.Changes(b, 70, 1, [[.. chords, chords[0]]]);
         var twoFive = T6.Changes(b, 70, 2, [T6.Prog(key, "ii7 V7 Imaj7 Imaj7"), T6.Prog(g, "ii7 V7 Imaj7 Imaj7")]);
         int[] easy = [0, 7, 2, 5, 9];
@@ -254,7 +195,7 @@ internal static class T8
             b.Read("stack", "Four notes on every degree",
                 "Stack one more third on each chord of a key and you get its sevenths. In a major key: Imaj7 ii7 iii7 IVmaj7 V7 vi7 " +
                 "viiø7. Only the V is a dominant 7.\n\nIn C: {chords}. Hear them up the scale.",
-                Figure(b, chords.Select(ch => (Pretty(T6.Named(key, ch)), Shape(SoundContext(b.Context), ch)))),
+                Figure(b, chords.Select(ch => (T6.Named(key, ch), Shape(SoundContext(b.Context), ch)))),
                 Arg("chords", Names(key, chords))),
             b.Read("twofive", "ii7–V7–Imaj7",
                 "The progression jazz is built on, and many soul and pop songs too: Dm7–G7–Cmaj7 in C. The bass falls by fifths, " +
@@ -268,12 +209,12 @@ internal static class T8
                 var k = new MusicalKey(easy[random.Next(easy.Length)], false);
                 var sevenths = Harmony.ChordsOf(k, sevenths: true);
                 var d = random.Next(7);
-                var right = Text.Of(Pretty(T6.Named(k, sevenths[d])));
+                var right = Text.Of(T6.Named(k, sevenths[d]));
                 // Wrong: the same root as another kind of seventh, and two other chords of the key.
                 string[] kinds = ["maj7", "m7", "7", "m7b5"];
                 var other = kinds.First(x => x != sevenths[d].Quality.Suffix);
-                var wrong = new[] { Text.Of(Pretty(T6.Named(k, new ChordSymbol(sevenths[d].Root, ChordQuality.Find(other)!)))) }
-                    .Concat(sevenths.Where((_, x) => x != d).OrderBy(_ => random.Next()).Take(2).Select(ch => Text.Of(Pretty(T6.Named(k, ch)))));
+                var wrong = new[] { Text.Of(T6.Named(k, new ChordSymbol(sevenths[d].Root, ChordQuality.Find(other)!))) }
+                    .Concat(sevenths.Where((_, x) => x != d).Shuffled(random).Take(2).Select(ch => Text.Of(T6.Named(k, ch))));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("which", "What is seventh chord {n} in {key}?", Arg("n", d + 1), Arg("key", k.Name())), new Choose(options, correct));
             }),
@@ -401,12 +342,12 @@ internal static class T8
                 var root = Roots[random.Next(Roots.Length)];
                 var chord = new ChordSymbol(root, ChordQuality.Find(kinds[random.Next(kinds.Length)])!);
                 var flats = new MusicalKey(root, chord.Quality.IsMinor).PrefersFlats;
-                var (third, seventh) = ThirdSeventh(chord);
+                var (third, seventh) = ChordVoicings.Guides(chord.Quality);
                 string Spell(params int[] tones) => string.Join("  ", tones.Select(t => Notes.PitchClass(root + t, flats, signs: true)));
                 var right = Text.Of(Spell(0, third, seventh));
                 Text[] wrong = [Text.Of(Spell(0, 7, seventh)), Text.Of(Spell(0, third, 7)), Text.Of(Spell(third, 7, seventh))];
                 var (options, correct) = Shuffle(random, right, wrong);
-                return new Question(b.Ask("shell", "The shell of {chord}?", Arg("chord", Pretty(chord, flats))), new Choose(options, correct));
+                return new Question(b.Ask("shell", "The shell of {chord}?", Arg("chord", chord.Name(flats))), new Choose(options, correct));
             }),
         ];
     }

@@ -20,8 +20,8 @@ public static class Reference
     /// <summary>The scales the explorer offers: <see cref="Scale.All"/> in the order a player meets them.</summary>
     public static IReadOnlyList<Scale> Scales { get; } =
     [
-        .. new[] { "major", "natural minor", "minor pentatonic", "major pentatonic", "blues", "major blues", "dorian", "mixolydian", "lydian", "phrygian", "harmonic minor", "locrian", "phrygian dominant", "melodic minor" }
-            .Select(n => Scale.All.First(s => s.Name == n)),
+        Scale.Major, Scale.NaturalMinor, Scale.MinorPentatonic, Scale.MajorPentatonic, Scale.Blues, Scale.MajorBlues, Scale.Dorian,
+        Scale.Mixolydian, Scale.Lydian, Scale.Phrygian, Scale.HarmonicMinor, Scale.Locrian, Scale.PhrygianDominant, Scale.MelodicMinor,
     ];
 
     /// <summary>A scale's name with the first letter up ("Minor pentatonic").</summary>
@@ -39,9 +39,8 @@ public static class Reference
         return string.Join("  ", chord.Quality.Tones.Order().Select(t => Notes.PitchClass(chord.Root + t, flats, signs: true)));
     }
 
-    /// <summary>The chord's tones as degrees ("1 3 5 ♭7"); 2 written 9 where a seventh is there too.</summary>
-    public static string ChordDegrees(ChordSymbol chord) =>
-        string.Join("  ", chord.Quality.Tones.Order().Select(t => t == 2 && chord.Quality.Tones.Contains(10) ? "9" : ScaleShapes.Degree(t)));
+    /// <summary>The chord's tones as degrees ("1 3 5 ♭7", "1 3 ♯5"; <see cref="ChordQuality.Degree"/>).</summary>
+    public static string ChordDegrees(ChordSymbol chord) => string.Join("  ", chord.Quality.Tones.Order().Select(chord.Quality.Degree));
 
     /// <summary>Up to <paramref name="count"/> ways to finger <paramref name="chord"/> here, easiest first, with the first one's sound.</summary>
     public static ChordFigure? Fingerings(LessonBuilder b, ChordSymbol chord, int count = 4)
@@ -55,7 +54,7 @@ public static class Reference
     /// <summary>The chord's notes over the neck's first frets (a bass's view of a chord: where to find its notes).</summary>
     public static NeckFigure ChordTones(LessonContext c, ChordSymbol chord, int frets = 12) =>
         new(frets, [.. ScaleShapes.Everywhere(c.Tuning, chord.Root, chord.Quality.Tones, frets)
-            .Select(n => new FigureDot(n.String, n.Fret, ScaleShapes.Degree(n.Interval), n.Interval == 0 ? DotKind.Root : DotKind.Note))]);
+            .Select(n => new FigureDot(n.String, n.Fret, chord.Quality.Degree(n.Interval), n.Interval == 0 ? DotKind.Root : DotKind.Note))]);
 
     // ---- Scales -------------------------------------------------------------------------------------------------
 
@@ -92,9 +91,9 @@ public static class Reference
         var c = b.Context;
         var intervals = scale.Intervals;
         string[] notes;
-        if (intervals.Length == 7 && (scale.Name is "major" or "natural minor"))
+        if (scale.Name == Scale.Major.Name || scale.Name == Scale.NaturalMinor.Name)
         {
-            var spelled = Harmony.Spelled(new MusicalKey(root, scale.Name == "natural minor"));
+            var spelled = Harmony.Spelled(new MusicalKey(root, scale.Name == Scale.NaturalMinor.Name));
             notes = [.. spelled, spelled[0]];
         }
         else
@@ -159,14 +158,48 @@ public static class Reference
         return new KeyFigure(key, played, b.Sound(played, 80, 2));
     }
 
+    /// <summary>A chord on the circle of fifths: its place (0 at the top, clockwise), its name, whether it belongs to
+    /// the key (then its numeral) and whether it is the key's tonic chord.</summary>
+    public readonly record struct WheelChord(int Place, ChordSymbol Chord, string Name, bool InKey, bool Tonic, string Numeral);
+
+    /// <summary>
+    /// The circle of fifths around <paramref name="key"/>: per place a major chord outside and its relative minor inside,
+    /// each named as its own key spells it (F♯ or G♭ at the bottom as the key's side of the circle does).
+    /// </summary>
+    public static IReadOnlyList<WheelChord> Wheel(MusicalKey key)
+    {
+        var major = key.Minor ? key.Relative : key;
+        var own = Harmony.ChordsOf(key);
+        var list = new List<WheelChord>(24);
+        for (var place = 0; place < 12; place++)
+            for (var ring = 0; ring < 2; ring++)
+            {
+                var minor = ring == 1;
+                var pc = Harmony.Fifths[place];
+                var root = minor ? (pc + 9) % 12 : pc;
+                var chord = new ChordSymbol(root, ChordQuality.Triad(minor));
+                var inKey = Array.IndexOf(own, chord) >= 0;
+                var flats = new MusicalKey(root, minor).PrefersFlats || (!minor && root == 6 && major.PrefersFlats);
+                list.Add(new WheelChord(place, chord, Notes.PitchClass(root, flats, signs: true) + (minor ? "m" : ""), inKey,
+                    chord.Root == key.Tonic && minor == key.Minor, inKey ? key.Numeral(chord) : ""));
+            }
+        return list;
+    }
+
     /// <summary>The key's signature in words: "2 sharps (F♯ C♯)", "no sharps or flats".</summary>
     public static string SignatureWords(MusicalKey key)
     {
         var n = Harmony.Signature(key);
-        if (n == 0) return "no sharps or flats";
+        if (n == 0) return SignatureCount(0);
         var order = n > 0 ? "F♯ C♯ G♯ D♯ A♯ E♯ B♯" : "B♭ E♭ A♭ D♭ G♭ C♭ F♭";
+        return $"{SignatureCount(n)} ({string.Join(' ', order.Split(' ').Take(Math.Abs(n)))})";
+    }
+
+    /// <summary>A signature of <paramref name="n"/> sharps (negative: flats) in words: "2 sharps", "1 flat", "no sharps or flats".</summary>
+    public static string SignatureCount(int n)
+    {
+        if (n == 0) return "no sharps or flats";
         var count = Math.Abs(n);
-        var which = string.Join(' ', order.Split(' ').Take(count));
-        return $"{count} {(n > 0 ? count == 1 ? "sharp" : "sharps" : count == 1 ? "flat" : "flats")} ({which})";
+        return $"{count} {(n > 0 ? count == 1 ? "sharp" : "sharps" : count == 1 ? "flat" : "flats")}";
     }
 }
