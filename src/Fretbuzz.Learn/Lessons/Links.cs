@@ -80,6 +80,14 @@ internal static class Links
         "T7.2" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "fifties", "I vi IV V"), Find.Progression(b, "pop0", T6.Pop[0])),
         "T7.4" => b => b.CheckOut(Chords, Plain(id), Find.Capo(b)),
         "T7.5" => b => b.CheckOut(Drill, Plain(id), Find.Tuning(b)),
+        "T9.2" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "dorian", "dorian")),
+        "T9.3" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "mixolydian", "mixolydian")),
+        "T9.4" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "lydian", "lydian"), Find.Scale(b, "phrygian", "phrygian")),
+        "T9.6" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "harmonicminor", "harmonic minor"), Find.Scale(b, "phrygiandominant", "phrygian dominant")),
+        "T9.7" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "melodicminor", "melodic minor")),
+        "T10.1" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "major.long", "major", 20), Find.Scale(b, "naturalminor.long", "natural minor", 20)),
+        "T10.2" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "arpeggio", Count.Arpeggio, 8, "{n} arpeggiated notes", chords: true)),
+        "T10.4" => b => b.CheckOut(T6.Numerals, Plain(id), Find.Progression(b, "dominants", "I7 IV7"), Find.Progression(b, "dominants.back", "IV7 I7")),
         _ => null,
     };
 }
