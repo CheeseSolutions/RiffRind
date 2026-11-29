@@ -8,7 +8,11 @@ namespace Fretbuzz.Learn.Index;
 /// lesson (<see cref="Weight"/>: 0 not at all, 1 plenty) and the words for it ("12 power chords"), made from the
 /// section's facts. <see cref="Chords"/>: only parts that play chords (not a bass).
 /// </summary>
-public sealed record LinkQuery(string Id, Func<SectionFacts, double> Weight, Func<SectionFacts, Text> What, bool Chords = false);
+public sealed record LinkQuery(string Id, Func<SectionFacts, double> Weight, Func<SectionFacts, Text> What, bool Chords = false)
+{
+    /// <summary>Techniques that are the query's own subject: not held against a section (<see cref="SectionFacts.Extra"/>).</summary>
+    public IReadOnlyCollection<string> Topic { get; init; } = [];
+}
 
 /// <summary>The queries lessons are written with. Their words are shared texts (<c>learn.common.link.*</c>).</summary>
 public static class Find
@@ -18,7 +22,7 @@ public static class Find
     {
         var text = b.Shared("link." + id, words);
         return new LinkQuery(id, s => s.CountOf(count) is var n && n >= min ? Math.Min(1, n / (3.0 * min)) : 0,
-            s => text with { Args = [Arg("n", s.CountOf(count))] }, chords);
+            s => text with { Args = [Arg("n", s.CountOf(count))] }, chords) { Topic = [count] };
     }
 
     /// <summary>Chords of a kind (the suffix: "5", "sus4", "dim", …), from <paramref name="min"/> of them.</summary>

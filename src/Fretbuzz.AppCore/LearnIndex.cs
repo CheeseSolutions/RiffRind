@@ -140,10 +140,11 @@ public sealed class LearnIndex
     /// <summary>
     /// The sections of the player's songs that answer <paramref name="queries"/>, best first, one per song, at most
     /// <paramref name="count"/>: for <paramref name="context"/>'s instrument, ranked by how much the section is about it,
+    /// how plain it is (<paramref name="plain"/>: how much other techniques count against it, <see cref="CheckOutStep.Plain"/>),
     /// whether it can be played as the gear is tuned, has audio, was played before (a mix of known and new songs) and how
     /// hard it is; different artists first.
     /// </summary>
-    public IReadOnlyList<SongLink> Find(IReadOnlyList<LinkQuery> queries, LessonContext context, string profileId, int count = 12)
+    public IReadOnlyList<SongLink> Find(IReadOnlyList<LinkQuery> queries, LessonContext context, string profileId, int count = 12, double plain = 1)
     {
         Dictionary<string, LibraryEntry> entries = [];
         foreach (var e in _library.Songs) entries.TryAdd(e.Key, e);
@@ -174,7 +175,9 @@ public sealed class LearnIndex
                             + (tuned ? 1 : close ? 0.5 : 0)
                             + (entry.HasAudio ? 0.3 : 0)
                             + (partPlayed ? 0.4 : 0)
-                            - Math.Max(0, section.NotesPerSecond - 6) * 0.15
+                            // Plainer and slower for simpler lessons: a palm-muted riff is no first example of power chords.
+                            - 2 * plain * section.Extra(query.Topic)
+                            - Math.Max(0, section.NotesPerSecond - (6 - 2 * plain)) * 0.15
                             - (part.IsAlternate ? 0.2 : 0);
                         if (top is null || score > top.Score)
                             top = new SongLink(entry, part.Name, section, query.What(section), score, partPlayed, tuned || close);

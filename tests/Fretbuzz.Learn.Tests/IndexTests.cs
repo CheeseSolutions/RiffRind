@@ -60,6 +60,25 @@ public sealed class IndexTests
     }
 
     [Fact]
+    public void Palm_muting_and_other_techniques_make_a_section_less_plain_but_not_its_own_topic()
+    {
+        var plain = new SectionFacts { Notes = 40, Kinds = { ["5"] = 20 } };
+        var muted = new SectionFacts { Notes = 40, Kinds = { ["5"] = 20 }, Counts = { ["PalmMute"] = 30, ["Bend"] = 4 } };
+        Assert.Equal(0, plain.Extra());
+        Assert.Equal(34 / 40.0, muted.Extra(), 6);
+        Assert.Equal(30 / 40.0, muted.Extra(["Bend"]), 6);
+        var b = new LessonBuilder("T", C, new Dictionary<string, string>());
+        Assert.Contains(SongFacts.Count.Shift, Find.Counted(b, "shifts", SongFacts.Count.Shift, 6, "{n} shifts").Topic);
+    }
+
+    [Fact]
+    public void Beginner_lessons_want_plainer_links_than_later_ones()
+    {
+        double PlainOf(string id) => ((CheckOutStep)Curriculum.All.Single(l => l.Id == id).Build(C).Steps[^1]).Plain;
+        Assert.True(PlainOf("P3.6") > PlainOf("T4.4"));
+    }
+
+    [Fact]
     public void A_progression_is_found_by_degrees_in_any_key()
     {
         var b = new LessonBuilder("T", C, new Dictionary<string, string>());

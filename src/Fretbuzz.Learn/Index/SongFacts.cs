@@ -243,6 +243,22 @@ public sealed class SectionFacts
     public List<ScaleUse> Scales { get; set; } = [];
 
     public int CountOf(string name) => Counts.GetValueOrDefault(name);
+
+    /// <summary>Techniques that make a passage harder than the plain notes and chords it is made of.</summary>
+    public static readonly string[] Extras =
+    [
+        nameof(Technique.PalmMute), nameof(Technique.Mute), nameof(Technique.HammerOn), nameof(Technique.PullOff),
+        nameof(Technique.Harmonic), nameof(Technique.PinchHarmonic), nameof(Technique.Tremolo), nameof(Technique.Vibrato),
+        nameof(Technique.Tap), nameof(Technique.Slap), nameof(Technique.Pop),
+        SongFacts.Count.Bend, SongFacts.Count.Slide, SongFacts.Count.UnpitchedSlide,
+    ];
+
+    /// <summary>
+    /// How much of the section leans on other techniques than <paramref name="topic"/> (palm muting, dead notes, bends,
+    /// slides, legato, …): 0 plain, 1 every note.
+    /// </summary>
+    public double Extra(IReadOnlyCollection<string>? topic = null) =>
+        Notes == 0 ? 0 : Math.Min(1, Extras.Where(x => topic is null || !topic.Contains(x)).Sum(CountOf) / (double)Notes);
     public int CountOf(Technique technique) => Counts.GetValueOrDefault(technique.ToString());
 }
 

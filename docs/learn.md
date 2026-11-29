@@ -558,4 +558,10 @@ Branch `l3-links`, **not yet checked by the user**.
   on that section (the pickup before it as usual), 80 % speed above 5 notes a second, the lesson's view forced over
   the profile's (`ShellContext.NextPractice` → `PracticeStart`, taken by `PlayScreen`); leaving the song returns to
   the lesson.
+- **Plain first** (the user's feedback, 2026-11-29: a palm-muted verse of Rock You Like a Hurricane was offered for
+  power chords): `SectionFacts.Extra` is the share of notes leaning on other techniques (palm mute, dead notes,
+  legato, bends, slides, vibrato, harmonics, tremolo, tapping, slap/pop; not the query's own `Topic`), and
+  `CheckOutStep.Plain` sets how much it counts per lesson: 1 in P1–P3, T1–T3, E1 (score − 2 × extra, speed counted
+  from 4 notes a second), 0.7 in T4/P4/E2, 0.4 later. The concept on its own first; more around it as lessons advance.
+- The link list scrolls (More could overflow the screen).
 - Not yet: the lesson card preview from the index, taste beyond "played before", confidence.

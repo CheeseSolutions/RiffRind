@@ -359,7 +359,7 @@ internal sealed class LessonScreen : IScreen
         if (_linksOf != index.Count)
         {
             _linksOf = index.Count;
-            _links = index.Find(step.Queries, _context, Profile.Id);
+            _links = index.Find(step.Queries, _context, Profile.Id, plain: step.Plain);
             _linkLines = [.. _links.Select(Line)];
             _linkDetails = [.. _links.Select(Details)];
         }
@@ -378,6 +378,7 @@ internal sealed class LessonScreen : IScreen
         ui.BeginPanel(new RectF(area.X + textWidth + 28, area.Y + 10, area.W - textWidth - 28, area.H - 10));
         if (_links.Count == 0)
             ui.Paragraph(_shell.T(index.Building ? "learnui.links.wait" : "learnui.links.none"), TextStyle.Body, dim: true);
+        ui.BeginScroll("links", ui.Remaining); // "More" lists more than fit
         var shown = _moreLinks ? _links.Count : Math.Min(3, _links.Count);
         for (var i = 0; i < shown; i++)
         {
@@ -387,6 +388,7 @@ internal sealed class LessonScreen : IScreen
             ui.Space(6);
         }
         if (!_moreLinks && _links.Count > 3 && ui.Button($"{_shell.T("learnui.links.more")} ({_links.Count - 3})")) _moreLinks = true;
+        ui.EndScroll();
         ui.EndPanel();
     }
 
