@@ -1,0 +1,50 @@
+using Fretbuzz.Learn.Index;
+using static Fretbuzz.Learn.Index.SongFacts;
+using static Fretbuzz.Learn.Lessons.Common;
+
+namespace Fretbuzz.Learn.Lessons;
+
+/// <summary>
+/// The "In your songs" step of each lesson that has one (docs/learn.md §4's Links column, §7): what it looks for in the
+/// player's songs and how the section is shown. Lessons without something a chart can show (tuning, intervals by ear)
+/// have none. Not yet: down-picking (Rocksmith charts mark only up strokes) and alternate picking.
+/// </summary>
+internal static class Links
+{
+
+    /// <summary>
+    /// How plain a link must be: the first units want the concept on its own (a power chord riff without palm muting,
+    /// an easy riff without slides); later units accept more around it.
+    /// </summary>
+    private static double Plain(string id) => id[..2] switch
+    {
+        "P1" or "P2" or "P3" or "T1" or "T2" or "T3" or "E1" => 1,
+        "T4" or "P4" or "E2" => 0.7,
+        _ => 0.4,
+    };
+
+    public static Func<LessonBuilder, CheckOutStep>? Of(string id) => id switch
+    {
+        "P1.6" => b => b.CheckOut(Drill, Plain(id), Find.EasyRiff(b)),
+        "T1.4" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "octaves", Count.Octave, 6, "{n} octaves")),
+        "T2.3" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "strummed", Count.Strum, 24, "{n} strums", chords: true)),
+        "T2.4" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "gallops", Count.Gallop, 6, "{n} gallops"), Find.Counted(b, "sixteenths", Count.Sixteenth, 16, "{n} sixteenth notes")),
+        "T2.5" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "offbeats", Count.Offbeat, 24, "{n} notes off the beat")),
+        "T2.6" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "triplets", Count.Triplet, 12, "{n} triplet notes")),
+        "T2.7" => b => b.CheckOut(Drill, Plain(id), Find.Meter(b, "threefour", 3, "three beats to the bar"), Find.Meter(b, "sixeight", 6, "six beats to the bar")),
+        "T3.3" or "T4.4" or "P3.6" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "power", ["5"], 8, "{n} power chords")),
+        "T4.2" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "minor", ["m"], 4, "{n} minor chords among major ones")),
+        "T4.3" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "sevenths", ["7", "maj7", "m7"], 4, "{n} seventh chords")),
+        "T4.5" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "sus", ["sus2", "sus4", "7sus4"], 2, "{n} suspended chords")),
+        "T4.6" => b => b.CheckOut(Chords, Plain(id), Find.Kind(b, "dimaug", ["dim", "aug", "dim7", "m7b5"], 1, "{n} diminished or augmented chords")),
+        "T4.7" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "slash", Count.Slash, 4, "{n} slash chords", chords: true)),
+        "T4.8" or "P3.8" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "barre", Count.Barre, 6, "{n} barre chords", chords: true)),
+        "P2.4" => b => b.CheckOut(Hands, Plain(id), Find.Counted(b, "shifts", Count.Shift, 6, "{n} position shifts")),
+        "P3.1" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "emam", "Em", "Am")),
+        "P3.2" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "ead", "E", "A", "D")),
+        "P3.3" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "gcd", "G", "C", "D"), Find.Progression(b, "one-four-five", "I IV V")),
+        "P3.4" or "P3.5" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "openstrums", Count.OpenChord, 16, "{n} open chords", chords: true)),
+        "P3.9" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "arpeggio", Count.Arpeggio, 8, "{n} arpeggiated notes", chords: true)),
+        _ => null,
+    };
+}

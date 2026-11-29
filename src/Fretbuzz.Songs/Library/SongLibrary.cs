@@ -190,6 +190,9 @@ public sealed class SongLibrary
         return songs[entry.Index];
     }
 
+    /// <summary>Every song of a file as the file has it (a pack holds several): one read for all of them.</summary>
+    public IReadOnlyList<Song> OpenFile(string path) => _formats.Import(path, []);
+
     /// <summary>
     /// Imports one file again, now (its added music changed), and tells <see cref="Scanned"/>. Waits for a running
     /// scan first.

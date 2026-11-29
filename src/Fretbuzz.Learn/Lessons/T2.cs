@@ -104,6 +104,15 @@ internal static class T2
         return chart.Build(b.LessonId, "");
     }
 
+    /// <summary>A bar of one pattern, then a bar of the other, strummed on Em.</summary>
+    private static Song TwoPatterns(LessonBuilder b, double[] first, double[] second)
+    {
+        var chart = new ChartBuilder(SoundContext(b.Context), 70, countInBars: 0);
+        Strum(chart, 0, 2, Chord("Em"), first);
+        Strum(chart, 2, 2, Chord("Em"), second);
+        return chart.Build(b.LessonId, "");
+    }
+
     private static readonly double[][] Patterns =
     [
         [0, 1, 2, 3],                       // downs on the beat
@@ -136,17 +145,17 @@ internal static class T2
                     "All the patterns use Em, one of the easiest chords: fret it as the box shows (the numbers are your fingers, a ring " +
                     "is an open string, × a string left out). Strum only the strings it plays.", Boxes(b, "Em")),
             b.Read("p1", "Pattern 1 and 2", "First only downs, on the beats. Then down-up eighths: every swing strikes.",
-                Common.Rhythm(Patterns[1], strokes: true, sound: b.Sound([em], 80, 1))),
+                Common.Rhythm(Patterns[1], strokes: true, sound: TwoPatterns(b, Patterns[0], Patterns[1])) with { MarkTimes = At(70, Patterns[1].Select(p => 8 + p)) }),
             b.Watch("w1", "Downs and eighths", "Pattern 2: down-up eighths on Em.", b.Exercise(Pattern(1, 70), view)),
             b.Try("t1", "Your turn", "Strum eighths, down-up, on Em. " + InTime, b.Exercise(Pattern(1, 70), view)),
             b.Read("p3", "Pattern 3: missing on purpose",
                 "Down, down-up, down, down: 1, 2 &, 3, 4. The hand swings up after 1 and after 3 too, but misses the strings.",
-                Common.Rhythm(Patterns[2], strokes: true)),
+                Common.Rhythm(Patterns[2], strokes: true, sound: StrumSound(b, Patterns[2], 70, "Em", "Em"))),
             b.Try("t3", "Pattern 3", "Down, down-up, down, down. Keep swinging through the misses.", b.Exercise(Pattern(2, 70), view)),
             b.Read("p4", "Pattern 4",
                 "The one you hear around every campfire: down, down-up, up-down-up (1, 2 &, & 4 &). The miss is on beat 3: the " +
                 "hand goes down past the strings and the next stroke is up.",
-                Common.Rhythm(Patterns[3], strokes: true)),
+                Common.Rhythm(Patterns[3], strokes: true, sound: StrumSound(b, Patterns[3], 70, "Em", "Em"))),
             b.Watch("w4", "Pattern 4", "Down, down-up, (miss), up, down-up.", b.Exercise(Pattern(3, 70), view)),
             b.Try("t4", "Your turn", "Pattern 4 on Em. Slow is fine; keep the hand swinging.", b.Exercise(Pattern(3, 70), view)),
         ];
@@ -184,6 +193,7 @@ internal static class T2
     public static IReadOnlyList<Step> Syncopation(LessonBuilder b)
     {
         double[] straight = [0, 1, 2, 3];
+        double[] offbeats = [0.5, 1.5, 2.5, 3.5];
         double[] pushed = [0, 1, 1.5, 2.5, 3.5];
         var chart = b.Chart(70);
         for (var bar = 0; bar < 4; bar++)
@@ -194,11 +204,11 @@ internal static class T2
             b.Read("off", "Off the beat",
                 "Most notes land on the beat. Syncopation puts them on the \"&\" instead, and leaves the beat empty: the music " +
                 "pulls against the pulse, which makes it groove.",
-                Common.Rhythm(straight, sound: RhythmSound(b, straight, bpm: 70))),
+                Common.Rhythm(offbeats, sound: PulseSound(b, straight, offbeats, bpm: 70)) with { MarkTimes = At(70, offbeats) }),
             b.Read("push", "A push",
                 "Here the notes on 2 & and 3 & come a half beat early and the beats 3 and 4 are left out: 1, 2, &, &, &. Keep the " +
                 "pendulum swinging; the up strokes play the pushed notes.",
-                Common.Rhythm(pushed, strokes: true, sound: RhythmSound(b, pushed, bpm: 70))),
+                Common.Rhythm(pushed, strokes: true, sound: PulseSound(b, straight, pushed, bpm: 70)) with { MarkTimes = At(70, pushed) }),
             b.Watch("watch", "Listen to the push", "Count 1 & 2 & 3 & 4 & out loud and hear which ones are played.", b.Exercise(chart, Rhythm)),
             b.Try("try", "Your turn", "Play the pushed rhythm. " + InTime, b.Exercise(chart, Rhythm)),
         ];
@@ -264,7 +274,7 @@ internal static class T2
                 "6/8 has six eighth notes in a bar, felt as two groups of three: ONE two three FOUR five six. 12/8 is four such " +
                 "groups: a slow blues often feels like that.\n\n" +
                 "Odd meters exist too: 5/4 is counted 1 2 3 1 2, 7/8 is 1 2 1 2 1 2 3. They come up in prog and metal.",
-                Common.Rhythm([0, 1, 2, 3, 4, 5], 6, 1, 1, sound: RhythmSound(b, [0, 3], 6, 1, 150))),
+                Common.Rhythm([0, 1, 2, 3, 4, 5], 6, 1, 1, sound: PulseSound(b, [0, 3], [1, 2, 4, 5], 6, 2, 150))),
             b.Try("t68", "6/8", "The low string on ONE and FOUR, a higher open string between. Feel two big beats per bar.", b.Exercise(chart6, Rhythm)),
         ];
     }

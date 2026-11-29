@@ -151,7 +151,7 @@ internal static class P3
             b.Read("pattern", "A pattern on a progression",
                 "Now T2.3's campfire pattern (down, down-up, up-down-up) on a progression: G, D, Em, C. Change chords on the " +
                 "beat after the last up stroke; the hand keeps swinging through the change.",
-                Common.Rhythm(pattern, strokes: true, sound: b.Sound([Chord("G")], 75, 1))),
+                Common.Rhythm(pattern, strokes: true, sound: StrumSound(b, pattern, 75, "G", "D", "Em", "C"))),
             b.Watch("watch", "Listen", "G, D, Em, C, G, D, C.", b.Exercise(chart, Chords)),
             b.Try("try", "Your turn", "Strum the progression with the pattern. If a change is late, simplify: downs only for that bar.", b.Exercise(chart, Chords)),
         ];
@@ -247,7 +247,7 @@ internal static class P3
             b.Read("pick", "String by string",
                 "Instead of strumming, pick the chord's strings one after the other and let them ring together: an arpeggio. Hold " +
                 "the whole chord down the entire time, even the strings not yet played.",
-                Boxes(b, "Am", "C", "G", "Em")),
+                Boxes(b, "Am", "C", "G", "Em") with { Sound = ArpeggioSound(b, 80, out var starts, "Am", "C", "G", "Em"), MarkTimes = starts }),
             b.Watch("watch", "Arpeggios", "Am, C, G, Em, each picked up the strings and back.", b.Exercise(chart, Chords)),
             b.Try("try", "Your turn", "Let everything ring. The fingers stay down until the next chord.", b.Exercise(chart, Chords)),
         ];

@@ -528,3 +528,47 @@ shown on the root's own string.
 start by ±4 ms, and a note at the very start of the stretch (a lesson's first note) could land before it and be lost.
 Notes now start no earlier than the stretch (fixes the first note of figures too; tested). The interval figures play
 the lower note, then the upper one, then both together, on two strings when they share one.
+
+## 12. L3: what was built (2026-11-29)
+
+Branch `l3-links`, **not yet checked by the user**.
+
+- **Facts** (`Fretbuzz.Learn/Index/SongFacts.cs`): per song, part and section (sections without notes left out, each
+  keeps its index into the part's sections): key, meter, notes / single notes / chords, notes a second, fret range,
+  chord names, the key-free numeral progression (repeats merged), chord kinds by suffix, scales of its phrases, and
+  counts: bends, slides, octaves, arpeggiated notes, shifts, barre / open / slash chords, strums, up strokes,
+  offbeats, sixteenths, triplets, gallops, plus the chart's techniques by name. Learn now references Game (for
+  `ChartTheory`).
+- **Measured** (`tools/Fretbuzz.Takes --index <folder> [count]`): the user's library is 874 files holding ~1,070
+  songs. One thread: import 41 s, facts 10.5 s. In the app the index is built in the background on half the cores,
+  each file read once for all its songs (reading a pack once per song took over 3 minutes): ~25 s the first time,
+  then only new or changed files (by size and write time). Cache: `learn-index.json` beside `library.json` (~23 MB,
+  read off the UI thread).
+- **Queries** (`Index/Find.cs`): `Counted`, `Kind`, `Chords` (all of them in the section, fewer others is better),
+  `Progression` (by degrees, any key), `Scale`, `Meter`, `EasyRiff`. Each gives a weight 0–1 and the words ("32 power
+  chords"), shared texts `learn.common.link.*`.
+- **Links** (`Lessons/Links.cs`): 24 lessons end with an "In your songs" step (`CheckOutStep`), appended by the
+  catalog. None yet for tuning, intervals by ear, down/alternate picking (Rocksmith charts mark only up strokes).
+- **Ranking** (`AppCore/LearnIndex.Find`): the gear's instrument only (bass parts for a bass, no chord queries on
+  bass), parts with more strings than the gear left out; score = 2 × weight + tuned as the gear (1) or one string off
+  (0.5) + audio (0.3) + played before (0.4) − speed over 6 notes a second − alternate arrangement. One section per
+  song; the first three by different artists, one of them new to the player when all three were played.
+- **Screen**: three lines ("32 power chords in the pre-chorus of Artist – Title") with part, tuning, audio, played /
+  new and speed under each, More for the rest, "Still reading your songs" while it builds. Choosing one opens practice
+  on that section (the pickup before it as usual), 80 % speed above 5 notes a second, the lesson's view forced over
+  the profile's (`ShellContext.NextPractice` → `PracticeStart`, taken by `PlayScreen`); leaving the song returns to
+  the lesson.
+- **Plain first** (the user's feedback, 2026-11-29: a palm-muted verse of Rock You Like a Hurricane was offered for
+  power chords): `SectionFacts.Extra` is the share of notes leaning on other techniques (palm mute, dead notes,
+  legato, bends, slides, vibrato, harmonics, tremolo, tapping, slap/pop; not the query's own `Topic`), and
+  `CheckOutStep.Plain` sets how much it counts per lesson: 1 in P1–P3, T1–T3, E1 (score − 2 × extra, speed counted
+  from 4 notes a second), 0.7 in T4/P4/E2, 0.4 later. The concept on its own first; more around it as lessons advance.
+- The link list scrolls (More could overflow the screen).
+- **Hear it matches the words** (the user's report, 2026-11-29: the arpeggio figure strummed). All figure sounds were
+  listed next to their texts and checked: P3.9 now picks each chord string by string (`ArpeggioSound`); T2.3 plays
+  pattern 1 then 2, and patterns 3 and 4 got sounds (`StrumSound`); P3.5 plays the pattern over G, D, Em, C; T2.5's
+  off-beat and push examples play against a pulse on the low string (`PulseSound`; before, "off the beat" played on
+  the beat); T2.7's 6/8 plays all six eighths, ONE and FOUR low; T3.1 plays C to G as its text says; T3.6 plays the
+  third and then its turned-over sixth; T4.1 stacks C, E, G one by one, then together. `Figure.MarkTimes` says when
+  each mark sounds where it isn't one mark per attack, so the right box or beat lights.
+- Not yet: the lesson card preview from the index, taste beyond "played before", confidence.

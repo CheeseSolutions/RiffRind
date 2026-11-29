@@ -29,7 +29,8 @@ public static class Curriculum
     }
 
     private static Lesson L(string id, string title, string summary, int minutes = 8, Func<LessonBuilder, IReadOnlyList<Step>>? content = null) =>
-        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes, content);
+        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes,
+            content is null || Lessons.Links.Of(id) is not { } links ? content : b => [.. content(b), links(b)]);
 
     private static Unit U(string id, string title, params Lesson[] lessons) => new(id, Say($"learn.unit.{id}", title), lessons);
 

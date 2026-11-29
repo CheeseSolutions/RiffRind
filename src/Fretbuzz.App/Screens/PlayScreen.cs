@@ -40,6 +40,9 @@ internal sealed class PlayScreen : IScreen
     private readonly Player[] _players;
     private readonly string _title, _hint;
     private readonly Practice? _practice;
+    /// <summary>The views a lesson forces on the song it opened (null: the profiles' own).</summary>
+    private readonly Learn.LessonView? _forced;
+    private Profile?[] _forcedOf = [], _forcedShown = [];
     private readonly LyricLines? _lyrics;
     private string _practiceLine = "";
     private (int, int, float, bool) _practiceOf = (-1, -1, 0, false);
@@ -68,13 +71,35 @@ internal sealed class PlayScreen : IScreen
             var progress = entry is not null && app.Settings.Players.Count > 0 && session.Parts.Count > 0
                 ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
             _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Track : null, progress);
+            if (shell.NextPractice is { } start)
+            {
+                if (start.Section < _practice.Sections.Count) _practice.From = _practice.To = start.Section;
+                _practice.Speed = start.Speed;
+                _forced = start.View;
+            }
         }
+        shell.NextPractice = null;
+        _forcedOf = new Profile?[_players.Length];
+        _forcedShown = new Profile?[_players.Length];
         _title = entry is null ? "" : ShellContext.TitleOf(entry);
         _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}"
             + (practice ? $"   - / +: {shell.T("play.hint.speed")}" : "");
     }
 
     public IReadOnlyList<Player> Players => _players;
+
+    /// <summary>The profile seat <paramref name="k"/> is drawn with: its own, with the lesson's views forced when a lesson opened the song.</summary>
+    private Profile Shown(int k)
+    {
+        var profile = _shell.App.Settings.ProfileOf(k);
+        if (_forced is null || k >= _forcedOf.Length) return profile;
+        if (!ReferenceEquals(profile, _forcedOf[k]))
+        {
+            _forcedOf[k] = profile;
+            _forcedShown[k] = profile with { View = Lessons.Apply(profile.View, _forced) };
+        }
+        return _forcedShown[k]!;
+    }
     public Practice? Practice => _practice;
 
     public void Enter()
@@ -197,7 +222,7 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, app.Settings.ProfileOf(p.Index), app.Settings.NeckOf(p.Index));
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.NeckOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.

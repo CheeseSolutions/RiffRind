@@ -143,13 +143,28 @@ public sealed record PlayChord(Music.ChordSymbol Chord, Music.ChordFingering? Sh
 /// <summary>Choose one of <see cref="Options"/>; <see cref="Correct"/> is the right one's index.</summary>
 public sealed record Choose(IReadOnlyList<Text> Options, int Correct) : Answer;
 
+/// <summary>
+/// Places in the player's songs that use what the lesson taught (docs/learn.md §7): found by <see cref="Queries"/> in
+/// the song index, opened in practice on that section with <see cref="View"/> forced.
+/// <see cref="Plain"/>: how strongly sections that lean on other techniques rank lower (1 in the first units, where a
+/// link should show the concept on its own; less as lessons get advanced).
+/// </summary>
+public sealed record CheckOutStep(Text Title, Text Body, IReadOnlyList<Index.LinkQuery> Queries, LessonView View, double Plain = 1) : Step(Title, Body);
+
 /// <summary>A tool of the app used as part of the lesson (tuning up).</summary>
 public sealed record ToolStep(Text Title, Text Body, LessonTool Tool) : Step(Title, Body);
 
 public enum LessonTool { Tuner }
 
 /// <summary>A picture beside a step's words. <see cref="Sound"/>: what it sounds like (played on Confirm), or null.</summary>
-public abstract record Figure(Song? Sound);
+public abstract record Figure(Song? Sound)
+{
+    /// <summary>
+    /// When each mark (dot, column, box, rhythm note) is heard, in seconds into <see cref="Sound"/>, when that isn't simply
+    /// one mark per attack (an arpeggio, a rhythm against a pulse, a pattern played after another). Null: one per attack.
+    /// </summary>
+    public IReadOnlyList<double>? MarkTimes { get; init; }
+}
 
 /// <summary>Root: gold. Answer: a quiz's answer, white, so it stands apart from the question's notes.</summary>
 public enum DotKind { Note, Root, Dim, Answer }

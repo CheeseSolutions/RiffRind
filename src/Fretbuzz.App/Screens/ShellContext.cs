@@ -98,6 +98,12 @@ internal sealed class ShellContext
     /// </summary>
     public bool GuitarBusy { get; set; }
 
+    /// <summary>
+    /// Where the next practice starts, when a lesson opened it (docs/learn.md §7): its section (an index into the part's
+    /// sections), the speed and the views the lesson forces. Taken by the Play screen.
+    /// </summary>
+    public PracticeStart? NextPractice { get; set; }
+
     /// <summary>Seconds since the last frame.</summary>
     public float Dt { get; private set; }
 
@@ -133,3 +139,6 @@ internal sealed class ShellContext
         else Play();
     }
 }
+
+/// <summary>A practice opened from a lesson's link: on one section, at a speed, with the lesson's views.</summary>
+public sealed record PracticeStart(int Section, float Speed, Learn.LessonView View);

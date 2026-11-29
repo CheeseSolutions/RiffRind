@@ -31,6 +31,10 @@ internal sealed class LessonScreen : IScreen
     private int _step = -1;
     private LessonRun? _run;
     private QuizRun? _quiz;
+    private IReadOnlyList<SongLink> _links = [];
+    private string[] _linkLines = [], _linkDetails = [];
+    private int _linksOf = -1;
+    private bool _moreLinks;
     private Question? _askedOf;
     private string _prompt = "";
     private string[] _options = [];
@@ -83,6 +87,8 @@ internal sealed class LessonScreen : IScreen
         _quiz?.Dispose();
         _quiz = null;
         _askedOf = null;
+        _linksOf = -1;
+        _moreLinks = false;
         _shell.App.Audition.Stop();
         _figurePlaying = false;
         _result = "";
@@ -141,6 +147,7 @@ internal sealed class LessonScreen : IScreen
             case TryStep tried: DrawExercise(ui, body, tried.Exercise, true); break;
             case ToolStep tool: DrawTool(ui, body); break;
             case QuizStep: DrawQuiz(ui, body); break;
+            case CheckOutStep checkOut: DrawCheckOut(ui, body, checkOut); break;
         }
         DrawFooter(ui, footer);
 
@@ -193,6 +200,14 @@ internal sealed class LessonScreen : IScreen
     private int Sounding(Figure figure)
     {
         if (figure.Sound is not { } sound) return -1;
+        if (figure.MarkTimes is { Count: > 0 } times)
+        {
+            var now = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
+            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
+            for (var i = times.Count - 1; i >= 0; i--)
+                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
+            return -1;
+        }
         // One mark per attack (a chord's notes are one).
         var notes = sound.Tracks[0].Notes;
         var attacks = 0;
@@ -342,6 +357,78 @@ internal sealed class LessonScreen : IScreen
         _passed |= quiz.Score >= pass;
         _result = _shell.T(quiz.Score >= pass ? "learnui.passed" : "learnui.quiz.again");
         _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, quiz.Score, false, DateTime.Now);
+    }
+
+    /// <summary>Places in the player's songs (docs/learn.md §7); found again while the index is still reading songs.</summary>
+    private void DrawCheckOut(Gui ui, RectF area, CheckOutStep step)
+    {
+        var theme = ui.Theme;
+        var index = _shell.App.LearnIndex;
+        if (_linksOf != index.Count)
+        {
+            _linksOf = index.Count;
+            _links = index.Find(step.Queries, _context, Profile.Id, plain: step.Plain);
+            _linkLines = [.. _links.Select(Line)];
+            _linkDetails = [.. _links.Select(Details)];
+        }
+        var textWidth = MathF.Round(area.W * 0.34f);
+        ui.BeginPanel(new RectF(area.X, area.Y + 10, textWidth, area.H - 10));
+        ui.Label(_titles[_step], TextStyle.Heading);
+        ui.Paragraph(_bodies[_step]);
+        if (index.Building)
+        {
+            var (done, total) = index.Progress;
+            ui.Space(8);
+            ui.Paragraph($"{_shell.T("learnui.links.reading")} {done} / {total}", TextStyle.Small, dim: true);
+        }
+        ui.EndPanel();
+
+        ui.BeginPanel(new RectF(area.X + textWidth + 28, area.Y + 10, area.W - textWidth - 28, area.H - 10));
+        if (_links.Count == 0)
+            ui.Paragraph(_shell.T(index.Building ? "learnui.links.wait" : "learnui.links.none"), TextStyle.Body, dim: true);
+        ui.BeginScroll("links", ui.Remaining); // "More" lists more than fit
+        var shown = _moreLinks ? _links.Count : Math.Min(3, _links.Count);
+        for (var i = 0; i < shown; i++)
+        {
+            if (i == 0) ui.FocusByDefault();
+            if (ui.Button(_linkLines[i], primary: i == 0 && !_moreLinks)) Open(_links[i]);
+            ui.Label(_linkDetails[i], TextStyle.Small, dim: true);
+            ui.Space(6);
+        }
+        if (!_moreLinks && _links.Count > 3 && ui.Button($"{_shell.T("learnui.links.more")} ({_links.Count - 3})")) _moreLinks = true;
+        ui.EndScroll();
+        ui.EndPanel();
+    }
+
+    /// <summary>"32 power chords in the pre-chorus of Artist – Title" (section names as charts write them: "Solo2" is "solo").</summary>
+    private string Line(SongLink link)
+    {
+        var section = link.Section.Name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ').ToLowerInvariant();
+        return _shell.T("learnui.links.line").Replace("{what}", Say(link.What)).Replace("{section}", section)
+            .Replace("{song}", ShellContext.TitleOf(link.Entry));
+    }
+
+    /// <summary>"Lead · E standard · with audio · played before · 4.1 notes a second".</summary>
+    private string Details(SongLink link)
+    {
+        var parts = new List<string> { link.Part };
+        if (!link.Playable) parts.Add(_shell.T("learnui.links.retune"));
+        if (link.Entry.HasAudio) parts.Add(_shell.T("learnui.links.audio"));
+        parts.Add(_shell.T(link.Played ? "learnui.links.played" : "learnui.links.new"));
+        parts.Add($"{link.Section.NotesPerSecond:0.0} {_shell.T("learnui.links.nps")}");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Practice on the link's section, the lesson's views on, the player on its part; leaving the song comes back here.</summary>
+    private void Open(SongLink link)
+    {
+        var seats = Math.Max(1, _shell.App.Settings.Seats.Count);
+        var parts = new string?[seats];
+        parts[Math.Min(_player, seats - 1)] = link.Part;
+        var view = ((CheckOutStep)Current).View;
+        _shell.NextPractice = new PracticeStart(link.Section.Index, link.Section.NotesPerSecond > 5 ? 80 : 100, view);
+        _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, null, false, DateTime.Now);
+        _shell.Open(link.Entry, parts, practice: true);
     }
 
     private void DrawTool(Gui ui, RectF area)

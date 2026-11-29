@@ -31,6 +31,55 @@ if (args.Contains("--open-strings"))
     return;
 }
 
+// --index <folder> [count]: builds the Learn index's facts (docs/learn.md §7) for the songs in a folder, timing the
+// import and the facts apart, and prints what each part's sections hold in short.
+if (args.Contains("--index"))
+{
+    var rest = args.SkipWhile(a => a != "--index").Skip(1).ToArray();
+    var folder = rest[0];
+    var limit = rest.Length > 1 && int.TryParse(rest[1], out var l) ? l : int.MaxValue;
+    var songFiles = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+        .Where(f => formats.Any(x => x.Accepts(f))).OrderBy(f => f).Take(limit).ToArray();
+    var import = new System.Diagnostics.Stopwatch();
+    var facts = new System.Diagnostics.Stopwatch();
+    var failed = 0;
+    var verbose = limit <= 10;
+    foreach (var file in songFiles)
+    {
+        try
+        {
+            import.Start();
+            var songs = formats.Import(file, []);
+            import.Stop();
+            foreach (var song in songs)
+            {
+                facts.Start();
+                var f = Fretbuzz.Learn.Index.SongFacts.Of(song);
+                facts.Stop();
+                if (!verbose) continue;
+                Console.WriteLine($"{song.Info.Artist} – {song.Info.Title} ({f.Bpm:0} bpm)");
+                foreach (var part in f.Parts)
+                {
+                    Console.WriteLine($"  {part.Name} [{string.Join(' ', part.Tuning)}]");
+                    foreach (var s in part.Sections)
+                        Console.WriteLine($"    {s.Name,-12} {s.Key,-10} {s.NotesPerSecond,4:0.0}/s frets {s.LowFret}-{s.HighFret} chords {string.Join(' ', s.ChordNames)} | {s.Progression} | " +
+                            string.Join(", ", s.Counts.OrderByDescending(c => c.Value).Select(c => $"{c.Key} {c.Value}")) +
+                            (s.Scales.Count > 0 ? " | " + string.Join(", ", s.Scales.Select(x => $"{x.Name} {x.Seconds:0}s")) : ""));
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            import.Stop();
+            facts.Stop();
+            failed++;
+            if (verbose) Console.WriteLine($"{Path.GetFileName(file)}: {e.Message}");
+        }
+    }
+    Console.WriteLine($"{songFiles.Length} files ({failed} failed): import {import.Elapsed.TotalSeconds:0.0} s, facts {facts.Elapsed.TotalSeconds:0.0} s");
+    return;
+}
+
 // --theory <song file> [--progressions]: the key the game finds for the song and each section, every part's chord
 // changes with their names and degrees as the views show them, and the scales of its single-note passages (~) (docs/theory-labels.md).
 if (args.Contains("--theory"))

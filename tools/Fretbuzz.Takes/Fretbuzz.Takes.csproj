@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />

@@ -64,6 +64,12 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public QuizStep Quiz(string name, string title, string body, int count, Func<Random, int, Question> ask, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), new Quiz(count, ask));
 
+    /// <summary>The last step of a lesson with song links: "Check it out in your songs".</summary>
+    public CheckOutStep CheckOut(LessonView? view, double plain, params Index.LinkQuery[] queries) =>
+        new(Shared("checkout.title", "In your songs"),
+            Shared("checkout.body", "Places in your songs that use what this lesson is about. Choose one to practise that section; leave the song to come back here."),
+            queries, view ?? LessonView.None, plain);
+
     public ToolStep Tool(string name, string title, string body, LessonTool tool, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), tool);
 

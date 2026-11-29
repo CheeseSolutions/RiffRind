@@ -35,6 +35,7 @@ public sealed class AppHost : IDisposable
         Songs = new SongLibrary(paths.SongLibraryCache,
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
+        LearnIndex = new LearnIndex(paths.LearnIndexCache, Songs, Progress);
         Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
@@ -63,6 +64,8 @@ public sealed class AppHost : IDisposable
     /// <summary>The CLAP and VST3 plugins on offer.</summary>
     public NativePluginCatalog NativePlugins { get; }
     public SongLibrary Songs { get; }
+    /// <summary>What each song teaches: lessons' "In your songs" links.</summary>
+    public LearnIndex LearnIndex { get; }
     /// <summary>The song being played.</summary>
     public SongSession Session { get; }
     /// <summary>The song's tones on the player's input while it plays (ADR 0014).</summary>

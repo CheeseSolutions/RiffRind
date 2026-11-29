@@ -33,3 +33,11 @@ tuner's analysis on a tap of its own that never mutes; a chord by root and kind 
 Played answers are never judged by string (detection can't tell strings apart, docs/learn.md §2): the usual place is
 shown after a miss. Texts that many lessons share (interval names, answer words) live under `learn.common.*`; option
 texts that are the same in every language (note and chord names) are literals (`Text.Of`).
+
+## Amendment (2026-11-29): song links
+
+Lessons link to the player's own songs through a song index (`SongFacts` per section, in Learn; built and cached by
+`AppCore.LearnIndex`). A lesson states what it looks for as `LinkQuery`s (weight and words from a section's facts);
+the links are a last step, `CheckOutStep`, attached in the catalog (`Lessons/Links.cs`) so lesson content stays
+unaware of them. Ranking and the player's progress live in AppCore. A link opens ordinary practice with a
+`PracticeStart` (section, speed, forced view); nothing new in the play screen beyond drawing with the forced view.
