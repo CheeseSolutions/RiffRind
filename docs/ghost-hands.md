@@ -201,7 +201,7 @@ neck seemed to rest on the fingers' first bones, not on the palm):
 fingers' bones going on): five thick bars across the hand from the knuckles' row to the wrist, melting together.
 
 **Tapping** (asked by the user for Hurricane's solo, 2026-11-27): the chart's tapped notes are the picking hand's
-(`Fingering.Picking`); `HandMotion` moves one finger of that hand as it moves a fretting finger (`HandPose.Tap`:
+(`Fingering.Tapped`); `HandMotion` moves one finger of that hand as it moves a fretting finger (`HandPose.Tap`:
 onto the neck half a second before the first tap, staying while taps follow within a second, off the string when
 the fretting hand's next note on it comes: the pull-off). In the view the picking hand fades from the strings at
 the picture's edge to a hand on the neck that comes in from the bridge's side over the lowest string's edge, its

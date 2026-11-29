@@ -149,3 +149,24 @@ Names and structure (`docs/cleanup-2.md` §8):
 - **Narrower surface.**
   - Dsp's building blocks (filters, delay lines, oversamplers, arenas) and its effect classes are internal. The `EffectCatalog` and `Effect` are the way in.
 
+
+## Amendment (2026-11-29, branch `cleanup-3`)
+
+Where rules live (`docs/cleanup-3.md`):
+
+- **Music holds every rule about the hand and the theory that more than one place needs.**
+  - `FretHand`: a finger per fret, the stretch, barres, the index finger's fret.
+  - Named `Scale`s and `ChordQuality` kinds, with one spelling (`ChordSymbol.Name(MusicalKey)`) and one chord-tone degree rule.
+  - `ChordVoicings` and `ScaleShapes` (boxes, CAGED, three per string), not lessons.
+
+  Lessons and the game ask Music. They don't re-type scales or spell chords themselves.
+- **Songs holds the chart's own facts:** `Note.BendAt`/`PreBent`, the one bend curve that the views, the synth, detection, the hands and the lessons read, and `Song.Steady` for songs made in code.
+- **Game holds what a chart means for a hand:**
+  - `Hands.RealNeck`: the real neck's size.
+  - The planner's costs in one file.
+  - `ChartData.Together`: the struck-together window.
+
+  Views read the plan; they decide no hand rules.
+- **AppCore runs a lesson** (`LessonSession`: steps, pass, progress, practice from a link) and lists song tone choices (`SongTones.Choices`). The App's screens draw them and word them with whole-sentence templates (`ShellContext.T(key, args)`).
+- **Analysis owns the technique limits** (`TechniqueLimits`), so a verdict means the same live and after a take.
+- **Dsp builds effects from shared primitives** (`ReadHead`, `OnePole`, `DcBlocker`, `Rt60`, `Allpass`, `FilterBank`), and Render's lit batches share `Lighting`.
