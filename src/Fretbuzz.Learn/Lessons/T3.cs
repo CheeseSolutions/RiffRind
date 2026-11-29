@@ -22,6 +22,18 @@ internal static class T3
             Sound: Both(b, (s, fret), upper));
     }
 
+    /// <summary>The interval up from (s, fret), then turned over: the upper note, then the lower one an octave up.</summary>
+    private static Songs.Song TurnedOver(LessonBuilder b, int s, int fret, int semitones)
+    {
+        var c = b.Context;
+        var upper = Across(c, s, fret, semitones);
+        var octave = Where(c, c.Pitch(s, fret) + 12, upper.Item1) ?? (s, fret + 12);
+        var chart = new ChartBuilder(c, 70, countInBars: 0);
+        chart.Note(0, s, fret, 1.5).Note(1.5, upper.Item1, upper.Item2, 2.5);
+        chart.Note(5, upper.Item1, upper.Item2, 1.5).Note(6.5, octave.String, octave.Fret, 2.5);
+        return chart.Build(b.LessonId, "");
+    }
+
     /// <summary>Where the note <paramref name="semitones"/> above (s, fret) lies on the next string up (or the same one when there is none or it would lie below the nut).</summary>
     private static (int, int) Across(LessonContext c, int s, int fret, int semitones)
     {
@@ -104,7 +116,7 @@ internal static class T3
                 "third. From C to G is a fifth (C D E F G).\n\n" +
                 "Because some letters are a half step apart and some a whole step, two thirds can differ by a half step: a minor " +
                 "third has three half steps, a major third four. The next lessons go through them all.",
-                Pair(b, s, f, 7)),
+                Pair(b, c.Lowest(0).String, c.Lowest(0).Fret, 7)),
             b.Watch("watch", "Two notes at a time", "A note, then one 2, 4, 5 and 7 frets above it. Listen to how each distance sounds.", b.Exercise(chart, Drill)),
             b.Try("try", "Your turn", "Play the pairs. Count the frets between the two notes as you go.", b.Exercise(chart, Drill)),
             b.Quiz("quiz", "Count the frets", "Play the note the given number of half steps above the shown one.", 6, (random, i) =>
@@ -255,7 +267,7 @@ internal static class T3
                 "Put the lower note an octave up and the interval turns over: a third becomes a sixth, a second a seventh, a fourth a " +
                 "fifth. The numbers always add up to nine, and minor turns major (a m3 over is a M6).\n\n" +
                 "{a} up to {b} is a major third; {b} up to {a} is a minor sixth.",
-                Pair(b, r, f, 4, across: true), Arg("a", c.NoteName(r, f)), Arg("b", c.NoteName(r, f + 4))),
+                Pair(b, r, f, 4, across: true) with { Sound = TurnedOver(b, r, f, 4) }, Arg("a", c.NoteName(r, f)), Arg("b", c.NoteName(r, f + 4))),
             b.Read("compound", "Past the octave",
                 "Intervals wider than an octave count on: a ninth is an octave and a second, an eleventh an octave and a fourth, a " +
                 "thirteenth an octave and a sixth. They sound like their small versions, spread wide, and give chords their names " +

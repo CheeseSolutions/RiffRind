@@ -108,3 +108,45 @@ public sealed class IndexTests
         }
     }
 }
+
+public sealed class FigureSoundTests
+{
+    private static readonly LessonContext C = LessonContext.Standard;
+
+    private static Figure FigureOf(string lesson, string title)
+    {
+        var english = Curriculum.English;
+        return Curriculum.All.Single(l => l.Id == lesson).Build(C).Steps.OfType<ReadStep>()
+            .Single(s => english[s.Title.Key] == title).Figure!;
+    }
+
+    [Fact]
+    public void The_arpeggio_figure_sounds_its_chords_string_by_string()
+    {
+        var figure = FigureOf("P3.9", "String by string");
+        var notes = figure.Sound!.Tracks[0].Notes;
+        Assert.Equal(notes.Count, notes.Select(n => n.Time).Distinct().Count());
+        Assert.Equal(4, figure.MarkTimes!.Count);
+    }
+
+    [Fact]
+    public void The_off_beat_figure_plays_notes_between_the_beats()
+    {
+        var figure = FigureOf("T2.5", "Off the beat");
+        var bpm = 70.0;
+        Assert.All(figure.MarkTimes!, t => Assert.Equal(0.5, t * bpm / 60 % 1, 6));
+    }
+
+    [Fact]
+    public void Mark_times_never_outnumber_or_outlast_the_sound()
+    {
+        foreach (var lesson in Curriculum.All.Where(l => l.Ready))
+            foreach (var step in lesson.Build(C).Steps.OfType<ReadStep>())
+                if (step.Figure is { MarkTimes: { } times, Sound: { } sound })
+                {
+                    var end = sound.Tracks[0].Notes.Max(n => n.Time);
+                    Assert.True(times.All(t => t <= end + 1e-6), $"{lesson.Id}: a mark after the sound ends");
+                    Assert.True(times.Zip(times.Skip(1)).All(x => x.First < x.Second), $"{lesson.Id}: marks out of order");
+                }
+    }
+}

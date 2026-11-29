@@ -564,4 +564,11 @@ Branch `l3-links`, **not yet checked by the user**.
   `CheckOutStep.Plain` sets how much it counts per lesson: 1 in P1–P3, T1–T3, E1 (score − 2 × extra, speed counted
   from 4 notes a second), 0.7 in T4/P4/E2, 0.4 later. The concept on its own first; more around it as lessons advance.
 - The link list scrolls (More could overflow the screen).
+- **Hear it matches the words** (the user's report, 2026-11-29: the arpeggio figure strummed). All figure sounds were
+  listed next to their texts and checked: P3.9 now picks each chord string by string (`ArpeggioSound`); T2.3 plays
+  pattern 1 then 2, and patterns 3 and 4 got sounds (`StrumSound`); P3.5 plays the pattern over G, D, Em, C; T2.5's
+  off-beat and push examples play against a pulse on the low string (`PulseSound`; before, "off the beat" played on
+  the beat); T2.7's 6/8 plays all six eighths, ONE and FOUR low; T3.1 plays C to G as its text says; T3.6 plays the
+  third and then its turned-over sixth; T4.1 stacks C, E, G one by one, then together. `Figure.MarkTimes` says when
+  each mark sounds where it isn't one mark per attack, so the right box or beat lights.
 - Not yet: the lesson card preview from the index, taste beyond "played before", confidence.

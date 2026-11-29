@@ -104,6 +104,57 @@ internal static class Common
         return new RhythmFigure(beatsPerBar, bars, notes, subdivision, sound);
     }
 
+    /// <summary>Chords strummed in <paramref name="pattern"/>, a bar each, for a figure's sound (on a standard guitar on a bass).</summary>
+    public static Song StrumSound(LessonBuilder b, ReadOnlySpan<double> pattern, double bpm, params string[] chords)
+    {
+        var chart = new ChartBuilder(SoundContext(b.Context), bpm, countInBars: 0);
+        for (var i = 0; i < chords.Length; i++) Strum(chart, i, 1, Chord(chords[i]), pattern);
+        return chart.Build(b.LessonId, "");
+    }
+
+    /// <summary>Each chord picked string by string, low to high, every note ringing on until the next chord: an arpeggio.</summary>
+    public static Song ArpeggioSound(LessonBuilder b, double bpm, out double[] starts, params string[] chords)
+    {
+        var at = new List<double>();
+        var c = SoundContext(b.Context);
+        var chart = new ChartBuilder(c, bpm, countInBars: 0);
+        var beat = 0.0;
+        foreach (var name in chords)
+        {
+            if (Shape(c, Chord(name)) is not { } shape) continue;
+            var strings = Enumerable.Range(0, shape.Frets.Length).Where(s => shape.Frets[s] >= 0).ToArray();
+            var end = beat + strings.Length * 0.5 + 1;
+            at.Add(beat * 60 / bpm);
+            foreach (var s in strings)
+            {
+                chart.Note(beat, s, shape.Frets[s], end - beat, shape.Fingers[s]);
+                beat += 0.5;
+            }
+            beat = end;
+        }
+        starts = [.. at];
+        return chart.Build(b.LessonId, "");
+    }
+
+    /// <summary>
+    /// A rhythm against the pulse: <paramref name="low"/> beats on the lowest open string (the pulse, or the strong beats),
+    /// <paramref name="high"/> on a higher one, so beats and the notes between them can be told apart.
+    /// </summary>
+    public static Song PulseSound(LessonBuilder b, ReadOnlySpan<double> low, ReadOnlySpan<double> high, int beatsPerBar = 4, int bars = 2, double bpm = 80)
+    {
+        var chart = new ChartBuilder(b.Context, bpm, beatsPerBar, countInBars: 0);
+        var up = Math.Min(2, b.Context.Highest);
+        for (var k = 0; k < bars; k++)
+        {
+            foreach (var p in low) chart.Note(k * beatsPerBar + p, 0, 0, 0.4);
+            foreach (var p in high) chart.Note(k * beatsPerBar + p, up, 0, 0.4);
+        }
+        return chart.Build(b.LessonId, "");
+    }
+
+    /// <summary>Mark times (<see cref="Figure.MarkTimes"/>) from beats of a sound at <paramref name="bpm"/>.</summary>
+    public static double[] At(double bpm, IEnumerable<double> beats) => [.. beats.Select(x => x * 60 / bpm)];
+
     /// <summary>The same pattern on an open string, for a rhythm figure's sound.</summary>
     public static Song RhythmSound(LessonBuilder b, ReadOnlySpan<double> pattern, int beatsPerBar = 4, int bars = 1, double bpm = 80)
     {

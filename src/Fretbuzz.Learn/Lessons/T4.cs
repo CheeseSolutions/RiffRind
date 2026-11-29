@@ -46,6 +46,15 @@ internal static class T4
         return new Question(b.Shared("q.kind", "What kind of chord is it?"), new Choose(options, k), b.Sound([chord], 70, 3), Ear: true);
     }
 
+    /// <summary>The chord's notes one after the other from the root up, then together.</summary>
+    private static Songs.Song Stacked(LessonBuilder b, params (int String, int Fret)[] notes)
+    {
+        var chart = new ChartBuilder(b.Context, 70, countInBars: 0);
+        for (var i = 0; i < notes.Length; i++) chart.Note(i, notes[i].String, notes[i].Fret, notes.Length + 0.5 - i);
+        foreach (var (s, f) in notes) chart.Note(notes.Length + 1, s, f, 3);
+        return chart.Build(b.LessonId, "");
+    }
+
     public static IReadOnlyList<Step> Triads(LessonBuilder b)
     {
         var c = b.Context;
@@ -66,7 +75,7 @@ internal static class T4
                 "the third above it and the fifth above that.\n\n" +
                 "C major is C, E and G: C up a major third to E, E up a minor third to G.",
                 new NeckFigure(7, [new FigureDot(r, f, "C", DotKind.Root), new FigureDot(e.r, e.Item2, "E"), new FigureDot(g.Item1, g.Item2, "G")], Lit: [r, r + 1],
-                    Sound: b.Together([(r, f), e, g]))),
+                    Sound: Stacked(b, (r, f), e, g))),
             b.Read("names", "Root, third, fifth",
                 "Each note of a triad has a job. The root names the chord. The third decides major or minor (the next lesson). The " +
                 "fifth makes it solid.\n\n" +

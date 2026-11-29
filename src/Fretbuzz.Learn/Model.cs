@@ -157,7 +157,14 @@ public sealed record ToolStep(Text Title, Text Body, LessonTool Tool) : Step(Tit
 public enum LessonTool { Tuner }
 
 /// <summary>A picture beside a step's words. <see cref="Sound"/>: what it sounds like (played on Confirm), or null.</summary>
-public abstract record Figure(Song? Sound);
+public abstract record Figure(Song? Sound)
+{
+    /// <summary>
+    /// When each mark (dot, column, box, rhythm note) is heard, in seconds into <see cref="Sound"/>, when that isn't simply
+    /// one mark per attack (an arpeggio, a rhythm against a pulse, a pattern played after another). Null: one per attack.
+    /// </summary>
+    public IReadOnlyList<double>? MarkTimes { get; init; }
+}
 
 /// <summary>Root: gold. Answer: a quiz's answer, white, so it stands apart from the question's notes.</summary>
 public enum DotKind { Note, Root, Dim, Answer }

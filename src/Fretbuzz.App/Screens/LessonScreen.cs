@@ -200,6 +200,14 @@ internal sealed class LessonScreen : IScreen
     private int Sounding(Figure figure)
     {
         if (figure.Sound is not { } sound) return -1;
+        if (figure.MarkTimes is { Count: > 0 } times)
+        {
+            var now = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
+            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
+            for (var i = times.Count - 1; i >= 0; i--)
+                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
+            return -1;
+        }
         // One mark per attack (a chord's notes are one).
         var notes = sound.Tracks[0].Notes;
         var attacks = 0;
