@@ -154,8 +154,7 @@ public sealed partial class HighwayView
         var p = TailPoint(note, x, time);
         if (note.SlideTarget > 0 && note.Fret > 0)
         {
-            var e = (float)Easing.Slide((time - note.Time) / note.Sustain);
-            halfX = FretScale.Width(note.Fret + (note.SlideTarget - note.Fret) * e) * 0.4f;
+            halfX = FretScale.Width((float)note.FretAt(time)) * 0.4f;
         }
         (x, y) = (p.X, p.Y);
     }
@@ -313,9 +312,9 @@ public sealed partial class HighwayView
     /// <summary>Where along the neck (x) a note's tail is at <paramref name="t"/>: moved by the slide.</summary>
     private float TailX(in Note note, float x, double t)
     {
+        if (!note.Slides) return x;
         var slideTo = note.SlideTarget;
-        if (slideTo <= 0 || note.Sustain <= 0) return x;
-        var e = (float)Easing.Slide((t - note.Time) / note.Sustain);
+        var e = (float)note.SlideShare(t);
         // Along the neck in frets, so the slide covers the wide low frets as a real one does.
         return note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
     }
@@ -325,16 +324,7 @@ public sealed partial class HighwayView
     private static float Lift(in Note note, double t)
     {
         var lift = (float)note.BendAt(t) * BendLift;
-        if (note.Has(Technique.Vibrato))
-        {
-            // Swells in over a fifth of a second, as a hand starts shaking: small bends, pushing the string up and
-            // letting it back (a string is only ever pushed one way), as the string at the line shows.
-            var since = t - note.Time;
-            var swell = (float)Easing.Smooth(since / 0.2);
-            var phase = (float)(since * Math.PI * 2 * 5.5);
-            lift += swell * VibratoLift * 0.5f * (1 - MathF.Cos(phase));
-        }
-        return lift;
+        return lift + (float)note.VibratoAt(t) * VibratoLift;
     }
 
     /// <summary>Fret number and technique marks above an approaching gem.</summary>

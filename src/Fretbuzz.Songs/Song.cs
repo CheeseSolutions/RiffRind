@@ -310,6 +310,32 @@ public readonly record struct Note(double Time, int String, int Fret)
         return bend[^1].Semitones;
     }
 
+    /// <summary>Slides to a fretted note over a sustain (a slide to the open string isn't drawn or played as one).</summary>
+    public bool Slides => SlideTarget > 0 && Sustain > 0;
+
+    /// <summary>How far along its slide the note is at <paramref name="time"/> (0 at the attack, 1 at the target): it
+    /// waits a moment, glides and settles (<see cref="Easing.Slide"/>) over the sustain. 0 for a note that doesn't slide.</summary>
+    public double SlideShare(double time) => Slides ? Easing.Slide((time - Time) / Sustain) : 0;
+
+    /// <summary>The fret the note sounds from at <paramref name="time"/>, moved along by its slide.</summary>
+    public double FretAt(double time) => Fret + (SlideTarget - Fret) * SlideShare(time);
+
+    /// <summary>A vibrato's rate (Hz), the time it swells in over (s), and how far the string is pushed at the top of a
+    /// swing (semitones).</summary>
+    public const double VibratoHz = 5.5, VibratoSwell = 0.2, VibratoDepth = 0.4;
+
+    /// <summary>
+    /// How far a vibrato pushes the string at <paramref name="time"/>, 0 to 1 (of <see cref="VibratoDepth"/>): small
+    /// bends that swell in as the hand starts shaking, pushing the string up and letting it back (a string is only ever
+    /// pushed one way). 0 for a note without vibrato.
+    /// </summary>
+    public double VibratoAt(double time)
+    {
+        if (!Has(Technique.Vibrato)) return 0;
+        var since = time - Time;
+        return Easing.Smooth(since / VibratoSwell) * 0.5 * (1 - Math.Cos(since * Math.PI * 2 * VibratoHz));
+    }
+
     /// <summary>A bend without a curve reaches its top within this (or a third of the sustain); one whose first point
     /// comes after the attack rises to it over this before it, seconds.</summary>
     private const double BendRiseLongest = 0.15, BendRiseBefore = 0.12;

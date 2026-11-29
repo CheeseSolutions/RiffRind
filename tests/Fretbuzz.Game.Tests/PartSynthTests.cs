@@ -63,6 +63,29 @@ public sealed class PartSynthTests
     }
 
     [Fact]
+    public void A_slide_glides_as_the_highway_draws_it()
+    {
+        // B string fret 5 → 7 over a second: at 0.9 s the highway's tail is all but at fret 7 (a straight slide over
+        // the last 60 % would still be a third of a semitone short).
+        var slide = new Note(0.1, 4, 5) { Sustain = 1, SlideTo = 7 };
+        var x = PartSynth.Render(Guitar(slide), 0, 1.5, Rate);
+        foreach (var at in new[] { 0.3, 0.5, 0.7, 0.9 })                // the pitch is where the tail is (mid-window)
+            Assert.Equal(59 + slide.FretAt(at + 0.05), Pitch(x, at), 0.1);
+        Assert.True(Pitch(x, 0.1 + 0.9) > 65.85);
+    }
+
+    [Fact]
+    public void A_vibrato_only_pushes_the_pitch_up()
+    {
+        var x = PartSynth.Render(Guitar(new Note(0.1, 3, 9) { Sustain = 1.2, Techniques = Technique.Vibrato }), 0, 1.5, Rate);
+        // (The autocorrelation here loses a moving pitch now and then, far below: those windows are left out.)
+        var pitches = Enumerable.Range(0, 30).Select(i => Pitch(x, 0.45 + i * 0.02)).Where(p => p > 60).ToArray();
+        Assert.True(pitches.Length > 15);
+        Assert.True(pitches.Min() > 64 - 0.05);                         // never below the fretted note
+        Assert.True(pitches.Max() > 64 + 0.25);                         // and up toward the vibrato's depth
+    }
+
+    [Fact]
     public void The_next_note_on_a_string_stops_the_one_ringing_there()
     {
         var x = PartSynth.Render(Guitar(new Note(0.1, 3, 9), new Note(0.6, 3, 7) { Sustain = 0.1 }), 0, 1.5, Rate);

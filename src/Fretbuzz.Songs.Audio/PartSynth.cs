@@ -405,14 +405,8 @@ public static class PartSynth
         var offset = 0.0;
         // The bend as the highway draws it (from the attack: the string is struck where it is).
         if (t >= note.Time) offset = note.BendAt(t);
-        var slide = note.SlideTarget;
-        if (slide >= 0 && note.Sustain > 0)
-        {
-            // Rocksmith slides move over the last part of the sustain.
-            var u = Math.Clamp((t - note.Time - note.Sustain * 0.4) / (note.Sustain * 0.6), 0, 1);
-            offset += (slide - note.Fret) * u;
-        }
-        if (note.Has(Technique.Vibrato) && t > note.Time + 0.15) offset += 0.2 * Math.Sin(2 * Math.PI * 5.5 * (t - note.Time));
+        // The slide and the vibrato as the highway draws them.
+        if (t >= note.Time) offset += note.FretAt(t) - note.Fret + Note.VibratoDepth * note.VibratoAt(t);
         return offset;
     }
 }

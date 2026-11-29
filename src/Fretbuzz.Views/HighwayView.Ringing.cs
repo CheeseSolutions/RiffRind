@@ -101,10 +101,7 @@ public sealed partial class HighwayView
     /// <summary>The fret a note sounds from at <paramref name="time"/>: moved along by a slide (as its tail is).</summary>
     private static float SoundingFret(in Note note, double time)
     {
-        var slideTo = note.SlideTarget;
-        if (slideTo <= 0 || note.Sustain <= 0) return note.Fret;
-        var e = (float)Easing.Slide(Math.Clamp((time - note.Time) / note.Sustain, 0, 1));
-        return note.Fret + (slideTo - note.Fret) * e;
+        return (float)note.FretAt(time);
     }
 
     /// <summary>How far string <paramref name="s"/> is moved by its ring at <paramref name="along"/> (from the nut).</summary>
