@@ -19,7 +19,7 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public Text T(string name, string words, params TextArg[] args)
     {
         var key = $"learn.{lessonId}.{name}";
-        english?.TryAdd(key, words);
+        Register(key, words);
         return new Text(key, args.Length > 0 ? args : null);
     }
 
@@ -27,8 +27,17 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public Text Shared(string name, string words, params TextArg[] args)
     {
         var key = $"learn.common.{name}";
-        english?.TryAdd(key, words);
+        Register(key, words);
         return new Text(key, args.Length > 0 ? args : null);
+    }
+
+    /// <summary>One key, one wording: two steps named alike (or a shared text worded twice) would show the first one's words for both.</summary>
+    private void Register(string key, string words)
+    {
+        if (english is null) return;
+        if (english.TryGetValue(key, out var had) && had != words)
+            throw new InvalidOperationException($"Text {key} is worded twice: \"{had}\" and \"{words}\".");
+        english.TryAdd(key, words);
     }
 
     /// <summary>A question's words, with the lesson's placeholders too.</summary>

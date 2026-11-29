@@ -199,5 +199,17 @@ public readonly record struct RhythmNote(double Beat, double Length, bool Rest =
 /// <summary>A bar or two of rhythm on a beat grid, with the counting under it ("1 & 2 &").</summary>
 public sealed record RhythmFigure(int BeatsPerBar, int Bars, IReadOnlyList<RhythmNote> Notes, int Subdivision = 2, Song? Sound = null) : Figure(Sound);
 
+/// <summary>
+/// The circle of fifths with <see cref="Key"/>'s chords lit and named by their numerals (majors outside, their relative
+/// minors inside). <see cref="Played"/>: the chords the sound plays, in order (each lights as it sounds).
+/// </summary>
+public sealed record KeyFigure(MusicalKey Key, IReadOnlyList<ChordSymbol>? Played = null, Song? Sound = null) : Figure(Sound);
+
+/// <summary>
+/// A scale as a row of notes from the root to its octave, the degree under each and the step between them in half
+/// steps (written W, H, or 1½).
+/// </summary>
+public sealed record ScaleFigure(IReadOnlyList<string> Notes, IReadOnlyList<string> Degrees, IReadOnlyList<int> Steps, Song? Sound = null) : Figure(Sound);
+
 /// <summary>A lesson as it is played: its steps for one player's instrument.</summary>
 public sealed record LessonPlan(string Id, IReadOnlyList<Step> Steps);

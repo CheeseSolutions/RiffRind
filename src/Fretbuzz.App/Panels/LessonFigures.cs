@@ -18,6 +18,8 @@ internal static class LessonFigures
         TabFigure => 26 * context.Strings + 20,
         ChordFigure => Math.Min(240, width * 0.5f),
         RhythmFigure => 130,
+        KeyFigure => Math.Min(360, width * 0.62f),
+        ScaleFigure => 120,
         _ => 0,
     };
 
@@ -30,7 +32,35 @@ internal static class LessonFigures
             case TabFigure tab: DrawTab(ui, area, tab, context, palette, sounding); break;
             case ChordFigure chords: DrawChords(ui, area, chords, context, sounding); break;
             case RhythmFigure rhythm: DrawRhythm(ui, area, rhythm, sounding); break;
+            case KeyFigure key: DrawKey(ui, area, key, sounding); break;
+            case ScaleFigure scale: DrawScale(ui, area, scale, sounding); break;
         }
+    }
+
+    /// <summary>
+    /// Which mark of a figure sounds at <paramref name="now"/> seconds into its sound (−1: none): from its mark times,
+    /// or one mark per attack (a chord's notes are one) when it has as many attacks as marks.
+    /// </summary>
+    public static int Sounding(Figure figure, double now)
+    {
+        if (figure.Sound is not { } sound) return -1;
+        if (figure.MarkTimes is { Count: > 0 } times)
+        {
+            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
+            for (var i = times.Count - 1; i >= 0; i--)
+                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
+            return -1;
+        }
+        var notes = sound.Tracks[0].Notes;
+        var attacks = 0;
+        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
+        // Attacks past the marks (an interval's two notes played together at the end) light none.
+        var marks = Marks(figure);
+        if (attacks < marks) return -1;
+        var index = -1;
+        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
+            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
+        return index < marks ? index : -1;
     }
 
     /// <summary>The marks a figure has, in the order its sound plays them (dots, columns, chords, struck notes).</summary>
@@ -40,8 +70,101 @@ internal static class LessonFigures
         TabFigure t => t.Columns.Count,
         ChordFigure c => c.Chords.Count,
         RhythmFigure r => r.Notes.Count(x => !x.Rest),
+        KeyFigure k => k.Played?.Count ?? 0,
+        ScaleFigure s => s.Notes.Count,
         _ => 0,
     };
+
+    /// <summary>
+    /// The circle of fifths: the twelve major keys outside, their relative minors inside, C at the top. The key's own
+    /// chords (its I, IV, V and their relative minors ii, iii, vi) are lit and carry their numerals; vii° is named
+    /// beside the wheel. The chord sounding now is brightest.
+    /// </summary>
+    private static void DrawKey(Gui ui, RectF area, KeyFigure figure, int sounding)
+    {
+        var theme = ui.Theme;
+        var key = figure.Key;
+        var major = key.Minor ? key.Relative : key;
+        var size = Math.Min(area.W * 0.62f, area.H);
+        var center = new Vector2(area.X + size / 2, area.Y + area.H / 2);
+        var disc = Math.Min(46, size * 0.15f);
+        var outer = size / 2 - disc / 2 - 2;
+        var inner = outer - disc * 1.12f;
+        var fifths = Music.Harmony.Fifths;
+        var own = Music.Harmony.ChordsOf(key);
+        Music.ChordSymbol? now = sounding >= 0 && figure.Played is { } played && sounding < played.Count ? played[sounding] : null;
+        for (var i = 0; i < 12; i++)
+        {
+            var angle = MathF.PI * 2 * i / 12 - MathF.PI / 2;
+            var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+            var pc = fifths[i];
+            for (var ring = 0; ring < 2; ring++)
+            {
+                var minor = ring == 1;
+                var root = minor ? (pc + 9) % 12 : pc;
+                var chord = new Music.ChordSymbol(root, minor ? Music.ChordQuality.All[1] : Music.ChordQuality.Major);
+                var inKey = Array.IndexOf(own, chord) >= 0;
+                var p = center + dir * (minor ? inner : outer);
+                var r = minor ? disc * 0.86f : disc;
+                var cell = new RectF(p.X - r / 2, p.Y - r / 2, r, r);
+                var tonic = chord.Root == key.Tonic && minor == key.Minor;
+                var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == minor;
+                var fill = lit ? theme.Text : tonic ? theme.Warn : inKey ? theme.Accent : theme.Inset;
+                ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
+                var flats = new Music.MusicalKey(root, minor).PrefersFlats || (!minor && root == 6 && major.PrefersFlats);
+                var name = Music.Notes.PitchClass(root, flats, signs: true) + (minor ? "m" : "");
+                var ink = inKey || lit ? theme.Background : theme.TextDim;
+                if (!inKey) ui.TextIn(cell, name, ink, TextStyle.Small, Align.Center);
+                else
+                {
+                    // The key's own chords carry their numeral under the name.
+                    ui.TextIn(cell with { H = r * 0.58f }, name, ink, TextStyle.Small, Align.Center);
+                    ui.TextIn(cell with { Y = cell.Y + r * 0.46f, H = r * 0.44f }, key.Numeral(chord), ink, TextStyle.Small, Align.Center);
+                }
+            }
+        }
+        // Beside the wheel: the key, its chords in order with their numerals.
+        var x = area.X + size + 12;
+        var w = area.Right - x;
+        if (w < 120) return;
+        var y = area.Y + 8;
+        ui.TextIn(new RectF(x, y, w, 26), key.Name(), theme.Warn, TextStyle.Heading);
+        y += 34;
+        var flatsKey = key.PrefersFlats;
+        foreach (var chord in own)
+        {
+            var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == chord.Quality.IsMinor;
+            ui.TextIn(new RectF(x, y, 56, 22), key.Numeral(chord), lit ? theme.Text : theme.TextDim, TextStyle.Body);
+            ui.TextIn(new RectF(x + 60, y, w - 60, 22), Music.Harmony.Spell(key, chord.Root) + chord.Quality.Suffix, lit ? theme.Text : theme.Accent, TextStyle.Body);
+            y += 24;
+        }
+    }
+
+    /// <summary>A scale as a row of notes to the octave, degrees under them and the step between each pair.</summary>
+    private static void DrawScale(Gui ui, RectF area, ScaleFigure figure, int sounding)
+    {
+        var theme = ui.Theme;
+        ui.Draw.Rect(ui.Px(area), theme.Inset, theme.Radius * ui.Unit);
+        var count = figure.Notes.Count;
+        var cell = Math.Min(64, (area.W - 24) / count);
+        var x0 = area.X + (area.W - cell * count) / 2;
+        var y = area.Y + 20;
+        for (var i = 0; i < count; i++)
+        {
+            var box = new RectF(x0 + i * cell + 6, y, cell - 12, cell - 12 > 44 ? 44 : cell - 12);
+            var root = i == 0 || i == count - 1;
+            var fill = i == sounding ? theme.Text : root ? theme.Warn : theme.Accent;
+            ui.Draw.Rect(ui.Px(box), fill, 8 * ui.Unit);
+            ui.TextIn(box, figure.Notes[i], theme.Background, TextStyle.Body, Align.Center);
+            if (i < figure.Degrees.Count)
+                ui.TextIn(new RectF(box.X, box.Bottom + 6, box.W, 20), figure.Degrees[i], theme.TextDim, TextStyle.Small, Align.Center);
+            if (i < figure.Steps.Count)
+            {
+                var step = figure.Steps[i] switch { 1 => "H", 2 => "W", 3 => "1½", var n => n.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+                ui.TextIn(new RectF(box.Right - 4, y - 18, 20, 18), step, theme.Text, TextStyle.Small, Align.Center);
+            }
+        }
+    }
 
     private static void DrawChords(Gui ui, RectF area, ChordFigure figure, LessonContext context, int sounding)
     {
