@@ -18,7 +18,8 @@ public sealed class BodyBatch : IDisposable
     public const int MaxSegments = 32;
     private readonly GL _gl;
     private readonly uint _program, _vao;
-    private readonly int _uCount, _uA, _uB, _uAlpha, _uNail, _uViewProj, _uInverse, _uEye, _uLight, _uBounds, _uColor, _uBlend, _uFog, _uFogColor, _uRim, _uPixel;
+    private readonly int _uCount, _uA, _uB, _uAlpha, _uNail, _uViewProj, _uInverse, _uEye, _uBounds, _uColor, _uBlend, _uRim, _uPixel;
+    private readonly Lighting _lighting;
     private readonly float[] _a = new float[MaxSegments * 4], _b = new float[MaxSegments * 4], _alpha = new float[MaxSegments * 4], _nail = new float[MaxSegments * 4];
     private Vector3 _min, _max;
     private int _count;
@@ -35,8 +36,7 @@ public sealed class BodyBatch : IDisposable
                 vNdc = p;
                 gl_Position = vec4(p, 0.0, 1.0);
             }
-            """, """
-            #version 330 core
+            """, "#version 330 core\n" + Lighting.Glsl + """
             const int MAX = 32;
             in vec2 vNdc;
             uniform int uCount;
@@ -45,8 +45,8 @@ public sealed class BodyBatch : IDisposable
             uniform vec4 uAlpha[MAX]; // opacity at a and at b, a skin crease around a and around b
             uniform vec4 uNail[MAX];  // where the segment's nail faces (its end half), and whether it has one
             uniform mat4 uViewProj; uniform mat4 uInverse;
-            uniform vec3 uEye; uniform vec3 uLight; uniform vec4 uBounds; // a sphere around the body
-            uniform vec4 uColor; uniform float uBlend; uniform vec2 uFog; uniform vec3 uFogColor; uniform vec2 uRim;
+            uniform vec3 uEye; uniform vec4 uBounds; // a sphere around the body
+            uniform vec4 uColor; uniform float uBlend; uniform vec2 uRim;
             uniform float uPixel; // a pixel's width per unit of distance
             out vec4 color;
 
@@ -113,9 +113,9 @@ public sealed class BodyBatch : IDisposable
                 float nail = uNail[owner].w * smoothstep(0.5, 0.62, dot(n, uNail[owner].xyz)) * smoothstep(0.5, 0.58, at);
                 float facing = max(dot(n, -ray), 0.0);
                 float rim = pow(1.0 - facing, uRim.y);
-                float l = 0.5 + 0.5 * max(dot(n, uLight), 0.0);
-                float fog = clamp((-p.z - uFog.x) / max(uFog.y - uFog.x, 0.001), 0.0, 1.0);
-                float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim + 0.9 * crease + 1.3 * nail), 0.0, 1.0) * cover * (1.0 - fog * 0.6);
+                float l = Diffuse(n, 0.5, 0.5);
+                float fog = Fog(-p.z);
+                float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim + 0.9 * crease + 1.3 * nail), 0.0, 1.0) * cover * Faded(fog);
                 if (a < 0.003) discard;
                 vec3 skin = mix(uColor.rgb * (1.0 - 0.55 * crease), vec3(1.0, 0.93, 0.9), nail * 0.8);
                 color = vec4(mix(skin * l + rim * 0.2 + nail * 0.12, uFogColor, fog), a);
@@ -125,9 +125,9 @@ public sealed class BodyBatch : IDisposable
             """);
         int U(string name) => gl.GetUniformLocation(_program, name);
         _uCount = U("uCount"); _uA = U("uA"); _uB = U("uB"); _uAlpha = U("uAlpha"); _uNail = U("uNail");
-        _uViewProj = U("uViewProj"); _uInverse = U("uInverse"); _uEye = U("uEye"); _uLight = U("uLight");
-        _uBounds = U("uBounds"); _uColor = U("uColor"); _uBlend = U("uBlend"); _uFog = U("uFog");
-        _uFogColor = U("uFogColor"); _uRim = U("uRim"); _uPixel = U("uPixel");
+        _uViewProj = U("uViewProj"); _uInverse = U("uInverse"); _uEye = U("uEye");
+        _uBounds = U("uBounds"); _uColor = U("uColor"); _uBlend = U("uBlend");
+        _lighting = new Lighting(gl, _program); _uRim = U("uRim"); _uPixel = U("uPixel");
         _vao = gl.GenVertexArray();
     }
 
@@ -195,12 +195,10 @@ public sealed class BodyBatch : IDisposable
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11);
         _gl.UniformMatrix4(_uInverse, 1, false, in inverse.M11);
         _gl.Uniform3(_uEye, eye.X, eye.Y, eye.Z);
-        _gl.Uniform3(_uLight, light.X, light.Y, light.Z);
         _gl.Uniform4(_uBounds, center.X, center.Y, center.Z, radius);
         _gl.Uniform4(_uColor, color.X, color.Y, color.Z, color.W);
         _gl.Uniform1(_uBlend, MathF.Max(blend, 1e-4f));
-        _gl.Uniform2(_uFog, fogStart, fogEnd);
-        _gl.Uniform3(_uFogColor, fogColor.X, fogColor.Y, fogColor.Z);
+        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
         _gl.Uniform2(_uRim, rim, 2.2f);
         _gl.Uniform1(_uPixel, 2 * MathF.Tan(fov / 2) / Math.Max(1, height));
         _gl.BindVertexArray(_vao);

@@ -27,7 +27,7 @@ internal sealed class TapeEcho : Effect
     private readonly Svf.State[] _high = new Svf.State[2], _low = new Svf.State[2];
     private Svf _highCut, _lowCut;
     private Lfo _wow, _wow2, _flutter;
-    private float _head = -1, _nextHead, _fade;
+    private ReadHead _read = new();
 
     public TapeEcho() : base(Type)
     {
@@ -47,14 +47,10 @@ internal sealed class TapeEcho : Effect
         Array.Clear(_high);
         Array.Clear(_low);
         _wow.Phase = _wow2.Phase = _flutter.Phase = 0;
-        _head = -1;
-        _fade = 0;
+        _read.Reset();
     }
 
-    private float Tap(int line, float mod) =>
-        _fade > 0
-            ? (1 - _fade) * _lines[line].Read(_head + mod) + _fade * _lines[line].Read(_nextHead + mod)
-            : _lines[line].Read(_head + mod);
+    private float Tap(int line, float mod) => _read.Read(in _lines[line], mod);
 
     protected override void Process(Span<float> left, Span<float> right)
     {
@@ -63,23 +59,18 @@ internal sealed class TapeEcho : Effect
         _highCut.Lowpass(P(Tone).Advance(frames), 0.6f, SampleRate);
         var drive = 1 + 3 * P(Drive).Advance(frames) * 0.01f;
         var msToSamples = SampleRate / 1000;
-        var fadeStep = 1 / (CrossfadeMs * msToSamples);
+        var fadeStep = ReadHead.Step(CrossfadeMs, msToSamples);
         for (var i = 0; i < frames; i++)
         {
             var target = P(Time).Next() * msToSamples;
-            if (_head < 0) _head = target;
-            if (_fade == 0 && MathF.Abs(target - _head) > 0.5f) { _nextHead = target; _fade = fadeStep; }
+            _read.Seek(target, fadeStep);
             var feedback = P(Feedback).Next() * 0.01f;
             var mix = P(Mix).Next() * 0.01f;
             var mod = P(Wobble).Next() * 0.01f * msToSamples * (WowMs * _wow.NextSine(WowHz, SampleRate)
                 + Wow2Ms * _wow2.NextSine(Wow2Hz, SampleRate) + FlutterMs * _flutter.NextSine(FlutterHz, SampleRate));
             left[i] = Channel(0, left[i], mod, feedback, drive, mix);
             if (stereo) right[i] = Channel(1, right[i], mod, feedback, drive, mix);
-            if (_fade == 0) continue;
-            _fade += fadeStep;
-            if (_fade < 1) continue;
-            _head = _nextHead;
-            _fade = 0;
+            _read.Advance(fadeStep);
         }
     }
 
@@ -148,9 +139,9 @@ internal sealed class SpringReverb : Effect
         var frames = left.Length;
         var stereo = !right.IsEmpty;
         var decay = P(Decay).Advance(frames);
-        var damping = 1 - MathF.Exp(-2 * MathF.PI * P(Tone).Advance(frames) / SampleRate);
+        var damping = OnePole.Lowpass(P(Tone).Advance(frames), SampleRate);
         var a = 0.3f + 0.4f * P(Drip).Advance(frames) * 0.01f;
-        for (var s = 0; s < Springs; s++) _gain[s] = MathF.Pow(10, -3 * (LoopMs[s] + 5) / 1000 / decay);
+        for (var s = 0; s < Springs; s++) _gain[s] = Rt60.LoopGain(LoopMs[s] + 5, decay);
         var msToSamples = SampleRate / 1000;
         for (var i = 0; i < frames; i++)
         {

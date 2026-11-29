@@ -141,7 +141,7 @@ public static class TechniqueMeter
         for (var at = (int)(skip * rate); at + window <= span.Length; at += hop)
         {
             var p = detector.Detect(span.Slice(at, window), rate);
-            var midi = p.IsValid ? 69 + 12 * Math.Log2(p.Frequency / 440) : double.NaN;
+            var midi = p.IsValid ? Music.Notes.Midi(p.Frequency) : double.NaN;
             list.Add(midi >= low && midi <= high ? midi : double.NaN);
         }
         return [.. list];
@@ -260,7 +260,7 @@ public static class TechniqueMeter
         var n = Math.Min(span.Length - (int)(0.03 * rate), (int)(0.3 * rate));
         if (n < rate / 20) return false;
         var x = span.Slice((int)(0.03 * rate), n);
-        var f0 = 440 * Math.Pow(2, (fretted - 69) / 12);
+        var f0 = Music.Notes.Frequency(fretted);
         var fundamental = Goertzel(x, rate, f0);
         var partial = Math.Max(Goertzel(x, rate, 3 * f0), Math.Max(Goertzel(x, rate, 4 * f0), Goertzel(x, rate, 5 * f0)));
         return partial > 1.5 * fundamental;

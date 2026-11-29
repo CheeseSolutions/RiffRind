@@ -14,15 +14,13 @@ internal sealed class GraphicEq : Effect
     ]);
     private const int Bands = 8, Level = 8, Step = 8;
 
-    private readonly Svf[] _filters = new Svf[Bands];
-    private readonly bool[] _flat = new bool[Bands];
-    private readonly Svf.State[] _state = new Svf.State[2 * Bands];
+    private readonly FilterBank _bank = new(Bands);
     private bool _dirty = true;
 
     public GraphicEq() : base(Type) { }
 
     protected override void OnSampleRate() => _dirty = true;
-    public override void Reset() => Array.Clear(_state);
+    public override void Reset() => _bank.Reset();
 
     protected override void Process(Span<float> left, Span<float> right)
     {
@@ -34,22 +32,15 @@ internal sealed class GraphicEq : Effect
             {
                 if (!P(b).IsRamping && !_dirty) continue;
                 var db = P(b).Advance(n);
-                _flat[b] = MathF.Abs(db) < 0.01f;
-                _filters[b].Bell(BandHz[b], 1.4f, db, SampleRate);
+                _bank.Off[b] = MathF.Abs(db) < 0.01f;
+                _bank.Filters[b].Bell(BandHz[b], 1.4f, db, SampleRate);
             }
             _dirty = false;
             for (var i = o; i < o + n; i++)
             {
                 var level = DbToGain(P(Level).Next());
-                var v = left[i];
-                for (var b = 0; b < Bands; b++)
-                    if (!_flat[b]) v = _filters[b].Process(ref _state[b], v);
-                left[i] = v * level;
-                if (!stereo) continue;
-                v = right[i];
-                for (var b = 0; b < Bands; b++)
-                    if (!_flat[b]) v = _filters[b].Process(ref _state[Bands + b], v);
-                right[i] = v * level;
+                left[i] = _bank.Process(0, left[i]) * level;
+                if (stereo) right[i] = _bank.Process(1, right[i]) * level;
             }
         }
     }
@@ -113,14 +104,13 @@ internal sealed class AcousticSim : Effect
     ]);
     private const int Body = 0, Top = 1, Mid = 2, Level = 3, Filters = 6, Step = 8;
 
-    private readonly Svf[] _filters = new Svf[Filters];
-    private readonly Svf.State[] _state = new Svf.State[2 * Filters];
+    private readonly FilterBank _bank = new(Filters);
     private bool _dirty = true;
 
     public AcousticSim() : base(Type) { }
 
     protected override void OnSampleRate() => _dirty = true;
-    public override void Reset() => Array.Clear(_state);
+    public override void Reset() => _bank.Reset();
 
     protected override void Process(Span<float> left, Span<float> right)
     {
@@ -133,23 +123,18 @@ internal sealed class AcousticSim : Effect
                 _dirty = false;
                 var body = P(Body).Advance(n) * 0.01f;
                 var top = P(Top).Advance(n) * 0.01f;
-                _filters[0].Highpass(75, 0.8f, SampleRate);
-                _filters[1].Bell(105, 1.6f, 9 * body, SampleRate);  // the air in the body
-                _filters[2].Bell(210, 2.2f, 5 * body, SampleRate);  // the top plate
-                _filters[3].Bell(750, 0.8f, P(Mid).Advance(n), SampleRate);
-                _filters[4].HighShelf(3200, 0.7071f, 12 * top, SampleRate);
-                _filters[5].Lowpass(13000, 0.7071f, SampleRate);
+                _bank.Filters[0].Highpass(75, 0.8f, SampleRate);
+                _bank.Filters[1].Bell(105, 1.6f, 9 * body, SampleRate);  // the air in the body
+                _bank.Filters[2].Bell(210, 2.2f, 5 * body, SampleRate);  // the top plate
+                _bank.Filters[3].Bell(750, 0.8f, P(Mid).Advance(n), SampleRate);
+                _bank.Filters[4].HighShelf(3200, 0.7071f, 12 * top, SampleRate);
+                _bank.Filters[5].Lowpass(13000, 0.7071f, SampleRate);
             }
             for (var i = o; i < o + n; i++)
             {
                 var level = DbToGain(P(Level).Next()) * 0.7f;
-                var v = left[i];
-                for (var f = 0; f < Filters; f++) v = _filters[f].Process(ref _state[f], v);
-                left[i] = v * level;
-                if (!stereo) continue;
-                v = right[i];
-                for (var f = 0; f < Filters; f++) v = _filters[f].Process(ref _state[Filters + f], v);
-                right[i] = v * level;
+                left[i] = _bank.Process(0, left[i]) * level;
+                if (stereo) right[i] = _bank.Process(1, right[i]) * level;
             }
         }
     }

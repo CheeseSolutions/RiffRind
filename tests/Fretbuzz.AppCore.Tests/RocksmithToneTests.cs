@@ -10,6 +10,15 @@ public class RocksmithToneTests
         (slot, key, knobs.ToDictionary(k => k.Knob, k => k.Value));
 
     [Fact]
+    public void The_translation_knows_the_order_of_the_amp_voices_and_cabinets()
+    {
+        // RocksmithTones (which doesn't see the effects) picks voices and cabinets by their place in these lists.
+        Assert.Equal(["Clean", "Tweed", "Chime", "Crunch", "Lead", "High gain", "Bass"], EffectCatalog.Find("ampsim")!.Params.Single(p => p.Id == "voice").Choices!);
+        Assert.Equal(["1x12 open", "2x12 open", "4x12 vintage", "4x12 modern", "1x15 bass", "8x10 bass"], EffectCatalog.Find("cabsim")!.Params.Single(p => p.Id == "type").Choices!);
+        Assert.Equal(["Clean", "Treble", "Mid"], EffectCatalog.Find("boost")!.Params.Single(p => p.Id == "voice").Choices!);
+    }
+
+    [Fact]
     public void Black_hole_suns_rotary_tone_translates_in_signal_order()
     {
         // The song's "SoundBlack_rotomod" as its manifest lists it.

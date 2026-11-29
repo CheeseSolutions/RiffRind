@@ -6,7 +6,7 @@ namespace Fretbuzz.Dsp.Effects;
 /// Stereo delay up to 2 s: damped feedback, light modulation, optional ping-pong. A new time is reached by
 /// crossfading to a second read head (no click and no pitch sweep).
 /// </summary>
-public sealed partial class Delay : Effect
+public sealed class Delay : Effect
 {
     public static readonly EffectInfo Type = new("delay", "Delay", "Time",
     [
@@ -23,7 +23,7 @@ public sealed partial class Delay : Effect
     private readonly Svf.State[] _damp = new Svf.State[2];
     private Svf _dampFilter;
     private Lfo _lfo;
-    private float _head = -1, _nextHead, _fade; // read heads (samples); _fade > 0 while crossfading to _nextHead
+    private ReadHead _read = new();
     private const float CrossfadeMs = 40;
 
     public Delay() : base(Type)
@@ -42,14 +42,10 @@ public sealed partial class Delay : Effect
         foreach (var l in _lines) l.Clear();
         Array.Clear(_damp);
         _lfo.Phase = 0;
-        _head = -1;
-        _fade = 0;
+        _read.Reset();
     }
 
-    private float Tap(int line, float mod) =>
-        _fade > 0
-            ? (1 - _fade) * _lines[line].Read(_head + mod) + _fade * _lines[line].Read(_nextHead + mod)
-            : _lines[line].Read(_head + mod);
+    private float Tap(int line, float mod) => _read.Read(in _lines[line], mod);
 
     protected override void Process(Span<float> left, Span<float> right)
     {
@@ -58,12 +54,11 @@ public sealed partial class Delay : Effect
         _dampFilter.Lowpass(P(Tone).Advance(frames), 0.6f, SampleRate);
         var pingPong = D(PingPong) == 1 && stereo;
         var msToSamples = SampleRate / 1000;
-        var fadeStep = 1 / (CrossfadeMs * msToSamples);
+        var fadeStep = ReadHead.Step(CrossfadeMs, msToSamples);
         for (var i = 0; i < frames; i++)
         {
             var target = P(Time).Next() * msToSamples;
-            if (_head < 0) _head = target;
-            if (_fade == 0 && MathF.Abs(target - _head) > 0.5f) { _nextHead = target; _fade = fadeStep; }
+            _read.Seek(target, fadeStep);
             var feedback = P(Feedback).Next() * 0.01f;
             var mod = P(Modulation).Next() * 0.01f * 0.002f * SampleRate * _lfo.NextSine(0.6f, SampleRate); // ±2 ms at 100 %
             var mix = P(Mix).Next() * 0.01f;
@@ -72,7 +67,7 @@ public sealed partial class Delay : Effect
             {
                 _lines[0].Write(SampleMath.Flush(left[i] + feedback * wetL));
                 left[i] += mix * wetL;
-                AdvanceFade(fadeStep);
+                _read.Advance(fadeStep);
                 continue;
             }
             var wetR = _dampFilter.Process(ref _damp[1], Tap(1, -mod));
@@ -91,20 +86,8 @@ public sealed partial class Delay : Effect
             // Delay mix keeps the dry signal at full level (it's an add-on, unlike a chorus).
             left[i] = inL + mix * wetL;
             right[i] = inR + mix * wetR;
-            AdvanceFade(fadeStep);
+            _read.Advance(fadeStep);
         }
-    }
-}
-
-public sealed partial class Delay
-{
-    private void AdvanceFade(float step)
-    {
-        if (_fade == 0) return;
-        _fade += step;
-        if (_fade < 1) return;
-        _head = _nextHead;
-        _fade = 0;
     }
 }
 
@@ -176,9 +159,9 @@ internal sealed class Reverb : Effect
         var rate = SampleRate;
         var decay = P(Decay).Advance(frames);
         var size = P(Size).Advance(frames) * 0.01f;
-        var damping = 1 - MathF.Exp(-2 * MathF.PI * P(Damping).Advance(frames) / rate);
+        var damping = OnePole.Lowpass(P(Damping).Advance(frames), rate);
         for (var k = 0; k < Lines; k++)
-            _gains[k] = MathF.Pow(10, -3 * LineMs[k] * size / 1000 / decay); // −60 dB after `decay` seconds
+            _gains[k] = Rt60.LoopGain(LineMs[k], size, decay);
         var msToSamples = rate / 1000;
         for (var i = 0; i < frames; i++)
         {

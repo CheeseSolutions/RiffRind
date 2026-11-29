@@ -23,7 +23,8 @@ public sealed class BoxBatch : IDisposable
     private const int Floats = 17; // center xyz, half xyz, rgba, skew x, glow, skew y, slope y, shape, slope z, slope z along x
     private readonly GL _gl;
     private readonly uint _program, _vao, _cube, _instances;
-    private readonly int _uViewProj, _uLight, _uFog, _uFogColor, _uOpaque;
+    private readonly int _uViewProj, _uOpaque;
+    private readonly Lighting _lighting;
     private readonly float[] _data;
     private readonly int _max;
     private int _count;
@@ -53,10 +54,9 @@ public sealed class BoxBatch : IDisposable
                 vNormal = aNormal; vColor = iColor; vDepth = -world.z; vGlow = iSkewGlow.y;
                 vLocal = aPos; vShape = int(iShape.x + 0.5);
             }
-            """, """
-            #version 330 core
+            """, "#version 330 core\n" + Lighting.Glsl + """
             in vec3 vNormal; in vec4 vColor; in float vDepth; in float vGlow; in vec3 vLocal; flat in int vShape;
-            uniform vec3 uLight; uniform vec2 uFog; uniform vec3 uFogColor; uniform int uOpaque;
+            uniform int uOpaque;
             out vec4 color;
             void main() {
                 // Round shapes: how much of the pixel lies inside the circle (smooth over one pixel).
@@ -67,17 +67,15 @@ public sealed class BoxBatch : IDisposable
                     cover = clamp((1.0 - r) / max(fwidth(r), 1e-4) + 0.5, 0.0, 1.0);
                     if (cover <= 0.0) discard;
                 }
-                float l = mix(0.5 + 0.5 * max(dot(normalize(vNormal), uLight), 0.0), 1.0, vGlow);
-                float fog = clamp((vDepth - uFog.x) / max(uFog.y - uFog.x, 0.001), 0.0, 1.0);
+                float l = mix(Diffuse(normalize(vNormal), 0.5, 0.5), 1.0, vGlow);
+                float fog = Fog(vDepth);
                 // Opaque boxes: alpha is the coverage only (alpha to coverage smooths the round edges).
-                float a = uOpaque != 0 ? cover : vColor.a * (1.0 - fog * 0.6) * cover;
+                float a = uOpaque != 0 ? cover : vColor.a * Faded(fog) * cover;
                 color = vec4(mix(vColor.rgb * l + vGlow * 0.35, uFogColor, fog), a);
             }
             """);
         _uViewProj = gl.GetUniformLocation(_program, "uViewProj");
-        _uLight = gl.GetUniformLocation(_program, "uLight");
-        _uFog = gl.GetUniformLocation(_program, "uFog");
-        _uFogColor = gl.GetUniformLocation(_program, "uFogColor");
+        _lighting = new Lighting(gl, _program);
         _uOpaque = gl.GetUniformLocation(_program, "uOpaque");
 
         var cube = new List<float>();
@@ -150,9 +148,7 @@ public sealed class BoxBatch : IDisposable
         }
         _gl.UseProgram(_program);
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11); // the 16 floats, row-major, from the first one
-        _gl.Uniform3(_uLight, light.X, light.Y, light.Z);
-        _gl.Uniform2(_uFog, fogStart, fogEnd);
-        _gl.Uniform3(_uFogColor, fogColor.X, fogColor.Y, fogColor.Z);
+        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
         _gl.Uniform1(_uOpaque, translucent ? 0 : 1);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));
