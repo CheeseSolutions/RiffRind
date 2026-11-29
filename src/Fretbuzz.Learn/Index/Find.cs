@@ -83,6 +83,28 @@ public static class Find
         return new LinkQuery(id, s => s.Meter == beats && s.Notes >= 8 ? 1 : 0, _ => text);
     }
 
+    /// <summary>A section in another key than the rest of the song.</summary>
+    public static LinkQuery KeyChange(LessonBuilder b)
+    {
+        var text = b.Shared("link.keychange", "a key change to {key}");
+        return new LinkQuery("keychange", s => s.KeyChange && s.Notes >= 8 ? 1 : 0, s => text with { Args = [Arg("key", s.Key)] });
+    }
+
+    /// <summary>A part played with a capo.</summary>
+    public static LinkQuery Capo(LessonBuilder b)
+    {
+        var text = b.Shared("link.capo", "a capo at fret {n}");
+        return new LinkQuery("capo", s => s.Capo > 0 && s.Notes >= 8 ? 1 : 0, s => text with { Args = [Arg("n", s.Capo)] });
+    }
+
+    /// <summary>A part in a tuning other than standard (<paramref name="name"/>: one of <see cref="SongFacts.TuningName"/>'s, or null for any).</summary>
+    public static LinkQuery Tuning(LessonBuilder b, string? name = null)
+    {
+        var text = b.Shared("link.tuning", "tuned {tuning}");
+        return new LinkQuery("tuning" + name, s => s.Tuning.Length > 0 && s.Tuning != "other" && (name is null || s.Tuning == name) && s.Notes >= 8 ? 1 : 0,
+            s => text with { Args = [Arg("tuning", s.Tuning)] });
+    }
+
     /// <summary>An easy single-note riff: single notes only, slow, the hand in one place, low on the neck.</summary>
     public static LinkQuery EasyRiff(LessonBuilder b)
     {

@@ -47,7 +47,13 @@ public sealed class SongFacts
             };
             // Sections without notes ("No guitar") are left out; each keeps its index into the part's sections.
             for (var s = 0; s < sections.Count; s++)
-                if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section) part.Sections.Add(section);
+                if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section)
+                {
+                    section.KeyChange = keys.Song is { } home && section.Key.Length > 0 && section.Key != home.Name(signs: false);
+                    section.Capo = track.Capo;
+                    section.Tuning = TuningName(track.Tuning, track.Instrument);
+                    part.Sections.Add(section);
+                }
             facts.Parts.Add(part);
         }
         return facts;
@@ -160,6 +166,26 @@ public sealed class SongFacts
         return f;
     }
 
+    /// <summary>
+    /// A tuning's common name when it isn't standard ("drop D", "half step down", "D standard", "open G", "open D",
+    /// "drop C"), "other" for any other, "" for standard.
+    /// </summary>
+    public static string TuningName(IReadOnlyList<int> tuning, Instrument instrument)
+    {
+        int[] standard = instrument == Instrument.Bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64];
+        if (tuning.Count < standard.Length) return "other";
+        // Seven- and eight-string guitars (five-string basses) add low strings: compare the top ones.
+        var top = tuning.Skip(tuning.Count - standard.Length).Select((p, i) => p - standard[i]).ToArray();
+        if (top.All(d => d == 0)) return "";
+        if (top.All(d => d == -1)) return "half step down";
+        if (top.All(d => d == -2)) return "D standard";
+        if (top[0] == -2 && top.Skip(1).All(d => d == 0)) return "drop D";
+        if (top[0] == -4 && top.Skip(1).All(d => d == -2)) return "drop C";
+        if (instrument == Instrument.Guitar && top.SequenceEqual([-2, -2, 0, 0, 0, -2])) return "open G";
+        if (instrument == Instrument.Guitar && top.SequenceEqual([-2, 0, 0, -1, -2, -2])) return "open D";
+        return "other";
+    }
+
     private static bool Near(double a, double b) => Math.Abs(a - b) < 0.05;
 
 
@@ -225,6 +251,11 @@ public sealed class SectionFacts
     public double Seconds { get; set; }
     /// <summary>"E minor" (plain letters); "" when unknown.</summary>
     public string Key { get; set; } = "";
+    /// <summary>The section is in another key than the song as a whole.</summary>
+    public bool KeyChange { get; set; }
+    /// <summary>The part's capo (0: none) and tuning name (<see cref="SongFacts.TuningName"/>; "" standard).</summary>
+    public int Capo { get; set; }
+    public string Tuning { get; set; } = "";
     public int Meter { get; set; } = 4;
     public int Notes { get; set; }
     public int SingleNotes { get; set; }

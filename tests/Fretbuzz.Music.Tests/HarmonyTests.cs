@@ -89,6 +89,13 @@ public class HarmonyTests
     }
 
     [Fact]
+    public void The_blues_box_adds_the_blue_note_to_box_1()
+    {
+        var box = ScaleShapes.For(Standard, 9, [0, 3, 5, 6, 7, 10])[0];
+        Assert.Equal("0:5 0:8 1:5 1:6 1:7 2:5 2:7 3:5 3:7 3:8 4:5 4:8 5:5 5:8", string.Join(' ', box.Notes.Select(n => $"{n.String}:{n.Fret}")));
+    }
+
+    [Fact]
     public void Caged_letters_on_a_standard_guitar()
     {
         var shapes = ScaleShapes.For(Standard, 7, [0, 2, 4, 5, 7, 9, 11]);

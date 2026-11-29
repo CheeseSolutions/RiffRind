@@ -29,12 +29,12 @@ public static class ScaleShapes
         tuning.Length == 6 && tuning.Zip(tuning.Skip(1), (a, b) => b - a).SequenceEqual([5, 5, 5, 4, 5]);
 
     /// <summary>
-    /// The pentatonic inside a scale: the five notes a box is made of (minor pentatonic in a minor scale, major
-    /// pentatonic otherwise); a five-note scale is its own.
+    /// The pentatonic inside a scale: the five notes a box is made of (minor pentatonic in a minor scale, the blues
+    /// scale included, major pentatonic otherwise); a five-note scale is its own.
     /// </summary>
     public static int[] PentatonicOf(IReadOnlyList<int> intervals)
     {
-        if (intervals.Count <= 6) return [.. intervals];
+        if (intervals.Count == 5) return [.. intervals];
         var minor = intervals.Contains(3) && !intervals.Contains(4);
         return minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
     }
