@@ -54,6 +54,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         ui.Label(shell.T("learnui.title"), TextStyle.Title);
         ui.FocusByDefault();
         if (next is not null && ui.Button($"{shell.T("learnui.continue")}: {T(next.Title)}", primary: true)) Open(next);
+        if (ui.Button(shell.T("reference.title"))) shell.Screens.Push(new ReferenceScreen(shell));
         _unitsId = ui.Id("units");
         var unitActivated = -1;
         Span<char> text = stackalloc char[24];

@@ -200,31 +200,8 @@ internal sealed class LessonScreen : IScreen
         LessonFigures.Draw(ui, place, figure, _context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop, _figurePlaying ? Sounding(figure) : -1);
     }
 
-    /// <summary>Which dot or column of a figure sounds now, when the figure has one per note of its sound.</summary>
-    private int Sounding(Figure figure)
-    {
-        if (figure.Sound is not { } sound) return -1;
-        if (figure.MarkTimes is { Count: > 0 } times)
-        {
-            var now = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
-            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
-            for (var i = times.Count - 1; i >= 0; i--)
-                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
-            return -1;
-        }
-        // One mark per attack (a chord's notes are one).
-        var notes = sound.Tracks[0].Notes;
-        var attacks = 0;
-        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
-        // A mark per attack; attacks past the marks (an interval's two notes played together at the end) light none.
-        var marks = LessonFigures.Marks(figure);
-        if (attacks < marks) return -1;
-        var time = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
-        var index = -1;
-        for (var i = 0; i < notes.Count && notes[i].Time <= time; i++)
-            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
-        return index < marks ? index : -1;
-    }
+    /// <summary>Which mark of a figure sounds now.</summary>
+    private int Sounding(Figure figure) => LessonFigures.Sounding(figure, _shell.App.Audition.Time - _shell.App.Session.OutputLatency);
 
     private void DrawExercise(Gui ui, RectF area, Exercise exercise, bool judged)
     {

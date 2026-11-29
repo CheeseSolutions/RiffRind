@@ -26,7 +26,7 @@ internal static class AppWindow
         }
     }
 
-    /// <param name="startScreen">--screen: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
+    /// <param name="startScreen">--screen: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
     /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
     public static void Run(AppHost app, string? startScreen, double? seek)
     {
@@ -52,6 +52,13 @@ internal static class AppWindow
             var parts = startScreen.Split(':');
             if (parts.Length > 1 && Learn.Curriculum.Find(parts[1]) is { Ready: true } lesson)
                 screens.Push(new LessonScreen(shell, lesson, 0, parts.Length > 2 && int.TryParse(parts[2], out var step) ? step - 1 : -1));
+        }
+        if (startScreen is not null && startScreen.StartsWith("reference", StringComparison.Ordinal))
+        {
+            // --screen reference[:chords|scales|intervals|keys]
+            var page = startScreen.Split(':') is [_, var name] && Enum.TryParse<ReferenceScreen.Page>(name, true, out var p) ? p : ReferenceScreen.Page.Chords;
+            screens.Push(new LearnScreen(shell));
+            screens.Push(new ReferenceScreen(shell, page));
         }
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
