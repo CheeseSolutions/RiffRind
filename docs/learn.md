@@ -674,3 +674,23 @@ and they will go through the lessons together). **Nothing heard by ear.** With L
   taps apart from taps (the index counts them together), P10.4/P11 (no chart flag); a try for tapped harmonics; ghost
   hands for fingerstyle; the bend meter's limits and the take measurements are first guesses until measured on the
   user's takes.
+
+## 16. Chords fingered as a lesson changes them (2026-11-29)
+
+The user: E to Em in practice lifts the index, but the lessons' ghost hand re-fingered the whole chord, although the
+texts say the change is one finger. The cause: each chord was asked of the chord book alone, and the book always puts
+the index on the lowest fret (Em 1-2). Now every lesson's chords are fingered as a set (`ChordVocabulary`,
+`LessonContext.Chords`): `Lesson.Build` builds the lesson once to learn which chords follow which in its charts
+(`ChartBuilder.Chord` with a `ChordSymbol` reports them), then again with each chord's fingers chosen by
+`ChordFingerings.Together` (every way a hand can hold the shape, `ChordFingerings.Ways`, the book's first; per change
+a note kept under the same finger costs nothing, one moved 1, one put down or lifted ½; each distinct change counts
+once; another way than the book's costs a little, the little finger and a finger lying across strings more). Boxes,
+exercises, quizzes' shapes and the ghost hands of the lesson then agree: T4.2 plays E 2-3-1, Em 2-3, A 2-3-4, Am
+2-3-1; a chord no change asks for keeps the book's fingers (D 1-3-2, G 2-1-3, C 3-2-1). `Common.Shape` goes through
+the context like `ChartBuilder.Chord`.
+
+Also: lesson charts no longer get a made-up hand position at fret 1 when the lesson sets none (it pulled every note
+of T3's interval exercises onto the little finger); T1.4 writes the octave shape's fingers (1 and 3, 4 across the
+B string). `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
+list and shoot a lesson's exercise (its first Watch step, or step number `<step>`).
+

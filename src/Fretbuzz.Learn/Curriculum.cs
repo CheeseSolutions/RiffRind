@@ -6,8 +6,16 @@ public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Fu
     public bool Ready => Content is not null;
 
     /// <summary>The lesson's steps for <paramref name="context"/>.</summary>
-    public LessonPlan Build(LessonContext context) =>
-        new(Id, Content is null ? [] : Content(new LessonBuilder(Id, context)));
+    /// (Built twice when it changes chords: once to learn which follow which, once with them fingered for that.)
+    public LessonPlan Build(LessonContext context)
+    {
+        if (Content is null) return new(Id, []);
+        var chords = new ChordVocabulary();
+        var steps = Content(new LessonBuilder(Id, context with { Chords = chords }));
+        if (!chords.HasChanges) return new(Id, steps);
+        chords.Settle();
+        return new(Id, Content(new LessonBuilder(Id, context with { Chords = chords })));
+    }
 }
 
 public sealed record Unit(string Id, Text Title, IReadOnlyList<Lesson> Lessons);

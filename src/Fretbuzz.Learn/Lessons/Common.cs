@@ -70,8 +70,8 @@ internal static class Common
     public static ChordFingering? Shape(LessonContext c, ChordSymbol chord, bool barre = false)
     {
         if (c.IsBass) return null;
-        var all = ChordFingerings.For(chord, c.AsTuning, barre ? 8 : 1);
-        if (!barre) return all.Count > 0 ? all[0] : null;
+        if (!barre) return c.Fingering(chord);
+        var all = ChordFingerings.For(chord, c.AsTuning, 8);
         return all.Where(f => f.Position > 0 && !f.Frets.Contains(0)).OrderBy(f => f.Position).FirstOrDefault() ?? (all.Count > 0 ? all[0] : null);
     }
 

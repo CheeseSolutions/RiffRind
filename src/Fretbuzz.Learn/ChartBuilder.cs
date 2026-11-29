@@ -147,6 +147,7 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         }
         var shape = context.Fingering(chord, voicing) ?? context.Fingering(chord);
         if (shape is null) return this;
+        context.Chords?.Played(this, beat, shape.Frets);
         return Chord(beat, chord.Name(), shape.Frets, shape.Fingers, beats, stroke, techniques);
     }
 
@@ -218,7 +219,9 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
             Notes = notes,
             Shapes = [.. _shapes],
             Chords = [.. order.Select(i => _chords[i])],
-            HandPositions = _hands.Count > 0 ? [.. _hands.OrderBy(h => h.Time)] : [new HandPosition(0, 1, 4)],
+            // (No hand positions unless the lesson says: the fingering plan works them out; a made-up one would hold the
+            // hand at the nut.)
+            HandPositions = [.. _hands.OrderBy(h => h.Time)],
             Scale = _scale,
             Capo = _capo,
         };

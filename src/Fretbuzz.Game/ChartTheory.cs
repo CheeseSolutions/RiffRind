@@ -61,6 +61,15 @@ public sealed class ChartTheory
     /// "" when the part plays no chords there.
     /// </summary>
     public string[] Progressions { get; }
+    /// <summary>
+    /// Chords picked string by string, held as a whole (<see cref="Arpeggios.Find"/>: the chart's, or found in its
+    /// notes), in time order. The fingering plan holds them; the highway shows their notes like a scale's.
+    /// </summary>
+    public HeldChord[] Arpeggios { get; }
+    /// <summary>Per arpeggio: its notes on the strings, the root marked and each note's degree in the chord ("1", "♭3", "5").</summary>
+    public ScalePosition[][] ArpeggioPositions { get; }
+    /// <summary>Per arpeggio: its chord's name as shown (spelt in the key), "" when no chord kind holds its notes.</summary>
+    public string[] ArpeggioNames { get; }
 
     public ChartTheory(Song song, Track track) : this(song, track, SongKeys.Find(song, song.SectionsOf(track))) { }
 
@@ -89,6 +98,38 @@ public sealed class ChartTheory
         Phrases = FindPhrases(track);
         Progressions = new string[_sections.Length];
         for (var s = 0; s < _sections.Length; s++) Progressions[s] = Progression(chords, s);
+
+        Arpeggios = Game.Arpeggios.Find([.. track.Notes.OrderBy(n => n.Time).ThenBy(n => n.String)], track.Tuning, track.Shapes, track.ShapeSpans,
+            look: track.Instrument != Instrument.Bass, chords: track.Chords);
+        ArpeggioNames = new string[Arpeggios.Length];
+        ArpeggioPositions = new ScalePosition[Arpeggios.Length][];
+        for (var a = 0; a < Arpeggios.Length; a++)
+        {
+            var held = Arpeggios[a];
+            ArpeggioNames[a] = held.Chord is { } chord ? chord.Name(KeyAt(held.Start)?.PrefersFlats ?? false) : "";
+            var positions = new List<ScalePosition>();
+            for (var s = 0; s < held.Frets.Length && s < track.Tuning.Length; s++)
+            {
+                if (held.Frets[s] < 0) continue;
+                var interval = held.Chord is { } c ? track.Tuning[s] + held.Frets[s] - c.Root : 0;
+                positions.Add(new ScalePosition(s, held.Frets[s], held.Chord is not null && (interval % 12 + 12) % 12 == 0,
+                    held.Chord is { } c2 ? ScaleShapes.Degree(interval, c2.Quality.Tones) : ""));
+            }
+            ArpeggioPositions[a] = [.. positions];
+        }
+    }
+
+    /// <summary>The arpeggio held at <paramref name="time"/> or starting within <paramref name="ahead"/> seconds (the
+    /// latest to start, when one still rings into the next), or -1.</summary>
+    public int ArpeggioAt(double time, double ahead = 0)
+    {
+        var at = -1;
+        for (var i = 0; i < Arpeggios.Length; i++)
+        {
+            if (Arpeggios[i].Start > time + ahead) break;
+            if (Arpeggios[i].End >= time) at = i;
+        }
+        return at;
     }
 
     /// <summary>The key at <paramref name="time"/>: its section's, else the song's.</summary>

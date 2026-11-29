@@ -112,4 +112,35 @@ public sealed class ChordFingeringTests
         Assert.Equal("D/F♯", new ChordSymbol(2, ChordQuality.Major, 6).Name());
         Assert.Equal("Ebm7", new ChordSymbol(3, ChordQuality.Find("m7")!).Name(flats: true, signs: false));
     }
+
+    private static int[] Frets(string shape) => [.. shape.Select(c => c == 'x' ? -1 : c - '0')];
+    private static string Fingers(int[] fingers) => string.Concat(fingers.Select(f => f < 0 ? "x" : f.ToString()));
+
+    [Fact]
+    public void Ways_start_with_the_book_and_hold_only_what_a_hand_can()
+    {
+        var ways = ChordFingerings.Ways(Frets("022000"));
+        Assert.Equal("x12xxx", Fingers(ways[0].Fingers));
+        Assert.Equal(0, ways[0].Cost);
+        Assert.Contains(ways, w => Fingers(w.Fingers) == "x23xxx");
+        // Fret order: no higher finger on a lower fret.
+        Assert.DoesNotContain(ways, w => Fingers(w.Fingers) == "x21xxx");
+    }
+
+    [Fact]
+    public void Chords_changed_together_move_as_few_fingers_as_they_can()
+    {
+        // E, Em, A, Am one after the other: E to Em lifts the index, A to Am moves one finger.
+        string[] shapes = ["022100", "022000", "x02220", "x02210"];
+        var fingers = ChordFingerings.Together([.. shapes.Select(Frets)], [(0, 1, 1), (1, 2, 1), (2, 3, 1)]);
+        Assert.Equal(["x231xx", "x23xxx", "xx234x", "xx231x"], fingers.Select(Fingers));
+    }
+
+    [Fact]
+    public void A_chord_changed_into_nothing_keeps_the_book_fingers()
+    {
+        string[] shapes = ["xx0232", "320003", "x32010"]; // D, G, C: no change makes another way worth it
+        var fingers = ChordFingerings.Together([.. shapes.Select(Frets)], [(0, 1, 1), (1, 2, 1), (2, 0, 1)]);
+        Assert.Equal(["xxx132", "21xxx3", "x32x1x"], fingers.Select(Fingers));
+    }
 }

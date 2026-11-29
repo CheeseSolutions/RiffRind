@@ -154,6 +154,23 @@ public sealed class BodyBatch : IDisposable
     }
 
     /// <summary>
+    /// Stretches the body's segments along x by <paramref name="factor"/> about <paramref name="centre"/> (their
+    /// radii stay): a body posed in a squeezed space put back into the picture's.
+    /// </summary>
+    public void StretchX(float centre, float factor)
+    {
+        for (var i = 0; i < _count; i++)
+        {
+            _a[i * 4] = centre + (_a[i * 4] - centre) * factor;
+            _b[i * 4] = centre + (_b[i * 4] - centre) * factor;
+            Vector3 a = new(_a[i * 4], _a[i * 4 + 1], _a[i * 4 + 2]), b = new(_b[i * 4], _b[i * 4 + 1], _b[i * 4 + 2]);
+            float ra = _a[i * 4 + 3], rb = _b[i * 4 + 3];
+            Vector3 low = Vector3.Min(a - new Vector3(ra), b - new Vector3(rb)), high = Vector3.Max(a + new Vector3(ra), b + new Vector3(rb));
+            (_min, _max) = i == 0 ? (low, high) : (Vector3.Min(_min, low), Vector3.Max(_max, high));
+        }
+    }
+
+    /// <summary>
     /// Draws the body in <paramref name="color"/> (its alpha: how opaque its faces are). <paramref name="blend"/>:
     /// how far apart surfaces start to melt together; <paramref name="rim"/>: how much more opaque the outline is.
     /// <paramref name="height"/>: the picture's height in pixels, <paramref name="fov"/>: the camera's vertical field of view.

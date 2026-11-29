@@ -155,8 +155,11 @@ internal static class T1
         {
             var s0 = pc is 0 or 2 ? Math.Min(1, c.Highest) : 0;
             var f0 = c.FretOf(s0, pc, 1);
-            chart.Note(beat, s0, f0, 2);
-            if (c.OctaveUp(s0, f0) is { } o) chart.Note(beat + 2, o.String, o.Fret, 2);
+            // (The shape: the index on the root, the ring finger two frets up, the little finger three.)
+            var octave = c.OctaveUp(s0, f0);
+            var apart = octave is { } a ? a.Fret - f0 : 0;
+            chart.Note(beat, s0, f0, 2, finger: apart is >= 1 and <= 3 ? 1 : -1);
+            if (octave is { } o) chart.Note(beat + 2, o.String, o.Fret, 2, finger: apart is 2 or 3 ? apart + 1 : -1);
             beat += 4;
         }
         var exercise = b.Exercise(chart, Hands);
