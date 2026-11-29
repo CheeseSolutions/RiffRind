@@ -5,11 +5,10 @@ namespace Fretbuzz.Game;
 
 /// <summary>
 /// A chord picked string by string, held by the fretting hand as a whole from <see cref="Start"/> to
-/// <see cref="End"/>: a fret per string (lowest first; −1 not played, 0 open) and a finger per string (−1 none).
-/// <see cref="Chord"/>: what it sounds (null when no chord kind holds its notes); <see cref="FromChart"/>: the chart
+/// <see cref="End"/> with <see cref="Shape"/>'s frets and fingers. <see cref="Chord"/>: what it sounds (null when no chord kind holds its notes); <see cref="FromChart"/>: the chart
 /// marks it (a Rocksmith arpeggio handshape), else it was found in the notes (<see cref="Arpeggios.Find"/>).
 /// </summary>
-public sealed record HeldChord(double Start, double End, int[] Frets, int[] Fingers, ChordSymbol? Chord, bool FromChart)
+public sealed record HeldChord(double Start, double End, ChordFingering Shape, ChordSymbol? Chord, bool FromChart)
 {
     /// <summary>While finding: the fingers are the chart's own (not to be chosen anew).</summary>
     internal bool Own { get; init; }
@@ -27,7 +26,6 @@ public static class Arpeggios
     private const double Gap = 1.2;
     /// <summary>The frets a held shape spans at most (lowest to highest fretted).</summary>
     private const int Span = 3;
-    private const double Simultaneous = 0.002;
 
     /// <summary>
     /// The held chords of <paramref name="notes"/> (in time order, then string), in time order. With
@@ -52,7 +50,7 @@ public static class Arpeggios
                 if (span.Shape < 0 || span.Shape >= shapes.Count) continue;
                 var shape = shapes[span.Shape];
                 if (span.IsArpeggio || shape.IsArpeggio)
-                    found.Add(new HeldChord(span.Start, span.End, shape.Frets, shape.Fingers, Name(shape.Frets, tuning, shape.Name), true));
+                    found.Add(new HeldChord(span.Start, span.End, new ChordFingering(shape.Frets, shape.Fingers), Name(shape.Frets, tuning, shape.Name), true));
                 for (var i = 0; i < notes.Length; i++)
                     if (notes[i].Time >= span.Start - 0.005 && notes[i].Time <= span.End + 0.005) covered[i] = true;
             }
@@ -77,8 +75,7 @@ public static class Arpeggios
         Restart(-1);
         for (var i = 0; i < notes.Length && look;)
         {
-            var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time <= Simultaneous) j++;
+            var j = ChartData.StruckWith(notes, i);
             // An event that can't be part of a held shape ends the run (and starts none).
             var fits = true;
             for (var k = i; k < j && fits; k++)
@@ -134,23 +131,11 @@ public static class Arpeggios
     private static HeldChord[] Together(List<HeldChord> found, Note[] notes, IReadOnlyList<ChordShape> shapes, IReadOnlyList<Chord> chords)
     {
         if (!found.Exists(a => !a.FromChart && !a.Own)) return [.. found.Select(a => a with { Own = false })];
-        var played = found.Select(a => (a.Start, a.Frets, Arpeggio: found.IndexOf(a)))
-            .Concat(chords.Where(c => c.Shape >= 0 && c.Shape < shapes.Count).Select(c => (Start: c.Time, shapes[c.Shape].Frets, Arpeggio: -1)))
-            .OrderBy(p => p.Start).ToList();
-        var keys = new List<string>();
-        var shapesOf = new List<int[]>();
-        var order = new List<int>();
-        foreach (var (_, frets, _) in played)
-        {
-            var key = string.Join(',', frets);
-            var at = keys.IndexOf(key);
-            if (at < 0) { at = keys.Count; keys.Add(key); shapesOf.Add(frets); }
-            if (order.Count == 0 || order[^1] != at) order.Add(at);
-        }
-        var changes = new HashSet<(int, int)>();
-        for (var k = 1; k < order.Count; k++) changes.Add((Math.Min(order[k - 1], order[k]), Math.Max(order[k - 1], order[k])));
-        var fingers = ChordFingerings.Together(shapesOf, [.. changes.Select(c => (c.Item1, c.Item2, 1.0))]);
-        return [.. found.Select(a => a.FromChart || a.Own ? a with { Own = false } : a with { Fingers = fingers[keys.IndexOf(string.Join(',', a.Frets))] })];
+        var played = found.Select(a => (a.Start, a.Shape.Frets))
+            .Concat(chords.Where(c => c.Shape >= 0 && c.Shape < shapes.Count).Select(c => (Start: c.Time, shapes[c.Shape].Frets)))
+            .OrderBy(p => p.Start).Select(p => p.Frets);
+        var fingers = ChordFingerings.Settle([played]);
+        return [.. found.Select(a => a.FromChart || a.Own ? a with { Own = false } : a with { Shape = a.Shape with { Fingers = fingers[a.Shape.Frets] } })];
     }
 
     /// <summary>A run of notes from <paramref name="first"/> to before <paramref name="end"/>: is it an arpeggio?</summary>
@@ -191,7 +176,7 @@ public static class Arpeggios
         }
         double start = notes[first].Time, stop = start;
         for (var k = first; k < end; k++) stop = Math.Max(stop, notes[k].Time + Math.Max(notes[k].Sustain, 0.1));
-        found.Add(new HeldChord(start, stop, shape, fingers, chord, false) { Own = ownFingers });
+        found.Add(new HeldChord(start, stop, new ChordFingering(shape, fingers), chord, false) { Own = ownFingers });
     }
 
     /// <summary>The chord book's easiest shape of <paramref name="chord"/> that plays every note of <paramref name="shape"/> (null: none).</summary>

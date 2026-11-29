@@ -95,22 +95,33 @@ public sealed partial class HighwayView
             if (note.Time <= time) latest[note.String] = i;
             else if (coming[note.String] < 0) coming[note.String] = i;
         }
-        var held = chart.Fingering.HeldUntil;
         for (var s = 0; s < chart.Strings; s++)
         {
             if (latest[s] >= 0)
             {
                 ref readonly var note = ref chart.Notes[latest[s]];
-                var sounds = note.Time + note.Sustain;
-                var end = Math.Max(sounds, latest[s] < held.Length ? held[latest[s]] : sounds);
-                var amount = time <= end ? 1 : 1 - Easing.Smooth((time - end) / StringRelease);
-                if (Pinches(note) && amount > 0) AddPress(s, Mirror * TailX(note, FretX(note.Fret), Math.Min(time, sounds)), (float)amount);
+                var amount = HeldDown(chart, latest[s], time);
+                if (Pinches(note) && amount > 0) AddPress(s, Mirror * TailX(note, FretX(note.Fret), Math.Min(time, note.Time + note.Sustain)), amount);
             }
             if (coming[s] >= 0)
             {
                 ref readonly var next = ref chart.Notes[coming[s]];
-                if (Pinches(next)) AddPress(s, FretScale.Middle(next.Fret), (float)Easing.Smooth(1 - (next.Time - time) / PressLead));
+                if (Pinches(next)) AddPress(s, FretScale.Middle(next.Fret), HeldDown(chart, coming[s], time));
             }
         }
+    }
+
+    /// <summary>
+    /// Without the ghost hands, how far chart note <paramref name="i"/> is held down at <paramref name="time"/> (0–1):
+    /// pressed over <see cref="PressLead"/> before it, held while the fingering holds it
+    /// (<see cref="Fretbuzz.Game.Hands.Fingering.HeldEnd"/>), let go over <see cref="StringRelease"/>. The string presses
+    /// and the finger labels both follow it.
+    /// </summary>
+    private static float HeldDown(ChartData chart, int i, double time)
+    {
+        ref readonly var note = ref chart.Notes[i];
+        if (note.Time > time) return (float)Easing.Smooth(1 - (note.Time - time) / PressLead);
+        var end = chart.Fingering.HeldEnd(i, note);
+        return time <= end ? 1 : (float)(1 - Easing.Smooth((time - end) / StringRelease));
     }
 }

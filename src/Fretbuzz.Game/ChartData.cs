@@ -88,7 +88,7 @@ public sealed class ChartData
 
         Theory = new ChartTheory(song, track);
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios);
-        _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.Positions.Select(p => new HandPosition(p.Time, p.Fret, 4))];
+        _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
     }
@@ -111,6 +111,18 @@ public sealed class ChartData
     {
         for (var i = Sections.Length - 1; i >= 0; i--) if (Sections[i].Start <= time) return i;
         return -1;
+    }
+
+    /// <summary>Notes this close (one's start to another's) are struck together: one chord, one event.</summary>
+    public const double Together = 0.002;
+
+    /// <summary>The end of the notes struck with note <paramref name="first"/> (<paramref name="notes"/> in time order):
+    /// the index after the last that is within <see cref="Together"/> of it.</summary>
+    public static int StruckWith(Note[] notes, int first)
+    {
+        var end = first + 1;
+        while (end < notes.Length && notes[end].Time - notes[first].Time <= Together) end++;
+        return end;
     }
 
     public static int LowerBound<T>(T[] items, double time, Func<T, double> key)

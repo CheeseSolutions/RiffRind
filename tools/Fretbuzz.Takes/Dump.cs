@@ -58,12 +58,12 @@ internal static class Dump
             for (var a = 0; a < th.Arpeggios.Length; a++)
             {
                 var h = th.Arpeggios[a];
-                o.WriteLine($"arpeggio {F(h.Start)} {F(h.End)} {string.Join(',', h.Frets)} {string.Join(',', h.Fingers)} {h.Chord?.ToString() ?? "-"} {h.FromChart} {th.ArpeggioNames[a]} {string.Join(' ', th.ArpeggioPositions[a].Select(Position))}");
+                o.WriteLine($"arpeggio {F(h.Start)} {F(h.End)} {string.Join(',', h.Shape.Frets)} {string.Join(',', h.Shape.Fingers)} {h.Chord?.ToString() ?? "-"} {h.FromChart} {th.ArpeggioNames[a]} {string.Join(' ', th.ArpeggioPositions[a].Select(Position))}");
             }
             var fg = chart.Fingering;
             for (var i = 0; i < chart.Notes.Length; i++)
-                o.WriteLine($"note {i} s{chart.Notes[i].String} f{chart.Notes[i].Fret} finger {fg.Fingers[i]} tap {fg.Picking[i]} chart {fg.FromChart[i]} held {F(fg.HeldFrom[i])}..{F(fg.HeldUntil[i])} lies {fg.LiesFrom[i]}-{fg.LiesTo[i]} hand {chart.HandAt(chart.Notes[i].Time)?.Fret.ToString(C) ?? "-"}");
-            o.WriteLine("positions " + string.Join(' ', fg.Positions.Select(p => $"{F(p.Time)}:{p.Fret}")));
+                o.WriteLine($"note {i} s{chart.Notes[i].String} f{chart.Notes[i].Fret} finger {fg.Fingers[i]} tap {fg.Tapped[i]} chart {fg.FromChart[i]} held {F(fg.HeldFrom[i])}..{F(fg.HeldUntil[i])} lies {fg.LiesFrom[i]}-{fg.LiesTo[i]} hand {chart.HandAt(chart.Notes[i].Time)?.Fret.ToString(C) ?? "-"}");
+            o.WriteLine("positions " + string.Join(' ', fg.Positions.ToArray().Select(p => $"{F(p.Time)}:{p.Fret}")));
             foreach (var e in chart.Picking.Events) o.WriteLine($"pick {e}");
             var pose = new HandPose();
             var pick = new PickPose();

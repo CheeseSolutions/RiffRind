@@ -175,7 +175,7 @@ if (args.Contains("--fingering"))
             var faults = new SortedDictionary<string, List<double>>();
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
             for (var i = 0; i < c.Notes.Length; i++)
-                if (c.Notes[i].Fret > 0 && !c.Fingering.Picking[i] && c.Fingering.Fingers[i] is < 0 or > 4) Fault("fretted note without a finger", c.Notes[i].Time);
+                if (c.Notes[i].Fret > 0 && !c.Fingering.Tapped[i] && c.Fingering.Fingers[i] is < 0 or > 4) Fault("fretted note without a finger", c.Notes[i].Time);
             var pose = new Fretbuzz.Game.Hands.HandPose();
             var before = pose;
             var sounding = 0;
@@ -210,7 +210,7 @@ if (args.Contains("--fingering"))
                     {
                         ref readonly var n = ref c.Notes[i];
                         // (Only what the string plays now: a newer note on it has ended the one before.)
-                        if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Picking[i] || c.Fingering.Fingers[i] == f + 1 || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
+                        if (n.Time + Math.Max(n.Sustain, 0.15) < time || c.Fingering.Tapped[i] || c.Fingering.Fingers[i] == f + 1 || (c.NextOnString[i] >= 0 && c.Notes[c.NextOnString[i]].Time <= time + 0.06)) continue; // (a finger comes down a moment early)
                         // (The finger takes a moment to let go when the lower note is struck.)
                         if (time - n.Time > 0.06 && n.String > pose[f].String + 0.5 && n.String < pose[f].String + pose[f].Barre + 0.5 && n.Fret < pose[f].Fret - 0.5)
                             Fault($"finger {f + 1} lies across a string sounding lower", time);
@@ -295,13 +295,13 @@ if (args.Contains("--fingering"))
             if (chart.HandPositions[anchor].Time >= from) Console.WriteLine($"  {chart.HandPositions[anchor].Time,8:0.000}  chart anchor {chart.HandPositions[anchor].Fret} wide {chart.HandPositions[anchor].Width}");
         for (; heldAt < chart.Theory.Arpeggios.Length && chart.Theory.Arpeggios[heldAt].Start <= n.Time + 1e-6; heldAt++)
             if (chart.Theory.Arpeggios[heldAt] is { } a && a.End >= from)
-                Console.WriteLine($"  {a.Start,8:0.000}  {(a.FromChart ? "chart" : "found")} arpeggio until {a.End:0.000}: {chart.Theory.ArpeggioNames[heldAt]} frets {string.Join(" ", a.Frets.Select(f => f < 0 ? "x" : f.ToString()))} fingers {string.Join(" ", a.Fingers.Select(f => f < 0 ? "-" : f.ToString()))}");
+                Console.WriteLine($"  {a.Start,8:0.000}  {(a.FromChart ? "chart" : "found")} arpeggio until {a.End:0.000}: {chart.Theory.ArpeggioNames[heldAt]} frets {string.Join(" ", a.Shape.Frets.Select(f => f < 0 ? "x" : f.ToString()))} fingers {string.Join(" ", a.Shape.Fingers.Select(f => f < 0 ? "-" : f.ToString()))}");
         while (shift < shifts.Length && shifts[shift].Time <= n.Time + 1e-6)
         {
             if (shifts[shift].Time >= from) Console.WriteLine($"  {shifts[shift].Time,8:0.000}  hand at fret {shifts[shift].Fret}");
             shift++;
         }
-        var finger = fg.Picking[i] ? "tap" : fg.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
+        var finger = fg.Tapped[i] ? "tap" : fg.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
         // The picking hand's stroke at the note: v down, ^ up (* = the chart's own), ~ tremolo, m palm muted; nothing: not picked.
         var stroke = "";
         foreach (var e in chart.Picking.Events)

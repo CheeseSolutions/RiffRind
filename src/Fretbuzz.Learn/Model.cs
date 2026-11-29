@@ -259,9 +259,7 @@ public sealed record LessonPlan(string Id, IReadOnlyList<Step> Steps);
 public sealed class ChordVocabulary
 {
     private readonly List<(object Chart, double Beat, int[] Frets)> _played = [];
-    private Dictionary<string, int[]>? _fingers;
-
-    private static string Key(int[] frets) => string.Join(',', frets);
+    private Dictionary<int[], int[]>? _fingers;
 
     /// <summary>A chart played the chord <paramref name="frets"/> at <paramref name="beat"/>.</summary>
     public void Played(object chart, double beat, int[] frets)
@@ -270,39 +268,16 @@ public sealed class ChordVocabulary
     }
 
     /// <summary>Whether a first build found changes to finger for.</summary>
-    public bool HasChanges => Changes().Count > 0;
+    public bool HasChanges => Sequences().Any(s => s.Distinct(ChordFingerings.ByFrets).Skip(1).Any());
 
-    private List<(string From, string To)> Changes()
-    {
-        var changes = new List<(string, string)>();
-        foreach (var chart in _played.GroupBy(p => p.Chart))
-        {
-            string? last = null;
-            foreach (var (_, _, frets) in chart.OrderBy(p => p.Beat))
-            {
-                var key = Key(frets);
-                if (last is not null && last != key) changes.Add((last, key));
-                last = key;
-            }
-        }
-        return changes;
-    }
+    /// <summary>Each chart's chords in the order it plays them.</summary>
+    private IEnumerable<IEnumerable<int[]>> Sequences() => _played.GroupBy(p => p.Chart).Select(chart => chart.OrderBy(p => p.Beat).Select(p => p.Frets));
 
-    /// <summary>Works the fingers out from what was played (after the first build).</summary>
-    public void Settle()
-    {
-        var changes = Changes();
-        var shapes = _played.Select(p => p.Frets).DistinctBy(Key).ToList();
-        var index = shapes.Select((f, i) => (Key(f), i)).ToDictionary(x => x.Item1, x => x.i);
-        // (Each change once, either way: an exercise repeating a change doesn't make an odd shape worth it.)
-        var weighted = changes.Select(c => (A: Math.Min(index[c.From], index[c.To]), B: Math.Max(index[c.From], index[c.To]))).Distinct()
-            .Select(c => (c.A, c.B, 1.0)).ToList();
-        var fingers = ChordFingerings.Together(shapes, weighted);
-
-        _fingers = shapes.Select((f, i) => (Key(f), fingers[i])).ToDictionary(x => x.Item1, x => x.Item2);
-    }
+    /// <summary>Works the fingers out from what was played (after the first build): each change once, either way (an
+    /// exercise repeating a change doesn't make an odd shape worth it).</summary>
+    public void Settle() => _fingers = ChordFingerings.Settle(Sequences());
 
     /// <summary><paramref name="shape"/> with the lesson's fingers for it (itself when the lesson has none).</summary>
     public ChordFingering Finger(ChordFingering shape) =>
-        _fingers is not null && _fingers.TryGetValue(Key(shape.Frets), out var fingers) ? shape with { Fingers = fingers } : shape;
+        _fingers is not null && _fingers.TryGetValue(shape.Frets, out var fingers) ? shape with { Fingers = fingers } : shape;
 }

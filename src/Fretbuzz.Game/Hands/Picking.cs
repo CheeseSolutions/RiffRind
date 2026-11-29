@@ -37,7 +37,6 @@ public struct PickPose
 /// </summary>
 public sealed class Picking
 {
-    private const double Together = 0.002;
     /// <summary>Notes closer than this are alternated; a single string is crossed in this long, each further one adds this.</summary>
     private const double Fast = 0.22, Cross = 0.045, PerString = 0.012;
     private const float Beside = 0.45f; // how far beside a string the pick starts and ends, in strings
@@ -55,8 +54,7 @@ public sealed class Picking
         var beat = 0;
         for (var i = 0; i < notes.Length;)
         {
-            var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time <= Together) j++;
+            var j = ChartData.StruckWith(notes, i);
             int low = int.MaxValue, high = -1;
             bool mute = false, tremolo = false;
             var stroke = Stroke.Unknown;

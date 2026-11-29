@@ -34,7 +34,7 @@ public sealed record ChordFingering(int[] Frets, int[] Fingers)
 /// </summary>
 public static class ChordFingerings
 {
-    private const int Reach = 4, HighestPosition = 12;
+    private const int HighestPosition = 12;
 
     /// <summary>Up to <paramref name="count"/> fingerings, the easiest first, the others at other places on the neck.</summary>
     public static IReadOnlyList<ChordFingering> For(ChordSymbol chord, Tuning tuning, int count = 3)
@@ -73,7 +73,7 @@ public static class ChordFingerings
             frets[s] = 0;
             Search(chord, tuning, position, s + 1, frets, fingers, found);
         }
-        for (var f = position; f < position + Reach; f++)
+        for (var f = position; f < position + FretHand.Frets; f++)
         {
             if (!chord.Has(open + f)) continue;
             frets[s] = f;
@@ -174,8 +174,8 @@ public static class ChordFingerings
         }
         var neighbours = atLowest >= 2 && barreTo - barreFrom + 1 == atLowest;
         var possible = atLowest >= 2;
-        // Under a barre no string rings open.
-        for (var s = barreFrom; s <= barreTo && possible; s++) possible = frets[s] != 0;
+        // Under a barre no string rings open (the barre is the lowest fret: nothing else sounds lower).
+        for (var s = barreFrom; s <= barreTo && possible; s++) possible = !FretHand.Stops(lowest, frets[s]);
         barre = possible && (fretted > 4 || (neighbours && fretted > atLowest));
         if (!barre && fretted > 4) return false;
 
@@ -189,7 +189,7 @@ public static class ChordFingerings
         // A finger per fret where there are enough (a power chord is 1-3-4), closer together where there aren't.
         var left = fretted - (barre ? atLowest : 0);
         if (left > 5 - next) return false;
-        for (var fret = barre ? lowest + 1 : lowest; fret < lowest + Reach; fret++)
+        for (var fret = barre ? lowest + 1 : lowest; fret < lowest + FretHand.Frets; fret++)
             for (var s = 0; s < n; s++)
             {
                 if (frets[s] != fret) continue;
@@ -246,11 +246,11 @@ public static class ChordFingerings
                         // One finger on two strings: across one fret, nothing under it sounding lower (nor, as the
                         // book wouldn't, anything fretted higher: other fingers reaching over it).
                         ok = fa == fb;
-                        for (var on = notes[m] + 1; on < notes[k] && ok; on++) ok = frets[on] < 0 || frets[on] == fa;
+                        for (var on = notes[m] + 1; on < notes[k] && ok; on++) ok = !FretHand.Stops(fa, frets[on]) && frets[on] <= fa;
                         continue;
                     }
-                    var apart = (fb - fa) * Math.Sign(finger - ga);
-                    ok = apart >= 0 && apart <= Math.Abs(finger - ga) + 1 && !(apart == 0 && finger < ga);
+                    // In fret order, within reach; on one fret the lower string's finger is the lower.
+                    ok = FretHand.Fits(fa, ga, fb, finger) && !(fa == fb && finger < ga);
                 }
                 if (!ok) continue;
                 assigned[k] = finger;
@@ -259,6 +259,53 @@ public static class ChordFingerings
         }
         Next(0);
         return ways;
+    }
+
+    /// <summary>
+    /// Fingers the shapes of <paramref name="sequences"/> (frets per string, each sequence in the order it is played:
+    /// a part's chords, an exercise) as one hand plays them (<see cref="Together"/>): every change from one shape to
+    /// another counts once, either way, however often it is played. Returns the fingers per distinct shape, looked up
+    /// by its frets (<see cref="ByFrets"/>).
+    /// </summary>
+    public static Dictionary<int[], int[]> Settle(IEnumerable<IEnumerable<int[]>> sequences)
+    {
+        var shapes = new List<int[]>();
+        var index = new Dictionary<int[], int>(ByFrets);
+        var changes = new List<(int From, int To, double Weight)>();
+        var counted = new HashSet<(int, int)>();
+        foreach (var sequence in sequences)
+        {
+            var last = -1;
+            foreach (var frets in sequence)
+            {
+                if (!index.TryGetValue(frets, out var at))
+                {
+                    index[frets] = at = shapes.Count;
+                    shapes.Add(frets);
+                }
+                if (last >= 0 && last != at && counted.Add((Math.Min(last, at), Math.Max(last, at)))) changes.Add((Math.Min(last, at), Math.Max(last, at), 1.0));
+                last = at;
+            }
+        }
+        var fingers = Together(shapes, changes);
+        var result = new Dictionary<int[], int[]>(ByFrets);
+        for (var i = 0; i < shapes.Count; i++) result[shapes[i]] = fingers[i];
+        return result;
+    }
+
+    /// <summary>Shapes (frets per string) compared by their frets.</summary>
+    public static IEqualityComparer<int[]> ByFrets { get; } = new FretsComparer();
+
+    private sealed class FretsComparer : IEqualityComparer<int[]>
+    {
+        public bool Equals(int[]? a, int[]? b) => ReferenceEquals(a, b) || (a is not null && b is not null && a.AsSpan().SequenceEqual(b));
+
+        public int GetHashCode(int[] frets)
+        {
+            var hash = new HashCode();
+            foreach (var f in frets) hash.Add(f);
+            return hash.ToHashCode();
+        }
     }
 
     /// <summary>

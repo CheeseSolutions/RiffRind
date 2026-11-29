@@ -77,7 +77,7 @@ public class HandMotionTests
     public void A_pull_off_takes_the_finger_off_and_the_lower_one_stays()
     {
         var chart = Chart(new(1, 2, 5) { Sustain = 0.2 }, new(1.2, 2, 7) { Techniques = Technique.HammerOn, Sustain = 0.2 }, new(1.4, 2, 5) { Techniques = Technique.PullOff, Sustain = 0.4 });
-        Assert.Equal([1, 3, 1], chart.Fingering.Fingers.Select(f => (int)f));
+        Assert.Equal([1, 3, 1], chart.Fingering.Fingers.ToArray().Select(f => (int)f));
         // While the 7th fret sounds the index stays down behind it.
         Assert.Equal(1, At(chart, 1.3)[0].Press);
         Assert.Equal(1, At(chart, 1.3)[2].Press);

@@ -108,11 +108,11 @@ public sealed class ChartTheory
             var held = Arpeggios[a];
             ArpeggioNames[a] = held.Chord is { } chord ? chord.Name(KeyAt(held.Start)?.PrefersFlats ?? false) : "";
             var positions = new List<ScalePosition>();
-            for (var s = 0; s < held.Frets.Length && s < track.Tuning.Length; s++)
+            for (var s = 0; s < held.Shape.Frets.Length && s < track.Tuning.Length; s++)
             {
-                if (held.Frets[s] < 0) continue;
-                var interval = held.Chord is { } c ? track.Tuning[s] + held.Frets[s] - c.Root : 0;
-                positions.Add(new ScalePosition(s, held.Frets[s], held.Chord is not null && (interval % 12 + 12) % 12 == 0,
+                if (held.Shape.Frets[s] < 0) continue;
+                var interval = held.Chord is { } c ? track.Tuning[s] + held.Shape.Frets[s] - c.Root : 0;
+                positions.Add(new ScalePosition(s, held.Shape.Frets[s], held.Chord is not null && (interval % 12 + 12) % 12 == 0,
                     held.Chord is { } c2 ? ScaleShapes.Degree(interval, c2.Quality.Tones) : ""));
             }
             ArpeggioPositions[a] = [.. positions];

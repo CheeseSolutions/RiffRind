@@ -44,7 +44,7 @@ internal static class Rhythm
         for (var i = 0; i < notes.Length;)
         {
             var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < 0.002) j++;
+            while (j < notes.Length && notes[j].Time - notes[i].Time < ChartData.Together) j++;
             groups.Add((notes[i].Time, i, j - i));
             i = j;
         }

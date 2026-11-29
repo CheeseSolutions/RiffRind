@@ -443,30 +443,24 @@ public sealed partial class HighwayView
     /// </summary>
     private void ChartFingerLabels(ChartData chart, double time)
     {
+        // Per string: 1–4 the finger, TapLabel a tapped note, 0 nothing.
+        const int TapLabel = 5;
         var n = chart.Strings;
         Span<int> finger = stackalloc int[n];
         Span<float> along = stackalloc float[n], alpha = stackalloc float[n];
         finger.Clear();
         alpha.Clear();
         var fingers = chart.Fingering.Fingers;
-        var picking = chart.Fingering.Picking;
-        var held = chart.Fingering.HeldUntil;
+        var tapped = chart.Fingering.Tapped;
         for (var i = chart.FirstNote(time - RingLookBack); i < chart.Notes.Length; i++)
         {
             ref readonly var note = ref chart.Notes[i];
             if (note.Time > time + PressLead) break;
             var s = note.String;
             if ((uint)s >= (uint)n || note.Fret <= 0) continue;
-            var f = picking[i] ? 5 : fingers[i];
-            if (f is < 1 or > 5) continue;
-            float a;
-            if (note.Time > time) a = (float)Easing.Smooth(1 - (note.Time - time) / PressLead);
-            else
-            {
-                var sounds = note.Time + note.Sustain;
-                var end = Math.Max(sounds, held[i]);
-                a = time <= end ? 1 : (float)(1 - Easing.Smooth((time - end) / StringRelease));
-            }
+            var f = tapped[i] ? TapLabel : fingers[i];
+            if (f is < 1 or > TapLabel) continue;
+            var a = HeldDown(chart, i, time);
             // (The string's latest note wins, a coming one once it is nearer than the one before is held.)
             if (a <= 0.02f || (note.Time > time && alpha[s] >= a)) continue;
             finger[s] = f;
@@ -480,10 +474,10 @@ public sealed partial class HighwayView
             // A barre: the same finger at the same place on further strings, drawn once from the first to the last.
             var last = s;
             for (var t = s + 1; t < n; t++)
-                if (finger[t] == finger[s] && finger[s] < 5 && MathF.Abs(along[t] - along[s]) < 0.01f) { last = t; finger[t] = 0; }
+                if (finger[t] == finger[s] && finger[s] != TapLabel && MathF.Abs(along[t] - along[s]) < 0.01f) { last = t; finger[t] = 0; }
             var x = Mirror * along[s];
             float y0 = StringY(s, n, x) + pulls[s].Y, y1 = StringY(last, n, x) + pulls[last].Y;
-            FingerLabel(finger[s] == 5 ? "T" : FingerDigits[finger[s] - 1], new Vector3(x, y0, LineZ(x, y0)), new Vector3(x, y1, LineZ(x, y1)),
+            FingerLabel(finger[s] == TapLabel ? "T" : FingerDigits[finger[s] - 1], new Vector3(x, y0, LineZ(x, y0)), new Vector3(x, y1, LineZ(x, y1)),
                 LabelRadius(s, n, x), alpha[s]);
         }
     }
@@ -527,12 +521,7 @@ public sealed partial class HighwayView
     /// the highway's frets as a hand reaches a real neck's (low on the neck about 1.6, at the 12th fret 1.9: the
     /// highway's frets narrow less than a real neck's).
     /// </summary>
-    private static float Stretch(float fret)
-    {
-        const float scaleLength = 648f; // mm, a 25.5" neck
-        var real = scaleLength * (MathF.Pow(2, -(fret - 1) / 12f) - MathF.Pow(2, -fret / 12f));
-        return FretScale.Width(fret) / (real * FrettingScale);
-    }
+    private static float Stretch(float fret) => FretScale.Width(fret) / ((float)RealNeck.FretWidth(fret) * FrettingScale);
 
     /// <summary>This frame's <see cref="Stretch"/> at the fretting hand.</summary>
     private float _handStretch = 1.6f;
