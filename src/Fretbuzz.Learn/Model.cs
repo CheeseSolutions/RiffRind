@@ -94,13 +94,21 @@ public sealed record LessonView
     public bool? Numerals { get; init; }
     /// <summary>Show the tab under the highway.</summary>
     public bool? Tab { get; init; }
+    /// <summary>Degrees on the scale outlines ("1", "♭3").</summary>
+    public bool? ScaleDegrees { get; init; }
+    /// <summary>The notes are hidden (transcribing by ear): the highway shows the neck and the beat only.</summary>
+    public bool? HideNotes { get; init; }
 
     public bool ForcesAnything => FretNumbers is not null || FingerNumbers is not null || GhostHands is not null
-        || ScalePositions is not null || Theory is not null || Numerals is not null || Tab is not null;
+        || ScalePositions is not null || Theory is not null || Numerals is not null || Tab is not null
+        || ScaleDegrees is not null || HideNotes is not null;
 }
 
-/// <summary>A chart to watch or play: a song made for the lesson, and how it must be shown.</summary>
-public sealed record Exercise(Song Song, LessonView View)
+/// <summary>
+/// A chart to watch or play: a song made for the lesson, and how it must be shown. <see cref="Backing"/>: chords or a
+/// drone played under it (not judged), on the synthesized guitar.
+/// </summary>
+public sealed record Exercise(Song Song, LessonView View, Track? Backing = null)
 {
     /// <summary>When the first note comes (after the count-in), in chart seconds.</summary>
     public double FirstNote => Song.Tracks[0].Notes.Count > 0 ? Song.Tracks[0].Notes[0].Time : 0;

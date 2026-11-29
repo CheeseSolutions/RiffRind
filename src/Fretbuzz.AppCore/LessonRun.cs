@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Fretbuzz.Game;
 using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
+using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 
 namespace Fretbuzz.AppCore;
@@ -29,11 +30,16 @@ public sealed class LessonRun : IDisposable
     private PlayDetection? _detection;
     private SongPart? _part;
     private readonly ChartData _own;
+    private readonly Track? _backing;
+    /// <summary>The backing's level under the part (both go through the tone in a listen).</summary>
+    private const float BackingLevel = 0.5f;
 
-    public LessonRun(AppHost app, Song song, int seat)
+    /// <param name="backing">Chords or a drone under the exercise (<see cref="Learn.Exercise.Backing"/>), heard in a listen and a try.</param>
+    public LessonRun(AppHost app, Song song, int seat, Track? backing = null)
     {
         _app = app;
         _song = song;
+        _backing = backing;
         Seat = seat;
         Chart = _own = new ChartData(song, song.Tracks[0]);
     }
@@ -93,6 +99,12 @@ public sealed class LessonRun : IDisposable
     /// </summary>
     public (double Mean, double Spread)? LastTiming { get; private set; }
 
+    private static void AddBacking(float[] samples, int rate, Track backing, float level = BackingLevel)
+    {
+        var rendered = PartSynth.Render(backing, 0, samples.Length / (double)rate, rate, seed: 7);
+        for (var i = 0; i < samples.Length && i < rendered.Length; i++) samples[i] += level * rendered[i];
+    }
+
     /// <summary>Plays the chart for the player to hear and watch.</summary>
     public void Listen()
     {
@@ -102,7 +114,12 @@ public sealed class LessonRun : IDisposable
         _started = false;
         var beats = _song.Beats;
         var end = _song.Length;
-        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) => Clicks.Mix(samples, rate, 0, beats, ListenClick)))
+        var backing = _backing;
+        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) =>
+            {
+                if (backing is not null) AddBacking(samples, rate, backing);
+                Clicks.Mix(samples, rate, 0, beats, ListenClick);
+            }))
             _timer.Restart(); // no audio: the chart moves without sound
     }
 
@@ -146,7 +163,14 @@ public sealed class LessonRun : IDisposable
             Info = _song.Info, Beats = _song.Beats, Tempos = _song.Tempos, TimeSignatures = _song.TimeSignatures,
             Sections = _song.Sections, Tracks = _song.Tracks,
         };
-        var wav = Clicks.Wav(song.Beats, song.Length + 1);
+        // The backing in a try is the synthesized guitar without the tone (the song's audio doesn't go through it).
+        var under = Array.Empty<float>();
+        if (_backing is not null)
+        {
+            under = new float[(int)((song.Length + 1) * 48000)];
+            AddBacking(under, 48000, _backing, 0.35f);
+        }
+        var wav = Clicks.Wav(song.Beats, song.Length + 1, under: under);
         song.Audio = new SongAudio { Format = "wav", Name = "click", Open = () => new MemoryStream(wav, writable: false) };
         var session = _app.Session;
         session.Speed = 1;

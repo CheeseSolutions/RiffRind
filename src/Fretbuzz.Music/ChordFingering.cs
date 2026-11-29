@@ -106,15 +106,16 @@ public static class ChordFingerings
         if ((bass - chord.Bass) % 12 != 0) return null;
         for (var s = first + 1; s <= last; s++)
             if (tuning.Strings[s] + frets[s] < bass) return null;
-        // Every note of the chord sounds; of four, the fifth may be left out (C7 as x32310), which costs a little.
-        var withoutFifth = false;
+        // Every note of the chord sounds; of four, the fifth may be left out (C7 as x32310), of six the notes a player
+        // leaves out too (the 9 and 11 of a 13, the 3 and 9 of an 11); each costs a little.
+        var leftOut = 0;
         foreach (var tone in chord.Quality.Tones)
         {
             var sounds = false;
             for (var s = first; s <= last && !sounds; s++) sounds = (tuning.Strings[s] + frets[s] - chord.Root - tone) % 12 == 0;
             if (sounds) continue;
-            if (tone != 7 || chord.Quality.Tones.Length < 4) return null;
-            withoutFifth = true;
+            if (!MayLeaveOut(chord.Quality, tone)) return null;
+            leftOut++;
         }
         var power = chord.Quality.Tones.Length == 2;
         if (power && played > 3) return null; // root, fifth, octave: more strings is another sound
@@ -125,11 +126,16 @@ public static class ChordFingerings
         cost += power ? 1.0 * (Math.Min(3, n) - played) : 4.0 * (n - 1 - last);
         if (fretted > 0) cost += 0.7 * (highest - lowest);
         cost += 0.3 * used + (barre ? 1.5 : 0);
-        if (withoutFifth) cost += 1.0;
+        cost += 1.0 * leftOut;
         // Open strings ring against notes further up the neck: possible, seldom meant.
         if (highest > 3) cost += 2.0 * opens;
         return cost;
     }
+
+    /// <summary>Whether a fingering may leave out the note <paramref name="tone"/> half steps above the root of <paramref name="quality"/>.</summary>
+    public static bool MayLeaveOut(ChordQuality quality, int tone) =>
+        (tone == 7 && quality.Tones.Length >= 4)
+        || (quality.Tones.Length >= 6 && (Array.IndexOf(quality.Tones, 9) >= 0 ? tone is 2 or 5 : tone is 4 or 2));
 
     /// <summary>
     /// Fingers for a shape given by its frets per string (lowest string first; −1 not played, 0 open), as

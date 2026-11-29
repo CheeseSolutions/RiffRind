@@ -84,6 +84,9 @@ public sealed record Section(string Name, double Start, double End);
 
 public enum TrackRole { Lead, Rhythm, Bass, Combo, Other }
 
+/// <summary>A scale given with a part: its root (pitch class, 0 = C), its notes as half steps above the root, its name ("dorian").</summary>
+public sealed record PartScale(int Root, int[] Intervals, string Name);
+
 /// <summary>One playable part for a fretted instrument.</summary>
 public sealed class Track
 {
@@ -98,6 +101,11 @@ public sealed class Track
     public int Capo { get; set; }
     /// <summary>A secondary part (alternate/bonus arrangement).</summary>
     public bool IsAlternate { get; set; }
+    /// <summary>
+    /// The scale the part is written in, when its maker says (a lesson's exercise): its passages are named by it instead
+    /// of the scale found in their notes. Null for songs.
+    /// </summary>
+    public PartScale? Scale { get; set; }
 
     /// <summary>Every note at full difficulty, single notes and chord notes alike, sorted by time then string.</summary>
     public List<Note> Notes { get; set; } = [];

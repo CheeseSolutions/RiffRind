@@ -151,6 +151,8 @@ internal sealed class LookScreen : IScreen
         ui.BeginDisabled(view.Theory == TheoryLabels.Off);
         var scales = view.ScalePositions;
         if (ui.Toggle(_shell.T("look.scales"), ref scales)) Set(view with { ScalePositions = scales });
+        var degrees = view.ScaleDegrees;
+        if (view.ScalePositions && ui.Toggle(_shell.T("look.degrees"), ref degrees)) Set(view with { ScaleDegrees = degrees });
         ui.EndDisabled();
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(_shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });

@@ -19,7 +19,7 @@ internal static class T5
     private static readonly int[] Blues = [0, 3, 5, 6, 7, 10];
 
     /// <summary>Scale exercises: fret numbers, the scale's outlines on the highway, no chord names.</summary>
-    internal static readonly LessonView ScaleView = new() { Theory = true, ScalePositions = true, FretNumbers = true, GhostHands = true, FingerNumbers = true };
+    internal static readonly LessonView ScaleView = new() { Theory = true, ScalePositions = true, ScaleDegrees = true, FretNumbers = true, GhostHands = true, FingerNumbers = true };
 
     /// <summary>The pitch class at fret <paramref name="fret"/> of the lowest string: a root that puts the shapes low on the neck.</summary>
     internal static int RootAt(LessonContext c, int fret) => (c.Tuning[0] + fret) % 12;
@@ -261,7 +261,9 @@ internal static class T5
         var shape = ScaleShapes.For(c.Tuning, minor, Minor)[0];
         var chart = b.Chart(70);
         var beat = ShapeRun(chart, 0, shape);
-        ShapeRun(chart, Math.Ceiling(beat) + 1, shape);
+        beat = ShapeRun(chart, Math.Ceiling(beat) + 1, shape);
+        // Over a drone of the minor root: it is home.
+        chart.Scale(minor, Minor, "natural minor").Drone(0, minor, Math.Ceiling(beat / 4) * 4);
         var key = new MusicalKey(major, false);
         // The same seven notes from each home, one octave, over a drone of that home.
         var majorRun = ScaleShapes.For(c.Tuning, major, Major)[0].Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).Take(8).Select(n => (n.String, n.Fret)).ToList();
@@ -284,7 +286,7 @@ internal static class T5
             b.Read("drone", "Home on {minor}", "The same notes from {minor}, ending on {minor}'s chord: now they sound minor.",
                 ShapeFigure(b, shape, Minor, droneMinor) with { MarkTimes = At(90, Enumerable.Range(0, 8).Select(i => (double)i)) },
                 Arg("minor", Name(minor))),
-            b.Try("try", "{minor} minor", "The natural minor in one position, from the root up and back.", b.Exercise(chart, ScaleView), Arg("minor", Name(minor))),
+            b.Try("try", "{minor} minor", "The natural minor in one position, from the root up and back, over a drone of {minor}.", b.Exercise(chart, ScaleView), Arg("minor", Name(minor))),
             b.Quiz("quiz", "Relative keys", "Major to its relative minor and back: three half steps.", 8, (random, i) =>
             {
                 var toMinor = random.Next(2) == 0;
@@ -311,7 +313,7 @@ internal static class T5
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         var firstRoot = byPitch.FindIndex(n => n.Interval == 0);
         var chart = b.Chart(70);
-        chart.Hand(0, shape.LowFret);
+        chart.Hand(0, shape.LowFret).Scale(major, MajorPenta, "major pentatonic");
         var beat = 0.0;
         // From the major root up to the top, back down to the root.
         var from = byPitch.Skip(firstRoot).ToList();
@@ -322,7 +324,7 @@ internal static class T5
         }
         // A country-ish lick: 6 slid up to the root, 2 3, then 5 down to 3 and home.
         var lick = b.Chart(80);
-        lick.Hand(0, shape.LowFret);
+        lick.Hand(0, shape.LowFret).Scale(major, MajorPenta, "major pentatonic");
         var six = byPitch.Skip(firstRoot).First(n => n.Interval == 9);
         var line = byPitch.Skip(firstRoot).Where(n => n.Interval is 0 or 2 or 4 or 7).Take(5).ToList();
         for (var round = 0; round < 2; round++)
@@ -421,6 +423,14 @@ internal static class T5
         var all = b.Chart(70);
         var beat = 0.0;
         foreach (var shape in shapes) beat = Math.Ceiling(ShapeRun(all, beat, shape, down: false)) + 1;
+        // A backing loop under it: i, ♭VII, ♭VI, ♭VII, a bar each.
+        all.Scale(root, MinorPenta, "minor pentatonic");
+        ChordSymbol[] loop =
+        [
+            new(root, ChordQuality.Find("m")!), new((root + 10) % 12, ChordQuality.Major),
+            new((root + 8) % 12, ChordQuality.Major), new((root + 10) % 12, ChordQuality.Major),
+        ];
+        for (var bar = 0; bar * 4 < beat; bar++) all.Backing(bar * 4, loop[bar % 4], 4);
         // Box 1 into box 2: up box 1, slide up the top string into box 2, down box 2.
         var join = b.Chart(70);
         beat = ShapeRun(join, 0, shapes[0], down: false);
@@ -445,7 +455,7 @@ internal static class T5
                 "the first finger.",
                 ShapeFigure(b, shapes[1], MinorPenta)),
             b.Try("join", "Box 1 into box 2", "Up box 1, shift up, down box 2.", b.Exercise(join, ScaleView)),
-            b.Watch("watch", "All five", "Each box up in turn, the hand moving up the neck.", b.Exercise(all, ScaleView)),
+            b.Watch("watch", "All five", "Each box up in turn, the hand moving up the neck, over a backing loop in {root} minor.", b.Exercise(all, ScaleView), Arg("root", Name(root))),
             b.Try("all", "Your turn", "All five boxes, one after another. Slow is fine.", b.Exercise(all, ScaleView)),
             b.Quiz("quiz", "Which box?", "Each box starts on the next note of the scale on the lowest string.", 5, (random, i) =>
             {

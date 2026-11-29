@@ -102,11 +102,11 @@ internal sealed class LessonScreen : IScreen
         switch (Current)
         {
             case WatchStep watch:
-                _run = new LessonRun(_shell.App, watch.Exercise.Song, seat);
+                _run = new LessonRun(_shell.App, watch.Exercise.Song, seat, watch.Exercise.Backing);
                 _run.Listen();
                 break;
             case TryStep tried:
-                _run = new LessonRun(_shell.App, tried.Exercise.Song, _player);
+                _run = new LessonRun(_shell.App, tried.Exercise.Song, _player, tried.Exercise.Backing);
                 break;
             case QuizStep quiz:
                 _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, Environment.TickCount);

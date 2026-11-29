@@ -114,3 +114,20 @@ public class HarmonyTests
         Assert.Equal(2, shapes[0].LowFret); // G major, E shape: F♯ at the 2nd fret
     }
 }
+
+public class ExtendedChordTests
+{
+    [Theory]
+    [InlineData("7#9")]
+    [InlineData("7b9")]
+    [InlineData("m9")]
+    [InlineData("maj9")]
+    [InlineData("11")]
+    [InlineData("13")]
+    public void Extended_chords_have_fingerings_in_every_key(string suffix)
+    {
+        var quality = ChordQuality.Find(suffix)!;
+        for (var root = 0; root < 12; root++)
+            Assert.NotEmpty(ChordFingerings.For(new ChordSymbol(root, quality), TuningPresets.All[0], 2));
+    }
+}

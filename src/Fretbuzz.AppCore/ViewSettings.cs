@@ -33,6 +33,11 @@ public sealed record ViewSettings
     public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
     /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="Theory"/> on).</summary>
     public bool ScalePositions { get; set; } = true;
+    /// <summary>Highway: the scale outlines carry their degree ("1", "♭3").</summary>
+    public bool ScaleDegrees { get; set; }
+    /// <summary>Highway: no notes, only the neck and the beat (a lesson's transcribing by ear; never saved).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HideNotes { get; set; }
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool GhostHands { get; set; } = true;
     /// <summary>Highway: which finger presses each note, a number on a white disc (at the ghost fingertip, else mid-fret).</summary>

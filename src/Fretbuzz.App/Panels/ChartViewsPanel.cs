@@ -90,6 +90,8 @@ internal sealed class ChartViewsPanel : IDisposable
         _options.Theory = view.Theory != TheoryLabels.Off;
         _options.Numerals = view.Theory == TheoryLabels.NamesAndNumerals;
         _options.ScalePositions = view.ScalePositions;
+        _options.ScaleDegrees = view.ScaleDegrees;
+        _options.HideNotes = view.HideNotes;
         _options.Facing = view.Facing == AppCore.NeckFacing.Toward ? Views.NeckFacing.Toward : Views.NeckFacing.Away;
         _options.Hands = view.GhostHands;
         _options.FingerNumbers = view.FingerNumbers;

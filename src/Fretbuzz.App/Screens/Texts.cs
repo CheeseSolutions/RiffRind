@@ -626,6 +626,7 @@ internal static class Texts
         ["look.press"] = "Strings press down",
         ["look.fingernumbers"] = "Finger numbers",
         ["look.scales"] = "Scale outlines",
+        ["look.degrees"] = "Degrees on the scale outlines",
         ["look.bends"] = "Bends pull the strings",
         ["look.ringing"] = "Strings ring",
         ["look.neck"] = "Neck",

@@ -11,7 +11,8 @@ public sealed record Scale(string Name, int[] Intervals)
         new("natural minor", [0, 2, 3, 5, 7, 8, 10]), new("major", [0, 2, 4, 5, 7, 9, 11]),
         new("dorian", [0, 2, 3, 5, 7, 9, 10]), new("mixolydian", [0, 2, 4, 5, 7, 9, 10]),
         new("harmonic minor", [0, 2, 3, 5, 7, 8, 11]), new("phrygian", [0, 1, 3, 5, 7, 8, 10]),
-        new("lydian", [0, 2, 4, 6, 7, 9, 11]),
+        new("lydian", [0, 2, 4, 6, 7, 9, 11]), new("melodic minor", [0, 2, 3, 5, 7, 9, 11]),
+        new("phrygian dominant", [0, 1, 4, 5, 7, 8, 10]), new("locrian", [0, 1, 3, 5, 6, 8, 10]),
     ];
 
     /// <summary>Whether the scale has a minor third (and so suits a minor key).</summary>
