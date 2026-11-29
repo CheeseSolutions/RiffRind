@@ -143,6 +143,12 @@ public sealed record PlayChord(Music.ChordSymbol Chord, Music.ChordFingering? Sh
 /// <summary>Choose one of <see cref="Options"/>; <see cref="Correct"/> is the right one's index.</summary>
 public sealed record Choose(IReadOnlyList<Text> Options, int Correct) : Answer;
 
+/// <summary>
+/// Places in the player's songs that use what the lesson taught (docs/learn.md §7): found by <see cref="Queries"/> in
+/// the song index, opened in practice on that section with <see cref="View"/> forced.
+/// </summary>
+public sealed record CheckOutStep(Text Title, Text Body, IReadOnlyList<Index.LinkQuery> Queries, LessonView View) : Step(Title, Body);
+
 /// <summary>A tool of the app used as part of the lesson (tuning up).</summary>
 public sealed record ToolStep(Text Title, Text Body, LessonTool Tool) : Step(Title, Body);
 

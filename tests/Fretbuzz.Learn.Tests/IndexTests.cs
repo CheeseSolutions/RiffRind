@@ -1,0 +1,91 @@
+using Fretbuzz.Learn.Index;
+using Fretbuzz.Music;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Learn.Tests;
+
+public sealed class IndexTests
+{
+    private static readonly LessonContext C = LessonContext.Standard;
+
+    /// <summary>A chart with two sections: power chords, then an easy riff with a gallop.</summary>
+    private static Song TwoSections()
+    {
+        var chart = new ChartBuilder(C, 100, countInBars: 0);
+        for (var beat = 0; beat < 16; beat++) chart.Chord(beat, "E5", [0, 2, 2], [-1, 1, 1]);
+        for (var beat = 16; beat < 32; beat++)
+        {
+            chart.Note(beat, 0, 3, 0.5);
+            chart.Note(beat + 0.5, 0, 5, 0.25);
+            chart.Note(beat + 0.75, 0, 3, 0.25);
+        }
+        var song = chart.Build("test", "");
+        var half = 16 * 60 / 100.0;
+        song.Sections.Clear();
+        song.Sections.Add(new Section("Riff", 0, half));
+        song.Sections.Add(new Section("Gallop", half, song.Info.Length));
+        return song;
+    }
+
+    [Fact]
+    public void Facts_count_chord_kinds_and_rhythms_per_section()
+    {
+        var facts = SongFacts.Of(TwoSections());
+        var part = Assert.Single(facts.Parts);
+        Assert.Equal(2, part.Sections.Count);
+        var (riff, gallop) = (part.Sections[0], part.Sections[1]);
+        Assert.Equal(16, riff.Chords);
+        Assert.Equal(16, riff.Kinds.GetValueOrDefault("5"));
+        Assert.Equal(0, gallop.Chords);
+        Assert.Equal(48, gallop.SingleNotes);
+        Assert.True(gallop.CountOf(SongFacts.Count.Gallop) >= 15, $"gallops: {gallop.CountOf(SongFacts.Count.Gallop)}");
+        Assert.Equal(0, riff.CountOf(SongFacts.Count.Gallop));
+        Assert.Equal(1, gallop.Index);
+    }
+
+    [Fact]
+    public void Queries_find_the_section_that_is_about_the_lesson()
+    {
+        var english = new Dictionary<string, string>();
+        var b = new LessonBuilder("T", C, english);
+        var part = SongFacts.Of(TwoSections()).Parts[0];
+        var power = Find.Kind(b, "power", ["5"], 8, "{n} power chords");
+        var gallops = Find.Counted(b, "gallops", SongFacts.Count.Gallop, 6, "{n} gallops");
+        Assert.True(power.Weight(part.Sections[0]) > 0);
+        Assert.Equal(0, power.Weight(part.Sections[1]));
+        Assert.Equal(0, gallops.Weight(part.Sections[0]));
+        Assert.True(gallops.Weight(part.Sections[1]) > 0);
+        var what = power.What(part.Sections[0]);
+        Assert.Equal("16 power chords", what.Fill(english[what.Key]));
+    }
+
+    [Fact]
+    public void A_progression_is_found_by_degrees_in_any_key()
+    {
+        var b = new LessonBuilder("T", C, new Dictionary<string, string>());
+        var q = Find.Progression(b, "p", "I IV V");
+        Assert.True(q.Weight(new SectionFacts { Progression = "I IV V I IV V", Key = "G major" }) > 0);
+        Assert.Equal(0, q.Weight(new SectionFacts { Progression = "I V IV", Key = "A major" }));
+        var chords = Find.Chords(b, "c", "Em", "Am");
+        Assert.True(chords.Weight(new SectionFacts { ChordNames = ["Em", "Am", "C"] }) > chords.Weight(new SectionFacts { ChordNames = ["Em", "Am", "C", "G", "D"] }));
+        Assert.Equal(0, chords.Weight(new SectionFacts { ChordNames = ["Em", "C"] }));
+    }
+
+    [Fact]
+    public void Lessons_with_links_end_with_them_and_their_words_are_in_the_table()
+    {
+        var english = Curriculum.English;
+        var withLinks = Curriculum.All.Where(l => l.Ready && l.Build(C).Steps[^1] is CheckOutStep).ToList();
+        Assert.True(withLinks.Count >= 15, $"{withLinks.Count} lessons have links");
+        foreach (var lesson in withLinks)
+        {
+            var step = (CheckOutStep)lesson.Build(C).Steps[^1];
+            Assert.NotEmpty(step.Queries);
+            foreach (var q in step.Queries)
+            {
+                var what = q.What(new SectionFacts { Key = "E minor" });
+                Assert.True(english.ContainsKey(what.Key), what.Key);
+            }
+        }
+    }
+}
