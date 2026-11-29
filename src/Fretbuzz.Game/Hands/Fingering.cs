@@ -162,6 +162,15 @@ public static class FingeringPlanner
             return _usual[(note.String, note.Fret)] = finger;
         }
 
+        /// <summary>The finger of the nearest chord that holds the note within <see cref="HabitNear"/> of it (0: none).</summary>
+        public sbyte Nearest(in Note note)
+        {
+            var before = Near(note, false, out var b);
+            var after = Near(note, true, out var a);
+            if (!before && !after) return 0;
+            return !after || (before && note.Time - b.Time <= a.Time - note.Time) ? b.Finger : a.Finger;
+        }
+
         /// <summary>How the chord before the note (and the one after it) holds it, when there is one near.</summary>
         public bool Near(in Note note, bool after, out Habitual habit)
         {
@@ -316,8 +325,11 @@ public static class FingeringPlanner
                 if (habits != null)
                     for (var k = 0; k < e.Holds[h].Notes.Length; k++)
                     {
+                        // A shape (a chord, a power chord) is fingered as the song's chords usually finger its notes;
+                        // a note picked alone as the chord near it has it, if one is near (a solo's notes 20 s after a
+                        // chord that had the middle finger on one of them are the solo's, not the chord's).
                         ref readonly var note = ref notes[e.Holds[h].Notes[k]];
-                        var usual = habits.Usual(note);
+                        var usual = e.Holds[h].Notes.Length >= 2 ? habits.Usual(note) : habits.Nearest(note);
                         if (usual > 0 && usual != e.Holds[h].Fingers[k]) e.Best[h] += Habit;
                     }
                 e.From[h] = -1;

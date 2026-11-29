@@ -573,6 +573,16 @@ half-single-notes rule, the chord book check and no search on a bass. Found arpe
 part's chords (`ChordFingerings.Together`): Wanted Dead or Alive's 12-string Dsus2 takes index and ring like the D
 around it.
 
+**Chord habits stay near their chords** (the user, Wanted Dead or Alive's solo start: frets 3 and 5 on the A string
+under middle and ring finger): the second pass charged every note of the song whose finger differed from the one the
+song's chords most often have on it, however far away the chord; the C(add9) 20 s before the solo has the middle
+finger on the A string's 3rd fret, so every index there paid. A shape struck together (chords, power chords) still follows the
+song's usual fingers (without it, Rise Above's G5 to A5 fell to 2-4 to spare the hand a shift: 89 → 63 %); a note
+picked alone follows only the nearest chord within `HabitNear` (`Habits.Nearest`). The solo plays 1-3 now. Measured
+on the sample: fingers 80.65 → 80.84 %, hand 94.59 → 94.68 %, faults 94 → 99 (helpers left down in a bend's fret
+after it). `--check` no longer counts bend helpers sharing the bending finger's fret as two fingers on one note
+(most of the 558 faults above).
+
 Tools: `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise; `--score --no-arpeggios` measures without the found arpeggios. Seen in stills only
 (P3.9's Am and G arpeggios, the bend at 178.65 s); not yet in motion by the user.

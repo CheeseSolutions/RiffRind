@@ -318,4 +318,16 @@ public class FingeringTests
         var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
         Assert.Empty(new ChartData(new Song { Tracks = [track] }, track).Theory.Arpeggios);
     }
+
+    [Fact]
+    public void A_chord_long_before_doesnt_finger_a_solo()
+    {
+        // C(add9) (x32033) holds the A string's 3rd fret with the middle finger; 20 s later a solo plays frets 3 and 5
+        // on that string with the hand at the 3rd fret: index and ring, as in Wanted Dead or Alive's solo.
+        var chord = new[] { new Note(1, 1, 3), new Note(1, 2, 2), new Note(1, 3, 0), new Note(1, 4, 3), new Note(1, 5, 3) };
+        var solo = new[] { (1, 5), (1, 3), (1, 3), (1, 5), (1, 3), (1, 3), (1, 5) }.Select((n, i) => new Note(21 + i * 0.2, n.Item1, n.Item2));
+        var f = Plan([.. chord, .. solo], [new HandPosition(0, 2, 4), new HandPosition(20.5, 3, 4)]);
+        Assert.Equal([3, 1, 1, 3, 1, 1, 3], f.Fingers.Skip(chord.Length).Select(x => (int)x));
+    }
 }
+
