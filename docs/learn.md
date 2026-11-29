@@ -572,3 +572,30 @@ Branch `l3-links`, **not yet checked by the user**.
   third and then its turned-over sixth; T4.1 stacks C, E, G one by one, then together. `Figure.MarkTimes` says when
   each mark sounds where it isn't one mark per attack, so the right box or beat lights.
 - Not yet: the lesson card preview from the index, taste beyond "played before", confidence.
+
+## 13. L4: what was built (2026-11-29)
+
+Branch `l4-techniques`, **not yet checked by the user; nothing heard by ear**.
+
+- **Synth techniques** (`PartSynth`, so the song tones' Listen and `--synth` gain too): natural harmonics ring pure
+  and long (a heavy loop filter: only the node's partial stays; at any fret, so a tapped harmonic is a harmonic 12
+  frets up), pinch harmonics squeal the 3rd partial over a weak note, tremolo-picked notes become picks at 13 a second
+  a little off the grid, staccato stops a note after 0.12 s, accents are louder, palm mutes ring 0.6 s (was 1.5),
+  palm mute plus dead note is "choked" (the heel too far in), a note tied from the one before it (`LinkNext`, a
+  slide's landing) goes on without a new pick. Tests measure each (`PartSynthTechniqueTests`).
+- **Listen steps** (`ListenStep`, `LessonBuilder.Listen`): the right way and its usual mistakes, a button each with a
+  green or yellow mark, played through the seat's tone. Mistakes are written as charts (a bend 1.5 instead of 2, a
+  palm mute with the dead flag, a hammer-on with it, jittered tremolo picks, vibrato written as a wobbling bend).
+- **Your take** (`LessonRun`, `LessonTake`): every try is recorded by the detection (its take recording, into
+  `<config>/takes/lesson.wav` + sidecar, overwritten each try); after it, "Hear your take" plays the DI from the
+  first note through the same tone (`PartAudition.Play(samples)`), "Hear the example" the synthesized chart.
+- **Measured feedback** (`Fretbuzz.Analysis.Technique.TechniqueMeter`, offline after the try, notes mapped through
+  the take's anchors): bends' top (90th percentile of the pitch) against the target in cents; vibrato's rate, width
+  and evenness around a moving centre; tremolo's picks a second and gap spread (own pick finder on a 5 ms envelope;
+  `OnsetDetector` doubled on repicks); palm mutes' ring (0.15–0.35 s against the first 80 ms) against the try's open
+  notes; pinch harmonics squealed when the 3rd–5th partial is 1.5× the note. Words in `TakeFeedback` with first-guess
+  limits (bends ±20 cents, tremolo spread 12 ms, mutes under 0.6 of open). Tested on the synth with known answers.
+  Not yet: the live bend meter on the highway (§6.4 first bullet).
+- **Content**: P4.1–P9.4 (22 lessons; P8.3 has no try, charts don't mark tapped harmonics), each with a Listen step;
+  P7.1 has an ear quiz (where was the heel?); song links for all but P8.3 and P9.4. Every example sound was listed
+  next to its words and checked (the rule from L3).

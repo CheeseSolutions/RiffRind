@@ -117,6 +117,15 @@ public sealed record ReadStep(Text Title, Text Body, Figure? Figure) : Step(Titl
 /// <summary>A chart played for the player (a synthesized guitar through their tone), to watch and listen to.</summary>
 public sealed record WatchStep(Text Title, Text Body, Exercise Exercise) : Step(Title, Body);
 
+/// <summary>
+/// Sounds to compare by ear: a technique done right and its usual mistakes (docs/learn.md §6), played through the
+/// player's tone, each on a button.
+/// </summary>
+public sealed record ListenStep(Text Title, Text Body, IReadOnlyList<Example> Examples, Figure? Figure = null) : Step(Title, Body);
+
+/// <summary>One sound of a <see cref="ListenStep"/>: what it is, and whether it is the right way.</summary>
+public sealed record Example(Text Label, Song Sound, bool Right);
+
 /// <summary>A chart for the player to play, judged; passed at <see cref="Pass"/> (0–1) of its notes.</summary>
 public sealed record TryStep(Text Title, Text Body, Exercise Exercise, double Pass = 0.8) : Step(Title, Body);
 

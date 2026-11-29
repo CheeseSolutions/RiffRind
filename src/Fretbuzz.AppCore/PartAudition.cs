@@ -64,6 +64,36 @@ public sealed class PartAudition : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Plays recorded <paramref name="samples"/> (a lesson take's DI at <paramref name="rate"/>) into
+    /// <paramref name="seat"/>'s input, through its tone. False when the engine isn't running.
+    /// </summary>
+    public bool Play(float[] samples, int rate, int seat)
+    {
+        Stop();
+        _rate = (int)_engine.Status.SampleRate;
+        if (!_engine.IsRunning || _rate <= 0) return false;
+        var engineRate = _rate;
+        _seat = seat;
+        From = 0;
+        _render = Task.Run(() => rate == engineRate ? samples : Resample(samples, rate, engineRate));
+        return true;
+    }
+
+    /// <summary>Linear resampling: only when the engine was restarted at another rate since the take.</summary>
+    private static float[] Resample(float[] x, int from, int to)
+    {
+        var y = new float[(int)((long)x.Length * to / from)];
+        for (var i = 0; i < y.Length; i++)
+        {
+            var t = i * (double)from / to;
+            var k = (int)t;
+            var f = (float)(t - k);
+            y[i] = k + 1 < x.Length ? x[k] * (1 - f) + x[k + 1] * f : x[^1];
+        }
+        return y;
+    }
+
     /// <summary>A finished render goes to the engine (the UI thread, like every engine call).</summary>
     private void Hand()
     {

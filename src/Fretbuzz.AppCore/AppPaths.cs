@@ -30,6 +30,8 @@ public sealed record AppPaths(string ConfigDirectory)
     public string SongLibraryCache => Path.Combine(ConfigDirectory, "library.json");
     /// <summary>What each song teaches, for lessons' links (docs/learn.md §7).</summary>
     public string LearnIndexCache => Path.Combine(ConfigDirectory, "learn-index.json");
+    /// <summary>The last lesson try's DI, for playing it back and measuring it (overwritten by the next try).</summary>
+    public string LessonTakeFile => Path.Combine(ConfigDirectory, "takes", "lesson.wav");
     public string NativePluginCache => Path.Combine(ConfigDirectory, "native-plugins.json");
 
     /// <summary>~/Music/Fretbuzz (the XDG music folder on Linux): recordings, and songs in <see cref="DefaultSongsFolder"/>.</summary>

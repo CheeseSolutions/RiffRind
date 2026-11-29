@@ -41,3 +41,11 @@ Lessons link to the player's own songs through a song index (`SongFacts` per sec
 the links are a last step, `CheckOutStep`, attached in the catalog (`Lessons/Links.cs`) so lesson content stays
 unaware of them. Ranking and the player's progress live in AppCore. A link opens ordinary practice with a
 `PracticeStart` (section, speed, forced view); nothing new in the play screen beyond drawing with the forced view.
+
+## Amendment (2026-11-29): techniques
+
+Technique sounds live in `PartSynth` (D5: one synthesizer). Mistakes are charts, not synth modes, except two flags
+combined into one sound (palm mute + dead note = choked). A lesson try is recorded through the detection's take
+recording (the same WAV + sidecar as `tools/Fretbuzz.Takes` reads) and measured offline by
+`Analysis.Technique.TechniqueMeter`; its numbers are worded in the app, as descriptions with first-guess limits, until
+measured on real takes.
