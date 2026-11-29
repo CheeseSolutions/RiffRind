@@ -89,7 +89,8 @@ public static class PartSynth
                     else (stop, release) = (notes[j].Time - Contact, Repick); // rings up to the pick, which stops it
                     break;
                 }
-            var start = note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004;
+            // Never before the stretch: a note right at its start jittered earlier would be lost (a lesson's first note).
+            var start = Math.Max(from, note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004);
             voice.Pluck(track, note, start - from, stop - from, release, output, random);
             busy.Add((note.String, (int)((start - from) * sampleRate), (int)((stop - from + release * 0.3) * sampleRate)));
         }

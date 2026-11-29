@@ -24,3 +24,12 @@
 - A Watch without audio moves on a timer, silently; a Try without a seat is played but not judged.
 - The tests build every lesson for 6, 7 and 8 strings, drop D, a 4- and a 5-string bass and left-handed, and check
   that every text has words and no placeholder is left.
+
+## Amendment (2026-11-28, L2): quizzes
+
+A **quiz step** holds a generator, not questions: `Quiz.Ask(random, index)` makes each question when it is asked, so
+every round is new and a quiz can grow harder with its index. Answers are played (a note by pitch, judged by the
+tuner's analysis on a tap of its own that never mutes; a chord by root and kind via `ChordListener`) or chosen.
+Played answers are never judged by string (detection can't tell strings apart, docs/learn.md §2): the usual place is
+shown after a miss. Texts that many lessons share (interval names, answer words) live under `learn.common.*`; option
+texts that are the same in every language (note and chord names) are literals (`Text.Of`).

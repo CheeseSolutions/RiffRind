@@ -86,6 +86,12 @@ public sealed class LessonRun : IDisposable
     /// <summary>The last try's score when it ended (by its end or by <see cref="Stop"/>), and whether its notes were judged; null before one.</summary>
     public (int Hits, int Notes, bool Judged, bool Wait)? LastTry { get; private set; }
 
+    /// <summary>
+    /// The timing of the last try's hits: the mean (seconds, late positive) and the spread (standard deviation);
+    /// null with fewer than four timed hits.
+    /// </summary>
+    public (double Mean, double Spread)? LastTiming { get; private set; }
+
     /// <summary>Plays the chart for the player to hear and watch.</summary>
     public void Listen()
     {
@@ -159,6 +165,7 @@ public sealed class LessonRun : IDisposable
         if (!_trying) return;
         var (hits, notes) = Score;
         LastTry = (hits, notes, Judged, Wait);
+        LastTiming = Timing(Results);
         _trying = false;
         _detection?.Dispose();
         _detection = null;
@@ -168,6 +175,24 @@ public sealed class LessonRun : IDisposable
         session.Close();
         _app.Settings.SeatsFrozen = false;
         Chart = _own;
+    }
+
+    private static (double, double)? Timing(NoteResults? results)
+    {
+        if (results is null) return null;
+        double sum = 0, squares = 0;
+        var n = 0;
+        for (var i = 0; i < results.State.Length; i++)
+        {
+            var t = results.Timing[i];
+            if (results.State[i] != NoteState.Hit || float.IsNaN(t)) continue;
+            sum += t;
+            squares += t * (double)t;
+            n++;
+        }
+        if (n < 4) return null;
+        var mean = sum / n;
+        return (mean, Math.Sqrt(Math.Max(0, squares / n - mean * mean)));
     }
 
     public void Dispose() => Stop();

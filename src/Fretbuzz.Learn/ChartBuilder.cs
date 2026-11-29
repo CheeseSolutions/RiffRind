@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Learn;
@@ -11,6 +12,8 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
 {
     private readonly List<Note> _notes = [];
     private readonly List<HandPosition> _hands = [];
+    private readonly List<ChordShape> _shapes = [];
+    private readonly List<Chord> _chords = [];
     private double _last;
 
     public LessonContext Context => context;
@@ -59,6 +62,57 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         return beat;
     }
 
+    /// <summary>
+    /// Chord <paramref name="name"/> struck as <paramref name="shape"/> (fret per string, lowest first, −1 not played;
+    /// <paramref name="fingers"/> likewise), lasting <paramref name="beats"/>. <paramref name="stroke"/> down sweeps
+    /// toward the highest string.
+    /// </summary>
+    public ChartBuilder Chord(double beat, string name, IReadOnlyList<int> shape, IReadOnlyList<int>? fingers = null, double beats = 1, Stroke stroke = Stroke.Down, Technique techniques = Technique.None)
+    {
+        var frets = new int[context.Strings];
+        var finger = new int[context.Strings];
+        Array.Fill(frets, -1);
+        Array.Fill(finger, -1);
+        for (var s = 0; s < shape.Count && s < context.Strings; s++)
+        {
+            frets[s] = shape[s];
+            finger[s] = fingers is not null && s < fingers.Count ? fingers[s] : -1;
+        }
+        var index = _shapes.FindIndex(x => x.Name == name && x.Frets.AsSpan().SequenceEqual(frets));
+        if (index < 0) { index = _shapes.Count; _shapes.Add(new ChordShape(name, frets, finger)); }
+        var sustain = beats >= 2 ? (beats - 0.25) * SecondsPerBeat : 0;
+        var style = stroke == Stroke.Up ? ChordStyle.StrumUp : ChordStyle.StrumDown;
+        if (techniques.HasFlag(Technique.PalmMute)) style |= ChordStyle.PalmMute;
+        _chords.Add(new Chord(Time(beat), index, style, sustain));
+        for (var s = 0; s < context.Strings; s++)
+        {
+            if (frets[s] < 0) continue;
+            _notes.Add(new Note(Time(beat), s, frets[s])
+            {
+                Sustain = sustain, Finger = finger[s], Stroke = stroke, Chord = _chords.Count - 1,
+                Techniques = techniques | Technique.ChordNote,
+            });
+        }
+        _last = Math.Max(_last, beat + beats);
+        return this;
+    }
+
+    /// <summary>
+    /// <paramref name="chord"/> as the instrument plays it: on a guitar its easiest fingering (the
+    /// <paramref name="voicing"/>-th), on a bass its root, low on the neck.
+    /// </summary>
+    public ChartBuilder Chord(double beat, ChordSymbol chord, double beats = 1, Stroke stroke = Stroke.Down, int voicing = 0, Technique techniques = Technique.None)
+    {
+        if (context.IsBass)
+        {
+            var (s, f) = context.Lowest(chord.Bass % 12);
+            return Note(beat, s, f, beats, stroke: Stroke.Down, techniques: techniques);
+        }
+        var shape = context.Fingering(chord, voicing) ?? context.Fingering(chord);
+        if (shape is null) return this;
+        return Chord(beat, chord.Name(), shape.Frets, shape.Fingers, beats, stroke, techniques);
+    }
+
     /// <summary>The fretting hand covers <paramref name="width"/> frets from <paramref name="fret"/> from beat <paramref name="beat"/> on.</summary>
     public ChartBuilder Hand(double beat, int fret, int width = 4)
     {
@@ -69,7 +123,11 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
     /// <summary>The chart as a song named <paramref name="title"/>, its one section called <paramref name="section"/>; one bar of rest after the last note.</summary>
     public Song Build(string title, string section)
     {
-        var notes = _notes.OrderBy(n => n.Time).ThenBy(n => n.String).ToList();
+        // Chords in time order; the notes follow their chord to its new index.
+        var order = Enumerable.Range(0, _chords.Count).OrderBy(i => _chords[i].Time).ToArray();
+        var moved = new int[order.Length];
+        for (var k = 0; k < order.Length; k++) moved[order[k]] = k;
+        var notes = _notes.Select(n => n.Chord >= 0 ? n with { Chord = moved[n.Chord] } : n).OrderBy(n => n.Time).ThenBy(n => n.String).ToList();
         var track = new Track
         {
             Name = context.IsBass ? "Bass" : "Lead",
@@ -77,6 +135,8 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
             Instrument = context.Instrument,
             Tuning = [.. context.Tuning],
             Notes = notes,
+            Shapes = [.. _shapes],
+            Chords = [.. order.Select(i => _chords[i])],
             HandPositions = _hands.Count > 0 ? [.. _hands.OrderBy(h => h.Time)] : [new HandPosition(0, 1, 4)],
         };
         var bars = (int)Math.Ceiling((_last + 0.001) / beatsPerBar) + countInBars + 1;

@@ -23,6 +23,17 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
         return new Text(key, args.Length > 0 ? args : null);
     }
 
+    /// <summary>A text many lessons share (an interval's name, "Higher"): key <c>learn.common.&lt;name&gt;</c>.</summary>
+    public Text Shared(string name, string words, params TextArg[] args)
+    {
+        var key = $"learn.common.{name}";
+        english?.TryAdd(key, words);
+        return new Text(key, args.Length > 0 ? args : null);
+    }
+
+    /// <summary>A question's words, with the lesson's placeholders too.</summary>
+    public Text Ask(string name, string words, params TextArg[] args) => T("q." + name, words, With(args));
+
     /// <summary>Placeholders every text of a lesson may use: the strings' names from low to high ({s0}…), the
     /// lowest and highest ({low}, {high}), the instrument ({instrument}), how many strings ({strings}).</summary>
     public TextArg[] Common()
@@ -49,11 +60,32 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public TryStep Try(string name, string title, string body, Exercise exercise, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), exercise);
 
+    /// <summary>A quiz of <paramref name="count"/> questions made by <paramref name="ask"/> (texts in it come from <see cref="T"/> as everywhere).</summary>
+    public QuizStep Quiz(string name, string title, string body, int count, Func<Random, int, Question> ask, params TextArg[] args) =>
+        new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), new Quiz(count, ask));
+
     public ToolStep Tool(string name, string title, string body, LessonTool tool, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), tool);
 
     /// <summary>A chart at <paramref name="bpm"/>, with a bar of count-in.</summary>
     public ChartBuilder Chart(double bpm, int beatsPerBar = 4) => new(context, bpm, beatsPerBar);
+
+    /// <summary>A figure's sound: chords one after the other, each <paramref name="beats"/> long, strummed down.</summary>
+    /// On a bass the chords are played on a standard guitar (a bass would sound only their roots).
+    public Song Sound(IReadOnlyList<Music.ChordSymbol> chords, double bpm = 80, double beats = 2)
+    {
+        var chart = new ChartBuilder(Lessons.Common.SoundContext(context), bpm, countInBars: 0);
+        for (var i = 0; i < chords.Count; i++) chart.Chord(i * beats, chords[i], beats);
+        return chart.Build(lessonId, "");
+    }
+
+    /// <summary>A figure's sound: notes struck together (a chord from (string, fret) pairs), ringing <paramref name="beats"/>.</summary>
+    public Song Together(ReadOnlySpan<(int String, int Fret)> notes, double bpm = 80, double beats = 3)
+    {
+        var chart = new ChartBuilder(context, bpm, countInBars: 0);
+        foreach (var (s, f) in notes) chart.Note(0, s, f, beats);
+        return chart.Build(lessonId, "");
+    }
 
     /// <summary>A figure's sound: <paramref name="notes"/> one after the other, each <paramref name="beats"/> long at <paramref name="bpm"/>, without a count-in.</summary>
     public Song Sound(ReadOnlySpan<(int String, int Fret)> notes, double bpm = 100, double beats = 1)

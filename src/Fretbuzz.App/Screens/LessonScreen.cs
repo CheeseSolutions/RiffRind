@@ -30,6 +30,12 @@ internal sealed class LessonScreen : IScreen
     private readonly ChartViewsPanel _views;
     private int _step = -1;
     private LessonRun? _run;
+    private QuizRun? _quiz;
+    private Question? _askedOf;
+    private string _prompt = "";
+    private string[] _options = [];
+    private Figure? _answerFigure;
+    private string _answer = "";
     private bool _wait = true, _figurePlaying;
     private string _result = "";
     private bool _passed;
@@ -64,6 +70,8 @@ internal sealed class LessonScreen : IScreen
     {
         _run?.Dispose();
         _run = null;
+        _quiz?.Dispose();
+        _quiz = null;
         _shell.App.Audition.Stop();
         _views.Dispose();
     }
@@ -72,6 +80,9 @@ internal sealed class LessonScreen : IScreen
     {
         _run?.Dispose();
         _run = null;
+        _quiz?.Dispose();
+        _quiz = null;
+        _askedOf = null;
         _shell.App.Audition.Stop();
         _figurePlaying = false;
         _result = "";
@@ -88,6 +99,9 @@ internal sealed class LessonScreen : IScreen
             case TryStep tried:
                 _run = new LessonRun(_shell.App, tried.Exercise.Song, _player);
                 break;
+            case QuizStep quiz:
+                _quiz = new QuizRun(_shell.App, quiz.Quiz, _player, Environment.TickCount);
+                break;
         }
         _shell.Ui.Focus = 0;
     }
@@ -96,9 +110,19 @@ internal sealed class LessonScreen : IScreen
     {
         var theme = ui.Theme;
         var content = ui.Page;
+        // A sound handed to the audition reaches the engine when it is polled: poll it every frame, whatever the step.
+        _ = _shell.App.Audition.Playing;
         _run?.Update();
         if (_run is { Finished: true } finished) Ended(finished);
         if (active && _run is { Listening: true } or { Trying: true }) _shell.GuitarBusy = true;
+        if (_quiz is { } quiz)
+        {
+            var done = quiz.State == QuizState.Done;
+            quiz.Update(_shell.Dt);
+            if (!done && quiz.State == QuizState.Done) QuizEnded(quiz);
+            // Notes and chords answer the question here, they don't press buttons.
+            if (active && quiz.State != QuizState.Done && quiz.Current.Answer is PlayNote or PlayChord) _shell.GuitarBusy = true;
+        }
 
         // The lesson and where in it.
         var head = new RectF(content.X, content.Y, content.W, 64);
@@ -116,6 +140,7 @@ internal sealed class LessonScreen : IScreen
             case WatchStep watch: DrawExercise(ui, body, watch.Exercise, false); break;
             case TryStep tried: DrawExercise(ui, body, tried.Exercise, true); break;
             case ToolStep tool: DrawTool(ui, body); break;
+            case QuizStep: DrawQuiz(ui, body); break;
         }
         DrawFooter(ui, footer);
 
@@ -168,13 +193,18 @@ internal sealed class LessonScreen : IScreen
     private int Sounding(Figure figure)
     {
         if (figure.Sound is not { } sound) return -1;
-        var count = figure switch { NeckFigure neck => neck.Dots.Count, TabFigure tab => tab.Columns.Count, _ => 0 };
+        // One mark per attack (a chord's notes are one).
         var notes = sound.Tracks[0].Notes;
-        if (notes.Count != count) return -1;
+        var attacks = 0;
+        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
+        // A mark per attack; attacks past the marks (an interval's two notes played together at the end) light none.
+        var marks = LessonFigures.Marks(figure);
+        if (attacks < marks) return -1;
         var time = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
         var index = -1;
-        for (var i = 0; i < notes.Count && notes[i].Time <= time; i++) index = i;
-        return index;
+        for (var i = 0; i < notes.Count && notes[i].Time <= time; i++)
+            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
+        return index < marks ? index : -1;
     }
 
     private void DrawExercise(Gui ui, RectF area, Exercise exercise, bool judged)
@@ -208,6 +238,110 @@ internal sealed class LessonScreen : IScreen
         else if (run.Trying && !run.Judged) ui.TextIn(line, _shell.T("learnui.notjudged"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && run.Holding) ui.TextIn(line, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
 
+    }
+
+    private void DrawQuiz(Gui ui, RectF area)
+    {
+        if (_quiz is not { } quiz) return;
+        var theme = ui.Theme;
+        var question = quiz.Current;
+        if (!ReferenceEquals(question, _askedOf)) Asked(question);
+        var textWidth = MathF.Round(area.W * 0.46f);
+        ui.BeginPanel(new RectF(area.X, area.Y + 10, textWidth, area.H - 10));
+        ui.Label(_titles[_step], TextStyle.Heading);
+        ui.Paragraph(_bodies[_step], TextStyle.Small, dim: true);
+        ui.Space(12);
+        if (quiz.State == QuizState.Done)
+        {
+            ui.Label($"{quiz.Right} / {quiz.Count} {_shell.T("learnui.quiz.right")} ({quiz.Score * 100:0} %)", TextStyle.Heading);
+            ui.Paragraph(_result, TextStyle.Body);
+            ui.EndPanel();
+            return;
+        }
+        ui.Label($"{_shell.T("learnui.quiz.question")} {quiz.Index + 1} / {quiz.Count}", TextStyle.Small, dim: true);
+        ui.Paragraph(_prompt, TextStyle.Heading);
+        ui.Space(8);
+        var playing = question.Answer is PlayNote or PlayChord;
+        if (question.Answer is Choose && quiz.State == QuizState.Asking)
+            for (var i = 0; i < _options.Length; i++)
+            {
+                if (i == 0) ui.FocusByDefault();
+                if (ui.Button(_options[i])) quiz.Choose(i);
+            }
+        var status = ui.Reserve(30);
+        switch (quiz.State)
+        {
+            case QuizState.Right:
+                ui.TextIn(status, quiz.Missed ? _shell.T("learnui.quiz.found") : _shell.T("learnui.quiz.yes"), theme.Good);
+                break;
+            case QuizState.Wrong:
+                var marked = _answerFigure is null ? "" : question.Answer switch
+                {
+                    PlayNote => " " + _shell.T("learnui.quiz.marked"),
+                    PlayChord => " " + _shell.T("learnui.quiz.boxed"),
+                    _ => "",
+                };
+                ui.TextIn(status, $"{_shell.T("learnui.quiz.itis")} {_answer}{marked}", theme.Warn);
+                break;
+            case QuizState.Asking when playing && !quiz.Listening:
+                ui.Paragraph(_shell.T("learnui.quiz.deaf"), TextStyle.Small, dim: true);
+                break;
+            case QuizState.Asking when playing && quiz.Missed:
+                var heard = quiz.HeardNote is { } h ? Music.Notes.PitchClass(h, signs: true) : quiz.HeardChord?.Name() ?? "";
+                ui.TextIn(status, $"{_shell.T("learnui.quiz.heard")} {heard}: {_shell.T("learnui.quiz.notit")}", theme.Warn);
+                break;
+            case QuizState.Asking when playing:
+                ui.TextIn(status, _shell.T("learnui.quiz.play"), theme.TextDim);
+                break;
+        }
+        ui.EndPanel();
+
+        // The question's figure; once the answer is shown, the answer drawn on it (the question's notes stay).
+        var figure = quiz.State == QuizState.Wrong && _answerFigure is not null ? _answerFigure : question.Figure;
+        if (figure is null) return;
+        var fx = area.X + textWidth + 28;
+        var fw = area.Right - fx;
+        var fh = Math.Min(LessonFigures.Height(figure, _context, fw), area.H - 60);
+        LessonFigures.Draw(ui, new RectF(fx, area.Y + Math.Max(20, (area.H - fh) * 0.35f), fw, fh), figure, _context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop);
+    }
+
+    /// <summary>A new question: its words, options and the figure of its answer, once.</summary>
+    private void Asked(Question question)
+    {
+        _askedOf = question;
+        _prompt = Say(question.Prompt);
+        _options = question.Answer is Choose choose ? [.. choose.Options.Select(Say)] : [];
+        (_answer, _answerFigure) = question.Answer switch
+        {
+            PlayNote note => (Music.Notes.PitchClass(note.Pitch, signs: true), note.Where is { } at ? AnswerOn(question.Figure, at, Music.Notes.PitchClass(note.Pitch, signs: true)) : null),
+            PlayChord chord => (chord.Chord.Name(), chord.Shape is { } shape ? new ChordFigure([(chord.Chord.Name(), shape)]) : null),
+            Choose c => (_options[c.Correct], (Figure?)null),
+            _ => ("", null),
+        };
+        _shell.Ui.Focus = 0;
+    }
+
+    /// <summary>The answer's note added to the question's neck (its gold root stays), or a neck of its own when the question has none.</summary>
+    private static Figure AnswerOn(Figure? question, (int String, int Fret) at, string name)
+    {
+        var answer = new FigureDot(at.String, at.Fret, name, DotKind.Answer);
+        if (question is NeckFigure neck)
+            return neck with
+            {
+                Frets = Math.Max(neck.Frets, at.Fret + 2),
+                Dots = [.. neck.Dots, answer],
+                Lit = neck.Lit is null ? null : [.. neck.Lit.Append(at.String).Distinct()],
+                Sound = null,
+            };
+        return new NeckFigure(Math.Max(5, at.Fret + 2), [answer], Lit: [at.String]);
+    }
+
+    private void QuizEnded(QuizRun quiz)
+    {
+        var pass = Current is QuizStep step ? step.Pass : 0.8;
+        _passed |= quiz.Score >= pass;
+        _result = _shell.T(quiz.Score >= pass ? "learnui.passed" : "learnui.quiz.again");
+        _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, quiz.Score, false, DateTime.Now);
     }
 
     private void DrawTool(Gui ui, RectF area)
@@ -252,6 +386,26 @@ internal sealed class LessonScreen : IScreen
                     ui.Toggle(_shell.T("learnui.wait"), ref _wait);
                 }
                 break;
+            case QuizStep when _quiz is { } quiz:
+                if (quiz.State == QuizState.Done)
+                {
+                    if (!_passed) ui.FocusByDefault();
+                    if (ui.Button(_shell.T("learnui.again"), primary: !_passed))
+                    {
+                        _quiz.Dispose();
+                        _quiz = new QuizRun(_shell.App, ((QuizStep)Current).Quiz, _player, Environment.TickCount);
+                        _askedOf = null;
+                        _result = "";
+                    }
+                    ui.Reserve();
+                    break;
+                }
+                if (quiz.Current.Sound is not null) { if (ui.Button(_shell.T("learnui.hear"))) quiz.Hear(); }
+                else ui.Reserve();
+                if (quiz.State == QuizState.Wrong) { ui.FocusByDefault(); if (ui.Button(_shell.T("learnui.quiz.next"), primary: true)) quiz.Next(); }
+                else if (quiz.State == QuizState.Asking && quiz.Current.Answer is PlayNote or PlayChord) { if (ui.Button(_shell.T("learnui.quiz.show"))) quiz.Reveal(); }
+                else ui.Reserve();
+                break;
             case ToolStep:
                 ui.FocusByDefault();
                 if (ui.Button(_shell.T("learnui.tuner"), primary: true)) _shell.Screens.Push(new TunerScreen(_shell));
@@ -270,7 +424,7 @@ internal sealed class LessonScreen : IScreen
         if (ui.Button(_shell.T("learnui.previous"))) GoTo(_step - 1);
         ui.EndDisabled();
         if (Current is ReadStep or WatchStep || _passed) ui.FocusByDefault();
-        var primary = Current is ReadStep or WatchStep || (Current is TryStep && _passed);
+        var primary = Current is ReadStep or WatchStep || (Current is TryStep or QuizStep && _passed);
         if (ui.Button(last ? _shell.T("learnui.finish") : _shell.T("learnui.next"), primary: primary))
         {
             if (last) Finish();
@@ -295,6 +449,13 @@ internal sealed class LessonScreen : IScreen
         var pass = Current is TryStep step ? step.Pass : 0.8;
         _passed |= score >= pass;
         _result = $"{t.Hits} / {t.Notes} ({score * 100:0} %) · {_shell.T(score >= pass ? (t.Wait ? "learnui.passed.wait" : "learnui.passed") : "learnui.again.hint")}";
+        // In time, how the notes sat on the beat.
+        if (!t.Wait && run.LastTiming is { } timing)
+        {
+            var ms = (int)Math.Round(timing.Mean * 1000);
+            var side = Math.Abs(ms) < 10 ? _shell.T("learnui.timing.on") : $"{Math.Abs(ms)} ms {_shell.T(ms < 0 ? "learnui.timing.early" : "learnui.timing.late")}";
+            _result += $" · {side}, ±{timing.Spread * 1000:0} ms";
+        }
         _shell.App.Progress.RecordLesson(Profile.Id, _lesson.Id, _step, score, false, DateTime.Now);
     }
 
