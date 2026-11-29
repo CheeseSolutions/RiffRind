@@ -523,3 +523,8 @@ steps did; the lesson screen now polls it every frame. A wrong played answer no 
 the answer's (the root vanished, so the hint read as a new question): the question's figure stays, and "Show the
 answer" draws the answer on it as a white dot (`DotKind.Answer`) beside the gold root. Intervals below a fourth are
 shown on the root's own string.
+
+**Second round (2026-11-29):** Hear in quizzes was still silent for one-note questions: `PartSynth` jittered a note's
+start by ±4 ms, and a note at the very start of the stretch (a lesson's first note) could land before it and be lost.
+Notes now start no earlier than the stretch (fixes the first note of figures too; tested). The interval figures play
+the lower note, then the upper one, then both together, on two strings when they share one.

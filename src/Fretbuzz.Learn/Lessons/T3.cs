@@ -30,12 +30,18 @@ internal static class T3
         return f >= 0 ? (s + 1, f) : (s, fret + semitones);
     }
 
-    /// <summary>The two notes one after the other, then together.</summary>
-    private static Songs.Song Both(LessonBuilder b, (int, int) low, (int, int) high)
+    /// <summary>
+    /// The lower note, then the upper one, each ringing, then both together. One string sounds one note at a time, so
+    /// when both lie on the same string the upper one is played together from the next string up (where it can be).
+    /// </summary>
+    private static Songs.Song Both(LessonBuilder b, (int String, int Fret) low, (int String, int Fret) high)
     {
-        var chart = new ChartBuilder(b.Context, 70, countInBars: 0);
-        chart.Note(0, low.Item1, low.Item2, 1).Note(1, high.Item1, high.Item2, 1);
-        chart.Note(2, low.Item1, low.Item2, 3).Note(2, high.Item1, high.Item2, 3);
+        var c = b.Context;
+        var chart = new ChartBuilder(c, 70, countInBars: 0);
+        chart.Note(0, low.String, low.Fret, 2).Note(2, high.String, high.Fret, 2);
+        var together = high.String != low.String ? high : Where(c, c.Pitch(high.String, high.Fret), low.String + 1) ?? high;
+        if (together.String != low.String)
+            chart.Note(4.5, low.String, low.Fret, 3).Note(4.5, together.String, together.Fret, 3);
         return chart.Build(b.LessonId, "");
     }
 

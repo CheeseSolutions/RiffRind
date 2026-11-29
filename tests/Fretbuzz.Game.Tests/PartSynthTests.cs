@@ -35,6 +35,17 @@ public sealed class PartSynthTests
     }
 
     [Fact]
+    public void A_note_right_at_the_start_of_the_stretch_always_sounds()
+    {
+        // The human jitter once moved such a note before the stretch, and it was lost (a lesson's quiz note was silent).
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var x = PartSynth.Render(Guitar(new Note(0, 1, 3) { Sustain = 1 }), 0, 1.5, Rate, seed);
+            Assert.True(x.Max(Math.Abs) > 0.1f, $"seed {seed}");
+        }
+    }
+
+    [Fact]
     public void A_note_sounds_at_its_fretted_pitch_and_the_result_is_a_pickup_level()
     {
         var x = PartSynth.Render(Guitar(new Note(0.1, 1, 0) { Sustain = 1 }, new Note(0.1, 4, 5) { Sustain = 1 }), 0, 1.5, Rate);

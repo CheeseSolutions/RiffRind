@@ -197,12 +197,14 @@ internal sealed class LessonScreen : IScreen
         var notes = sound.Tracks[0].Notes;
         var attacks = 0;
         for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
-        if (attacks != LessonFigures.Marks(figure)) return -1;
+        // A mark per attack; attacks past the marks (an interval's two notes played together at the end) light none.
+        var marks = LessonFigures.Marks(figure);
+        if (attacks < marks) return -1;
         var time = _shell.App.Audition.Time - _shell.App.Session.OutputLatency;
         var index = -1;
         for (var i = 0; i < notes.Count && notes[i].Time <= time; i++)
             if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
-        return index;
+        return index < marks ? index : -1;
     }
 
     private void DrawExercise(Gui ui, RectF area, Exercise exercise, bool judged)
