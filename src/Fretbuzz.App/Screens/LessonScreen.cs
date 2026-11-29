@@ -228,8 +228,8 @@ internal sealed class LessonScreen : IScreen
             ui.Draw.Rect(ui.Px(chip), theme.Surface with { W = 0.85f }, 12 * ui.Unit);
             ui.TextIn(chip, _shell.T("learnui.lessonview"), theme.Accent, TextStyle.Small, Align.Center);
         }
-        // What is going on, over the views (in the middle: the highway's own score sits top left).
-        var line = new RectF(views.X + views.W * 0.25f, views.Y + 8, views.W * 0.5f, 24);
+        // What is going on, over the views, low in the middle (the highway's score sits top left, its titles top middle).
+        var line = new RectF(views.X + views.W * 0.25f, views.Bottom - 40, views.W * 0.5f, 28);
         if (!run.Audible) ui.TextIn(line, _shell.T(judged ? "learnui.audio.off.try" : "learnui.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && !run.Judged) ui.TextIn(line, _shell.T("learnui.notjudged"), theme.Warn, TextStyle.Small, Align.Center);
         else if (run.Trying && run.Holding) ui.TextIn(line, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);

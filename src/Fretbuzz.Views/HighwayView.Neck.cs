@@ -363,9 +363,9 @@ public sealed partial class HighwayView
             var color = position.Root ? ViewColors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
             var y = StringY(position.String, chart.Strings, x);
             DashedOutline(x, y, StringSlope(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
-            // The degree just above the outline, toward the player.
-            if (Options.ScaleDegrees && position.Degree.Length > 0 && Project(new Vector3(x, y + 0.11f, LineZ(x, y) + 0.2f), out var at, out var scale))
-                _text.AddCentered(position.Degree, at.X, at.Y, Math.Clamp(13 * scale, 9, 22) * _textScale, color with { W = Math.Min(1, color.W + 0.2f) });
+            // The degree inside the outline, where the note will land.
+            if (Options.ScaleDegrees && position.Degree.Length > 0 && Project(new Vector3(x, y, LineZ(x, y) + 0.16f), out var at, out var scale))
+                _text.AddCentered(position.Degree, at.X, at.Y, Math.Clamp(17 * scale, 11, 28) * _textScale, (position.Root ? ViewColors.Mark : new Vector4(1, 1, 1, 1)) with { W = fade });
         }
     }
 

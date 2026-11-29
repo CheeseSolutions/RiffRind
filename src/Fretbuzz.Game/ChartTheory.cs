@@ -43,7 +43,7 @@ public sealed class ChartTheory
     public MusicalKey? Key { get; }
     /// <summary>Per section: its key (the song's unless the section changes key).</summary>
     public MusicalKey?[] SectionKeys { get; }
-    /// <summary>Per section: "Verse · G major" (the name alone when there is no key).</summary>
+    /// <summary>Per section: "Verse · G major" (the name alone when there is no key, the key alone when the section has no name).</summary>
     public string[] SectionTitles { get; }
     /// <summary>Per section: whether its key differs from the section before it (the first section's always does).</summary>
     public bool[] KeyChanges { get; }
@@ -75,7 +75,7 @@ public sealed class ChartTheory
         KeyChanges = new bool[_sections.Length];
         for (var i = 0; i < _sections.Length; i++)
         {
-            SectionTitles[i] = SectionKeys[i] is { } k ? $"{_sections[i].Name} · {k.Name()}" : _sections[i].Name;
+            SectionTitles[i] = SectionKeys[i] is not { } k ? _sections[i].Name : _sections[i].Name.Length == 0 ? k.Name() : $"{_sections[i].Name} · {k.Name()}";
             KeyChanges[i] = SectionKeys[i] is not null && (i == 0 || SectionKeys[i] != SectionKeys[i - 1]);
         }
 
