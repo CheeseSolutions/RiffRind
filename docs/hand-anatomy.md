@@ -57,8 +57,9 @@ could drive the rig later. Angles are the model; positions come from one functio
   load puts it: arched onto its tip, or flat (hyperextended) across strings. `Touch` takes the direction the last bone
   should press along and how flat it lies, and turns the bone toward that as far as the other joints' ranges allow.
 - **Wrist and forearm** (flexion and extension about 70° and 65°, deviation about 20° radial and 35° ulnar **[EST]**,
-  an elliptical limit; pronation about the line from the radial head to the ulna's head) are **not modelled yet**: the palm's frame
-  is placed directly, the forearm is drawn from the wrist toward a point.
+  an elliptical limit; pronation about the line from the radial head to the ulna's head): the fretting hand's
+  placement keeps the wrist inside those ranges against a forearm that comes from an elbow point (each range by
+  itself, no ellipse). There are no wrist angles in `HandPosture` and no pronation yet.
 
 ## Fingers are not independent
 

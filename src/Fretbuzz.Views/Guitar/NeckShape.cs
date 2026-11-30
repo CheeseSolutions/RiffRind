@@ -147,7 +147,8 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     {
         float a = HalfWidth(along), t = Thickness(along), n = Squareness, middle = MiddleY(along);
         var deep = (z - BoardZ(middle, along)) * Face;
-        if (deep < 0) return deep;
+        // (In front of the board: as far from its face as it is, or from the face's edge when it is beside the neck.)
+        if (deep < 0) return -MathF.Sqrt(deep * deep + MathF.Pow(MathF.Max(0, MathF.Abs(y - middle) - a), 2));
         var g = MathF.Pow(MathF.Abs(y - middle) / a, n) + MathF.Pow(deep / t, n);
         return MathF.Min(deep, (1 - MathF.Pow(g, 1 / n)) * MathF.Min(a, t));
     }

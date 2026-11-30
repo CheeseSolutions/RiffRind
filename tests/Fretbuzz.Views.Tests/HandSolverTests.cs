@@ -185,3 +185,50 @@ public sealed class HandSolverTests
         Assert.Equal(Hand.PalmLength * 1.07f, large.PalmLength, 3);
     }
 }
+
+public sealed class LeastSquaresTests
+{
+    /// <summary>A point as near as it gets to three circles' edges while staying right of a wall: hinges and all.</summary>
+    private struct Circles : IResiduals
+    {
+        public void Evaluate(scoped ReadOnlySpan<float> x, scoped Span<float> r)
+        {
+            r[0] = MathF.Sqrt(x[0] * x[0] + x[1] * x[1]) - 5;                           // on the circle about (0, 0)
+            r[1] = MathF.Sqrt((x[0] - 6) * (x[0] - 6) + x[1] * x[1]) - 5;               // and on the one about (6, 0)
+            r[2] = 3 * MathF.Max(0, -x[1]);                                             // above the floor
+            r[3] = 0.01f * x[0];                                                        // nowhere in particular otherwise
+        }
+    }
+
+    [Fact]
+    public void It_finds_what_satisfies_every_term()
+    {
+        var problem = new Circles();
+        Span<float> x = [1, 1];
+        var left = LeastSquares.Minimize(ref problem, x, 4, 40);
+        Assert.True(left < 1e-2f, $"{left}");
+        Assert.Equal(3, x[0], 1);
+        Assert.Equal(4, x[1], 1);
+    }
+
+    [Fact]
+    public void From_nearby_a_few_steps_get_to_the_same_place()
+    {
+        var problem = new Circles();
+        Span<float> far = [1, 1], near = [2.8f, 3.7f];
+        LeastSquares.Minimize(ref problem, far, 4, 40);
+        LeastSquares.Minimize(ref problem, near, 4, 6);
+        Assert.Equal(far[0], near[0], 1);
+        Assert.Equal(far[1], near[1], 1);
+    }
+
+    [Fact]
+    public void What_is_already_right_stays()
+    {
+        var problem = new Circles();
+        Span<float> x = [3, 4];
+        LeastSquares.Minimize(ref problem, x, 4, 10);
+        Assert.Equal(3, x[0], 1);
+        Assert.Equal(4, x[1], 1);
+    }
+}

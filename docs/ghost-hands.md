@@ -631,14 +631,30 @@ not seen in play.**
   time, so stills are exact), idle fingers stay about 17 mm off the strings instead of 26.
 - **Hand size**: the profile's (Look → "Fingers reach": small, medium, large) also sizes the drawn hand.
 
-Measured on Hurricane's lead (`tools/Fretbuzz.Shots --song <file> --check`, old → new): passages with a finger out
-of shape 21 → 21; frames where the hand jerks 1348 → 1365; free fingers' way 3.27 → 1.46 units a second, turns
-4.34 → 2.55 a second, fastest 101 → 11.7 units a second (the string gap is 0.2). The old figures are the old tip
-targets on the smaller hand, so the comparison is rough.
+- **Where the palm is** (`HighwayView.Hands.Placement.cs`, second round, asked for by the user). The six corrections
+  applied in order (under the fingers, in reach, not cramped, a barre's turn, a lying finger straight, short of the
+  string) are one problem now: `FrettingFit` lists what a placement has to get right as terms that are 0 when it
+  does, and `LeastSquares` finds the palm (along the neck, past its edge, toward the player, turned) that leaves the
+  least. The terms: pressing fingers reach (the finger solver is asked, so the joints' ranges decide, not a rule of
+  thumb), comfortably where that can be had; a barring finger's knuckle at its fret and far enough back to lie
+  straight; knuckles, palm and wrist out of the neck's wood; the wrist within its range against the forearm; and a
+  weak pull home. It goes on from the frame before (six steps), from a relaxed hand after a jump in time.
+- **Wrist and elbow.** The fretting forearm runs to an elbow that goes along the neck with the hand's position, not
+  with its fingers: the wrist takes up what the fingers do. The picking forearm keeps its line while the hand turns
+  about the pick. (The first elbow tried put the forearm through the camera in one facing and the hand vanished:
+  after a change to the arm, look at `--only facing`.)
+
+Measured on Hurricane's lead (`tools/Fretbuzz.Shots --song <file> --check`, old → first round → with the solve):
+passages with a finger out of shape 21 → 21 → 24 (the same moments, and the same worst ones: what the fingering
+asks, not where the palm is); frames where the hand jerks 1348 → 1365 → 1338; the palm deeper than 1 mm in the neck's
+wood: not measured → 1282 of 13613 frames, worst 3.8 mm → none; free fingers' way 3.27 → 1.46 → 1.50 units a second,
+turns 4.34 → 2.55 → 2.70 a second, fastest 101 → 11.7 → 26 units a second (the string gap is 0.2). The old figures
+are the old tip targets on the smaller hand, so that comparison is rough.
 
 Stills: `--only anatomy` (the hand alone), `--only frets` (the three spacings), `--only hands` (ends with a
 hammer-on and a pull-off, frame by frame), `--only facing`.
 
-Open: what ADR 0020 lists as deviations (one placement solve, the palm kept out of the neck, wrist and elbow);
+Open: what ADR 0020 lists as deviations (no wrist angles in the posture, the tapping hand's forearm);
 with the low string at the bottom the hand still lies over the arriving notes, larger now that it is life-size;
-Wanted Dead or Alive and the library sample were not rerun; frame time with hands was not measured after the change.
+Wanted Dead or Alive and the library sample were not rerun; only the placement's time was measured, not the whole
+frame with hands.

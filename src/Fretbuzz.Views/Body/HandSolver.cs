@@ -10,15 +10,12 @@ namespace Fretbuzz.Views.Body;
 internal static class HandSolver
 {
     /// <summary>
-    /// Bends a finger so that its tip is at <paramref name="tip"/>. With nothing on the fingertip its two outer joints
-    /// bend together (<see cref="HandAnatomy.EndShare"/>), so the knuckle and the tip decide the whole finger. A
-    /// fingertip that presses (<paramref name="press"/> 0 to 1) comes down along <paramref name="approach"/> (the
-    /// direction its last bone should point in; none: default) as far as the joints allow: arched onto its tip, or laid
-    /// flat (<paramref name="flat"/> 0 to 1: how far the end joint may bend backward for it). A tip no finger gets to
-    /// is met as nearly as one can: false.
+    /// A finger with nothing on its tip bent toward <paramref name="tip"/> as nearly as its joints get it there (its
+    /// two outer joints bending together), and the tip's place in the plane the finger bends in
+    /// (<paramref name="u"/> along it, <paramref name="v"/> toward the palm's side).
     /// </summary>
-    public static bool Touch(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip, out FingerAngles angles,
-        Vector3 approach = default, float press = 0, float flat = 0)
+    private static void Unloaded(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip, out FingerAngles angles,
+        out float u, out float v, out Vector3 along, out Vector3 toward)
     {
         ref readonly var bones = ref hand.Bones(f);
         float l1 = bones.Proximal * scale, l2 = bones.Middle * scale, l3 = bones.Distal * scale;
@@ -26,8 +23,8 @@ internal static class HandSolver
         // Sideways first: the plane the finger bends in. (A tip beside or behind the knuckle asks for no more spread
         // than one a quarter finger ahead.) A bent knuckle spreads less: once more with the bend the first pass found.
         var wanted = MathF.Atan2(Vector3.Dot(to, axes.Across), MathF.Max(Vector3.Dot(to, axes.Forward), 0.25f * (l1 + l2 + l3)));
-        float spread = 0, bend = 0, knuckle = 0, u = 0, v = 0;
-        Vector3 along = default, toward = default;
+        float spread = 0, bend = 0, knuckle = 0;
+        (u, v, along, toward) = (0, 0, default, default);
         for (var pass = 0; pass < 5; pass++)
         {
             var most = hand.SpreadAt(f, knuckle);
@@ -55,6 +52,33 @@ internal static class HandSolver
             knuckle = Math.Clamp(MathF.Atan2(v, u) - own, -HandAnatomy.KnuckleBack, HandAnatomy.KnuckleBend);
         }
         angles = new() { Spread = spread, Knuckle = knuckle, Middle = bend, End = bend * HandAnatomy.EndShare };
+    }
+
+    /// <summary>How far from <paramref name="tip"/> a finger's tip ends at the nearest its joints get it (0: it
+    /// reaches). For placing a palm so that its fingers reach (<see cref="LeastSquares"/>).</summary>
+    public static float Miss(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip)
+    {
+        Unloaded(hand, f, axes, scale, tip, out var angles, out _, out _, out _, out _);
+        Span<Vector3> joints = stackalloc Vector3[4];
+        HandAnatomy.Bend(axes, hand.Bones(f), scale, angles, joints);
+        return Vector3.Distance(joints[3], tip);
+    }
+
+    /// <summary>
+    /// Bends a finger so that its tip is at <paramref name="tip"/>. With nothing on the fingertip its two outer joints
+    /// bend together (<see cref="HandAnatomy.EndShare"/>), so the knuckle and the tip decide the whole finger. A
+    /// fingertip that presses (<paramref name="press"/> 0 to 1) comes down along <paramref name="approach"/> (the
+    /// direction its last bone should point in; none: default) as far as the joints allow: arched onto its tip, or laid
+    /// flat (<paramref name="flat"/> 0 to 1: how far the end joint may bend backward for it). A tip no finger gets to
+    /// is met as nearly as one can: false.
+    /// </summary>
+    public static bool Touch(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip, out FingerAngles angles,
+        Vector3 approach = default, float press = 0, float flat = 0)
+    {
+        ref readonly var bones = ref hand.Bones(f);
+        float l1 = bones.Proximal * scale, l2 = bones.Middle * scale, l3 = bones.Distal * scale;
+        Unloaded(hand, f, axes, scale, tip, out angles, out var u, out var v, out var along, out var toward);
+        float spread = angles.Spread, bend = angles.Middle, knuckle = angles.Knuckle;
         Span<Vector3> joints = stackalloc Vector3[4];
         HandAnatomy.Bend(axes, bones, scale, angles, joints);
         var reached = Vector3.Distance(joints[3], tip) < 0.02f * (l1 + l2 + l3);

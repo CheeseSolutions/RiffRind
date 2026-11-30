@@ -135,6 +135,7 @@ if (Value("--song") is { } songPath)
         // And how restless the free fingers are: a fingertip that doesn't press, against the hand's knuckles. How far it
         // travels a second, how often it turns back (off the strings and on again, or along the neck) and its
         // fastest (world units; the string gap is 0.2).
+        var (inNeckFrames, inNeckWorst, inNeckSum, thereFrames) = (0, float.MinValue, 0.0, 0);
         var wasTips = new System.Numerics.Vector3[4];
         var wasMoves = new System.Numerics.Vector3[4];
         var steady = new int[4];
@@ -158,6 +159,13 @@ if (Value("--song") is { } songPath)
                 if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
                 if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
             }
+            if (there && t >= from)
+            {
+                thereFrames++;
+                if (highway.HandInNeck > 1) inNeckFrames++;
+                inNeckWorst = MathF.Max(inNeckWorst, highway.HandInNeck);
+                inNeckSum += highway.HandInNeck;
+            }
             for (var f = 0; f < 4; f++)
             {
                 var tip = highway.HandTips[f] - highway.HandKnuckles;
@@ -179,6 +187,7 @@ if (Value("--song") is { } songPath)
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
         }
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
         speeds.Sort();
         if (freeTime > 0) Console.WriteLine($"free fingers: {freePath / freeTime:0.00} units a second, {turns / freeTime:0.00} turns a second, fastest {speeds[^1]:0.0}, 99 % under {speeds[(int)(speeds.Count * 0.99)]:0.0}, 90 % under {speeds[(int)(speeds.Count * 0.9)]:0.0} units a second ({freeTime:0} finger-seconds)");
         if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");

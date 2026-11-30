@@ -97,6 +97,21 @@ public sealed class NeckShapeTests
     }
 
     [Fact]
+    public void Beside_the_neck_a_point_is_as_far_from_the_wood_as_from_its_edge()
+    {
+        var neck = LesPaul;
+        var along = Frets.Wire(5);
+        float middle = neck.MiddleY(along), half = neck.HalfWidth(along), face = neck.BoardZ(middle, along);
+        // Level with the board's face, a hand's breadth past the edge: that far, not "on the face".
+        Assert.Equal(-0.3f, neck.Within(middle + half + 0.3f, face, along), 2);
+        Assert.Equal(-0.3f, neck.Within(middle - half - 0.3f, face, along), 2);
+        // In front of the face and past the edge: the corner's distance.
+        Assert.Equal(-0.5f, neck.Within(middle + half + 0.3f, face - neck.Face * 0.4f, along), 2);
+        // In front of the face over the board: the face's.
+        Assert.Equal(-0.4f, neck.Within(middle, face - neck.Face * 0.4f, along), 2);
+    }
+
+    [Fact]
     public void A_fuller_profile_has_more_wood_at_its_shoulders()
     {
         static float Shoulder(NeckProfile profile)

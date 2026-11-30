@@ -20,14 +20,15 @@
 | The body | Exact round cones with elliptical sections and a waist, slabs for the palm, groups: a finger melts into the palm and only touches other fingers. One `HandBody.Emit` for every hand. |
 | Free fingers | In the chart's motion a finger with time to spare waits low over the place it left and goes calmly. In the view its bend is mostly `Follow`'s where that clears the strings, and a finger that doesn't press follows 80 ms late. A pressing finger is exact: the note is where its tip is. |
 | Arrivals and leaves | Hammer-ons and taps cock and fall (`FingerPose.Raised`), pull-offs drag the string before the note and follow through (`Flick` from before the release, `Drag`). |
+| Where the palm is | One answer to everything a placement has to get right (`FrettingFit`, solved by `Body/LeastSquares`: Levenberg-Marquardt over four unknowns, going on from the frame before): every pressing finger reaches (the finger solver itself is asked, `HandSolver.Miss`), a barre lies straight at its fret, the palm is out of the neck's wood (`NeckGeometry.Within`), the wrist is inside its range, and otherwise the hand is at home. It replaces six corrections applied in order. |
+| Wrist and elbow | The forearm comes from an elbow. The fretting arm's is a forearm's length behind a relaxed wrist at the hand's position, and the wrist's bend and lean against it are terms of the placement. The picking forearm keeps its line while the hand turns about the pick, so the wrist is seen to bend. |
 | Measured | `tools/Fretbuzz.Shots --song --check` also reports the free fingers (way a second, turns a second, fastest); `--only anatomy` draws the hand alone in eight postures from five sides. |
 
 ## Deviations from the plan
 
-- The fretting hand's placement is still the ordered passes it was (reach, cramped, barre turn, short of the string),
-  ported to the new rig, not one solve over named terms. `NeckGeometry.Within` exists and is tested but the palm is
-  not yet kept out of the neck by it (`KnucklesPast`/`KnucklesNear` still do that).
-- No wrist joint, wrist limits or elbow: the forearm runs from the wrist toward a point.
+- The wrist is a range the placement respects and a bend that is drawn, not a joint of `HandPosture`: there are no
+  wrist angles in the posture and no pronation; the elbow is a point, not part of a chain with a shoulder. The tapping
+  hand's forearm still follows its palm.
 - Arrivals and leaves are fields on `FingerPose` (`Lift`, `Raised`, `Flick` + `Drag`), not one kind with a phase.
 - The back's profile has no row on the Look screen (it is not drawn; presets carry theirs, a custom neck is a C).
 - Nails are a brighter patch, not shape.
@@ -36,4 +37,6 @@
 
 - `HandRig`, `HandFrame` and `BodyBatch.StretchX` are gone. Stills with hands all changed; stills without are
   pixel-identical, fingering, theory, synth and effects byte-identical.
+- The placement costs about 0.06 ms a frame (measured over Hurricane's lead at 60 frames a second). It starts from the
+  frame before; after a jump in time it starts from a relaxed hand's place and takes up to 40 steps.
 - The pose dump (`Takes --dump`) has two more columns per finger (`Drag`, `Raised`).

@@ -300,6 +300,11 @@ public sealed partial class HighwayView
     public ReadOnlySpan<Vector3> HandTips => _handTips;
     public ReadOnlySpan<float> HandPresses => _fingerPress;
     private readonly Vector3[] _handTips = new Vector3[4];
+    /// <summary>How deep the fretting hand's palm was in the neck's wood last (millimetres of hand; negative: clear of
+    /// it by that much). For tools/Fretbuzz.Shots --check.</summary>
+    public float HandInNeck { get; private set; }
+    /// <summary>How deep a ball of the hand is in the neck (world units; the hand is posed on the squeezed neck).</summary>
+    private float InNeck(Vector3 at, float radius) => _shape.Within(at.Y, at.Z, Mirror * at.X) + radius;
     /// <summary>How much of the fretting hand is there (0: none).</summary>
     public float HandPresence => _handPresence;
 
@@ -548,6 +553,9 @@ public sealed partial class HighwayView
     /// are from the highest string: past its edge and toward the player (millimetres of hand), and how far toward the
     /// player the neck's back is, where the thumb lies.</summary>
     private const float PalmTilt = 1.0f, KnucklesPast = 10f, KnucklesNear = -2f;
+    /// <summary>How many steps the palm's placement is improved over: going on from the frame before, and from scratch.</summary>
+    private const int PlacementSteps = 6, PlacementStepsCold = 40;
+    private readonly float[] _placement = new float[FrettingFit.Unknowns];
     /// <summary>The neck's back from the strings, in millimetres of hand: the neck's thickness less what the strings stand off it.</summary>
     /// <summary>The thumb on the neck's back: how far to the nut's side of the index's tip (millimetres of hand), and
     /// where across the back (0 the middle, 1 the edge away from the palm, −1 the palm's edge) it rests, hooks over
@@ -639,106 +647,43 @@ public sealed partial class HighwayView
             var w = Lying(nears[f] - tips[f]) * WholeFinger(nears[f] - tips[f], anatomy.Bones(f), scale) * presses[f];
             if (w > whole) (whole, barring) = (w, f);
         }
-        if (barring >= 0)
-        {
-            ref readonly var bar = ref anatomy.Bones(barring);
-            Vector3 forward0 = forward, across0 = across;
-            var yaw = 0f;
-            for (var pass = 0; pass < 3; pass++)
-            {
-                var lain = BarrePoint(tips[barring], nears[barring], (bar.Distal + bar.Middle) * scale);
-                knuckles.X += whole * (lain.X - Knuckle(barring, knuckles).X);
-                float lean = 0, say = 0;
-                for (var g = 0; g < 4; g++)
-                {
-                    if (g == barring || presses[g] <= 0.01f) continue;
-                    var to = tips[g] - Knuckle(g, knuckles);
-                    var ahead = MathF.Max(Vector3.Dot(to, forward), 0.25f * anatomy.Bones(g).Length * scale);
-                    lean += presses[g] * MathF.Atan2(Vector3.Dot(to, across), ahead);
-                    say += presses[g];
-                }
-                if (say <= 0.01f) break;
-                yaw = Math.Clamp(yaw + lean / say, -HandTurn, HandTurn);
-                var turn = yaw * whole * MathF.Min(1, say);
-                forward = forward0 * MathF.Cos(turn) + across0 * MathF.Sin(turn);
-                across = across0 * MathF.Cos(turn) - forward0 * MathF.Sin(turn);
-            }
-            var set = BarrePoint(tips[barring], nears[barring], (bar.Distal + bar.Middle) * scale);
-            knuckles.X += whole * (set.X - Knuckle(barring, knuckles).X);
-        }
-        // No finger out of reach: the hand comes further around the neck for the furthest fingertip (the others curl more).
-        var excess = 0f;
-        const int reaching = 4;
-        for (var f = 0; f < reaching; f++)
-            excess = MathF.Max(excess, Vector3.Distance(Knuckle(f, knuckles), tips[f]) - anatomy.Bones(f).Length * scale * 0.9f);
-        // Nor closer than a curled finger gets: then the hand drops away from the edge.
-        var cramped = 0f;
+        // Where the palm is: one answer to everything it has to get right (FrettingFit).
+        Span<float> lies = stackalloc float[4], wholeFinger = stackalloc float[4], mayPass = stackalloc float[4];
+        Span<Vector3> lastEnds = stackalloc Vector3[4], middleEnds = stackalloc Vector3[4];
         for (var f = 0; f < 4; f++)
-            cramped = MathF.Max(cramped, presses[f] * (anatomy.Bones(f).Length * scale * float.Lerp(0.6f, BarreCurl, whole) - Vector3.Distance(Knuckle(f, knuckles), tips[f])));
-        knuckles += edge * (excess > 0 ? -excess * 1.2f : MathF.Max(cramped, 0));
-        // A finger lying across strings is nearly straight: its end joint hardly bends backward (the index's and the
-        // little finger's a little, the others' less). The hand drops back from the edge until it is. (Its last bone
-        // lies along the strings from the tip, the other two run on to the knuckle: across many strings the whole
-        // finger lies, its knuckle a finger's length from its tip. The bones keep their lengths.)
-        for (var pass = 0; pass < 2; pass++)
         {
-            var back = 0f;
-            for (var f = 0; f < 4; f++)
-            {
-                var flat = nears[f] - tips[f];
-                if (flat.LengthSquared() <= 1e-6f) continue;
-                ref readonly var bones = ref anatomy.Bones(f);
-                var end = BarrePoint(tips[f], nears[f], bones.Distal * scale - over[f]);
-                var straight = (bones.Proximal + bones.Middle) * scale * (f is 0 or 3 ? 0.95f : 0.985f);
-                // (Lying across many strings, its middle bone lies on them too: only the first runs on to the knuckle.)
-                var first = bones.Proximal * scale * 0.97f - Vector3.Distance(Knuckle(f, knuckles), BarrePoint(tips[f], nears[f], (bones.Distal + bones.Middle) * scale - over[f]));
-                var need = Lying(flat) * float.Lerp(straight - Vector3.Distance(Knuckle(f, knuckles), end), first, WholeFinger(flat, bones, scale));
-                // A full barre's finger goes on past the last string instead, its tip beyond the neck's far edge: the
-                // hand stays close under the neck, where the other fingers come down on their strings curled.
-                var further = Math.Clamp(need, 0, bones.Distal * scale * BarrePast * WholeFinger(flat, bones, scale) - over[f]);
-                over[f] += further;
-                back = MathF.Max(back, need - further);
-            }
-            if (back <= 0) break;
-            knuckles += edge * back;
+            ref readonly var bones = ref anatomy.Bones(f);
+            var flat = nears[f] - tips[f];
+            lies[f] = flat.LengthSquared() <= 1e-6f ? 0 : Lying(flat);
+            wholeFinger[f] = lies[f] > 0 ? WholeFinger(flat, bones, scale) : 0;
+            // (A full barre's finger goes on past the last string, its tip beyond the neck's far edge: the hand stays
+            // close under the neck, where the other fingers come down on their strings curled.)
+            mayPass[f] = bones.Distal * BarrePast * wholeFinger[f];
+            lastEnds[f] = BarrePoint(tips[f], nears[f], bones.Distal * scale);
+            middleEnds[f] = BarrePoint(tips[f], nears[f], (bones.Distal + bones.Middle) * scale);
         }
-        // Whatever the hand gave way to above: a pressing finger reaches its string (one that ends beside it teaches the
-        // wrong thing). The hand comes back toward the strings as far as its shortest-reaching finger needs; a barre
-        // then bends a little instead of lying dead straight.
-        for (var round = 0; round < 2; round++)
+        // The elbow: a forearm's length behind the wrist of a relaxed hand at the hand's position (it goes along the
+        // neck with the position, not with the fingers: those the wrist follows).
+        var homeBase = new Vector3(centre + Mirror * ElbowBridgeward * scale, edgeY, LineZ(centre, edgeY)) + edge * (KnucklesPast * scale) + Front * (KnucklesNear * scale);
+        var homeWrist = homeBase - (across * anatomy.Row.X + forward * anatomy.Row.Y + volar * anatomy.Row.Z) * scale;
+        var elbowAt = homeWrist + Vector3.Normalize(-forward + volar * ForearmLift) * (ForearmLength * scale);
+        var fit = new FrettingFit
         {
-            int short_ = -1, tight = -1;
-            var left = 0f;
-            for (var pass = 0; pass < 4; pass++)
-            {
-                var beyond = 0f;
-                short_ = -1;
-                for (var f = 0; f < reaching; f++)
-                {
-                    var b = presses[f] * (f == barring ? 1 - whole : 1) * (Vector3.Distance(Knuckle(f, knuckles), tips[f]) - anatomy.Bones(f).Length * scale * 0.96f);
-                    if (b > beyond) (beyond, short_) = (b, f);
-                }
-                left = beyond;
-                if (beyond <= 0) break;
-                // (Not so far that another pressing finger has its tip on top of its knuckle.)
-                var room = float.MaxValue;
-                tight = -1;
-                for (var f = 0; f < reaching; f++)
-                {
-                    if (presses[f] <= 0.01f) continue;
-                    var r = Vector3.Distance(Knuckle(f, knuckles), tips[f]) - anatomy.Bones(f).Length * scale * BarreCurl;
-                    if (r < room) (room, tight) = (r, f);
-                }
-                if (room <= 0) break;
-                knuckles -= edge * MathF.Min(beyond * 1.3f, room);
-            }
-            // One finger still short of its string while another is as curled as fingers get (the little finger on a
-            // low string, the middle one on a high one): the hand turns, the short finger's knuckle toward the strings.
-            if (round > 0 || left <= 0 || short_ < 0 || tight < 0 || tight == short_) break;
-            var arm = (anatomy.KnuckleAt(short_).X - anatomy.KnuckleAt(tight).X) * scale;
-            var turn = -Math.Clamp(1.3f * left / arm, -HandTurn, HandTurn);
-            (forward, across) = (forward * MathF.Cos(turn) + across * MathF.Sin(turn), across * MathF.Cos(turn) - forward * MathF.Sin(turn));
-        }
+            Hand = anatomy, Neck = _shape, Scale = scale, Mirror = Mirror, Whole = whole, Barring = barring, Cup = HandAnatomy.RestCup,
+            Base = new Vector3(middleX, edgeY, LineZ(middleX, edgeY)), Edge = edge, Front = Front, Forward = forward, Across = across, Volar = volar,
+            Elbow = elbowAt,
+            Tips = tips, Presses = presses, Lying = lies, WholeFinger = wholeFinger, MayPass = mayPass, LastEnds = lastEnds, MiddleEnds = middleEnds,
+        };
+        // (From where the hand was a frame ago, a few steps settle it; from a relaxed hand's place after a jump in
+        // time, as many as it takes. Both end at the same place, so a still is the hand that playing arrives at.)
+        Span<float> placed = _placement;
+        if (!there0 || _handFollow >= 1) (placed[0], placed[1], placed[2], placed[3]) = (0, KnucklesPast, KnucklesNear, 0);
+        LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, there0 && _handFollow < 1 ? PlacementSteps : PlacementStepsCold);
+        fit.Place(placed, out knuckles, out forward, out across);
+        // A lies finger whose knuckle is still too near to lie straight goes on past its last string by that much.
+        for (var f = 0; f < 4; f++)
+            if (lies[f] > 0) over[f] = Math.Clamp(fit.Lain(f, Knuckle(f, knuckles), 0), 0, mayPass[f] * scale);
+        var elbow = fit.Elbow;
         // The palm follows where its fingers want it, smoothly.
         // (Never further behind than its pressing fingers reach: in a slide the hand goes with them.)
         // So does its turn (a barre letting go would else swing the hand back within a frame).
@@ -853,9 +798,14 @@ public sealed partial class HighwayView
             var by = (float)Easing.Smooth(presses[f]);
             for (var j = 0; j < 4; j++) own[j] = Vector3.Lerp(own[j], reached[j], by);
         }
+        // How deep the palm is in the neck's wood (its knuckles, its middle and its wrist, as thick as they are).
+        var inNeck = float.MinValue;
+        for (var f = 0; f < 4; f++) inNeck = MathF.Max(inNeck, InNeck(joints[HandAnatomy.Knuckle(f)], anatomy.Bones(f).AtKnuckle * scale));
+        inNeck = MathF.Max(inNeck, MathF.Max(InNeck(joints[HandAnatomy.Palm], anatomy.PalmHalf * scale), InNeck(joints[HandAnatomy.Wrist], anatomy.PalmHalf * scale)));
+        HandInNeck = inNeck / scale;
         for (var f = 0; f < 4; f++) _handTips[f] = joints[HandAnatomy.Tip(f)] with { X = centre + (joints[HandAnatomy.Tip(f)].X - centre) * stretch };
         // The arm, fading out.
-        var armEnd = frame.Wrist - forward * (ArmShown * scale) + volar * (0.2f * ArmShown * scale);
+        var armEnd = frame.Wrist + Vector3.Normalize(elbow - frame.Wrist) * (ArmShown * scale);
         HandBody.Emit(hand, anatomy, frame, joints, HandAnatomy.ThumbToward(frame, posture.Thumb), new(PalmOpacity, KnuckleOpacity, 1, true, armEnd) { Broader = HandAnatomy.Broader / MathF.Pow(stretch, StretchedFingers) });
         hand.Stretch(centre, stretch);
     }
@@ -863,10 +813,10 @@ public sealed partial class HighwayView
     /// <summary>How much a finger lying across <paramref name="strings"/> more strings than its tip's is a full barre.</summary>
     private static float FullBarre(float strings) => (float)Easing.Smooth((strings - 2) / 2);
 
-    /// <summary>A full barre: how far the hand turns toward the other fingers' frets at most (radians), how far past the
-    /// last string the barring finger's tip goes (in its last bone's lengths), and how close to their knuckles the
-    /// other fingers' tips then come (in finger lengths; 0.6 without a barre).</summary>
-    private const float HandTurn = 0.4f, BarrePast = 1.3f, BarreCurl = 0.42f;
+    /// <summary>A full barre: how far past the last string the barring finger's tip goes (in its last bone's
+    /// lengths), and how close to their knuckles the other fingers' tips then come (in finger lengths;
+    /// <see cref="Curled"/> without a barre).</summary>
+    private const float BarrePast = 1.3f, BarreCurl = 0.42f;
 
     /// <summary>
     /// A point on a barring finger's line: <paramref name="along"/> from its <paramref name="tip"/> toward the last
@@ -1037,7 +987,9 @@ public sealed partial class HighwayView
         for (var f = 1; f < 4; f++) posture[f] = new() { Knuckle = 1.0f + 0.08f * f + curl, Middle = 1.6f + curl, End = 1.1f + curl };
         // The thumb, nearly straight, flat over the pick from the low strings' side.
         HandSolver.Oppose(_hand, frame, At(4, 1, -6), out posture.Thumb);
-        _pickPlace = new(frame, posture, frame.Wrist - forward * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default);
+        // The forearm comes from the elbow, which the strokes don't move: it keeps its line while the hand turns about
+        // the pick and rolls, so the wrist is seen to bend (quick strokes are the wrist's).
+        _pickPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default);
         var heel = Heel(forward, back, across);
         return heel;
     }
