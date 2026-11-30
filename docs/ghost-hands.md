@@ -24,9 +24,9 @@ Songs (model)  →  Game/Hands (plan, built once in ChartData)  →  Views (pose
   note, free fingers hovering over their fret; fading out in long rests.
 - **Picking** (stage G4): strokes from the chart where it has them (the importers drop pick direction, picking finger
   and which hand taps today), else from rules (down on the beat, alternate by subdivision).
-- **Pose** (`HandRig`, Views): a finger is three bones in one plane; its two outer joints bend together, so the
-  knuckle and the tip decide the whole finger. Bones are an average adult hand's in millimetres, scaled by the
-  highway's string gap (a real neck's 7 mm at the nut).
+- **Pose** (`Views/Body`, since Hands 4): an anatomical hand, angles per joint inside their ranges, positions from
+  one forward-kinematics function; see the last section, [hand-anatomy.md](hand-anatomy.md) and ADR 0020. (The
+  sections below up to Hands 4 describe the rig before it, `HandRig`: three bones per finger in one plane.)
 - **Drawing** (Render): `BodyBatch` draws a hand as one smooth body: rounded segments (a radius and an opacity per
   end) that melt into each other where they meet, found per pixel by walking along the line of sight to the surface
   of the blended segments (a distance field, one triangle over the picture, bounded by a sphere around the body).
@@ -597,3 +597,48 @@ span in millimetres, on the instrument's own scale: fewer frets at the nut, more
 bass's 1-2-4 low on its neck. Measurements are in `docs/cleanup-3.md`; `--reach` in Takes' `--fingering` modes.
 The drawn hand still stretches over the guitar's 648 mm neck (`RealNeck`). Not checked in play.
 
+## Hands 4: an anatomical hand (2026-11-30)
+
+Asked for by the user: free fingers looked spastic, hammer-ons and pull-offs unnatural, and the widened palm made
+the fingers look like bones sticking out. Planned with them; research in [hand-anatomy.md](hand-anatomy.md),
+decisions and deviations in [ADR 0020](adr/0020-anatomical-hand.md). **Checked in stills and by measurement only,
+not seen in play.**
+
+- **Why it looked that way.** The hand was posed on a neck squeezed to real proportions and stretched back by moving
+  segment ends (`StretchX`): palm and finger gaps grew 1.6 to 1.9 times, the fingers stayed their width. Free fingers
+  dashed to their next note and waited, were re-placed from the hand's centre every frame with hard switches
+  (`Placed >= 0.5`), and each finger's joints were solved fresh from its tip. There was no hammer-on motion, and a
+  pull-off let go at the note and shifted for 90 ms.
+- **Fret spacing is the neck's** (`NeckShape.ScaleLengthMm`, `FretWidening`; Look → "Frets drawn wider", "Scale
+  length"). At 0 % the frets are a real neck's and the hand is life-size with nothing stretched. The default is still
+  100 % (the classic highway): **the user decides the default** from `tools/Fretbuzz.Shots --only frets`.
+- **The rig** (`Views/Body`): measured bones, joint ranges, fingers that fan when straight and converge when bent, a
+  cupping palm, a thumb with a saddle joint. `Touch` arches a pressing fingertip or lays it flat, `Follow` moves a
+  free finger with its neighbours, `Oppose` puts the thumb's pad on a point. The same rig and skin draw the fretting,
+  picking and tapping hands; `HandRig` and `HandFrame` are gone.
+- **The body** (`BodyBatch`, `HandBody`): fingers broader than deep with joints that read, a slab palm with the ball
+  of the thumb, the heel and webs, groups so that fingers melt into the palm and not into each other. Over widened
+  frets the whole body is stretched in the shader, the fingers' breadth spared most of it. Palm and forearm are
+  fainter and the forearm shorter than in the first rounds: the board has to read through the hand.
+- **The neck's back** (`NeckProfile`, `NeckGeometry.Back`): not drawn. The thumb rests on it past the middle, behind
+  the middle for a barre, and hooks over the far edge while a string is bent (slower than a vibrato shakes).
+- **Motion.** A finger with time to spare stays low over the place it let go of and sets off so that a calm move
+  (2.2 times its quickest, 0.12 to 0.4 s) has it over its next place 0.1 s before it comes down. A hammer-on or tap
+  cocks over its fret for 0.12 s and falls for 55 ms, faster and faster, lower when the notes come quickly. A pull-off
+  drags its string toward the floor for 70 ms (drawn: the string goes along), lets it snap off on the note, goes on
+  across and eases back over 0.2 s, staying low. In the view a free finger's bend is 60 % what follows its neighbours
+  where that keeps the tip clear of the strings, a finger that doesn't press follows 80 ms late (reset on a jump in
+  time, so stills are exact), idle fingers stay about 17 mm off the strings instead of 26.
+- **Hand size**: the profile's (Look → "Fingers reach": small, medium, large) also sizes the drawn hand.
+
+Measured on Hurricane's lead (`tools/Fretbuzz.Shots --song <file> --check`, old → new): passages with a finger out
+of shape 21 → 21; frames where the hand jerks 1348 → 1365; free fingers' way 3.27 → 1.46 units a second, turns
+4.34 → 2.55 a second, fastest 101 → 11.7 units a second (the string gap is 0.2). The old figures are the old tip
+targets on the smaller hand, so the comparison is rough.
+
+Stills: `--only anatomy` (the hand alone), `--only frets` (the three spacings), `--only hands` (ends with a
+hammer-on and a pull-off, frame by frame), `--only facing`.
+
+Open: what ADR 0020 lists as deviations (one placement solve, the palm kept out of the neck, wrist and elbow);
+with the low string at the bottom the hand still lies over the arriving notes, larger now that it is life-size;
+Wanted Dead or Alive and the library sample were not rerun; frame time with hands was not measured after the change.

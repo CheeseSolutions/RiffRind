@@ -41,6 +41,10 @@ public sealed record HandReach
         ReferenceFret = size switch { HandSize.Small => 5, HandSize.Large => 1, _ => 3 },
     };
 
+    /// <summary>How far a hand of <paramref name="size"/> stretches from its index to its little finger, millimetres
+    /// (<see cref="HandSize"/>); the ghost hand is drawn in proportion.</summary>
+    public static double Stretch(HandSize size) => size switch { HandSize.Small => 100, HandSize.Large => 126, _ => 112 };
+
     /// <summary>The most frets past the fret rule a real hand reaches high up the neck.</summary>
     public const int MostBeyond = 2;
 

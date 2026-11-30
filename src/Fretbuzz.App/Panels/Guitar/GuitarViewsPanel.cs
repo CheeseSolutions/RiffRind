@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.App.Panels.Guitar;
 using Fretbuzz.Ui.Guitar;
 using Fretbuzz.Views.Guitar;
@@ -55,6 +56,8 @@ internal sealed class GuitarViewsPanel : IPartViews
         var neck = gear?.Guitar.Neck ?? SettingsStore.DefaultNeck;
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));
+        // (The ghost hand is the player's own size, where they said it; else a medium one.)
+        _options.HandSize = profile.Guitar.Hand is { } hand ? (float)(HandReach.Stretch(hand) / HandReach.Stretch(HandSize.Medium)) : 1f;
         var tabHeight = view.Guitar.Mode switch
         {
             ViewMode.Highway => 0,
