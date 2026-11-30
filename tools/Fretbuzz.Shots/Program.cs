@@ -70,6 +70,32 @@ using var window = new GameWindow("Fretbuzz shots", 320, 200, vsync: false, hidd
 using var font = new Font();
 using var target = new RenderTarget(window.Renderer, samples: 4);
 var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
+if (only == "anatomy")
+{
+    // A hand by itself: every posture from every side, and one row stretched as over the classic highway's frets.
+    using var study = new Fretbuzz.Views.Body.HandStudy(window.Renderer);
+    var page = new StringBuilder("<!doctype html><meta charset=utf-8><title>Fretbuzz hand</title><body style='background:#14141a;color:#e6e6ee;font:14px system-ui'>");
+    foreach (var posture in Fretbuzz.Views.Body.HandStudy.Postures)
+    {
+        page.Append($"<h3>{posture}</h3>");
+        foreach (var side in Fretbuzz.Views.Body.HandStudy.Sides)
+        {
+            study.Draw(target, 560, 560, posture, side);
+            var name = $"anatomy-{posture}-{side}.png";
+            Png.Write(Path.Combine(folder, name), target.ReadPixels(), 560, 560);
+            page.Append($"<img src='{name}' width=280 title='{side}'>");
+        }
+    }
+    foreach (var stretch in new[] { 1.3f, 1.6f })
+    {
+        study.Draw(target, 560, 560, "rest", "palm", stretch: stretch);
+        Png.Write(Path.Combine(folder, $"anatomy-stretched-{stretch:0.0}.png"), target.ReadPixels(), 560, 560);
+        page.Append($"<img src='anatomy-stretched-{stretch:0.0}.png' width=280 title='stretched {stretch:0.0}'>");
+    }
+    File.WriteAllText(Path.Combine(folder, "anatomy.html"), page.ToString());
+    Console.WriteLine($"hand stills in {folder}; open {Path.Combine(folder, "anatomy.html")}");
+    return;
+}
 var highway = new HighwayView(window.Renderer, font) { Options = options };
 var charts = new Dictionary<int, GuitarChart>();
 

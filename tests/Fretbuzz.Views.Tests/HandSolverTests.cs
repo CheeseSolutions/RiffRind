@@ -1,0 +1,187 @@
+using System.Numerics;
+using Fretbuzz.Views.Body;
+
+namespace Fretbuzz.Views.Tests;
+
+public sealed class HandSolverTests
+{
+    private static readonly HandAnatomy Hand = HandAnatomy.Medium;
+    private static readonly PalmFrame Right = new(Vector3.Zero, Vector3.UnitY, -Vector3.UnitX, Vector3.UnitZ, 1);
+    private static readonly PalmFrame Left = Right with { Across = Vector3.UnitX };
+
+    private static void InRange(int f, in FingerAngles a, float back = HandAnatomy.EndBack)
+    {
+        Assert.InRange(a.Knuckle, -HandAnatomy.KnuckleBack - 1e-3f, HandAnatomy.KnuckleBend + 1e-3f);
+        Assert.InRange(a.Middle, -1e-3f, HandAnatomy.MiddleBend + 1e-3f);
+        Assert.InRange(a.End, -back - 1e-3f, HandAnatomy.EndBend + 1e-3f);
+        Assert.InRange(MathF.Abs(a.Spread), 0, Hand.Bones(f).Spread + 1e-3f);
+    }
+
+    [Fact]
+    public void Bones_keep_their_lengths_in_any_posture()
+    {
+        var random = new Random(4);
+        Span<Vector3> joints = stackalloc Vector3[HandAnatomy.Joints];
+        for (var n = 0; n < 200; n++)
+        {
+            var posture = HandAnatomy.Rest;
+            for (var f = 0; f < 4; f++)
+                posture[f] = new() { Spread = random.NextSingle() * 0.4f - 0.2f, Knuckle = random.NextSingle() * 1.6f, Middle = random.NextSingle() * 1.9f, End = random.NextSingle() * 1.5f };
+            posture.Thumb = new() { Radial = random.NextSingle(), Palmar = random.NextSingle() * 0.8f, Knuckle = random.NextSingle(), End = random.NextSingle() };
+            posture.Cup = random.NextSingle();
+            Hand.Place(Right, posture, joints);
+            for (var f = 0; f < 4; f++)
+            {
+                ref readonly var bones = ref Hand.Bones(f);
+                var at = HandAnatomy.Knuckle(f);
+                Assert.Equal(bones.Proximal, Vector3.Distance(joints[at], joints[at + 1]), 2);
+                Assert.Equal(bones.Middle, Vector3.Distance(joints[at + 1], joints[at + 2]), 2);
+                Assert.Equal(bones.Distal, Vector3.Distance(joints[at + 2], joints[at + 3]), 2);
+            }
+            ref readonly var thumb = ref Hand[HandAnatomy.Thumb];
+            Assert.Equal(thumb.Metacarpal, Vector3.Distance(joints[HandAnatomy.ThumbBase], joints[HandAnatomy.ThumbKnuckle]), 2);
+            Assert.Equal(thumb.Proximal, Vector3.Distance(joints[HandAnatomy.ThumbKnuckle], joints[HandAnatomy.ThumbEnd]), 2);
+            Assert.Equal(thumb.Distal, Vector3.Distance(joints[HandAnatomy.ThumbEnd], joints[HandAnatomy.ThumbTip]), 2);
+        }
+    }
+
+    [Fact]
+    public void A_left_hand_is_the_right_hands_mirror_image()
+    {
+        Span<Vector3> right = stackalloc Vector3[HandAnatomy.Joints], left = stackalloc Vector3[HandAnatomy.Joints];
+        var posture = HandAnatomy.Rest;
+        posture.Index.Spread = -0.2f;
+        Hand.Place(Right, posture, right);
+        Hand.Place(Left, posture, left);
+        for (var j = 0; j < HandAnatomy.Joints; j++)
+            Assert.True(Vector3.Distance(right[j] with { X = -right[j].X }, left[j]) < 1e-3f);
+    }
+
+    [Fact]
+    public void A_finger_touches_what_it_can_reach_with_every_joint_in_its_range()
+    {
+        var random = new Random(7);
+        Span<Vector3> joints = stackalloc Vector3[4];
+        int reached = 0, missed = 0;
+        for (var n = 0; n < 4000; n++)
+        {
+            var f = n % 4;
+            var axes = Hand.Axes(Right, f, HandAnatomy.RestCup);
+            var tip = axes.Knuckle + new Vector3(random.NextSingle() * 80 - 40, random.NextSingle() * 110 - 15, random.NextSingle() * 90 - 15);
+            var press = n % 3 == 0 ? 0 : random.NextSingle();
+            var flat = n % 5 == 0 ? random.NextSingle() : 0;
+            var approach = Vector3.Normalize(new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle()));
+            var ok = HandSolver.Touch(Hand, f, axes, 1, tip, out var angles, approach, press, flat);
+            // Whatever was asked, the finger drawn is one a hand has.
+            InRange(f, angles, HandAnatomy.EndFlat);
+            Assert.True(MathF.Abs(angles.Spread) <= Hand.SpreadAt(f, angles.Knuckle) + 0.02f || !ok);
+            HandAnatomy.Bend(axes, Hand.Bones(f), 1, angles, joints);
+            if (ok)
+            {
+                reached++;
+                Assert.True(Vector3.Distance(joints[3], tip) < 0.03f * Hand.Bones(f).Length, $"finger {f} at {tip}: {Vector3.Distance(joints[3], tip)}");
+            }
+            else missed++;
+        }
+        Assert.True(reached > 150 && missed > 150, $"{reached} reached, {missed} missed");
+    }
+
+    [Fact]
+    public void An_unloaded_fingertips_end_joint_bends_with_the_middle_one_and_a_pressing_one_arches()
+    {
+        var axes = Hand.Axes(Right, 0, HandAnatomy.RestCup);
+        var tip = axes.Knuckle + new Vector3(0, 55, 35);
+        Assert.True(HandSolver.Touch(Hand, 0, axes, 1, tip, out var free));
+        Assert.Equal(free.Middle * HandAnatomy.EndShare, free.End, 4);
+        // Pressing straight down (toward the palm's side), the last bone turns toward that.
+        Assert.True(HandSolver.Touch(Hand, 0, axes, 1, tip, out var pressing, Right.Volar, 1));
+        float before = free.Knuckle + free.Middle + free.End, after = pressing.Knuckle + pressing.Middle + pressing.End;
+        Assert.True(MathF.Abs(after - MathF.PI / 2) < MathF.Abs(before - MathF.PI / 2));
+        // Half pressing is between the two.
+        Assert.True(HandSolver.Touch(Hand, 0, axes, 1, tip, out var half, Right.Volar, 0.5f));
+        Assert.InRange(half.End, MathF.Min(free.End, pressing.End) - 1e-3f, MathF.Max(free.End, pressing.End) + 1e-3f);
+    }
+
+    [Fact]
+    public void A_finger_moves_smoothly_as_its_tip_does()
+    {
+        // No jump in any joint for a small move of the tip, pressing or not: nothing switches.
+        foreach (var press in new[] { 0f, 0.5f, 1f })
+            for (var f = 0; f < 4; f++)
+            {
+                var axes = Hand.Axes(Right, f, HandAnatomy.RestCup);
+                FingerAngles last = default;
+                for (var k = 0; k <= 400; k++)
+                {
+                    var u = k / 400f;
+                    var tip = axes.Knuckle + new Vector3(10 * MathF.Sin(u * 5), 35 + 25 * u, 20 + 25 * MathF.Sin(u * 9));
+                    if (!HandSolver.Touch(Hand, f, axes, 1, tip, out var angles, Right.Volar, press)) { last = default; continue; }
+                    if (k > 0 && (last.Knuckle != 0 || last.Middle != 0))
+                    {
+                        Assert.True(MathF.Abs(angles.Knuckle - last.Knuckle) < 0.12f, $"finger {f} press {press} step {k}: knuckle {last.Knuckle} -> {angles.Knuckle}");
+                        Assert.True(MathF.Abs(angles.Middle - last.Middle) < 0.12f, $"finger {f} press {press} step {k}: middle {last.Middle} -> {angles.Middle}");
+                        Assert.True(MathF.Abs(angles.End - last.End) < 0.15f, $"finger {f} press {press} step {k}: end {last.End} -> {angles.End}");
+                    }
+                    last = angles;
+                }
+            }
+    }
+
+    [Fact]
+    public void A_free_finger_goes_along_with_its_neighbours()
+    {
+        var posture = HandAnatomy.Rest;
+        ReadOnlySpan<float> none = [0, 0, 0, 0], middle = [0, 1, 0, 0];
+        // Nobody busy: a relaxed hand.
+        Assert.Equal(HandAnatomy.Rest.Ring.Knuckle, HandSolver.Follow(posture, 2, none).Knuckle, 4);
+        // The middle finger curls: the ring finger comes along, more than the index, and less than the middle one itself.
+        posture.Middle = new() { Knuckle = 1.4f, Middle = 1.6f, End = 1.0f };
+        FingerAngles ring = HandSolver.Follow(posture, 2, middle), index = HandSolver.Follow(posture, 0, middle);
+        Assert.True(ring.Knuckle > HandAnatomy.Rest.Ring.Knuckle + 0.2f);
+        Assert.True(ring.Knuckle - HandAnatomy.Rest.Ring.Knuckle > index.Knuckle - HandAnatomy.Rest.Index.Knuckle);
+        Assert.True(ring.Knuckle < posture.Middle.Knuckle);
+        // And it never leaves its neighbour's knuckle further behind than knuckles go apart.
+        posture.Middle = new() { Knuckle = -0.3f };
+        Assert.True(MathF.Abs(HandSolver.Follow(posture, 2, middle).Knuckle - posture.Middle.Knuckle) <= HandAnatomy.KnuckleApart[1] + 1e-3f);
+        for (var f = 0; f < 4; f++) InRange(f, HandSolver.Follow(posture, f, middle));
+        // A neighbour only half busy pulls half as hard: nothing switches.
+        posture.Middle = new() { Knuckle = 1.4f, Middle = 1.6f, End = 1.0f };
+        ReadOnlySpan<float> half = [0, 0.5f, 0, 0];
+        var between = HandSolver.Follow(posture, 2, half).Knuckle;
+        Assert.InRange(between, HandAnatomy.Rest.Ring.Knuckle, ring.Knuckle);
+    }
+
+    [Fact]
+    public void A_thumb_opposes_what_it_can_reach_within_its_ranges()
+    {
+        Span<Vector3> joints = stackalloc Vector3[4];
+        // The index's side of the palm, in front of it: a pinch.
+        foreach (var frame in new[] { Right, Left })
+        {
+            var at = frame.At(new Vector3(-30, 100, 45));
+            Assert.True(HandSolver.Oppose(Hand, frame, at, out var angles));
+            Hand.PlaceThumb(frame, angles, joints);
+            Assert.True(Vector3.Distance(joints[3], at) < 4);
+            Assert.InRange(angles.Radial, HandAnatomy.ThumbRadialMin, HandAnatomy.ThumbRadialMax);
+            Assert.InRange(angles.Palmar, 0, HandAnatomy.ThumbPalmarMax);
+            Assert.InRange(angles.Knuckle, HandAnatomy.ThumbKnuckleMin, HandAnatomy.ThumbKnuckleMax);
+            Assert.InRange(angles.End, HandAnatomy.ThumbEndMin, HandAnatomy.ThumbEndMax);
+        }
+        // Behind the hand: no thumb goes there. It gets as near as it can, still a thumb.
+        Assert.False(HandSolver.Oppose(Hand, Right, Right.At(new Vector3(40, 60, -80)), out var far));
+        Assert.InRange(far.Palmar, 0, HandAnatomy.ThumbPalmarMax);
+        // Nearly the same question, nearly the same answer.
+        HandSolver.Oppose(Hand, Right, Right.At(new Vector3(-30, 100, 45)), out var one);
+        HandSolver.Oppose(Hand, Right, Right.At(new Vector3(-30.5f, 100, 45)), out var other);
+        Assert.True(MathF.Abs(one.Radial - other.Radial) < 0.03f && MathF.Abs(one.Knuckle - other.Knuckle) < 0.03f);
+    }
+
+    [Fact]
+    public void A_larger_hand_is_larger_in_every_measure()
+    {
+        var large = new HandAnatomy(1.07f);
+        Assert.Equal(Hand.Bones(1).Length * 1.07f, large.Bones(1).Length, 3);
+        Assert.Equal(Hand.KnuckleAt(3).X * 1.07f, large.KnuckleAt(3).X, 3);
+        Assert.Equal(Hand.PalmLength * 1.07f, large.PalmLength, 3);
+    }
+}

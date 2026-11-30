@@ -14,6 +14,8 @@ public sealed class ViewOptions
     public float NoteSpeed { get; set; } = 9f;
     /// <summary>The neck's shape: how the strings fan out toward the bridge and the board's radius.</summary>
     public NeckShape Neck { get; set; } = NeckShape.LesPaul;
+    /// <summary>How large the ghost hands are, in average hands (1: about 187 mm from the wrist to the middle fingertip).</summary>
+    public float HandSize { get; set; } = 1f;
     /// <summary>How many frets the highway's neck has (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = Views.Guitar.Neck.DefaultFrets;
     /// <summary>Which way the neck looks: the player's own view through it, or facing the player as in a mirror.</summary>

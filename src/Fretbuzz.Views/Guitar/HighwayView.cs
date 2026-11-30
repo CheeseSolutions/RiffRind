@@ -153,7 +153,7 @@ public sealed partial class HighwayView : IChartView
     private void DrawHand(BodyBatch hand, float presence, int height)
     {
         if (presence <= 0.004f) return;
-        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background);
+        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, within: HandWithin, trunk: HandTrunk);
     }
 
     // ---------------- camera ----------------
