@@ -190,28 +190,32 @@ Responsibilities and dependencies: ADR 0011.
 ```
 fretbuzz/
   docs/                 plan, spike reports, ADRs (one per big decision)
-  src/
-    Fretbuzz.Music/     notes, tunings, instruments
-    Fretbuzz.Dsp/       effects, primitives, resampling, FFT/convolution, NAM model + WaveNet
-    Fretbuzz.Songs/     song model, library (ADR 0009)
-    Fretbuzz.Formats.*/ one project per file format: Wav, Nam, Vorbis, Wem, Psarc, Rocksmith, GuitarPro, Rb3
-    Fretbuzz.Engine/    engine contract: C ABI, IEngine, native loader, chain specs, bridges
-    Fretbuzz.Audio/     device layer (IAudioBackend) + .PipeWire/ .Jack/ .Windows/ .CoreAudio/
-    Fretbuzz.Hosting/   CLAP + VST3 hosting (ADR 0008)
-    Fretbuzz.Engine.Core/ real-time kernel, chain building; .InProcess/ and .Native/ (NativeAOT) wrap it
-    Fretbuzz.Analysis/  pitch, onset, detection, take recording
-    Fretbuzz.Sdk/       public plugin API (+ .Sdk.Analyzers: FB0001)
-    Fretbuzz.Plugins/   plugin host: loading, hot reload, isolated worker (ADR 0007)
-    Fretbuzz.Game/      charts, detection plan, song session, playback, takes
-    Fretbuzz.Render/ .Views/  SDL3 + OpenGL renderer, highway and tab views
-    Fretbuzz.Ui/        own UI layer: immediate-mode widgets, focus navigation, theme (ADR 0012)
-    Fretbuzz.AppCore/   the application without a screen: settings, profiles, engine session, tones (ADR 0012)
-    Fretbuzz.App/       composition root + UI
+  src/                  (flat on disk; Fretbuzz.slnx groups them: Audio, Music, Formats, App)
+    Fretbuzz.Music/            notes, theory, instruments; Guitar/: tunings, fingerings, shapes
+    Fretbuzz.Songs/            song model (ADR 0009), library, added music; Guitar/: parts on strings and frets
+    Fretbuzz.Songs.Alignment/  a chart found in a recording
+    Fretbuzz.Charts/           what a chart means: groups, theory, detection plan; Guitar/: fingering, hands
+    Fretbuzz.Play/             a song being played: session, playback, judging, results, takes
+    Fretbuzz.Synth/            a part's sound, clicks, the test chime
+    Fretbuzz.Learn/            lessons (ADR 0018)
+    Fretbuzz.Formats.*/        one project per file format: Wav, Nam, Vorbis, Wem, Mp3, Aac, Psarc, Rocksmith, GuitarPro, Rb3
+    Fretbuzz.Audio.Files/      audio sources, readers, sinks, decoders
+    Fretbuzz.Dsp/              effects, primitives, resampling, FFT/convolution, NAM model + WaveNet
+    Fretbuzz.Audio.Engine/     the real-time engine's contract: C ABI (.Abi), IEngine, native loader, chain specs
+    Fretbuzz.Audio.Engine.Core/  real-time kernel, chain building; .InProcess/ and .Native/ (NativeAOT) wrap it
+    Fretbuzz.Audio.Devices/    device layer (IAudioBackend) + .PipeWire/ .Jack/ .Windows/ .CoreAudio/
+    Fretbuzz.Audio.PluginFormats/  CLAP + VST3 inside the engine (ADR 0008)
+    Fretbuzz.Analysis/         pitch, onset, detection, take recording
+    Fretbuzz.Sdk/              public plugin API (+ .Sdk.Analyzers: FB0001)
+    Fretbuzz.Plugins/          plugin host: loading, hot reload, isolated worker (ADR 0007)
+    Fretbuzz.Render/ .Ui/ .Views/  SDL3 + OpenGL renderer, own UI layer (ADR 0012), views of a chart
+    Fretbuzz.AppCore/          the application without a screen: settings, seats, engine session, tones, instruments
+    Fretbuzz.App/              composition root + screens
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh
   templates/            dotnet new fretbuzz-plugin
   spikes/               throwaway code, kept for the record
-  tests/
+  tests/                one project per source project; Shared/: the test-only instrument (ADR 0019)
 ```
 
 ## 9b. Requested features (not yet scheduled in detail)
@@ -223,6 +227,17 @@ fretbuzz/
   - The DI recording should be the exact engine input (before gain), so re-amping reproduces the take.
 
 - **Ghost hands** (asked for 2026-11-27): translucent hands on the highway showing fingering, shifts, picking and tapping. Built 2026-11-27/28 ([ghost-hands.md](ghost-hands.md), [ADR 0017](adr/0017-ghost-hands.md)); open: thumb, fingerstyle, slap/pop, the view with the low string at the bottom.
+
+- **Other instruments** (asked for with cleanup 4; most likely first: a keyboard over MIDI, later singing and other MIDI
+  instruments). Cleanup 4 prepared the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)): parts,
+  charts, judging, synth voices, gear, settings, views and lessons have a common type and the guitar's. Still needed
+  for a keyboard, none of it started:
+  - **A latency spike first**: key press → sound ≤ 10 ms through a software instrument.
+  - **Engine ABI 12**: MIDI device input, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), a sound source ahead of a chain.
+  - **The keyboard itself**: its part (hands, velocity, pedal), chart, view, hands and fingering, a judge that compares key events with the chart's groups, a voice in the synth, a gear without an audio input (services address inputs by seat number today), its lessons.
+  - **Importers** reading what they drop today: piano staves (Guitar Pro, MusicXML), RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
+  - **A vocal part** (lyrics with pitch).
+  - What "still assumes a guitar" is listed in [cleanup-4.md](cleanup-4.md).
 
 ## 9c. Open verification (postponed by the user)
 

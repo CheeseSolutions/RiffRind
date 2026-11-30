@@ -2,4 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The test-only instrument (a part of pitches): shared by the tests that prove the seams. -->
+    <Compile Include="../Shared/TonePart.cs" Link="Shared/TonePart.cs" />
+  </ItemGroup>
 </Project>

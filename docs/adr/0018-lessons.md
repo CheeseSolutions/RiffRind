@@ -64,3 +64,11 @@ the lesson adds rides on the chart (`Track.Scale`, `Track.Capo`) or beside it (`
 heard and never judged). The views only gain switches (`ScaleDegrees`, `HideNotes`) that lessons force like the other
 view settings. Reviews are lessons built from other lessons' quizzes; quiz results are kept per kind of question so
 they can lean on what was missed.
+
+## Amendment (2026-11-30, cleanup 4): who a lesson is for
+
+`LessonContext` is what every instrument's lessons need; the guitar's tuning, hand and positions are
+`Learn.Guitar.GuitarContext`, and its chart entries `GuitarChartBuilder` (ADR 0019). A lesson names the kind of
+instrument it is written for (`Lesson.For`; null: any), the catalog offered is the seat's, and progress is kept per
+kind. The two-pass build that fingers a lesson's chord changes is the guitar context's (`LessonContext.Build`).
+

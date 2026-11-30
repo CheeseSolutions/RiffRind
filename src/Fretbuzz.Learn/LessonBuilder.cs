@@ -14,7 +14,7 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public LessonContext Context => context;
     /// <summary>The guitar or bass a guitar lesson is built for (a lesson for any instrument doesn't ask).</summary>
     public GuitarContext Guitar => context as GuitarContext
-        ?? throw new InvalidOperationException($"Lesson {lessonId} is written for a guitar and was built for {context.Instrument}.");
+        ?? throw new InvalidOperationException($"Lesson {lessonId} is written for a guitar and was built for a {context.GetType().Name}.");
     public string LessonId => lessonId;
 
     public static TextArg Arg(string name, string value) => new(name, value);

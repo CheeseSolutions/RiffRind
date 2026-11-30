@@ -14,7 +14,7 @@ internal static class E1
     private static Song Two(LessonBuilder b, int low, int high) => b.Tones(70, (low, 1.5), (high, 2));
 
     /// <summary>A pitch in the instrument's comfortable range.</summary>
-    private static int Pitch(LessonBuilder b, Random random) => b.Guitar.Comfortable + random.Next(10);
+    private static int Pitch(LessonBuilder b, Random random) => b.Context.Comfortable + random.Next(10);
 
     public static IReadOnlyList<Step> HigherLower(LessonBuilder b) =>
     [

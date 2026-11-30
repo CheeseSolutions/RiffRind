@@ -694,3 +694,17 @@ of T3's interval exercises onto the little finger); T1.4 writes the octave shape
 B string). `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise (its first Watch step, or step number `<step>`).
 
+## 17. Lessons and other instruments (cleanup 4)
+
+From [cleanup-4.md](cleanup-4.md) and [ADR 0019](adr/0019-instruments.md):
+
+- A lesson is built for a `LessonContext`: the instrument's word, the instrument its sounds are made on, a
+  comfortable pitch, a chart written in pitches (`ChartBuilder`: `Play`, `Chord`, `Scale`, `Backing`, `Drone`).
+- `Learn.Guitar.GuitarContext` adds the tuning and the hand, and `GuitarChartBuilder` strings, frets, fingers and
+  techniques. A guitar lesson asks for them with `b.Guitar`.
+- A lesson says who it is for: `Lesson.For` (a kind of instrument; null: any). **Only E1.1 is for any instrument so
+  far.** The others speak of strings, necks and chord boxes in their words, figures and answers, and are the guitar's.
+  When they are reviewed with a user, the ear and rhythm lessons are the ones to rewrite on pitches.
+- The Learn screen offers the lessons of the seat's kind of instrument; progress is kept per kind (`guitar/T1.1`).
+- `AnyInstrumentTests` builds every lesson for any instrument on a context without a guitar.
+
