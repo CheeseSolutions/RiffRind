@@ -82,7 +82,9 @@ internal static class HandSolver
         Span<Vector3> joints = stackalloc Vector3[4];
         HandAnatomy.Bend(axes, bones, scale, angles, joints);
         var reached = Vector3.Distance(joints[3], tip) < 0.02f * (l1 + l2 + l3);
-        if (!reached || press <= 0 || approach == default) return reached;
+        // (A tip that isn't quite met still comes down the same way where its joints can: a finger a hair short of its
+        // string doesn't change its shape for that.)
+        if (press <= 0 || approach == default) return reached;
 
         // Loaded, the end joint is its own: the last bone turns toward the wanted approach, the tip staying where it
         // is, as far as every joint stays in its range (found along the way from the unloaded finger).
@@ -116,8 +118,33 @@ internal static class HandSolver
         room = Math.Clamp(room, 0, 1);
         room = room * room * (3 - 2 * room);
         if (can > 0 && Bent(from + turn * can * press * Arched * room, out var arched)) angles = arched;
-        return true;
+        return reached;
     }
+
+    /// <summary>
+    /// A finger lifted off what it touches by <paramref name="by"/>, from its knuckle alone: over its place and about
+    /// to come down, a finger is already the shape it lands in, and falls from the knuckle. (As far as the knuckle
+    /// goes; a turn of more than <see cref="MostLift"/> isn't a lift.)
+    /// </summary>
+    public static FingerAngles Lift(HandAnatomy hand, int f, in FingerAxes axes, float scale, in FingerAngles angles, Vector3 by)
+    {
+        var height = by.Length();
+        if (height <= 1e-6f) return angles;
+        ref readonly var bones = ref hand.Bones(f);
+        Span<Vector3> joints = stackalloc Vector3[4];
+        HandAnatomy.Bend(axes, bones, scale, angles, joints);
+        var tip = joints[3];
+        // How far the tip goes that way for each radian the knuckle opens.
+        const float step = 0.02f;
+        HandAnatomy.Bend(axes, bones, scale, angles with { Knuckle = angles.Knuckle - step }, joints);
+        var each = Vector3.Dot(joints[3] - tip, by / height) / step;
+        if (MathF.Abs(each) < 1e-4f * scale) return angles;
+        var turn = Math.Clamp(height / each, -MostLift, MostLift);
+        return angles with { Knuckle = Math.Clamp(angles.Knuckle - turn, -HandAnatomy.KnuckleBack, HandAnatomy.KnuckleBend) };
+    }
+
+    /// <summary>How far a knuckle turns at most to lift its finger (radians).</summary>
+    private const float MostLift = 0.5f;
 
     /// <summary>How much of the way to the wanted approach a pressing finger goes of what its joints allow (not to the
     /// very end of a joint's range).</summary>

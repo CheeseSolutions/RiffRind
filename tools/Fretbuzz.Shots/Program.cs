@@ -136,6 +136,10 @@ if (Value("--song") is { } songPath)
         // travels a second, how often it turns back (off the strings and on again, or along the neck) and its
         // fastest (world units; the string gap is 0.2).
         var (inNeckFrames, inNeckWorst, inNeckSum, thereFrames) = (0, float.MinValue, 0.0, 0);
+        // And joints that snap: a finger's joint or the palm's place changing by more than a hand does in a sixtieth
+        // of a second (0.25 radians: 15 radians a second).
+        var wasBends = new float[20];
+        var snaps = new List<(double At, int Joint, float By)>();
         var wasTips = new System.Numerics.Vector3[4];
         var wasMoves = new System.Numerics.Vector3[4];
         var steady = new int[4];
@@ -159,6 +163,14 @@ if (Value("--song") is { } songPath)
                 if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
                 if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
             }
+            if (there && wasThere && t >= from)
+            {
+                var (worst, joint) = (0f, -1);
+                for (var j = 0; j < 20; j++)
+                    if (MathF.Abs(highway.HandBends[j] - wasBends[j]) > worst) (worst, joint) = (MathF.Abs(highway.HandBends[j] - wasBends[j]), j);
+                if (worst > 0.25f) snaps.Add((t, joint, worst));
+            }
+            highway.HandBends.CopyTo(wasBends);
             if (there && t >= from)
             {
                 thereFrames++;
@@ -188,6 +200,10 @@ if (Value("--song") is { } songPath)
         }
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
+        string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]
+            : $"finger {j / 4 + 1}'s {new[] { "spread", "knuckle", "middle joint", "end joint" }[j % 4]}";
+        Console.WriteLine($"{snaps.Count} frames where a joint snaps");
+        foreach (var group in snaps.GroupBy(x => x.Joint).OrderByDescending(g => g.Count())) Console.WriteLine($"  {group.Count(),5}  {Joint(group.Key)}, worst {group.Max(x => x.By):0.00} at {group.MaxBy(x => x.By).At:0.00}");
         speeds.Sort();
         if (freeTime > 0) Console.WriteLine($"free fingers: {freePath / freeTime:0.00} units a second, {turns / freeTime:0.00} turns a second, fastest {speeds[^1]:0.0}, 99 % under {speeds[(int)(speeds.Count * 0.99)]:0.0}, 90 % under {speeds[(int)(speeds.Count * 0.9)]:0.0} units a second ({freeTime:0} finger-seconds)");
         if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");

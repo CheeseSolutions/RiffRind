@@ -39,7 +39,8 @@ public sealed partial class HighwayView
         /// <summary>The knuckles' row with every unknown at 0, and the unturned hand's directions.</summary>
         public Vector3 Base, Edge, Front, Forward, Across, Volar, Elbow;
         public ReadOnlySpan<Vector3> Tips;
-        public ReadOnlySpan<float> Presses;
+        /// <summary>How much each finger has to be where its tip is asked: pressing, or over its place about to.</summary>
+        public ReadOnlySpan<float> Claims;
         /// <summary>Per finger: how much it lies across strings and how much of it does; where its last bone ends on
         /// the strings and where its middle bone does; how far its tip may go past the last string.</summary>
         public ReadOnlySpan<float> Lying, WholeFinger, MayPass;
@@ -62,9 +63,14 @@ public sealed partial class HighwayView
             // (Its last bone lies along the strings from the tip, the other two run on to the knuckle; across many
             // strings its middle bone lies on them too and only the first runs on.)
             var straight = (bones.Proximal + bones.Middle) * Scale * (f is 0 or 3 ? 0.95f : 0.985f);
-            var first = bones.Proximal * Scale * 0.97f - Vector3.Distance(knuckle, MiddleEnds[f] + Passed(f, passed));
-            return Lying[f] * float.Lerp(straight - Vector3.Distance(knuckle, LastEnds[f] + Passed(f, passed)), first, WholeFinger[f]);
+            var first = bones.Proximal * Scale * 0.97f - Slanted(knuckle - (MiddleEnds[f] + Passed(f, passed)));
+            return Lying[f] * float.Lerp(straight - Slanted(knuckle - (LastEnds[f] + Passed(f, passed))), first, WholeFinger[f]);
         }
+
+        /// <summary>How far apart two points of a lying finger are, for how straight it lies: a finger needn't cross the
+        /// strings squarely, so what it slants along the neck by (up to <see cref="Slant"/>) doesn't count.</summary>
+        private readonly float Slanted(Vector3 between) =>
+            (between with { X = MathF.Sign(between.X) * MathF.Max(0, MathF.Abs(between.X) - Slant * Scale) }).Length();
 
         /// <summary>A lying finger's points with its tip <paramref name="passed"/> further past the last string.</summary>
         private readonly Vector3 Passed(int f, float passed) =>
@@ -87,12 +93,12 @@ public sealed partial class HighwayView
                 var own = f == Barring ? 1 - Whole : 1;
                 // (Comfortably within reach where that can be had; a pressing finger on its string whatever else gives.)
                 // (The finger itself is asked: its joints' ranges say what it reaches, not a rule of thumb.)
-                var miss = Presses[f] * own > 0.01f ? HandSolver.Miss(Hand, f, Hand.Axes(new PalmFrame(wrist, forward, across, volar, scale), f, Cup), scale, Tips[f]) / scale : 0;
-                r[i++] = own * (Comfort * (0.3f + 0.7f * Presses[f]) * MathF.Max(0, distance - Straight * length) + Presses[f] * MustReach * miss);
-                r[i++] = Presses[f] * (Comfort * MathF.Max(0, float.Lerp(Curled, BarreCurl, Whole) * length - distance) + MathF.Max(0, BarreCurl * length - distance));
+                var miss = Claims[f] * own > 0.01f ? HandSolver.Miss(Hand, f, Hand.Axes(new PalmFrame(wrist, forward, across, volar, scale), f, Cup), scale, Tips[f]) / scale : 0;
+                r[i++] = own * (Comfort * (0.3f + 0.7f * Claims[f]) * MathF.Max(0, distance - Straight * length) + Claims[f] * MustReach * miss);
+                r[i++] = Claims[f] * (Comfort * MathF.Max(0, float.Lerp(Curled, BarreCurl, Whole) * length - distance) + MathF.Max(0, BarreCurl * length - distance));
                 var aside = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * length));
-                r[i++] = Presses[f] * own * MathF.Max(0, MathF.Abs(aside) - bones.Spread) * length;
-                r[i++] = Lying[f] > 0 ? Presses[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
+                r[i++] = Claims[f] * own * MathF.Max(0, MathF.Abs(aside) - bones.Spread) * length;
+                r[i++] = Lying[f] > 0 ? Claims[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
             }
             r[i++] = Barring >= 0 ? BarreHolds * Whole * (MiddleEnds[Barring].X - At(Hand.KnuckleAt(Barring)).X) / Scale : 0;
 
@@ -127,6 +133,9 @@ public sealed partial class HighwayView
     /// <summary>A pressing fingertip on its string (<see cref="HandSolver.Miss"/>) weighs this much; being comfortably
     /// within reach weighs this much.</summary>
     private const float MustReach = 2f, Comfort = 0.4f;
+    /// <summary>How far along the neck a finger lying across strings may slant from its knuckle to the strings
+    /// (millimetres): a small barre is laid on as the hand has it, it doesn't square the hand up.</summary>
+    private const float Slant = 14f;
     /// <summary>How much the palm clears the neck's wood by (millimetres).</summary>
     private const float NeckClear = 1f;
     /// <summary>A wrist's range (radians): bent toward the palm and away from it, leaning toward the little finger

@@ -84,6 +84,9 @@ public sealed class HandMotion
     /// (at least and at most this long), and is over its place this long before it comes down. Until it has to set off
     /// it stays low over the place it let go of: no dash and wait.</summary>
     private const double CalmTravel = 2.2, CalmAtLeast = 0.12, CalmAtMost = 0.4, Prepared = 0.1;
+    /// <summary>A pressing finger rolling onto the strings its next note adds (or off those it leaves) takes this long
+    /// where there is the time: its whole shape changes, from standing on its tip to lying flat.</summary>
+    private const double Roll = 0.14;
     /// <summary>A hammer-on: the finger cocks over its fret over this long, then falls onto the note over this long,
     /// faster and faster. Notes of a finger this close together leave no time to cock at all; this far apart, all of it.</summary>
     private const double HammerCock = 0.12, HammerFall = 0.055, HammerQuick = 0.1, HammerCalm = 0.35;
@@ -482,7 +485,8 @@ public sealed class HandMotion
                 // (It rolls onto the strings its next note adds, or off the ones it leaves, just before that note.)
                 if (again && release >= holds[n].Start)
                 {
-                    var roll = (float)Ease((time - (holds[n].Start - 2 * Strike)) / (2 * Strike));
+                    var rolling = Math.Clamp((holds[n].Start - on.Start) * 0.5, 2 * Strike, Roll);
+                    var roll = (float)Ease((time - (holds[n].Start - rolling)) / rolling);
                     pose.String = float.Lerp(on.String, holds[n].String, roll);
                     pose.Barre = float.Lerp(on.Across, holds[n].Across, roll);
                 }

@@ -654,6 +654,34 @@ are the old tip targets on the smaller hand, so that comparison is rough.
 Stills: `--only anatomy` (the hand alone), `--only frets` (the three spacings), `--only hands` (ends with a
 hammer-on and a pull-off, frame by frame), `--only facing`.
 
+### Third round: the hand at a landing (2026-12-01)
+
+The user, playing Hurricane: the hand jerked into odd angles where one motion holds several notes (the harmonics
+at 54 s, the two-string bend that ends the solo). `--check` now counts **joints that snap** (a finger's joint or the
+palm's place changing by more than 0.25 radians in a sixtieth of a second, `HighwayView.HandBends`): 789 frames
+before. What it was, each fixed where it came from:
+
+- **The palm was placed for the fingers that press, at the moment they press.** A finger over its place, about to
+  play, counts as much as a pressing one (`claims`), and the palm is placed for the fingers' places *on* the strings
+  (`_fingerOff`: hover and the string's way down to the board taken out). The hand is where its next notes are
+  before they sound.
+- **A finger over its string had another shape than the finger on it.** It is asked for its place on the string and
+  lifted from the knuckle (`HandSolver.Lift`): landing turns the knuckle and nothing else.
+- **A finger lying across strings had to lie on them with its last bone, squarely.** Any lying finger may go on
+  past its last string (`mayPass`, as a full barre's does) and may slant along the neck (`Slant`), so a small
+  barre is laid on from where the hand is. Sliding it needs no new hand.
+- **The palm lagged a fixed distance behind.** It lags as far as its pressing fingers still reach
+  (`PalmShort`), found between where it would be and its place: in a slide the hand goes with the finger.
+- **A fingertip a hair short of its place gave up its arch** (`HandSolver.Touch` returned the unloaded finger):
+  it arches as far as its joints allow whether the tip is met or not.
+- A pressing finger rolling into a barre takes `HandMotion.Roll` (0.14 s) where there is the time, not 70 ms.
+
+Hurricane's lead after it: joints snapping in 789 → 164 frames, passages with a finger out of shape 24 → 0, jerks
+1338 → 1231, the palm never in the neck; free fingers 1.51 units and 3.03 turns a second, fastest 36 (26 before:
+slightly worse). What still snaps: a fingertip turning into a barre under a held note (two or three frames), a
+finger that arrives and lands within 50 ms in quick runs, the little finger at the end of its sideways range.
+Checked in stills and by these numbers, **not seen in play**.
+
 Open: what ADR 0020 lists as deviations (no wrist angles in the posture, the tapping hand's forearm);
 with the low string at the bottom the hand still lies over the arriving notes, larger now that it is life-size;
 Wanted Dead or Alive and the library sample were not rerun; only the placement's time was measured, not the whole

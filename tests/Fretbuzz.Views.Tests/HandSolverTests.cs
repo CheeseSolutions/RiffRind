@@ -103,6 +103,55 @@ public sealed class HandSolverTests
     }
 
     [Fact]
+    public void A_lifted_finger_keeps_its_shape_and_opens_only_at_the_knuckle()
+    {
+        Span<Vector3> joints = stackalloc Vector3[4];
+        for (var f = 0; f < 4; f++)
+        {
+            var axes = Hand.Axes(Right, f, HandAnatomy.RestCup);
+            var down = new FingerAngles { Knuckle = 0.5f, Middle = 1.2f, End = 0.3f };
+            HandAnatomy.Bend(axes, Hand.Bones(f), 1, down, joints);
+            var tip = joints[3];
+            // Lifted 8 mm off what it touches (the palm's side: toward where it came down from).
+            var by = Vector3.Normalize(joints[2] - tip) * 8;
+            var up = HandSolver.Lift(Hand, f, axes, 1, down, by);
+            Assert.Equal(down.Middle, up.Middle);
+            Assert.Equal(down.End, up.End);
+            Assert.Equal(down.Spread, up.Spread);
+            Assert.NotEqual(down.Knuckle, up.Knuckle);
+            InRange(f, up);
+            HandAnatomy.Bend(axes, Hand.Bones(f), 1, up, joints);
+            Assert.InRange(Vector3.Dot(joints[3] - tip, by / 8), 6f, 9f);
+            // Not lifted: as it was.
+            Assert.Equal(down.Knuckle, HandSolver.Lift(Hand, f, axes, 1, down, default).Knuckle);
+        }
+    }
+
+    [Fact]
+    public void A_pressing_finger_keeps_its_shape_as_its_place_goes_out_of_reach()
+    {
+        // The place moves sideways until the knuckle can't follow: the tip isn't met any more, but no joint jumps for
+        // that (the finger would flip between two shapes as the palm comes nearer; given up, the arch alone is 0.6).
+        var axes = Hand.Axes(Right, 0, HandAnatomy.RestCup);
+        var from = axes.Knuckle + new Vector3(0, 55, 35);
+        var (met, missed) = (false, false);
+        FingerAngles last = default;
+        for (var i = 0; i <= 80; i++)
+        {
+            var reached = HandSolver.Touch(Hand, 0, axes, 1, from + Right.Across * (i * 0.5f), out var now, Right.Volar, 1);
+            (met, missed) = (met | reached, missed | !reached);
+            if (i > 0)
+            {
+                Assert.InRange(now.End - last.End, -0.2f, 0.2f);
+                Assert.InRange(now.Middle - last.Middle, -0.2f, 0.2f);
+                Assert.InRange(now.Knuckle - last.Knuckle, -0.2f, 0.2f);
+            }
+            last = now;
+        }
+        Assert.True(met && missed);
+    }
+
+    [Fact]
     public void A_finger_moves_smoothly_as_its_tip_does()
     {
         // No jump in any joint for a small move of the tip, pressing or not: nothing switches.
