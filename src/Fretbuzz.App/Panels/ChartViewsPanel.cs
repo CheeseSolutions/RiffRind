@@ -52,7 +52,7 @@ internal sealed class ChartViewsPanel : IDisposable
     {
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));
-        var tabHeight = view.Mode switch
+        var tabHeight = view.Guitar.Mode switch
         {
             ViewMode.Highway => 0,
             ViewMode.HighwayAndTab => MathF.Round(Math.Clamp(pixels.H * 0.36f, _minTab, 420)),
@@ -67,7 +67,7 @@ internal sealed class ChartViewsPanel : IDisposable
         }
         if (tab.H >= 16)
         {
-            _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Mode == ViewMode.TechnicalTab);
+            _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Guitar.Mode == ViewMode.TechnicalTab);
             ui.Draw.Image(_tabTarget.Texture, tab, Vector4.One);
         }
     }
@@ -84,22 +84,22 @@ internal sealed class ChartViewsPanel : IDisposable
         if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;
         _settingsOf = view;
         _options.NoteSpeed = view.NoteSpeed;
-        _options.LeftHanded = view.LeftHanded;
-        _options.LowStringOnTop = view.LowStringOnTop;
-        _options.FretNumbersOnNotes = view.ShowFretNumbersOnNotes;
-        _options.TabSpeed = view.TabSpeed;
-        _options.Fingers = view.ShowFingers;
+        _options.LeftHanded = view.Guitar.LeftHanded;
+        _options.LowStringOnTop = view.Guitar.LowStringOnTop;
+        _options.FretNumbersOnNotes = view.Guitar.ShowFretNumbersOnNotes;
+        _options.TabSpeed = view.Guitar.TabSpeed;
+        _options.Fingers = view.Guitar.ShowFingers;
         _options.Theory = view.Theory != TheoryLabels.Off;
         _options.Numerals = view.Theory == TheoryLabels.NamesAndNumerals;
-        _options.ScalePositions = view.ScalePositions;
-        _options.ScaleDegrees = view.ScaleDegrees;
+        _options.ScalePositions = view.Guitar.ScalePositions;
+        _options.ScaleDegrees = view.Guitar.ScaleDegrees;
         _options.HideNotes = view.HideNotes;
-        _options.Facing = view.Facing == AppCore.NeckFacing.Toward ? Views.NeckFacing.Toward : Views.NeckFacing.Away;
-        _options.Hands = view.GhostHands;
-        _options.FingerNumbers = view.FingerNumbers;
-        _options.Ringing = view.RingingStrings;
-        _options.StringBends = view.StringBends;
-        _options.StringPress = view.StringPress;
+        _options.Facing = view.Guitar.Facing == AppCore.NeckFacing.Toward ? Views.NeckFacing.Toward : Views.NeckFacing.Away;
+        _options.Hands = view.Guitar.GhostHands;
+        _options.FingerNumbers = view.Guitar.FingerNumbers;
+        _options.Ringing = view.Guitar.RingingStrings;
+        _options.StringBends = view.Guitar.StringBends;
+        _options.StringPress = view.Guitar.StringPress;
         if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
         _paletteOf = palette;
     }

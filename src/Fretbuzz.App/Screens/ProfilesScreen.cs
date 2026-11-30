@@ -82,16 +82,16 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
     {
         if (ui.TextField(shell.T("profiles.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(p with { Name = name });
 
-        var view = p.View;
-        void Set(ViewSettings next) => settings.Set(p with { View = next });
+        var view = p.View.Guitar;
+        void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
         var mode = (int)view.Mode;
         if (ui.Choice(shell.T("settings.view"), ref mode, ViewNames)) Set(view with { Mode = (ViewMode)mode });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
         var fingers = view.ShowFingers;
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
-        var theory = (int)view.Theory;
-        if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) Set(view with { Theory = (TheoryLabels)theory });
+        var theory = (int)p.View.Theory;
+        if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) settings.Set(p with { View = p.View with { Theory = (TheoryLabels)theory } });
         // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
         if (ui.Button(shell.T("profiles.look")))
         {
@@ -103,8 +103,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
                 if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
             shell.Screens.Push(new LookScreen(shell, p.Id, gear));
         }
-        var colorBlind = p.ColorBlindStrings;
-        if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { ColorBlindStrings = colorBlind });
+        var colorBlind = p.Guitar.ColorBlindStrings;
+        if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { Guitar = p.Guitar with { ColorBlindStrings = colorBlind } });
 
         var detection = p.Detection;
         if (ui.Toggle(shell.T("settings.detection"), ref detection)) settings.Set(p with { Detection = detection });
@@ -112,8 +112,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         var strictness = (int)p.Strictness;
         if (ui.Choice(shell.T("settings.strictness"), ref strictness, StrictnessNames)) settings.Set(p with { Strictness = (Strictness)strictness });
         ui.EndDisabled();
-        var guitar = p.GuitarNavigation;
-        if (ui.Toggle(shell.T("settings.guitarnav"), ref guitar)) settings.Set(p with { GuitarNavigation = guitar });
+        var guitar = p.Guitar.Navigation;
+        if (ui.Toggle(shell.T("settings.guitarnav"), ref guitar)) settings.Set(p with { Guitar = p.Guitar with { Navigation = guitar } });
 
         ui.Space(8);
         ui.BeginDisabled(settings.Profiles.Count <= 1);

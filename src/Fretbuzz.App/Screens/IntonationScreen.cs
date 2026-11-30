@@ -106,7 +106,7 @@ internal sealed class IntonationScreen : IScreen
         var n = _tuning.StringCount;
         var view = _shell.App.Settings.ProfileOf(_check.Seat).View;
         var area = ui.Reserve(Gui.FretboardHeight(n));
-        var neck = ui.Fretboard(area.Inset(4, 6), n, 12, view.LeftHanded, view.LowStringOnTop);
+        var neck = ui.Fretboard(area.Inset(4, 6), n, 12, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         var heard = _check.Level;
         for (var i = 0; i < n; i++)
         {
@@ -122,7 +122,7 @@ internal sealed class IntonationScreen : IScreen
             if (verdict != Intonation.Unmeasured)
             {
                 // Sharp at the 12th: the saddle goes back (away from the neck); flat: forward.
-                mark = verdict == Intonation.Fine ? "✓" : verdict == Intonation.Sharp ? (view.LeftHanded ? "←" : "→") : (view.LeftHanded ? "→" : "←");
+                mark = verdict == Intonation.Fine ? "✓" : verdict == Intonation.Sharp ? (view.Guitar.LeftHanded ? "←" : "→") : (view.Guitar.LeftHanded ? "→" : "←");
                 if (verdict != Intonation.Fine) markColor = theme.Warn;
             }
             ui.FretboardPeg(neck, i, _names[i], theme.Strings.Color(i, n), i == _check.String, mark, markColor);

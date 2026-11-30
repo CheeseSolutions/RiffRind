@@ -42,7 +42,7 @@ public sealed class EngineSessionTests : IDisposable
         _stopping.Clear();
         _engine.Params.Clear(); // a start sends every level
         _settings.Set(_settings.Machine with { OutputVolumeDb = -20, Mute = true, SongFolders = ["/songs"] });
-        _settings.Set(_settings.Seats[0].Gear with { GainDb = 6 });
+        _settings.Set(_settings.Seats[0].Gear.WithGain(6));
         Assert.Single(_engine.Starts);
         Assert.Empty(_stopping);
         Assert.Equal([(ParamId.OutputVolumeDb, 0, -20f), (ParamId.Mute, 0, 1f), (ParamId.InputGainDb, 0, 6f)], _engine.Params);
@@ -54,7 +54,7 @@ public sealed class EngineSessionTests : IDisposable
         // A new gear without an input: nobody new sits, nothing restarts. With an input it gets a seat.
         var gear = _settings.AddGear("", 0);
         Assert.Equal(2, _engine.Starts.Count);
-        _settings.Set(gear with { Device = "mic" });
+        _settings.Set(gear.OnInput("mic", gear.Audio.Channel));
         Assert.Equal(2, _engine.Starts[^1].InputCount);
         Assert.Equal(["Player 1", "Player 2"], _settings.Seats.Select(s => s.Profile.Name));
     }
@@ -86,8 +86,8 @@ public sealed class EngineSessionTests : IDisposable
     [Fact]
     public void Apply_levels_sends_every_level()
     {
-        _settings.Set(_settings.Seats[0].Gear with { GainDb = 3 });
-        _settings.Set(_settings.AddGear("mic", 0) with { GainDb = -3 });
+        _settings.Set(_settings.Seats[0].Gear.WithGain(3));
+        _settings.Set(_settings.AddGear("mic", 0).WithGain(-3));
         _settings.Set(_settings.Machine with { OutputVolumeDb = -6 });
         _engine.Params.Clear();
         _session.ApplyLevels();

@@ -131,28 +131,28 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             ids.Add(d.Id);
             names.Add(d.Description);
         }
-        if (gear.Device.Length > 0 && !ids.Contains(gear.Device))
+        if (gear.Audio.Device.Length > 0 && !ids.Contains(gear.Audio.Device))
         {
-            ids.Add(gear.Device);
-            names.Add($"{gear.Device} {T("settings.missing")}");
+            ids.Add(gear.Audio.Device);
+            names.Add($"{gear.Audio.Device} {T("settings.missing")}");
         }
         (_inputIds, _inputNames) = ([.. ids], [.. names]);
-        _channels = App.Engine.FindDevice(gear.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var tuning = settings.Machine.TuningOf(gear);
         _tuningLabel = $"{T("tuner.tuning")}: {tuning.Name} ({tuning.Describe(tuning.PrefersFlats, signs: true)})##tuning";
         _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
-        _calibration = gear.Calibration is { } c
+        _calibration = gear.Guitar.Calibration is { } c
             ? $"{c.Measured:yyyy-MM-dd} · {c.TuningOffsetCents:+0;-0} cents · {T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, c.NoiseRms)):0} dBFS · {c.Plucks.Count} {T("settings.guitars.plucks")}"
             : T("gear.calibration.none");
-        _shares = gear.Device.Length > 0 && gears.Any(g => g.Id != gear.Id && g.Device == gear.Device && g.Channel == gear.Channel);
+        _shares = gear.Audio.Device.Length > 0 && gears.Any(g => g.Id != gear.Id && g.Audio.Device == gear.Audio.Device && g.Audio.Channel == gear.Audio.Channel);
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
     {
         if (SeatOf(seats, gear) is { } seat) return $"{T("gear.state.in")} · {seat.Profile.Name}";
-        if (gear.Device.Length == 0) return T("gear.state.noinput");
+        if (gear.Audio.Device.Length == 0) return T("gear.state.noinput");
         if (gear.Standby) return T("gear.state.standby");
-        return T(devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Device) ? "gear.state.waiting" : "gear.state.out");
+        return T(devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Audio.Device) ? "gear.state.waiting" : "gear.state.out");
     }
 
     private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
@@ -161,12 +161,12 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var seat = SeatOf(seats, gear);
         if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
 
-        var device = Math.Max(0, Array.IndexOf(_inputIds, gear.Device));
-        if (ui.Choice(T("settings.input"), ref device, _inputNames)) settings.Set(gear with { Device = _inputIds[device], Channel = 0 });
+        var device = Math.Max(0, Array.IndexOf(_inputIds, gear.Audio.Device));
+        if (ui.Choice(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
         if (_channels.Length > 1)
         {
-            var channel = Math.Clamp(gear.Channel, 0, _channels.Length - 1);
-            if (ui.Choice(T("settings.channel"), ref channel, _channels)) settings.Set(gear with { Channel = channel });
+            var channel = Math.Clamp(gear.Audio.Channel, 0, _channels.Length - 1);
+            if (ui.Choice(T("settings.channel"), ref channel, _channels)) settings.Set(gear.OnInput(gear.Audio.Device, channel));
         }
         if (_shares)
         {
@@ -180,11 +180,11 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         {
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
-            _peak = Math.Max(App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0, _peak * 0.92f);
+            _peak = Math.Max(App.Engine.IsRunning && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0, _peak * 0.92f);
             ui.Meter(T("settings.level"), Gui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
         }
-        var gain = gear.GainDb;
-        if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear with { GainDb = gain });
+        var gain = gear.Audio.GainDb;
+        if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));
 
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
@@ -202,8 +202,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         ui.BeginDisabled(seat is null);
         if (ui.Button(T("settings.guitars.calibrate")) && seat is not null) shell.Screens.Push(new SetupScreen(shell, SetupScreen.Step.Guitar, seat.Index));
         ui.EndDisabled();
-        ui.BeginDisabled(gear.Calibration is null);
-        if (ui.Button(T("gear.calibration.forget"))) settings.Set(gear with { Calibration = null });
+        ui.BeginDisabled(gear.Guitar.Calibration is null);
+        if (ui.Button(T("gear.calibration.forget"))) settings.Set(gear.WithCalibration(null));
         ui.EndDisabled();
         ui.EndRow();
 

@@ -30,18 +30,18 @@ public sealed class LessonTests : IDisposable
     [Fact]
     public void A_lesson_forces_only_what_it_names()
     {
-        var mine = new ViewSettings { Theory = TheoryLabels.Off, ScalePositions = false, GhostHands = false, Mode = ViewMode.Highway, FingerNumbers = false };
+        var mine = new ViewSettings { Theory = TheoryLabels.Off, Guitar = new GuitarViewSettings { ScalePositions = false, GhostHands = false, Mode = ViewMode.Highway, FingerNumbers = false } };
         Assert.Same(mine, Lessons.Apply(mine, LessonView.None));
 
         var scale = Lessons.Apply(mine, new LessonView { ScalePositions = true, Tab = true });
-        Assert.True(scale.ScalePositions);
+        Assert.True(scale.Guitar.ScalePositions);
         Assert.Equal(TheoryLabels.Names, scale.Theory); // scale positions need the labels
-        Assert.Equal(ViewMode.HighwayAndTab, scale.Mode);
-        Assert.False(scale.GhostHands);
+        Assert.Equal(ViewMode.HighwayAndTab, scale.Guitar.Mode);
+        Assert.False(scale.Guitar.GhostHands);
 
         var quiet = Lessons.Apply(new ViewSettings(), new LessonView { Theory = false, FingerNumbers = true });
         Assert.Equal(TheoryLabels.Off, quiet.Theory);
-        Assert.True(quiet.FingerNumbers);
-        Assert.Equal(ViewMode.Highway, quiet.Mode);
+        Assert.True(quiet.Guitar.FingerNumbers);
+        Assert.Equal(ViewMode.Highway, quiet.Guitar.Mode);
     }
 }

@@ -102,7 +102,7 @@ internal sealed class TunerPanel : IDisposable
         }
         var row = ui.Reserve(DiagramHeight);
         var width = Math.Min(DiagramWidth, row.W / _fingerings.Count);
-        var mirrored = _shell.App.Settings.ProfileOf(Seat).View.LeftHanded;
+        var mirrored = _shell.App.Settings.ProfileOf(Seat).View.Guitar.LeftHanded;
         ui.BeginDisabled(!sounding);
         for (var i = 0; i < _fingerings.Count; i++)
             ui.ChordDiagram(new RectF(row.X + i * width, row.Y, width, row.H).Inset(6, 0), default, _fingerings[i].Frets, _fingerings[i].Fingers, mirrored);
@@ -190,7 +190,7 @@ internal sealed class TunerPanel : IDisposable
         // Before a song there is no scrolling: the neck gives up height so the string buttons still fit.
         if (Checking) height = Math.Clamp(ui.Remaining - theme.RowHeight - theme.BodySize * 1.5f - 3 * theme.Gap, 16 * n, height);
         var area = ui.Reserve(height);
-        var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.LeftHanded, view.LowStringOnTop);
+        var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         // The string to tune: the locked one, else the one heard, else (before a song) the next still out of tune.
         int? active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
         if (active is null && Checking && !chromatic) active = _tuner.NextToPass;

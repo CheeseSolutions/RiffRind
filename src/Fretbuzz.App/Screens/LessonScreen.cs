@@ -220,7 +220,7 @@ internal sealed class LessonScreen : IScreen
         var context = _session.Context;
         var fh = Math.Min(LessonFigures.Height(figure, context, space.W), space.H - 60);
         var place = new RectF(space.X, space.Y + Math.Max(20, (space.H - fh) * 0.35f), space.W, fh);
-        LessonFigures.Draw(ui, place, figure, context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop, sounding);
+        LessonFigures.Draw(ui, place, figure, context, ShellContext.PaletteOf(Profile), Profile.View.Guitar.LowStringOnTop, sounding);
     }
 
     // ---- Read --------------------------------------------------------------------------------------------------
@@ -365,7 +365,7 @@ internal sealed class LessonScreen : IScreen
         if (step.Figure is { } figure)
         {
             var fh = Math.Min(LessonFigures.Height(figure, _session.Context, space.W), area.H * 0.45f);
-            LessonFigures.Draw(ui, new RectF(space.X, y, space.W, fh), figure, _session.Context, ShellContext.PaletteOf(Profile), Profile.View.LowStringOnTop, -1);
+            LessonFigures.Draw(ui, new RectF(space.X, y, space.W, fh), figure, _session.Context, ShellContext.PaletteOf(Profile), Profile.View.Guitar.LowStringOnTop, -1);
             y += fh + 20;
         }
         ui.BeginPanel(new RectF(space.X, y, space.W, area.Bottom - y));

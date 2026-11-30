@@ -11,7 +11,7 @@ public static class Lessons
     /// </summary>
     public static LessonContext ContextOf(SettingsStore settings, int player)
     {
-        var left = settings.ProfileOf(player).View.LeftHanded;
+        var left = settings.ProfileOf(player).View.Guitar.LeftHanded;
         if (player >= settings.Seats.Count) return LessonContext.Standard with { LeftHanded = left };
         var gear = settings.Seats[player].Gear;
         return new LessonContext(gear.Instrument, [.. settings.Machine.TuningOf(gear).Strings], left);
@@ -29,21 +29,25 @@ public static class Lessons
         else if (forced.Numerals == true) theory = TheoryLabels.NamesAndNumerals;
         // Scale positions are drawn only with the theory labels on.
         if (forced.ScalePositions == true && theory == TheoryLabels.Off) theory = TheoryLabels.Names;
-        var mode = view.Mode;
+        var guitar = view.Guitar;
+        var mode = guitar.Mode;
         if (forced.Tab == true && mode == ViewMode.Highway) mode = ViewMode.HighwayAndTab;
         if (forced.Tab == false && mode == ViewMode.HighwayAndTab) mode = ViewMode.Highway;
         // Hidden notes: the tab would give them away.
         if (forced.HideNotes == true) mode = ViewMode.Highway;
         return view with
         {
-            ShowFretNumbersOnNotes = forced.FretNumbers ?? view.ShowFretNumbersOnNotes,
-            FingerNumbers = forced.FingerNumbers ?? view.FingerNumbers,
-            GhostHands = forced.GhostHands ?? view.GhostHands,
-            ScalePositions = forced.ScalePositions ?? view.ScalePositions,
-            ScaleDegrees = forced.ScaleDegrees ?? view.ScaleDegrees,
             HideNotes = forced.HideNotes ?? false,
             Theory = theory,
-            Mode = mode,
+            Guitar = guitar with
+            {
+                ShowFretNumbersOnNotes = forced.FretNumbers ?? guitar.ShowFretNumbersOnNotes,
+                FingerNumbers = forced.FingerNumbers ?? guitar.FingerNumbers,
+                GhostHands = forced.GhostHands ?? guitar.GhostHands,
+                ScalePositions = forced.ScalePositions ?? guitar.ScalePositions,
+                ScaleDegrees = forced.ScaleDegrees ?? guitar.ScaleDegrees,
+                Mode = mode,
+            },
         };
     }
 }

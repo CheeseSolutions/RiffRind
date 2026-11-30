@@ -44,7 +44,7 @@ public sealed class LessonRun : IDisposable
         _song = song;
         _backing = backing;
         Seat = seat;
-        Chart = _own = new GuitarChart(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Hand);
+        Chart = _own = new GuitarChart(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Guitar.Hand);
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
@@ -191,7 +191,7 @@ public sealed class LessonRun : IDisposable
         // Every place up to the seat plays the one part, so the seat's detection finds it.
         session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song, [.. Enumerable.Repeat(0, Seat + 1)]);
         _part = session.Parts.Count > Seat ? session.Parts[Seat] : null;
-        if (_part is not null) Chart = _part.Chart;
+        if (_part is not null) Chart = (GuitarChart)_part.Chart;
         session.Clock?.Seek(0);
         _detection = _app.Detection(Seat);
         if (((GuitarPart)_song.Parts[0]).Notes.Exists(n => n.MaxBend > 0))

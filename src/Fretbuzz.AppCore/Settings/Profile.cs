@@ -18,13 +18,8 @@ public sealed record Profile
     public string Name { get; set; } = "";
 
     public ViewSettings View { get; set; } = new();
-    /// <summary>The hand fingerings are planned for: null for the classic rule (a finger per fret and one more,
-    /// anywhere on the neck), else a real hand of that size on a real neck (<see cref="Music.Guitar.HandReach"/>).</summary>
-    public Music.Guitar.HandSize? Hand { get; set; }
-    /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
-    public bool GuitarNavigation { get; set; } = true;
-    /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>
-    public bool ColorBlindStrings { get; set; }
+    /// <summary>What they chose as a guitar or bass player.</summary>
+    public GuitarPlaying Guitar { get; set; } = new();
     /// <summary>Verify what's played against the chart (M9).</summary>
     public bool Detection { get; set; } = true;
     public Strictness Strictness { get; set; } = Strictness.Lenient;
@@ -40,7 +35,20 @@ public sealed record Profile
     {
         Name = string.IsNullOrWhiteSpace(Name) ? "Player" : Name,
         View = (View ?? new()).Normalized(),
+        Guitar = Guitar ?? new(),
         Strictness = Enum.IsDefined(Strictness) ? Strictness : Strictness.Lenient,
         Parts = Parts ?? new(),
     };
+}
+
+/// <summary>A profile's choices that only mean something on a guitar or a bass.</summary>
+public sealed record GuitarPlaying
+{
+    /// <summary>The hand fingerings are planned for: null for the classic rule (a finger per fret and one more,
+    /// anywhere on the neck), else a real hand of that size on a real neck (<see cref="Music.Guitar.HandReach"/>).</summary>
+    public Music.Guitar.HandSize? Hand { get; set; }
+    /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
+    public bool Navigation { get; set; } = true;
+    /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>
+    public bool ColorBlindStrings { get; set; }
 }

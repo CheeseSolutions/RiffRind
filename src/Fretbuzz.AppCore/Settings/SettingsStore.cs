@@ -72,7 +72,7 @@ public sealed class SettingsStore
     /// </summary>
     public int ToneSeatOf(int player) => Math.Min(player, Math.Max(0, _seats.Count - 1));
     /// <summary>The neck of player k's gear, or the default neck for someone without one (a guest, someone watching).</summary>
-    public NeckSettings NeckOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear.Neck : DefaultNeck;
+    public NeckSettings NeckOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear.Guitar.Neck : DefaultNeck;
     private static readonly NeckSettings DefaultNeck = new();
 
     /// <summary>Adds a profile that isn't playing to the session, without an input (<see cref="Guests"/>).</summary>
@@ -196,7 +196,7 @@ public sealed class SettingsStore
     public Gear AddGear(string device, int channel, Music.Instrument? instrument = null, string? name = null)
     {
         var gear = NewGear(Machine.Gears, device, channel, instrument ?? Music.Instrument.Guitar, name, auto: false);
-        Set(Machine with { Gears = [.. Machine.Gears.Select(g => SameInput(g, gear) ? g with { Standby = true } : g), gear] });
+        Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.SharesInputWith(gear) ? g with { Standby = true } : g), gear] });
         return Machine.FindGear(gear.Id)!;
     }
 
@@ -205,10 +205,9 @@ public sealed class SettingsStore
         var kind = instrument == Music.Instrument.Bass ? "Bass" : "Guitar";
         var title = name ?? kind;
         for (var n = 2; name is null && gears.Any(g => g.Name == title); n++) title = $"{kind} {n}";
-        return new Gear
+        return Instruments.Of(instrument).NewGear(instrument) with
         {
-            Id = Gear.NewId(gears), Name = title, Device = device, Channel = channel, Instrument = instrument,
-            TuningId = Gear.StandardTuning(instrument).Id, Auto = auto,
+            Id = Gear.NewId(gears), Name = title, Auto = auto, Audio = new AudioInput { Device = device, Channel = channel },
         };
     }
 
@@ -216,7 +215,7 @@ public sealed class SettingsStore
 
     /// <summary>Makes a gear the one in use on its input.</summary>
     public void Use(Gear gear) =>
-        Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.Id == gear.Id ? g with { Standby = false } : SameInput(g, gear) ? g with { Standby = true } : g)] });
+        Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.Id == gear.Id ? g with { Standby = false } : g.SharesInputWith(gear) ? g with { Standby = true } : g)] });
 
     /// <summary>
     /// The tuner found a gear in a tuning (before a song): remembered, and the gear's tuning from now on. A tuning
@@ -237,10 +236,8 @@ public sealed class SettingsStore
                 tuning = made;
             }
         }
-        Set(machine.WithGear(gear with { Tuned = [.. strings], TunedCents = cents, TuningId = tuning?.Id ?? gear.TuningId }));
+        Set(machine.WithGear(gear with { Guitar = gear.Guitar with { Tuned = [.. strings], TunedCents = cents, TuningId = tuning?.Id ?? gear.Guitar.TuningId } }));
     }
-
-    private static bool SameInput(Gear a, Gear b) => a.Device == b.Device && a.Channel == b.Channel;
 
     /// <summary>
     /// Puts a profile on a seat. A profile that sits on another seat, or is a guest, swaps with this seat's (profiles
@@ -283,7 +280,7 @@ public sealed class SettingsStore
         {
             // A device made for this without a gear yet: here is its gear.
             foreach (var (id, description) in _inputs)
-                if (Gear.IsKnownDevice(id, description) && gears.All(g => g.Device != id))
+                if (Gear.IsKnownDevice(id, description) && gears.All(g => g.Audio.Device != id))
                     gears = [.. gears, NewGear(gears, id, 0, Music.Instrument.Guitar, null, auto: true)];
         }
 
@@ -299,8 +296,8 @@ public sealed class SettingsStore
             foreach (var g in gears)
             {
                 if (sitting.Count == EngineAbi.MaxInputs) break;
-                if (g.Standby || g.Device.Length == 0 || sitting.Any(s => SameInput(s, g))) continue;
-                if (_inputs is null || _inputs.Any(i => i.Id == g.Device)) sitting.Add(g);
+                if (g.Standby || g.Audio.Device.Length == 0 || sitting.Any(s => s.SharesInputWith(g))) continue;
+                if (_inputs is null || _inputs.Any(i => i.Id == g.Audio.Device)) sitting.Add(g);
             }
         }
 
@@ -320,7 +317,7 @@ public sealed class SettingsStore
             if (profile is null) { profile = NewProfile(null); created = true; }
             var gear = g.Profile == profile.Id ? g : g with { Profile = profile.Id };
             if (!ReferenceEquals(gear, g)) gears = [.. gears.Select(x => x.Id == gear.Id ? gear : x)];
-            seats.Add(new Seat(seats.Count, gear, profile));
+            seats.Add(new Seat(seats.Count, seats.Count, gear, profile)); // every gear has an audio input today: seat k is on engine input k
         }
 
         // The guests: those that exist and didn't get a seat.
@@ -439,11 +436,11 @@ public sealed class SettingsStore
     private sealed class PlayerSettings(SettingsStore store, int seat) : IPlayerSettings, IAudioJudgeSettings
     {
         private Seat? Seat => seat < store._seats.Count ? store._seats[seat] : null;
-        public int Input => Seat is null ? -1 : seat;
+        public int Input => Seat?.Input ?? -1;
         public bool Detection => Seat?.Profile.Detection ?? false;
         public Strictness Strictness => Seat?.Profile.Strictness ?? Strictness.Lenient;
         // The calibrated guitar: its noise floor (when measured on this input) and how far it sits from the tuning.
-        public double NoiseRms => Seat?.Gear.Calibration?.NoiseRms ?? 0;
-        public double TuningOffsetCents => Seat?.Gear.Calibration?.TuningOffsetCents ?? 0;
+        public double NoiseRms => Seat?.Gear.Guitar.Calibration?.NoiseRms ?? 0;
+        public double TuningOffsetCents => Seat?.Gear.Guitar.Calibration?.TuningOffsetCents ?? 0;
     }
 }

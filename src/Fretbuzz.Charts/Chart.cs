@@ -30,6 +30,9 @@ public class Chart
     /// <summary>Chord names and degrees, keys, scales and progressions (<see cref="ChartTheory"/>).</summary>
     public ChartTheory Theory { get; }
 
+    /// <summary>What of its player it was prepared for (<see cref="ChartFactory"/>).</summary>
+    public PlayedBy PlayedBy { get; init; } = PlayedBy.Anyone;
+
     public Chart(Song song, Part part) : this(song, part, null) { }
 
     /// <param name="theory">The part's theory when the instrument has its own; null: worked out from the pitches.</param>

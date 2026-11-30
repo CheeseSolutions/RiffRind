@@ -1,3 +1,4 @@
+using Fretbuzz.Songs;
 using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Analysis.Detection;
@@ -36,13 +37,13 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         store.Set(store.Machine with { Backend = BackendKind.Jack, OutputDevice = "speakers", Frames = 128, Mute = true, DefaultTone = "Crunch" });
         var gear = store.AddGear("cable", 1, Instrument.Bass, "P-Bass");
-        store.Set(gear with { GainDb = 6.5f, Tone = "Bass", Calibration = new GuitarProfile { Name = "x", NoiseRms = 0.001 } });
+        store.Set((gear with { Tone = "Bass" }).WithGain(6.5f).WithCalibration(new GuitarProfile { Name = "x", NoiseRms = 0.001 }));
         var loaded = Reloaded(store);
         Assert.Equal(store.Machine, loaded.Machine);
         var read = Assert.Single(loaded.Machine.Gears);
-        Assert.Equal(("P-Bass", "cable", 1, 6.5f, Instrument.Bass, "Bass"), (read.Name, read.Device, read.Channel, read.GainDb, read.Instrument, read.Tone));
+        Assert.Equal(("P-Bass", "cable", 1, 6.5f, Instrument.Bass, "Bass"), (read.Name, read.Audio.Device, read.Audio.Channel, read.Audio.GainDb, read.Instrument, read.Tone));
         Assert.Equal(Instrument.Bass, loaded.Machine.TuningOf(read).Instrument);
-        Assert.Equal(0.001, read.Calibration!.NoiseRms);
+        Assert.Equal(0.001, read.Guitar.Calibration!.NoiseRms);
         Assert.Contains("\"Jack\"", File.ReadAllText(_paths.MachineFile)); // enums as names: readable and stable
     }
 
@@ -51,9 +52,9 @@ public sealed class SettingsTests : IDisposable
     {
         var store = new SettingsStore(_paths);
         var profile = store.Profiles[0];
-        Assert.Null(profile.Hand);                                      // the classic rule unless chosen
-        store.Set(profile with { Hand = Music.Guitar.HandSize.Large });
-        Assert.Equal(Music.Guitar.HandSize.Large, Reloaded(store).Profiles[0].Hand);
+        Assert.Null(profile.Guitar.Hand);                                      // the classic rule unless chosen
+        store.Set(profile with { Guitar = profile.Guitar with { Hand = Music.Guitar.HandSize.Large } });
+        Assert.Equal(Music.Guitar.HandSize.Large, Reloaded(store).Profiles[0].Guitar.Hand);
     }
 
     [Fact]
@@ -177,19 +178,17 @@ public sealed class SettingsTests : IDisposable
         var gear = store.AddGear("cable", 0);
         Assert.Equal(new NeckSettings(), store.NeckOf(0));
         Assert.Equal(new NeckSettings(), store.NeckOf(3)); // nobody there: the default neck
-        store.Set(store.Machine.FindGear(gear.Id)! with
-        {
-            // Out of range by hand: repaired. A radius of 0 is a flat board.
-            Neck = new NeckSettings { Preset = NeckSettings.Custom, NutRadiusMm = 0, BridgeRadiusMm = 5000, ThicknessMm = 99, CurveScale = 0, Frets = 40 },
-        });
+        // Out of range by hand: repaired. A radius of 0 is a flat board.
+        store.Set(store.Machine.FindGear(gear.Id)!.WithNeck(
+            new NeckSettings { Preset = NeckSettings.Custom, NutRadiusMm = 0, BridgeRadiusMm = 5000, ThicknessMm = 99, CurveScale = 0, Frets = 40 }));
         var profile = store.Seats[0].Profile;
-        store.Set(profile with { View = profile.View with { Facing = NeckFacing.Toward, StringPress = false, RingingStrings = false, NoteSpeed = 900 } });
+        store.Set(profile with { View = profile.View.WithGuitar(g => g with { Facing = NeckFacing.Toward, StringPress = false, RingingStrings = false }) with { NoteSpeed = 900 } });
         var loaded = Reloaded(store);
         var neck = loaded.NeckOf(0);
         Assert.True(neck.IsCustom);
         Assert.Equal((0f, 0f, 28f, 1f, 27), (neck.NutRadiusMm, neck.BridgeRadiusMm, neck.ThicknessMm, neck.CurveScale, neck.Frets));
         var view = loaded.Seats[0].Profile.View;
-        Assert.Equal((NeckFacing.Toward, false, false, true, 20f), (view.Facing, view.StringPress, view.RingingStrings, view.StringBends, view.NoteSpeed));
+        Assert.Equal((NeckFacing.Toward, false, false, true, 20f), (view.Guitar.Facing, view.Guitar.StringPress, view.Guitar.RingingStrings, view.Guitar.StringBends, view.NoteSpeed));
     }
 
     [Fact]
@@ -200,18 +199,18 @@ public sealed class SettingsTests : IDisposable
         var profile = store.Seats[0].Profile;
         store.Set(profile with
         {
-            Name = "Anna", Strictness = Strictness.Strict, ColorBlindStrings = true,
-            View = profile.View with { LeftHanded = true, Mode = ViewMode.Tab }, Parts = new() { ["song#0"] = "Bass" },
+            Name = "Anna", Strictness = Strictness.Strict, Guitar = profile.Guitar with { ColorBlindStrings = true },
+            View = profile.View.WithGuitar(g => g with { LeftHanded = true, Mode = ViewMode.Tab }), Parts = new() { ["song#0"] = "Bass" },
         });
-        store.Set(store.Machine.FindGear(gear.Id)! with { Calibration = new GuitarProfile { Name = "cal", NoiseRms = 0.002 } });
+        store.Set(store.Machine.FindGear(gear.Id)!.WithCalibration(new GuitarProfile { Name = "cal", NoiseRms = 0.002 }));
         var loaded = Reloaded(store);
         var read = loaded.Seats[0].Profile;
-        Assert.Equal(("Anna", Strictness.Strict, true, true, ViewMode.Tab), (read.Name, read.Strictness, read.ColorBlindStrings, read.View.LeftHanded, read.View.Mode));
+        Assert.Equal(("Anna", Strictness.Strict, true, true, ViewMode.Tab), (read.Name, read.Strictness, read.Guitar.ColorBlindStrings, read.View.Guitar.LeftHanded, read.View.Guitar.Mode));
         Assert.Equal("Bass", read.Parts["song#0"]);
         var judge = loaded.AudioJudge(0);
         Assert.True(loaded.Player(0).Detection);
         Assert.Equal((0, Strictness.Strict, 0.002, 0.0), (judge.Input, judge.Strictness, judge.NoiseRms, judge.TuningOffsetCents));
-        Assert.Equal("cal", loaded.Seats[0].Gear.Calibration?.Name);
+        Assert.Equal("cal", loaded.Seats[0].Gear.Guitar.Calibration?.Name);
     }
 
     [Fact]
@@ -222,9 +221,9 @@ public sealed class SettingsTests : IDisposable
         var dropD = TuningPresets.All.First(t => t.Name.Contains("Drop D") && t.Instrument == Instrument.Guitar);
         store.MarkTuned(gear.Id, Instrument.Guitar, dropD.Strings, -12);
         var tuned = store.Machine.FindGear(gear.Id)!;
-        Assert.Equal(dropD.Id, tuned.TuningId);
-        Assert.Equal(dropD.Strings, tuned.Tuned);
-        Assert.Equal(-12, tuned.TunedCents);
+        Assert.Equal(dropD.Id, tuned.Guitar.TuningId);
+        Assert.Equal(dropD.Strings, tuned.Guitar.Tuned);
+        Assert.Equal(-12, tuned.Guitar.TunedCents);
 
         // A tuning no list has becomes one of the user's own.
         int[] odd = [38, 45, 50, 55, 59, 62];
@@ -237,14 +236,15 @@ public sealed class SettingsTests : IDisposable
     public void A_gear_follows_one_rule_for_its_instrument_and_tuning()
     {
         var store = new SettingsStore(_paths);
-        var gear = store.AddGear("cable", 0) with { Tuned = [40, 45, 50, 55, 59, 64] };
+        var gear = store.AddGear("cable", 0);
+        gear = gear with { Guitar = gear.Guitar with { Tuned = [40, 45, 50, 55, 59, 64] } };
         var bassDrop = TuningPresets.All.First(t => t.Instrument == Instrument.Bass && t.Name == "Drop D");
         // A preset of the other instrument brings its instrument along.
         var bass = gear.WithTuning(bassDrop);
-        Assert.Equal((Instrument.Bass, bassDrop.Id), (bass.Instrument, bass.TuningId));
+        Assert.Equal((Instrument.Bass, bassDrop.Id), (bass.Instrument, bass.Guitar.TuningId));
         // Another instrument starts in its standard tuning and forgets what the tuner found.
         var guitar = bass.WithInstrument(Instrument.Guitar);
-        Assert.Equal((TuningPresets.Default.Id, (int[]?)null), (guitar.TuningId, guitar.Tuned));
+        Assert.Equal((TuningPresets.Default.Id, (int[]?)null), (guitar.Guitar.TuningId, guitar.Guitar.Tuned));
         // A custom tuning keeps the gear's instrument.
         var custom = new CustomTuningData("Mine", Instrument.Bass, "C1 G1 C2 F2").ToTuning()!;
         Assert.Equal(Instrument.Guitar, guitar.WithTuning(custom).Instrument);
@@ -307,5 +307,37 @@ public sealed class SettingsTests : IDisposable
     {
         var root = Path.GetDirectoryName(_paths.ConfigDirectory)!;
         if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+    }
+}
+
+public class InstrumentsTests
+{
+    [Fact]
+    public void A_gear_starts_on_the_part_of_its_instrument()
+    {
+        var support = Instruments.Of(InstrumentKind.Guitar);
+        Assert.Same(support, Instruments.Of(Instrument.Bass)); // a bass is of the guitar kind
+        var (guitar, bass) = (support.NewGear(Instrument.Guitar), support.NewGear(Instrument.Bass));
+        Assert.Equal(TuningPresets.StandardPitches(Instrument.Bass, 4), new MachineSettings().TuningOf(bass).Strings);
+        PartRole[] roles = [PartRole.Bass, PartRole.Rhythm, PartRole.Lead];
+        Assert.Equal(2, support.DefaultPart(guitar, roles));
+        Assert.Equal(0, support.DefaultPart(bass, roles));
+        Assert.Equal(1, support.DefaultPart(guitar, [PartRole.Bass, PartRole.Rhythm])); // no lead: the first that isn't the bass's
+        Assert.Equal(0, support.DefaultPart(guitar, [PartRole.Bass]));
+        Assert.Equal(-1, support.DefaultPart(guitar, []));
+    }
+
+    [Fact]
+    public void A_seat_tunes_up_only_for_another_tuning_than_it_was_last_found_in()
+    {
+        var support = Instruments.Of(InstrumentKind.Guitar);
+        int[] dropD = [38, 45, 50, 55, 59, 64];
+        var part = new Fretbuzz.Songs.Guitar.GuitarPart { Tuning = dropD, CentOffset = -10, Capo = 2 };
+        var gear = support.NewGear(Instrument.Guitar) with { Id = "g" };
+        var need = support.TuneUp(new Seat(1, 1, gear, new Profile()), part);
+        Assert.Equal((1, "g", dropD, -10.0, 2), (need!.Seat, need.Gear, need.Strings, need.Cents, need.Capo));
+        var tuned = gear with { Guitar = gear.Guitar with { Tuned = dropD, TunedCents = -9 } };
+        Assert.Null(support.TuneUp(new Seat(1, 1, tuned, new Profile()), part));
+        Assert.NotNull(support.TuneUp(new Seat(1, 1, tuned with { Guitar = tuned.Guitar with { TunedCents = 5 } }, new Profile()), part));
     }
 }

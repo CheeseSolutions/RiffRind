@@ -93,7 +93,7 @@ public sealed class LatencyCalibration : IDisposable
         _onsets.Clear();
         var machine = _settings.Machine;
         // The guitar must not be heard: the player would line up its sound with the click instead of the strum.
-        for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, -150);
+        for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, -150);
         if (WithGuitar)
         {
             _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Seat)));
@@ -122,7 +122,7 @@ public sealed class LatencyCalibration : IDisposable
     {
         var machine = _settings.Machine;
         if (Test != LatencyTest.None || _tap is not null || _clicks is not null)
-            for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, k, _settings.Seats[k].Gear.GainDb);
+            for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, _settings.Seats[k].Gear.Audio.GainDb);
         _tap?.Dispose();
         _tap = null;
         _detector = null;

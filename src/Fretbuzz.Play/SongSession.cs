@@ -47,8 +47,8 @@ public sealed class SongSession : IDisposable
     /// Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.
     /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
     /// </summary>
-    /// <param name="hands">The hand each player's fingering is planned for (<see cref="GuitarChart.Hand"/>; missing: the classic rule).</param>
-    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<Music.Guitar.HandSize?>? hands = null)
+    /// <param name="players">What each player's chart is prepared for (<see cref="PlayedBy"/>; missing: anyone).</param>
+    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<PlayedBy?>? players = null)
     {
         if (!ReferenceEquals(Song, song))
         {
@@ -67,7 +67,7 @@ public sealed class SongSession : IDisposable
             Clock ??= new SilentClock(song.Length);
             Clock.Speed = _speed;
         }
-        SetParts(tracks ?? [DefaultTrack(song)], hands);
+        SetParts(tracks ?? [DefaultTrack(song)], players);
     }
 
     /// <summary>The first lead part (<paramref name="bass"/>: the first bass part), else the first part; −1 without tracks.</summary>
@@ -79,10 +79,10 @@ public sealed class SongSession : IDisposable
     }
 
     /// <summary>
-    /// The track each player plays, and the hand their fingering is planned for (missing: the classic rule). Players on
-    /// the same track with the same hand share one chart; unknown tracks are left out.
+    /// The track each player plays, and what their chart is prepared for (missing: anyone). Players on the same
+    /// track for whom that is the same share one chart; unknown tracks are left out.
     /// </summary>
-    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<Music.Guitar.HandSize?>? hands = null)
+    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<PlayedBy?>? players = null)
     {
         var parts = new List<SongPart>();
         if (Song is { } song)
@@ -91,10 +91,10 @@ public sealed class SongSession : IDisposable
                 var index = tracks[k];
                 if (index < 0 || index >= song.Parts.Count) index = DefaultTrack(song);
                 if (index < 0) break;
-                var hand = hands is not null && k < hands.Count ? hands[k] : null;
-                var track = (GuitarPart)song.Parts[index];
-                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, track) && p.Chart.Hand == hand)?.Chart
-                    ?? new GuitarChart(song, track, hand);
+                var player = players is not null && k < players.Count && players[k] is { } given ? given : PlayedBy.Anyone;
+                var track = song.Parts[index];
+                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, track) && p.Chart.PlayedBy == player)?.Chart
+                    ?? ChartFactory.Make(song, track, player);
                 parts.Add(new SongPart(k, index, track, chart));
             }
         Parts = parts;
@@ -251,4 +251,4 @@ public sealed class SongSession : IDisposable
 }
 
 /// <summary>What one player plays of the song: a track and its prepared chart.</summary>
-public sealed record SongPart(int Player, int TrackIndex, GuitarPart Track, GuitarChart Chart);
+public sealed record SongPart(int Player, int TrackIndex, Part Track, Chart Chart);

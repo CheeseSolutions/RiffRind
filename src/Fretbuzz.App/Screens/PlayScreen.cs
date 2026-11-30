@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Play;
 using System.Numerics;
 using Fretbuzz.AppCore;
@@ -212,7 +213,7 @@ internal sealed class PlayScreen : IScreen
                 // Everyone's view steps on (who wants another one sets it in their profile).
                 if (k >= app.Settings.Players.Count && k > 0) break;
                 var profile = app.Settings.ProfileOf(k);
-                app.Settings.Set(profile with { View = profile.View with { Mode = (ViewMode)(((int)profile.View.Mode + 1) % Modes) } });
+                app.Settings.Set(profile with { View = profile.View.WithGuitar(g => g with { Mode = (ViewMode)(((int)g.Mode + 1) % Modes) }) });
             }
         if (_practice is { } practice)
         {
@@ -233,7 +234,7 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.NeckOf(p.Index));
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), (GuitarChart)part.Chart, time, Shown(p.Index), app.Settings.NeckOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.

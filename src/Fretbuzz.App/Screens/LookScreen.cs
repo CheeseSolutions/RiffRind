@@ -58,14 +58,14 @@ internal sealed class LookScreen : IScreen
         foreach (var p in settings.Profiles)
             if (p.Id == _profileId) profile = p;
         var gear = _gearId is null ? null : settings.Machine.FindGear(_gearId);
-        var neck = gear?.Neck ?? DefaultNeck;
+        var neck = gear?.Guitar.Neck ?? DefaultNeck;
 
         // The demo for the gear's instrument, going round; one passage alone when one is chosen.
         var strings = gear is null ? 6 : Math.Clamp(settings.Machine.TuningOf(gear).StringCount, 4, 8);
-        if (_chart is null || strings != _strings || profile.Hand != _hand)
+        if (_chart is null || strings != _strings || profile.Guitar.Hand != _hand)
         {
             var song = DemoChart.Build(_strings = strings);
-            _chart = new GuitarChart(song, (GuitarPart)song.Parts[0], _hand = profile.Hand);
+            _chart = new GuitarChart(song, (GuitarPart)song.Parts[0], _hand = profile.Guitar.Hand);
         }
         _time += _shell.Dt;
         double from = 0, to = DemoChart.Length;
@@ -96,7 +96,7 @@ internal sealed class LookScreen : IScreen
 
         var preview = new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H);
         if (double.IsNaN(_time)) _time = _passage > 0 ? DemoChart.Scenes[_passage - 1].Start - 1.5 : 0;
-        _views.Draw(ui, ui.Px(preview), _chart, _time, profile.View.Mode == ViewMode.Highway ? profile : Shown(profile), neck);
+        _views.Draw(ui, ui.Px(preview), _chart, _time, profile.View.Guitar.Mode == ViewMode.Highway ? profile : Shown(profile), neck);
 
         ui.HintBar(Hints);
         if (active && ui.Back()) _shell.Screens.Pop();
@@ -127,15 +127,15 @@ internal sealed class LookScreen : IScreen
         if (!ReferenceEquals(profile, _shownOf))
         {
             _shownOf = profile;
-            _shown = profile with { View = profile.View with { Mode = ViewMode.Highway } };
+            _shown = profile with { View = profile.View.WithGuitar(g => g with { Mode = ViewMode.Highway }) };
         }
         return _shown!;
     }
 
     private void DrawView(Gui ui, SettingsStore settings, Profile p)
     {
-        var view = p.View;
-        void Set(ViewSettings next) => settings.Set(p with { View = next });
+        var view = p.View.Guitar;
+        void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
         var facing = (int)view.Facing;
         if (ui.Choice(_shell.T("look.facing"), ref facing, _facings)) Set(view with { Facing = (AppCore.NeckFacing)facing });
         var left = view.LeftHanded;
@@ -145,8 +145,8 @@ internal sealed class LookScreen : IScreen
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
         // How far the fingers reach: the classic rule, or a real hand on a real neck (0: classic, then small to large).
-        var reach = p.Hand is { } size ? 1 + (int)size : 0;
-        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Hand = reach == 0 ? null : (Music.Guitar.HandSize)(reach - 1) });
+        var reach = p.Guitar.Hand is { } size ? 1 + (int)size : 0;
+        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Guitar = p.Guitar with { Hand = reach == 0 ? null : (Music.Guitar.HandSize)(reach - 1) } });
         var fingers = view.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var press = view.StringPress;
@@ -155,7 +155,7 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("look.bends"), ref bends)) Set(view with { StringBends = bends });
         var ringing = view.RingingStrings;
         if (ui.Toggle(_shell.T("look.ringing"), ref ringing)) Set(view with { RingingStrings = ringing });
-        ui.BeginDisabled(view.Theory == TheoryLabels.Off);
+        ui.BeginDisabled(p.View.Theory == TheoryLabels.Off);
         var scales = view.ScalePositions;
         if (ui.Toggle(_shell.T("look.scales"), ref scales)) Set(view with { ScalePositions = scales });
         var degrees = view.ScaleDegrees;
@@ -163,14 +163,14 @@ internal sealed class LookScreen : IScreen
         ui.EndDisabled();
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(_shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
-        var speed = view.NoteSpeed;
-        if (ui.Slider(_shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) Set(view with { NoteSpeed = speed });
+        var speed = p.View.NoteSpeed;
+        if (ui.Slider(_shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) settings.Set(p with { View = p.View with { NoteSpeed = speed } });
     }
 
     private void DrawNeck(Gui ui, SettingsStore settings, Gear gear)
     {
-        var neck = gear.Neck;
-        void Set(NeckSettings next) => settings.Set(gear with { Neck = next });
+        var neck = gear.Guitar.Neck;
+        void Set(NeckSettings next) => settings.Set(gear.WithNeck(next));
         var presets = NeckShape.Presets;
         var preset = Necks.PresetIndex(neck); // past the presets: custom
         if (ui.Dropdown(_shell.T("look.neck.shape"), ref preset, _necks))

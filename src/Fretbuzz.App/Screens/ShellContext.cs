@@ -72,7 +72,7 @@ internal sealed class ShellContext
     public string Say(Problem problem) => Texts.Say(Ui.Strings, problem);
 
     /// <summary>The string colours <paramref name="profile"/> wants.</summary>
-    public static StringPalette PaletteOf(Profile profile) => profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+    public static StringPalette PaletteOf(Profile profile) => profile.Guitar.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
 
     /// <summary>
     /// Reads <paramref name="entry"/> in the background, then plays it on the Play screen (after the tuner, when a

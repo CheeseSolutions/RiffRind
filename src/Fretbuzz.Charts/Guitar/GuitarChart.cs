@@ -48,6 +48,7 @@ public sealed class GuitarChart : Chart
     {
         Track = track;
         Hand = hand;
+        PlayedBy = new PlayedBy(hand);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];

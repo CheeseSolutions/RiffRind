@@ -1,3 +1,5 @@
+using Fretbuzz.Charts;
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play;
 using Fretbuzz.Formats.All;
@@ -35,14 +37,15 @@ public sealed class SongSessionTests : IDisposable
     [Fact]
     public void Players_on_one_part_share_its_chart_only_with_the_same_hand()
     {
-        _session.Open(_entry, _song, [0, 0, 0], [null, Music.Guitar.HandSize.Small, null]);
+        _session.Open(_entry, _song, [0, 0, 0], [null, new PlayedBy(Music.Guitar.HandSize.Small), null]);
         var parts = _session.Parts;
         Assert.Same(parts[0].Chart, parts[2].Chart);
         Assert.NotSame(parts[0].Chart, parts[1].Chart);
-        Assert.Null(parts[0].Chart.Hand);
-        Assert.Equal(Music.Guitar.HandSize.Small, parts[1].Chart.Hand);
-        Assert.True(parts[1].Chart.Fingering.Reach.Real);
-        Assert.False(parts[0].Chart.Fingering.Reach.Real);
+        var (classic, small) = ((GuitarChart)parts[0].Chart, (GuitarChart)parts[1].Chart);
+        Assert.Null(classic.Hand);
+        Assert.Equal(Music.Guitar.HandSize.Small, small.Hand);
+        Assert.True(small.Fingering.Reach.Real);
+        Assert.False(classic.Fingering.Reach.Real);
     }
 
     [Fact]

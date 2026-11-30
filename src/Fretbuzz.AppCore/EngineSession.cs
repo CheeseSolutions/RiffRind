@@ -73,7 +73,7 @@ public sealed class EngineSession
     {
         var machine = _settings.Machine;
         var seats = _settings.Seats;
-        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, k, seats[k].Gear.GainDb);
+        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
         Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
     }
@@ -108,8 +108,8 @@ public sealed class EngineSession
         _seats = seats;
         // Only what changed: a screen may have overridden a level meanwhile (the tuner mutes, calibration silences the guitar).
         for (var k = 0; k < seats.Count; k++)
-            if (k >= before.Count || seats[k].Gear.GainDb != before[k].Gear.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
-                Engine.SetParam(ParamId.InputGainDb, k, seats[k].Gear.GainDb);
+            if (k >= before.Count || seats[k].Gear.Audio.GainDb != before[k].Gear.Audio.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
+                Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
         if (machine.OutputVolumeDb != previous.OutputVolumeDb) Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
 
@@ -122,7 +122,7 @@ public sealed class EngineSession
         }
         var sameInputs = seats.Count == before.Count;
         for (var k = 0; sameInputs && k < seats.Count; k++)
-            sameInputs = seats[k].Gear.Device == before[k].Gear.Device && seats[k].Gear.Channel == before[k].Gear.Channel;
+            sameInputs = seats[k].Gear.Audio.Device == before[k].Gear.Audio.Device && seats[k].Gear.Audio.Channel == before[k].Gear.Audio.Channel;
         var same = sameInputs && machine.Frames == previous.Frames && machine.AllowSharedMode == previous.AllowSharedMode
             && machine.OutputDevice == previous.OutputDevice;
         if (same || !machine.IsConfigured) return;

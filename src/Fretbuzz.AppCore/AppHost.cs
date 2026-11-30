@@ -80,7 +80,7 @@ public sealed class AppHost : IDisposable
 
     /// <summary>Note detection for seat <paramref name="seat"/> while the song plays (dispose it with the play screen).</summary>
     public PlayDetection Detection(int seat) =>
-        new(Session, Settings.Player(seat), new AudioNoteJudge(Engine.Engine, () => Engine.Status, Settings.AudioJudge(seat)), seat);
+        new(Session, Settings.Player(seat), Instruments.Of(Settings.Seats, seat).Judge(this, seat), seat);
 
     /// <summary>
     /// Starts a detection take of <paramref name="detection"/>'s seat (what it hears, aligned to the chart) in the
@@ -117,7 +117,7 @@ public sealed class AppHost : IDisposable
             tracks[k] = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
             if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Parts.Select(t => t.Name).ToList(), song.Parts.Select(t => t.Role).ToList(), k);
         }
-        Session.Open(entry, song, tracks, [.. players.Select(p => p.Hand)]);
+        Session.Open(entry, song, tracks, [.. players.Select((p, k) => Instruments.Of(Settings.Seats, k).PlayedBy(p))]);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
         for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {
@@ -129,8 +129,8 @@ public sealed class AppHost : IDisposable
     }
 
     /// <summary>
-    /// The part player k starts on for a song: what its profile played last, else the first bass part for a bass,
-    /// else the first lead part, else the first part. −1 without tracks.
+    /// The part player k starts on for a song: what its profile played last, else the default of its gear's kind of
+    /// instrument (<see cref="InstrumentSupport.DefaultPart"/>). −1 without tracks.
     /// </summary>
     public int DefaultPart(LibraryEntry entry, IReadOnlyList<string> names, IReadOnlyList<PartRole> roles, int seat)
     {
@@ -138,12 +138,11 @@ public sealed class AppHost : IDisposable
         var players = Settings.Players;
         if (seat < players.Count && players[seat].Parts.TryGetValue(entry.Key, out var last))
             for (var i = 0; i < names.Count; i++) if (names[i] == last) return i;
-        var bass = seat < seats.Count && seats[seat].Gear.Instrument == Music.Instrument.Bass;
-        for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == PartRole.Bass : roles[i] == PartRole.Lead) return i;
-        if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != PartRole.Bass) return i;
-        return names.Count > 0 ? 0 : -1;
+        // (Nobody sits there: someone watching sees what a guitar would play.)
+        return seat < seats.Count ? Instruments.Of(seats[seat].Gear).DefaultPart(seats[seat].Gear, roles) : Watching.DefaultPart(Watching.NewGear(Music.Instrument.Guitar), roles);
     }
 
+    private static readonly InstrumentSupport Watching = Instruments.Of(Music.InstrumentKind.Guitar);
     private readonly HashSet<string> _skippedTunings = [];
 
     /// <summary>
@@ -158,11 +157,7 @@ public sealed class AppHost : IDisposable
         foreach (var seat in Settings.Seats)
         {
             if (seat.Index >= parts.Count) break;
-            var track = parts[seat.Index].Track;
-            if (track.Tuning.Length == 0) continue;
-            var need = new TuneUp(seat.Index, seat.Gear.Id, track.Instrument, track.Tuning, track.CentOffset, track.Capo);
-            var tuned = seat.Gear.Tuned is { } t && t.AsSpan().SequenceEqual(track.Tuning) && Math.Abs(seat.Gear.TunedCents - track.CentOffset) <= TuneUp.ToleranceCents;
-            if (!tuned && !_skippedTunings.Contains(need.Key)) list.Add(need);
+            if (Instruments.Of(seat.Gear).TuneUp(seat, parts[seat.Index].Track) is { } need && !_skippedTunings.Contains(need.Key)) list.Add(need);
         }
         return list;
     }

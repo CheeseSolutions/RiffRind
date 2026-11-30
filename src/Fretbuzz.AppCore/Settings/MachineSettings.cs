@@ -84,7 +84,7 @@ public sealed record MachineSettings
     /// <summary>The tuning a gear is in (standard for its instrument if the tuning is gone).</summary>
     public Tuning TuningOf(Gear gear)
     {
-        foreach (var t in Tunings) if (t.Id == gear.TuningId) return t;
+        foreach (var t in Tunings) if (t.Id == gear.Guitar.TuningId) return t;
         return Gear.StandardTuning(gear.Instrument);
     }
     /// <summary>Whether <paramref name="gear"/> can play a part for <paramref name="instrument"/> in <paramref name="strings"/> as it is tuned now.</summary>
@@ -174,8 +174,8 @@ public sealed record MachineSettings
         };
         for (var k = 0; k < config.InputCount; k++)
         {
-            config.Inputs[k].Device = seats[k].Gear.Device;
-            config.Inputs[k].Channel = seats[k].Gear.Channel;
+            config.Inputs[seats[k].Input].Device = seats[k].Gear.Audio.Device;
+            config.Inputs[seats[k].Input].Channel = seats[k].Gear.Audio.Channel;
         }
         return config;
     }

@@ -13,13 +13,38 @@ public enum TheoryLabels { Off, Names, NamesAndNumerals }
 public enum NeckFacing { Away, Toward }
 
 /// <summary>
-/// How a player wants to see the chart (saved in their profile). The screens turn it into the views' own options
-/// (<c>Fretbuzz.Views.ViewOptions</c>) and the split between highway and tab (<see cref="Mode"/>).
+/// How a player wants to see a chart, whatever they play (saved in their profile); what only an instrument's views
+/// have is in a block of its own (<see cref="Guitar"/>). The screens turn it into the views' own options.
 /// </summary>
 public sealed record ViewSettings
 {
     /// <summary>World units per second the notes travel; higher spreads them out.</summary>
     public float NoteSpeed { get; set; } = 9f;
+    public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
+    /// <summary>No notes, only the instrument and the beat (a lesson's transcribing by ear; never saved).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HideNotes { get; set; }
+    /// <summary>The highway and the tab.</summary>
+    public GuitarViewSettings Guitar { get; set; } = new();
+
+    /// <summary>With the guitar's views changed by <paramref name="change"/>.</summary>
+    public ViewSettings WithGuitar(Func<GuitarViewSettings, GuitarViewSettings> change) => this with { Guitar = change(Guitar) };
+
+    /// <summary>Repairs what a hand-edited file put out of range.</summary>
+    internal ViewSettings Normalized() => this with
+    {
+        NoteSpeed = float.IsFinite(NoteSpeed) ? Math.Clamp(NoteSpeed, 4, 20) : 9,
+        Theory = Enum.IsDefined(Theory) ? Theory : TheoryLabels.NamesAndNumerals,
+        Guitar = (Guitar ?? new()).Normalized(),
+    };
+}
+
+/// <summary>
+/// How a player wants to see a guitar or bass chart: the highway's switches, the tab's, and the split between the
+/// two (<see cref="Mode"/>). The screens turn it into <c>Fretbuzz.Views.ViewOptions</c>.
+/// </summary>
+public sealed record GuitarViewSettings
+{
     /// <summary>Mirror the neck: low frets on the right.</summary>
     public bool LeftHanded { get; set; }
     /// <summary>Draw the lowest-pitched string on top (as you look down at the guitar) instead of at the bottom.</summary>
@@ -30,14 +55,10 @@ public sealed record ViewSettings
     public float TabSpeed { get; set; } = 220f;
     /// <summary>Technical tab: show fretting fingers next to the fret numbers.</summary>
     public bool ShowFingers { get; set; } = true;
-    public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
-    /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="Theory"/> on).</summary>
+    /// <summary>Highway: the scale of the passage being played ghosted on the strings (needs <see cref="ViewSettings.Theory"/> on).</summary>
     public bool ScalePositions { get; set; } = true;
     /// <summary>Highway: the scale outlines carry their degree ("1", "♭3").</summary>
     public bool ScaleDegrees { get; set; }
-    /// <summary>Highway: no notes, only the neck and the beat (a lesson's transcribing by ear; never saved).</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool HideNotes { get; set; }
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool GhostHands { get; set; } = true;
     /// <summary>Highway: which finger presses each note, a number on a white disc (at the ghost fingertip, else mid-fret).</summary>
@@ -51,13 +72,10 @@ public sealed record ViewSettings
     /// <summary>Highway: a fretted string is pressed down to the board behind its fret wire.</summary>
     public bool StringPress { get; set; } = true;
 
-    /// <summary>Repairs what a hand-edited file put out of range.</summary>
-    internal ViewSettings Normalized() => this with
+    internal GuitarViewSettings Normalized() => this with
     {
-        NoteSpeed = float.IsFinite(NoteSpeed) ? Math.Clamp(NoteSpeed, 4, 20) : 9,
         TabSpeed = float.IsFinite(TabSpeed) ? Math.Clamp(TabSpeed, 80, 600) : 220,
         Mode = Enum.IsDefined(Mode) ? Mode : ViewMode.Highway,
-        Theory = Enum.IsDefined(Theory) ? Theory : TheoryLabels.NamesAndNumerals,
         Facing = Enum.IsDefined(Facing) ? Facing : NeckFacing.Away,
     };
 }

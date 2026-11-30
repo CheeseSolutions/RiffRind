@@ -166,7 +166,7 @@ internal sealed class SetupScreen : IScreen
         ref readonly var status = ref App.Engine.Status;
         foreach (var seat in seats)
         {
-            var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
+            var peak = Running && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0;
             _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
             var level = _peaks[seat.Index];
             if (level > 0.03f && _guitarHeard[seat.Index] != seat.Gear.Name)
@@ -390,7 +390,7 @@ internal sealed class SetupScreen : IScreen
         var (target, fret) = run.Targets[run.Target];
         var view = App.Settings.ProfileOf(run.Seat).View;
         var theme = ui.Theme;
-        var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
+        var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
         for (var i = 0; i < n; i++)
         {

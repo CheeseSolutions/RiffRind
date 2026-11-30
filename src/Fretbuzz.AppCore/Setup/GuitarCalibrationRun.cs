@@ -135,7 +135,7 @@ public sealed class GuitarCalibrationRun : IDisposable
     {
         if (Step != GuitarCalibrationStep.Done) return;
         Profile.Name = name.Trim();
-        if (_settings.Machine.FindGear(_gear) is { } gear) _settings.Set(gear with { Calibration = Profile });
+        if (_settings.Machine.FindGear(_gear) is { } gear) _settings.Set(gear.WithCalibration(Profile));
         Step = GuitarCalibrationStep.Idle;
     }
 

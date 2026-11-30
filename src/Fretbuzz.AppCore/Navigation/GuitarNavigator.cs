@@ -45,7 +45,7 @@ public sealed class GuitarNavigator : IDisposable
         var input = _seat;
         ref readonly var status = ref _engine.Status;
         var rate = (int)status.SampleRate;
-        if (!Enabled || _seat >= _settings.Seats.Count || !_settings.Seats[_seat].Profile.GuitarNavigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
+        if (!Enabled || _seat >= _settings.Seats.Count || !_settings.Seats[_seat].Profile.Guitar.Navigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
 
         var gear = _settings.Seats[_seat].Gear;
         var tuning = _settings.Machine.TuningOf(gear).Strings;
@@ -60,7 +60,7 @@ public sealed class GuitarNavigator : IDisposable
             _rate = rate;
             _strings = [.. tuning];
             // The calibrated guitar says how far the instrument sits from the tuning.
-            var guitar = gear.Calibration;
+            var guitar = gear.Guitar.Calibration;
             _detector = new OpenStringDetector(rate, _strings) { Cents = guitar?.TuningOffsetCents ?? 0 };
         }
         int n;

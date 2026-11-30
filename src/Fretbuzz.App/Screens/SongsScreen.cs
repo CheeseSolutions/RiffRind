@@ -283,7 +283,7 @@ internal sealed class SongsScreen : IScreen
             if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
                 && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
             // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => machine.PlaysAsTuned(seat.Gear, t.Instrument, t.Tuning)))) continue;
+            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => Instruments.Of(seat.Gear).PlaysAsSetUp(machine, seat.Gear, t)))) continue;
             _shown.Add(s);
         }
         if (_sort == 1) _shown.Sort(static (a, b) =>
