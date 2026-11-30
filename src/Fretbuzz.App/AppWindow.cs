@@ -1,3 +1,5 @@
+using Fretbuzz.App.Screens.Guitar;
+using Fretbuzz.Ui.Guitar;
 using Fretbuzz.Music;
 using System.Numerics;
 using Fretbuzz.App.Screens;
@@ -74,7 +76,7 @@ internal static class AppWindow
             screens.Push(new LookScreen(shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, seated?.Gear.Id ?? app.Settings.Machine.Gears.FirstOrDefault()?.Id));
         }
         if (startScreen is "latency" or "guitar" or "folders")
-            screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
+            screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Instrument, _ => SetupScreen.Step.Songs }));
         // The first start (no output chosen yet), or asked for.
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))

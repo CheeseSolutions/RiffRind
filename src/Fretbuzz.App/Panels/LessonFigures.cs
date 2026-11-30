@@ -1,3 +1,4 @@
+using Fretbuzz.Ui.Guitar;
 using System.Numerics;
 using Fretbuzz.Learn;
 using Fretbuzz.Render;

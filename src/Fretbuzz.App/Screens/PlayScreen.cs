@@ -234,14 +234,14 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), (GuitarChart)part.Chart, time, Shown(p.Index), app.Settings.NeckOf(p.Index));
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.GearOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.
         var theme = ui.Theme;
         var strip = new RectF(cell.X, cell.Y, cell.W, HeadHeight);
         ui.Draw.Rect(ui.Px(strip), theme.Surface);
-        ui.Draw.Rect(ui.Px(new RectF(strip.X, strip.Y, 4, strip.H)), theme.Strings.Color(p.Index, EngineAbi.MaxInputs));
+        ui.Draw.Rect(ui.Px(new RectF(strip.X, strip.Y, 4, strip.H)), theme.SeatColor(p.Index));
         var inner = strip.Inset(12, 0);
         ui.TextIn(inner with { W = inner.W * 0.3f }, p.Name, theme.Text, TextStyle.Small);
         ui.TextIn(new RectF(inner.X + inner.W * 0.3f, inner.Y, inner.W * 0.25f, inner.H), p.Part, theme.TextDim, TextStyle.Small);

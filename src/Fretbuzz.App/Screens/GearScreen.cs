@@ -1,3 +1,4 @@
+using Fretbuzz.App.Screens.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Audio.Engine;
 using Fretbuzz.Music;
@@ -9,8 +10,9 @@ namespace Fretbuzz.App.Screens;
 
 /// <summary>
 /// Gear (docs/flows.md): the instruments set up on this computer. The list on the left (plugged in or not); on the
-/// right the focused gear: its name, the input it is on, its gain, what it is and how it is tuned, its tone outside
-/// songs, its calibration for note detection. Gears for devices made for this appear by themselves; others are added here.
+/// right the focused gear: its name, the input it is on, its gain, what it is, its tone outside songs, and what its
+/// kind of instrument sets up (<see cref="InstrumentUi.GearSection"/>; a guitar: tuning, neck, calibration). Gears
+/// for devices made for this appear by themselves; others are added here.
 /// </summary>
 internal sealed class GearScreen(ShellContext shell) : IScreen
 {
@@ -30,7 +32,10 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     private IReadOnlyList<DeviceInfo>? _devicesSeen;
     private IReadOnlyList<Seat>? _seatsSeen;
     private int _toneVersion = -1;
-    private string _focused = "\0", _tuningLabel = "", _toneLabel = "", _calibration = "", _state = "";
+    private string _focused = "\0", _toneLabel = "", _state = "";
+    // The focused gear's own setup, drawn by its kind of instrument.
+    private IGearSection? _section;
+    private InstrumentKind? _sectionOf;
     private string[] _inputIds = [], _inputNames = [], _channels = [], _states = [];
     private bool _shares;
 
@@ -138,12 +143,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         }
         (_inputIds, _inputNames) = ([.. ids], [.. names]);
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var tuning = settings.Machine.TuningOf(gear);
-        _tuningLabel = $"{T("tuner.tuning")}: {tuning.Name} ({tuning.Describe(tuning.PrefersFlats, signs: true)})##tuning";
+        if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
+        _section!.Describe(gear);
         _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
-        _calibration = gear.Guitar.Calibration is { } c
-            ? $"{c.Measured:yyyy-MM-dd} · {c.TuningOffsetCents:+0;-0} cents · {T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, c.NoiseRms)):0} dBFS · {c.Plucks.Count} {T("settings.guitars.plucks")}"
-            : T("gear.calibration.none");
         _shares = gear.Audio.Device.Length > 0 && gears.Any(g => g.Id != gear.Id && g.Audio.Device == gear.Audio.Device && g.Audio.Channel == gear.Audio.Channel);
     }
 
@@ -189,23 +191,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
             settings.Set(gear.WithInstrument(Instrument.All[instrument]));
-        if (ui.Button(_tuningLabel)) OpenTunings(gear);
         if (ui.Button(_toneLabel)) OpenTones(gear);
-        // Its neck on the highway, with a preview in the view of whoever plays it.
-        if (ui.Button(T("gear.neck")))
-            shell.Screens.Push(new LookScreen(shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));
-
-        ui.Space(8);
-        ui.Label(T("gear.calibration"), TextStyle.Heading);
-        ui.Label(_calibration, TextStyle.Small, dim: true);
-        ui.BeginRow([0, 0]);
-        ui.BeginDisabled(seat is null);
-        if (ui.Button(T("settings.guitars.calibrate")) && seat is not null) shell.Screens.Push(new SetupScreen(shell, SetupScreen.Step.Guitar, seat.Index));
-        ui.EndDisabled();
-        ui.BeginDisabled(gear.Guitar.Calibration is null);
-        if (ui.Button(T("gear.calibration.forget"))) settings.Set(gear.WithCalibration(null));
-        ui.EndDisabled();
-        ui.EndRow();
+        _section?.Draw(ui, gear, seat);
 
         ui.Space(8);
         if (ui.Button(T("gear.delete")))
@@ -214,8 +201,6 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             ui.Focus = _listId;
         }
     }
-
-    private void OpenTunings(Gear gear) => Pickers.Tuning(shell, gear.Id, sameInstrument: true);
 
     private void OpenTones(Gear gear)
     {

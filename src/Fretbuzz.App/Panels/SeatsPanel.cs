@@ -57,7 +57,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.Space(10);
             // The seat's colour, as the views and the tuner show it.
             var rule = ui.Reserve(4);
-            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.Strings.Color(k, EngineAbi.MaxInputs), 2 * ui.Unit);
+            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.SeatColor(k), 2 * ui.Unit);
 
             var profile = 0;
             for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) profile = i;
@@ -87,7 +87,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.PushId(k);
             ui.Space(10);
             var rule = ui.Reserve(4);
-            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.Strings.Color(k, EngineAbi.MaxInputs), 2 * ui.Unit);
+            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.SeatColor(k), 2 * ui.Unit);
             var profile = 0;
             for (var p = 0; p < profiles.Count; p++) if (profiles[p].Id == guest.Id) profile = p;
             if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames)) settings.SetGuest(guest.Id, profiles[profile].Id);

@@ -28,8 +28,12 @@ public sealed record AvOffsets
 /// </summary>
 public sealed record MachineSettings
 {
-    /// <summary>4: gears and profiles (docs/flows.md). Older files are not read.</summary>
-    public int Version { get; set; } = 4;
+    /// <summary>
+    /// 5: a gear is what it is, its connection and its setup (docs/cleanup-4.md). Nothing is migrated before the
+    /// first stable release: an older file keeps what still has its shape (devices, folders, offsets) and loses its
+    /// gears, which are set up again (a Real Tone Cable's by itself).
+    /// </summary>
+    public int Version { get; set; } = 5;
     public BackendKind Backend { get; set; } = BackendKind.PipeWire;
     /// <summary>Every instrument set up on this computer, plugged in or not (see <see cref="Gear"/>).</summary>
     public IReadOnlyList<Gear> Gears { get; set; } = [];
@@ -194,7 +198,7 @@ public sealed record MachineSettings
         return this with
         {
             Version = defaults.Version,
-            Gears = Gear.Normalized(Gears),
+            Gears = Version < defaults.Version ? [] : Gear.Normalized(Gears),
             DefaultTone = string.IsNullOrWhiteSpace(DefaultTone) ? defaults.DefaultTone : DefaultTone,
             SongTones = SongTones?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
             LastSong = LastSong ?? "",

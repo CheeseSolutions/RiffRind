@@ -310,6 +310,28 @@ public sealed class SettingsTests : IDisposable
     }
 }
 
+public class OlderSettingsTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "fretbuzz-old-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
+
+    [Fact]
+    public void An_older_file_keeps_its_devices_and_loses_its_gears()
+    {
+        Directory.CreateDirectory(_folder);
+        var paths = new AppPaths(_folder);
+        // Version 4: a gear had its device, tuning and calibration at the top.
+        File.WriteAllText(paths.MachineFile, """
+            {"Version": 4, "OutputDevice": "speakers", "Frames": 128, "SetupDone": true,
+             "Gears": [{"Id": "gear1", "Name": "Strat", "Device": "cable", "Channel": 0, "GainDb": 3, "TuningId": "guitar6:Drop D"}]}
+            """);
+        var store = new SettingsStore(paths);
+        Assert.Equal(("speakers", 128, true), (store.Machine.OutputDevice, store.Machine.Frames, store.Machine.SetupDone));
+        Assert.Empty(store.Machine.Gears);
+        Assert.Equal(new MachineSettings().Version, store.Machine.Version);
+    }
+}
+
 public class InstrumentsTests
 {
     [Fact]

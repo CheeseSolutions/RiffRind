@@ -1,3 +1,5 @@
+using Fretbuzz.Ui.Guitar;
+using Fretbuzz.Views.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;

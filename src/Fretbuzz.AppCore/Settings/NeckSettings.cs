@@ -16,7 +16,7 @@ public sealed record NeckSettings
     public const float MinGapMm = 5f, MaxNutGapMm = 12f, MaxBridgeGapMm = 16f, MinThicknessMm = 16f, MaxThicknessMm = 28f, MinCurveScale = 1f, MaxCurveScale = 4f;
     public const int MinFrets = 19, MaxFrets = 27;
 
-    /// <summary>A preset's id (<c>Fretbuzz.Views.NeckShape.Presets</c>) or <see cref="Custom"/>.</summary>
+    /// <summary>A preset's id (<c>Fretbuzz.Views.Guitar.NeckShape.Presets</c>) or <see cref="Custom"/>.</summary>
     public string Preset { get; set; } = DefaultPreset;
     /// <summary>The fretboard's radius at the nut and at the bridge in mm; 0: flat.</summary>
     public float NutRadiusMm { get; set; } = 304.8f;

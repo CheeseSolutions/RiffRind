@@ -1,3 +1,4 @@
+using Fretbuzz.App.Screens.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Audio.Engine;
 using Fretbuzz.Render;

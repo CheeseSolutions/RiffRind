@@ -1,3 +1,5 @@
+using Fretbuzz.Views.Guitar;
+
 namespace Fretbuzz.Views.Tests;
 
 public sealed class StringPressTests

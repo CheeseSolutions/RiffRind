@@ -1,3 +1,4 @@
+using Fretbuzz.Ui.Guitar;
 using System.Numerics;
 
 namespace Fretbuzz.Ui;
@@ -30,6 +31,11 @@ public sealed record Theme
     public Vector4 Warn { get; init; } = new(0.96f, 0.76f, 0.26f, 1);
     public Vector4 Bad { get; init; } = new(0.94f, 0.36f, 0.34f, 1);
     public StringPalette Strings { get; init; } = StringPalette.Standard;
+    /// <summary>A colour per seat (player 1 to 4), wherever a player is told apart from the others. The seats' own:
+    /// whatever they play (they began as the four low strings' colours and still look like them).</summary>
+    public IReadOnlyList<Vector4> Seats { get; init; } =
+        [new(0.92f, 0.26f, 0.30f, 1), new(0.98f, 0.82f, 0.22f, 1), new(0.28f, 0.58f, 0.98f, 1), new(0.98f, 0.58f, 0.18f, 1)];
+    public Vector4 SeatColor(int seat) => Seats[Math.Clamp(seat, 0, Seats.Count - 1)];
 
     public float RowHeight { get; init; } = 40;
     public float Gap { get; init; } = 8;

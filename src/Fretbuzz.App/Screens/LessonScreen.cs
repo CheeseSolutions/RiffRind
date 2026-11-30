@@ -1,3 +1,4 @@
+using Fretbuzz.App.Screens.Guitar;
 using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Learn;
@@ -262,7 +263,7 @@ internal sealed class LessonScreen : IScreen
             _shown = profile with { View = Lessons.Apply(profile.View, exercise.View) };
         }
         _views.Results = run.Results;
-        _views.Draw(ui, ui.Px(views), run.Chart, run.ViewTime, _shown, _shell.App.Settings.NeckOf(_session.Player));
+        _views.Draw(ui, ui.Px(views), run.Chart, run.ViewTime, _shown, _shell.App.Settings.GearOf(_session.Player));
         if (exercise.View.ForcesAnything)
         {
             var chip = new RectF(views.Right - 132, views.Y + 8, 124, 24);

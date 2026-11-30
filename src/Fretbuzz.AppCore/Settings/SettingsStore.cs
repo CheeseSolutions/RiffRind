@@ -72,8 +72,10 @@ public sealed class SettingsStore
     /// </summary>
     public int ToneSeatOf(int player) => Math.Min(player, Math.Max(0, _seats.Count - 1));
     /// <summary>The neck of player k's gear, or the default neck for someone without one (a guest, someone watching).</summary>
+    /// <summary>The gear player <paramref name="player"/> plays; null when nobody sits there.</summary>
+    public Gear? GearOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear : null;
     public NeckSettings NeckOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear.Guitar.Neck : DefaultNeck;
-    private static readonly NeckSettings DefaultNeck = new();
+    public static NeckSettings DefaultNeck { get; } = new();
 
     /// <summary>Adds a profile that isn't playing to the session, without an input (<see cref="Guests"/>).</summary>
     public void AddGuest(string profileId)

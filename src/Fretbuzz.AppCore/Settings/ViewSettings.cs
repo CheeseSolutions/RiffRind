@@ -41,7 +41,7 @@ public sealed record ViewSettings
 
 /// <summary>
 /// How a player wants to see a guitar or bass chart: the highway's switches, the tab's, and the split between the
-/// two (<see cref="Mode"/>). The screens turn it into <c>Fretbuzz.Views.ViewOptions</c>.
+/// two (<see cref="Mode"/>). The screens turn it into <c>Fretbuzz.Views.Guitar.ViewOptions</c>.
 /// </summary>
 public sealed record GuitarViewSettings
 {
