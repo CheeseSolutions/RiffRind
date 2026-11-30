@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.App.Panels;
 using Fretbuzz.AppCore;
@@ -29,7 +30,7 @@ internal sealed class LookScreen : IScreen
     private readonly ChartViewsPanel _views;
     private readonly string[] _facings, _passages, _necks, _hands;
     private ChartData? _chart;
-    private Music.HandSize? _hand;
+    private Music.Guitar.HandSize? _hand;
     private int _strings, _passage;
     private double _time;
     private static readonly NeckSettings DefaultNeck = new();
@@ -63,7 +64,7 @@ internal sealed class LookScreen : IScreen
         if (_chart is null || strings != _strings || profile.Hand != _hand)
         {
             var song = DemoChart.Build(_strings = strings);
-            _chart = new ChartData(song, song.Tracks[0], _hand = profile.Hand);
+            _chart = new ChartData(song, (GuitarPart)song.Parts[0], _hand = profile.Hand);
         }
         _time += _shell.Dt;
         double from = 0, to = DemoChart.Length;
@@ -144,7 +145,7 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
         // How far the fingers reach: the classic rule, or a real hand on a real neck (0: classic, then small to large).
         var reach = p.Hand is { } size ? 1 + (int)size : 0;
-        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Hand = reach == 0 ? null : (Music.HandSize)(reach - 1) });
+        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Hand = reach == 0 ? null : (Music.Guitar.HandSize)(reach - 1) });
         var fingers = view.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var press = view.StringPress;

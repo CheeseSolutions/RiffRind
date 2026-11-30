@@ -1,4 +1,4 @@
-namespace Fretbuzz.Music;
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>
 /// One way to finger a chord: per string, lowest first, the fret (-1 not played, 0 open) and the finger (1–4 index

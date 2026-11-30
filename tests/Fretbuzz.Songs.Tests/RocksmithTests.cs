@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using System.Text;
 using System.Xml.Linq;
 using Fretbuzz.Formats.Psarc;
@@ -15,7 +16,7 @@ public sealed class RocksmithTests : IDisposable
 
     private static (Sng Sng, RsArrangementInfo Info, SongInfo Song) FromXml(string xml) => RocksmithXml.Read(XDocument.Parse(xml).Root!);
 
-    private static Track TrackOf(string xml)
+    private static GuitarPart TrackOf(string xml)
     {
         var (sng, info, _) = FromXml(xml);
         return RocksmithConvert.ToTrack(sng, info);
@@ -35,8 +36,8 @@ public sealed class RocksmithTests : IDisposable
         Assert.Equal(["Intro", "Solo"], song.Sections.Select(s => s.Name));
         Assert.Equal(2, song.Sections[0].End);
 
-        var track = Assert.Single(song.Tracks);
-        Assert.Equal((TrackRole.Lead, Instrument.Guitar), (track.Role, track.Instrument));
+        var track = Assert.Single(song.GuitarParts());
+        Assert.Equal((PartRole.Lead, Instrument.Guitar), (track.Role, track.Instrument));
         Assert.Equal([38, 45, 50, 55, 59, 64], track.Tuning); // drop D
         Assert.Equal(2, track.Levels.Count);
         Assert.Equal([2, 6], track.Levels.Select(l => l.Count)); // level 1: four notes and a two-note chord
@@ -138,7 +139,7 @@ public sealed class RocksmithTests : IDisposable
     public void Each_arrangement_keeps_its_own_sections_and_the_song_has_the_leads()
     {
         var song = Assert.Single(RocksmithImporter.Import(Dlc(_keys, bassSections: [new SngSection("noguitar", 0, 6)]), _keys, []));
-        var (lead, bass) = (song.Tracks[0], song.Tracks[1]);
+        var (lead, bass) = (song.GuitarParts()[0], song.GuitarParts()[1]);
         Assert.Equal(["Intro", "Solo"], song.Sections.Select(s => s.Name));
         Assert.Null(lead.Sections);
         Assert.Equal(["No guitar"], bass.Sections!.Select(s => s.Name));
@@ -147,7 +148,7 @@ public sealed class RocksmithTests : IDisposable
 
         // The same sections everywhere: no part keeps a copy.
         var same = Assert.Single(RocksmithImporter.Import(Dlc(_keys), _keys, []));
-        Assert.All(same.Tracks, t => Assert.Null(t.Sections));
+        Assert.All(same.GuitarParts(), t => Assert.Null(t.Sections));
     }
 
     [Fact]
@@ -157,11 +158,11 @@ public sealed class RocksmithTests : IDisposable
         var song = Assert.Single(RocksmithImporter.Import(Dlc(_keys), _keys, warnings));
         Assert.Empty(warnings);
         Assert.Equal(("Packed Song", "Packer", 1999, "rocksmith"), (song.Info.Title, song.Info.Artist, song.Info.Year, song.Info.Format));
-        Assert.Equal(["Lead", "Bass"], song.Tracks.Select(t => t.Name));
-        var bass = song.Tracks[1];
-        Assert.Equal((Instrument.Bass, TrackRole.Bass), (bass.Instrument, bass.Role));
+        Assert.Equal(["Lead", "Bass"], song.GuitarParts().Select(t => t.Name));
+        var bass = song.GuitarParts()[1];
+        Assert.Equal((Instrument.Bass, PartRole.Bass), (bass.Instrument, bass.Role));
         Assert.Equal([28, 33, 38, 43], bass.Tuning);
-        Assert.Equal("Crunch", song.Tracks[0].Tones[0].Name);
+        Assert.Equal("Crunch", song.GuitarParts()[0].Tones[0].Name);
         Assert.Equal("wem", song.Audio!.Format);
         using var audio = song.Audio.Open();
         Assert.Equal(300_000, audio.Length); // the full song, not the preview

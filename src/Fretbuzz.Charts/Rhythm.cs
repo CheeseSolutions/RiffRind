@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts;
@@ -37,7 +38,7 @@ internal static class Rhythm
     }
 
     /// <summary>Builds the onsets of a track. <paramref name="notes"/> are sorted by time.</summary>
-    public static Onset[] Build(Note[] notes, Beat[] beats, IReadOnlyList<TimeSignature> signatures)
+    public static Onset[] Build(GuitarNote[] notes, Beat[] beats, IReadOnlyList<TimeSignature> signatures)
     {
         if (notes.Length == 0 || beats.Length < 2) return [];
         var groups = new List<(double Time, int First, int Count)>();
@@ -88,7 +89,7 @@ internal static class Rhythm
     }
 
     /// <summary>For each note, the index of the next note on the same string (-1 if none).</summary>
-    public static int[] NextOnString(Note[] notes)
+    public static int[] NextOnString(GuitarNote[] notes)
     {
         var next = new int[notes.Length];
         var last = new Dictionary<int, int>();

@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -124,10 +126,10 @@ public sealed record LessonView
 /// A chart to watch or play: a song made for the lesson, and how it must be shown. <see cref="Backing"/>: chords or a
 /// drone played under it (not judged), on the synthesized guitar.
 /// </summary>
-public sealed record Exercise(Song Song, LessonView View, Track? Backing = null)
+public sealed record Exercise(Song Song, LessonView View, GuitarPart? Backing = null)
 {
     /// <summary>When the first note comes (after the count-in), in chart seconds.</summary>
-    public double FirstNote => Song.Tracks[0].Notes.Count > 0 ? Song.Tracks[0].Notes[0].Time : 0;
+    public double FirstNote => Song.Parts[0].Start ?? 0;
     /// <summary>When the last note has rung, in chart seconds.</summary>
     public double End => Song.Length;
 }
@@ -209,7 +211,7 @@ public abstract record Answer;
 public sealed record PlayNote(int Pitch, bool AnyOctave, (int String, int Fret)? Where = null) : Answer;
 
 /// <summary>Play a chord: <see cref="Chord"/>'s root and kind, any voicing anywhere on the neck. <see cref="Shape"/>: shown after a wrong answer.</summary>
-public sealed record PlayChord(Music.ChordSymbol Chord, Music.ChordFingering? Shape = null) : Answer;
+public sealed record PlayChord(Music.ChordSymbol Chord, Music.Guitar.ChordFingering? Shape = null) : Answer;
 
 /// <summary>Choose one of <see cref="Options"/>; <see cref="Correct"/> is the right one's index.</summary>
 public sealed record Choose(IReadOnlyList<Text> Options, int Correct) : Answer;
@@ -248,7 +250,7 @@ public abstract record Figure(Song? Sound)
                 if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
             return -1;
         }
-        var notes = sound.Tracks[0].Notes;
+        var notes = ((GuitarPart)sound.Parts[0]).Notes;
         var attacks = 0;
         for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
         // Attacks past the marks (an interval's two notes played together at the end) light none.
@@ -298,7 +300,7 @@ public sealed record TabFigure(IReadOnlyList<(int String, int Fret)> Columns, So
 public sealed record ChordFigure(IReadOnlyList<(string Name, ChordFingering Shape)> Chords, Song? Sound = null) : Figure(Sound);
 
 /// <summary>A note of a rhythm: where it starts and how long it lasts, in beats; a rest is silence of that length.</summary>
-public readonly record struct RhythmNote(double Beat, double Length, bool Rest = false, Songs.Stroke Stroke = Songs.Stroke.Unknown);
+public readonly record struct RhythmNote(double Beat, double Length, bool Rest = false, Songs.Guitar.Stroke Stroke = Songs.Guitar.Stroke.Unknown);
 
 /// <summary>A bar or two of rhythm on a beat grid, with the counting under it ("1 & 2 &").</summary>
 public sealed record RhythmFigure(int BeatsPerBar, int Bars, IReadOnlyList<RhythmNote> Notes, int Subdivision = 2, Song? Sound = null) : Figure(Sound);

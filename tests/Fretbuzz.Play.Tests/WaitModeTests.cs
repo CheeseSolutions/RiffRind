@@ -59,11 +59,11 @@ public sealed class WaitModeTests
     public void A_dyad_played_on_one_string_points_at_the_string_that_is_missing()
     {
         // Hurricane's lead: G string fret 9 (E4) with B string fret 12 (B4); the player picks only the G string.
-        var track = new Fretbuzz.Songs.Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64] };
-        track.Notes.Add(new Fretbuzz.Songs.Note { Time = 1, String = 3, Fret = 9 });
-        track.Notes.Add(new Fretbuzz.Songs.Note { Time = 1, String = 4, Fret = 12 });
+        var track = new Fretbuzz.Songs.Guitar.GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64] };
+        track.Notes.Add(new Fretbuzz.Songs.Guitar.GuitarNote { Time = 1, String = 3, Fret = 9 });
+        track.Notes.Add(new Fretbuzz.Songs.Guitar.GuitarNote { Time = 1, String = 4, Fret = 12 });
         var song = new Fretbuzz.Songs.Song();
-        song.Tracks.Add(track);
+        song.Parts.Add(track);
         var results = new NoteResults(new ChartData(song, track)) { Next = 0, Waiting = true };
         results.Wrong([64]);
         Assert.True(results.HeardInWrong(0));

@@ -191,9 +191,9 @@ public sealed class SettingsStore
     }
 
     /// <summary>A new gear on an input, in use there (the others on that input go on standby).</summary>
-    public Gear AddGear(string device, int channel, Music.Instrument instrument = Music.Instrument.Guitar, string? name = null)
+    public Gear AddGear(string device, int channel, Music.Instrument? instrument = null, string? name = null)
     {
-        var gear = NewGear(Machine.Gears, device, channel, instrument, name, auto: false);
+        var gear = NewGear(Machine.Gears, device, channel, instrument ?? Music.Instrument.Guitar, name, auto: false);
         Set(Machine with { Gears = [.. Machine.Gears.Select(g => SameInput(g, gear) ? g with { Standby = true } : g), gear] });
         return Machine.FindGear(gear.Id)!;
     }
@@ -222,7 +222,7 @@ public sealed class SettingsStore
     /// </summary>
     public void MarkTuned(string gearId, Music.Instrument instrument, int[] strings, double cents)
     {
-        var name = Music.TuningPresets.NameOf(instrument, strings);
+        var name = Music.Guitar.TuningPresets.NameOf(instrument, strings);
         var machine = Machine;
         if (machine.FindGear(gearId) is not { } gear) return;
         var tuning = machine.Tunings.FirstOrDefault(t => t.Instrument == instrument && t.Strings.AsSpan().SequenceEqual(strings));

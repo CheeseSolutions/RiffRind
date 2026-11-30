@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Music;
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;

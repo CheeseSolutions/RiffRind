@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Hands;
 using Fretbuzz.Charts;
 using System.Globalization;
@@ -44,7 +45,7 @@ internal static class Dump
 
     private static void Song(string name, Song song, TextWriter o)
     {
-        foreach (var track in song.Tracks)
+        foreach (var track in song.GuitarParts())
         {
             var chart = new ChartData(song, track);
             o.WriteLine($"# {name} / {track.Name}");

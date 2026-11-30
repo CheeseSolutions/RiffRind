@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+
 namespace Fretbuzz.Music.Tests;
 
 public class HarmonyTests

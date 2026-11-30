@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
 using System.Text.Json;
 using Fretbuzz.Formats.Wav;
@@ -55,7 +56,7 @@ static class Examples
         {
             if (Environment.GetEnvironmentVariable("S7_ONLY") is { } only && !only.Split(',').Contains(example.Name[..1])) continue;
             var song = formats.OpenAsPlayed(example.Song);
-            var track = song.Tracks.First(t => t.Name.Contains(example.Track, StringComparison.OrdinalIgnoreCase));
+            var track = song.GuitarParts().First(t => t.Name.Contains(example.Track, StringComparison.OrdinalIgnoreCase));
             var (from, to) = Passage(track, example.Tone, 14, shortNotes: example.HasDelay);
             var report = new StringWriter();
             void Say(string line) { Console.WriteLine(line); report.WriteLine(line); }
@@ -76,7 +77,7 @@ static class Examples
             var di = PartSynth.Render(track, from, to, Render.Rate);
             var features = Features.Of(target, notes);
             Say($"  {notes.Count} notes, {features.LongNotes} held, {features.EchoNotes} stopped by the next on their string");
-            var matcher = new Matcher(di, notes, features, track.Role == TrackRole.Bass, Say) { InMix = example.Mix };
+            var matcher = new Matcher(di, notes, features, track.Role == PartRole.Bass, Say) { InMix = example.Mix };
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var (chain, loss) = matcher.Assemble();
             Say($"  hidden:\n{Describe(example.Hidden)}\n  found ({matcher.Evaluations} chains tried in {watch.Elapsed.TotalSeconds:0} s):\n{Describe(chain)}\n    distance {loss}");

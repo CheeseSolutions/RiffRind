@@ -3,6 +3,8 @@
 // pitch moved ±1/±2 semitones, a bend checked unbent, a slide checked at its start fret).
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Takes;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -93,7 +95,7 @@ if (args.Contains("--theory"))
 {
     var file = args.SkipWhile(a => a != "--theory").Skip(1).First();
     var song = formats.OpenAsPlayed(file);
-    foreach (var track in song.Tracks)
+    foreach (var track in song.GuitarParts())
     {
         var chart = new ChartData(song, track);
         Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Theory.Key?.Name() ?? "no key"}");
@@ -139,18 +141,18 @@ if (args.Contains("--theory"))
 // --fingering <song file> --score: every part fingered without the chart's fingers and hand positions, against them:
 // how often the planner agrees with the chart (the measure of the planner).
 // --reach frets|small|medium|large: the fingers' reach the plan is made for (default frets: a finger per fret and one
-// more anywhere; a hand size: a real hand on the part's neck, Music.HandReach).
+// more anywhere; a hand size: a real hand on the part's neck, Music.Guitar.HandReach).
 if (args.Contains("--fingering"))
 {
     HandSize? hand = Array.IndexOf(args, "--reach") is var ri and >= 0 && !args[ri + 1].Equals("frets", StringComparison.OrdinalIgnoreCase)
         ? Enum.Parse<HandSize>(args[ri + 1], ignoreCase: true) : null;
-    HandReach ReachOf(Track t) => hand is { } h ? HandReach.RealHand(t.Instrument, h) : HandReach.Frets;
+    HandReach ReachOf(GuitarPart t) => hand is { } h ? HandReach.RealHand(t.Instrument, h) : HandReach.Frets;
     var rest = args.SkipWhile(a => a != "--fingering").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
     var song = OpenForFingering(rest[0]);
     if (args.Contains("--score"))
     {
-        foreach (var t in song.Tracks)
+        foreach (var t in song.GuitarParts())
         {
             var c = new ChartData(song, t, hand);
             var blind = Fretbuzz.Charts.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
@@ -160,7 +162,7 @@ if (args.Contains("--fingering"))
             for (var i = 0; i < c.Notes.Length; i++)
             {
                 var n = c.Notes[i];
-                if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Technique.Tap)) continue;
+                if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Guitar.Technique.Tap)) continue;
                 if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; else if (args.Contains("--list")) Console.WriteLine($"    {n.Time,8:0.000} s{n.String} f{n.Fret}: chart {n.Finger}, planner {blind.Fingers[i]}"); }
                 if (c.HandAt(n.Time) is { } chartHand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - chartHand.Fret) <= 1) near++; }
             }
@@ -175,7 +177,7 @@ if (args.Contains("--fingering"))
         // or crossing (as --motion), a hand spanning more than five frets, a finger lying across a string that
         // sounds lower than its fret (it would stop it), barres by other fingers than the index (listed, not wrong),
         // fretted notes without a finger.
-        foreach (var t in song.Tracks)
+        foreach (var t in song.GuitarParts())
         {
             var c = new ChartData(song, t, hand);
             if (c.Notes.Length == 0) continue;
@@ -232,9 +234,9 @@ if (args.Contains("--fingering"))
         }
         return;
     }
-    var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
     var chart = new ChartData(song, track, hand);
-    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
+    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
     var fg = args.Contains("--blind") ? Fretbuzz.Charts.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
@@ -344,9 +346,9 @@ if (args.Contains("--chart"))
     var rest = args.SkipWhile(a => a != "--chart").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
     var song = formats.OpenAsPlayed(rest[0]);
-    var track = song.Tracks.FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.Tracks[0];
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
     var chart = new ChartData(song, track);
-    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
+    Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");
     for (var gi = 0; gi < chart.Groups.Length; gi++)
@@ -375,7 +377,7 @@ if (args.Contains("--synth"))
     var rest = args.SkipWhile(a => a != "--synth").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double SynthArg(string name, double fallback) => Array.IndexOf(args, name) is var at and >= 0 ? double.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
     var song = formats.Import(rest[0], [])[0];
-    var track = rest.Length > 2 ? song.Tracks.First(t => t.Name == rest[1]) : song.Tracks[0];
+    var track = rest.Length > 2 ? song.GuitarParts().First(t => t.Name == rest[1]) : song.GuitarParts()[0];
     double from = SynthArg("--from", 0), to = SynthArg("--to", from + 20);
     var samples = Fretbuzz.Synth.PartSynth.Render(track, from, to, 48000);
     using (var writer = new Fretbuzz.Formats.Wav.WavWriter(rest[^1], 1, 48000)) writer.Write(samples);
@@ -696,7 +698,7 @@ static float[] ReadMono(string wav, out int rate)
 static void Follow(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double from, bool list)
 {
     var song = formats.OpenAsPlayed(songPath);
-    var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
     var chart = new ChartData(song, track);
     var audio = ReadMono(wav, out var rate);
     var groups = chart.Groups;
@@ -758,10 +760,10 @@ static void Follow(string wav, string songPath, string? trackName, IReadOnlyList
 static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyList<ISongFormat> formats, double speed, double from, bool list, Strictness strictness)
 {
     var song = formats.OpenAsPlayed(songPath);
-    var track = song.Tracks.FirstOrDefault(t => t.Name == trackName) ?? song.Tracks[0];
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
     var chart = new ChartData(song, track);
     var audio = ReadMono(wav, out var rate);
-    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
+    Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
     var groups = chart.Groups;
     var notes = DetectionPlan.FollowNotes(chart);
@@ -836,7 +838,7 @@ sealed record Check(double Time, string Category, bool Positive, string Negative
 sealed class Take
 {
     public required string Title { get; init; }
-    public required Track Track { get; init; }
+    public required GuitarPart Track { get; init; }
     public required ChartData Chart { get; init; }
     public required float[] Audio { get; init; }
     public required int Rate { get; init; }
@@ -865,7 +867,7 @@ sealed class Take
             song = formats.OpenAsPlayed(sidecar.SongPath, sidecar.SongIndex); // retimed to added music, like the game
         }
         catch (Exception e) { Console.WriteLine($"{Path.GetFileName(json)}: can't open {sidecar.SongPath}: {e.Message}"); return null; }
-        var track = song.Tracks.FirstOrDefault(t => t.Name == sidecar.Track) ?? song.Tracks[0];
+        var track = song.GuitarParts().FirstOrDefault(t => t.Name == sidecar.Track) ?? song.GuitarParts()[0];
         var samples = new List<float>();
         using (var reader = new WavReader(File.OpenRead(Path.ChangeExtension(json, ".wav"))))
         {

@@ -19,15 +19,15 @@ public class BendLabelTests
 
 public class HighwayCameraTests
 {
-    private static Fretbuzz.Charts.ChartData Chart(IEnumerable<(double Time, int Fret)> notes, IEnumerable<Fretbuzz.Songs.HandPosition> hands)
+    private static Fretbuzz.Charts.ChartData Chart(IEnumerable<(double Time, int Fret)> notes, IEnumerable<Fretbuzz.Songs.Guitar.HandPosition> hands)
     {
-        var track = new Fretbuzz.Songs.Track
+        var track = new Fretbuzz.Songs.Guitar.GuitarPart
         {
             Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
-            Notes = [.. notes.Select(n => new Fretbuzz.Songs.Note(n.Time, 2, n.Fret))],
+            Notes = [.. notes.Select(n => new Fretbuzz.Songs.Guitar.GuitarNote(n.Time, 2, n.Fret))],
             HandPositions = [.. hands],
         };
-        var song = new Fretbuzz.Songs.Song { Info = new Fretbuzz.Songs.SongInfo { Title = "Test", Length = 120 }, Tracks = [track] };
+        var song = new Fretbuzz.Songs.Song { Info = new Fretbuzz.Songs.SongInfo { Title = "Test", Length = 120 }, Parts = [track] };
         return new Fretbuzz.Charts.ChartData(song, track);
     }
 
@@ -50,7 +50,7 @@ public class HighwayCameraTests
     public void The_camera_stays_still_while_chords_change_inside_the_picture()
     {
         // A chord change every half second between the 5th and the 7th position, as a Rocksmith chart anchors them.
-        var hands = Enumerable.Range(0, 80).Select(i => new Fretbuzz.Songs.HandPosition(i * 0.5, i % 2 == 0 ? 5 : 7, 4));
+        var hands = Enumerable.Range(0, 80).Select(i => new Fretbuzz.Songs.Guitar.HandPosition(i * 0.5, i % 2 == 0 ? 5 : 7, 4));
         var notes = Enumerable.Range(0, 80).Select(i => (i * 0.5, i % 2 == 0 ? 5 : 9));
         var chart = Chart(notes, hands);
         var camera = new HighwayCamera();
@@ -93,7 +93,7 @@ public class HighwayCameraTests
         // short to move for each one), then eight seconds at the 3rd again.
         int[] positions = [3, 3, 3, 3, 10, 3, 15, 3, 10, 3, 3, 3, 3, 3, 3, 3, 3];
         var notes = positions.SelectMany((p, k) => Enumerable.Range(0, 4).Select(i => (k * 1.0 + i * 0.25, p)));
-        var hands = positions.Select((p, k) => new Fretbuzz.Songs.HandPosition(k * 1.0, p, 4));
+        var hands = positions.Select((p, k) => new Fretbuzz.Songs.Guitar.HandPosition(k * 1.0, p, 4));
         var chart = Chart(notes, hands);
         var camera = new HighwayCamera();
         // Close in on the steady parts, one wide picture for the whole wander, held still.
@@ -127,7 +127,7 @@ public class HighwayCameraTests
     {
         var random = new Random(7);
         var notes = new List<(double, int)>();
-        var hands = new List<Fretbuzz.Songs.HandPosition>();
+        var hands = new List<Fretbuzz.Songs.Guitar.HandPosition>();
         var t = 0.0;
         for (var phrase = 0; phrase < 60; phrase++)
         {
@@ -172,7 +172,7 @@ public class FretScaleTests
 
 public class TailCurveTests
 {
-    private static Fretbuzz.Songs.Note Bent(params (double Time, double Semitones)[] points) =>
+    private static Fretbuzz.Songs.Guitar.GuitarNote Bent(params (double Time, double Semitones)[] points) =>
         new(1, 2, 7) { Sustain = 1, MaxBend = points.Max(p => p.Semitones), Bend = [.. points.Select(p => new Fretbuzz.Songs.BendPoint(p.Time, p.Semitones))] };
 
     [Fact]

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
 using Fretbuzz.Dsp.Spectral;
 using Fretbuzz.Songs;

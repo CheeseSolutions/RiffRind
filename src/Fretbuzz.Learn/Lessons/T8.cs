@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -342,7 +344,7 @@ internal static class T8
                 var root = Roots[random.Next(Roots.Length)];
                 var chord = new ChordSymbol(root, ChordQuality.Find(kinds[random.Next(kinds.Length)])!);
                 var flats = new MusicalKey(root, chord.Quality.IsMinor).PrefersFlats;
-                var (third, seventh) = ChordVoicings.Guides(chord.Quality);
+                var (third, seventh) = chord.Quality.Guides();
                 string Spell(params int[] tones) => string.Join("  ", tones.Select(t => Notes.PitchClass(root + t, flats, signs: true)));
                 var right = Text.Of(Spell(0, third, seventh));
                 Text[] wrong = [Text.Of(Spell(0, 7, seventh)), Text.Of(Spell(0, third, 7)), Text.Of(Spell(third, 7, seventh))];

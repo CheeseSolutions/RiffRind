@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using System.Globalization;
 using System.Net;
@@ -74,7 +75,7 @@ if (Value("--song") is { } songPath)
     // (lesson:<id>[:<step>]: a lesson's exercise, its first Watch step or step number <step>, on a standard guitar.)
     var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
-    var track = song.Tracks.FirstOrDefault(t => t.Name == Value("--track")) ?? song.Tracks[0];
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
     var played = new ChartData(song, track);
     (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
     var moments = new List<double>();
@@ -198,7 +199,7 @@ foreach (var group in groups)
         if (!charts.TryGetValue(look.Strings, out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[look.Strings] = chart = new ChartData(song, song.Tracks[0]);
+            charts[look.Strings] = chart = new ChartData(song, song.GuitarParts()[0]);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

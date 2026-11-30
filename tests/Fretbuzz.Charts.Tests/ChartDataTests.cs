@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using Fretbuzz.Songs;
@@ -6,9 +7,9 @@ namespace Fretbuzz.Charts.Tests;
 
 public class ChartDataTests
 {
-    private static (Song, Track) Chart()
+    private static (Song, GuitarPart) Chart()
     {
-        var track = new Track
+        var track = new GuitarPart
         {
             Name = "Lead",
             Tuning = [40, 45, 50, 55, 59, 64],
@@ -23,7 +24,7 @@ public class ChartDataTests
                 new(2.0, 2, 2) { Chord = 0 },
             ],
         };
-        var song = new Song { Tracks = [track], Sections = [new Section("Intro", 0, 4), new Section("Solo", 4, 8)] };
+        var song = new Song { Parts = [track], Sections = [new Section("Intro", 0, 4), new Section("Solo", 4, 8)] };
         return (song, track);
     }
 
@@ -45,7 +46,7 @@ public class ChartDataTests
     public void Groups_notes_struck_together_for_detection_and_dead_notes_need_only_an_attack()
     {
         var (song, track) = Chart();
-        track.Notes.Add(new Note(4.0, 0, 3) { Techniques = Technique.Mute });
+        track.Notes.Add(new GuitarNote(4.0, 0, 3) { Techniques = Technique.Mute });
         var c = new ChartData(song, track);
         Assert.Equal([1.0, 2.0, 3.0, 4.0], c.Groups.Select(g => g.Time));
         Assert.True(c.Groups[3].Unpitched);
@@ -79,16 +80,16 @@ public class ChartDataTests
     public void A_chart_without_hand_positions_takes_the_planned_ones()
     {
         // Guitar Pro has no anchors: an open string between fretted notes is drawn where the hand is, not at the nut.
-        var track = new Track
+        var track = new GuitarPart
         {
             Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new(1, 2, 12), new(1.5, 3, 0), new(2, 2, 14)],
         };
-        var song = new Song { Tracks = [track] };
+        var song = new Song { Parts = [track] };
         var c = new ChartData(song, track);
         Assert.Empty(c.HandPositions);
         Assert.InRange(c.HandAt(1.5)!.Value.Fret, 9, 12);
-        Assert.Null(new ChartData(song, new Track { Name = "Open", Tuning = track.Tuning, Notes = [new(1, 3, 0)] }).HandAt(1));
+        Assert.Null(new ChartData(song, new GuitarPart { Name = "Open", Tuning = track.Tuning, Notes = [new(1, 3, 0)] }).HandAt(1));
     }
 }
 
@@ -110,7 +111,7 @@ public class RhythmTests
         // 4/4 at 120 BPM: beats every 0.5 s, bars every 2 s. Bar 1: rest a quarter, then 8th 8th, quarter, quarter.
         // Bar 2 is empty (a whole rest). Bar 3: a chord (two notes) held to the end of the bar.
         var beats = Enumerable.Range(0, 16).Select(i => new Beat(i * 0.5, i % 4 == 0 ? i / 4 + 1 : -1)).ToArray();
-        Note[] notes = [new(0.5, 0, 3), new(0.75, 0, 5), new(1.0, 1, 2), new(1.5, 1, 4), new(4.0, 0, 0) { Sustain = 1.9 }, new(4.0, 1, 2) { Sustain = 1.9 }];
+        GuitarNote[] notes = [new(0.5, 0, 3), new(0.75, 0, 5), new(1.0, 1, 2), new(1.5, 1, 4), new(4.0, 0, 0) { Sustain = 1.9 }, new(4.0, 1, 2) { Sustain = 1.9 }];
         var onsets = Rhythm.Build(notes, beats, [new TimeSignature(0, 4, 4)]);
         Assert.Equal(
             [(true, 0.25, false), (false, 0.125, false), (false, 0.125, false), (false, 0.25, false), (false, 0.25, false), (true, 1.0, false), (false, 1.0, false)],
@@ -123,28 +124,28 @@ public class RhythmTests
     [Fact]
     public void Links_notes_on_the_same_string()
     {
-        Note[] notes = [new(0, 0, 3), new(0, 1, 5), new(1, 0, 5), new(2, 1, 7)];
+        GuitarNote[] notes = [new(0, 0, 3), new(0, 1, 5), new(1, 0, 5), new(2, 1, 7)];
         Assert.Equal([2, 3, -1, -1], Rhythm.NextOnString(notes));
     }
 }
 
 public class DetectionPlanTests
 {
-    private static ChartData Chart(params Note[] notes)
+    private static ChartData Chart(params GuitarNote[] notes)
     {
-        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new ChartData(new Song { Tracks = [track] }, track);
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        return new ChartData(new Song { Parts = [track] }, track);
     }
 
     [Fact]
     public void Harmonics_sound_at_their_node_and_dead_notes_only_need_an_attack()
     {
         var c = Chart(
-            new Note(1.0, 5, 12) { Techniques = Technique.Harmonic },     // high e, 12th: E5 (76)
-            new Note(1.5, 3, 7) { Techniques = Technique.Harmonic },      // G, 7th: D5 (74)
-            new Note(2.0, 0, 3) { Techniques = Technique.Mute },
-            new Note(2.0, 1, 3) { Techniques = Technique.Mute },
-            new Note(2.5, 2, 2) { Techniques = Technique.PinchHarmonic });
+            new GuitarNote(1.0, 5, 12) { Techniques = Technique.Harmonic },     // high e, 12th: E5 (76)
+            new GuitarNote(1.5, 3, 7) { Techniques = Technique.Harmonic },      // G, 7th: D5 (74)
+            new GuitarNote(2.0, 0, 3) { Techniques = Technique.Mute },
+            new GuitarNote(2.0, 1, 3) { Techniques = Technique.Mute },
+            new GuitarNote(2.5, 2, 2) { Techniques = Technique.PinchHarmonic });
         Assert.Equal([76], c.Groups[0].Midis);
         Assert.Equal([74], c.Groups[1].Midis);
         Assert.True(c.Groups[2].Unpitched);
@@ -157,11 +158,11 @@ public class DetectionPlanTests
     {
         // Tuning E A D G B E = 40 45 50 55 59 64.
         var c = Chart(
-            new Note(1.0, 2, 5) { Sustain = 1.0 },                                                                   // D 5th: 55
-            new Note(3.0, 3, 7) { Sustain = 0.8, MaxBend = 2, Bend = [new(3.0, 0), new(3.2, 2), new(3.8, 2)] },     // G 7th: 62 → 64
-            new Note(5.0, 1, 5) { Sustain = 0.4, SlideTo = 7, Techniques = Technique.LinkNext },                    // A 5th: 50 → 52
-            new Note(5.4, 1, 7) { Sustain = 0.5 },                                                                   // tied: 52
-            new Note(7.0, 0, 3) { Sustain = 0.2 });                                                                  // too short to hold
+            new GuitarNote(1.0, 2, 5) { Sustain = 1.0 },                                                                   // D 5th: 55
+            new GuitarNote(3.0, 3, 7) { Sustain = 0.8, MaxBend = 2, Bend = [new(3.0, 0), new(3.2, 2), new(3.8, 2)] },     // G 7th: 62 → 64
+            new GuitarNote(5.0, 1, 5) { Sustain = 0.4, SlideTo = 7, Techniques = Technique.LinkNext },                    // A 5th: 50 → 52
+            new GuitarNote(5.4, 1, 7) { Sustain = 0.5 },                                                                   // tied: 52
+            new GuitarNote(7.0, 0, 3) { Sustain = 0.2 });                                                                  // too short to hold
         Assert.Equal([1.0, 3.0, 5.0, 7.0], c.Groups.Select(g => g.Time));   // the tied note has no attack
         Assert.Equal(-1, c.GroupOfNote[3]);
         Assert.Equal(

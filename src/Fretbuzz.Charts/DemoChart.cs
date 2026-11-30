@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -36,10 +38,10 @@ public static class DemoChart
         strings = Math.Clamp(strings, 4, 8);
         var shift = strings - 6;
         var tuning = TuningPresets.StandardPitches(strings <= 5 ? Instrument.Bass : Instrument.Guitar, strings);
-        var track = new Track
+        var track = new GuitarPart
         {
             Name = strings <= 5 ? "Bass" : "Lead",
-            Role = strings <= 5 ? TrackRole.Bass : TrackRole.Lead,
+            Role = strings <= 5 ? PartRole.Bass : PartRole.Lead,
             Instrument = strings <= 5 ? Instrument.Bass : Instrument.Guitar,
             Tuning = tuning,
         };
@@ -47,7 +49,7 @@ public static class DemoChart
         void Add(double time, int s, int fret, double sustain = 0, Technique techniques = Technique.None, int slideTo = -1, BendPoint[]? bend = null, int chord = -1)
         {
             if (s + shift < 0) return;
-            notes.Add(new Note(time, s + shift, fret)
+            notes.Add(new GuitarNote(time, s + shift, fret)
             {
                 Sustain = sustain, Techniques = techniques | (chord >= 0 ? Technique.ChordNote : 0), SlideTo = slideTo, Bend = bend,
                 MaxBend = bend is null ? 0 : bend.Max(b => b.Semitones), Chord = chord,

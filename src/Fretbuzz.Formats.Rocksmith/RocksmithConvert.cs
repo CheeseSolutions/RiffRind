@@ -1,24 +1,26 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Formats.Rocksmith;
 
 /// <summary>What the manifest (or XML header) says about an arrangement.</summary>
-internal sealed record RsArrangementInfo(string Name, TrackRole Role, bool IsBass, bool IsAlternate, int[] TuningOffsets,
+internal sealed record RsArrangementInfo(string Name, PartRole Role, bool IsBass, bool IsAlternate, int[] TuningOffsets,
     double CentOffset, int Capo, string[] ToneNames, string BaseTone = "");
 
-/// <summary>Turns a parsed SNG (or Rocksmith XML read into the same shape) into a <see cref="Track"/> and the song grid.</summary>
+/// <summary>Turns a parsed SNG (or Rocksmith XML read into the same shape) into a <see cref="GuitarPart"/> and the song grid.</summary>
 internal static class RocksmithConvert
 {
     public static readonly int[] GuitarStandard = TuningPresets.StandardPitches(Instrument.Guitar, 6);
     public static readonly int[] BassStandard = TuningPresets.StandardPitches(Instrument.Bass, 4);
 
-    public static Track ToTrack(Sng sng, RsArrangementInfo info)
+    public static GuitarPart ToTrack(Sng sng, RsArrangementInfo info)
     {
         var baseTuning = info.IsBass ? BassStandard : GuitarStandard;
         var offsets = info.TuningOffsets.Length > 0 ? info.TuningOffsets : sng.Metadata.Tuning;
         var tuning = baseTuning.Select((p, i) => p + (i < offsets.Length ? offsets[i] : 0)).ToArray();
-        var track = new Track
+        var track = new GuitarPart
         {
             Name = info.Name,
             Role = info.Role,
@@ -57,7 +59,7 @@ internal static class RocksmithConvert
 
         if (levels.Length > 0)
         {
-            var notes = new List<Note>();
+            var notes = new List<GuitarNote>();
             var chords = new List<Chord>();
             if (iterations.Length == 0) AddNotes(sng, levels[^1].Notes, strings, notes, chords);
             else
@@ -72,7 +74,7 @@ internal static class RocksmithConvert
 
             foreach (var level in levels)
             {
-                var levelNotes = new List<Note>();
+                var levelNotes = new List<GuitarNote>();
                 AddNotes(sng, level.Notes, strings, levelNotes, null);
                 track.Levels.Add(Sorted(levelNotes));
             }
@@ -97,13 +99,13 @@ internal static class RocksmithConvert
         return track;
     }
 
-    private static List<Note> Sorted(List<Note> notes)
+    private static List<GuitarNote> Sorted(List<GuitarNote> notes)
     {
         notes.Sort((a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));
         return notes;
     }
 
-    private static void AddNotes(Sng sng, IEnumerable<SngNote> source, int strings, List<Note> notes, List<Chord>? chords)
+    private static void AddNotes(Sng sng, IEnumerable<SngNote> source, int strings, List<GuitarNote> notes, List<Chord>? chords)
     {
         foreach (var n in source)
         {
@@ -126,7 +128,7 @@ internal static class RocksmithConvert
                     if (template.Frets[s] < 0) continue;
                     var mask = (cn?.Masks[s] ?? 0) | n.Mask & (SngMask.PalmMute | SngMask.FretHandMute | SngMask.Accent | SngMask.Ignore | SngMask.HighDensity);
                     var bends = cn?.Bends[s] ?? [];
-                    notes.Add(new Note(n.Time, s, template.Frets[s])
+                    notes.Add(new GuitarNote(n.Time, s, template.Frets[s])
                     {
                         Sustain = n.Sustain,
                         Techniques = Techniques(mask) | Technique.ChordNote | ((style & ChordStyle.Arpeggio) != 0 ? Technique.Arpeggio : 0),
@@ -141,7 +143,7 @@ internal static class RocksmithConvert
                 continue;
             }
             if (n.String < 0 || n.String >= strings) continue;
-            notes.Add(new Note(n.Time, n.String, n.Fret)
+            notes.Add(new GuitarNote(n.Time, n.String, n.Fret)
             {
                 Sustain = n.Sustain,
                 Techniques = Techniques(n.Mask),

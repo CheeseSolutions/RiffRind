@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using System.Runtime.InteropServices;
 using System.Text;
 using Fretbuzz.Music;
@@ -53,7 +55,7 @@ public sealed class ChartTheory
     /// <summary>Per section: whether its key differs from the section before it (the first section's always does).</summary>
     public bool[] KeyChanges { get; }
     /// <summary>
-    /// Per chord of <see cref="Track.Chords"/>: its name as shown ("Em", "D/F♯"): the chart's own when it fits the
+    /// Per chord of <see cref="GuitarPart.Chords"/>: its name as shown ("Em", "D/F♯"): the chart's own when it fits the
     /// frets, else worked out from them (<see cref="ChordNamer"/>), spelt in the key; "" when it has none.
     /// </summary>
     public string[] ChordNames { get; }
@@ -76,11 +78,11 @@ public sealed class ChartTheory
     /// <summary>Per arpeggio: its chord's name as shown (spelt in the key), "" when no chord kind holds its notes.</summary>
     public string[] ArpeggioNames { get; }
 
-    public ChartTheory(Song song, Track track) : this(song, track, SongKeys.Find(song, song.SectionsOf(track))) { }
+    public ChartTheory(Song song, GuitarPart track) : this(song, track, SongKeys.Find(song, song.SectionsOf(track))) { }
 
     /// <param name="keys">The song's keys (<see cref="SongKeys.Find"/>), when they are already known: every part shares them
     /// (a part with sections of its own has its section keys worked out again).</param>
-    public ChartTheory(Song song, Track track, (MusicalKey? Song, MusicalKey?[] Sections) keys)
+    public ChartTheory(Song song, GuitarPart track, (MusicalKey? Song, MusicalKey?[] Sections) keys)
     {
         _sections = [.. song.SectionsOf(track)];
         if (track.Sections is { Count: > 0 }) keys = SongKeys.Find(song, track.Sections);
@@ -162,7 +164,7 @@ public sealed class ChartTheory
     }
 
     /// <summary>The name and numeral of one chord (see <see cref="ChordNames"/>).</summary>
-    private static (string Name, string Numeral) Label(Track track, Chord chord, MusicalKey? key, List<int> pitches)
+    private static (string Name, string Numeral) Label(GuitarPart track, Chord chord, MusicalKey? key, List<int> pitches)
     {
         if (chord.Shape < 0 || chord.Shape >= track.Shapes.Count) return ("", "");
         var shape = track.Shapes[chord.Shape];
@@ -183,11 +185,11 @@ public sealed class ChartTheory
     /// Runs of single notes (and double stops) outside chords, cut where the player rests a second or a section
     /// begins, each with at least <see cref="PhraseMinimum"/> pitched notes, named by <see cref="ScaleFinder"/>.
     /// </summary>
-    private ScalePhrase[] FindPhrases(Track track)
+    private ScalePhrase[] FindPhrases(GuitarPart track)
     {
         var notes = track.Notes.OrderBy(n => n.Time).ThenBy(n => n.String).ToArray();
         var phrases = new List<ScalePhrase>();
-        var run = new List<Note>();
+        var run = new List<GuitarNote>();
         var end = double.MinValue;
         var section = int.MinValue;
 
@@ -228,7 +230,7 @@ public sealed class ChartTheory
         return [.. phrases];
     }
 
-    private (string Name, int Root, Scale Scale, PhraseRange Range, ScalePosition[] Positions, bool Wanders)? Name(Track track, List<Note> run)
+    private (string Name, int Root, Scale Scale, PhraseRange Range, ScalePosition[] Positions, bool Wanders)? Name(GuitarPart track, List<GuitarNote> run)
     {
         Span<double> weights = stackalloc double[12];
         for (var i = 0; i < run.Count; i++)
@@ -266,7 +268,7 @@ public sealed class ChartTheory
     /// The scale's frets on every string where the passage is played: its frets, widened to a box of at least
     /// <see cref="BoxFrets"/>; the open strings when it plays them.
     /// </summary>
-    private static ScalePosition[] Positions(Track track, int root, Scale scale, int lowFret, int highFret, bool open)
+    private static ScalePosition[] Positions(GuitarPart track, int root, Scale scale, int lowFret, int highFret, bool open)
     {
         var capo = track.Capo;
         if (lowFret > highFret) (lowFret, highFret) = (capo + 1, capo + BoxFrets);   // open strings only
@@ -282,7 +284,7 @@ public sealed class ChartTheory
         return [.. positions];
     }
 
-    private static bool Pitched(Note n) =>
+    private static bool Pitched(GuitarNote n) =>
         !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
 
     /// <summary>A section's chords: names without immediate repeats, the shortest pattern that repeats through them.</summary>

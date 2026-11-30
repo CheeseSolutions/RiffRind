@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -28,6 +29,6 @@ internal static class Neck
     }
 
     /// <summary>Harmonics are drawn taller than other notes.</summary>
-    public static float GemHalfHeight(in Note note) =>
+    public static float GemHalfHeight(in GuitarNote note) =>
         note.Has(Technique.Harmonic) || note.Has(Technique.PinchHarmonic) ? 0.13f : 0.085f;
 }

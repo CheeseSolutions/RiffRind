@@ -59,11 +59,11 @@ internal sealed class ShellContext
     }
 
     /// <summary>An instrument's name on screen.</summary>
-    public string Name(Music.Instrument instrument) => T(instrument == Music.Instrument.Bass ? "instrument.bass" : "instrument.guitar");
+    public string Name(Music.Instrument instrument) => T("instrument." + instrument.Id);
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
-    public string Name(Songs.TrackRole role) => T("role." + role.ToString().ToLowerInvariant());
+    public string Name(Songs.PartRole role) => T("role." + role.ToString().ToLowerInvariant());
     /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
-    public string[] InstrumentNames => [Name(Music.Instrument.Guitar), Name(Music.Instrument.Bass)];
+    public string[] InstrumentNames => [.. Music.Instrument.All.Select(Name)];
 
     /// <summary>A song as a title shows it: "Artist – Title", or the title alone.</summary>
     public static string TitleOf(LibraryEntry entry) => entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;

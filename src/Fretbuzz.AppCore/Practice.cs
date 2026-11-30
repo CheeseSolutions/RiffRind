@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play;
 using Fretbuzz.Songs;
 
@@ -22,7 +23,7 @@ public sealed class Practice
 
     /// <param name="part">The first player's part: its sections (<see cref="Song.SectionsOf"/>).</param>
     /// <param name="progress">How the first player has done on the part before (<see cref="Best"/>).</param>
-    public Practice(Song song, Track? part, PartProgress? progress = null)
+    public Practice(Song song, GuitarPart? part, PartProgress? progress = null)
     {
         var sections = song.SectionsOf(part);
         Sections = sections.Count > 0 ? sections : [new Section("Song", 0, song.Length)];

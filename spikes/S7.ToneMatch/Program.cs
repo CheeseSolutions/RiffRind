@@ -7,6 +7,7 @@
 //                                     a real song: the chart's tone, the chain by ear, and the chart's tone refined by ear
 //   gear                              how much of the library's tone gear the translation covers
 // See docs/spikes/S7-tone-matching.md.
+using Fretbuzz.Songs.Guitar;
 using System.Globalization;
 using System.Text.Json;
 using Fretbuzz.Audio.Files;
@@ -44,7 +45,7 @@ static class Common
     /// and ones stopped by the next note on their string (reverb shows after them; a delay after the short ones,
     /// <paramref name="shortNotes"/> asks for those).
     /// </summary>
-    public static (double From, double To) Passage(Track track, string? tone, double seconds, bool shortNotes = false)
+    public static (double From, double To) Passage(GuitarPart track, string? tone, double seconds, bool shortNotes = false)
     {
         var best = (From: 0.0, Score: -1.0);
         var end = track.End;

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
 using Fretbuzz.Audio.Engine;
 using Fretbuzz.Songs;
@@ -37,13 +38,13 @@ public sealed class PartAudition : IDisposable
     /// into <paramref name="seat"/>'s input. The stretch is rendered in the background (a second or so) and starts
     /// once it is ready (<see cref="Update"/>). False when the engine isn't running.
     /// </summary>
-    public bool Play(Track track, double from, double to, int seat) => Play(track, from, to, seat, null);
+    public bool Play(GuitarPart track, double from, double to, int seat) => Play(track, from, to, seat, null);
 
     /// <summary>
     /// As <see cref="Play(Track, double, double, int)"/>, with <paramref name="mix"/> adding to the rendered samples
     /// before they are played (samples, rate; the first sample is chart time <paramref name="from"/>): a lesson's click.
     /// </summary>
-    public bool Play(Track track, double from, double to, int seat, Action<float[], int>? mix)
+    public bool Play(GuitarPart track, double from, double to, int seat, Action<float[], int>? mix)
     {
         Stop();
         _rate = (int)_engine.Status.SampleRate;

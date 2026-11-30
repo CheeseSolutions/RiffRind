@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using System.Numerics.Tensors;
@@ -76,7 +77,7 @@ public static class PartSynth
     /// The notes of <paramref name="track"/> that start in [<paramref name="from"/>, <paramref name="to"/>), mono at
     /// <paramref name="sampleRate"/>, from <paramref name="from"/> on (sample 0 is that time), plus their ring-out.
     /// </summary>
-    public static float[] Render(Track track, double from, double to, int sampleRate, int seed = 1)
+    public static float[] Render(GuitarPart track, double from, double to, int sampleRate, int seed = 1)
     {
         var notes = Expand(track.Notes.Where(n => n.Time >= from && n.Time < to && n.String < track.Tuning.Length), seed)
             .OrderBy(n => n.Time).ThenBy(n => n.String).ToArray();
@@ -138,7 +139,7 @@ public static class PartSynth
     /// Notes as picked: a tremolo-picked note is many short picks of its pitch, over its sustain, each a little off the
     /// grid (a real hand is never exact). The rest pass through.
     /// </summary>
-    private static IEnumerable<Note> Expand(IEnumerable<Note> notes, int seed)
+    private static IEnumerable<GuitarNote> Expand(IEnumerable<GuitarNote> notes, int seed)
     {
         var random = new Random(seed + 7);
         foreach (var note in notes)
@@ -169,13 +170,13 @@ public static class PartSynth
     /// silent between notes (26 dB under the note before each pick on a slow lesson, 14 dB through a fuzz); without
     /// this the synth was 65 dB under (53 through the fuzz), and a drive gated it.
     /// </summary>
-    private static void Sympathetic(Track track, float[] output, List<(int String, int From, int To)> busy, int rate)
+    private static void Sympathetic(GuitarPart track, float[] output, List<(int String, int From, int To)> busy, int rate)
     {
         var drive = (float[])output.Clone();
         var line = new float[(int)(rate / LowestHz) + 4];
         for (var str = 0; str < track.Tuning.Length; str++)
         {
-            var hz = Hz(track.Pitch(new Note(0, str, 0)) + track.CentOffset / 100);
+            var hz = Hz(track.Pitch(new GuitarNote(0, str, 0)) + track.CentOffset / 100);
             var period = rate / hz;
             var size = (int)Math.Ceiling(period) + 2;
             Array.Clear(line);
@@ -205,7 +206,7 @@ public static class PartSynth
     }
 
     /// <summary>A chord's strings are struck one after the other: low to high on a down strum, high to low on an up strum.</summary>
-    private static double Strum(Track track, Note[] notes, int index)
+    private static double Strum(GuitarPart track, GuitarNote[] notes, int index)
     {
         var note = notes[index];
         if (note.Chord < 0) return 0;
@@ -268,7 +269,7 @@ public static class PartSynth
         /// <param name="pitch">Another pitch than the note's (a pinch harmonic's partial).</param>
         /// <param name="level">Louder or softer than the note would be.</param>
         /// <param name="bell">Sounded as a harmonic: a round attack with few partials, ringing long (natural harmonics).</param>
-        public void Pluck(Track track, in Note note, double start, double stop, double release, float[] output, Random random,
+        public void Pluck(GuitarPart track, in GuitarNote note, double start, double stop, double release, float[] output, Random random,
             double? pitch = null, double level = 1, bool? bell = null, bool tied = false)
         {
             var first = (int)Math.Round(start * rate);
@@ -400,13 +401,13 @@ public static class PartSynth
     }
 
     /// <summary>Semitones away from the fretted pitch at <paramref name="t"/>: bend, slide, vibrato.</summary>
-    private static double Offset(in Note note, double t)
+    private static double Offset(in GuitarNote note, double t)
     {
         var offset = 0.0;
         // The bend as the highway draws it (from the attack: the string is struck where it is).
         if (t >= note.Time) offset = note.BendAt(t);
         // The slide and the vibrato as the highway draws them.
-        if (t >= note.Time) offset += note.FretAt(t) - note.Fret + Note.VibratoDepth * note.VibratoAt(t);
+        if (t >= note.Time) offset += note.FretAt(t) - note.Fret + GuitarNote.VibratoDepth * note.VibratoAt(t);
         return offset;
     }
 }

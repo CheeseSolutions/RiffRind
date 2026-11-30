@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Learn.Index;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;

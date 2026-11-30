@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Synth;
 using Fretbuzz.Charts;
@@ -46,7 +47,7 @@ public sealed class SongSession : IDisposable
     /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
     /// </summary>
     /// <param name="hands">The hand each player's fingering is planned for (<see cref="ChartData.Hand"/>; missing: the classic rule).</param>
-    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<Music.HandSize?>? hands = null)
+    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<Music.Guitar.HandSize?>? hands = null)
     {
         if (!ReferenceEquals(Song, song))
         {
@@ -71,28 +72,29 @@ public sealed class SongSession : IDisposable
     /// <summary>The first lead part (<paramref name="bass"/>: the first bass part), else the first part; −1 without tracks.</summary>
     public static int DefaultTrack(Song song, bool bass = false)
     {
-        var wanted = song.Tracks.FindIndex(t => !t.IsAlternate && (bass ? t.Role == TrackRole.Bass : t.Role == TrackRole.Lead));
-        if (wanted < 0 && !bass) wanted = song.Tracks.FindIndex(t => t.Role != TrackRole.Bass);
-        return wanted >= 0 ? wanted : song.Tracks.Count > 0 ? 0 : -1;
+        var wanted = song.Parts.FindIndex(t => !t.IsAlternate && (bass ? t.Role == PartRole.Bass : t.Role == PartRole.Lead));
+        if (wanted < 0 && !bass) wanted = song.Parts.FindIndex(t => t.Role != PartRole.Bass);
+        return wanted >= 0 ? wanted : song.Parts.Count > 0 ? 0 : -1;
     }
 
     /// <summary>
     /// The track each player plays, and the hand their fingering is planned for (missing: the classic rule). Players on
     /// the same track with the same hand share one chart; unknown tracks are left out.
     /// </summary>
-    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<Music.HandSize?>? hands = null)
+    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<Music.Guitar.HandSize?>? hands = null)
     {
         var parts = new List<SongPart>();
         if (Song is { } song)
             for (var k = 0; k < tracks.Count; k++)
             {
                 var index = tracks[k];
-                if (index < 0 || index >= song.Tracks.Count) index = DefaultTrack(song);
+                if (index < 0 || index >= song.Parts.Count) index = DefaultTrack(song);
                 if (index < 0) break;
                 var hand = hands is not null && k < hands.Count ? hands[k] : null;
-                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, song.Tracks[index]) && p.Chart.Hand == hand)?.Chart
-                    ?? new ChartData(song, song.Tracks[index], hand);
-                parts.Add(new SongPart(k, index, song.Tracks[index], chart));
+                var track = (GuitarPart)song.Parts[index];
+                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, track) && p.Chart.Hand == hand)?.Chart
+                    ?? new ChartData(song, track, hand);
+                parts.Add(new SongPart(k, index, track, chart));
             }
         Parts = parts;
     }
@@ -248,4 +250,4 @@ public sealed class SongSession : IDisposable
 }
 
 /// <summary>What one player plays of the song: a track and its prepared chart.</summary>
-public sealed record SongPart(int Player, int TrackIndex, Track Track, ChartData Chart);
+public sealed record SongPart(int Player, int TrackIndex, GuitarPart Track, ChartData Chart);

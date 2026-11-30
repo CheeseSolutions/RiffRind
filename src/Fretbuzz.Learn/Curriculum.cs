@@ -321,11 +321,11 @@ public static class Curriculum
     public static IReadOnlyList<LessonContext> Contexts { get; } =
     [
         LessonContext.Standard,
-        new(Music.Instrument.Guitar, Music.TuningPresets.StandardPitches(Music.Instrument.Guitar, 7)),
-        new(Music.Instrument.Guitar, Music.TuningPresets.StandardPitches(Music.Instrument.Guitar, 8)),
-        new(Music.Instrument.Guitar, [.. Music.TuningPresets.Named(Music.Instrument.Guitar, "Drop D").Strings]),
-        new(Music.Instrument.Bass, Music.TuningPresets.StandardPitches(Music.Instrument.Bass, 4)),
-        new(Music.Instrument.Bass, Music.TuningPresets.StandardPitches(Music.Instrument.Bass, 5)),
-        new(Music.Instrument.Guitar, Music.TuningPresets.StandardPitches(Music.Instrument.Guitar, 6), LeftHanded: true),
+        new(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 7)),
+        new(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 8)),
+        new(Music.Instrument.Guitar, [.. Music.Guitar.TuningPresets.Named(Music.Instrument.Guitar, "Drop D").Strings]),
+        new(Music.Instrument.Bass, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Bass, 4)),
+        new(Music.Instrument.Bass, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Bass, 5)),
+        new(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 6), LeftHanded: true),
     ];
 }

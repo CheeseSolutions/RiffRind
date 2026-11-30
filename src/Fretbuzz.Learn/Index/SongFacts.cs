@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -35,7 +37,7 @@ public sealed class SongFacts
         var facts = new SongFacts { Bpm = song.Tempos.Count > 0 ? song.Tempos[0].Bpm : 0 };
         var keys = SongKeys.Find(song, song.Sections);
         var beats = song.Beats.Select(b => b.Time).ToArray();
-        foreach (var track in song.Tracks)
+        foreach (var track in song.Parts.OfType<GuitarPart>())
         {
             if (track.Notes.Count == 0) continue;
             var theory = new ChartTheory(song, track, keys);
@@ -59,7 +61,7 @@ public sealed class SongFacts
         return facts;
     }
 
-    private static SectionFacts Section(Song song, Track track, ChartTheory theory, Section section, int index, double[] beats)
+    private static SectionFacts Section(Song song, GuitarPart track, ChartTheory theory, Section section, int index, double[] beats)
     {
         var f = new SectionFacts
         {
@@ -219,8 +221,8 @@ public sealed class SongFacts
 public sealed class PartFacts
 {
     public string Name { get; set; } = "";
-    public TrackRole Role { get; set; }
-    public Instrument Instrument { get; set; }
+    public PartRole Role { get; set; }
+    public Instrument Instrument { get; set; } = Instrument.Guitar;
     public int[] Tuning { get; set; } = [];
     public int Capo { get; set; }
     public bool IsAlternate { get; set; }

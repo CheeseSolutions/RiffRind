@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
@@ -32,7 +33,7 @@ internal sealed class SongTonesScreen : IScreen
     /// <param name="Seat">The seat whose input the part is heard on.</param>
     /// <param name="Chart">The chain the chart describes for it, or null.</param>
     /// <param name="Choices">What it can play (<see cref="SongTones.Choices"/>), and <paramref name="Labels"/> for the dropdown.</param>
-    private sealed record Entry(string Key, string Tone, string Where, double From, double To, Track Track, int Seat,
+    private sealed record Entry(string Key, string Tone, string Where, double From, double To, Part Track, int Seat,
         Fretbuzz.Audio.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<SongTones.Choice> Choices, string[] Labels);
 
     /// <summary>The tones of the parts being played.</summary>
@@ -40,7 +41,7 @@ internal sealed class SongTonesScreen : IScreen
         : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Track)]) { }
 
     /// <summary>The tones of some parts of a song (one per seat, in seat order).</summary>
-    public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Track> tracks)
+    public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Part> tracks)
     {
         _shell = shell;
         var app = shell.App;
@@ -68,7 +69,7 @@ internal sealed class SongTonesScreen : IScreen
     }
 
     /// <summary>"Lead · Intro, Verse, Chorus · 40 % of the notes": the part, its sections that use the tone, and how much.</summary>
-    private string Where(Track track, ToneUse use)
+    private string Where(Part track, ToneUse use)
     {
         var parts = new List<string> { track.Name };
         var sections = use.Sections;
@@ -130,7 +131,7 @@ internal sealed class SongTonesScreen : IScreen
         var app = _shell.App;
         var tone = _tones[i];
         Audition(i);
-        if (!app.Audition.Play(tone.Track, tone.From, Math.Min(tone.To, tone.From + ListenSeconds), tone.Seat))
+        if (!app.Audition.Play((GuitarPart)tone.Track, tone.From, Math.Min(tone.To, tone.From + ListenSeconds), tone.Seat))
         {
             app.Tones.Audition(null);
             return;

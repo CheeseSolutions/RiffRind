@@ -177,8 +177,8 @@ internal static class LessonFigures
                 continue;
             }
             ui.Draw.Rect(ui.Px(box), struck == sounding ? theme.Text : theme.Accent, 6 * ui.Unit);
-            if (note.Stroke != Songs.Stroke.Unknown)
-                ui.TextIn(new RectF(x - 8, inner.Y, 24, 22), note.Stroke == Songs.Stroke.Down ? "↓" : "↑", theme.Text, TextStyle.Body, Align.Center);
+            if (note.Stroke != Songs.Guitar.Stroke.Unknown)
+                ui.TextIn(new RectF(x - 8, inner.Y, 24, 22), note.Stroke == Songs.Guitar.Stroke.Down ? "↓" : "↑", theme.Text, TextStyle.Body, Align.Center);
             struck++;
         }
     }

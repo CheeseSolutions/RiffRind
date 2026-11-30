@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+
 
 namespace Fretbuzz.Music.Tests;
 
@@ -52,18 +54,34 @@ public class NotesAndTuningTests
     }
 
     [Theory]
-    [InlineData(Instrument.Guitar, 6, new[] { 40, 45, 50, 55, 59, 64 })]
-    [InlineData(Instrument.Guitar, 7, new[] { 35, 40, 45, 50, 55, 59, 64 })]
-    [InlineData(Instrument.Guitar, 8, new[] { 30, 35, 40, 45, 50, 55, 59, 64 })]
-    [InlineData(Instrument.Bass, 4, new[] { 28, 33, 38, 43 })]
-    [InlineData(Instrument.Bass, 5, new[] { 23, 28, 33, 38, 43 })]
-    [InlineData(Instrument.Bass, 6, new[] { 23, 28, 33, 38, 43, 48 })]
-    [InlineData(Instrument.Guitar, 9, new[] { 40, 45, 50, 55, 59, 64 })]
-    public void Standard_pitches_for_every_string_count(Instrument instrument, int strings, int[] expected)
+    [InlineData("guitar", 6, new[] { 40, 45, 50, 55, 59, 64 })]
+    [InlineData("guitar", 7, new[] { 35, 40, 45, 50, 55, 59, 64 })]
+    [InlineData("guitar", 8, new[] { 30, 35, 40, 45, 50, 55, 59, 64 })]
+    [InlineData("bass", 4, new[] { 28, 33, 38, 43 })]
+    [InlineData("bass", 5, new[] { 23, 28, 33, 38, 43 })]
+    [InlineData("bass", 6, new[] { 23, 28, 33, 38, 43, 48 })]
+    [InlineData("guitar", 9, new[] { 40, 45, 50, 55, 59, 64 })]
+    public void Standard_pitches_for_every_string_count(string id, int strings, int[] expected)
     {
+        var instrument = Instrument.Find(id)!;
         var pitches = TuningPresets.StandardPitches(instrument, strings);
         Assert.Equal(expected, pitches);
         pitches[0] = 0; // a copy: the presets stay as they are
         Assert.Equal(expected[0], TuningPresets.StandardPitches(instrument, strings)[0]);
+    }
+}
+
+public class InstrumentTests
+{
+    [Fact]
+    public void An_instrument_is_stored_as_its_id_and_read_back_as_itself()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(Instrument.Bass);
+        Assert.Equal("\"bass\"", json);
+        Assert.Same(Instrument.Bass, System.Text.Json.JsonSerializer.Deserialize<Instrument>(json));
+        Assert.Same(Instrument.Bass, System.Text.Json.JsonSerializer.Deserialize<Instrument>("\"Bass\"")); // as an enum wrote it
+        Assert.Same(Instrument.Guitar, System.Text.Json.JsonSerializer.Deserialize<Instrument>("\"theremin\""));
+        Assert.Equal([0, 1], Instrument.All.Select(i => i.Index));
+        Assert.All(Instrument.All, i => Assert.Equal(InstrumentKind.Guitar, i.Kind));
     }
 }

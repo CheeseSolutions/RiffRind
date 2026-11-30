@@ -1,4 +1,4 @@
-namespace Fretbuzz.Music;
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>
 /// What a fretting hand can hold, the rules both the chord book (<see cref="ChordFingerings"/>) and the planner of a

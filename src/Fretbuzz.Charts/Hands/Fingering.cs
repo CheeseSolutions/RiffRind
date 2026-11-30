@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -55,7 +57,7 @@ public sealed class Fingering
 
     /// <summary>Until when chart note <paramref name="index"/> (<paramref name="note"/>) is held down: while it sounds,
     /// and as long as the fingering keeps its finger on it.</summary>
-    public double HeldEnd(int index, in Note note) => Math.Max(note.Time + note.Sustain, _heldUntil[index]);
+    public double HeldEnd(int index, in GuitarNote note) => Math.Max(note.Time + note.Sustain, _heldUntil[index]);
 
     /// <summary>The index finger's fret at <paramref name="time"/> (the first position before it; 1 without any).</summary>
     public int PositionAt(double time)

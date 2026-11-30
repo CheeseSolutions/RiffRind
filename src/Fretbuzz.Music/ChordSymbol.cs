@@ -53,6 +53,9 @@ public sealed record ChordQuality(string Suffix, int[] Tones, string NumeralSuff
     /// <summary>Whether a note <paramref name="interval"/> semitones above the root belongs to the chord.</summary>
     public bool Has(int interval) => Array.IndexOf(Tones, ((interval % 12) + 12) % 12) >= 0;
 
+    /// <summary>The third and seventh of a seventh chord (half steps above the root): the notes that say what it is.</summary>
+    public (int Third, int Seventh) Guides() => (Has(3) && !Has(4) ? 3 : 4, Has(11) ? 11 : Has(9) && !Has(10) ? 9 : 10);
+
     /// <summary>
     /// How many letters above the root the chord's note <paramref name="interval"/> semitones up is written (0 the
     /// root, 2 a third, 4 a fifth, 6 a seventh; a ninth is a second): the augmented fifth is a fifth, the ♯9 a second,

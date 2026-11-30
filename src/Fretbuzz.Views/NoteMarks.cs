@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Views;
@@ -29,6 +30,6 @@ internal static class NoteMarks
         (t & Technique.Pop) != 0 ? "P" : (t & Technique.Accent) != 0 ? ">" : (t & Technique.Staccato) != 0 ? "•" : "";
 
     /// <summary>A bend that comes back down before the note ends (the tab draws the release).</summary>
-    public static bool Released(in Note note) =>
+    public static bool Released(in GuitarNote note) =>
         note.Bend is { Length: > 1 } bend && bend[^1].Semitones < note.MaxBend - 0.25;
 }

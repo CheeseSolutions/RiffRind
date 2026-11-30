@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Hands;
@@ -30,7 +31,7 @@ public struct PickPose
 /// <summary>
 /// How the picking hand plays a chart with a pick, built once per track (<see cref="At"/> allocates nothing).
 /// Which notes are picked: not hammer-ons, pull-offs, taps and the notes a tie or a linked slide runs into.
-/// The stroke: the chart's own where it says (<see cref="Note.Stroke"/>, a chord's strum), else as players do:
+/// The stroke: the chart's own where it says (<see cref="GuitarNote.Stroke"/>, a chord's strum), else as players do:
 /// down on the beat and on the half beats, alternating in between when the notes come faster than that; down when
 /// there is time. A tremolo alternates as long as it lasts. The pick crosses its strings at the note (a chord takes
 /// longer), goes to the side its next stroke starts from, and lifts off in between.
@@ -44,7 +45,7 @@ public sealed class Picking
 
     public PickEvent[] Events { get; }
 
-    public Picking(Note[] notes, Chord[] chords, Beat[] beats, int[] nextOnString)
+    public Picking(GuitarNote[] notes, Chord[] chords, Beat[] beats, int[] nextOnString)
     {
         var joined = new bool[notes.Length]; // a tie or a linked slide runs into the note
         for (var i = 0; i < notes.Length; i++)

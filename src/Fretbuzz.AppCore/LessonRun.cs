@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Synth;
 using Fretbuzz.Charts;
@@ -31,18 +32,18 @@ public sealed class LessonRun : IDisposable
     private PlayDetection? _detection;
     private SongPart? _part;
     private readonly ChartData _own;
-    private readonly Track? _backing;
+    private readonly GuitarPart? _backing;
     /// <summary>The backing's level under the part (both go through the tone in a listen).</summary>
     private const float BackingLevel = 0.5f;
 
     /// <param name="backing">Chords or a drone under the exercise (<see cref="Learn.Exercise.Backing"/>), heard in a listen and a try.</param>
-    public LessonRun(AppHost app, Song song, int seat, Track? backing = null)
+    public LessonRun(AppHost app, Song song, int seat, GuitarPart? backing = null)
     {
         _app = app;
         _song = song;
         _backing = backing;
         Seat = seat;
-        Chart = _own = new ChartData(song, song.Tracks[0], app.Settings.ProfileOf(seat).Hand);
+        Chart = _own = new ChartData(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Hand);
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
@@ -110,7 +111,7 @@ public sealed class LessonRun : IDisposable
     /// </summary>
     public (double Mean, double Spread)? LastTiming { get; private set; }
 
-    private static void AddBacking(float[] samples, int rate, Track backing, float level = BackingLevel)
+    private static void AddBacking(float[] samples, int rate, GuitarPart backing, float level = BackingLevel)
     {
         var rendered = PartSynth.Render(backing, 0, samples.Length / (double)rate, rate, seed: 7);
         for (var i = 0; i < samples.Length && i < rendered.Length; i++) samples[i] += level * rendered[i];
@@ -126,7 +127,7 @@ public sealed class LessonRun : IDisposable
         var beats = _song.Beats;
         var end = _song.Length;
         var backing = _backing;
-        if (!_app.Audition.Play(_song.Tracks[0], 0, end, Seat, (samples, rate) =>
+        if (!_app.Audition.Play(((GuitarPart)_song.Parts[0]), 0, end, Seat, (samples, rate) =>
             {
                 if (backing is not null) AddBacking(samples, rate, backing);
                 Clicks.Mix(samples, rate, 0, beats, ListenClick);
@@ -146,7 +147,7 @@ public sealed class LessonRun : IDisposable
     public bool PlayTake()
     {
         if (LastTake is not { } take) return false;
-        var notes = _song.Tracks[0].Notes;
+        var notes = ((GuitarPart)_song.Parts[0]).Notes;
         if (notes.Count == 0) return false;
         Stop();
         return _app.Audition.Play(take.Stretch(notes[0].Time, notes.Max(n => n.Time + n.Sustain)), take.Rate, Seat);
@@ -155,10 +156,10 @@ public sealed class LessonRun : IDisposable
     /// <summary>Plays the example (the chart on the synthesized guitar, without the click or the views), for comparing with the take.</summary>
     public bool PlayExample()
     {
-        var notes = _song.Tracks[0].Notes;
+        var notes = ((GuitarPart)_song.Parts[0]).Notes;
         if (notes.Count == 0) return false;
         Stop();
-        return _app.Audition.Play(_song.Tracks[0], notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
+        return _app.Audition.Play(((GuitarPart)_song.Parts[0]), notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
     }
 
     /// <summary>Starts a try: the chart from its count-in, judged; <paramref name="wait"/>: the song waits at each note until it is played.</summary>
@@ -172,7 +173,7 @@ public sealed class LessonRun : IDisposable
         var song = new Song
         {
             Info = _song.Info, Beats = _song.Beats, Tempos = _song.Tempos, TimeSignatures = _song.TimeSignatures,
-            Sections = _song.Sections, Tracks = _song.Tracks,
+            Sections = _song.Sections, Parts = _song.Parts,
         };
         // The backing in a try is the synthesized guitar without the tone (the song's audio doesn't go through it).
         var under = Array.Empty<float>();
@@ -192,7 +193,7 @@ public sealed class LessonRun : IDisposable
         if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);
         _detection = _app.Detection(Seat);
-        if (_song.Tracks[0].Notes.Exists(n => n.MaxBend > 0))
+        if (((GuitarPart)_song.Parts[0]).Notes.Exists(n => n.MaxBend > 0))
         {
             _pitch = new NoteListener(_app.Engine, _app.Settings, Seat);
             _frame.Restart();
@@ -253,7 +254,7 @@ public sealed class LessonRun : IDisposable
         if (recorded)
         {
             var path = _app.Paths.LessonTakeFile;
-            var track = _song.Tracks[0];
+            var track = ((GuitarPart)_song.Parts[0]);
             _take = Task.Run(() =>
             {
                 var take = LessonTake.Load(path);
@@ -276,7 +277,7 @@ public sealed class LessonRun : IDisposable
         var dt = _frame.Elapsed.TotalSeconds;
         _frame.Restart();
         _pitch.Update(dt);
-        var track = _song.Tracks[0];
+        var track = ((GuitarPart)_song.Parts[0]);
         foreach (var n in track.Notes)
         {
             if (n.Time > now) break;

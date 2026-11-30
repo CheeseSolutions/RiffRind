@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
@@ -160,12 +162,12 @@ internal sealed class SongsScreen : IScreen
                 }
                 ui.PopId();
                 // How this profile has done on that part before.
-                if (k < players.Count && _parts[k] < song.Tracks.Count)
+                if (k < players.Count && _parts[k] < song.Parts.Count)
                 {
                     if (_progressOf[k] != _parts[k])
                     {
                         _progressOf[k] = _parts[k];
-                        var done = App.Progress.Of(players[k].Id, SongTones.Key(song, song.Tracks[_parts[k]].Name));
+                        var done = App.Progress.Of(players[k].Id, SongTones.Key(song, song.Parts[_parts[k]].Name));
                         _progress[k] = done is not { Plays: > 0 } ? ""
                             : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
                     }
@@ -211,16 +213,16 @@ internal sealed class SongsScreen : IScreen
     {
         _preview.Stop();
         var seats = Math.Max(1, App.Settings.Players.Count);
-        for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Tracks.Count ? song.Tracks[_parts[k]].Name : null;
+        for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Parts.Count ? song.Parts[_parts[k]].Name : null;
         _shell.Open(song, new ArraySegment<string?>(_partsChosen, 0, seats).ToArray(), practice, _song);
     }
 
     /// <summary>The tracks the seats would play, as chosen now.</summary>
-    private List<Track> Tracks(Song song, IReadOnlyList<Seat> seats)
+    private List<Part> Tracks(Song song, IReadOnlyList<Seat> seats)
     {
-        var tracks = new List<Track>();
+        var tracks = new List<Part>();
         for (var k = 0; k < Math.Max(1, App.Settings.Players.Count); k++)
-            if (_parts[k] < song.Tracks.Count && !tracks.Contains(song.Tracks[_parts[k]])) tracks.Add(song.Tracks[_parts[k]]);
+            if (_parts[k] < song.Parts.Count && !tracks.Contains(song.Parts[_parts[k]])) tracks.Add(song.Parts[_parts[k]]);
         return tracks;
     }
 
@@ -281,7 +283,7 @@ internal sealed class SongsScreen : IScreen
             if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
                 && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
             // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Tracks.Any(t => machine.PlaysAsTuned(seat.Gear, t.Instrument, t.Tuning)))) continue;
+            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => machine.PlaysAsTuned(seat.Gear, t.Instrument, t.Tuning)))) continue;
             _shown.Add(s);
         }
         if (_sort == 1) _shown.Sort(static (a, b) =>
@@ -309,12 +311,12 @@ internal sealed class SongsScreen : IScreen
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
-        _partNames = [.. entry.Tracks.Select(t => $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}")];
-        var names = entry.Tracks.Select(t => t.Name).ToList();
-        var roles = entry.Tracks.Select(t => t.Role).ToList();
+        _partNames = [.. entry.Parts.Select(t => $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}")];
+        var names = entry.Parts.Select(t => t.Name).ToList();
+        var roles = entry.Parts.Select(t => t.Role).ToList();
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Tracks.Count} {T("songs.parts")}";
+        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Parts.Count} {T("songs.parts")}";
     }
 
     private void DrawEmpty(Gui ui)

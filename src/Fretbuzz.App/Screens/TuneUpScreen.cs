@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Audio.Engine;

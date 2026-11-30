@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Songs;
 
@@ -6,7 +7,7 @@ namespace Fretbuzz.Charts;
 public enum HoldKind : byte { Sustain, Bend, Slide, Tie }
 
 /// <summary>
-/// A pitch that must sound at <see cref="Time"/> (chart seconds) after <see cref="Note"/>'s attack (M9 stage 4).
+/// A pitch that must sound at <see cref="Time"/> (chart seconds) after <see cref="GuitarNote"/>'s attack (M9 stage 4).
 /// <see cref="Midi"/> may be fractional (bends). <see cref="Group"/>: the attack it follows (its timing moves the check);
 /// <see cref="Others"/>: the chord's other pitches.
 /// </summary>
@@ -47,9 +48,9 @@ public static class DetectionPlan
         return (low, high);
     }
 
-    private static bool Unpitched(in Note n) => n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic);
+    private static bool Unpitched(in GuitarNote n) => n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic);
 
-    internal static (NoteGroup[], int[], NoteHold[], int[]) Build(Note[] notes, Track track)
+    internal static (NoteGroup[], int[], NoteHold[], int[]) Build(GuitarNote[] notes, GuitarPart track)
     {
         var groups = new List<NoteGroup>();
         var of = new int[notes.Length];

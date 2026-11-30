@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
@@ -6,10 +7,10 @@ namespace Fretbuzz.Charts.Tests;
 
 public class PickingTests
 {
-    private static ChartData Chart(Note[] notes, Chord[]? chords = null, double beat = 0.5)
+    private static ChartData Chart(GuitarNote[] notes, Chord[]? chords = null, double beat = 0.5)
     {
-        var track = new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], Chords = [.. chords ?? []], Shapes = [new ChordShape("E", [0, 2, 2, 1, 0, 0], [-1, 2, 3, 1, -1, -1])] };
-        var song = new Song { Tracks = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], Chords = [.. chords ?? []], Shapes = [new ChordShape("E", [0, 2, 2, 1, 0, 0], [-1, 2, 3, 1, -1, -1])] };
+        var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
         return new ChartData(song, track);
     }
 
@@ -91,7 +92,7 @@ public class PickingTests
     [Fact]
     public void A_wide_strum_right_after_a_note_does_not_confuse_the_pick()
     {
-        Note[] notes = [new(1, 0, 3), .. Enumerable.Range(0, 6).Select(s => new Note(1.01, s, 3))];
+        GuitarNote[] notes = [new(1, 0, 3), .. Enumerable.Range(0, 6).Select(s => new GuitarNote(1.01, s, 3))];
         var chart = Chart(notes);
         var pose = new PickPose();
         // (The two strokes overlap: the pick goes over to the strum once, it doesn't flicker between them.)

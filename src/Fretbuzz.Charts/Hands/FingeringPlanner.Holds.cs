@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -7,7 +9,7 @@ namespace Fretbuzz.Charts.Hands;
 public static partial class FingeringPlanner
 {
     /// <summary>The ways to hold an event's notes, each with what it costs by itself.</summary>
-    private static void Candidates(Event e, Note[] notes, int strings, HandPosition[] hands, bool useChart, sbyte[] own, Held? held, Habits? habits, HandReach reach)
+    private static void Candidates(Event e, GuitarNote[] notes, int strings, HandPosition[] hands, bool useChart, sbyte[] own, Held? held, Habits? habits, HandReach reach)
     {
         var struck = new List<int>();
         int low = int.MaxValue, high = 0;
@@ -129,7 +131,7 @@ public static partial class FingeringPlanner
     /// <paramref name="open"/>: the strings that sound open with them (a finger can't lie across those).
     /// <paramref name="pins"/>: per note the finger that has it already (0: any).
     /// <paramref name="first"/>: the event's first note (the notes before it are held from earlier).
-    private static void Enumerate(int[] set, Note[] notes, float extra, List<Hold> found, bool[] open, sbyte[]? pins, int first, HandReach reach)
+    private static void Enumerate(int[] set, GuitarNote[] notes, float extra, List<Hold> found, bool[] open, sbyte[]? pins, int first, HandReach reach)
     {
         var assigned = new sbyte[set.Length];
         // A finger lying across strings stops every string between its notes at its fret: none of them may sound
@@ -222,10 +224,10 @@ public static partial class FingeringPlanner
 
     /// <summary>What a note costs on a finger by itself: the later fingers a little more, the little finger more, a bend
     /// or vibrato on a finger that does it badly.</summary>
-    private static float FingerCost(in Note note, int finger) => FingerOrder * (finger - 1) + (finger == 4 ? PinkyUse : 0) + BendCost(note, finger);
+    private static float FingerCost(in GuitarNote note, int finger) => FingerOrder * (finger - 1) + (finger == 4 ? PinkyUse : 0) + BendCost(note, finger);
 
     /// <summary>What a bend or a vibrato costs on a finger: the ring finger bends best, with the fingers behind it helping.</summary>
-    private static float BendCost(in Note note, int finger)
+    private static float BendCost(in GuitarNote note, int finger)
     {
         var weight = note.MaxBend > 0 ? (note.MaxBend > WideBend ? WideBendWeight : 1f) : note.Has(Technique.Vibrato) ? VibratoWeight : 0f;
         return weight * finger switch { 3 => 0f, 2 => 0.3f, 1 => 0.8f, _ => 1.4f };
@@ -235,7 +237,7 @@ public static partial class FingeringPlanner
     private static float HarmonicFinger(int finger) => finger switch { 1 => 0f, 3 => 0.2f, 2 => 0.4f, _ => 0.8f };
 
     /// <summary>The chart's fingers for an event's fretted notes, or null when one has none or no hand holds them like that.</summary>
-    private static sbyte[]? ChartFingers(List<int> struck, Note[] notes, sbyte[] own, HandReach reach)
+    private static sbyte[]? ChartFingers(List<int> struck, GuitarNote[] notes, sbyte[] own, HandReach reach)
     {
         var hold = new sbyte[struck.Count];
         for (var k = 0; k < hold.Length; k++)
@@ -257,7 +259,7 @@ public static partial class FingeringPlanner
         return hold;
     }
 
-    private static int PositionOf(List<int> struck, Note[] notes, sbyte[] hold)
+    private static int PositionOf(List<int> struck, GuitarNote[] notes, sbyte[] hold)
     {
         // Where the index finger is, counted from the lowest fretted note (fingers squeezed onto fewer frets than
         // they span don't pull the hand down the neck).

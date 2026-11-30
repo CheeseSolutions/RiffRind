@@ -1,4 +1,4 @@
-namespace Fretbuzz.Music;
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>
 /// Named ways to voice a chord on any tuning (docs/learn.md T8): closed shapes with the root lowest on a given string,
@@ -50,14 +50,10 @@ public static class ChordVoicings
         return null;
     }
 
-    /// <summary>The third and seventh of a seventh chord (half steps above the root): the notes that say what it is.</summary>
-    public static (int Third, int Seventh) Guides(ChordQuality quality) =>
-        (quality.Has(3) && !quality.Has(4) ? 3 : 4, quality.Has(11) ? 11 : quality.Has(9) && !quality.Has(10) ? 9 : 10);
-
     /// <summary>A shell: root on string <paramref name="lowest"/>, third and seventh on the next two strings (whichever order lies lower).</summary>
     public static ChordFingering? Shell(Tuning tuning, ChordSymbol chord, int lowest)
     {
-        var (third, seventh) = Guides(chord.Quality);
+        var (third, seventh) = chord.Quality.Guides();
         var a = Stack(tuning, chord, lowest, [0, third, seventh]);
         var b = Stack(tuning, chord, lowest, [0, seventh, third]);
         return a is null ? b : b is null ? a : a.Position <= b.Position ? a : b;
@@ -66,7 +62,7 @@ public static class ChordVoicings
     /// <summary>A drop-2 voicing in root position: root, fifth, seventh, third on four neighbouring strings from <paramref name="lowest"/>.</summary>
     public static ChordFingering? Drop2(Tuning tuning, ChordSymbol chord, int lowest)
     {
-        var (third, seventh) = Guides(chord.Quality);
+        var (third, seventh) = chord.Quality.Guides();
         var fifth = chord.Quality.Has(6) && !chord.Quality.Has(7) ? 6 : 7;
         return Stack(tuning, chord, lowest, [0, fifth, seventh, third]);
     }

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Synth;
 using Fretbuzz.Songs.Alignment;
@@ -67,7 +68,7 @@ public sealed class SongSyncEditor : IDisposable
             for (var t = 0.0; t <= chart.Length; t += 2) bars.Add(t);
         }
         _bars = [.. bars];
-        FirstNote = chart.Tracks.Where(t => t.Notes.Count > 0).Select(t => t.Notes[0].Time).DefaultIfEmpty(0).Min();
+        FirstNote = chart.Parts.Min(t => t.Start) ?? 0;
 
         if (AddedAudioFile.Load(entry.Path, entry.Index) is { } added)
         {
@@ -330,7 +331,7 @@ public sealed class SongSyncEditor : IDisposable
     }
 
     /// <summary>The chart time of <paramref name="track"/>'s first note (<see cref="FirstNote"/> when it has none).</summary>
-    public double FirstNoteOf(Track track) => track.Notes.Count == 0 ? FirstNote : track.Notes.Min(n => n.Time);
+    public double FirstNoteOf(GuitarPart track) => track.Notes.Count == 0 ? FirstNote : track.Notes.Min(n => n.Time);
 
     /// <summary>Forgets every sync point.</summary>
     public void Clear() => Change(SyncMap.Identity);

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Formats.GuitarPro;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
@@ -58,20 +59,20 @@ public sealed class SyncTests : IDisposable
         Tempos = [new TempoChange(0, 120)],
         TimeSignatures = [new TimeSignature(0, 4, 4)],
         Sections = [new Section("Riff", 2, 6)],
-        Tracks =
+        Parts =
         [
-            new Track
+            new GuitarPart
             {
-                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Scale = new PartScale(4, [0, 3, 5, 7, 10], "minor pentatonic"),
                 Notes =
                 [
-                    new Note(2, 0, 3) { Sustain = 1, Bend = [new BendPoint(2.5, 1)], MaxBend = 1 },
-                    new Note(4, 1, 5),
+                    new GuitarNote(2, 0, 3) { Sustain = 1, Bend = [new BendPoint(2.5, 1)], MaxBend = 1 },
+                    new GuitarNote(4, 1, 5),
                 ],
                 Chords = [new Chord(4, 0, ChordStyle.None, 0.5)],
                 HandPositions = [new HandPosition(2, 3, 4)],
                 Tones = [new ToneChange(4, "lead")],
-                Levels = [[new Note(2, 0, 3)]],
+                Levels = [[new GuitarNote(2, 0, 3)]],
             },
         ],
     };
@@ -81,13 +82,14 @@ public sealed class SyncTests : IDisposable
     {
         // The recording starts 10 s in and plays at half the chart's tempo.
         var song = SongRetimer.Retime(Chart(), new SyncMap([new SyncPoint(0, 10), new SyncPoint(8, 26)]));
-        var track = song.Tracks[0];
+        var track = song.GuitarParts()[0];
         Assert.Equal((14, 2, 15), (track.Notes[0].Time, track.Notes[0].Sustain, track.Notes[0].Bend![0].Time));
         Assert.Equal((0, 3, 1.0), (track.Notes[0].String, track.Notes[0].Fret, track.Notes[0].MaxBend));
         Assert.Equal(-1, track.Notes[1].SlideTo);
         Assert.Equal(0, track.Notes[1].Sustain);
         Assert.Equal((18, 1), (track.Chords[0].Time, track.Chords[0].Sustain));
         Assert.Equal(14, track.HandPositions[0].Time);
+        Assert.Equal("minor pentatonic", track.Scale?.Name); // was lost: the retimer copied the fields by hand
         Assert.Equal(18, track.Tones[0].Time);
         Assert.Equal(14, track.Levels[0][0].Time);
         Assert.Equal((14, 22), (song.Sections[0].Start, song.Sections[0].End));
@@ -117,7 +119,7 @@ public sealed class SyncTests : IDisposable
         library.Wait();
         var plain = Assert.Single(library.Songs);
         Assert.False(plain.HasAudio || plain.AudioAdded);
-        var firstNote = library.Open(plain).Tracks[0].Notes[0].Time;
+        var firstNote = library.Open(plain).GuitarParts()[0].Notes[0].Time;
 
         // The music: 5 s in, a semitone lower.
         AddedAudioFile.Save(chart, 0, AddedAudio.From(chart, music, new SyncMap([new SyncPoint(firstNote, firstNote + 5)]), -1));
@@ -133,14 +135,14 @@ public sealed class SyncTests : IDisposable
         Assert.True(entry.HasAudio && entry.AudioAdded);
         Assert.Equal(plain.Length + 5, entry.Length, 6);
         var song = library.Open(entry);
-        Assert.Equal(firstNote + 5, song.Tracks[0].Notes[0].Time, 6);
-        Assert.Equal(-100, song.Tracks[0].CentOffset);
+        Assert.Equal(firstNote + 5, song.GuitarParts()[0].Notes[0].Time, 6);
+        Assert.Equal(-100, song.GuitarParts()[0].CentOffset);
         Assert.Equal(("wav", "tex.wav", true), (song.Audio!.Format, song.Audio.Name, song.Audio.Added));
         using (var stream = song.Audio.Open()) Assert.Equal(3, stream.Length);
         // The chart itself, for syncing again.
         var original = library.OpenChart(entry);
         Assert.Null(original.Audio);
-        Assert.Equal(firstNote, original.Tracks[0].Notes[0].Time);
+        Assert.Equal(firstNote, original.GuitarParts()[0].Notes[0].Time);
         // A second library reads the same from the cache.
         Assert.True(Library(songs).Songs[0].AudioAdded);
 
@@ -150,7 +152,7 @@ public sealed class SyncTests : IDisposable
         var missing = Assert.Single(library.Songs);
         Assert.False(missing.HasAudio);
         Assert.Contains(missing.Warnings, w => w.Contains("tex.wav"));
-        Assert.Equal(firstNote, library.Open(missing).Tracks[0].Notes[0].Time);
+        Assert.Equal(firstNote, library.Open(missing).GuitarParts()[0].Notes[0].Time);
 
         // Removing the music removes the file next to the chart.
         AddedAudioFile.Save(chart, 0, null);

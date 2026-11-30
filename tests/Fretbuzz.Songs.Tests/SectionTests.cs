@@ -1,10 +1,12 @@
+using Fretbuzz.Songs.Guitar;
+
 namespace Fretbuzz.Songs.Tests;
 
 public sealed class SectionTests
 {
     private static Song With(double firstNote, params Section[] sections) => new()
     {
-        Tracks = [new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [new Note(firstNote, 0, 3), new Note(20, 1, 5)] }],
+        Parts = [new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [new GuitarNote(firstNote, 0, 3), new GuitarNote(20, 1, 5)] }],
         Sections = [.. sections],
     };
 

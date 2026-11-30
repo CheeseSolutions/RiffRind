@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using System.Text.Json.Serialization;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Audio.Engine;
@@ -19,7 +20,7 @@ public sealed record Gear
     public string Device { get; set; } = "";
     public int Channel { get; set; }
     public float GainDb { get; set; }
-    public Instrument Instrument { get; set; }
+    public Instrument Instrument { get; set; } = Instrument.Guitar;
     public string TuningId { get; set; } = TuningPresets.Default.Id;
     /// <summary>The tone it plays outside songs; empty: <see cref="MachineSettings.DefaultTone"/>.</summary>
     public string Tone { get; set; } = "";
@@ -80,14 +81,15 @@ public sealed record Gear
             var calibration = g.Calibration is { } c
                 ? c with { Tuning = c.Tuning ?? [], Plucks = c.Plucks?.Where(p => p is not null).Select(p => p with { Partials = p.Partials ?? [] }).ToList() ?? [] }
                 : null;
+            var instrument = g.Instrument ?? Instrument.Guitar; // a hand-edited file may say null
             list.Add(g with
             {
                 Id = id,
-                Name = string.IsNullOrWhiteSpace(g.Name) ? (g.Instrument == Instrument.Bass ? "Bass" : "Guitar") : g.Name,
+                Name = string.IsNullOrWhiteSpace(g.Name) ? (instrument == Instrument.Bass ? "Bass" : "Guitar") : g.Name,
                 Device = g.Device ?? "",
                 Channel = Math.Max(0, g.Channel),
-                Instrument = Enum.IsDefined(g.Instrument) ? g.Instrument : Instrument.Guitar,
-                TuningId = string.IsNullOrEmpty(g.TuningId) ? StandardTuning(g.Instrument).Id : g.TuningId,
+                Instrument = instrument,
+                TuningId = string.IsNullOrEmpty(g.TuningId) ? StandardTuning(instrument).Id : g.TuningId,
                 Tone = g.Tone ?? "",
                 Profile = g.Profile ?? "",
                 Calibration = calibration,

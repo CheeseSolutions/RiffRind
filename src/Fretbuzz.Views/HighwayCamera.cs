@@ -150,7 +150,7 @@ internal sealed class HighwayCamera
     }
 
     /// <summary>The frets one note needs; false when it needs none (an open string without a hand position).</summary>
-    private static bool Needs(ChartData chart, in Fretbuzz.Songs.Note note, out float low, out float high)
+    private static bool Needs(ChartData chart, in Fretbuzz.Songs.Guitar.GuitarNote note, out float low, out float high)
     {
         low = float.MaxValue;
         high = float.MinValue;

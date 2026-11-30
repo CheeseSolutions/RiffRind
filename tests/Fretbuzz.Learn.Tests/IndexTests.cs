@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Learn.Index;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -124,7 +125,7 @@ public sealed class FigureSoundTests
     public void The_arpeggio_figure_sounds_its_chords_string_by_string()
     {
         var figure = FigureOf("P3.9", "String by string");
-        var notes = figure.Sound!.Tracks[0].Notes;
+        var notes = figure.Sound!.GuitarParts()[0].Notes;
         Assert.Equal(notes.Count, notes.Select(n => n.Time).Distinct().Count());
         Assert.Equal(4, figure.MarkTimes!.Count);
     }
@@ -144,7 +145,7 @@ public sealed class FigureSoundTests
             foreach (var step in lesson.Build(C).Steps.OfType<ReadStep>())
                 if (step.Figure is { MarkTimes: { } times, Sound: { } sound })
                 {
-                    var end = sound.Tracks[0].Notes.Max(n => n.Time);
+                    var end = sound.GuitarParts()[0].Notes.Max(n => n.Time);
                     Assert.True(times.All(t => t <= end + 1e-6), $"{lesson.Id}: a mark after the sound ends");
                     Assert.True(times.Zip(times.Skip(1)).All(x => x.First < x.Second), $"{lesson.Id}: marks out of order");
                 }

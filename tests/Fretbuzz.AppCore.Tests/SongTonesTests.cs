@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using Fretbuzz.Formats.All;
@@ -22,7 +23,7 @@ public sealed class SongTonesTests : IDisposable
     private readonly Song _song = new()
     {
         Info = new SongInfo { Title = "Test", Length = 60 },
-        Tracks = [new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], BaseTone = "Rhythm tone", Tones = [new(10, "Solo tone"), new(20, "Rhythm tone")] }],
+        Parts = [new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], BaseTone = "Rhythm tone", Tones = [new(10, "Solo tone"), new(20, "Rhythm tone")] }],
     };
     private static readonly ChainSpec Own = new() { Blocks = [new() { Id = "mine", Type = "overdrive" }] };
     private static readonly ChainSpec Rhythm = new() { Blocks = [new() { Id = "r", Type = "chorus" }] };
@@ -55,12 +56,12 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void The_chart_names_its_tones()
     {
-        var track = _song.Tracks[0];
+        var track = _song.GuitarParts()[0];
         Assert.Equal(["Rhythm tone", "Solo tone"], track.ToneNames);
         Assert.Equal("Rhythm tone", track.ToneAt(0));
         Assert.Equal("Solo tone", track.ToneAt(10));
         Assert.Equal("Rhythm tone", track.ToneAt(25));
-        Assert.Equal("", new Track().ToneAt(5));
+        Assert.Equal("", new GuitarPart().ToneAt(5));
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("mine", Playing); // "Solo tone" has no preset of that name and no choice: the player's own tone
         Assert.Null(_songTones.Playing());
 
-        var key = SongTones.Key(_entry, _song.Tracks[0]);
+        var key = SongTones.Key(_entry, _song.GuitarParts()[0]);
         _songTones.Choose(key, "Solo tone", "Lead boost");
         _songTones.Update();
         Assert.Equal("s", Playing);
@@ -107,7 +108,7 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void A_tone_nobody_chose_for_plays_as_the_chart_describes_it()
     {
-        var track = _song.Tracks[0];
+        var track = _song.GuitarParts()[0];
         var block = new SongToneBlock("rotary", new Dictionary<string, float> { ["rate"] = 6 }, "Pedal_BakedRotatoe");
         track.ToneDefinitions = [new SongTone("Solo tone", [block]), new SongTone("Rhythm tone", [block with { Type = "tremolo", Params = new Dictionary<string, float>() }])];
         var key = SongTones.Key(_entry, track);
@@ -161,7 +162,7 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void The_choices_list_the_own_tone_the_charts_and_the_library_and_say_which_plays()
     {
-        var track = _song.Tracks[0];
+        var track = _song.GuitarParts()[0];
         var key = SongTones.Key(_entry, track);
         var plain = _songTones.Choices(track, "Solo tone");
         Assert.Equal(SongTones.ChoiceKind.Own, plain[0].Kind);
@@ -182,7 +183,7 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void The_choices_are_stored_with_the_machine()
     {
-        var key = SongTones.Key(_entry, _song.Tracks[0]);
+        var key = SongTones.Key(_entry, _song.GuitarParts()[0]);
         _songTones.Choose(key, "Solo tone", "Lead boost");
         _settings.Flush();
         var reloaded = new SettingsStore(_paths);

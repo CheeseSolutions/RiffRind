@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -10,11 +11,11 @@ namespace Fretbuzz.Learn;
 /// </summary>
 public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPerBar = 4, int countInBars = 1)
 {
-    private readonly List<Note> _notes = [];
+    private readonly List<GuitarNote> _notes = [];
     private readonly List<HandPosition> _hands = [];
     private readonly List<ChordShape> _shapes = [];
     private readonly List<Chord> _chords = [];
-    private readonly List<Note> _backing = [];
+    private readonly List<GuitarNote> _backing = [];
     private PartScale? _scale;
     private int _capo;
     private double _last;
@@ -37,7 +38,7 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
     {
         if (s < 0 || s >= context.Strings) return this;
         var sustain = beats >= 2 ? (beats - 0.25) * SecondsPerBeat : 0;
-        _notes.Add(new Note(Time(beat), s, fret) { Sustain = sustain, Finger = finger, Stroke = stroke, Techniques = techniques });
+        _notes.Add(new GuitarNote(Time(beat), s, fret) { Sustain = sustain, Finger = finger, Stroke = stroke, Techniques = techniques });
         _last = Math.Max(_last, beat + beats);
         _lastBeat = beat;
         _lastBeats = beats;
@@ -47,7 +48,7 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
     private double _lastBeat, _lastBeats;
 
     /// <summary>The note added last, changed by <paramref name="change"/>; it rings for its length (a technique needs the tail).</summary>
-    public ChartBuilder Last(Func<Note, Note> change)
+    public ChartBuilder Last(Func<GuitarNote, GuitarNote> change)
     {
         if (_notes.Count == 0) return this;
         var note = _notes[^1];
@@ -124,7 +125,7 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         for (var s = 0; s < context.Strings; s++)
         {
             if (frets[s] < 0) continue;
-            _notes.Add(new Note(Time(beat), s, frets[s])
+            _notes.Add(new GuitarNote(Time(beat), s, frets[s])
             {
                 Sustain = sustain, Finger = finger[s], Stroke = stroke, Chord = _chords.Count - 1,
                 Techniques = techniques | Technique.ChordNote,
@@ -175,7 +176,7 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         for (var at = beat; at < beat + beats - 1e-6; at += every)
             for (var s = 0; s < shape.Frets.Length && s < context.Strings; s++)
                 if (shape.Frets[s] >= 0)
-                    _backing.Add(new Note(Time(at), s, shape.Frets[s]) { Sustain = Math.Min(every, beat + beats - at) * SecondsPerBeat * 0.95 });
+                    _backing.Add(new GuitarNote(Time(at), s, shape.Frets[s]) { Sustain = Math.Min(every, beat + beats - at) * SecondsPerBeat * 0.95 });
         return this;
     }
 
@@ -184,14 +185,14 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
     {
         var (s, fret) = context.Lowest(((pitchClass % 12) + 12) % 12, 7);
         for (var at = beat; at < beat + beats - 1e-6; at += beatsPerBar)
-            _backing.Add(new Note(Time(at), s, fret) { Sustain = Math.Min(beatsPerBar, beat + beats - at) * SecondsPerBeat * 0.98 });
+            _backing.Add(new GuitarNote(Time(at), s, fret) { Sustain = Math.Min(beatsPerBar, beat + beats - at) * SecondsPerBeat * 0.98 });
         return this;
     }
 
     /// <summary>The backing (<see cref="Backing"/>, <see cref="Drone"/>) as a track of its own; null when there is none.</summary>
-    public Track? BuildBacking() => _backing.Count == 0 ? null : new Track
+    public GuitarPart? BuildBacking() => _backing.Count == 0 ? null : new GuitarPart
     {
-        Name = "Backing", Role = TrackRole.Rhythm, Instrument = context.Instrument, Tuning = [.. context.Tuning],
+        Name = "Backing", Role = PartRole.Rhythm, Instrument = context.Instrument, Tuning = [.. context.Tuning],
         Notes = [.. _backing.OrderBy(n => n.Time).ThenBy(n => n.String)],
     };
 
@@ -210,10 +211,10 @@ public sealed class ChartBuilder(LessonContext context, double bpm, int beatsPer
         var moved = new int[order.Length];
         for (var k = 0; k < order.Length; k++) moved[order[k]] = k;
         var notes = _notes.Select(n => n.Chord >= 0 ? n with { Chord = moved[n.Chord] } : n).OrderBy(n => n.Time).ThenBy(n => n.String).ToList();
-        var track = new Track
+        var track = new GuitarPart
         {
             Name = context.IsBass ? "Bass" : "Lead",
-            Role = context.IsBass ? TrackRole.Bass : TrackRole.Lead,
+            Role = context.IsBass ? PartRole.Bass : PartRole.Lead,
             Instrument = context.Instrument,
             Tuning = [.. context.Tuning],
             Notes = notes,

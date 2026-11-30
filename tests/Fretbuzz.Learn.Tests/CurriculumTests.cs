@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Learn.Tests;
@@ -68,7 +69,7 @@ public sealed class CurriculumTests
     /// <param name="sound">A figure's or question's sound: on a bass, chords sound on a standard guitar.</param>
     private static void Playable(Song song, LessonContext context, int minNotes, bool sound = false)
     {
-        var track = Assert.Single(song.Tracks);
+        var track = Assert.Single(song.GuitarParts());
         if (sound && context.IsBass && track.Tuning.SequenceEqual(LessonContext.Standard.Tuning)) context = LessonContext.Standard;
         Assert.Equal(context.Tuning, track.Tuning);
         Assert.True(track.Notes.Count >= minNotes);
@@ -140,7 +141,7 @@ public sealed class CurriculumTests
                                 break;
                             case PlayChord chord:
                                 if (context.IsBass) break;
-                                var shape = Assert.IsType<Music.ChordFingering>(chord.Shape);
+                                var shape = Assert.IsType<Music.Guitar.ChordFingering>(chord.Shape);
                                 for (var s = 0; s < shape.Frets.Length; s++)
                                     if (shape.Frets[s] >= 0)
                                         Assert.True(chord.Chord.Has(context.Pitch(s, shape.Frets[s])), where + $": {shape} isn't {chord.Chord.Name()}");

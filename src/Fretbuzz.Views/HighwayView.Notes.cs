@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using System.Diagnostics;
@@ -150,7 +151,7 @@ public sealed partial class HighwayView
 
     /// <summary>Moves a struck note's gem (<paramref name="x"/>, <paramref name="y"/>, its width) to where its tail is
     /// at the line: along the slide, as wide as the fret it is passing, and up with the bend and the vibrato.</summary>
-    private void Ride(in Note note, ref float x, ref float y, ref float halfX, double time)
+    private void Ride(in GuitarNote note, ref float x, ref float y, ref float halfX, double time)
     {
         var p = TailPoint(note, x, time);
         if (note.SlideTarget > 0 && note.Fret > 0)
@@ -161,7 +162,7 @@ public sealed partial class HighwayView
     }
 
     /// <summary>The gem of a sounding sustained note, at the line where its tail is (<see cref="Ride"/>).</summary>
-    private void RidingGem(in Note note, float x, float y, float z, float slope, float halfX, Vector4 color)
+    private void RidingGem(in GuitarNote note, float x, float y, float z, float slope, float halfX, Vector4 color)
     {
         var halfY = Neck.GemHalfHeight(note);
         if (note.Fret == 0) halfY *= 0.6f;
@@ -203,7 +204,7 @@ public sealed partial class HighwayView
     /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
     /// is missing), the others stay calm. Its fret number and techniques above it.
     /// </summary>
-    private void ExpectedNote(in Note note, in NoteLook look, float x, float y, float lineZ, float slope, float halfX, Vector4 color, double time)
+    private void ExpectedNote(in GuitarNote note, in NoteLook look, float x, float y, float lineZ, float slope, float halfX, Vector4 color, double time)
     {
         var z = Z(Math.Max(note.Time, time), time) + lineZ;
         var atLine = note.Time <= time + 0.02;
@@ -259,7 +260,7 @@ public sealed partial class HighwayView
     /// the (narrowing) neck, bends lift the tail along their curve, vibrato swells into a smooth wave, tremolo breaks
     /// the tail into dashes. A soft glow runs under it.
     /// </summary>
-    private void DrawTail(in Note note, float x, Vector4 color, double time)
+    private void DrawTail(in GuitarNote note, float x, Vector4 color, double time)
     {
         var from = Math.Max(note.Time, time);
         var to = Math.Min(note.Time + note.Sustain, time + Ahead);
@@ -303,7 +304,7 @@ public sealed partial class HighwayView
 
     /// <summary>Where a tail is at chart time <paramref name="t"/>: the gem's place (x, y and the board's depth there),
     /// moved along the neck by the slide and lifted by the bend and the vibrato.</summary>
-    private Vector3 TailPoint(in Note note, float x, double t)
+    private Vector3 TailPoint(in GuitarNote note, float x, double t)
     {
         x = TailX(note, x, t);
         var y = StringY(note.String, _strings, x) + Lift(note, t);
@@ -311,7 +312,7 @@ public sealed partial class HighwayView
     }
 
     /// <summary>Where along the neck (x) a note's tail is at <paramref name="t"/>: moved by the slide.</summary>
-    private float TailX(in Note note, float x, double t)
+    private float TailX(in GuitarNote note, float x, double t)
     {
         if (!note.Slides) return x;
         var slideTo = note.SlideTarget;
@@ -322,14 +323,14 @@ public sealed partial class HighwayView
 
     /// <summary>How far a note's string is pushed at <paramref name="t"/>: the bend and the vibrato (also where the
     /// string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
-    private static float Lift(in Note note, double t)
+    private static float Lift(in GuitarNote note, double t)
     {
         var lift = (float)note.BendAt(t) * BendLift;
         return lift + (float)note.VibratoAt(t) * VibratoLift;
     }
 
     /// <summary>Fret number and technique marks above an approaching gem.</summary>
-    private void Labels(in Note note, float x, float y, float z, double time)
+    private void Labels(in GuitarNote note, float x, float y, float z, double time)
     {
         if (note.Time - time > 3.5) return;
         if (!Project(new Vector3(x, y + 0.2f, z), out var p, out var scale)) return;
@@ -348,7 +349,7 @@ public sealed partial class HighwayView
     /// <paramref name="x"/> (the gem's face carries the rest, <see cref="GemFace"/>): a bend arrow with the amount ("full", "½"), a vibrato
     /// wave, tremolo slashes. <paramref name="px"/>: the fret number's size.
     /// </summary>
-    private void TechniqueMarks(in Note note, float x, float y, float px)
+    private void TechniqueMarks(in GuitarNote note, float x, float y, float px)
     {
         var size = px * 0.85f;
         var row = px * 0.95f;

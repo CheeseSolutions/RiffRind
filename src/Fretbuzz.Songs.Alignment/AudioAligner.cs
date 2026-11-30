@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Sync;
 using System.Numerics.Tensors;
@@ -97,7 +98,7 @@ public static class AudioAligner
     private static List<ChartOnset> Onsets(Song song)
     {
         var notes = new List<(double Time, int Pitch, float Weight)>();
-        foreach (var track in song.Tracks)
+        foreach (var track in song.Parts.OfType<GuitarPart>())
         {
             // A note tied into (the one before it on its string says LinkNext) has no attack of its own.
             var tied = new bool[track.StringCount];
@@ -324,7 +325,7 @@ public static class AudioAligner
     {
         var chroma = new float[frames * 12];
         var one = new float[12];
-        foreach (var track in song.Tracks)
+        foreach (var track in song.Parts.OfType<GuitarPart>())
             foreach (var n in track.Notes)
             {
                 if (n.Has(Technique.Mute) || n.String < 0 || n.String >= track.StringCount) continue;

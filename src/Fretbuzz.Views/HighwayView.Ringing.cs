@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -86,7 +87,7 @@ public sealed partial class HighwayView
 
     /// <summary>How hard a note rings at <paramref name="time"/>, 1 at its pluck: settling to a steady ring through the
     /// sustain, dying away after it.</summary>
-    private static double RingEnvelope(in Note note, double attack, double time)
+    private static double RingEnvelope(in GuitarNote note, double attack, double time)
     {
         var strength = note.Has(Technique.Mute) ? 0.35 : note.Has(Technique.PalmMute) ? 0.55 : note.Has(Technique.Ghost) ? 0.6 : 1.0;
         var decay = note.Has(Technique.Mute) ? DeadDecay : note.Has(Technique.PalmMute) ? MutedDecay
@@ -99,7 +100,7 @@ public sealed partial class HighwayView
     }
 
     /// <summary>The fret a note sounds from at <paramref name="time"/>: moved along by a slide (as its tail is).</summary>
-    private static float SoundingFret(in Note note, double time)
+    private static float SoundingFret(in GuitarNote note, double time)
     {
         return (float)note.FretAt(time);
     }

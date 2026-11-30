@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -57,10 +59,10 @@ public static partial class FingeringPlanner
     /// have them).
     /// </summary>
     /// <paramref name="shapes"/>, <paramref name="spans"/>: the chart's chord shapes and when the hand holds them
-    /// (<see cref="Track.Shapes"/>, <see cref="Track.ShapeSpans"/>).
+    /// (<see cref="GuitarPart.Shapes"/>, <see cref="GuitarPart.ShapeSpans"/>).
     /// <paramref name="arpeggios"/>: chords picked string by string that the chart doesn't mark (<see cref="Arpeggios.Find"/>):
     /// held like the chart's shapes (the ones it marks are read from <paramref name="spans"/>).
-    public static Fingering Plan(Note[] notes, int strings, HandPosition[] hands, int[] nextOnString, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
+    public static Fingering Plan(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
         IReadOnlyList<HeldChord>? arpeggios = null, HandReach? reach = null)
     {
         reach ??= HandReach.Frets;
@@ -99,7 +101,7 @@ public static partial class FingeringPlanner
         private readonly Dictionary<(int String, int Fret), sbyte> _usual = [];
 
         /// <summary>The finger the song's chords have on the note most often (0: none holds it).</summary>
-        public sbyte Usual(in Note note)
+        public sbyte Usual(in GuitarNote note)
         {
             if (_usual.TryGetValue((note.String, note.Fret), out var finger)) return finger;
             if (TryGetValue((note.String, note.Fret), out var list)) finger = list.GroupBy(h => h.Finger).MaxBy(g => g.Count())!.Key;
@@ -107,7 +109,7 @@ public static partial class FingeringPlanner
         }
 
         /// <summary>The finger of the nearest chord that holds the note within <see cref="HabitNear"/> of it (0: none).</summary>
-        public sbyte Nearest(in Note note)
+        public sbyte Nearest(in GuitarNote note)
         {
             var before = Near(note, false, out var b);
             var after = Near(note, true, out var a);
@@ -116,7 +118,7 @@ public static partial class FingeringPlanner
         }
 
         /// <summary>How the chord before the note (and the one after it) holds it, when there is one near.</summary>
-        public bool Near(in Note note, bool after, out Habitual habit)
+        public bool Near(in GuitarNote note, bool after, out Habitual habit)
         {
             habit = default;
             if (!TryGetValue((note.String, note.Fret), out var list)) return false;
@@ -133,7 +135,7 @@ public static partial class FingeringPlanner
         }
     }
 
-    private static Fingering Plan(Note[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Habits? habits, Held? held, HandReach reach)
+    private static Fingering Plan(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Habits? habits, Held? held, HandReach reach)
     {
         // The chart's own finger per note: the note's, else its held shape's (−1: none).
         var own = new sbyte[notes.Length];
@@ -292,13 +294,13 @@ public static partial class FingeringPlanner
         return new Fingering(fingers, picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach };
     }
 
-    private static bool Struck(Note[] notes, int first, int end, int onString)
+    private static bool Struck(GuitarNote[] notes, int first, int end, int onString)
     {
         for (var k = first; k < end; k++) if (notes[k].String == onString) return true;
         return false;
     }
 
     /// <summary>Tapped by the picking hand.</summary>
-    private static bool Tapped(in Note note) => note.Has(Technique.Tap) && !note.Has(Technique.FretHandTap);
-    private static bool Fretted(in Note note) => note.Fret > 0 && !Tapped(note);
+    private static bool Tapped(in GuitarNote note) => note.Has(Technique.Tap) && !note.Has(Technique.FretHandTap);
+    private static bool Fretted(in GuitarNote note) => note.Fret > 0 && !Tapped(note);
 }

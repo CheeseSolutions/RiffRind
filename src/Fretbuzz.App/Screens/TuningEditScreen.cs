@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Audio.Engine;
@@ -35,7 +36,7 @@ internal sealed class TuningEditScreen : IScreen
         _shell = shell;
         _name = new TextBuffer(editing ? start.Name : $"{shell.T("tuner.custom.my")} {start.Name}", 64);
         _original = editing ? start.Name : null;
-        _instrument = (int)start.Instrument;
+        _instrument = start.Instrument.Index;
         _strings = [.. start.Strings];
         _labels = [.. Enumerable.Range(1, 8).Select(k => $"{shell.T("tuner.string.label")} {k}")];
         _instruments = shell.InstrumentNames;
@@ -85,7 +86,7 @@ internal sealed class TuningEditScreen : IScreen
 
         if (save)
         {
-            var saved = new CustomTuningData(_nameSeen.Trim(), (Instrument)_instrument, string.Join(' ', _strings.Select(n => Notes.Name(n))));
+            var saved = new CustomTuningData(_nameSeen.Trim(), Instrument.All[_instrument], string.Join(' ', _strings.Select(n => Notes.Name(n))));
             _shell.App.Settings.Set(machine.WithCustomTuning(saved, _original, forGear: _gear)); // the gear it was made for is in it from now on
         }
         if (save || cancel || (active && ui.Back())) _shell.Screens.Pop();

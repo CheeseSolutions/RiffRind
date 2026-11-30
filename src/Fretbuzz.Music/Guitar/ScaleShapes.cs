@@ -1,4 +1,4 @@
-namespace Fretbuzz.Music;
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>A note of a scale shape: where it is played and how far above the scale's root it is (0–11).</summary>
 public readonly record struct ShapeNote(int String, int Fret, int Interval);

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -27,8 +28,8 @@ public static class SongKeys
     public static (MusicalKey? Song, MusicalKey?[] Sections) Find(Song song, IReadOnlyList<Section>? marks = null)
     {
         marks ??= song.Sections;
-        var tracks = song.Tracks.Where(t => !t.IsAlternate && t.Tuning.Length > 0).ToList();
-        if (tracks.Count == 0) tracks = [.. song.Tracks.Where(t => t.Tuning.Length > 0)];
+        var tracks = song.Parts.OfType<GuitarPart>().Where(t => !t.IsAlternate && t.Tuning.Length > 0).ToList();
+        if (tracks.Count == 0) tracks = [.. song.Parts.OfType<GuitarPart>().Where(t => t.Tuning.Length > 0)];
 
         var total = new double[12];
         var sections = new double[marks.Count][];
@@ -95,7 +96,7 @@ public static class SongKeys
     }
 
     /// <summary>Notes with a pitch that belongs to the harmony: no dead notes, harmonics (they sound elsewhere) or ignored notes.</summary>
-    private static bool Pitched(Note n) =>
+    private static bool Pitched(GuitarNote n) =>
         !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
 
     private static int SectionOf(IReadOnlyList<Section> sections, double time)

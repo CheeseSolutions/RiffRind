@@ -114,8 +114,8 @@ public sealed class AppHost : IDisposable
         for (var k = 0; k < tracks.Length; k++)
         {
             var name = parts is not null && k < parts.Count ? parts[k] : null;
-            tracks[k] = name is null ? -1 : song.Tracks.FindIndex(t => t.Name == name);
-            if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Tracks.Select(t => t.Name).ToList(), song.Tracks.Select(t => t.Role).ToList(), k);
+            tracks[k] = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
+            if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Parts.Select(t => t.Name).ToList(), song.Parts.Select(t => t.Role).ToList(), k);
         }
         Session.Open(entry, song, tracks, [.. players.Select(p => p.Hand)]);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
@@ -132,15 +132,15 @@ public sealed class AppHost : IDisposable
     /// The part player k starts on for a song: what its profile played last, else the first bass part for a bass,
     /// else the first lead part, else the first part. −1 without tracks.
     /// </summary>
-    public int DefaultPart(LibraryEntry entry, IReadOnlyList<string> names, IReadOnlyList<TrackRole> roles, int seat)
+    public int DefaultPart(LibraryEntry entry, IReadOnlyList<string> names, IReadOnlyList<PartRole> roles, int seat)
     {
         var seats = Settings.Seats;
         var players = Settings.Players;
         if (seat < players.Count && players[seat].Parts.TryGetValue(entry.Key, out var last))
             for (var i = 0; i < names.Count; i++) if (names[i] == last) return i;
         var bass = seat < seats.Count && seats[seat].Gear.Instrument == Music.Instrument.Bass;
-        for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == TrackRole.Bass : roles[i] == TrackRole.Lead) return i;
-        if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != TrackRole.Bass) return i;
+        for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == PartRole.Bass : roles[i] == PartRole.Lead) return i;
+        if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != PartRole.Bass) return i;
         return names.Count > 0 ? 0 : -1;
     }
 

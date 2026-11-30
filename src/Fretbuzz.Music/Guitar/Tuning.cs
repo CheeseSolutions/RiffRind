@@ -1,6 +1,4 @@
-namespace Fretbuzz.Music;
-
-public enum Instrument { Guitar, Bass }
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>An instrument tuning: string pitches from the lowest string to the highest (instruments are data).</summary>
 public sealed record Tuning(string Name, Instrument Instrument, int[] Strings, bool IsCustom = false)
@@ -8,7 +6,7 @@ public sealed record Tuning(string Name, Instrument Instrument, int[] Strings, b
     public int StringCount => Strings.Length;
 
     /// <summary>Unique, stable key for settings.</summary>
-    public string Id => $"{(IsCustom ? "custom" : Instrument.ToString().ToLowerInvariant())}{StringCount}:{Name}";
+    public string Id => $"{(IsCustom ? "custom" : Instrument.Id)}{StringCount}:{Name}";
 
     /// <summary>"E2 A2 D3 G3 B3 E4"</summary>
     public string Describe(bool flats = false, bool signs = false) => string.Join(' ', Strings.Select(n => Notes.Name(n, flats, signs)));

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Dsp.Spectral;
 using Fretbuzz.Songs;
 
@@ -47,7 +48,7 @@ sealed class Features
     private const int N = 2048, Hop = 240, Harmonics = 8;
     private const double FrameRate = (double)Render.Rate / Hop;
 
-    public static List<ScoreNote> Score(Track track, double from, double to)
+    public static List<ScoreNote> Score(GuitarPart track, double from, double to)
     {
         var cents = Math.Pow(2, track.CentOffset / 1200);
         var notes = new List<ScoreNote>();

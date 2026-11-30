@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -7,7 +8,7 @@ namespace Fretbuzz.Charts.Hands;
 public static partial class FingeringPlanner
 {
     /// <summary>The hand moves along its strings with the fingers it has on them (a guide finger, a shape sliding).</summary>
-    private static bool Guided(Hold a, Event to, Hold b, Note[] notes)
+    private static bool Guided(Hold a, Event to, Hold b, GuitarNote[] notes)
     {
         var guided = false;
         for (var k = 0; k < b.Notes.Length; k++)
@@ -24,7 +25,7 @@ public static partial class FingeringPlanner
     }
 
     /// <summary>What it costs to go from one event's hold to the next event's.</summary>
-    private static float Move(Event from, Hold a, Event to, Hold b, Note[] notes, int[] before, sbyte[] own, Held? held)
+    private static float Move(Event from, Hold a, Event to, Hold b, GuitarNote[] notes, int[] before, sbyte[] own, Held? held)
     {
         var dt = Math.Max(Instant, to.Time - from.Time);
         // A slide has carried the hand along.

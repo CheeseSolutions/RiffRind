@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using System.Numerics;
 using Fretbuzz.AppCore;
@@ -35,7 +36,7 @@ internal sealed class SongSyncScreen : IScreen
     private readonly ChartViewsPanel _views;
     private SongLoad? _loading;
     private SongSyncEditor? _edit;
-    private Track[] _tracks = [];
+    private GuitarPart[] _tracks = [];
     private string[] _trackNames = [], _scopes = [];
     private int _track = -1, _scope;
     private ChartData? _chart;
@@ -83,9 +84,9 @@ internal sealed class SongSyncScreen : IScreen
                 var app = _shell.App;
                 _edit = new SongSyncEditor(app.Session, app.Songs, () => SongSyncEditor.MusicFolders(app.Settings), _entry, song);
                 // The parts to watch: the first lead part first, else the first with notes.
-                _tracks = [.. song.Tracks.Where(t => t.Notes.Count > 0)];
+                _tracks = [.. song.Parts.OfType<GuitarPart>().Where(t => t.NoteCount > 0)];
                 _trackNames = [.. _tracks.Select(t => t.Name.Length > 0 ? t.Name : _shell.Name(t.Role))];
-                var lead = Array.FindIndex(_tracks, t => t.Role == TrackRole.Lead && !t.IsAlternate);
+                var lead = Array.FindIndex(_tracks, t => t.Role == PartRole.Lead && !t.IsAlternate);
                 ShowTrack(song, Math.Max(0, lead));
             }
         }

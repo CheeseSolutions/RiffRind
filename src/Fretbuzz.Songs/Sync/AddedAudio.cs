@@ -106,7 +106,7 @@ public static class AddedAudioFile
             return song;
         }
         var result = SongRetimer.Retime(song, added.Map);
-        foreach (var track in result.Tracks) track.CentOffset += 100 * added.Semitones;
+        foreach (var track in result.Parts) track.CentOffset += 100 * added.Semitones;
         result.Audio = new SongAudio
         {
             Format = Path.GetExtension(file).TrimStart('.').ToLowerInvariant(), Name = Path.GetFileName(file),

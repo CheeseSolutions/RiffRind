@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -34,10 +36,10 @@ public static class Arpeggios
     /// found, fingered as a chord book fingers it.
     /// </summary>
     /// <paramref name="look"/>: look for arpeggios in the notes (not on a bass, whose lines are no held chords).
-    /// <paramref name="chords"/>: the chords struck around them (<see cref="Track.Chords"/>, shapes from
+    /// <paramref name="chords"/>: the chords struck around them (<see cref="GuitarPart.Chords"/>, shapes from
     /// <paramref name="shapes"/>): what is found is fingered together with them, so that a change moves as few fingers
     /// as it can (<see cref="ChordFingerings.Together"/>: Dsus2 under index and ring before a D).
-    public static HeldChord[] Find(Note[] notes, IReadOnlyList<int> tuning, IReadOnlyList<ChordShape> shapes, IReadOnlyList<ShapeSpan> spans, bool useChart = true, bool look = true,
+    public static HeldChord[] Find(GuitarNote[] notes, IReadOnlyList<int> tuning, IReadOnlyList<ChordShape> shapes, IReadOnlyList<ShapeSpan> spans, bool useChart = true, bool look = true,
         IReadOnlyList<Chord>? chords = null)
     {
         var found = new List<HeldChord>();
@@ -128,7 +130,7 @@ public static class Arpeggios
     /// The found arpeggios fingered as one hand plays them with the chords around them (the order the part plays them
     /// in); a shape with the chart's own fingers (a lesson's) keeps them, and so do the chart's.
     /// </summary>
-    private static HeldChord[] Together(List<HeldChord> found, Note[] notes, IReadOnlyList<ChordShape> shapes, IReadOnlyList<Chord> chords)
+    private static HeldChord[] Together(List<HeldChord> found, GuitarNote[] notes, IReadOnlyList<ChordShape> shapes, IReadOnlyList<Chord> chords)
     {
         if (!found.Exists(a => !a.FromChart && !a.Own)) return [.. found.Select(a => a with { Own = false })];
         var played = found.Select(a => (a.Start, a.Shape.Frets))
@@ -140,7 +142,7 @@ public static class Arpeggios
 
     /// <summary>A run of notes from <paramref name="first"/> to before <paramref name="end"/>: is it an arpeggio?</summary>
     /// <paramref name="book"/>: the chord book's shapes per chord, as far as they were needed.
-    private static void Consider(Note[] notes, int first, int end, int[] frets, int onsets, int singles, IReadOnlyList<int> tuning, bool useChart, List<HeldChord> found,
+    private static void Consider(GuitarNote[] notes, int first, int end, int[] frets, int onsets, int singles, IReadOnlyList<int> tuning, bool useChart, List<HeldChord> found,
         Dictionary<ChordSymbol, IReadOnlyList<ChordFingering>> book)
     {
         var played = 0;

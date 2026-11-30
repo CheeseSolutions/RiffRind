@@ -1,4 +1,4 @@
-namespace Fretbuzz.Music;
+namespace Fretbuzz.Music.Guitar;
 
 /// <summary>A hand's size, for <see cref="HandReach.RealHand"/>: where on a guitar's neck "a finger per fret and one more"
 /// is exactly its stretch (small: the 5th fret, index to little finger about 100 mm; medium: the 3rd, 112 mm; large: the

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -73,7 +74,7 @@ public sealed partial class HighwayView
 
     /// <summary>Whether a note's string is pressed down to the fret: not an open string, a natural harmonic (touched
     /// over the wire) or a dead note (the finger only lies on it).</summary>
-    private static bool Pinches(in Note note) => note.Fret > 0 && !note.Has(Technique.Harmonic) && !note.Has(Technique.Mute);
+    private static bool Pinches(in GuitarNote note) => note.Fret > 0 && !note.Has(Technique.Harmonic) && !note.Has(Technique.Mute);
 
     /// <summary>
     /// The presses without hands, from the chart: each string's latest note while it is held (as long as the fingering

@@ -186,9 +186,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var gain = gear.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear with { GainDb = gain });
 
-        var instrument = (int)gear.Instrument;
+        var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
-            settings.Set(gear.WithInstrument((Instrument)instrument));
+            settings.Set(gear.WithInstrument(Instrument.All[instrument]));
         if (ui.Button(_tuningLabel)) OpenTunings(gear);
         if (ui.Button(_toneLabel)) OpenTones(gear);
         // Its neck on the highway, with a preview in the view of whoever plays it.

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fretbuzz.Music;
@@ -6,7 +7,8 @@ using Fretbuzz.Songs.Sync;
 namespace Fretbuzz.Songs.Library;
 
 /// <summary>A track as the song list shows it.</summary>
-public sealed record TrackSummary(string Name, TrackRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate);
+/// <param name="Tuning">A guitar part's open strings (MIDI, lowest first); empty for a part without strings.</param>
+public sealed record PartSummary(string Name, PartRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate);
 
 /// <summary>A song in the library: enough to list, sort and filter without importing it again.</summary>
 public sealed record LibraryEntry
@@ -23,7 +25,7 @@ public sealed record LibraryEntry
     public bool HasAudio { get; init; }
     /// <summary>The audio is music the user added to the chart (and can sync, change or remove).</summary>
     public bool AudioAdded { get; init; }
-    public List<TrackSummary> Tracks { get; init; } = [];
+    public List<PartSummary> Parts { get; init; } = [];
     public List<string> Warnings { get; init; } = [];
 
     public string Key => $"{Path}#{Index}";
@@ -48,6 +50,14 @@ public sealed class SongLibrary
     private Dictionary<string, CachedFile> _files = new(StringComparer.Ordinal);
     private Task? _scan;
     private int _done, _total;
+
+    /// <summary>What the cache file holds; a file of another version is scanned again. 2: parts (were tracks), instruments by id.</summary>
+    private const int CacheVersion = 2;
+    internal sealed class CacheFile
+    {
+        public int Version { get; set; }
+        public Dictionary<string, CachedFile> Files { get; set; } = [];
+    }
 
     internal sealed record CachedFile(long Size, long Written, List<LibraryEntry> Songs, string? Error, bool Blocked)
     {
@@ -174,7 +184,7 @@ public sealed class SongLibrary
         Path = path, Index = index, Format = song.Info.Format, Title = song.Info.Title, Artist = song.Info.Artist,
         Album = song.Info.Album, Year = song.Info.Year, Length = song.Length, HasAudio = song.Audio is not null,
         AudioAdded = song.Audio is { Added: true },
-        Tracks = [.. song.Tracks.Select(t => new TrackSummary(t.Name, t.Role, t.Instrument, t.Tuning, t.Notes.Count, t.IsAlternate))],
+        Parts = [.. song.Parts.Select(t => new PartSummary(t.Name, t.Role, t.Instrument, (t as GuitarPart)?.Tuning ?? [], t.NoteCount, t.IsAlternate))],
         Warnings = [.. warnings],
     };
 
@@ -214,8 +224,8 @@ public sealed class SongLibrary
         try
         {
             if (!File.Exists(_cachePath)) return;
-            var cache = JsonSerializer.Deserialize(File.ReadAllText(_cachePath), LibraryJson.Default.DictionaryStringCachedFile);
-            if (cache is not null) lock (_lock) _files = new(cache, StringComparer.Ordinal);
+            var cache = JsonSerializer.Deserialize(File.ReadAllText(_cachePath), LibraryJson.Default.CacheFile);
+            if (cache is { Version: CacheVersion }) lock (_lock) _files = new(cache.Files, StringComparer.Ordinal);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { /* scan again */ }
     }
@@ -228,7 +238,7 @@ public sealed class SongLibrary
             lock (_lock) copy = new(_files);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_cachePath)!);
             var temp = _cachePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(copy, LibraryJson.Default.DictionaryStringCachedFile));
+            File.WriteAllText(temp, JsonSerializer.Serialize(new CacheFile { Version = CacheVersion, Files = copy }, LibraryJson.Default.CacheFile));
             File.Move(temp, _cachePath, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* next start scans again */ }
@@ -236,5 +246,5 @@ public sealed class SongLibrary
 }
 
 [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
-[JsonSerializable(typeof(Dictionary<string, SongLibrary.CachedFile>))]
+[JsonSerializable(typeof(SongLibrary.CacheFile))]
 internal sealed partial class LibraryJson : JsonSerializerContext;

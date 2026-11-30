@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using System.Numerics;
 using Fretbuzz.Songs;
 
@@ -15,7 +16,7 @@ public sealed partial class HighwayView
 
     /// <summary>The symbols on <paramref name="note"/>'s gem at (x, y, z), fading with the distance. <paramref name="moving"/>: the note is sounding at the line (its bend and slide marks are then
     /// already shown by the gem itself and left off).</summary>
-    private void GemFace(in Note note, float x, float y, float z, float halfX, float halfY, bool moving = false)
+    private void GemFace(in GuitarNote note, float x, float y, float z, float halfX, float halfY, bool moving = false)
     {
         if (note.Has(Technique.Accent))
             Outline(x, y, z, halfX, halfY, 0.035f, 0.018f, new Vector4(1, 1, 1, 1), _opaque, 0.6f, StringSlope(note.String, _strings, x));
@@ -98,7 +99,7 @@ public sealed partial class HighwayView
 
     /// <summary>Chevrons for a bend: one per half step (up to 3), and whether the string goes up (a pre-bend that is
     /// released goes down).</summary>
-    private static int BendChevrons(in Note note, out bool up)
+    private static int BendChevrons(in GuitarNote note, out bool up)
     {
         up = true;
         if (note.MaxBend <= 0) return 0;

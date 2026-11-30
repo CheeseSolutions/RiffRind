@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -12,7 +14,7 @@ public static partial class FingeringPlanner
     internal sealed record Held(HeldShape[] Shapes, int[] Of)
     {
         /// <summary>The finger the note's shape has for it (−1: the note is in no shape).</summary>
-        public int Finger(Note[] notes, int note) => Of[note] >= 0 ? Shapes[Of[note]].Fingers[notes[note].String] : -1;
+        public int Finger(GuitarNote[] notes, int note) => Of[note] >= 0 ? Shapes[Of[note]].Fingers[notes[note].String] : -1;
     }
 
     /// <summary>
@@ -21,7 +23,7 @@ public static partial class FingeringPlanner
     /// shape over them.)
     /// </summary>
     /// <paramref name="found"/>: arpeggios the chart doesn't mark, held as well.
-    internal static Held HeldShapes(Note[] notes, IReadOnlyList<ChordShape> shapes, IReadOnlyList<ShapeSpan> spans, IReadOnlyList<HeldChord>? found = null)
+    internal static Held HeldShapes(GuitarNote[] notes, IReadOnlyList<ChordShape> shapes, IReadOnlyList<ShapeSpan> spans, IReadOnlyList<HeldChord>? found = null)
     {
         const double slack = ShapeSlack;
         var ordered = spans.Where(s => s.Shape >= 0 && s.Shape < shapes.Count).Select(s => (s.Start, s.End, shapes[s.Shape].Frets, shapes[s.Shape].Fingers))

@@ -1,11 +1,13 @@
+using Fretbuzz.Music.Guitar;
+
 namespace Fretbuzz.Music.Tests;
 
 public sealed class ChordFingeringTests
 {
     private static readonly Tuning Standard = TuningPresets.Default;
 
-    private static Tuning Named(string name, Instrument instrument = Instrument.Guitar) =>
-        TuningPresets.All.First(t => t.Name == name && t.Instrument == instrument);
+    private static Tuning Named(string name, Instrument? instrument = null) =>
+        TuningPresets.All.First(t => t.Name == name && t.Instrument == (instrument ?? Instrument.Guitar));
 
     [Theory]
     [InlineData("C", "x32010", "x32x1x")]

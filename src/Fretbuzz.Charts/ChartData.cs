@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Hands;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -11,8 +13,8 @@ namespace Fretbuzz.Charts;
 public sealed class ChartData
 {
     public Song Song { get; }
-    public Track Track { get; }
-    public Note[] Notes { get; }
+    public GuitarPart Track { get; }
+    public GuitarNote[] Notes { get; }
     public Chord[] Chords { get; }
     /// <summary>The chart's own hand positions (Rocksmith anchors); empty when the format has none.</summary>
     public HandPosition[] HandPositions { get; }
@@ -56,7 +58,7 @@ public sealed class ChartData
     public HandSize? Hand { get; }
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
-    public ChartData(Song song, Track track, HandSize? hand = null)
+    public ChartData(Song song, GuitarPart track, HandSize? hand = null)
     {
         Song = song;
         Track = track;
@@ -126,7 +128,7 @@ public sealed class ChartData
 
     /// <summary>The end of the notes struck with note <paramref name="first"/> (<paramref name="notes"/> in time order):
     /// the index after the last that is within <see cref="Together"/> of it.</summary>
-    public static int StruckWith(Note[] notes, int first)
+    public static int StruckWith(GuitarNote[] notes, int first)
     {
         var end = first + 1;
         while (end < notes.Length && notes[end].Time - notes[first].Time <= Together) end++;

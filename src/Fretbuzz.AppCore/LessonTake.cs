@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Takes;
 using Fretbuzz.Analysis.Technique;
 using Fretbuzz.Formats.Wav;
@@ -65,7 +66,7 @@ public sealed class LessonTake
     }
 
     /// <summary>Measures the techniques <paramref name="track"/>'s notes ask for (in the background: a second or so).</summary>
-    public TechniqueReport Measure(Track track)
+    public TechniqueReport Measure(GuitarPart track)
     {
         var notes = track.Notes;
         var metered = new List<MeteredNote>();

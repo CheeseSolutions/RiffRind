@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -114,7 +116,7 @@ public sealed class HandMotion
     private readonly HandShift[] _positions;
     private readonly double[] _picks;
 
-    public HandMotion(Note[] notes, Fingering fingering, int[] nextOnString, Picking picking)
+    public HandMotion(GuitarNote[] notes, Fingering fingering, int[] nextOnString, Picking picking)
     {
         PreBendFrom = new double[notes.Length];
         Array.Fill(PreBendFrom, double.NaN);
@@ -143,7 +145,7 @@ public sealed class HandMotion
     /// a tie, harmonics in a row); when each comes down, when it ends and what cuts it short (a lower note on its
     /// string). Also the picking hand's taps, and per pre-bent note when its string may rise (<paramref name="preBendFrom"/>).
     /// </summary>
-    private static (List<Hold>[] Holds, List<Hold> Taps) CollectHolds(Note[] notes, Fingering fingering, int[] nextOnString, double[] preBendFrom)
+    private static (List<Hold>[] Holds, List<Hold> Taps) CollectHolds(GuitarNote[] notes, Fingering fingering, int[] nextOnString, double[] preBendFrom)
     {
         var taps = new List<Hold>();
         // Whether the finger of note i plays, at that moment, a string the hold already lies on (at its fret).
@@ -290,7 +292,7 @@ public sealed class HandMotion
     /// A planted finger with nothing more to play soon lets go when the playing goes on without it: at the next note
     /// struck after its own has ended (it doesn't linger on a fret that is done with).
     /// </summary>
-    private static void LetGoWhenDone(List<Hold>[] holds, Note[] notes)
+    private static void LetGoWhenDone(List<Hold>[] holds, GuitarNote[] notes)
     {
         for (var f = 0; f < 4; f++)
             for (var h = 0; h < holds[f].Count; h++)
@@ -309,7 +311,7 @@ public sealed class HandMotion
     /// moment (after the last note before the shift, in good time for it) and goes along, to hover over its next note.
     /// Else each finger would leave for its own note at its own time, and the hand would lurch.
     /// </summary>
-    private static void ShiftTogether(List<Hold>[] holds, Note[] notes, Fingering fingering)
+    private static void ShiftTogether(List<Hold>[] holds, GuitarNote[] notes, Fingering fingering)
     {
         var positions = fingering.Positions;
         var tapped = fingering.Tapped;
@@ -527,7 +529,7 @@ public sealed class HandMotion
     /// below it); they press and let go with the bending finger, and go with the string (the highway pushes every
     /// finger on it).
     /// </summary>
-    private static void AddHelpers(List<Hold>[] holds, Note[] notes)
+    private static void AddHelpers(List<Hold>[] holds, GuitarNote[] notes)
     {
         bool Free(List<Hold> list, double from, double to)
         {
@@ -577,5 +579,5 @@ public sealed class HandMotion
 file static class NoteSlides
 {
     /// <summary>The fret a note ends on: where it slides to, else its own.</summary>
-    public static int SlideEnd(this in Note note) => note.SlideTarget > 0 ? note.SlideTarget : note.Fret;
+    public static int SlideEnd(this in GuitarNote note) => note.SlideTarget > 0 ? note.SlideTarget : note.Fret;
 }

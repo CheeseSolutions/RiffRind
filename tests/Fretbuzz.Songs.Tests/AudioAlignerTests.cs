@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
 using Fretbuzz.Songs.Alignment;
 using Fretbuzz.Dsp;
@@ -64,7 +65,7 @@ public class AudioAlignerTests
     {
         var random = new Random(seed);
         var song = new Song { Info = new SongInfo { Title = "Tab" } };
-        Track guitar = new() { Name = "Guitar", Tuning = [40, 45, 50, 55, 59, 64] }, bass = new() { Name = "Bass", Role = TrackRole.Bass, Tuning = [28, 33, 38, 43] };
+        GuitarPart guitar = new() { Name = "Guitar", Tuning = [40, 45, 50, 55, 59, 64] }, bass = new() { Name = "Bass", Role = PartRole.Bass, Tuning = [28, 33, 38, 43] };
         for (var bar = 0; bar < bars; bar++)
         {
             var chord = Chords[(bar + (bar / 8)) % 4];
@@ -72,18 +73,18 @@ public class AudioAlignerTests
             {
                 var time = 1 + bar * 2 + beat * 0.5;
                 song.Beats.Add(new Beat(time, beat == 0 ? bar + 1 : -1));
-                bass.Notes.Add(new Note(time, 0, chord[0] - 12 - 28) { Sustain = 0.4 });
+                bass.Notes.Add(new GuitarNote(time, 0, chord[0] - 12 - 28) { Sustain = 0.4 });
                 for (var eighth = 0; eighth < 2; eighth++)
                 {
                     if (random.Next(5) == 0) continue; // a rest now and then
                     // Any string that reaches the pitch: only pitch and time matter here.
                     var pitch = chord[random.Next(chord.Length)];
                     var s = pitch >= 59 ? 4 : pitch >= 50 ? 2 : 0;
-                    guitar.Notes.Add(new Note(time + eighth * 0.25, s, pitch - guitar.Tuning[s]) { Sustain = 0.2 });
+                    guitar.Notes.Add(new GuitarNote(time + eighth * 0.25, s, pitch - guitar.Tuning[s]) { Sustain = 0.2 });
                 }
             }
         }
-        song.Tracks = [guitar, bass];
+        song.Parts = [guitar, bass];
         return song;
     }
 
@@ -92,7 +93,7 @@ public class AudioAlignerTests
     {
         var x = new float[(int)((place(song.Length) + 3) * Rate)];
         var random = new Random(7);
-        foreach (var track in song.Tracks)
+        foreach (var track in song.GuitarParts())
             foreach (var n in track.Notes)
             {
                 var hz = Music.Notes.Frequency(track.Pitch(n) + semitones);
@@ -113,7 +114,7 @@ public class AudioAlignerTests
     }
 
     private static double WorstError(Song song, AlignResult result, Func<double, double> place) =>
-        song.Tracks.SelectMany(t => t.Notes).Max(n => Math.Abs(result.Map.Map(n.Time) - place(n.Time)));
+        song.GuitarParts().SelectMany(t => t.Notes).Max(n => Math.Abs(result.Map.Map(n.Time) - place(n.Time)));
 
     [Fact]
     public void A_recording_that_starts_later_and_plays_slower_is_found()
