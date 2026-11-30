@@ -4,6 +4,7 @@ namespace Fretbuzz.Views.Tests;
 
 public sealed class NeckShapeTests
 {
+    private static readonly FretScale Frets = FretScale.Classic;
     private static NeckGeometry LesPaul => new(NeckShape.LesPaul, 0.2f, 0.14f, 6);
 
     [Fact]
@@ -11,16 +12,16 @@ public sealed class NeckShapeTests
     {
         var neck = LesPaul;
         Assert.Equal(0.2f, neck.Gap(0), 4);
-        Assert.Equal(0.2f * 10.4f / 7f, neck.Gap(FretScale.Bridge), 4);
-        Assert.True(neck.Gap(FretScale.Wire(12)) > neck.Gap(FretScale.Wire(5)));
-        Assert.Equal(0.14f, neck.RowY(0, FretScale.Wire(20)), 4); // the bottom row stays put
+        Assert.Equal(0.2f * 10.4f / 7f, neck.Gap(Frets.Bridge), 4);
+        Assert.True(neck.Gap(Frets.Wire(12)) > neck.Gap(Frets.Wire(5)));
+        Assert.Equal(0.14f, neck.RowY(0, Frets.Wire(20)), 4); // the bottom row stays put
     }
 
     [Fact]
     public void The_radius_puts_the_middle_strings_behind_the_outer_ones()
     {
         var neck = LesPaul;
-        var along = FretScale.Wire(7);
+        var along = Frets.Wire(7);
         float middle = neck.ArchZ(neck.RowY(2.5f, along), along), inner = neck.ArchZ(neck.RowY(2, along), along);
         float outer = neck.ArchZ(neck.RowY(0, along), along);
         Assert.Equal(0, outer, 5);
@@ -33,7 +34,7 @@ public sealed class NeckShapeTests
     {
         var away = LesPaul;
         var toward = new NeckGeometry(NeckShape.LesPaul, 0.2f, 0.14f, 6, NeckFacing.Toward);
-        var along = FretScale.Wire(7);
+        var along = Frets.Wire(7);
         Assert.Equal(1, away.Face);
         Assert.Equal(-1, toward.Face);
         for (var row = 0f; row <= 5; row += 0.5f)
@@ -44,7 +45,7 @@ public sealed class NeckShapeTests
     [Fact]
     public void A_rounder_board_and_a_stronger_exaggeration_curve_more()
     {
-        var along = FretScale.Wire(7);
+        var along = Frets.Wire(7);
         float Depth(NeckShape shape)
         {
             var neck = new NeckGeometry(shape, 0.2f, 0.14f, 6);
@@ -62,7 +63,7 @@ public sealed class NeckShapeTests
     public void A_flat_neck_is_the_old_highway()
     {
         var neck = new NeckGeometry(NeckShape.Flat, 0.2f, 0.14f, 6);
-        Assert.Equal(0.2f, neck.Gap(FretScale.Wire(20)), 4);
-        Assert.Equal(0, neck.ArchZ(0.14f, FretScale.Wire(20)));
+        Assert.Equal(0.2f, neck.Gap(Frets.Wire(20)), 4);
+        Assert.Equal(0, neck.ArchZ(0.14f, Frets.Wire(20)));
     }
 }

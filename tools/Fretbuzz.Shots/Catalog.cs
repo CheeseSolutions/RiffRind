@@ -101,6 +101,14 @@ internal static class Catalog
         RunWith(d with { FingerNumbers = false }, "barre", "No finger numbers", 5.5);
         Run("hammer", "Pull-off (fretting hand)", 34.0, 34.03, 34.06);
         groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap (the hand going onto the neck and back) and its pull-off, a fretting pull-off and a pre-bend: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, the finger bending the string before a pre-bent note, and the finger labels.", picking));
+
+        // The frets' spacing: the classic highway's, halfway, a real neck's.
+        var frets = new List<Shot>();
+        foreach (var scene in new[] { "chord", "barre", "scale", "bend", "tap", "hammer" })
+            foreach (var widening in new[] { 1f, 0.5f, 0f })
+                frets.Add(new Shot(scene, d with { Neck = NeckShape.LesPaul with { FretWidening = widening } }, $"{DemoChart.SceneOf(scene).Name}, frets widened {widening * 100:0} %"));
+        frets.Add(new Shot("chord", d with { Strings = 4, Neck = NeckShape.LesPaul with { FretWidening = 0, ScaleLengthMm = 864 } }, "Bass, a real 34\" neck's frets"));
+        groups.Add(new("frets", "9. Fret spacing", "The same passages with the classic highway's wide frets, halfway, and a real neck's spacing (where the hand is life-size and not stretched).", frets));
         return groups;
     }
 }

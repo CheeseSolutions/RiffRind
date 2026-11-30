@@ -10,10 +10,12 @@ internal static class Necks
     /// <summary>The neck in the views' terms: the preset it names, or its own measures (radius 0: a flat board).</summary>
     public static NeckShape Shape(NeckSettings neck)
     {
-        if (!neck.IsCustom) return NeckShape.Presets[PresetIndex(neck)];
+        // (The frets' spacing is the gear's own, whichever neck it names.)
         static float Radius(float mm) => mm <= 0 ? float.PositiveInfinity : mm;
-        return new NeckShape(NeckSettings.Custom, neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
-            neck.ThicknessMm, neck.CurveScale);
+        var shape = neck.IsCustom
+            ? new NeckShape(NeckSettings.Custom, neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm), neck.ThicknessMm, neck.CurveScale)
+            : NeckShape.Presets[PresetIndex(neck)];
+        return shape with { ScaleLengthMm = neck.ScaleLengthMm, FretWidening = neck.FretWidening };
     }
 
     /// <summary>The neck's settings with the measures of <paramref name="shape"/> (a flat board's radius: 0).</summary>

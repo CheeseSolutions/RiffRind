@@ -63,14 +63,16 @@ public sealed partial class HighwayView : IChartView
     }
 
     private float Mirror => Options.LeftHanded ? -1f : 1f;
-    private float FretX(float fret) => Mirror * FretScale.Middle(fret);   // the middle of a fret's space
-    private float FretLineX(float fret) => Mirror * FretScale.Wire(fret); // the fret wire (0 = nut)
+    private float FretX(float fret) => Mirror * _fretScale.Middle(fret);   // the middle of a fret's space
+    private float FretLineX(float fret) => Mirror * _fretScale.Wire(fret); // the fret wire (0 = nut)
     private float Speed => Math.Max(2f, Options.NoteSpeed);
     private float Z(double noteTime, double now) => -(float)(noteTime - now) * Speed;
     private double Ahead => Length / Speed;
 
     /// <summary>The neck's shape this frame (<see cref="ViewOptions.Neck"/> for the chart's strings), and their count.</summary>
     private NeckGeometry _shape;
+    /// <summary>Where the neck's frets lie (<see cref="NeckGeometry.Frets"/>).</summary>
+    private FretScale _fretScale = FretScale.Classic;
     private int _strings = 6;
     private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
     /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
@@ -100,6 +102,7 @@ public sealed partial class HighwayView : IChartView
 
         _strings = chart.Strings;
         _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
+        _fretScale = _shape.Frets;
         _face = _shape.Face;
         _frets = Neck.Frets(chart, Options.Frets);
         PlaceEnds(_frets);
@@ -163,7 +166,7 @@ public sealed partial class HighwayView : IChartView
         // Which frets are in the picture is the camera's business: a path planned for the chart (HighwayCamera).
         _camera.Update(chart, time, Options.Frets);
         // The camera thinks in frets; the neck narrows up high, so the same frets are a narrower picture there.
-        float low = FretScale.Wire(_camera.Low), high = FretScale.Wire(_camera.High);
+        float low = _fretScale.Wire(_camera.Low), high = _fretScale.Wire(_camera.High);
         // The picking hand has the bridge's side of the picture to itself: the frets played are framed beside it.
         var pickRoom = Options.Hands ? PickRoom : 0;
         high += pickRoom;

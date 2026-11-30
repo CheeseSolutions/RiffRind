@@ -25,8 +25,8 @@ public sealed partial class HighwayView
 
     private void PlaceEnds(int frets)
     {
-        _boardEnd = FretScale.Wire(frets) + Overhang;
-        _stringsEnd = Math.Min(_boardEnd + StringsPastBoard, FretScale.Bridge);
+        _boardEnd = _fretScale.Wire(frets) + Overhang;
+        _stringsEnd = Math.Min(_boardEnd + StringsPastBoard, _fretScale.Bridge);
     }
 
     /// <summary>The tuner post of the string on row <paramref name="row"/>: the lower half of the rows goes to posts

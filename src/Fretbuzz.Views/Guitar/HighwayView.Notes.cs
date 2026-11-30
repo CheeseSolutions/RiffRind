@@ -96,7 +96,7 @@ public sealed partial class HighwayView
             else
             {
                 x = FretX(note.Fret);
-                halfX = FretScale.Width(note.Fret) * 0.4f;
+                halfX = _fretScale.Width(note.Fret) * 0.4f;
             }
             var y = StringY(note.String, strings, x);
 
@@ -157,7 +157,7 @@ public sealed partial class HighwayView
         var p = TailPoint(note, x, time);
         if (note.SlideTarget > 0 && note.Fret > 0)
         {
-            halfX = FretScale.Width((float)note.FretAt(time)) * 0.4f;
+            halfX = _fretScale.Width((float)note.FretAt(time)) * 0.4f;
         }
         (x, y) = (p.X, p.Y);
     }

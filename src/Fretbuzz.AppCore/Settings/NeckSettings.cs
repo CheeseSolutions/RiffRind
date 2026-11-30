@@ -15,6 +15,8 @@ public sealed record NeckSettings
     /// <summary>What the other measures may be (the look screen's sliders and <see cref="Normalized"/> agree on them).</summary>
     public const float MinGapMm = 5f, MaxNutGapMm = 12f, MaxBridgeGapMm = 16f, MinThicknessMm = 16f, MaxThicknessMm = 28f, MinCurveScale = 1f, MaxCurveScale = 4f;
     public const int MinFrets = 19, MaxFrets = 27;
+    /// <summary>The scale lengths the slider reaches (a short guitar's to a long bass's).</summary>
+    public const float MinScaleMm = 570f, MaxScaleMm = 915f;
 
     /// <summary>A preset's id (<c>Fretbuzz.Views.Guitar.NeckShape.Presets</c>) or <see cref="Custom"/>.</summary>
     public string Preset { get; set; } = DefaultPreset;
@@ -30,6 +32,11 @@ public sealed record NeckSettings
     public float CurveScale { get; set; } = 4f;
     /// <summary>The neck's frets (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = 22;
+    /// <summary>Nut to bridge in mm (a guitar's 648, a bass's 864): how far apart a real neck's frets are.</summary>
+    public float ScaleLengthMm { get; set; } = (float)Music.Guitar.HandReach.GuitarScale;
+    /// <summary>How the frets are spaced on the highway: 0 as on the real neck, 1 as on the classic highway (wider,
+    /// narrowing less up the neck).</summary>
+    public float FretWidening { get; set; } = 1f;
 
     public bool IsCustom => Preset == Custom;
 
@@ -49,6 +56,8 @@ public sealed record NeckSettings
             ThicknessMm = Clamp(ThicknessMm, MinThicknessMm, MaxThicknessMm, 22),
             CurveScale = Clamp(CurveScale, MinCurveScale, MaxCurveScale, 4),
             Frets = Math.Clamp(Frets, MinFrets, MaxFrets),
+            ScaleLengthMm = Clamp(ScaleLengthMm, MinScaleMm, MaxScaleMm, (float)Music.Guitar.HandReach.GuitarScale),
+            FretWidening = Clamp(FretWidening, 0, 1, 1),
         };
     }
 

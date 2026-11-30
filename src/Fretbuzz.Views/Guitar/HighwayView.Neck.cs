@@ -27,7 +27,7 @@ public sealed partial class HighwayView
         var mid = -Length / 2 + 0.5f;
         var half = Length / 2 + 0.5f;
         var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
-        var neckHalf = _neckHalf = FretScale.Wire(frets) / 2 + 0.25f;
+        var neckHalf = _neckHalf = _fretScale.Wire(frets) / 2 + 0.25f;
         _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
         for (var f = 0; f <= frets; f++)
         {
@@ -38,7 +38,7 @@ public sealed partial class HighwayView
         foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
-            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(FretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(_fretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
         }
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
         // inlays (two on the octaves), and every wire standing up as a fret bar on the board's side of the strings, with the inlays
@@ -62,7 +62,7 @@ public sealed partial class HighwayView
         {
             if (f > frets) break;
             var x = FretX(f);
-            var w = FretScale.Width(f);
+            var w = _fretScale.Width(f);
             var r = 0.12f * MathF.Min(1, w);
             var size = new Vector3(r, 0.004f, r);
             if (f % 12 == 0)
@@ -115,7 +115,7 @@ public sealed partial class HighwayView
         Span<float> corners = stackalloc float[1 + PressesPerString + HeelCorners.Length];
         for (var k = 1; k <= _frets + 1; k++)
         {
-            var next = k <= _frets ? FretScale.Wire(k) : _stringsEnd;
+            var next = k <= _frets ? _fretScale.Wire(k) : _stringsEnd;
             // The string's corners inside this fret, in order: where a bend pushes it and where fingers press it down.
             var count = 0;
             if (lift != 0 && finger > prev && finger < next) corners[count++] = finger;
@@ -198,7 +198,7 @@ public sealed partial class HighwayView
     /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
     /// straight from the nut to the finger and from the finger to the bridge.</summary>
     private float Pushed(float along, float finger, float lift) =>
-        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, FretScale.Bridge - along) / (FretScale.Bridge - finger);
+        lift == 0 || along <= 0 ? 0 : along <= finger ? lift * along / finger : lift * MathF.Max(0, _fretScale.Bridge - along) / (_fretScale.Bridge - finger);
 
     /// <summary>A fret wire standing up at <paramref name="x"/>, from the floor to above the top string, on the board's
     /// side of the strings and clear of them (<see cref="NeckGeometry.WireZ"/>): in pieces leaning along the board's
@@ -372,7 +372,7 @@ public sealed partial class HighwayView
             if (position.Fret > capo)
             {
                 x = FretX(position.Fret);
-                halfX = FretScale.Width(position.Fret) * 0.4f + Margin;
+                halfX = _fretScale.Width(position.Fret) * 0.4f + Margin;
             }
             else
             {

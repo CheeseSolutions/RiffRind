@@ -660,6 +660,8 @@ internal static class Texts
         ["look.neck.gap.nut"] = "String spacing at the nut",
         ["look.neck.gap.bridge"] = "String spacing at the bridge",
         ["look.neck.thickness"] = "Neck thickness",
+        ["look.neck.frets.wide"] = "Frets drawn wider",
+        ["look.neck.scale"] = "Scale length",
         ["gear.neck"] = "Neck on the highway",
         ["profiles.hands"] = "Ghost hands",
         ["look.reach"] = "Fingers reach",

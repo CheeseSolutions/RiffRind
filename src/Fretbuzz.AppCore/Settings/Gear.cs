@@ -69,7 +69,15 @@ public sealed record Gear
     /// of the other instrument doesn't fit it).
     /// </summary>
     public Gear WithInstrument(Instrument instrument) =>
-        instrument == Instrument ? this : this with { Instrument = instrument, Guitar = Guitar with { TuningId = StandardTuning(instrument).Id, Tuned = null } };
+        instrument == Instrument ? this : this with
+        {
+            Instrument = instrument,
+            Guitar = Guitar with { TuningId = StandardTuning(instrument).Id, Tuned = null, Neck = Guitar.Neck with { ScaleLengthMm = StandardScale(instrument) } },
+        };
+
+    /// <summary>The usual scale length of <paramref name="instrument"/> in mm (a neck's own can be set on the look screen).</summary>
+    public static float StandardScale(Instrument instrument) =>
+        (float)(instrument == Instrument.Bass ? Music.Guitar.HandReach.BassScale : Music.Guitar.HandReach.GuitarScale);
 
     /// <summary>The gear in <paramref name="tuning"/>; a preset's instrument comes with it (a custom tuning keeps the gear's).</summary>
     public Gear WithTuning(Tuning tuning) =>

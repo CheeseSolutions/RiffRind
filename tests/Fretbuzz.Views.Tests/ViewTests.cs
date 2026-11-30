@@ -157,17 +157,35 @@ public class HighwayCameraTests
 
 public class FretScaleTests
 {
+    private static readonly FretScale Frets = FretScale.Classic;
+
+    [Fact]
+    public void A_real_necks_frets_are_the_guitars_own()
+    {
+        // 648 mm at 0.2 units per 7 mm: the 12th wire halfway to the bridge, each octave half as wide.
+        var real = FretScale.Of(648, 0.2f / 7, 0);
+        Assert.Equal(648 * 0.2f / 7, real.Bridge, 2);
+        Assert.Equal(real.Bridge / 2, real.Wire(12), 3);
+        Assert.Equal(0.5f, real.Width(13) / real.Width(1), 3);
+        for (var f = 1; f <= 24; f++) Assert.Equal(1, real.Widened(f), 3);
+        // The classic highway is wider everywhere, more so up the neck.
+        Assert.InRange(Frets.Widened(1), 1.2f, 1.3f);
+        Assert.True(Frets.Widened(12) > Frets.Widened(1));
+        // And a bass's longer neck has wider frets.
+        Assert.True(FretScale.Of(864, 0.2f / 7, 0).Width(1) > real.Width(1));
+    }
+
     [Fact]
     public void Frets_narrow_up_the_neck_like_a_guitars_but_less()
     {
-        Assert.Equal(0, FretScale.Wire(0), 5);
-        Assert.Equal(FretScale.First, FretScale.Width(1), 4);
-        for (var f = 2; f <= 24; f++) Assert.True(FretScale.Width(f) < FretScale.Width(f - 1));
+        Assert.Equal(0, Frets.Wire(0), 5);
+        Assert.Equal(FretScale.ClassicFirst, Frets.Width(1), 4);
+        for (var f = 2; f <= 24; f++) Assert.True(Frets.Width(f) < Frets.Width(f - 1));
         // A real neck halves the space every octave; the highway keeps the high frets wider than that.
-        var octave = FretScale.Width(13) / FretScale.Width(1);
+        var octave = Frets.Width(13) / Frets.Width(1);
         Assert.InRange(octave, 0.5f, 0.65f);
-        Assert.InRange(FretScale.Width(24) / FretScale.Width(1), 0.3f, 0.45f);
-        Assert.Equal((FretScale.Wire(4) + FretScale.Wire(5)) / 2, FretScale.Middle(5), 5);
+        Assert.InRange(Frets.Width(24) / Frets.Width(1), 0.3f, 0.45f);
+        Assert.Equal((Frets.Wire(4) + Frets.Wire(5)) / 2, Frets.Middle(5), 5);
     }
 }
 

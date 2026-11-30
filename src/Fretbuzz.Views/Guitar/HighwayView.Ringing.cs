@@ -71,13 +71,13 @@ public sealed partial class HighwayView
             if (envelope <= 0.03) continue;
             ref var ring = ref _rings[s];
             ring.Swing = RingSwing * (float)envelope;
-            var capo = FretScale.Wire(chart.Track.Capo);
+            var capo = _fretScale.Wire(chart.Track.Capo);
             if (note.Has(Technique.Harmonic) && note.Fret > 0)
             {
                 ring.Start = capo;
-                ring.Node = FretScale.Wire(note.Fret);
+                ring.Node = _fretScale.Wire(note.Fret);
             }
-            else ring.Start = note.Fret > 0 ? FretScale.Wire(SoundingFret(note, time)) : capo;
+            else ring.Start = note.Fret > 0 ? _fretScale.Wire(SoundingFret(note, time)) : capo;
             // Higher strings and shorter lengths swing faster (slowly enough to see: the eye can't follow the real one).
             var since = time - attack[s];
             var rate = 9 * Math.Pow(2, (s * 5 + Math.Max(0, note.Fret)) / 40.0);
@@ -111,9 +111,9 @@ public sealed partial class HighwayView
     {
         if (how == Vibration.None || (uint)s >= (uint)_rings.Length) return 0;
         ref readonly var ring = ref _rings[s];
-        if (ring.Swing == 0 || along <= ring.Start || along >= FretScale.Bridge) return 0;
+        if (ring.Swing == 0 || along <= ring.Start || along >= _fretScale.Bridge) return 0;
         // Still at both ends of the speaking length and at a harmonic's node, the far side of which swings the other way.
-        var d = MathF.Min(along - ring.Start, FretScale.Bridge - along);
+        var d = MathF.Min(along - ring.Start, _fretScale.Bridge - along);
         var sign = 1f;
         if (ring.Node > ring.Start)
         {

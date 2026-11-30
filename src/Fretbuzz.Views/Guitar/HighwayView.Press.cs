@@ -43,7 +43,7 @@ public sealed partial class HighwayView
     /// <summary>String <paramref name="s"/> is pressed <paramref name="along"/> the neck (from the nut) by <paramref name="amount"/>.</summary>
     private void AddPress(int s, float along, float amount)
     {
-        if (!Options.StringPress || amount <= 0.01f || (uint)s >= (uint)_strings || along <= 0 || along >= FretScale.Wire(_frets + 1)) return;
+        if (!Options.StringPress || amount <= 0.01f || (uint)s >= (uint)_strings || along <= 0 || along >= _fretScale.Wire(_frets + 1)) return;
         var press = new StringPress(along, MathF.Min(1, amount));
         var at = s * PressesPerString;
         if (_pressCount[s] < PressesPerString) { _presses[at + _pressCount[s]++] = press; return; }
@@ -60,7 +60,7 @@ public sealed partial class HighwayView
     private float PressDepth(int s, float along)
     {
         var depth = 0f;
-        foreach (ref readonly var press in PressesOf(s)) depth = MathF.Max(depth, press.Depth(along, s, _strings));
+        foreach (ref readonly var press in PressesOf(s)) depth = MathF.Max(depth, press.Depth(_shape, along, s, _strings));
         return MathF.Max(depth, HeelDepth(s, along));
     }
 
@@ -70,7 +70,7 @@ public sealed partial class HighwayView
     {
         if (_heelPress <= 0) return 0;
         var off = MathF.Abs(along - _heelAlong) - HeelFlat;
-        return HeelShift * NeckGeometry.CrownDepth(s, _strings, along) * _heelPress * (off <= 0 ? 1 : (float)Easing.Smooth(1 - off / HeelSlope));
+        return HeelShift * _shape.CrownDepth(s, _strings, along) * _heelPress * (off <= 0 ? 1 : (float)Easing.Smooth(1 - off / HeelSlope));
     }
 
     /// <summary>Whether a note's string is pressed down to the fret: not an open string, a natural harmonic (touched
@@ -108,7 +108,7 @@ public sealed partial class HighwayView
             if (coming[s] >= 0)
             {
                 ref readonly var next = ref chart.Notes[coming[s]];
-                if (Pinches(next)) AddPress(s, FretScale.Middle(next.Fret), HeldDown(chart, coming[s], time));
+                if (Pinches(next)) AddPress(s, _fretScale.Middle(next.Fret), HeldDown(chart, coming[s], time));
             }
         }
     }

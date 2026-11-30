@@ -25,6 +25,13 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
     /// <summary>What settings call it; empty for a shape made by hand.</summary>
     public string Id { get; init; } = "";
 
+    /// <summary>Nut to bridge in millimetres (a guitar's 25.5"; a bass's 34" is 864).</summary>
+    public float ScaleLengthMm { get; init; } = 648f;
+
+    /// <summary>How the frets are spaced along the highway (<see cref="FretScale.Of"/>): 0 as on the real neck, 1 as
+    /// on the classic highway (wider, and narrowing less up the neck, so high notes stay readable).</summary>
+    public float FretWidening { get; init; } = 1f;
+
     private const float Inch = 25.4f;
 
     /// <summary>A Les Paul: 43 mm nut (about 35 mm from E to E), a Tune-o-matic's 10.4 mm at the bridge, 12" radius.</summary>
@@ -50,8 +57,8 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
 }
 
 /// <summary>
-/// Where a <see cref="NeckShape"/> puts the strings on the highway. Along the neck: the distance from the nut in
-/// <see cref="FretScale"/> units, mapped to the real neck by its share of the way to the bridge. The string gap at the
+/// Where a <see cref="NeckShape"/> puts the frets (<see cref="Frets"/>) and the strings on the highway. Along the neck:
+/// the distance from the nut in <see cref="FretScale"/> units, mapped to the real neck by its share of the way to the bridge. The string gap at the
 /// nut is the highway's own (<see cref="Gap"/> grows from there); the lowest row stays where it is above the floor, so
 /// the strings fan upward. The radius puts the middle strings behind the outer ones (z; in front of them when the neck
 /// faces the player), exaggerated <see cref="NeckShape.ArchScale"/> times.
@@ -61,6 +68,9 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     /// <summary>The side of the strings the board is on, in depth: +1 toward the camera (<see cref="NeckFacing.Away"/>),
     /// -1 away from it.</summary>
     public float Face => facing == NeckFacing.Away ? 1f : -1f;
+
+    /// <summary>Where the frets lie along the neck.</summary>
+    public FretScale Frets { get; } = FretScale.Of(shape.ScaleLengthMm, nutGap / shape.NutGapMm, shape.FretWidening);
 
     /// <summary>Half the depth of a fret wire, and of the thickest string the highway draws.</summary>
     public const float WireHalf = 0.03f, ThickestString = 0.024f;
@@ -72,7 +82,7 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     /// <summary>The air between the thickest string and the fret wires' crowns <paramref name="along"/> the neck: the
     /// action, low at the nut and rising toward the bridge. Several times a real guitar's, like the board's curve: the
     /// camera looks nearly along the depth, and a real action would not show.</summary>
-    public static float Clearance(float along) => 0.06f + 0.04f * MathF.Max(0, Share(along));
+    public float Clearance(float along) => 0.06f + 0.04f * MathF.Max(0, Share(along));
 
     /// <summary>Where the fret wires' crowns are in depth at height <paramref name="y"/>: on the board's side of the
     /// strings, clear of the thickest one, following the board's curve.</summary>
@@ -84,11 +94,11 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
 
     /// <summary>How far toward the board the middle of string <paramref name="s"/> of <paramref name="count"/> is
     /// when it lies on the board <paramref name="along"/> the neck, and when it lies on a fret wire's crown there.</summary>
-    public static float BoardDepth(int s, int count, float along) => CrownDepth(s, count, along) + 2 * WireHalf;
-    public static float CrownDepth(int s, int count, float along) => ThickestString + Clearance(along) - StringHalf(s, count);
+    public float BoardDepth(int s, int count, float along) => CrownDepth(s, count, along) + 2 * WireHalf;
+    public float CrownDepth(int s, int count, float along) => ThickestString + Clearance(along) - StringHalf(s, count);
 
     /// <summary>Share of the way from the nut to the bridge (0 at the nut, 1 at the bridge).</summary>
-    private static float Share(float along) => Math.Clamp(along / FretScale.Bridge, -0.05f, 1f);
+    private float Share(float along) => Math.Clamp(along / Frets.Bridge, -0.05f, 1f);
 
     /// <summary>The space between two strings <paramref name="along"/> the neck.</summary>
     public float Gap(float along)
@@ -126,22 +136,24 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
 internal readonly record struct StringPress(float Along, float Amount)
 {
     /// <summary>The wires behind the finger (the nut: 0) and in front of it, along the neck.</summary>
-    public float Behind => FretScale.Wire(MathF.Max(0, MathF.Ceiling(FretScale.FretAt(Along)) - 1));
-    public float Ahead => FretScale.Wire(MathF.Max(1, MathF.Ceiling(FretScale.FretAt(Along))));
+    public float Behind(in FretScale frets) => frets.Wire(MathF.Max(0, MathF.Ceiling(frets.FretAt(Along)) - 1));
+    public float Ahead(in FretScale frets) => frets.Wire(MathF.Max(1, MathF.Ceiling(frets.FretAt(Along))));
 
-    /// <summary>How far toward the board string <paramref name="s"/> of <paramref name="count"/> is pressed at <paramref name="at"/>.</summary>
-    public float Depth(float at, int s, int count)
+    /// <summary>How far toward the board string <paramref name="s"/> of <paramref name="count"/> is pressed at
+    /// <paramref name="at"/> on <paramref name="neck"/>.</summary>
+    public float Depth(in NeckGeometry neck, float at, int s, int count)
     {
-        if (Amount <= 0 || at <= 0 || at >= FretScale.Bridge) return 0;
-        float behind = Behind, ahead = Ahead;
-        var onBehind = behind > 0 ? NeckGeometry.CrownDepth(s, count, behind) : 0;
-        var onBoard = NeckGeometry.BoardDepth(s, count, Along);
-        var onAhead = NeckGeometry.CrownDepth(s, count, ahead);
+        var frets = neck.Frets;
+        if (Amount <= 0 || at <= 0 || at >= frets.Bridge) return 0;
+        float behind = Behind(frets), ahead = Ahead(frets);
+        var onBehind = behind > 0 ? neck.CrownDepth(s, count, behind) : 0;
+        var onBoard = neck.BoardDepth(s, count, Along);
+        var onAhead = neck.CrownDepth(s, count, ahead);
         float depth;
         if (at <= behind) depth = onBehind * at / behind;
         else if (at <= Along) depth = float.Lerp(onBehind, onBoard, (at - behind) / MathF.Max(1e-5f, Along - behind));
         else if (at <= ahead) depth = float.Lerp(onBoard, onAhead, (at - Along) / MathF.Max(1e-5f, ahead - Along));
-        else depth = onAhead * (FretScale.Bridge - at) / (FretScale.Bridge - ahead);
+        else depth = onAhead * (frets.Bridge - at) / (frets.Bridge - ahead);
         return depth * Amount;
     }
 }

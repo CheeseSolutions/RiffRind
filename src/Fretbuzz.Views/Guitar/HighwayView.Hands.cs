@@ -28,7 +28,10 @@ public sealed partial class HighwayView
 {
     /// <summary>World units per millimetre of hand: the highway's string gap is a real neck's 7 mm at the nut.</summary>
     private const float HandScale = StringGap / 7f;
-    private const float FrettingScale = HandScale * 0.8f;
+    /// <summary>The fretting hand's size. On a real neck's frets it is the neck's own; over the classic highway's wide
+    /// frets it is drawn smaller (and stretched along the neck, <see cref="Stretch"/>).</summary>
+    private float FrettingScale => HandScale * float.Lerp(1f, ClassicHand, Options.Neck.FretWidening);
+    private const float ClassicHand = 0.8f;
 
     /// <summary>How far a free finger's tip stays off the strings, and how far apart the hand's surfaces melt together.</summary>
     private const float HoverFront = 0.3f, HandBlend = 0.05f;
@@ -75,9 +78,9 @@ public sealed partial class HighwayView
     /// <summary>The space between a relaxed hand's fingertips (along the highway's neck, where the hand is), and a
     /// fretting fingertip's radius.</summary>
     private float TipGap => HandRig.KnuckleGap * FrettingScale * _handStretch * 1.2f;
-    private static float TipRadius => HandRig.Fingers[HandRig.Index].Radius * FrettingScale * 0.7f * 0.6f;
+    private float TipRadius => HandRig.Fingers[HandRig.Index].Radius * FrettingScale * 0.7f * 0.6f;
     /// <summary>Where the picking hand's tapping finger is along the neck (from the nut).</summary>
-    private static float TapAlong(in FingerPose tap) => FretScale.Wire(tap.Fret - 1) + 0.72f * FretScale.Width(tap.Fret);
+    private float TapAlong(in FingerPose tap) => _fretScale.Wire(tap.Fret - 1) + 0.72f * _fretScale.Width(tap.Fret);
 
     /// <summary>
     /// Where the hands are this frame, before anything is drawn: the fretting fingertips (<see cref="_fingerTips"/>)
@@ -135,9 +138,9 @@ public sealed partial class HighwayView
                 if (g != f) full = MathF.Max(full, (float)Easing.Smooth(_handPose[g].Placed) * _handPose[g].Press * FullBarre(_handPose[g].Barre));
             share = float.Lerp(share, float.Lerp(0.34f, float.Lerp(0.16f, 0.62f, same > 1 ? Math.Min(before / (same - 1), 1) : 0), Math.Clamp(same - 1, 0, 1)), full);
             share = float.Lerp(share, 0.86f, FullBarre(finger.Barre) * Math.Clamp(2 - same, 0, 1));
-            placed[f] = FretScale.Wire(finger.Fret - 1) + share * FretScale.Width(finger.Fret);
+            placed[f] = _fretScale.Wire(finger.Fret - 1) + share * _fretScale.Width(finger.Fret);
             // A natural harmonic is touched over the fret wire itself, not behind it.
-            placed[f] = float.Lerp(placed[f], FretScale.Wire(finger.Fret), finger.Wire);
+            placed[f] = float.Lerp(placed[f], _fretScale.Wire(finger.Fret), finger.Wire);
             var say = Say(finger, pressing);
             fit += say * (placed[f] - (f - 1.5f) * tipGap);
             rest += say * finger.String;
@@ -157,7 +160,7 @@ public sealed partial class HighwayView
             {
                 ref readonly var finger = ref _handPose[f];
                 if (finger.Placed <= 0) continue;
-                float from = FretScale.Wire(finger.Fret - 1) + 0.3f * FretScale.Width(finger.Fret), to = FretScale.Wire(finger.Fret - 1) + 0.88f * FretScale.Width(finger.Fret);
+                float from = _fretScale.Wire(finger.Fret - 1) + 0.3f * _fretScale.Width(finger.Fret), to = _fretScale.Wire(finger.Fret - 1) + 0.88f * _fretScale.Width(finger.Fret);
                 var met = Math.Clamp(centre + (f - 1.5f) * tipGap, from, to);
                 // (Fingers sharing a fret keep their order and their room.)
                 for (var g = 0; g < f; g++)
@@ -168,7 +171,7 @@ public sealed partial class HighwayView
         }
         // The hand lies where its placed fingers put it (else at its position); a free finger stays where a relaxed
         // hand has it, between its neighbours (never crossing them).
-        var hand = FretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
+        var hand = _fretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
         if (weight > 0.01f)
         {
             // (A finger over its place holds the hand there as firmly as one that presses: between two notes of a
@@ -244,7 +247,7 @@ public sealed partial class HighwayView
             for (int s = Math.Min(_fingerFirst[f], _fingerLast[f]), to = Math.Max(_fingerFirst[f], _fingerLast[f]); s <= to; s++)
                 AddPress(s, along[f], s == _fingerFirst[f] ? down : across);
             var at = along[f];
-            float Sunk(int s, float amount) => _face * NeckGeometry.BoardDepth(Math.Clamp(s, 0, n - 1), n, at) * amount;
+            float Sunk(int s, float amount) => _face * _shape.BoardDepth(Math.Clamp(s, 0, n - 1), n, at) * amount;
             _fingerTips[f] = new Vector3(x, y, LineZ(x, y) - _face * (tipRadius + hover) + Sunk(on, down));
             // A barre: the finger lies flat from its tip to the last string it covers.
             var last = RowHeight(finger.String + finger.Barre, n, x);
@@ -341,7 +344,7 @@ public sealed partial class HighwayView
         var tipY = RowHeight(Math.Clamp(tap.String + FlickReach * tap.Flick, 0, n - 0.5f), n, tipX);
         var tappedString = Math.Clamp((int)MathF.Round(tap.String), 0, n - 1);
         tipY += pulls[tappedString].Y * press;
-        var sunk = Options.StringPress ? NeckGeometry.BoardDepth(tappedString, n, tapAlong) * press * (1 - tap.Light) : 0;
+        var sunk = Options.StringPress ? _shape.BoardDepth(tappedString, n, tapAlong) * press * (1 - tap.Light) : 0;
         var hover = HoverFront * (1 + TapCock * (1 - tap.Press) + FlickOff * tap.Flick);
         var tip = new Vector3(tipX, tipY, LineZ(tipX, tipY) - _face * (tipRadius + float.Lerp(hover, 0.01f, press) - sunk));
         DrawTappingHand(tip, n, bass);
@@ -364,7 +367,7 @@ public sealed partial class HighwayView
     /// </summary>
     private void DrawTappingHand(Vector3 tip, int strings, Vector3 bass)
     {
-        const float scale = FrettingScale;
+        var scale = FrettingScale;
         var hand = _tapFrame;
         var toBridge = new Vector3(Mirror, 0, 0);
         var away = -Front;
@@ -467,7 +470,7 @@ public sealed partial class HighwayView
             if (a <= 0.02f || (note.Time > time && alpha[s] >= a)) continue;
             finger[s] = f;
             alpha[s] = a;
-            along[s] = note.Time > time ? FretScale.Middle(note.Fret) : Mirror * TailX(note, FretX(note.Fret), Math.Min(time, note.Time + note.Sustain));
+            along[s] = note.Time > time ? _fretScale.Middle(note.Fret) : Mirror * TailX(note, FretX(note.Fret), Math.Min(time, note.Time + note.Sustain));
         }
         ReadOnlySpan<Vector2> pulls = _pulls.AsSpan(0, n);
         for (var s = 0; s < n; s++)
@@ -523,7 +526,7 @@ public sealed partial class HighwayView
     /// the highway's frets as a hand reaches a real neck's (low on the neck about 1.6, at the 12th fret 1.9: the
     /// highway's frets narrow less than a real neck's).
     /// </summary>
-    private static float Stretch(float fret) => FretScale.Width(fret) / ((float)RealNeck.FretWidth(fret) * FrettingScale);
+    private float Stretch(float fret) => _fretScale.Width(fret) / ((float)RealNeck.FretWidth(fret, Options.Neck.ScaleLengthMm) * FrettingScale);
 
     /// <summary>This frame's <see cref="Stretch"/> at the fretting hand.</summary>
     private float _handStretch = 1.6f;
@@ -537,12 +540,12 @@ public sealed partial class HighwayView
         ref Vector3 last, ref bool there)
     {
         Span<Vector3> joints = stackalloc Vector3[HandRig.Joints], reached = stackalloc Vector3[HandRig.Joints];
-        const float scale = FrettingScale;
+        var scale = FrettingScale;
         // The hand is posed on the neck squeezed along its length to a real neck's proportions about the hand's place
         // (fingertips and all), and stretched back at the end (Stretch): its fingers spread over the highway's wide
         // frets as a hand's do over a real neck's.
         var stretch = _handStretch;
-        var centre = Mirror * FretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
+        var centre = Mirror * _fretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
         Span<Vector3> squeezed = stackalloc Vector3[8];
         for (var f = 0; f < 4; f++)
         {
@@ -938,7 +941,7 @@ public sealed partial class HighwayView
                 var q = Quaternion.CreateFromAxisAngle(axis, angle);
                 var h = Heel(Vector3.Transform(forward, q), Vector3.Transform(back, q), Vector3.Transform(across, q));
                 // (Into the strings, as far as it pushes them in.)
-                return Vector3.Dot(h - new Vector3(h.X, h.Y, LineZ(h.X, h.Y)), away) + HeelShift * NeckGeometry.CrownDepth(_strings / 2, _strings, Mirror * h.X) * mute;
+                return Vector3.Dot(h - new Vector3(h.X, h.Y, LineZ(h.X, h.Y)), away) + HeelShift * _shape.CrownDepth(_strings / 2, _strings, Mirror * h.X) * mute;
             }
             float lo = 0, hi = 1.3f;
             if (Above(hi) > 0) lo = hi;
