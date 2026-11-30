@@ -3,6 +3,7 @@
 // pitch moved ±1/±2 semitones, a bend checked unbent, a slide checked at its start fret).
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
@@ -562,7 +563,7 @@ static List<Check> Replay(Take take, Strictness strictness, bool omitted)
         var size = group.Unpitched ? "dead notes" : group.Midis.Length switch { 1 => "single", 2 => "dyad", _ => "chord" };
         var harmonic = Enumerable.Range(group.First, group.Count).Any(i => chart.GroupOfNote[i] == g && chart.Notes[i].Has(Technique.Harmonic));
         var category = harmonic ? "harmonic" : size;
-        verifier.Expect(DetectionPlan.Expected(chart, g, start, next, cents));
+        verifier.Expect(AudioNoteJudge.Expected(chart, g, start, next, cents));
         foreach (var m in group.Midis) meaning[Key(g, m)] = new Check(group.Time, category, true, "", $"{Fretbuzz.Music.Notes.Name(m)}");
         if (group.Unpitched) { meaning[Key(g, -1)] = new Check(group.Time, category, true, "", "dead"); continue; }
         // A note that still rings from just before, asked for while another string is plucked: the player skipped it.
@@ -767,7 +768,7 @@ static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyLi
     Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
     var groups = chart.Groups;
-    var notes = DetectionPlan.FollowNotes(chart);
+    var notes = AudioNoteJudge.FollowNotes(chart);
     var first = 0;
     while (first < groups.Length && groups[first].Time < from - 0.01) first++;
     // As the game: every attack judged against the next note to play; the song (simulated from the recording's

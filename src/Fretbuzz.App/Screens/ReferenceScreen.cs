@@ -93,7 +93,7 @@ internal sealed class ReferenceScreen : IScreen
         if (sound is not null && ui.Button(_shell.T("learnui.hear"), primary: true))
         {
             _playing = (Page)_page == Page.Intervals ? null : _top?.Sound is not null ? _top : _bottom;
-            if (!audition.Play((GuitarPart)sound.Parts[0], 0, sound.Length, 0)) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+            if (!audition.Play(sound.Parts[0], 0, sound.Length, 0)) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
         }
         ui.Space(12);
         ui.Label(_heading, TextStyle.Heading);

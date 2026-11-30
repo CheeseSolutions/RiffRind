@@ -4,6 +4,5 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Charts.Tests" />
     <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
-    <ProjectReference Include="../Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
   </ItemGroup>
 </Project>

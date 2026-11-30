@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 
-namespace Fretbuzz.Analysis.Detection;
+using Fretbuzz.Analysis.Detection;
+
+namespace Fretbuzz.Analysis.Guitar;
 
 /// <summary>
 /// What one calibration pluck measured. <see cref="Cents"/>: the fundamental's deviation from the expected pitch

@@ -1,4 +1,4 @@
-namespace Fretbuzz.Analysis.Technique;
+namespace Fretbuzz.Analysis.Guitar;
 
 /// <summary>What a played note should show, for <see cref="TechniqueMeter"/>.</summary>
 public enum Metered

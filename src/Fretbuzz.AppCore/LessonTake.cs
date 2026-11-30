@@ -1,6 +1,6 @@
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Takes;
-using Fretbuzz.Analysis.Technique;
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Songs;
 

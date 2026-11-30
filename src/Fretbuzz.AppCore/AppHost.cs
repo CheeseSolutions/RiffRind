@@ -80,7 +80,7 @@ public sealed class AppHost : IDisposable
 
     /// <summary>Note detection for seat <paramref name="seat"/> while the song plays (dispose it with the play screen).</summary>
     public PlayDetection Detection(int seat) =>
-        new(Engine.Engine, Session, () => Engine.Status, Settings.Session, Settings.Player(seat), seat);
+        new(Session, Settings.Player(seat), new AudioNoteJudge(Engine.Engine, () => Engine.Status, Settings.AudioJudge(seat)), seat);
 
     /// <summary>
     /// Starts a detection take of <paramref name="detection"/>'s seat (what it hears, aligned to the chart) in the

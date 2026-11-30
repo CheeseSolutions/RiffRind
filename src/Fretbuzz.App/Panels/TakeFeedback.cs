@@ -1,5 +1,5 @@
 using System.Globalization;
-using Fretbuzz.Analysis.Technique;
+using Fretbuzz.Analysis.Guitar;
 
 namespace Fretbuzz.App.Panels;
 

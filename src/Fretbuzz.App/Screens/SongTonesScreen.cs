@@ -131,7 +131,7 @@ internal sealed class SongTonesScreen : IScreen
         var app = _shell.App;
         var tone = _tones[i];
         Audition(i);
-        if (!app.Audition.Play((GuitarPart)tone.Track, tone.From, Math.Min(tone.To, tone.From + ListenSeconds), tone.Seat))
+        if (!app.Audition.Play(tone.Track, tone.From, Math.Min(tone.To, tone.From + ListenSeconds), tone.Seat))
         {
             app.Tones.Audition(null);
             return;

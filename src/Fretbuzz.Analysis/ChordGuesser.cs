@@ -17,7 +17,10 @@ public sealed class ChordGuesser
 {
     /// <summary>Samples looked at: 170 ms at 48 kHz, enough to tell a bass's low notes apart.</summary>
     public const int Size = 8192;
-    private const int LowestMidi = 28, HighestMidi = 88, Harmonics = 6, MaxNotes = 6;
+    /// <summary>The notes looked for when nobody says otherwise (MIDI): a bass's low E to a guitar's top frets.</summary>
+    public const int DefaultLowest = 28, DefaultHighest = 88;
+    private const int Harmonics = 6, MaxNotes = 6;
+    private readonly int _lowest, _highest;
 
     private static readonly IReadOnlyList<ChordQuality> Shapes = ChordQuality.Common;
 
@@ -27,8 +30,11 @@ public sealed class ChordGuesser
     private readonly double[] _peakBin = new double[512], _peakLevel = new double[512];
     private int _peakCount;
 
-    public ChordGuesser()
+    /// <param name="lowest">The lowest note the instrument listened to can play (MIDI), and</param>
+    /// <param name="highest">its highest.</param>
+    public ChordGuesser(int lowest = DefaultLowest, int highest = DefaultHighest)
     {
+        (_lowest, _highest) = (lowest, highest);
         for (var i = 0; i < Size; i++) _window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / Size);
     }
 
@@ -67,7 +73,7 @@ public sealed class ChordGuesser
         {
             var best = -1;
             double bestSalience = 0;
-            for (var midi = LowestMidi; midi <= HighestMidi; midi++)
+            for (var midi = _lowest; midi <= _highest; midi++)
             {
                 var salience = Salience(Music.Notes.Frequency(midi, a4) / binHz, cancel: false);
                 if (salience > bestSalience) (best, bestSalience) = (midi, salience);

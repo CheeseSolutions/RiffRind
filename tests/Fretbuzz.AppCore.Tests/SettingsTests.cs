@@ -1,3 +1,4 @@
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Audio.Engine;
@@ -25,7 +26,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("Player 1", Assert.Single(store.Profiles).Name);
         Assert.Empty(store.Seats);
         Assert.Null(store.LoadProblem);
-        Assert.Equal(-1, store.Player(0).Input); // nobody sits: someone may watch, nothing is judged
+        Assert.Equal(-1, store.AudioJudge(0).Input); // nobody sits: someone may watch, nothing is judged
         Assert.False(store.Player(0).Detection);
     }
 
@@ -65,13 +66,13 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
         Assert.Equal(["Guitar", "Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
         Assert.Equal(3, store.Profiles.Count);
-        Assert.Equal(2, store.Player(2).Input);
+        Assert.Equal(2, store.AudioJudge(2).Input);
 
         // Only what is there sits; the others keep their gear and their profile for when they are back.
         store.SetInputs([("interface", "Interface")]);
         Assert.Equal(["Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
         Assert.Equal(["Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
-        Assert.Equal(-1, store.Player(2).Input);
+        Assert.Equal(-1, store.AudioJudge(2).Input);
         store.SetInputs([("interface", "Interface"), ("cable", "Cable")]);
         Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
 
@@ -148,7 +149,7 @@ public sealed class SettingsTests : IDisposable
         store.AddGuest(seated); // already playing: nothing happens
         Assert.Equal([anna.Id], store.Guests.Select(p => p.Id));
         Assert.Equal([seated, anna.Id], store.Players.Select(p => p.Id));
-        Assert.Equal(-1, store.Player(1).Input); // nothing heard, nothing judged
+        Assert.Equal(-1, store.AudioJudge(1).Input); // nothing heard, nothing judged
         Assert.Equal("Anna", store.ProfileOf(1).Name);
 
         // A guest swaps with a seat or takes the place of someone not playing.
@@ -202,13 +203,15 @@ public sealed class SettingsTests : IDisposable
             Name = "Anna", Strictness = Strictness.Strict, ColorBlindStrings = true,
             View = profile.View with { LeftHanded = true, Mode = ViewMode.Tab }, Parts = new() { ["song#0"] = "Bass" },
         });
-        store.Set(store.Machine.FindGear(gear.Id)! with { Calibration = new GuitarProfile { Name = "cal" } });
+        store.Set(store.Machine.FindGear(gear.Id)! with { Calibration = new GuitarProfile { Name = "cal", NoiseRms = 0.002 } });
         var loaded = Reloaded(store);
         var read = loaded.Seats[0].Profile;
         Assert.Equal(("Anna", Strictness.Strict, true, true, ViewMode.Tab), (read.Name, read.Strictness, read.ColorBlindStrings, read.View.LeftHanded, read.View.Mode));
         Assert.Equal("Bass", read.Parts["song#0"]);
-        var play = loaded.Player(0);
-        Assert.Equal((0, true, Strictness.Strict, "cal"), (play.Input, play.Detection, play.Strictness, play.Guitar?.Name));
+        var judge = loaded.AudioJudge(0);
+        Assert.True(loaded.Player(0).Detection);
+        Assert.Equal((0, Strictness.Strict, 0.002, 0.0), (judge.Input, judge.Strictness, judge.NoiseRms, judge.TuningOffsetCents));
+        Assert.Equal("cal", loaded.Seats[0].Gear.Calibration?.Name);
     }
 
     [Fact]

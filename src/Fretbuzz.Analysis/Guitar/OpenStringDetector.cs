@@ -1,6 +1,8 @@
 using Fretbuzz.Analysis.Timing;
 
-namespace Fretbuzz.Analysis.Detection;
+using Fretbuzz.Analysis.Detection;
+
+namespace Fretbuzz.Analysis.Guitar;
 
 /// <summary>What <see cref="OpenStringDetector"/> made of one pluck (for tuning its thresholds on recordings).</summary>
 /// <param name="Sample">The onset, as a sample of the stream.</param>

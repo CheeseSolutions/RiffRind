@@ -128,7 +128,7 @@ public sealed class LessonRun : IDisposable
         var beats = _song.Beats;
         var end = _song.Length;
         var backing = _backing;
-        if (!_app.Audition.Play(((GuitarPart)_song.Parts[0]), 0, end, Seat, (samples, rate) =>
+        if (!_app.Audition.Play(_song.Parts[0], 0, end, Seat, (samples, rate) =>
             {
                 if (backing is not null) AddBacking(samples, rate, backing);
                 Clicks.Mix(samples, rate, 0, beats, ListenClick);
@@ -160,7 +160,7 @@ public sealed class LessonRun : IDisposable
         var notes = ((GuitarPart)_song.Parts[0]).Notes;
         if (notes.Count == 0) return false;
         Stop();
-        return _app.Audition.Play(((GuitarPart)_song.Parts[0]), notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
+        return _app.Audition.Play(_song.Parts[0], notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
     }
 
     /// <summary>Starts a try: the chart from its count-in, judged; <paramref name="wait"/>: the song waits at each note until it is played.</summary>

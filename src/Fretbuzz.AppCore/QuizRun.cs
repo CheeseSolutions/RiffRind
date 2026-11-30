@@ -64,7 +64,7 @@ public sealed class QuizRun : IDisposable
     /// <summary>Plays the question's sound through the seat's tone.</summary>
     public void Hear()
     {
-        if (Current.Sound is { } sound) _app.Audition.Play(((GuitarPart)sound.Parts[0]), 0, sound.Length, _app.Settings.ToneSeatOf(_seat));
+        if (Current.Sound is { } sound) _app.Audition.Play(sound.Parts[0], 0, sound.Length, _app.Settings.ToneSeatOf(_seat));
     }
 
     /// <summary>Every frame; <paramref name="dt"/>: seconds since the last.</summary>

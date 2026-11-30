@@ -1,3 +1,4 @@
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Audio.Engine;
 

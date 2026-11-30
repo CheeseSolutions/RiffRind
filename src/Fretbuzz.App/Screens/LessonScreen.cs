@@ -1,4 +1,4 @@
-using Fretbuzz.Analysis.Technique;
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Learn;
 using Fretbuzz.Render;

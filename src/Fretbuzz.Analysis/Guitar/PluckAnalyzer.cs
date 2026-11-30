@@ -1,7 +1,9 @@
 using Fretbuzz.Music;
 using System.Numerics.Tensors;
 
-namespace Fretbuzz.Analysis.Detection;
+using Fretbuzz.Analysis.Detection;
+
+namespace Fretbuzz.Analysis.Guitar;
 
 /// <summary>What <see cref="PluckAnalyzer.Analyze"/> heard: the expected note (with its sample), or something else.</summary>
 public readonly record struct PluckResult(bool Matches, double HeardMidi, PluckSample Sample);

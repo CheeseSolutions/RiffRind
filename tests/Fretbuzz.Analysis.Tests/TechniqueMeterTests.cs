@@ -1,6 +1,6 @@
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
-using Fretbuzz.Analysis.Technique;
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Analysis.Tests;

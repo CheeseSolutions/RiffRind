@@ -62,6 +62,8 @@ public sealed class SettingsStore
     /// no input and no detection.
     /// </summary>
     public IPlayerSettings Player(int player) => _players[Math.Clamp(player, 0, _players.Length - 1)];
+    /// <summary>What listening to that player's instrument depends on (<see cref="AudioNoteJudge"/>).</summary>
+    public IAudioJudgeSettings AudioJudge(int player) => _players[Math.Clamp(player, 0, _players.Length - 1)];
     /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
     public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
     /// <summary>
@@ -434,12 +436,14 @@ public sealed class SettingsStore
     }
 
     /// <summary>The play settings of one seat. Allocation-free: read every frame.</summary>
-    private sealed class PlayerSettings(SettingsStore store, int seat) : IPlayerSettings
+    private sealed class PlayerSettings(SettingsStore store, int seat) : IPlayerSettings, IAudioJudgeSettings
     {
         private Seat? Seat => seat < store._seats.Count ? store._seats[seat] : null;
         public int Input => Seat is null ? -1 : seat;
         public bool Detection => Seat?.Profile.Detection ?? false;
         public Strictness Strictness => Seat?.Profile.Strictness ?? Strictness.Lenient;
-        public GuitarProfile? Guitar => Seat?.Gear.Calibration;
+        // The calibrated guitar: its noise floor (when measured on this input) and how far it sits from the tuning.
+        public double NoiseRms => Seat?.Gear.Calibration?.NoiseRms ?? 0;
+        public double TuningOffsetCents => Seat?.Gear.Calibration?.TuningOffsetCents ?? 0;
     }
 }

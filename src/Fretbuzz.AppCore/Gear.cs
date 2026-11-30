@@ -1,3 +1,4 @@
+using Fretbuzz.Analysis.Guitar;
 using Fretbuzz.Music.Guitar;
 using System.Text.Json.Serialization;
 using Fretbuzz.Analysis.Detection;

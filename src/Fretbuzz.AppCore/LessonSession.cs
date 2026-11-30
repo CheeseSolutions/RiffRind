@@ -142,7 +142,7 @@ public sealed class LessonSession : IDisposable
     }
 
     /// <summary>A figure's or an example's sound through the seat's tone; false when the audio is off.</summary>
-    public bool Play(Songs.Song sound) => _app.Audition.Play(((GuitarPart)sound.Parts[0]), 0, sound.Length, Seat);
+    public bool Play(Songs.Song sound) => _app.Audition.Play(sound.Parts[0], 0, sound.Length, Seat);
 
     /// <summary>
     /// A song link opened for practice: on its section, with the step's views, slowed down when it is quick or when
