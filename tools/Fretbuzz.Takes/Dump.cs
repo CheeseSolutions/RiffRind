@@ -96,5 +96,5 @@ internal static class Dump
     private static void Finger(StringBuilder line, in FingerPose p) =>
         line.Append(" |").Append(' ').Append(F(p.Fret)).Append(' ').Append(F(p.String)).Append(' ').Append(F(p.Press)).Append(' ').Append(F(p.Placed))
             .Append(' ').Append(F(p.Barre)).Append(' ').Append(F(p.Wire)).Append(' ').Append(F(p.Light)).Append(' ').Append(F(p.Lift))
-            .Append(' ').Append(F(p.Pick)).Append(' ').Append(F(p.Flick));
+            .Append(' ').Append(F(p.Pick)).Append(' ').Append(F(p.Flick)).Append(' ').Append(F(p.Drag)).Append(' ').Append(F(p.Raised));
 }

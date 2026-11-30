@@ -99,7 +99,13 @@ internal static class Catalog
         RunWith(d with { Hands = false }, "bend", "Finger numbers, no hands", 9.8);
         RunWith(d with { Hands = false }, "tap", "Finger numbers, no hands", 37.6);
         RunWith(d with { FingerNumbers = false }, "barre", "No finger numbers", 5.5);
-        Run("hammer", "Pull-off (fretting hand)", 34.0, 34.03, 34.06);
+        // (Close up: the finger cocks over its fret and falls onto the note; pulling off, it drags the string toward
+        // the floor, lets it snap off on the note, follows through and comes back.)
+        var hammerStill = DemoChart.SceneOf("hammer").Still;
+        foreach (var time in new[] { 34.2, 34.36, 34.42, 34.46, 34.48, 34.5 })
+            picking.Add(new Shot("hammer", d, $"Hammer-on at {time:0.00} s", Offset: time - hammerStill, Crop: Close));
+        foreach (var time in new[] { 34.9, 34.96, 34.99, 35.0, 35.02, 35.04, 35.1, 35.2 })
+            picking.Add(new Shot("hammer", d, $"Pull-off at {time:0.00} s", Offset: time - hammerStill, Crop: Close));
         groups.Add(new("hands", "8. Picking and finger labels", "Moments through a strum, palm-muted chugs, a picked run, a tap (the hand going onto the neck and back) and its pull-off, a fretting pull-off and a pre-bend: the picking hand's wrist and arm, its heel on the strings for a palm mute, the flick of a pull-off, the finger bending the string before a pre-bent note, and the finger labels.", picking));
 
         // The frets' spacing: the classic highway's, halfway, a real neck's.

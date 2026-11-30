@@ -25,9 +25,15 @@ public struct FingerPose
     public float Lift;
     /// <summary>The picking hand's taps only. 0: a finger taps; 1: the pick's edge is on the string (a pick scrape).</summary>
     public float Pick;
-    /// <summary>Pulling off: 0 still, 1 at the height of the flick, where the finger plucks its string on its way off it
-    /// toward the floor (the higher strings' side).</summary>
+    /// <summary>Pulling off: how far across toward the floor (the higher strings' side) the fingertip is, 0 still, 1 at
+    /// the height of the flick. It starts before the finger lets go: the tip drags its string along
+    /// (<see cref="Drag"/>), lets it snap off on the note it pulls off to, and follows through.</summary>
     public float Flick;
+    /// <summary>How much of <see cref="Flick"/> the string comes along (1 until it is let go, 0 after).</summary>
+    public float Drag;
+    /// <summary>Hammering on (or tapping): 0 on the string or simply over it, 1 cocked at the top, from where the
+    /// finger falls onto its note from the knuckle.</summary>
+    public float Raised;
 }
 
 /// <summary>The fretting hand at a moment: index to pinky, and how much of the hand there is (it fades out in rests).</summary>
@@ -74,6 +80,17 @@ public sealed class HandMotion
     /// <summary>A finger comes down this long before its note; a note is held at least this long; a finger stays
     /// planted this long after its note ends; it leaves a place it has no more use for over this long.</summary>
     private const double Strike = 0.035, Touch = 0.04, Planted = 0.6, Relax = 0.3;
+    /// <summary>A finger with time to spare goes to its next note calmly: over this many times the quickest it could
+    /// (at least and at most this long), and is over its place this long before it comes down. Until it has to set off
+    /// it stays low over the place it let go of: no dash and wait.</summary>
+    private const double CalmTravel = 2.2, CalmAtLeast = 0.12, CalmAtMost = 0.4, Prepared = 0.1;
+    /// <summary>A hammer-on: the finger cocks over its fret over this long, then falls onto the note over this long,
+    /// faster and faster. Notes of a finger this close together leave no time to cock at all; this far apart, all of it.</summary>
+    private const double HammerCock = 0.12, HammerFall = 0.055, HammerQuick = 0.1, HammerCalm = 0.35;
+    /// <summary>A pull-off: the finger drags its string this long before it lets go, to this share of the flick; then
+    /// it snaps through over this long and eases back over this long.</summary>
+    private const double PullLoad = 0.07, PullSnap = 0.035, PullBack = 0.2;
+    private const float PullLoaded = 0.4f;
     /// <summary>From one note of a finger to its next on another string: this soon it hardly lifts, this late it arcs fully.</summary>
     private const double QuickHop = 0.2, CalmHop = 0.5;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
@@ -103,7 +120,7 @@ public sealed class HandMotion
     /// <summary>Per note: from when its string may rise for a pre-bend, its finger being down (NaN: not pre-bent).</summary>
     public double[] PreBendFrom { get; }
 
-    private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0, double Leave = double.MinValue, float Light = 0, bool PullsOff = false);
+    private readonly record struct Hold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0, double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false);
 
     /// <summary>The picking hand on the neck: it leaves the strings at <see cref="Leave"/>, is there by <see cref="Arrive"/>, stays
     /// for the taps <see cref="First"/> to <see cref="Last"/>, starts back at <see cref="Depart"/> and picks again from <see cref="Back"/>.</summary>
@@ -171,7 +188,7 @@ public sealed class HandMotion
                 var next = nextOnString[i];
                 var off = next >= 0 && !fingering.Tapped[next] ? notes[next].Time : double.MaxValue;
                 // (A dead note "tapped" is the pick's edge dragged along the string: a pick scrape.)
-                if (note.Fret > 0) taps.Add(new Hold(note.Time, note.Time + Math.Max(note.Sustain, Touch), off, note.String, note.Fret, note.SlideEnd(), i, Pick: note.Has(Technique.Mute) ? 1 : 0, PullsOff: off < double.MaxValue));
+                if (note.Fret > 0) taps.Add(new Hold(note.Time, note.Time + Math.Max(note.Sustain, Touch), off, note.String, note.Fret, note.SlideEnd(), i, Pick: note.Has(Technique.Mute) ? 1 : 0, PullsOff: off < double.MaxValue, Hammered: !note.Has(Technique.Mute)));
                 continue;
             }
             var finger = fingering.Fingers[i];
@@ -228,7 +245,7 @@ public sealed class HandMotion
                 var far = Math.Min(same.String, lies);
                 var reach = Math.Max(same.String + same.Across, lies + across) - far;
                 if (Math.Abs(same.String - note.String) >= 0.5f && !Under(same, i) && (far < same.String - 0.5f || reach > same.Across + 0.5f))
-                    list.Add(same with { Start = note.Time, End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = reach, Note = i, Leave = double.MinValue });
+                    list.Add(same with { Start = note.Time, End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = reach, Note = i, Leave = double.MinValue, Hammered = false });
                 else list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = reach };
                 continue;
             }
@@ -246,7 +263,7 @@ public sealed class HandMotion
                 preBendFrom[i] = start + PreBendAfter;
             }
             // (A harmonic's finger leaves the string at once: it would stop it.)
-            list.Add(new Hold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic));
+            list.Add(new Hold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
         }
         return (holds, taps);
     }
@@ -395,7 +412,8 @@ public sealed class HandMotion
             Finger(_taps, time, ref pose.Tap);
             ref readonly var first = ref _taps[visit.First];
             ref readonly var last = ref _taps[visit.Last];
-            if (time < first.Start) pose.Tap = new FingerPose { Fret = first.Fret, String = first.String, Press = Coming(first, time), Pick = first.Pick };
+            if (time < first.Start) pose.Tap = new FingerPose { Fret = first.Fret, String = first.String, Pick = first.Pick };
+            if (time < first.Start) Arrive(first, time, double.MaxValue, ref pose.Tap);
             else if (time >= visit.Depart) pose.Tap = pose.Tap with { Fret = last.EndFret, String = last.String, Press = pose.Tap.Press * (float)(1 - Ease((time - visit.Depart) / 0.04)), Pick = last.Pick };
             pose.Tap.Placed = (float)Math.Clamp(Ease((time - visit.Leave) / (visit.Arrive - visit.Leave)) * (1 - Ease((time - visit.Depart) / (visit.Back - visit.Depart))), 0, 1);
         }
@@ -459,6 +477,8 @@ public sealed class HandMotion
             if (time < release)
             {
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = on.Light, Pick = on.Pick };
+                // (About to pull off: the tip loads the string, dragging it toward the floor.)
+                if (on.PullsOff && on.Cut <= release + 1e-6) (pose.Flick, pose.Drag) = (Flicking(time - release, release - on.Start), 1);
                 // (It rolls onto the strings its next note adds, or off the ones it leaves, just before that note.)
                 if (again && release >= holds[n].Start)
                 {
@@ -470,9 +490,17 @@ public sealed class HandMotion
             }
             var lifted = (float)Ease((time - release) / 0.04);
             // Let go for a pull-off: it flicks off the string toward the floor, plucking it.
-            var flick = on.PullsOff && on.Cut <= release + 1e-6 ? Flicking(time - release) : 0;
-            // (Let go early, it stays over its place until the hand leaves.)
+            var flick = on.PullsOff && on.Cut <= release + 1e-6 ? Flicking(time - release, release - on.Start) : 0;
+            // (Let go early, it stays over its place until the hand leaves, or until it has to set off for its next
+            // note going calmly.)
             var leave = Math.Max(release, hasNext ? Math.Min(on.Leave, holds[n].Start - Strike - 0.05) : release);
+            // (A finger of a shifting hand goes when the hand does.)
+            if (hasNext && holds[n].Start - leave <= Idle && on.Leave == double.MinValue)
+            {
+                var quickest = Travel(holds[n].Fret - on.EndFret, holds[n].String - on.String);
+                var calm = Math.Clamp(CalmTravel * quickest, CalmAtLeast, CalmAtMost);
+                leave = Math.Max(leave, holds[n].Start - (holds[n].Hammered ? HammerFall : Strike) - Prepared - calm);
+            }
             if (hasNext && holds[n].Start - leave <= Idle && time < leave)
             {
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1, Barre = on.Across * (1 - lifted), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick };
@@ -484,14 +512,15 @@ public sealed class HandMotion
                 // On its way to the next note, then waiting over it: it prepares.
                 ref readonly var next = ref holds[n];
                 // (With more time than it needs it takes most of it, up to a calm move's length: no dash and wait.)
-                var available = next.Start - Strike - release;
-                var travel = Math.Max(0.02, Math.Min(Math.Max(Travel(next.Fret - on.EndFret, next.String - on.String), Math.Min(0.7 * available, 0.15)), available));
+                var available = next.Start - (next.Hammered ? HammerFall : Strike) - release;
+                var quickest = Travel(next.Fret - on.EndFret, next.String - on.String);
+                var travel = Math.Max(0.02, Math.Min(Math.Max(quickest, Math.Min(available - Prepared, Math.Clamp(CalmTravel * quickest, CalmAtLeast, CalmAtMost))), available));
                 var u = (float)Ease((time - release) / travel);
                 pose = new FingerPose
                 {
                     Fret = fret + (next.Fret - fret) * u,
                     String = on.String + (next.String - on.String) * u,
-                    Press = Math.Max(1 - lifted, Coming(next, time)),
+                    Press = 1 - lifted,
                     Placed = 1,
                     Barre = float.Lerp(on.Across, next.Across, u),
                     // (In quick playing a finger keeps close to the strings: the full arc needs a calm change.)
@@ -501,6 +530,7 @@ public sealed class HandMotion
                     Pick = on.Pick + (next.Pick - on.Pick) * u,
                     Flick = flick,
                 };
+                Arrive(next, time, next.Start - on.Start, ref pose);
                 return;
             }
             // Nothing to do for a while: it leaves the string and relaxes.
@@ -512,7 +542,8 @@ public sealed class HandMotion
         ref readonly var to = ref holds[n];
         var placed = (float)Ease((time - (to.Start - Approach)) / Relax);
         if (placed <= pose.Placed) return;
-        pose = new FingerPose { Fret = to.Fret, String = to.String, Press = Coming(to, time), Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick };
+        pose = new FingerPose { Fret = to.Fret, String = to.String, Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick };
+        Arrive(to, time, c >= 0 ? to.Start - holds[c].Start : double.MaxValue, ref pose);
     }
 
     /// <summary>At most this many fingers help a bend, and they are free this long around it.</summary>
@@ -563,15 +594,39 @@ public sealed class HandMotion
 
     /// <summary>Whether a note is struck already bent (its bend's first point is at its attack).</summary>
 
-    /// <summary>How long a pull-off's flick takes: out across the string and back off it.</summary>
-    private const double FlickTime = 0.09;
+    /// <summary>
+    /// A pull-off's flick <paramref name="after"/> the finger let go (negative: before), having been down for
+    /// <paramref name="down"/>: it loads the string, snaps through as it lets go, and eases back.
+    /// </summary>
+    private static float Flicking(double after, double down)
+    {
+        // (A finger only just down has no time to load: it loads as long as it was there.)
+        var load = Math.Min(PullLoad, 0.6 * down);
+        if (after < 0) return load <= 1e-6 ? 0 : PullLoaded * (float)Ease(1 + after / load);
+        var loaded = load <= 1e-6 ? 0 : PullLoaded;
+        if (after < PullSnap) return float.Lerp(loaded, 1, (float)Easing.Smooth(after / PullSnap));
+        return 1 - (float)Ease((after - PullSnap) / PullBack);
+    }
 
-    /// <summary>A pull-off's flick <paramref name="after"/> the finger let go: quickly out, slowly back.</summary>
-    private static float Flicking(double after) =>
-        after is < 0 or > FlickTime ? 0 : (float)Math.Sin(Math.PI * Math.Pow(after / FlickTime, 0.6));
-
-    /// <summary>A finger comes down on its note just before it.</summary>
-    private static float Coming(in Hold next, double time) => (float)Ease((time - (next.Start - Strike)) / Strike);
+    /// <summary>
+    /// A finger comes down on its <paramref name="next"/> note, <paramref name="since"/> its last one: pressed just
+    /// before a picked note; a hammer-on (and a tap) cocks over its fret and falls onto the note, as high as there is
+    /// time for.
+    /// </summary>
+    private static void Arrive(in Hold next, double time, double since, ref FingerPose pose)
+    {
+        if (!next.Hammered)
+        {
+            pose.Press = Math.Max(pose.Press, (float)Ease((time - (next.Start - Strike)) / Strike));
+            return;
+        }
+        var height = (float)Math.Clamp((since - HammerQuick) / (HammerCalm - HammerQuick), 0.25, 1);
+        var fall = (float)Math.Clamp((time - (next.Start - HammerFall)) / HammerFall, 0, 1);
+        var cocked = (float)Ease((time - (next.Start - HammerFall - HammerCock)) / HammerCock);
+        // (Falling faster and faster: it strikes the string.)
+        pose.Press = Math.Max(pose.Press, fall * fall);
+        pose.Raised = height * cocked * (1 - fall * fall);
+    }
 
     private static double Ease(double u) => Easing.Smoother(u);
 }

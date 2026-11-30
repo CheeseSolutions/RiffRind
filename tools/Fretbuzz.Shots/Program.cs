@@ -132,6 +132,15 @@ if (Value("--song") is { } songPath)
         // second (world units, a fret low on the neck is about 1; degrees).
         var jerks = new List<(double At, float Moved, float Turned)>();
         var (was, wasAcross, wasThere) = (default(System.Numerics.Vector3), default(System.Numerics.Vector3), false);
+        // And how restless the free fingers are: a fingertip that doesn't press, against the hand's knuckles. How far it
+        // travels a second, how often it turns back (off the strings and on again, or along the neck) and its
+        // fastest (world units; the string gap is 0.2).
+        var wasTips = new System.Numerics.Vector3[4];
+        var wasMoves = new System.Numerics.Vector3[4];
+        var steady = new int[4];
+        double freeTime = 0, freePath = 0;
+        var turns = 0;
+        var speeds = new List<float>();
         double Number(string name, double otherwise)
         {
             var i = Array.IndexOf(args, name);
@@ -149,9 +158,29 @@ if (Value("--song") is { } songPath)
                 if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
                 if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
             }
+            for (var f = 0; f < 4; f++)
+            {
+                var tip = highway.HandTips[f] - highway.HandKnuckles;
+                if (!there || !wasThere || highway.HandPresses[f] > 0.1f) { steady[f] = 0; wasTips[f] = tip; continue; }
+                var move = tip - wasTips[f];
+                if (steady[f] >= 1 && t >= from)
+                {
+                    freeTime += 1 / 60.0;
+                    freePath += move.Length();
+                    speeds.Add(move.Length() * 60);
+                    // (A turn: it was going one way by more than a trifle and now goes the other.)
+                    if (steady[f] >= 2)
+                        foreach (var (now, then) in new[] { (move.X, wasMoves[f].X), (move.Z, wasMoves[f].Z) })
+                            if (now * then < 0 && MathF.Abs(now) > 0.002f && MathF.Abs(then) > 0.002f) turns++;
+                }
+                (wasTips[f], wasMoves[f]) = (tip, move);
+                steady[f]++;
+            }
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
         }
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        speeds.Sort();
+        if (freeTime > 0) Console.WriteLine($"free fingers: {freePath / freeTime:0.00} units a second, {turns / freeTime:0.00} turns a second, fastest {speeds[^1]:0.0}, 99 % under {speeds[(int)(speeds.Count * 0.99)]:0.0}, 90 % under {speeds[(int)(speeds.Count * 0.9)]:0.0} units a second ({freeTime:0} finger-seconds)");
         if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
         else foreach (var j in jerks.OrderByDescending(j => j.Moved / 0.12f + j.Turned / 2.5f).Take(25)) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");
         highway.Dispose();

@@ -311,6 +311,81 @@ public class HandMotionTests
         Assert.Equal(0f, At(chart, 3.2).Index.Light);
         Assert.Equal(1f, At(chart, 3.52).Index.Light);
     }
+
+    [Fact]
+    public void A_hammer_on_cocks_over_its_fret_and_falls_onto_the_note()
+    {
+        var chart = Chart(new GuitarNote(1, 3, 5) { Finger = 1, Sustain = 0.9 }, new GuitarNote(2, 3, 7) { Finger = 3, Sustain = 0.5, Techniques = Technique.HammerOn });
+        // Over its fret and string, cocked, shortly before the note; not pressing yet.
+        var cocked = At(chart, 1.93)[2];
+        Assert.Equal(7, cocked.Fret, 1);
+        Assert.Equal(3, cocked.String, 1);
+        Assert.True(cocked.Raised > 0.8f && cocked.Press < 0.05f);
+        // It falls faster and faster, and is down on the note: never earlier.
+        float before = 0, step = 0;
+        for (var t = 1.94; t <= 2.0001; t += 0.005)
+        {
+            var pose = At(chart, t)[2];
+            Assert.True(pose.Press >= before - 1e-4f);
+            if (pose.Press is > 0.01f and < 0.99f && before > 0.01f) { Assert.True(pose.Press - before >= step - 1e-3f); step = pose.Press - before; }
+            before = pose.Press;
+        }
+        Assert.True(At(chart, 1.985)[2].Press < 0.7f);
+        Assert.Equal(1, At(chart, 2.0)[2].Press, 2);
+        Assert.Equal(0, At(chart, 2.0)[2].Raised, 2);
+        // A picked note isn't cocked for.
+        var picked = Chart(new GuitarNote(1, 3, 5) { Finger = 1, Sustain = 0.9 }, new GuitarNote(2, 3, 7) { Finger = 3, Sustain = 0.5 });
+        for (var t = 1.5; t < 2.1; t += 0.01) Assert.Equal(0, At(picked, t)[2].Raised);
+    }
+
+    [Fact]
+    public void A_pull_off_drags_the_string_lets_go_on_the_note_and_follows_through()
+    {
+        var chart = Chart(new GuitarNote(1, 3, 5) { Finger = 1, Sustain = 1.4 }, new GuitarNote(1.5, 3, 7) { Finger = 3, Sustain = 0.45 },
+            new GuitarNote(2, 3, 5) { Finger = 1, Sustain = 0.4, Techniques = Technique.PullOff });
+        // Well before: still. Just before the note it pulls off to: pressing, dragging the string a little way.
+        Assert.Equal(0, At(chart, 1.9)[2].Flick);
+        var loaded = At(chart, 1.995)[2];
+        Assert.Equal(1, loaded.Press, 2);
+        Assert.Equal(1, loaded.Drag);
+        Assert.InRange(loaded.Flick, 0.25f, 0.45f);
+        // On the note it lets go: the string is free, the finger goes on across, further than it dragged.
+        var after = At(chart, 2.03)[2];
+        Assert.Equal(0, after.Drag);
+        Assert.True(after.Flick > 0.8f && after.Press < 0.6f);
+        // No jump in the fingertip's way through the release, and it comes back.
+        var last = At(chart, 1.9)[2].Flick;
+        for (var t = 1.9; t < 2.4; t += 0.002)
+        {
+            var flick = At(chart, t)[2].Flick;
+            Assert.True(MathF.Abs(flick - last) < 0.12f, $"{t}: {last} -> {flick}");
+            last = flick;
+        }
+        Assert.Equal(0, At(chart, 2.3)[2].Flick, 2);
+    }
+
+    [Fact]
+    public void A_finger_with_time_to_spare_waits_where_it_was_and_goes_calmly()
+    {
+        // Let go early (a lower note takes the string), its next note three frets on in 0.8 s.
+        var chart = Chart(new GuitarNote(1, 3, 7) { Finger = 3, Sustain = 0.1 }, new GuitarNote(1.2, 3, 5) { Finger = 1, Sustain = 0.9 }, new GuitarNote(2, 2, 8) { Finger = 3, Sustain = 0.3 });
+        // Off the string, still over its fret half a second before: no dash and wait.
+        var waiting = At(chart, 1.5)[2];
+        Assert.Equal(7, waiting.Fret, 1);
+        Assert.Equal(0, waiting.Press, 2);
+        // Over its next place before it has to come down.
+        var ready = At(chart, 1.9)[2];
+        Assert.Equal(8, ready.Fret, 1);
+        Assert.Equal(2, ready.String, 1);
+        // The way there takes its time: no step of it is a dash.
+        var last = At(chart, 1.3)[2];
+        for (var t = 1.3; t < 2; t += 0.005)
+        {
+            var pose = At(chart, t)[2];
+            Assert.True(MathF.Abs(pose.Fret - last.Fret) < 0.1f && MathF.Abs(pose.String - last.String) < 0.1f, $"{t}");
+            last = pose;
+        }
+    }
 }
 
 public class DemoChartTests
