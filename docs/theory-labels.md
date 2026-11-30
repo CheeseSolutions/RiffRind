@@ -38,7 +38,7 @@ All of it is computed once per part in `ChartTheory` (`ChartData.Theory`; the de
 `ChordNames`, `ChordNumerals`, `SectionKeys`, `SectionTitles`, `KeyChanges`, `Phrases`, `Progressions`.
 Nothing allocates per frame.
 
-- **Chord names** (`ChordNamer.FromPitches`, `Fretbuzz.Music/Theory.cs`): the shape's frets and the track's tuning give
+- **Chord names** (`ChordNamer.FromPitches`, `Fretbuzz.Music/ChordNamer.cs`): the shape's frets and the track's tuning give
   the exact sounding notes, so nothing is guessed. Every sounding note must belong to the chord and every chord
   note must sound (the fifth may be left out of a chord of four or more). A chord on its lowest note wins over a
   slash chord (C6, not Am7/C), then the plainer kind. The chart's own name is kept when it parses and fits the

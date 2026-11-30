@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -19,7 +21,7 @@ internal static class P11
     /// </summary>
     private sealed record Voices((int String, int Fret, int Finger) Bass, (int String, int Fret, int Finger) Alt, (int String, int Fret, int Finger)[] High);
 
-    private static Voices Lay(LessonContext c, string name)
+    private static Voices Lay(GuitarContext c, string name)
     {
         var chord = Chord(name);
         if (Shape(c, chord) is not { } shape)
@@ -40,11 +42,11 @@ internal static class P11
         return new Voices(At(root), At(alt), [.. high.Select(At)]);
     }
 
-    private static void Pluck(ChartBuilder chart, double beat, (int String, int Fret, int Finger) v, double beats) =>
+    private static void Pluck(GuitarChartBuilder chart, double beat, (int String, int Fret, int Finger) v, double beats) =>
         chart.Note(beat, v.String, v.Fret, beats, v.Finger, Stroke.Unknown, Technique.LetRing);
 
     /// <summary>p-i-m-a-m-i in 3/4, a bar per chord, every note ringing to the end of the bar.</summary>
-    private static ChartBuilder Pima(ChartBuilder chart, LessonContext c, string[] chords, double gap = 0)
+    private static GuitarChartBuilder Pima(GuitarChartBuilder chart, GuitarContext c, string[] chords, double gap = 0)
     {
         for (var bar = 0; bar < chords.Length; bar++)
         {
@@ -64,22 +66,22 @@ internal static class P11
     private static readonly string[] PimaChords = ["Am", "C", "G", "Em"];
 
     /// <summary>A sound's chart on a guitar even on a bass (the lessons say so): the sound of the guitar pattern.</summary>
-    private static ChartBuilder GuitarPhrase(LessonBuilder b, double bpm, int beatsPerBar = 4) =>
-        new(SoundContext(b.Context), bpm, beatsPerBar, countInBars: 0);
+    private static GuitarChartBuilder GuitarPhrase(LessonBuilder b, double bpm, int beatsPerBar = 4) =>
+        new(b.Guitar.Sounds, bpm, beatsPerBar, countInBars: 0);
 
     private static Step[] OnBass(LessonBuilder b, string name, string title, string body) =>
-        b.Context.IsBass ? [b.Read(name, title, body)] : [];
+        b.Guitar.IsBass ? [b.Read(name, title, body)] : [];
 
     public static IReadOnlyList<Step> Fingers(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var v = Lay(c, PimaChords[0]);
         string[] names = ["i", "m", "a"];
         var dots = new List<FigureDot> { new(v.Bass.String, v.Bass.Fret, "p", DotKind.Root) };
         for (var k = 0; k < v.High.Length; k++) dots.Add(new FigureDot(v.High[k].String, v.High[k].Fret, names[Math.Min(k, 2)]));
-        var bar = Pima(new ChartBuilder(c, 80, 3, countInBars: 0), c, [PimaChords[0]]);
-        var sound = Pima(GuitarPhrase(b, 80, 3), SoundContext(c), [PimaChords[0]]);
-        var uneven = Pima(GuitarPhrase(b, 80, 3), SoundContext(c), [PimaChords[0]], gap: 0.2);
+        var bar = Pima(c.Phrase(80, 3), c, [PimaChords[0]]);
+        var sound = Pima(GuitarPhrase(b, 80, 3), c.Sounds, [PimaChords[0]]);
+        var uneven = Pima(GuitarPhrase(b, 80, 3), c.Sounds, [PimaChords[0]], gap: 0.2);
         return
         [
             b.Read("what", "Thumb and fingers",
@@ -98,7 +100,7 @@ internal static class P11
                 null, Arg("chord", PimaChords[0])),
             b.Try("try", "p-i-m-a-m-i",
                 "Thumb, then the fingers up and back down, one bar each on {a}, {b}, {c} and {d}. Let every note ring.",
-                b.Exercise(Pima(b.Chart(70, 3), c, PimaChords), Finger),
+                b.Exercise(Pima(b.Guitar.Chart(70, 3), c, PimaChords), Finger),
                 Arg("a", PimaChords[0]), Arg("b", PimaChords[1]), Arg("c", PimaChords[2]), Arg("d", PimaChords[3])),
         ];
     }
@@ -109,7 +111,7 @@ internal static class P11
     /// Travis picking, one bar per chord: the thumb on every beat (bass, alternate, bass, alternate), the fingers between
     /// (a then m). <paramref name="fingers"/> false: the thumb alone. <paramref name="late"/>: the thumb waits for the fingers.
     /// </summary>
-    private static ChartBuilder Travis(ChartBuilder chart, LessonContext c, string[] chords, bool fingers, double late = 0)
+    private static GuitarChartBuilder Travis(GuitarChartBuilder chart, GuitarContext c, string[] chords, bool fingers, double late = 0)
     {
         for (var bar = 0; bar < chords.Length; bar++)
         {
@@ -126,8 +128,8 @@ internal static class P11
 
     public static IReadOnlyList<Step> TravisPicking(LessonBuilder b)
     {
-        var c = b.Context;
-        var guitar = SoundContext(c);
+        var c = b.Guitar;
+        var guitar = c.Sounds;
         string[] two = ["C", "G"];
         return
         [
@@ -143,13 +145,13 @@ internal static class P11
             b.Listen("hear", "Steady and not", "The pattern on {a} and {b} with a steady thumb, then with the thumb waiting for the fingers.",
                 [("steady", "Steady: the thumb on every beat", b.Sound(Travis(GuitarPhrase(b, 90), guitar, two, true))), ("late", "Waiting: every other bass note late", b.Sound(Travis(GuitarPhrase(b, 90), guitar, two, true, 0.2)))],
                 null, Arg("a", two[0]), Arg("b", two[1])),
-            b.Try("thumb", "The thumb alone", "Root, alternate, root, alternate: {a} for two bars, {b} for two, twice.", b.Exercise(Travis(b.Chart(70), c, TravisChords, false), Finger),
+            b.Try("thumb", "The thumb alone", "Root, alternate, root, alternate: {a} for two bars, {b} for two, twice.", b.Exercise(Travis(b.Guitar.Chart(70), c, TravisChords, false), Finger),
                 Arg("a", two[0]), Arg("b", two[1])),
             .. c.IsBass ? Array.Empty<Step>() : new Step[]
             {
                 b.Try("full", "Add the fingers",
                     "Now the fingers between the beats: a on the highest string, m on the next. The thumb keeps going.",
-                    b.Exercise(Travis(b.Chart(70), c, TravisChords, true), Finger)),
+                    b.Exercise(Travis(b.Guitar.Chart(70), c, TravisChords, true), Finger)),
             },
         ];
     }
@@ -160,7 +162,7 @@ internal static class P11
     /// One bar per chord: a pinch on 1 (the bass and the highest note together), the alternate bass on 2, a pluck on 3
     /// (the bass and every finger together), the alternate on 4. <paramref name="flam"/>: the fingers come after the thumb.
     /// </summary>
-    private static ChartBuilder Pinches(ChartBuilder chart, LessonContext c, string[] chords, double flam = 0)
+    private static GuitarChartBuilder Pinches(GuitarChartBuilder chart, GuitarContext c, string[] chords, double flam = 0)
     {
         for (var bar = 0; bar < chords.Length; bar++)
         {
@@ -178,8 +180,8 @@ internal static class P11
 
     public static IReadOnlyList<Step> Pinch(LessonBuilder b)
     {
-        var c = b.Context;
-        var guitar = SoundContext(c);
+        var c = b.Guitar;
+        var guitar = c.Sounds;
         string[] one = [PinchChords[0]];
         return
         [
@@ -196,7 +198,7 @@ internal static class P11
                 null, Arg("chord", one[0])),
             b.Try("try", "Pinch and pluck",
                 "Pinch on 1, the thumb alone on 2, pluck on 3, thumb on 4: {a}, {b}, {c}, {d}.",
-                b.Exercise(Pinches(b.Chart(70), c, PinchChords), Finger),
+                b.Exercise(Pinches(b.Guitar.Chart(70), c, PinchChords), Finger),
                 Arg("a", PinchChords[0]), Arg("b", PinchChords[1]), Arg("c", PinchChords[2]), Arg("d", PinchChords[3])),
         ];
     }

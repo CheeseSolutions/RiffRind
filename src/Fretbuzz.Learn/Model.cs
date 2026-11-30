@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -28,10 +30,11 @@ public readonly record struct Text(string Key, TextArg[]? Args = null, string? L
 }
 
 /// <summary>
-/// Who a lesson is built for: the instrument on the player's gear, its tuning (open pitches, lowest string first) and
-/// the player's hand. Every position, name and exercise is worked out from it, not written down.
+/// Who a lesson is built for: the instrument on the player's gear. What every instrument's lessons need of it is here
+/// (its word, its sounds, a chart written in pitches); what a kind of instrument adds is its own context (the guitar:
+/// <see cref="Guitar.GuitarContext"/>, with the tuning and the hand, from which every position is worked out).
 /// </summary>
-public sealed record LessonContext(Instrument Instrument, int[] Tuning, bool LeftHanded = false)
+public abstract record LessonContext(Instrument Instrument)
 {
     /// <summary>
     /// How often the player missed each kind of question (<see cref="Question.Kind"/> → 0 to 1): a unit review asks more
@@ -39,62 +42,30 @@ public sealed record LessonContext(Instrument Instrument, int[] Tuning, bool Lef
     /// </summary>
     public IReadOnlyDictionary<string, double> Misses { get; init; } = new Dictionary<string, double>();
 
-    public static LessonContext Standard { get; } = new(Instrument.Guitar, [40, 45, 50, 55, 59, 64]);
-
-    public int Strings => Tuning.Length;
-    /// <summary>The highest-pitched string (the thinnest).</summary>
-    public int Highest => Tuning.Length - 1;
-    public bool IsBass => Instrument == Instrument.Bass;
-    public int Pitch(int s, int fret) => Tuning[s] + fret;
-    /// <summary>A string's name: its open note ("E", "A").</summary>
-    public string StringName(int s) => Notes.PitchClass(Tuning[s], signs: true);
-    /// <summary>A note's name without the octave ("F♯").</summary>
-    public string NoteName(int s, int fret, bool flats = false) => Notes.PitchClass(Pitch(s, fret), flats, signs: true);
+    public InstrumentKind Kind => Instrument.Kind;
     /// <summary>The instrument's word in a text ("guitar", "bass").</summary>
-    public string InstrumentWord => IsBass ? "bass" : "guitar";
-    /// <summary>The tuning as the theory code takes it.</summary>
-    public Tuning AsTuning => new("lesson", Instrument, Tuning);
+    public abstract string InstrumentWord { get; }
+    /// <summary>The instrument a lesson's sounds are made on: this one, unless chords would lose their notes on it (a bass: a standard guitar).</summary>
+    public abstract LessonContext Sounds { get; }
+    /// <summary>A pitch (MIDI) in the middle of what the sounds use: an ear question's notes start around it.</summary>
+    public abstract int Comfortable { get; }
+    /// <summary>A chart written for this instrument, with <paramref name="countInBars"/> bars of count-in.</summary>
+    public abstract ChartBuilder Chart(double bpm, int beatsPerBar = 4, int countInBars = 1);
+    /// <summary>A chart for a sound: no count-in.</summary>
+    public ChartBuilder Phrase(double bpm, int beatsPerBar = 4) => Chart(bpm, beatsPerBar, countInBars: 0);
+    /// <summary>Placeholders every text of a lesson may use: the instrument ({instrument}), and what its kind adds.</summary>
+    public virtual TextArg[] Words() => [new("instrument", InstrumentWord)];
+    /// <summary>The steps <paramref name="steps"/> writes for a context: for this one, or as this kind of instrument needs them built.</summary>
+    public virtual IReadOnlyList<Step> Build(Func<LessonContext, IReadOnlyList<Step>> steps) => steps(this);
     /// <summary>
-    /// The lesson's chords as its hand plays them (<see cref="ChordVocabulary"/>): set for each lesson while it is
-    /// built, null elsewhere.
+    /// Whether a part of a song (<paramref name="part"/>, from the index) is one this instrument plays, and how near
+    /// it is to how the instrument is set up; null: not this instrument's.
     /// </summary>
-    public ChordVocabulary? Chords { get; init; }
-
-    /// <summary>
-    /// How chord <paramref name="chord"/> is fingered here: the <paramref name="index"/>-th easiest way, or null when
-    /// there is none. The easiest one with the fingers the lesson's changes want (<see cref="Chords"/>).
-    /// </summary>
-    public ChordFingering? Fingering(ChordSymbol chord, int index = 0)
-    {
-        var all = ChordFingerings.For(chord, AsTuning, index + 1);
-        if (index >= all.Count) return null;
-        return index == 0 && Chords is { } chords ? chords.Finger(all[0]) : all[index];
-    }
-    /// <summary>Where pitch class <paramref name="pitchClass"/> is lowest on the neck within the first frets, as (string, fret): a bass's root.</summary>
-    public (int String, int Fret) Lowest(int pitchClass, int maxFret = 7)
-    {
-        for (var s = 0; s < Strings; s++)
-        {
-            var f = FretOf(s, pitchClass);
-            if (f <= maxFret) return (s, f);
-        }
-        return (0, FretOf(0, pitchClass));
-    }
-    /// <summary>The octave of (<paramref name="s"/>, <paramref name="fret"/>) two strings up, or null when there is no such string or it lies below the nut.</summary>
-    public (int String, int Fret)? OctaveUp(int s, int fret)
-    {
-        if (s + 2 > Highest) return null;
-        var f = Pitch(s, fret) + 12 - Tuning[s + 2];
-        return f >= 0 ? (s + 2, f) : null;
-    }
-    /// <summary>The first fret at or above <paramref name="from"/> where string <paramref name="s"/> sounds pitch class <paramref name="pitchClass"/>.</summary>
-    public int FretOf(int s, int pitchClass, int from = 0)
-    {
-        for (var f = from; f < from + 12; f++)
-            if (((Pitch(s, f) - pitchClass) % 12 + 12) % 12 == 0) return f;
-        return from;
-    }
+    public abstract PartFit? Fit(Index.PartFacts part);
 }
+
+/// <summary>How a song's part suits a player's instrument: playable as it is set up, or nearly (one string apart). <see cref="Chords"/>: it plays the part's chords as chords.</summary>
+public readonly record struct PartFit(bool AsSetUp, bool Nearly, bool Chords);
 
 /// <summary>How the views must look for a lesson's exercise, whatever the profile says (docs/learn.md §1); null leaves the profile's choice.</summary>
 public sealed record LessonView
@@ -122,18 +93,22 @@ public sealed record LessonView
 
 /// <summary>
 /// A chart to watch or play: a song made for the lesson, and how it must be shown. <see cref="Backing"/>: chords or a
-/// drone played under it (not judged), on the synthesized guitar.
+/// drone played under it (not judged), on the synthesized instrument.
 /// </summary>
-public sealed record Exercise(Song Song, LessonView View, Track? Backing = null)
+public sealed record Exercise(Song Song, LessonView View, Part? Backing = null)
 {
     /// <summary>When the first note comes (after the count-in), in chart seconds.</summary>
-    public double FirstNote => Song.Tracks[0].Notes.Count > 0 ? Song.Tracks[0].Notes[0].Time : 0;
+    public double FirstNote => Song.Parts[0].Start ?? 0;
     /// <summary>When the last note has rung, in chart seconds.</summary>
     public double End => Song.Length;
 }
 
 /// <summary>A step of a lesson, done in order. Every step has a title and words; the kinds add what is done.</summary>
-public abstract record Step(Text Title, Text Body);
+public abstract record Step(Text Title, Text Body)
+{
+    /// <summary>A try or a quiz passes from this share right unless it says otherwise.</summary>
+    public const double DefaultPass = 0.8;
+}
 
 /// <summary>An idea to read, with a figure that can sound.</summary>
 public sealed record ReadStep(Text Title, Text Body, Figure? Figure) : Step(Title, Body);
@@ -151,10 +126,10 @@ public sealed record ListenStep(Text Title, Text Body, IReadOnlyList<Example> Ex
 public sealed record Example(Text Label, Song Sound, bool Right);
 
 /// <summary>A chart for the player to play, judged; passed at <see cref="Pass"/> (0–1) of its notes.</summary>
-public sealed record TryStep(Text Title, Text Body, Exercise Exercise, double Pass = 0.8) : Step(Title, Body);
+public sealed record TryStep(Text Title, Text Body, Exercise Exercise, double Pass = Step.DefaultPass) : Step(Title, Body);
 
 /// <summary>Questions to answer by playing or choosing, made up anew each time; passed at <see cref="Pass"/> of them right the first time.</summary>
-public sealed record QuizStep(Text Title, Text Body, Quiz Quiz, double Pass = 0.8) : Step(Title, Body);
+public sealed record QuizStep(Text Title, Text Body, Quiz Quiz, double Pass = Step.DefaultPass) : Step(Title, Body);
 
 /// <summary><see cref="Count"/> questions, each made by <see cref="Ask"/> from a random source and its number (0 first, so a quiz can grow harder).</summary>
 public sealed record Quiz(int Count, Func<Random, int, Question> Ask);
@@ -170,6 +145,33 @@ public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Fi
     /// key). Null: the quiz step that asks it.
     /// </summary>
     public string? Kind { get; init; }
+
+    /// <summary>
+    /// What is shown once the answer is given away: a played note added to the question's neck (its gold root stays;
+    /// a neck of its own when the question has none), a played chord in a box; null when the answer is a choice or
+    /// has no place to show.
+    /// </summary>
+    public Figure? AnswerFigure()
+    {
+        switch (Answer)
+        {
+            case PlayNote { Where: { } at } note:
+                var dot = new FigureDot(at.String, at.Fret, Music.Notes.PitchClass(note.Pitch, signs: true), DotKind.Answer);
+                if (Figure is NeckFigure neck)
+                    return neck with
+                    {
+                        Frets = Math.Max(neck.Frets, at.Fret + 2),
+                        Dots = [.. neck.Dots, dot],
+                        Lit = neck.Lit is null ? null : [.. neck.Lit.Append(at.String).Distinct()],
+                        Sound = null,
+                    };
+                return new NeckFigure(Math.Max(5, at.Fret + 2), [dot], Lit: [at.String]);
+            case PlayChord { Shape: { } shape } chord:
+                return new ChordFigure([(chord.Chord.Name(), shape)]);
+            default:
+                return null;
+        }
+    }
 }
 
 public abstract record Answer;
@@ -178,7 +180,7 @@ public abstract record Answer;
 public sealed record PlayNote(int Pitch, bool AnyOctave, (int String, int Fret)? Where = null) : Answer;
 
 /// <summary>Play a chord: <see cref="Chord"/>'s root and kind, any voicing anywhere on the neck. <see cref="Shape"/>: shown after a wrong answer.</summary>
-public sealed record PlayChord(Music.ChordSymbol Chord, Music.ChordFingering? Shape = null) : Answer;
+public sealed record PlayChord(Music.ChordSymbol Chord, Music.Guitar.ChordFingering? Shape = null) : Answer;
 
 /// <summary>Choose one of <see cref="Options"/>; <see cref="Correct"/> is the right one's index.</summary>
 public sealed record Choose(IReadOnlyList<Text> Options, int Correct) : Answer;
@@ -203,6 +205,44 @@ public enum LessonTool { Tuner }
 /// <summary>A picture beside a step's words. <see cref="Sound"/>: what it sounds like (played on Confirm), or null.</summary>
 public abstract record Figure(Song? Sound)
 {
+    /// <summary>
+    /// Which mark of a figure sounds at <paramref name="now"/> seconds into its sound (−1: none): from its mark times,
+    /// or one mark per attack (a chord's notes are one) when it has as many attacks as marks.
+    /// </summary>
+    public int Sounding(double now)
+    {
+        if (Sound is not { } sound) return -1;
+        if (MarkTimes is { Count: > 0 } times)
+        {
+            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
+            for (var i = times.Count - 1; i >= 0; i--)
+                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
+            return -1;
+        }
+        var notes = ((GuitarPart)sound.Parts[0]).Notes;
+        var attacks = 0;
+        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
+        // Attacks past the marks (an interval's two notes played together at the end) light none.
+        var marks = Marks;
+        if (attacks < marks) return -1;
+        var index = -1;
+        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
+            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
+        return index < marks ? index : -1;
+    }
+
+    /// <summary>The marks a figure has, in the order its sound plays them (dots, columns, chords, struck notes).</summary>
+    public int Marks => this switch
+    {
+        NeckFigure n => n.Dots.Count,
+        TabFigure t => t.Columns.Count,
+        ChordFigure c => c.Chords.Count,
+        RhythmFigure r => r.Notes.Count(x => !x.Rest),
+        KeyFigure k => k.Played?.Count ?? 0,
+        ScaleFigure s => s.Notes.Count,
+        _ => 0,
+    };
+
     /// <summary>
     /// When each mark (dot, column, box, rhythm note) is heard, in seconds into <see cref="Sound"/>, when that isn't simply
     /// one mark per attack (an arpeggio, a rhythm against a pulse, a pattern played after another). Null: one per attack.
@@ -229,7 +269,7 @@ public sealed record TabFigure(IReadOnlyList<(int String, int Fret)> Columns, So
 public sealed record ChordFigure(IReadOnlyList<(string Name, ChordFingering Shape)> Chords, Song? Sound = null) : Figure(Sound);
 
 /// <summary>A note of a rhythm: where it starts and how long it lasts, in beats; a rest is silence of that length.</summary>
-public readonly record struct RhythmNote(double Beat, double Length, bool Rest = false, Songs.Stroke Stroke = Songs.Stroke.Unknown);
+public readonly record struct RhythmNote(double Beat, double Length, bool Rest = false, Songs.Guitar.Stroke Stroke = Songs.Guitar.Stroke.Unknown);
 
 /// <summary>A bar or two of rhythm on a beat grid, with the counting under it ("1 & 2 &").</summary>
 public sealed record RhythmFigure(int BeatsPerBar, int Bars, IReadOnlyList<RhythmNote> Notes, int Subdivision = 2, Song? Sound = null) : Figure(Sound);
@@ -248,61 +288,3 @@ public sealed record ScaleFigure(IReadOnlyList<string> Notes, IReadOnlyList<stri
 
 /// <summary>A lesson as it is played: its steps for one player's instrument.</summary>
 public sealed record LessonPlan(string Id, IReadOnlyList<Step> Steps);
-
-/// <summary>
-/// A lesson's chords fingered as one hand plays them one after the other. The lesson is built once to learn which of
-/// its chords follow which in its exercises (<see cref="Played"/>), then again with each chord's fingers chosen so
-/// that those changes move as few fingers as possible (<see cref="ChordFingerings.Together"/>): every box, exercise
-/// and ghost hand of the lesson then shows E to Em as the index lifting. Chords that never change into another keep
-/// the chord book's fingers.
-/// </summary>
-public sealed class ChordVocabulary
-{
-    private readonly List<(object Chart, double Beat, int[] Frets)> _played = [];
-    private Dictionary<string, int[]>? _fingers;
-
-    private static string Key(int[] frets) => string.Join(',', frets);
-
-    /// <summary>A chart played the chord <paramref name="frets"/> at <paramref name="beat"/>.</summary>
-    public void Played(object chart, double beat, int[] frets)
-    {
-        if (_fingers is null) _played.Add((chart, beat, frets));
-    }
-
-    /// <summary>Whether a first build found changes to finger for.</summary>
-    public bool HasChanges => Changes().Count > 0;
-
-    private List<(string From, string To)> Changes()
-    {
-        var changes = new List<(string, string)>();
-        foreach (var chart in _played.GroupBy(p => p.Chart))
-        {
-            string? last = null;
-            foreach (var (_, _, frets) in chart.OrderBy(p => p.Beat))
-            {
-                var key = Key(frets);
-                if (last is not null && last != key) changes.Add((last, key));
-                last = key;
-            }
-        }
-        return changes;
-    }
-
-    /// <summary>Works the fingers out from what was played (after the first build).</summary>
-    public void Settle()
-    {
-        var changes = Changes();
-        var shapes = _played.Select(p => p.Frets).DistinctBy(Key).ToList();
-        var index = shapes.Select((f, i) => (Key(f), i)).ToDictionary(x => x.Item1, x => x.i);
-        // (Each change once, either way: an exercise repeating a change doesn't make an odd shape worth it.)
-        var weighted = changes.Select(c => (A: Math.Min(index[c.From], index[c.To]), B: Math.Max(index[c.From], index[c.To]))).Distinct()
-            .Select(c => (c.A, c.B, 1.0)).ToList();
-        var fingers = ChordFingerings.Together(shapes, weighted);
-
-        _fingers = shapes.Select((f, i) => (Key(f), fingers[i])).ToDictionary(x => x.Item1, x => x.Item2);
-    }
-
-    /// <summary><paramref name="shape"/> with the lesson's fingers for it (itself when the lesson has none).</summary>
-    public ChordFingering Finger(ChordFingering shape) =>
-        _fingers is not null && _fingers.TryGetValue(Key(shape.Frets), out var fingers) ? shape with { Fingers = fingers } : shape;
-}

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using Fretbuzz.Audio.Sources;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Files;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.Analysis.Detection;
 

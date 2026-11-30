@@ -5,26 +5,32 @@ namespace Fretbuzz.Learn.Lessons;
 
 /// <summary>
 /// A unit's review (docs/learn.md §4, §8): questions from every quiz of the unit's lessons, built for the player's
-/// instrument, more often the kinds they missed (<see cref="LessonContext.Misses"/>), never the same kind twice in a row
+/// instrument, more often the kinds they missed (<see cref="GuitarContext.Misses"/>), never the same kind twice in a row
 /// when there is another.
 /// </summary>
 internal static class Review
 {
     public const int Questions = 12;
 
-    public static IReadOnlyList<Step> Of(LessonBuilder b, IReadOnlyList<Lesson> lessons)
+    /// <summary>
+    /// What a unit's review asks besides its lessons' quizzes: rhythm (T2) is played, not quizzed, in its lessons, so its
+    /// review asks about note values and bars.
+    /// </summary>
+    public static Func<LessonBuilder, IEnumerable<QuizStep>>? ExtraFor(string unit) => unit == "T2" ? Rhythm : null;
+
+    public static IReadOnlyList<Step> Of(LessonBuilder b, IReadOnlyList<Lesson> lessons, Func<LessonBuilder, IEnumerable<QuizStep>>? extra = null)
     {
         var intro = b.Read("what", "Review",
             "Questions from every lesson of this unit, mixed. The kinds you missed before come more often; the rest keep you sharp.\n\n" +
             "Take it whenever you like: it changes every time.");
-        // Each lesson's quiz steps, as they are for this instrument (the review's texts are theirs).
-        var quizzes = lessons.Where(l => l.Ready && !l.Id.EndsWith(".R", StringComparison.Ordinal))
-            .SelectMany(l => l.Content!(new LessonBuilder(l.Id, b.Context)).OfType<QuizStep>())
+        // Each lesson's quiz steps, as the lesson builds them for this instrument (its chords fingered as it fingers
+        // them; the review's texts are theirs). (The unit's lessons: its own review isn't among them.)
+        var quizzes = lessons.Where(l => l.Ready)
+            .SelectMany(l => l.Build(b.Guitar).Steps.OfType<QuizStep>())
             .Where(q => q.Quiz.Count > 0).ToList();
-        // Rhythm (T2) is played, not quizzed, in its lessons: its review asks about note values and bars.
-        if (lessons.Count > 0 && lessons[0].Id.StartsWith("T2.", StringComparison.Ordinal)) quizzes.AddRange(Rhythm(b));
+        if (extra is not null) quizzes.AddRange(extra(b));
         if (quizzes.Count == 0) return [intro];
-        var weights = quizzes.Select(q => 1 + 3 * b.Context.Misses.GetValueOrDefault(q.Title.Key)).ToArray();
+        var weights = quizzes.Select(q => 1 + 3 * b.Guitar.Misses.GetValueOrDefault(q.Title.Key)).ToArray();
         var last = -1;
         return
         [
@@ -54,14 +60,14 @@ internal static class Review
         yield return b.Quiz("values", "Note values", "How long notes last, in beats of 4/4.", 8, (random, i) =>
         {
             var (name, right) = Values[random.Next(Values.Length)];
-            var (options, correct) = Shuffle(random, Text.Of(right), beats.Where(x => x != right).OrderBy(_ => random.Next()).Take(3).Select(Text.Of));
+            var (options, correct) = Shuffle(random, Text.Of(right), beats.Where(x => x != right).Shuffled(random).Take(3).Select(Text.Of));
             return new Question(b.Ask("value", "How many beats does {value} last in 4/4?", Arg("value", name)), new Choose(options, correct));
         });
         string[] counts = ["4", "6", "8", "10", "12", "16"];
         yield return b.Quiz("bars", "Bars", "How many eighth notes fill a bar.", 6, (random, i) =>
         {
             var (signature, right) = Bars[random.Next(Bars.Length)];
-            var (options, correct) = Shuffle(random, Text.Of(right), counts.Where(x => x != right).OrderBy(_ => random.Next()).Take(3).Select(Text.Of));
+            var (options, correct) = Shuffle(random, Text.Of(right), counts.Where(x => x != right).Shuffled(random).Take(3).Select(Text.Of));
             return new Question(b.Ask("bar", "How many eighth notes fill a bar of {signature}?", Arg("signature", signature)), new Choose(options, correct));
         });
     }

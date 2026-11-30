@@ -1,7 +1,7 @@
 using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Dsp.Effects;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Plugins;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;

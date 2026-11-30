@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WASAPI exclusive and ASIO backends. Hand-written COM vtable calls: no dependencies, AOT-safe.
+       Builds on every OS; the backends report IsAvailable = false outside Windows. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Audio.Devices/Fretbuzz.Audio.Devices.csproj" />
+    <InternalsVisibleTo Include="Fretbuzz.Audio.Devices.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Generates the technique tour: a Rocksmith XML chart that goes through every technique, with demo audio and clicks. -->
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
-  </ItemGroup>
-</Project>

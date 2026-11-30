@@ -1,20 +1,30 @@
 namespace Fretbuzz.Learn;
 
-/// <summary>A lesson in the catalog. <see cref="Content"/> writes its steps; null while it isn't written yet (listed, not playable).</summary>
-public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Func<LessonBuilder, IReadOnlyList<Step>>? Content)
+/// <summary>
+/// A lesson in the catalog. <see cref="Content"/> writes its steps; null while it isn't written yet (listed, not
+/// playable). <see cref="Links"/> writes its "In your songs" step, the last (docs/learn.md §7), when it has one.
+/// <see cref="For"/>: the kind of instrument it is written for; null: any (its words, sounds and exercises use only
+/// what every <see cref="LessonContext"/> has).
+/// </summary>
+public sealed record Lesson(string Id, Text Title, Text Summary, int Minutes, Func<LessonBuilder, IReadOnlyList<Step>>? Content,
+    Func<LessonBuilder, CheckOutStep>? Links = null, Music.InstrumentKind? For = Music.InstrumentKind.Guitar)
 {
     public bool Ready => Content is not null;
+    /// <summary>Whether the lesson can be taken on <paramref name="context"/>'s instrument.</summary>
+    public bool Fits(LessonContext context) => Fits(context.Kind);
+    public bool Fits(Music.InstrumentKind kind) => For is null || For == kind;
 
-    /// <summary>The lesson's steps for <paramref name="context"/>.</summary>
-    /// (Built twice when it changes chords: once to learn which follow which, once with them fingered for that.)
-    public LessonPlan Build(LessonContext context)
+    /// <summary>The lesson's steps for <paramref name="context"/> (none when it is written for another kind of instrument).</summary>
+    public LessonPlan Build(LessonContext context) => new(Id, Content is null || !Fits(context) ? [] : context.Build(Steps));
+
+    /// <summary>The lesson's song links for <paramref name="context"/> without building its steps (the lesson card's preview).</summary>
+    public CheckOutStep? SongLinks(LessonContext context) => Fits(context) ? Links?.Invoke(new LessonBuilder(Id, context)) : null;
+
+    private IReadOnlyList<Step> Steps(LessonContext context)
     {
-        if (Content is null) return new(Id, []);
-        var chords = new ChordVocabulary();
-        var steps = Content(new LessonBuilder(Id, context with { Chords = chords }));
-        if (!chords.HasChanges) return new(Id, steps);
-        chords.Settle();
-        return new(Id, Content(new LessonBuilder(Id, context with { Chords = chords })));
+        var b = new LessonBuilder(Id, context);
+        var steps = Content!(b);
+        return Links is null ? steps : [.. steps, Links(b)];
     }
 }
 
@@ -36,9 +46,13 @@ public static class Curriculum
         return new Text(key);
     }
 
+    /// <summary>A lesson for the guitar (and bass): it speaks of strings and frets.</summary>
     private static Lesson L(string id, string title, string summary, int minutes = 8, Func<LessonBuilder, IReadOnlyList<Step>>? content = null) =>
-        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes,
-            content is null || Lessons.Links.Of(id) is not { } links ? content : b => [.. content(b), links(b)]);
+        new(id, Say($"learn.{id}.title", title), Say($"learn.{id}.summary", summary), minutes, content, content is null ? null : Lessons.Links.Of(id));
+
+    /// <summary>A lesson for any instrument.</summary>
+    private static Lesson Any(string id, string title, string summary, int minutes, Func<LessonBuilder, IReadOnlyList<Step>> content) =>
+        L(id, title, summary, minutes, content) with { For = null };
 
     private static Unit U(string id, string title, params Lesson[] lessons) => new(id, Say($"learn.unit.{id}", title), lessons);
 
@@ -195,7 +209,7 @@ public static class Curriculum
         new("ear", Say("learn.course.ear", "Ear"),
         [
             U("E1", "Pitch and intervals",
-                L("E1.1", "Higher or lower", "Pitch direction.", 5, Lessons.E1.HigherLower),
+                Any("E1.1", "Higher or lower", "Pitch direction.", 5, Lessons.E1.HigherLower),
                 L("E1.2", "Play it back", "Matching a heard note.", 6, Lessons.E1.PlayBack),
                 L("E1.3", "Intervals by ear: 3rds, 4ths, 5ths, octaves", "Each one's character.", 8, Lessons.E1.Common4),
                 L("E1.4", "Intervals by ear: all of them", "Seconds, sixths, sevenths, the tritone.", 8, Lessons.E1.All)),
@@ -225,7 +239,7 @@ public static class Curriculum
                 Lessons = [.. unit.Lessons, new Lesson(unit.Id + ".R",
                     Say($"learn.{unit.Id}.R.title", "Review"),
                     Say($"learn.{unit.Id}.R.summary", "Questions from the whole unit, more of what you missed."), 8,
-                    b => Lessons.Review.Of(b, unit.Lessons))],
+                    b => Lessons.Review.Of(b, unit.Lessons, Lessons.Review.ExtraFor(unit.Id)))],
             })],
         }),
     ];
@@ -265,9 +279,11 @@ public static class Curriculum
     }
 
     /// <summary>The first lesson along the path that is written and not done yet, or null when all are.</summary>
-    public static Lesson? Next(Func<string, bool> done) => InPathOrder().FirstOrDefault(l => l.Ready && !done(l.Id));
+    /// <param name="kind">Only lessons that can be taken on this kind of instrument (null: any lesson).</param>
+    public static Lesson? Next(Func<string, bool> done, Music.InstrumentKind? kind = null) =>
+        InPathOrder().FirstOrDefault(l => l.Ready && (kind is not { } k || l.Fits(k)) && !done(l.Id));
 
-    private static Dictionary<string, string>? _english;
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> AllEnglish = new(CollectEnglish);
 
     /// <summary>Every lesson text a <see cref="LessonBuilder"/> has written so far in this process, by key.</summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Written = new();
@@ -285,35 +301,34 @@ public static class Curriculum
     /// Every lesson text in English by key, for the string table: the catalog's, and each written lesson's (built
     /// once for a guitar and once for a bass, so the texts of either branch are in).
     /// </summary>
-    public static IReadOnlyDictionary<string, string> English
+    public static IReadOnlyDictionary<string, string> English => AllEnglish.Value;
+
+    private static IReadOnlyDictionary<string, string> CollectEnglish()
     {
-        get
+        var texts = new Dictionary<string, string>(CatalogTexts);
+        foreach (var lesson in All)
         {
-            if (_english is not null) return _english;
-            var texts = new Dictionary<string, string>(CatalogTexts);
-            foreach (var lesson in All)
-            {
-                if (lesson.Content is not { } content) continue;
-                foreach (var context in Contexts)
-                    foreach (var step in content(new LessonBuilder(lesson.Id, context, texts)))
-                        if (step is QuizStep quiz)
-                            // Questions are made when they are asked: ask a few rounds so their words are in.
-                            for (var seed = 0; seed < 12; seed++)
-                                for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(seed), i);
-            }
-            return _english = texts;
+            if (lesson.Content is not { } content) continue;
+            foreach (var context in Contexts)
+                foreach (var step in content(new LessonBuilder(lesson.Id, context, texts)))
+                    if (step is QuizStep quiz)
+                        // Questions are made when they are asked: ask a few rounds so their words are in.
+                        for (var seed = 0; seed < 12; seed++)
+                            for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(seed), i);
+            foreach (var context in Contexts) lesson.Links?.Invoke(new LessonBuilder(lesson.Id, context, texts));
         }
+        return texts;
     }
 
     /// <summary>Instruments every lesson must build for: 6, 7 and 8 strings, drop D, a 4- and a 5-string bass, left-handed.</summary>
-    public static IReadOnlyList<LessonContext> Contexts { get; } =
+    public static IReadOnlyList<Guitar.GuitarContext> Contexts { get; } =
     [
-        LessonContext.Standard,
-        new(Music.Instrument.Guitar, [35, 40, 45, 50, 55, 59, 64]),
-        new(Music.Instrument.Guitar, [30, 35, 40, 45, 50, 55, 59, 64]),
-        new(Music.Instrument.Guitar, [38, 45, 50, 55, 59, 64]),
-        new(Music.Instrument.Bass, [28, 33, 38, 43]),
-        new(Music.Instrument.Bass, [23, 28, 33, 38, 43]),
-        new(Music.Instrument.Guitar, [40, 45, 50, 55, 59, 64], LeftHanded: true),
+        Guitar.GuitarContext.Standard,
+        new Guitar.GuitarContext(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 7)),
+        new Guitar.GuitarContext(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 8)),
+        new Guitar.GuitarContext(Music.Instrument.Guitar, [.. Music.Guitar.TuningPresets.Named(Music.Instrument.Guitar, "Drop D").Strings]),
+        new Guitar.GuitarContext(Music.Instrument.Bass, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Bass, 4)),
+        new Guitar.GuitarContext(Music.Instrument.Bass, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Bass, 5)),
+        new Guitar.GuitarContext(Music.Instrument.Guitar, Music.Guitar.TuningPresets.StandardPitches(Music.Instrument.Guitar, 6), LeftHanded: true),
     ];
 }

@@ -1,8 +1,8 @@
 using Fretbuzz.Formats.All;
 using Fretbuzz.App;
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
-using Fretbuzz.Engine.InProcess;
+using Fretbuzz.Audio.Engine;
+using Fretbuzz.Audio.Engine.InProcess;
 using Fretbuzz.Plugins.Native;
 
 // fretbuzz --scan-plugin <file>: the plugin scanner's child process (see NativePluginCatalog). A plugin that crashes

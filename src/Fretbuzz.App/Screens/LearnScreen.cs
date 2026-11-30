@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.AppCore;
 using Fretbuzz.Learn;
 using Fretbuzz.Render;
@@ -37,8 +38,10 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         _player = Math.Clamp(_player, 0, Math.Max(0, settings.Players.Count - 1));
         var profile = settings.ProfileOf(_player);
         var progress = app.Progress;
-        bool Done(string id) => progress.Lesson(profile.Id, id) is { Done: true };
-        var next = Curriculum.Next(Done);
+        // The lessons offered are those of the player's kind of instrument; what was done is kept per kind too.
+        var kind = _kind = Instruments.Of(settings.Seats, _player).Kind;
+        bool Done(string id) => progress.Lesson(profile.Id, kind, id) is { Done: true };
+        var next = Curriculum.Next(Done, kind);
         if (!_placed && next is not null)
         {
             // Open on where the player is along the path.
@@ -68,7 +71,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             var (course, unit) = _units[i];
             var first = i == 0 || _units[i - 1].Course != course;
             var done = unit.Lessons.Count(l => Done(l.Id));
-            ui.TextIn(new RectF(row.X, row.Y, row.W - 64, row.H), T(unit.Title), unit.Lessons.Any(l => l.Ready) ? theme.Text : theme.TextDim);
+            ui.TextIn(new RectF(row.X, row.Y, row.W - 64, row.H), T(unit.Title), unit.Lessons.Any(Offered) ? theme.Text : theme.TextDim);
             text.TryWrite($"{done}/{unit.Lessons.Count}", out var n);
             ui.TextIn(new RectF(row.Right - 60, row.Y, 60, row.H), first ? T(course.Title) : text[..n], first ? theme.Accent : theme.TextDim, TextStyle.Small, Align.Right);
         }
@@ -91,18 +94,19 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         {
             if (ui.ListRow(i, out var row)) activated = i;
             var lesson = lessons[i];
-            ui.TextIn(new RectF(row.X, row.Y, row.W - 120, row.H), T(lesson.Title), lesson.Ready ? theme.Text : theme.TextDisabled);
-            ui.TextIn(new RectF(row.Right - 120, row.Y, 120, row.H), State(lesson, progress.Lesson(profile.Id, lesson.Id)), StateColor(theme, lesson, progress.Lesson(profile.Id, lesson.Id)), TextStyle.Small, Align.Right);
+            var done = progress.Lesson(profile.Id, kind, lesson.Id);
+            ui.TextIn(new RectF(row.X, row.Y, row.W - 120, row.H), T(lesson.Title), Offered(lesson) ? theme.Text : theme.TextDisabled);
+            ui.TextIn(new RectF(row.Right - 120, row.Y, 120, row.H), State(lesson, done), StateColor(theme, lesson, done), TextStyle.Small, Align.Right);
         }
         ui.EndList();
         ui.EndPanel();
-        if (activated >= 0 && lessons[activated].Ready) Open(lessons[activated]);
+        if (activated >= 0 && Offered(lessons[activated])) Open(lessons[activated]);
 
         // The focused lesson's card.
         var lessonShown = lessons[_lesson];
         var cx = mx + middle + 20;
         ui.BeginPanel(new RectF(cx, content.Y, content.Right - cx, content.H), frame: true);
-        DrawCard(ui, lessonShown, progress.Lesson(profile.Id, lessonShown.Id));
+        DrawCard(ui, lessonShown, progress.Lesson(profile.Id, kind, lessonShown.Id));
         ui.EndPanel();
 
         ui.HintBar(Hints);
@@ -120,7 +124,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         ui.Space(6);
         ui.Paragraph(T(lesson.Summary));
         ui.Space(10);
-        if (!lesson.Ready)
+        if (!Offered(lesson))
         {
             ui.Paragraph(shell.T("learnui.later"), TextStyle.Small, dim: true);
             return;
@@ -154,7 +158,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             _previewOf = key;
             _preview = [];
             var context = Lessons.ContextOf(shell.App.Settings, _player);
-            if (index.Count > 0 && lesson.Build(context).Steps.OfType<CheckOutStep>().FirstOrDefault() is { } step)
+            if (index.Count > 0 && lesson.SongLinks(context) is { } step)
                 _preview = [.. index.Find(step.Queries, context, shell.App.Settings.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
                     .Select(link => LessonScreen.LinkLine(shell, link))];
         }
@@ -164,20 +168,24 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         foreach (var line in _preview) ui.Label(line, TextStyle.Small);
     }
 
+    private InstrumentKind _kind;
+    /// <summary>Written, and for the player's kind of instrument.</summary>
+    private bool Offered(Lesson lesson) => lesson.Ready && lesson.Fits(_kind);
+
     private string State(Lesson lesson, LessonProgress? p)
     {
-        if (!lesson.Ready) return shell.T("learnui.state.later");
+        if (!Offered(lesson)) return shell.T("learnui.state.later");
         if (p is null) return "";
         if (p.Done) return p.Best >= 0 ? $"✓ {p.Best * 100:0} %" : "✓";
         return shell.T("learnui.state.started");
     }
 
-    private static System.Numerics.Vector4 StateColor(Theme theme, Lesson lesson, LessonProgress? p) =>
-        !lesson.Ready ? theme.TextDisabled : p is { Done: true } ? theme.Good : theme.TextDim;
+    private System.Numerics.Vector4 StateColor(Theme theme, Lesson lesson, LessonProgress? p) =>
+        !Offered(lesson) ? theme.TextDisabled : p is { Done: true } ? theme.Good : theme.TextDim;
 
     private void Open(Lesson lesson)
     {
-        if (!lesson.Ready) return;
+        if (!Offered(lesson)) return;
         shell.Screens.Push(new LessonScreen(shell, lesson, _player));
     }
 }

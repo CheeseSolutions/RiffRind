@@ -51,7 +51,8 @@ internal sealed class AmpSim : Effect
     private Svf _input, _bright, _push, _bass, _mid, _treble, _presence;
     private Svf.State _inputState, _brightState, _pushState, _bassState, _midState, _trebleState, _presenceState;
     private readonly float[] _low = new float[MaxStages], _high = new float[MaxStages];
-    private float _lowCoefficient, _highCoefficient, _dcCoefficient, _dcX, _dcY;
+    private float _lowCoefficient, _highCoefficient;
+    private DcBlocker _dc;
     private bool _dirty = true;
 
     public AmpSim() : base(Type) => _buffer = AllocNative(4 * SubBlock);
@@ -65,9 +66,9 @@ internal sealed class AmpSim : Effect
         _input.Highpass(v.InputHz, 0.7071f, SampleRate);
         _bright.HighShelf(v.BrightHz, 0.7071f, v.BrightDb, SampleRate);
         _push.Bell(v.PushHz, 0.7f, v.PushDb, SampleRate);
-        _lowCoefficient = 1 - MathF.Exp(-2 * MathF.PI * v.BetweenLowHz / (4 * SampleRate));
-        _highCoefficient = 1 - MathF.Exp(-2 * MathF.PI * v.BetweenHighHz / (4 * SampleRate));
-        _dcCoefficient = 1 - 2 * MathF.PI * 15 / SampleRate;
+        _lowCoefficient = OnePole.Lowpass(v.BetweenLowHz, 4 * SampleRate);
+        _highCoefficient = OnePole.Lowpass(v.BetweenHighHz, 4 * SampleRate);
+        _dc.Configure(15, SampleRate);
         _dirty = true;
     }
 
@@ -77,7 +78,7 @@ internal sealed class AmpSim : Effect
         _inputState = _brightState = _pushState = _bassState = _midState = _trebleState = _presenceState = default;
         Array.Clear(_low);
         Array.Clear(_high);
-        _dcX = _dcY = 0;
+        _dc.Reset();
     }
 
     protected override void Process(Span<float> left, Span<float> right)
@@ -131,10 +132,7 @@ internal sealed class AmpSim : Effect
             }
             for (var i = o; i < o + n; i++)
             {
-                var v = x[i];
-                _dcY = v - _dcX + _dcCoefficient * _dcY;
-                _dcX = v;
-                v = _bass.Process(ref _bassState, _dcY);
+                var v = _bass.Process(ref _bassState, _dc.Process(x[i]));
                 v = _mid.Process(ref _midState, v);
                 v = _treble.Process(ref _trebleState, v);
                 v = _presence.Process(ref _presenceState, v) * DbToGain(P(Level).Next() + trim);
@@ -142,7 +140,7 @@ internal sealed class AmpSim : Effect
                 if (stereo) right[i] = v;
             }
         }
-        _dcY = SampleMath.Flush(_dcY);
+        _dc.Flush();
     }
 }
 
@@ -176,15 +174,14 @@ internal sealed class CabSim : Effect
         new(40, 0.9f, 90, 2, 500, -2, 2500, 3, 4500),
     ];
 
-    private readonly Svf[] _filters = new Svf[Filters];
-    private readonly Svf.State[] _state = new Svf.State[2 * Filters];
+    private readonly FilterBank _bank = new(Filters);
     private bool _dirty = true;
 
     public CabSim() : base(Type) { }
 
     protected override void OnSampleRate() => _dirty = true;
     protected override void OnDiscreteChanged() => _dirty = true;
-    public override void Reset() => Array.Clear(_state);
+    public override void Reset() => _bank.Reset();
 
     protected override void Process(Span<float> left, Span<float> right)
     {
@@ -199,23 +196,18 @@ internal sealed class CabSim : Effect
                 var mic = P(Mic).Advance(n) * 0.01f;       // 0: at the cone's edge (dark), 1: at its middle (bright)
                 var resonance = P(Resonance).Advance(n) * 0.01f;
                 var top = shape.TopHz * (0.8f + 0.4f * mic);
-                _filters[0].Highpass(shape.LowHz, shape.LowQ * (0.7f + 0.6f * resonance), SampleRate);
-                _filters[1].Bell(shape.ThumpHz, 1.2f, shape.ThumpDb * 2 * resonance, SampleRate);
-                _filters[2].Bell(shape.DipHz, 1, shape.DipDb, SampleRate);
-                _filters[3].Bell(shape.PresenceHz * (0.85f + 0.3f * mic), 1.5f, shape.PresenceDb + 6 * (mic - 0.5f), SampleRate);
-                _filters[4].Lowpass(top, 0.54f, SampleRate); // a 4th-order Butterworth in two sections
-                _filters[5].Lowpass(top, 1.31f, SampleRate);
+                _bank.Filters[0].Highpass(shape.LowHz, shape.LowQ * (0.7f + 0.6f * resonance), SampleRate);
+                _bank.Filters[1].Bell(shape.ThumpHz, 1.2f, shape.ThumpDb * 2 * resonance, SampleRate);
+                _bank.Filters[2].Bell(shape.DipHz, 1, shape.DipDb, SampleRate);
+                _bank.Filters[3].Bell(shape.PresenceHz * (0.85f + 0.3f * mic), 1.5f, shape.PresenceDb + 6 * (mic - 0.5f), SampleRate);
+                _bank.Filters[4].Lowpass(top, 0.54f, SampleRate); // a 4th-order Butterworth in two sections
+                _bank.Filters[5].Lowpass(top, 1.31f, SampleRate);
             }
             for (var i = o; i < o + n; i++)
             {
                 var level = DbToGain(P(Level).Next());
-                var v = left[i];
-                for (var f = 0; f < Filters; f++) v = _filters[f].Process(ref _state[f], v);
-                left[i] = v * level;
-                if (!stereo) continue;
-                v = right[i];
-                for (var f = 0; f < Filters; f++) v = _filters[f].Process(ref _state[Filters + f], v);
-                right[i] = v * level;
+                left[i] = _bank.Process(0, left[i]) * level;
+                if (stereo) right[i] = _bank.Process(1, right[i]) * level;
             }
         }
     }

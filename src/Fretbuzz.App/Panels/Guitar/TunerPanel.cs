@@ -1,0 +1,243 @@
+using Fretbuzz.Music.Guitar;
+using System.Numerics;
+using Fretbuzz.AppCore;
+using Fretbuzz.Audio.Engine;
+using Fretbuzz.Music;
+using Fretbuzz.Render;
+using Fretbuzz.Songs;
+using Fretbuzz.Ui;
+using Fretbuzz.App.Screens;
+
+namespace Fretbuzz.App.Panels.Guitar;
+
+/// <summary>
+/// One seat's tuner as it is drawn (M2): the note, a needle and a strobe band, and the strings of the tuning, which
+/// can be locked. Drawn into the current panel; the screens around it are <see cref="TunerScreen"/> (all seats side
+/// by side) and <see cref="TuneUpScreen"/> (before a song).
+/// </summary>
+internal sealed class TunerPanel : IDisposable
+{
+    private static readonly string[] NeedleLabels = ["-50", "-25", "0", "+25", "+50"];
+    private const float DiagramHeight = 170, DiagramWidth = 190;
+
+    private readonly ShellContext _shell;
+    private readonly TunerSession _tuner;
+    private readonly ChordListener _chords;
+    private string _chordSeen = "", _chordLine = "";
+    private ChordSymbol? _chordShown;
+    private Tuning? _chordTuning;
+    private IReadOnlyList<ChordFingering> _fingerings = [];
+    private double _strobe, _pulse;
+    private Tuning? _tuningSeen;
+    private string[] _stringNames = [];
+
+    public TunerPanel(ShellContext shell, int seat)
+    {
+        _shell = shell;
+        _tuner = new TunerSession(shell.App.Engine, shell.App.Settings, seat);
+        _chords = new ChordListener(shell.App.Engine, shell.App.Settings, seat);
+    }
+
+    public TunerSession Tuner => _tuner;
+    public int Seat => _tuner.Seat;
+    /// <summary>Tick the strings off as they are heard in tune (before a song).</summary>
+    public bool Checking { get => _tuner.Checking; set => _tuner.Checking = value; }
+    /// <summary>Every string was heard in tune.</summary>
+    public bool Passed => _tuner.Passed;
+
+    private string T(string key) => _shell.T(key);
+
+    public void Dispose()
+    {
+        _tuner.Dispose();
+        _chords.Dispose();
+    }
+
+    public void Draw(Gui ui)
+    {
+        _tuner.Active = true;
+        _tuner.Update();
+        var tuning = _tuner.Tuning;
+        if (!ReferenceEquals(tuning, _tuningSeen))
+        {
+            _tuningSeen = tuning;
+            var flats = tuning.PrefersFlats;
+            _stringNames = [.. tuning.Strings.Select(n => Notes.Name(n, flats, signs: true))];
+            if (_tuner.LockedString >= tuning.StringCount) _tuner.LockedString = null;
+        }
+        var theme = ui.Theme;
+        var cents = _tuner.Cents;
+        _tuner.Check(_shell.Dt);
+        var color = !_tuner.Live ? theme.TextDisabled : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
+        DrawReadout(ui, ui.Reserve(104), tuning, _tuner.Chromatic, color);
+        DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
+        DrawStrobe(ui, ui.Reserve(36), _tuner.Live && _tuner.Reading.Refined, cents);
+        ui.Space(6);
+        DrawGuitar(ui, tuning, color);
+        if (!_tuner.Chromatic) DrawStrings(ui, tuning);
+        if (Checking) return;
+        // Strum a chord: a best guess at its name.
+        _chords.Flats = tuning.PrefersFlats;
+        _chords.Update();
+        if (_chords.Chord != _chordSeen)
+        {
+            _chordSeen = _chords.Chord;
+            if (_chordSeen.Length > 0) _chordLine = $"{T("tuner.chord")}  {_chordSeen}";
+            else if (_chordShown is null) _chordLine = T("tuner.chord.none");
+        }
+        // How it is fingered in this tuning. The last chord stays to be looked at after it has rung out.
+        if (_chords.Heard is { } chord && (chord != _chordShown || !ReferenceEquals(tuning, _chordTuning)))
+        {
+            _chordShown = chord;
+            _chordTuning = tuning;
+            _fingerings = ChordFingerings.For(chord, tuning);
+        }
+        var sounding = _chordSeen.Length > 0;
+        ui.TextIn(ui.Reserve(theme.HeadingSize * 1.5f), _chordLine, sounding ? theme.Text : theme.TextDisabled, _chordShown is null ? TextStyle.Small : TextStyle.Heading);
+        if (_chordShown is null) return;
+        if (_fingerings.Count == 0)
+        {
+            ui.Label(T("tuner.chord.nofingering"), TextStyle.Small, dim: true);
+            return;
+        }
+        var row = ui.Reserve(DiagramHeight);
+        var width = Math.Min(DiagramWidth, row.W / _fingerings.Count);
+        var mirrored = _shell.App.Settings.ProfileOf(Seat).View.Guitar.LeftHanded;
+        ui.BeginDisabled(!sounding);
+        for (var i = 0; i < _fingerings.Count; i++)
+            ui.ChordDiagram(new RectF(row.X + i * width, row.Y, width, row.H).Inset(6, 0), default, _fingerings[i].Frets, _fingerings[i].Fingers, mirrored);
+        ui.EndDisabled();
+    }
+
+    private void DrawReadout(Gui ui, RectF area, Tuning tuning, bool chromatic, Vector4 color)
+    {
+        var theme = ui.Theme;
+        var reading = _tuner.Reading;
+        var flats = !chromatic && tuning.PrefersFlats;
+        var r = ui.Px(area);
+        var px = MathF.Round(84 * ui.Unit);
+        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, MathF.Round(r.CenterY - px * 0.62f), px, color, 1);
+        var side = new RectF(area.X + 130, area.Y, area.W - 130, area.H);
+        if (!reading.HasPitch)
+        {
+            ui.TextIn(side with { Y = side.Y + 22, H = 28 }, T("tuner.play"), theme.TextDim);
+            if (reading.Rms is > 0 and < 0.003) ui.TextIn(side with { Y = side.Y + 50, H = 22 }, T("tuner.quiet"), theme.TextDim, TextStyle.Small);
+            return;
+        }
+        Span<char> text = stackalloc char[64];
+        var n = 0;
+        if (_tuner.String is { } s) text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats, signs: true)}  ·  {T("tuner.string")} {tuning.StringCount - s} / {tuning.StringCount}", out n);
+        else text.TryWrite($"{Notes.Name(_tuner.TargetMidi, flats, signs: true)}", out n);
+        ui.TextIn(side with { Y = side.Y + 6, H = 26 }, text[..n], color);
+        text.TryWrite($"{_tuner.Cents:+0.0;-0.0;0.0} cents", out n);
+        ui.TextIn(side with { Y = side.Y + 34, H = 34 }, text[..n], color, TextStyle.Heading);
+        text.TryWrite($"{reading.Frequency:F2} Hz{(reading.Refined ? "" : "  (settling)")}", out n);
+        ui.TextIn(side with { Y = side.Y + 72, H = 22 }, text[..n], theme.TextDim, TextStyle.Small);
+    }
+
+    /// <summary>A needle on a ±50 cent scale, with the in-tune zone in the middle.</summary>
+    private static void DrawNeedle(Gui ui, RectF r, bool live, double cents, Vector4 color)
+    {
+        var theme = ui.Theme;
+        float X(double c) => r.X + (float)(r.W * (Math.Clamp(c, -50, 50) + 50) / 100);
+        ui.Draw.Rect(ui.Px(r), theme.Inset, theme.Radius * ui.Unit);
+        var zone = X(-TunerSession.InTuneCents);
+        ui.Draw.Rect(ui.Px(new RectF(zone, r.Y, Math.Max(2, X(TunerSession.InTuneCents) - zone), r.H)), theme.Good with { W = 0.3f });
+        for (var c = -50; c <= 50; c += 5)
+        {
+            var length = c % 25 == 0 ? 18 : c % 10 == 0 ? 12 : 7;
+            var thick = c == 0 ? 2f : 1f;
+            ui.Draw.Rect(ui.Px(new RectF(X(c) - thick / 2, r.Bottom - length, thick, length)), theme.TextDisabled);
+            if (c % 25 != 0) continue;
+            var label = new RectF(Math.Clamp(X(c) - 20, r.X + 4, r.Right - 44), r.Y + 4, 40, 16);
+            ui.TextIn(label, NeedleLabels[(c + 50) / 25], theme.TextDisabled, TextStyle.Small, c == -50 ? Align.Left : c == 50 ? Align.Right : Align.Center);
+        }
+        if (!live) return;
+        ui.Draw.Rect(ui.Px(new RectF(X(cents) - 2, r.Y + 2, 4, r.H - 4)), color, 2 * ui.Unit);
+    }
+
+    /// <summary>
+    /// The strobe: stripes drift right when sharp and left when flat, faster the further off, and stand still when
+    /// in tune. Stopping the drift tunes to a fraction of a cent.
+    /// </summary>
+    private void DrawStrobe(Gui ui, RectF r, bool live, double cents)
+    {
+        const float stripe = 24;
+        var theme = ui.Theme;
+        if (live) _strobe = (_strobe + Math.Clamp(cents, -50, 50) * 12 * _shell.Dt) % (2 * stripe);
+        if (_strobe < 0) _strobe += 2 * stripe;
+        ui.Draw.Rect(ui.Px(r), theme.Inset, theme.Radius * ui.Unit);
+        var color = !live ? theme.Control : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : theme.Warn;
+        ui.Draw.PushClip(ui.Px(r));
+        for (var x = r.X - 2 * stripe + (float)_strobe; x < r.Right; x += 2 * stripe)
+            ui.Draw.Rect(ui.Px(new RectF(x, r.Y, stripe, r.H)), color with { W = 0.8f });
+        ui.Draw.PopClip();
+    }
+
+    /// <summary>
+    /// The neck with the string to tune lit and glowing while it sounds, an arrow at its peg saying which way to
+    /// turn it (a tick when in tune), ticks on the strings already in tune before a song. Chromatic, the places on
+    /// the neck where the heard note is.
+    /// </summary>
+    private void DrawGuitar(Gui ui, Tuning tuning, Vector4 color)
+    {
+        var theme = ui.Theme;
+        var n = tuning.StringCount;
+        var view = _shell.App.Settings.ProfileOf(Seat).View;
+        var chromatic = _tuner.Chromatic;
+        var live = _tuner.Live;
+        var height = Gui.FretboardHeight(n);
+        // Before a song there is no scrolling: the neck gives up height so the string buttons still fit.
+        if (Checking) height = Math.Clamp(ui.Remaining - theme.RowHeight - theme.BodySize * 1.5f - 3 * theme.Gap, 16 * n, height);
+        var area = ui.Reserve(height);
+        var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
+        // The string to tune: the locked one, else the one heard, else (before a song) the next still out of tune.
+        int? active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
+        if (active is null && Checking && !chromatic) active = _tuner.NextToPass;
+        var ringing = live ? (float)Math.Clamp(_tuner.Reading.Rms / 0.08, 0, 1) : 0;
+        var heard = live && _tuner.String == active;
+        // Not sounding yet: the string to play breathes, asking to be plucked.
+        _pulse = (_pulse + _shell.Dt) % 1.6;
+        var waiting = 0.5f + 0.5f * MathF.Sin((float)(_pulse / 1.6 * 2 * Math.PI));
+        for (var i = 0; i < n; i++)
+        {
+            var c = theme.Strings.Color(i, n);
+            if (i == active) ui.FretboardString(neck, i, c, 1, heard ? ringing : waiting * 0.6f);
+            else ui.FretboardString(neck, i, active is null ? c : c with { W = 0.5f });
+        }
+        for (var i = 0; i < n; i++)
+        {
+            ReadOnlySpan<char> mark = default;
+            var markColor = color;
+            if (i == active && heard)
+                mark = Math.Abs(_tuner.Cents) <= TunerSession.InTuneCents ? "✓" : _tuner.Cents < 0 ? "▲" : "▼";
+            else if (Checking && i < _tuner.StringsPassed.Length && _tuner.StringsPassed[i])
+            {
+                mark = "✓";
+                markColor = theme.Good;
+            }
+            ui.FretboardPeg(neck, i, _stringNames[i], theme.Strings.Color(i, n), i == active, mark, markColor);
+        }
+        if (!chromatic || !live) return;
+        for (var i = 0; i < n; i++)
+            if (_tuner.TargetMidi - tuning.Strings[i] is var fret and >= 0) ui.FretboardDot(neck, i, fret, color);
+    }
+
+    /// <summary>A button per string, lowest on the left: one locks the tuner to that string.</summary>
+    private void DrawStrings(Gui ui, Tuning tuning)
+    {
+        var n = tuning.StringCount;
+        var locked = _tuner.LockedString;
+        Span<float> widths = stackalloc float[n];
+        widths.Clear();
+        ui.BeginRow(widths);
+        for (var i = 0; i < n; i++)
+        {
+            ui.PushId(i);
+            if (ui.Button(_stringNames[i])) _tuner.LockedString = locked == i ? null : i;
+            ui.PopId();
+        }
+        ui.EndRow();
+        if (!Checking) ui.Label(T(locked is null ? "tuner.strings.auto" : "tuner.strings.locked"), TextStyle.Small, dim: true);
+    }
+}

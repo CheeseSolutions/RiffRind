@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music;
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -20,7 +21,7 @@ internal static class T6
         [.. numerals.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => Harmony.FromNumeral(key, n) ?? throw new ArgumentException(n))];
 
     /// <summary>A chord's name as the key spells it ("F♯dim" in G, "B♭" in F).</summary>
-    internal static string Named(MusicalKey key, ChordSymbol chord) => Harmony.Spell(key, chord.Root) + chord.Quality.Suffix;
+    internal static string Named(MusicalKey key, ChordSymbol chord) => chord.Name(key);
 
     internal static string Names(MusicalKey key, IEnumerable<ChordSymbol> chords, string separator = " ") => string.Join(separator, chords.Select(ch => Named(key, ch)));
 
@@ -28,9 +29,9 @@ internal static class T6
     /// The chords one bar each (<paramref name="pattern"/> strummed in it), the whole <paramref name="times"/> round,
     /// key after key; on a bass, the roots.
     /// </summary>
-    internal static ChartBuilder Changes(LessonBuilder b, double bpm, int times, IEnumerable<ChordSymbol[]> progressions, double[]? pattern = null)
+    internal static GuitarChartBuilder Changes(LessonBuilder b, double bpm, int times, IEnumerable<ChordSymbol[]> progressions, double[]? pattern = null)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         foreach (var chords in progressions)
             for (var k = 0; k < times; k++)
@@ -74,8 +75,8 @@ internal static class T6
                 var d = random.Next(1, 7);
                 var right = Text.Of(Named(k, all[d]));
                 // Wrong: the same root with the other quality, and two other chords of the key.
-                var other = new ChordSymbol(all[d].Root, all[d].Quality.IsMinor ? ChordQuality.Major : ChordQuality.All[1]);
-                var wrong = new[] { Text.Of(Named(k, other)) }.Concat(all.Where((_, x) => x != d).OrderBy(_ => random.Next()).Take(2).Select(ch => Text.Of(Named(k, ch))));
+                var other = new ChordSymbol(all[d].Root, all[d].Quality.IsMinor ? ChordQuality.Major : ChordQuality.Minor);
+                var wrong = new[] { Text.Of(Named(k, other)) }.Concat(all.Where((_, x) => x != d).Shuffled(random).Take(2).Select(ch => Text.Of(Named(k, ch))));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("which", "What is chord {n} in {key}?", Arg("n", d + 1), Arg("key", k.Name())), new Choose(options, correct));
             }),
@@ -103,7 +104,7 @@ internal static class T6
                 var chords = Harmony.ChordsOf(key);
                 var d = random.Next(6);
                 var right = Text.Of(key.Numeral(chords[d]));
-                var wrong = chords.Take(6).Where((_, x) => x != d).OrderBy(_ => random.Next()).Take(3).Select(ch => Text.Of(key.Numeral(ch)));
+                var wrong = chords.Take(6).Where((_, x) => x != d).Shuffled(random).Take(3).Select(ch => Text.Of(key.Numeral(ch)));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("tonumeral", "In {key}, {chord} is…", Arg("key", key.Name()), Arg("chord", Named(key, chords[d]))), new Choose(options, correct));
             }),
@@ -113,7 +114,7 @@ internal static class T6
                 var chords = Harmony.ChordsOf(key);
                 var d = random.Next(6);
                 var right = Text.Of(Named(key, chords[d]));
-                var wrong = chords.Take(6).Where((_, x) => x != d).OrderBy(_ => random.Next()).Take(3).Select(ch => Text.Of(Named(key, ch)));
+                var wrong = chords.Take(6).Where((_, x) => x != d).Shuffled(random).Take(3).Select(ch => Text.Of(Named(key, ch)));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("tochord", "In {key}, {numeral} is…", Arg("key", key.Name()), Arg("numeral", key.Numeral(chords[d]))), new Choose(options, correct));
             }),
@@ -144,7 +145,7 @@ internal static class T6
                 int[] tonics = [0, 7, 2, 9, 4, 5, 10];
                 var key = new MusicalKey(tonics[random.Next(tonics.Length)], false);
                 var right = Text.Of(Names(key, Prog(key, "I IV V"), "  "));
-                var wrong = new[] { "I ii V", "I IV vi", "I iii IV", "I V vi" }.OrderBy(_ => random.Next()).Take(3).Select(p => Text.Of(Names(key, Prog(key, p), "  ")));
+                var wrong = new[] { "I ii V", "I IV vi", "I iii IV", "I V vi" }.Shuffled(random).Take(3).Select(p => Text.Of(Names(key, Prog(key, p), "  ")));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("which", "I, IV and V in {key}?", Arg("key", key.Name())), new Choose(options, correct));
             }),
@@ -221,7 +222,7 @@ internal static class T6
                 var n = numerals[random.Next(numerals.Length)];
                 var chord = Harmony.FromNumeral(key, n)!.Value;
                 var right = Text.Of(Named(key, chord));
-                var wrong = numerals.Where(x => x != n).OrderBy(_ => random.Next()).Take(3).Select(x => Text.Of(Named(key, Harmony.FromNumeral(key, x)!.Value)));
+                var wrong = numerals.Where(x => x != n).Shuffled(random).Take(3).Select(x => Text.Of(Named(key, Harmony.FromNumeral(key, x)!.Value)));
                 var (options, correct) = Shuffle(random, right, wrong);
                 return new Question(b.Ask("which", "In {key}, {numeral} is…", Arg("key", key.Name()), Arg("numeral", n)), new Choose(options, correct));
             }),
@@ -287,7 +288,7 @@ internal static class T6
                 string[] borrowed = ["♭VII", "♭VI", "iv"];
                 var n = borrowed[random.Next(borrowed.Length)];
                 var chords = Prog(key, "I IV V vi").Take(3).Append(Harmony.FromNumeral(key, n)!.Value).ToArray();
-                var shown = chords.OrderBy(_ => random.Next()).ToArray();
+                var shown = chords.Shuffled(random).ToArray();
                 Text[] options = [.. shown.Select(ch => Text.Of(Named(key, ch)))];
                 return new Question(b.Ask("which", "In {key}: {chords}. Which is borrowed?", Arg("key", key.Name()), Arg("chords", Names(key, shown, "  "))),
                     new Choose(options, Array.IndexOf(shown, chords[3])));
@@ -336,8 +337,8 @@ internal static class T6
         int[] tonics = [7, 0, 2, 9, 4];
         var key = new MusicalKey(tonics[random.Next(tonics.Length)], false);
         var right = random.Next(progressions.Length);
-        var others = Enumerable.Range(0, progressions.Length).Where(x => x != right).OrderBy(_ => random.Next()).Take(3);
-        var shown = others.Append(right).OrderBy(_ => random.Next()).ToArray();
+        var others = Enumerable.Range(0, progressions.Length).Where(x => x != right).Shuffled(random).Take(3);
+        var shown = others.Append(right).Shuffled(random).ToArray();
         Text[] options = [.. shown.Select(x => Text.Of(progressions[x].Replace(' ', '–')))];
         var prompt = sayKey ? b.Ask("inkey", "Which progression is this? It's in {key}.", Arg("key", key.Name())) : b.Ask("which", "Which progression is this?");
         return new Question(prompt, new Choose(options, Array.IndexOf(shown, right)), Sound(b, Prog(key, progressions[right])), Ear: true);

@@ -1,5 +1,5 @@
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.App.Screens;
@@ -57,7 +57,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.Space(10);
             // The seat's colour, as the views and the tuner show it.
             var rule = ui.Reserve(4);
-            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.Strings.Color(k, EngineAbi.MaxInputs), 2 * ui.Unit);
+            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.SeatColor(k), 2 * ui.Unit);
 
             var profile = 0;
             for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) profile = i;
@@ -87,7 +87,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.PushId(k);
             ui.Space(10);
             var rule = ui.Reserve(4);
-            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.Strings.Color(k, EngineAbi.MaxInputs), 2 * ui.Unit);
+            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.SeatColor(k), 2 * ui.Unit);
             var profile = 0;
             for (var p = 0; p < profiles.Count; p++) if (profiles[p].Id == guest.Id) profile = p;
             if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames)) settings.SetGuest(guest.Id, profiles[profile].Id);
@@ -130,7 +130,7 @@ internal sealed class SeatsPanel(ShellContext shell)
         {
             var k = seat.Index;
             // The gears plugged into the same input: the one in use and those on standby.
-            _gears[k] = [.. settings.Machine.Gears.Where(g => g.Device == seat.Gear.Device && g.Channel == seat.Gear.Channel)];
+            _gears[k] = [.. settings.Machine.Gears.Where(g => g.Audio.Device == seat.Gear.Audio.Device && g.Audio.Channel == seat.Gear.Audio.Channel)];
             if (_gears[k].Length == 0) _gears[k] = [seat.Gear];
             _gearNames[k] = [.. _gears[k].Select(g => g.Name)];
             var t = seat.Gear.Tone;

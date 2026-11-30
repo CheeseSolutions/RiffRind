@@ -1,0 +1,45 @@
+using Fretbuzz.Charts;
+using Fretbuzz.Music;
+using Fretbuzz.Play;
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Songs.Library;
+
+namespace Fretbuzz.AppCore;
+
+/// <summary>Guitars and basses: tuned strings on an audio input, listened to.</summary>
+public sealed class GuitarSupport : InstrumentSupport
+{
+    public override Fretbuzz.Learn.LessonContext LessonContext(SettingsStore settings, int player) => Lessons.GuitarContextOf(settings, player);
+
+    public override InstrumentKind Kind => InstrumentKind.Guitar;
+
+    public override Gear NewGear(Instrument instrument) =>
+        new() { Instrument = instrument, Guitar = new GuitarSetup { TuningId = Gear.StandardTuning(instrument).Id } };
+
+    public override bool PlaysAsSetUp(MachineSettings machine, Gear gear, PartSummary part) =>
+        machine.PlaysAsTuned(gear, part.Instrument, part.Tuning);
+
+    /// <summary>The first bass part for a bass, else the first lead part, else the first part that isn't the bass's.</summary>
+    public override int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles)
+    {
+        var bass = gear.Instrument == Instrument.Bass;
+        for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == PartRole.Bass : roles[i] == PartRole.Lead) return i;
+        if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != PartRole.Bass) return i;
+        return roles.Count > 0 ? 0 : -1;
+    }
+
+    public override PlayedBy PlayedBy(Profile profile) => new(profile.Guitar.Hand);
+
+    /// <summary>The part's tuning, when the gear last passed the tuner in another one (or further off pitch than <see cref="AppCore.TuneUp.ToleranceCents"/>).</summary>
+    public override TuneUp? TuneUp(Seat seat, Part part)
+    {
+        if (part is not GuitarPart { Tuning.Length: > 0 } track) return null;
+        var setup = seat.Gear.Guitar;
+        var tuned = setup.Tuned is { } t && t.AsSpan().SequenceEqual(track.Tuning) && Math.Abs(setup.TunedCents - track.CentOffset) <= AppCore.TuneUp.ToleranceCents;
+        return tuned ? null : new TuneUp(seat.Index, seat.Gear.Id, track.Instrument, track.Tuning, track.CentOffset, track.Capo);
+    }
+
+    public override INoteJudge Judge(AppHost app, int seat) =>
+        new AudioNoteJudge(app.Engine.Engine, () => app.Engine.Status, app.Settings.AudioJudge(seat));
+}

@@ -1,3 +1,4 @@
+using Fretbuzz.Ui.Guitar;
 using System.Numerics;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
@@ -15,11 +16,11 @@ internal sealed class UiGallery
     private static readonly string[] Palettes = ["Standard", "Colour-blind"];
     private static readonly string[] Views = ["Highway", "Tab", "Technical tab", "Highway + tab"];
     /// <summary>Worked out, not drawn by hand: the first fingering of each chord in standard tuning (the barre A is the second).</summary>
-    private static readonly (string Name, Fretbuzz.Music.ChordFingering Fingering)[] Chords =
+    private static readonly (string Name, Fretbuzz.Music.Guitar.ChordFingering Fingering)[] Chords =
     [
-        .. new[] { "C", "F" }.Select(n => (n, Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse(n)!.Value, Fretbuzz.Music.TuningPresets.Default)[0])),
-        ("A", Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("A")!.Value, Fretbuzz.Music.TuningPresets.Default)[1]),
-        ("C", Fretbuzz.Music.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("C")!.Value, Fretbuzz.Music.TuningPresets.Default)[0]),
+        .. new[] { "C", "F" }.Select(n => (n, Fretbuzz.Music.Guitar.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse(n)!.Value, Fretbuzz.Music.Guitar.TuningPresets.Default)[0])),
+        ("A", Fretbuzz.Music.Guitar.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("A")!.Value, Fretbuzz.Music.Guitar.TuningPresets.Default)[1]),
+        ("C", Fretbuzz.Music.Guitar.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("C")!.Value, Fretbuzz.Music.Guitar.TuningPresets.Default)[0]),
     ];
     private static readonly NavHint[] Hints =
     [

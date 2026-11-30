@@ -1,0 +1,28 @@
+using Fretbuzz.Songs;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Synth.Guitar;
+
+namespace Fretbuzz.Synth;
+
+/// <summary>
+/// A part's notes played by a synthesized instrument, as the dry signal the real one would bring in, so a tone can be
+/// heard on the part without the song and without playing (the song tones' Listen, a lesson's Watch, through an
+/// engine feed). Each kind of part has its voice: a guitar part is a plucked electric guitar
+/// (<see cref="GuitarSynth"/>). Offline: renders a stretch at once, not for the audio thread.
+/// </summary>
+public static class PartSynth
+{
+    /// <summary>Peak level of the result: a real DI take's level (its notes sit about 23 dB under full scale, rms).</summary>
+    public const float Peak = 0.53f;
+
+    /// <summary>
+    /// The notes of <paramref name="part"/> that start in [<paramref name="from"/>, <paramref name="to"/>), mono at
+    /// <paramref name="sampleRate"/>, from <paramref name="from"/> on (sample 0 is that time), plus their ring-out.
+    /// A part of an instrument without a voice yet is silent for the stretch.
+    /// </summary>
+    public static float[] Render(Part part, double from, double to, int sampleRate, int seed = 1) => part switch
+    {
+        GuitarPart guitar => GuitarSynth.Render(guitar, from, to, sampleRate, seed),
+        _ => new float[Math.Max(0, (int)Math.Ceiling((to - from) * sampleRate))],
+    };
+}

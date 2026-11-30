@@ -1,5 +1,6 @@
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Synth;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 using static Common;
 
@@ -13,7 +14,7 @@ static class RealSong
     public static void Run(IReadOnlyList<ISongFormat> formats, string file, string? trackName, string? toneName, double? from, double? to, string outFolder)
     {
         var song = formats.OpenAsPlayed(file);
-        var track = trackName is null ? song.Tracks[0] : song.Tracks.First(t => t.Name.Contains(trackName, StringComparison.OrdinalIgnoreCase));
+        var track = trackName is null ? song.GuitarParts()[0] : song.GuitarParts().First(t => t.Name.Contains(trackName, StringComparison.OrdinalIgnoreCase));
         var range = from is { } f ? (From: f, To: to ?? f + 14) : Passage(track, toneName, 14, shortNotes: true);
         var tone = toneName ?? track.ToneAt(range.From + 0.1);
         var folder = Path.Combine(outFolder, Clean($"{song.Info.Title} - {track.Name} - {(tone.Length > 0 ? tone : "tone")}"));
@@ -28,7 +29,7 @@ static class RealSong
         Say($"  {notes.Count} notes, {targetFeatures.LongNotes} held long enough for modulation, {targetFeatures.EchoNotes} stopped by the next on their string");
         Write(Path.Combine(folder, "0 recording.wav"), target);
         Write(Path.Combine(folder, "1 dry guitar.wav"), di);
-        var bass = track.Role == TrackRole.Bass;
+        var bass = track.Role == PartRole.Bass;
 
         var definition = track.ToneDefinitions.FirstOrDefault(d => d.Name == tone);
         if (definition is not null)

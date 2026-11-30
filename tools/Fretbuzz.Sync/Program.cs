@@ -7,16 +7,17 @@
 //   --seek-check <audio file>: decodes the file straight through and after seeks, and compares.
 //   --export-xml <folder>: writes the chart (after --flatten, --shift, --stretch) as Rocksmith XML files without
 //              audio and stops: a song to try "Add music" on in the app.
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Songs.Alignment;
 using System.Diagnostics;
 using System.Globalization;
 using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
-using Fretbuzz.Game.Playback;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 var files = args.Where((a, i) => !a.StartsWith("--") && (i == 0 || args[i - 1] is not ("--shift" or "--stretch" or "--export-xml"))).ToArray();
 if (files.Length == 0) { Console.WriteLine("usage: Fretbuzz.Sync <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]"); return; }
@@ -35,7 +36,7 @@ if (args.Contains("--seek-check"))
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 var decoders = StandardFormats.Audio;
 var song = formats.Import(files[0], [])[0];
-Console.WriteLine($"{song.Info.Artist} – {song.Info.Title}: {song.Length:0.0} s, {song.Tracks.Count} parts, {song.Tracks.Sum(t => t.Notes.Count)} notes");
+Console.WriteLine($"{song.Info.Artist} – {song.Info.Title}: {song.Length:0.0} s, {song.Parts.Count} parts, {song.GuitarParts().Sum(t => t.Notes.Count)} notes");
 
 var watch = Stopwatch.StartNew();
 using var reader = files.Length > 1 ? decoders.Open(files[1]) : decoders.Open(song.Audio ?? throw new InvalidOperationException("the chart has no audio: name a file"));
@@ -75,7 +76,7 @@ if (truth)
 {
     // Every note: where the map puts it, against where the recording has it.
     var errors = new List<double>();
-    foreach (var track in song.Tracks)
+    foreach (var track in song.GuitarParts())
         foreach (var n in track.Notes) errors.Add(result.Map.Map(distort.Map(n.Time)) - n.Time);
     errors.Sort();
     var abs = errors.Select(Math.Abs).Order().ToList();
@@ -85,7 +86,7 @@ if (truth)
     var line = "";
     for (var t = 0.0; t < song.Length; t += 30)
     {
-        var part = song.Tracks.SelectMany(tr => tr.Notes).Where(n => n.Time >= t && n.Time < t + 30).Select(n => result.Map.Map(distort.Map(n.Time)) - n.Time).Order().ToList();
+        var part = song.GuitarParts().SelectMany(tr => tr.Notes).Where(n => n.Time >= t && n.Time < t + 30).Select(n => result.Map.Map(distort.Map(n.Time)) - n.Time).Order().ToList();
         line += part.Count == 0 ? "   –  " : $"{part[part.Count / 2] * 1000,5:+0;-0} ";
     }
     Console.WriteLine($"median error per 30 s (ms): {line}");
@@ -97,12 +98,12 @@ static void ExportXml(Song song, string folder)
     Directory.CreateDirectory(folder);
     static string F(double v) => v.ToString("0.000", CultureInfo.InvariantCulture);
     static System.Xml.Linq.XAttribute A(string name, object value) => new(name, value is double d ? F(d) : value);
-    foreach (var track in song.Tracks)
+    foreach (var track in song.GuitarParts())
     {
-        var standard = track.Instrument == Fretbuzz.Music.Instrument.Bass ? new[] { 28, 33, 38, 43 } : [40, 45, 50, 55, 59, 64];
+        var standard = Fretbuzz.Music.Guitar.TuningPresets.StandardPitches(track.Instrument, track.Instrument == Fretbuzz.Music.Instrument.Bass ? 4 : 6);
         var root = new System.Xml.Linq.XElement("song",
             new System.Xml.Linq.XElement("title", song.Info.Title + " (tab)"),
-            new System.Xml.Linq.XElement("arrangement", track.Role == TrackRole.Bass ? "Bass" : track.Role == TrackRole.Rhythm ? "Rhythm" : "Lead"),
+            new System.Xml.Linq.XElement("arrangement", track.Role == PartRole.Bass ? "Bass" : track.Role == PartRole.Rhythm ? "Rhythm" : "Lead"),
             new System.Xml.Linq.XElement("artistName", song.Info.Artist),
             new System.Xml.Linq.XElement("albumName", song.Info.Album),
             new System.Xml.Linq.XElement("albumYear", song.Info.Year),

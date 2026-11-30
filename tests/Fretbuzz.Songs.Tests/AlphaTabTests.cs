@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Formats.GuitarPro;
 using Fretbuzz.Music;
 
@@ -50,8 +51,8 @@ public sealed class AlphaTabTests : IDisposable
         Assert.Equal(["Intro", "Riff", "Riff"], song.Sections.Select(s => s.Name));
         Assert.Equal([0.0, 2.0, 6.0], song.Sections.Select(s => Math.Round(s.Start, 6)));
 
-        Assert.Equal(2, song.Tracks.Count);
-        var lead = song.Tracks[0];
+        Assert.Equal(2, song.Parts.Count);
+        var lead = song.GuitarParts()[0];
         Assert.Equal(("Lead", Instrument.Guitar), (lead.Name, lead.Instrument));
         Assert.Equal([38, 45, 50, 55, 59, 64], lead.Tuning);
         Assert.Equal(22, lead.Notes.Count);
@@ -76,8 +77,8 @@ public sealed class AlphaTabTests : IDisposable
         Assert.Equal(4.0, last.Sustain, 6);
         Assert.Equal(76, lead.Pitch(last));
 
-        var bass = song.Tracks[1];
-        Assert.Equal((Instrument.Bass, TrackRole.Bass), (bass.Instrument, bass.Role));
+        var bass = song.GuitarParts()[1];
+        Assert.Equal((Instrument.Bass, PartRole.Bass), (bass.Instrument, bass.Role));
         Assert.Equal([28, 33, 38, 43], bass.Tuning);
         Assert.Equal(6, bass.Notes.Count); // the repeat plays the bass bars twice too
         Assert.Equal((10.0, 1, 3), (Math.Round(bass.Notes[^1].Time, 6), bass.Notes[^1].String, bass.Notes[^1].Fret));
@@ -141,7 +142,7 @@ public sealed class AlphaTabTests : IDisposable
         Assert.Empty(warnings);
         Assert.Equal("XML Song", song.Info.Title); // alphaTab gives non-breaking spaces
         Assert.Equal("musicxml", song.Info.Format);
-        var track = Assert.Single(song.Tracks);
+        var track = Assert.Single(song.GuitarParts());
         Assert.Equal([40, 45, 50, 55, 59, 64], track.Tuning);
         Assert.Equal([(0, 3), (1, 0), (5, 0)], track.Notes.Select(n => (n.String, n.Fret)));
         Assert.Equal([43, 45, 64], track.Notes.Select(n => track.Pitch(n)));

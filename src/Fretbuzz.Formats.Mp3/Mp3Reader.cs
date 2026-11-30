@@ -1,5 +1,5 @@
 using NLayer;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 namespace Fretbuzz.Formats.Mp3;
 

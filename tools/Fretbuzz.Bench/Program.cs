@@ -7,6 +7,8 @@ using Fretbuzz.Formats.Nam;
 // fbbench conv <ir ms> [block=64]: CPU cost of the partitioned convolver.
 // fbbench effects [block=128] [ir.wav] [model.nam]: every built-in effect (see Effects.cs).
 if (args.Length >= 1 && args[0] == "effects") return EffectsBench.Run(args);
+// fbbench render: a hash of every built-in effect's output at several settings (see Render.cs), to compare two builds.
+if (args.Length >= 1 && args[0] == "render") return RenderCheck.Run();
 // fbbench layers [block=128]: one WaveNet layer array written four ways (see Layers.cs).
 if (args.Length >= 1 && args[0] == "layers") return LayersBench.Run(args);
 if (args.Length >= 2 && args[0] == "conv") return BenchConv(double.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 64);

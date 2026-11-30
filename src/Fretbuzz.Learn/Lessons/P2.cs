@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.Lessons.Common;
 
@@ -9,9 +11,9 @@ internal static class P2
     private static readonly LessonView View = Hands with { FingerNumbers = true };
 
     /// <summary>Notes with fingers and strokes, one after the other, each <paramref name="beats"/> long.</summary>
-    private static ChartBuilder Line(LessonBuilder b, double bpm, double beats, IEnumerable<(int S, int F, int Finger, Stroke Stroke)> notes, int position)
+    private static GuitarChartBuilder Line(LessonBuilder b, double bpm, double beats, IEnumerable<(int S, int F, int Finger, Stroke Stroke)> notes, int position)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         chart.Hand(0, position);
         var beat = 0.0;
         foreach (var (s, f, finger, stroke) in notes)
@@ -24,7 +26,7 @@ internal static class P2
 
     public static IReadOnlyList<Step> OneFinger(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         const int at = 5;
         IEnumerable<(int, int, int, Stroke)> Chromatic()
         {
@@ -54,8 +56,8 @@ internal static class P2
 
     public static IReadOnlyList<Step> Crossing(LessonBuilder b)
     {
-        var s1 = Math.Min(1, b.Context.Highest);
-        var s2 = Math.Min(2, b.Context.Highest);
+        var s1 = Math.Min(1, b.Guitar.Highest);
+        var s2 = Math.Min(2, b.Guitar.Highest);
         IEnumerable<(int, int, int, Stroke)> Pairs(bool outside)
         {
             for (var k = 0; k < 8; k++)
@@ -80,7 +82,7 @@ internal static class P2
 
     public static IReadOnlyList<Step> DownPicking(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         IEnumerable<(int, int, int, Stroke)> Riff()
         {
             int[] frets = [0, 0, 0, 0, 0, 0, 3, 5, 0, 0, 0, 0, 0, 0, 5, 3];
@@ -101,7 +103,7 @@ internal static class P2
 
     public static IReadOnlyList<Step> Shifts(LessonBuilder b)
     {
-        var s = Math.Min(2, b.Context.Highest);
+        var s = Math.Min(2, b.Guitar.Highest);
         IEnumerable<(int, int, int, Stroke)> Run()
         {
             var i = 0;
@@ -128,7 +130,7 @@ internal static class P2
 
     public static IReadOnlyList<Step> Economy(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var top = Math.Min(3, c.Highest);
         IEnumerable<(int, int, int, Stroke)> Sweep()
         {
@@ -153,7 +155,7 @@ internal static class P2
 
     public static IReadOnlyList<Step> Skipping(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var hi = Math.Min(2, c.Highest);
         IEnumerable<(int, int, int, Stroke)> Skips()
         {

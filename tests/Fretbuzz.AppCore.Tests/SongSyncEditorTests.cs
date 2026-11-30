@@ -1,6 +1,7 @@
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Play;
 using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Wav;
-using Fretbuzz.Game;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
@@ -20,7 +21,7 @@ public sealed class SongSyncEditorTests : IDisposable
             {
                 Info = new SongInfo { Title = "Night Train", Artist = "The Band", Format = "tab", SourcePath = path },
                 Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(1 + i * 0.5, i % 4 == 0 ? i / 4 + 1 : -1))],
-                Tracks = [new Track { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. Enumerable.Range(0, 40).Select(i => new Note(1 + i * 0.5, 0, i % 5))] }],
+                Parts = [new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. Enumerable.Range(0, 40).Select(i => new GuitarNote(1 + i * 0.5, 0, i % 5))] }],
             },
         ];
     }
@@ -128,7 +129,7 @@ public sealed class SongSyncEditorTests : IDisposable
         Assert.Equal(3, editor.OffsetAt(5), 9);
 
         // A part that comes in later: its own first note goes to the line.
-        var late = new Track { Notes = [new Note(7.5, 1, 5), new Note(9, 0, 3)] };
+        var late = new GuitarPart { Notes = [new GuitarNote(7.5, 1, 5), new GuitarNote(9, 0, 3)] };
         Assert.Equal(7.5, editor.FirstNoteOf(late));
         editor.StartAt(20, editor.FirstNoteOf(late));
         Assert.Equal(20, editor.Map.Map(7.5), 9);
@@ -210,7 +211,7 @@ public sealed class SongSyncEditorTests : IDisposable
         }
         var entry = _library.Songs.Single();
         Assert.True(entry.HasAudio && entry.AudioAdded);
-        Assert.Equal(2.25, _library.Open(entry).Tracks[0].Notes[0].Time, 6);
+        Assert.Equal(2.25, _library.Open(entry).GuitarParts()[0].Notes[0].Time, 6);
 
         // Opened again: the music and its sync are there, nothing to save.
         using (var editor = Editor())

@@ -1,0 +1,36 @@
+using Fretbuzz.Views.Guitar;
+using Fretbuzz.AppCore;
+using Fretbuzz.Views;
+
+namespace Fretbuzz.App.Panels.Guitar;
+
+/// <summary>A gear's neck settings and the views' <see cref="NeckShape"/>, both ways.</summary>
+internal static class Necks
+{
+    /// <summary>The neck in the views' terms: the preset it names, or its own measures (radius 0: a flat board).</summary>
+    public static NeckShape Shape(NeckSettings neck)
+    {
+        if (!neck.IsCustom) return NeckShape.Presets[PresetIndex(neck)];
+        static float Radius(float mm) => mm <= 0 ? float.PositiveInfinity : mm;
+        return new NeckShape(NeckSettings.Custom, neck.NutGapMm, neck.BridgeGapMm, Radius(neck.NutRadiusMm), Radius(neck.BridgeRadiusMm),
+            neck.ThicknessMm, neck.CurveScale);
+    }
+
+    /// <summary>The neck's settings with the measures of <paramref name="shape"/> (a flat board's radius: 0).</summary>
+    public static NeckSettings Measures(NeckSettings neck, NeckShape shape) => neck with
+    {
+        NutRadiusMm = float.IsFinite(shape.NutRadiusMm) ? shape.NutRadiusMm : 0,
+        BridgeRadiusMm = float.IsFinite(shape.BridgeRadiusMm) ? shape.BridgeRadiusMm : 0,
+        NutGapMm = shape.NutGapMm, BridgeGapMm = shape.BridgeGapMm, ThicknessMm = shape.ThicknessMm, CurveScale = shape.ArchScale,
+    };
+
+    /// <summary>The preset the neck names in <see cref="NeckShape.Presets"/> (an unknown one: the first); a custom neck: past the last.</summary>
+    public static int PresetIndex(NeckSettings neck)
+    {
+        var presets = NeckShape.Presets;
+        if (neck.IsCustom) return presets.Count;
+        for (var i = 0; i < presets.Count; i++)
+            if (presets[i].Id == neck.Preset) return i;
+        return 0;
+    }
+}

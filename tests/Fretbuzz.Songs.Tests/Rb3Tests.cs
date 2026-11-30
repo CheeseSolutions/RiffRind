@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Formats.Rb3;
 using Fretbuzz.Music;
 
@@ -97,7 +98,7 @@ public sealed class Rb3Tests : IDisposable
         Assert.Equal(5.0, song.Beats[9].Time);
         Assert.NotNull(song.Audio);
 
-        var guitar = song.Tracks[0];
+        var guitar = song.GuitarParts()[0];
         Assert.Equal(("Pro Guitar", Instrument.Guitar), (guitar.Name, guitar.Instrument));
         Assert.Equal([38, 45, 50, 55, 59, 64], guitar.Tuning);
         Assert.Equal(7, guitar.Notes.Count); // the 22-fret chart, expert only
@@ -115,7 +116,7 @@ public sealed class Rb3Tests : IDisposable
         Assert.Equal(76, guitar.Pitch(harmonic));
         Assert.Equal((2.0, 3), (guitar.HandPositions[0].Time, guitar.HandPositions[0].Fret));
 
-        var bass = song.Tracks[1];
+        var bass = song.GuitarParts()[1];
         Assert.Equal([28, 33, 38, 43], bass.Tuning);
         Assert.Single(bass.Notes); // lane 101 is beyond the bass's four strings
         Assert.Equal(1.0, bass.Notes[0].Sustain);

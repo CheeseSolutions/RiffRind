@@ -6,8 +6,8 @@
     <CopyNativeEngine>true</CopyNativeEngine>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Audio.Engine/Fretbuzz.Audio.Engine.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Audio.Engine.InProcess/Fretbuzz.Audio.Engine.InProcess.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />

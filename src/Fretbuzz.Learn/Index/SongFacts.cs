@@ -1,4 +1,7 @@
-using Fretbuzz.Game;
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Charts;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -35,10 +38,10 @@ public sealed class SongFacts
         var facts = new SongFacts { Bpm = song.Tempos.Count > 0 ? song.Tempos[0].Bpm : 0 };
         var keys = SongKeys.Find(song, song.Sections);
         var beats = song.Beats.Select(b => b.Time).ToArray();
-        foreach (var track in song.Tracks)
+        foreach (var track in song.Parts.OfType<GuitarPart>())
         {
             if (track.Notes.Count == 0) continue;
-            var theory = new ChartTheory(song, track, keys);
+            var theory = new GuitarTheory(song, track, keys);
             var sections = song.SectionsOf(track);
             var part = new PartFacts
             {
@@ -49,7 +52,7 @@ public sealed class SongFacts
             for (var s = 0; s < sections.Count; s++)
                 if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section)
                 {
-                    section.KeyChange = keys.Song is { } home && section.Key.Length > 0 && section.Key != home.Name(signs: false);
+                    section.KeyChange = keys.Song is { } home && section.Key is { } own && own != home;
                     section.Capo = track.Capo;
                     section.Tuning = TuningName(track.Tuning, track.Instrument);
                     part.Sections.Add(section);
@@ -59,12 +62,12 @@ public sealed class SongFacts
         return facts;
     }
 
-    private static SectionFacts Section(Song song, Track track, ChartTheory theory, Section section, int index, double[] beats)
+    private static SectionFacts Section(Song song, GuitarPart track, GuitarTheory theory, Section section, int index, double[] beats)
     {
         var f = new SectionFacts
         {
             Name = section.Name, Index = index, Start = section.Start, End = section.End,
-            Key = index < theory.SectionKeys.Length && theory.SectionKeys[index] is { } key ? key.Name(signs: false) : "",
+            Key = index < theory.SectionKeys.Length ? theory.SectionKeys[index] : null,
             Meter = Meter(song, section.Start),
         };
         var counts = f.Counts;
@@ -153,38 +156,25 @@ public sealed class SongFacts
         }
 
         // Scales of the passages in the section (the time they cover inside it).
-        foreach (var phrase in theory.Phrases)
+        for (var p = 0; p < theory.Phrases.Length; p++)
         {
+            var phrase = theory.Phrases[p];
             var seconds = Math.Min(phrase.End, section.End) - Math.Max(phrase.Start, section.Start);
             if (seconds <= 0 || phrase.Name.Length == 0) continue;
-            var space = phrase.Name.IndexOf(' ');
-            var kind = space > 0 ? phrase.Name[(space + 1)..] : phrase.Name;
+            var kind = phrase.Scale.Name;
             var existing = f.Scales.FindIndex(x => x.Name == phrase.Name);
             if (existing >= 0) f.Scales[existing] = f.Scales[existing] with { Seconds = f.Scales[existing].Seconds + seconds };
-            else f.Scales.Add(new ScaleUse(phrase.Name, kind, seconds, phrase.Range.LowFret, phrase.Range.HighFret));
+            else f.Scales.Add(new ScaleUse(phrase.Name, kind, seconds, theory.Necks[p].LowFret, theory.Necks[p].HighFret));
         }
         return f;
     }
 
     /// <summary>
-    /// A tuning's common name when it isn't standard ("drop D", "half step down", "D standard", "open G", "open D",
-    /// "drop C"), "other" for any other, "" for standard.
+    /// A tuning's preset name when it isn't standard ("Drop D", "Half-step down", "Open G": <see cref="TuningPresets.Like"/>),
+    /// "other" for any other, "" for standard.
     /// </summary>
-    public static string TuningName(IReadOnlyList<int> tuning, Instrument instrument)
-    {
-        int[] standard = instrument == Instrument.Bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64];
-        if (tuning.Count < standard.Length) return "other";
-        // Seven- and eight-string guitars (five-string basses) add low strings: compare the top ones.
-        var top = tuning.Skip(tuning.Count - standard.Length).Select((p, i) => p - standard[i]).ToArray();
-        if (top.All(d => d == 0)) return "";
-        if (top.All(d => d == -1)) return "half step down";
-        if (top.All(d => d == -2)) return "D standard";
-        if (top[0] == -2 && top.Skip(1).All(d => d == 0)) return "drop D";
-        if (top[0] == -4 && top.Skip(1).All(d => d == -2)) return "drop C";
-        if (instrument == Instrument.Guitar && top.SequenceEqual([-2, -2, 0, 0, 0, -2])) return "open G";
-        if (instrument == Instrument.Guitar && top.SequenceEqual([-2, 0, 0, -1, -2, -2])) return "open D";
-        return "other";
-    }
+    public static string TuningName(IReadOnlyList<int> tuning, Instrument instrument) =>
+        TuningPresets.Like(instrument, tuning) is { } preset ? (preset == TuningPresets.Standard(instrument) ? "" : preset.Name) : "other";
 
     private static bool Near(double a, double b) => Math.Abs(a - b) < 0.05;
 
@@ -233,8 +223,8 @@ public sealed class SongFacts
 public sealed class PartFacts
 {
     public string Name { get; set; } = "";
-    public TrackRole Role { get; set; }
-    public Instrument Instrument { get; set; }
+    public PartRole Role { get; set; }
+    public Instrument Instrument { get; set; } = Instrument.Guitar;
     public int[] Tuning { get; set; } = [];
     public int Capo { get; set; }
     public bool IsAlternate { get; set; }
@@ -249,8 +239,8 @@ public sealed class SectionFacts
     public double Start { get; set; }
     public double End { get; set; }
     public double Seconds { get; set; }
-    /// <summary>"E minor" (plain letters); "" when unknown.</summary>
-    public string Key { get; set; } = "";
+    /// <summary>The section's key; null when unknown.</summary>
+    public MusicalKey? Key { get; set; }
     /// <summary>The section is in another key than the song as a whole.</summary>
     public bool KeyChange { get; set; }
     /// <summary>The part's capo (0: none) and tuning name (<see cref="SongFacts.TuningName"/>; "" standard).</summary>

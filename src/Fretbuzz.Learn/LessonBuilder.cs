@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Learn;
@@ -11,6 +12,9 @@ namespace Fretbuzz.Learn;
 public sealed class LessonBuilder(string lessonId, LessonContext context, IDictionary<string, string>? english = null)
 {
     public LessonContext Context => context;
+    /// <summary>The guitar or bass a guitar lesson is built for (a lesson for any instrument doesn't ask).</summary>
+    public GuitarContext Guitar => context as GuitarContext
+        ?? throw new InvalidOperationException($"Lesson {lessonId} is written for a guitar and was built for a {context.GetType().Name}.");
     public string LessonId => lessonId;
 
     public static TextArg Arg(string name, string value) => new(name, value);
@@ -45,19 +49,8 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     /// <summary>A question's words, with the lesson's placeholders too.</summary>
     public Text Ask(string name, string words, params TextArg[] args) => T("q." + name, words, With(args));
 
-    /// <summary>Placeholders every text of a lesson may use: the strings' names from low to high ({s0}…), the
-    /// lowest and highest ({low}, {high}), the instrument ({instrument}), how many strings ({strings}).</summary>
-    public TextArg[] Common()
-    {
-        var args = new List<TextArg>
-        {
-            Arg("low", context.StringName(0)), Arg("high", context.StringName(context.Highest)),
-            Arg("instrument", context.InstrumentWord), Arg("strings", context.Strings),
-            Arg("names", string.Join(' ', Enumerable.Range(0, context.Strings).Select(context.StringName))),
-        };
-        for (var s = 0; s < context.Strings; s++) args.Add(Arg("s" + s, context.StringName(s)));
-        return [.. args];
-    }
+    /// <summary>Placeholders every text of a lesson may use (<see cref="LessonContext.Words"/>).</summary>
+    public TextArg[] Common() => context.Words();
 
     private TextArg[] With(TextArg[] args) => [.. Common(), .. args];
 
@@ -83,7 +76,20 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     public Song Sound(ChartBuilder chart) => chart.Build(lessonId, "");
 
     /// <summary>A chart for a sound: no count-in.</summary>
-    public ChartBuilder Phrase(double bpm, int beatsPerBar = 4) => new(context, bpm, beatsPerBar, countInBars: 0);
+    public ChartBuilder Phrase(double bpm, int beatsPerBar = 4) => context.Phrase(bpm, beatsPerBar);
+
+    /// <summary>A sound: <paramref name="pitches"/> (MIDI) one after the other on the instrument the sounds are made on, each (beats long).</summary>
+    public Song Tones(double bpm, params (int Pitch, double Beats)[] pitches)
+    {
+        var chart = context.Sounds.Phrase(bpm);
+        var beat = 0.0;
+        foreach (var (pitch, beats) in pitches)
+        {
+            chart.Play(beat, pitch, beats);
+            beat += beats;
+        }
+        return chart.Build(lessonId, "");
+    }
 
     /// <summary>A quiz of <paramref name="count"/> questions made by <paramref name="ask"/> (texts in it come from <see cref="T"/> as everywhere).</summary>
     public QuizStep Quiz(string name, string title, string body, int count, Func<Random, int, Question> ask, params TextArg[] args) =>
@@ -99,21 +105,23 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), tool);
 
     /// <summary>A chart at <paramref name="bpm"/>, with a bar of count-in.</summary>
-    public ChartBuilder Chart(double bpm, int beatsPerBar = 4) => new(context, bpm, beatsPerBar);
+    public ChartBuilder Chart(double bpm, int beatsPerBar = 4) => context.Chart(bpm, beatsPerBar);
 
     /// <summary>A figure's sound: chords one after the other, each <paramref name="beats"/> long, strummed down.</summary>
     /// On a bass the chords are played on a standard guitar (a bass would sound only their roots).
     public Song Sound(IReadOnlyList<Music.ChordSymbol> chords, double bpm = 80, double beats = 2)
     {
-        var chart = new ChartBuilder(Lessons.Common.SoundContext(context), bpm, countInBars: 0);
+        var chart = context.Sounds.Phrase(bpm);
         for (var i = 0; i < chords.Count; i++) chart.Chord(i * beats, chords[i], beats);
         return chart.Build(lessonId, "");
     }
 
+    // The guitar's entries: sounds written on strings and frets.
+
     /// <summary>A figure's sound: notes struck together (a chord from (string, fret) pairs), ringing <paramref name="beats"/>.</summary>
     public Song Together(ReadOnlySpan<(int String, int Fret)> notes, double bpm = 80, double beats = 3)
     {
-        var chart = new ChartBuilder(context, bpm, countInBars: 0);
+        var chart = Guitar.Phrase(bpm);
         foreach (var (s, f) in notes) chart.Note(0, s, f, beats);
         return chart.Build(lessonId, "");
     }
@@ -121,7 +129,7 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
     /// <summary>A figure's sound: <paramref name="notes"/> one after the other, each <paramref name="beats"/> long at <paramref name="bpm"/>, without a count-in.</summary>
     public Song Sound(ReadOnlySpan<(int String, int Fret)> notes, double bpm = 100, double beats = 1)
     {
-        var chart = new ChartBuilder(context, bpm, countInBars: 0);
+        var chart = Guitar.Phrase(bpm);
         chart.Run(0, beats, notes);
         return chart.Build(lessonId, "");
     }

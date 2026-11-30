@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -12,9 +14,9 @@ namespace Fretbuzz.Learn.Lessons;
 internal static class T4
 {
     /// <summary>A strummed chord per bar (4 beats each, down on every beat), <paramref name="times"/> round.</summary>
-    private static ChartBuilder Changes(LessonBuilder b, double bpm, int times, bool barre, params string[] names)
+    private static GuitarChartBuilder Changes(LessonBuilder b, double bpm, int times, bool barre, params string[] names)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         for (var k = 0; k < times; k++)
             foreach (var name in names)
@@ -25,12 +27,12 @@ internal static class T4
     /// <summary>A quiz: a chord name to play, any voicing; the easiest box shown after a miss.</summary>
     private static QuizStep PlayChords(LessonBuilder b, string name, string title, string body, string[] chords, bool barre = false)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var order = chords;
         return b.Quiz(name, title, body, chords.Length, (random, i) =>
         {
             // Every chord once, in an order shuffled when the quiz starts (questions are asked from 0 up).
-            if (i == 0) order = [.. chords.OrderBy(_ => random.Next())];
+            if (i == 0) order = [.. chords.Shuffled(random)];
             var chord = Chord(order[i % order.Length]);
             return new Question(b.Ask("play", "Play {chord}.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(c, chord, barre)));
         });
@@ -49,7 +51,7 @@ internal static class T4
     /// <summary>The chord's notes one after the other from the root up, then together.</summary>
     private static Songs.Song Stacked(LessonBuilder b, params (int String, int Fret)[] notes)
     {
-        var chart = new ChartBuilder(b.Context, 70, countInBars: 0);
+        var chart = b.Guitar.Phrase(70);
         for (var i = 0; i < notes.Length; i++) chart.Note(i, notes[i].String, notes[i].Fret, notes.Length + 0.5 - i);
         foreach (var (s, f) in notes) chart.Note(notes.Length + 1, s, f, 3);
         return chart.Build(b.LessonId, "");
@@ -57,12 +59,12 @@ internal static class T4
 
     public static IReadOnlyList<Step> Triads(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = Enumerable.Range(0, c.Strings - 1).FirstOrDefault(x => c.Tuning[x + 1] - c.Tuning[x] == 5);
         var f = c.FretOf(r, 0, 1); // C
         var e = (r, f + 4);
         var g = (r + 1, c.Pitch(r, f) + 7 - c.Tuning[r + 1]);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Note(0, r, f, 1).Note(1, e.r, e.Item2, 1).Note(2, g.Item1, g.Item2, 2);
         chart.Chord(4, Chord("C"), 4);
         var gf = c.FretOf(r, 7, 1);
@@ -94,7 +96,7 @@ internal static class T4
                 var right = Text.Of(Triad(minor ? 3 : 4));
                 var wrong = new[] { Text.Of(Triad(minor ? 4 : 3)), Text.Of($"{Name(root)} {Name(root + 5)} {Name(root + 7)}"), Text.Of($"{Name(root)} {Name(root + 4)} {Name(root + 8)}") };
                 var (options, correct) = Shuffle(random, right, wrong);
-                var chord = new ChordSymbol(root, minor ? ChordQuality.All[1] : ChordQuality.Major);
+                var chord = new ChordSymbol(root, ChordQuality.Triad(minor));
                 return new Question(b.Ask("notes", "Which notes make {chord}?", Arg("chord", chord.Name(flats))), new Choose(options, correct));
             }),
         ];
@@ -102,7 +104,7 @@ internal static class T4
 
     public static IReadOnlyList<Step> MajorMinor(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chart = Changes(b, 70, 2, false, "E", "Em", "A", "Am");
         return
         [
@@ -124,7 +126,7 @@ internal static class T4
 
     public static IReadOnlyList<Step> ChordNames(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         string[] playable = ["C", "Am", "G", "D", "E", "Em", "A", "Dm", "E5", "A5"];
         return
         [
@@ -143,9 +145,9 @@ internal static class T4
                 string[] boxes = ["C", "G", "D", "A", "E", "Am", "Em", "Dm", "E7", "A7", "D7", "Cmaj7", "Dsus4", "Asus2"];
                 var name = boxes[random.Next(boxes.Length)];
                 var shape = Shape(c, Chord(name));
-                var wrong = boxes.Where(x => x != name).OrderBy(_ => random.Next()).Take(3).Select(Text.Of);
+                var wrong = boxes.Where(x => x != name).Shuffled(random).Take(3).Select(Text.Of);
                 var (options, correct) = Shuffle(random, Text.Of(name), wrong);
-                var chord = Shape(LessonContext.Standard, Chord(name));
+                var chord = Shape(GuitarContext.Standard, Chord(name));
                 return new Question(b.Ask("box", "Which chord is this?"), new Choose(options, correct), b.Sound([Chord(name)], 70, 3),
                     new ChordFigure([("?", shape ?? chord!)]));
             }),
@@ -155,10 +157,10 @@ internal static class T4
 
     public static IReadOnlyList<Step> PowerChords(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = 0;
         var five = c.Tuning[r] + 7 - c.Tuning[r + 1];
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         var bar = 0;
         foreach (var pc in new[] { 4, 7, 9, 2 }) // E5 G5 A5 D5 on the low string (or A string for D)
         {
@@ -191,7 +193,7 @@ internal static class T4
 
     public static IReadOnlyList<Step> Suspended(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chart = Changes(b, 70, 2, false, "Dsus4", "D", "Dsus2", "D");
         return
         [
@@ -207,7 +209,7 @@ internal static class T4
 
     public static IReadOnlyList<Step> DimAug(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chart = Changes(b, 60, 1, false, "C", "Cdim", "C", "Caug");
         return
         [
@@ -227,7 +229,7 @@ internal static class T4
 
     public static IReadOnlyList<Step> SlashChords(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chart = Changes(b, 70, 2, false, "C", "G/B", "Am", "C/G");
         return
         [
@@ -245,12 +247,12 @@ internal static class T4
     }
 
     /// <summary>An open chord and the barre made from it, or null on a bass (or where either can't be fingered).</summary>
-    private static ChordFigure? Pair(LessonContext c, string open, string barre) =>
+    private static ChordFigure? Pair(GuitarContext c, string open, string barre) =>
         Shape(c, Chord(open)) is { } o && Shape(c, Chord(barre), true) is { } x ? new ChordFigure([(open, o), (Chord(barre).Name(), x)]) : null;
 
     public static IReadOnlyList<Step> Barres(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chart = Changes(b, 70, 2, true, "F", "Bb", "C", "F");
         return
         [

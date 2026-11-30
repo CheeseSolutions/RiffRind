@@ -6,13 +6,11 @@ namespace Fretbuzz.Music;
 /// </summary>
 public static class Harmony
 {
-    private static readonly int[] Major = [0, 2, 4, 5, 7, 9, 11];
-    private static readonly int[] NaturalMinor = [0, 2, 3, 5, 7, 8, 10];
-    private static readonly int[] Natural = [0, 2, 4, 5, 7, 9, 11]; // C D E F G A B
+    private static readonly int[] Natural = Scale.Major.Intervals; // C D E F G A B
     private const string Letters = "CDEFGAB";
 
     /// <summary>The key's scale as semitones above the tonic: major or natural minor.</summary>
-    public static int[] ScaleOf(MusicalKey key) => key.Minor ? NaturalMinor : Major;
+    public static int[] ScaleOf(MusicalKey key) => Scale.Of(key).Intervals;
 
     /// <summary>The key's seven notes as pitch classes, from the tonic.</summary>
     public static int[] NotesOf(MusicalKey key) => [.. ScaleOf(key).Select(i => (key.Tonic + i) % 12)];
@@ -41,26 +39,23 @@ public static class Harmony
     }
 
     /// <summary>
-    /// The note <paramref name="pitchClass"/> as this key spells it: a scale note by its letter. A note from outside a
-    /// major key is spelled as a lowered degree (the ♭VII and ♭VI it borrows: F and E♭ in G), in a minor key as a raised
-    /// one (the ♯7 of its major V: G♯ in A minor).
+    /// The note <paramref name="pitchClass"/> as this key spells it: a scale note by its letter, a note from outside the
+    /// key as the degree its Roman numeral names (<see cref="MusicalKey.Numeral"/>), lowered or raised: F and E♭ in G
+    /// major (♭VII, ♭VI), G♯ in A minor (the major V's third), F in E minor (♭II). With a chord's
+    /// <paramref name="quality"/>, a minor chord a tritone up is the raised fourth's (C♯m in G major, ♯iv). A note
+    /// that would need two accidentals is spelled plainly.
     /// </summary>
-    public static string Spell(MusicalKey key, int pitchClass, bool signs = true)
+    public static string Spell(MusicalKey key, int pitchClass, bool signs = true, ChordQuality? quality = null)
     {
         var pc = (pitchClass % 12 + 12) % 12;
-        var notes = NotesOf(key);
-        var i = Array.IndexOf(notes, pc);
-        if (i >= 0) return Spelled(key, signs)[i];
-        // The letter of the scale note above (lowered) or below (raised), with one accidental more.
-        var spelled = Spelled(key, signs: false);
-        var j = key.Minor ? Array.IndexOf(notes, (pc + 11) % 12) : Array.IndexOf(notes, (pc + 1) % 12);
-        if (j < 0) return Notes.PitchClass(pc, !key.Minor, signs);
-        var name = spelled[j] + (key.Minor ? "#" : "b");
-        // Simplify a double accidental or a cancelled one (E♯♭ is E).
-        name = name.Replace("#b", "").Replace("b#", "");
-        if (name.Contains("##") || name.Contains("bb") || name.Length > 2) return Notes.PitchClass(pc, !key.Minor, signs);
-        // The letter is upper case, so only the accidental is touched.
-        return signs ? name.Replace("#", "♯").Replace("b", "♭") : name;
+        var (degree, shift, _) = key.DegreeOf(pc, quality);
+        var scaleNote = Spelled(key, signs: false)[degree];
+        // The scale note's accidental, moved by the shift.
+        var accidentals = scaleNote.Length == 1 ? 0 : scaleNote[1] == '#' ? scaleNote.Length - 1 : -(scaleNote.Length - 1);
+        accidentals += shift;
+        if (Math.Abs(accidentals) > 1) return Notes.PitchClass(pc, !key.Minor, signs);
+        var mark = accidentals switch { < 0 => signs ? "♭" : "b", > 0 => signs ? "♯" : "#", _ => "" };
+        return scaleNote[0] + mark;
     }
 
     /// <summary>
@@ -90,9 +85,6 @@ public static class Harmony
     /// <summary>The key's own chords, I to vii° (i to VII in minor).</summary>
     public static ChordSymbol[] ChordsOf(MusicalKey key, bool sevenths = false) => Harmonize(key.Tonic, ScaleOf(key), sevenths);
 
-    /// <summary>The chord on degree <paramref name="degree"/> (1–7) of the key.</summary>
-    public static ChordSymbol Degree(MusicalKey key, int degree, bool sevenths = false) => ChordsOf(key, sevenths)[(degree - 1) % 7];
-
     /// <summary>
     /// The chord a Roman numeral names in <paramref name="key"/>: "IV", "vi", "♭VII", "V7", "ii°", "i5". Case decides
     /// major or minor; a ♭ or ♯ moves the degree's root; what follows is the kind. Null when it isn't a numeral.
@@ -111,19 +103,18 @@ public static class Harmony
         for (var r = 0; r < romans.Length; r++)
         {
             if (!s.StartsWith(romans[r], StringComparison.OrdinalIgnoreCase)) continue;
-            var written = s[..romans[r].Length];
-            var minor = written.All(char.IsLower);
-            var rest = s[romans[r].Length..];
-            // In a minor key the numerals count from the minor scale (♭VI is the plain VI); here every key counts from the
-            // major scale, the way the app names chords.
-            var root = (key.Tonic + (key.Minor ? NaturalMinor : Major)[degrees[r] - 1] + shift + 12) % 12;
-            var suffix = rest switch
-            {
-                "°" or "o" => "dim", "°7" or "o7" => "dim7", "ø7" or "ø" => "m7b5", "+" => "aug",
-                "7" => minor ? "m7" : "7", "maj7" => "maj7", "" => minor ? "m" : "",
-                _ => rest == "5" ? "5" : minor ? "m" + rest : rest,
-            };
-            return ChordQuality.Find(suffix) is { } q ? new ChordSymbol(root, q) : null;
+            var minor = s[..romans[r].Length].All(char.IsLower);
+            var rest = s[romans[r].Length..].Replace('o', '°').Replace('b', '♭').Replace('#', '♯');
+            if (rest == "ø") rest = "ø7";
+            // The inverse of MusicalKey.Numeral: degrees count from the key's own scale (major or natural minor), the
+            // kind is the one whose numeral suffix is written, its third the numeral's case (a kind without a third
+            // takes either); a diminished chord on a minor key's seventh counts from the raised seventh.
+            var quality = ChordQuality.All.FirstOrDefault(q => q.NumeralSuffix == rest && (!q.HasThird || q.IsMinor == minor))
+                ?? ChordQuality.All.FirstOrDefault(q => q.NumeralSuffix == rest);
+            if (quality is null) return null;
+            var root = (key.Tonic + ScaleOf(key)[degrees[r] - 1] + shift + 12) % 12;
+            if (degrees[r] == 7 && MusicalKey.RaisedSeventh(key, quality)) root = (root + 1) % 12;
+            return new ChordSymbol(root, quality);
         }
         return null;
     }

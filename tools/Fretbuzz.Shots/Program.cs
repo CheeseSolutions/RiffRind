@@ -1,14 +1,18 @@
+using Fretbuzz.Ui.Guitar;
+using Fretbuzz.Views.Guitar;
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Charts;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using Fretbuzz.Game;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
 
 // Draws a catalog of highway stills across the look settings and writes them with an index.html to look through
-// (docs/look-settings.md): the demo chart (Fretbuzz.Game.DemoChart) at fixed moments, one group per question
+// (docs/look-settings.md): the demo chart (Fretbuzz.Charts.DemoChart) at fixed moments, one group per question
 // ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
 //
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
@@ -51,7 +55,7 @@ static Fretbuzz.Songs.Song LessonSong(string what)
 {
     var parts = what.Split(':');
     var lesson = Fretbuzz.Learn.Curriculum.Find(parts[1]) ?? throw new ArgumentException($"no lesson {parts[1]}");
-    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+    var steps = lesson.Build(Fretbuzz.Learn.Guitar.GuitarContext.Standard).Steps;
     var step = parts.Length > 2 ? steps[int.Parse(parts[2])] : steps.First(x => x is Fretbuzz.Learn.WatchStep);
     return step switch
     {
@@ -67,15 +71,15 @@ using var font = new Font();
 using var target = new RenderTarget(window.Renderer, samples: 4);
 var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
 var highway = new HighwayView(window.Renderer, font) { Options = options };
-var charts = new Dictionary<int, ChartData>();
+var charts = new Dictionary<int, GuitarChart>();
 
 if (Value("--song") is { } songPath)
 {
     // (lesson:<id>[:<step>]: a lesson's exercise, its first Watch step or step number <step>, on a standard guitar.)
     var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
-    var track = song.Tracks.FirstOrDefault(t => t.Name == Value("--track")) ?? song.Tracks[0];
-    var played = new ChartData(song, track);
+    var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
+    var played = new GuitarChart(song, track);
     (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
@@ -198,7 +202,7 @@ foreach (var group in groups)
         if (!charts.TryGetValue(look.Strings, out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[look.Strings] = chart = new ChartData(song, song.Tracks[0]);
+            charts[look.Strings] = chart = new GuitarChart(song, song.GuitarParts()[0]);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

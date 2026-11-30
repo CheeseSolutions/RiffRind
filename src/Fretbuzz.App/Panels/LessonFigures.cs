@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Ui.Guitar;
 using System.Numerics;
 using Fretbuzz.Learn;
 using Fretbuzz.Render;
@@ -14,8 +16,8 @@ internal static class LessonFigures
     /// <summary>The figure's height for <paramref name="width"/> units of width.</summary>
     public static float Height(Figure figure, LessonContext context, float width) => figure switch
     {
-        NeckFigure => Math.Min(Gui.FretboardHeight(context.Strings), width * 0.42f),
-        TabFigure => 26 * context.Strings + 20,
+        NeckFigure => Math.Min(Gui.FretboardHeight(Guitar(context).Strings), width * 0.42f),
+        TabFigure => 26 * Guitar(context).Strings + 20,
         ChordFigure => Math.Min(240, width * 0.5f),
         RhythmFigure => 130,
         KeyFigure => Math.Min(360, width * 0.62f),
@@ -24,56 +26,22 @@ internal static class LessonFigures
     };
 
     /// <param name="sounding">The dot being played now (−1: none), drawn brighter.</param>
+    // Necks, tabs and chord boxes are a guitar lesson's figures: they are drawn for its guitar.
+    private static GuitarContext Guitar(LessonContext context) => (GuitarContext)context;
+
     public static void Draw(Gui ui, RectF area, Figure figure, LessonContext context, StringPalette palette, bool lowStringOnTop, int sounding = -1)
     {
         switch (figure)
         {
-            case NeckFigure neck: DrawNeck(ui, area, neck, context, palette, lowStringOnTop, sounding); break;
-            case TabFigure tab: DrawTab(ui, area, tab, context, palette, sounding); break;
-            case ChordFigure chords: DrawChords(ui, area, chords, context, sounding); break;
+            case NeckFigure neck: DrawNeck(ui, area, neck, Guitar(context), palette, lowStringOnTop, sounding); break;
+            case TabFigure tab: DrawTab(ui, area, tab, Guitar(context), palette, sounding); break;
+            case ChordFigure chords: DrawChords(ui, area, chords, Guitar(context), sounding); break;
             case RhythmFigure rhythm: DrawRhythm(ui, area, rhythm, sounding); break;
             case KeyFigure key: DrawKey(ui, area, key, sounding); break;
             case ScaleFigure scale: DrawScale(ui, area, scale, sounding); break;
         }
     }
 
-    /// <summary>
-    /// Which mark of a figure sounds at <paramref name="now"/> seconds into its sound (−1: none): from its mark times,
-    /// or one mark per attack (a chord's notes are one) when it has as many attacks as marks.
-    /// </summary>
-    public static int Sounding(Figure figure, double now)
-    {
-        if (figure.Sound is not { } sound) return -1;
-        if (figure.MarkTimes is { Count: > 0 } times)
-        {
-            var last = times.Count > 1 ? times[^1] - times[^2] : 1;
-            for (var i = times.Count - 1; i >= 0; i--)
-                if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
-            return -1;
-        }
-        var notes = sound.Tracks[0].Notes;
-        var attacks = 0;
-        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
-        // Attacks past the marks (an interval's two notes played together at the end) light none.
-        var marks = Marks(figure);
-        if (attacks < marks) return -1;
-        var index = -1;
-        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
-            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
-        return index < marks ? index : -1;
-    }
-
-    /// <summary>The marks a figure has, in the order its sound plays them (dots, columns, chords, struck notes).</summary>
-    public static int Marks(Figure figure) => figure switch
-    {
-        NeckFigure n => n.Dots.Count,
-        TabFigure t => t.Columns.Count,
-        ChordFigure c => c.Chords.Count,
-        RhythmFigure r => r.Notes.Count(x => !x.Rest),
-        KeyFigure k => k.Played?.Count ?? 0,
-        ScaleFigure s => s.Notes.Count,
-        _ => 0,
-    };
 
     /// <summary>
     /// The circle of fifths: the twelve major keys outside, their relative minors inside, C at the top. The key's own
@@ -84,43 +52,32 @@ internal static class LessonFigures
     {
         var theme = ui.Theme;
         var key = figure.Key;
-        var major = key.Minor ? key.Relative : key;
         var size = Math.Min(area.W * 0.62f, area.H);
         var center = new Vector2(area.X + size / 2, area.Y + area.H / 2);
         var disc = Math.Min(46, size * 0.15f);
         var outer = size / 2 - disc / 2 - 2;
         var inner = outer - disc * 1.12f;
-        var fifths = Music.Harmony.Fifths;
         var own = Music.Harmony.ChordsOf(key);
         Music.ChordSymbol? now = sounding >= 0 && figure.Played is { } played && sounding < played.Count ? played[sounding] : null;
-        for (var i = 0; i < 12; i++)
+        foreach (var cellChord in Learn.Reference.Wheel(key))
         {
-            var angle = MathF.PI * 2 * i / 12 - MathF.PI / 2;
+            var angle = MathF.PI * 2 * cellChord.Place / 12 - MathF.PI / 2;
             var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var pc = fifths[i];
-            for (var ring = 0; ring < 2; ring++)
+            var chord = cellChord.Chord;
+            var minor = chord.Quality.IsMinor;
+            var p = center + dir * (minor ? inner : outer);
+            var r = minor ? disc * 0.86f : disc;
+            var cell = new RectF(p.X - r / 2, p.Y - r / 2, r, r);
+            var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == minor;
+            var fill = lit ? theme.Text : cellChord.Tonic ? theme.Warn : cellChord.InKey ? theme.Accent : theme.Inset;
+            ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
+            var ink = cellChord.InKey || lit ? theme.Background : theme.TextDim;
+            if (!cellChord.InKey) ui.TextIn(cell, cellChord.Name, ink, TextStyle.Small, Align.Center);
+            else
             {
-                var minor = ring == 1;
-                var root = minor ? (pc + 9) % 12 : pc;
-                var chord = new Music.ChordSymbol(root, minor ? Music.ChordQuality.All[1] : Music.ChordQuality.Major);
-                var inKey = Array.IndexOf(own, chord) >= 0;
-                var p = center + dir * (minor ? inner : outer);
-                var r = minor ? disc * 0.86f : disc;
-                var cell = new RectF(p.X - r / 2, p.Y - r / 2, r, r);
-                var tonic = chord.Root == key.Tonic && minor == key.Minor;
-                var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == minor;
-                var fill = lit ? theme.Text : tonic ? theme.Warn : inKey ? theme.Accent : theme.Inset;
-                ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
-                var flats = new Music.MusicalKey(root, minor).PrefersFlats || (!minor && root == 6 && major.PrefersFlats);
-                var name = Music.Notes.PitchClass(root, flats, signs: true) + (minor ? "m" : "");
-                var ink = inKey || lit ? theme.Background : theme.TextDim;
-                if (!inKey) ui.TextIn(cell, name, ink, TextStyle.Small, Align.Center);
-                else
-                {
-                    // The key's own chords carry their numeral under the name.
-                    ui.TextIn(cell with { H = r * 0.58f }, name, ink, TextStyle.Small, Align.Center);
-                    ui.TextIn(cell with { Y = cell.Y + r * 0.46f, H = r * 0.44f }, key.Numeral(chord), ink, TextStyle.Small, Align.Center);
-                }
+                // The key's own chords carry their numeral under the name.
+                ui.TextIn(cell with { H = r * 0.58f }, cellChord.Name, ink, TextStyle.Small, Align.Center);
+                ui.TextIn(cell with { Y = cell.Y + r * 0.46f, H = r * 0.44f }, cellChord.Numeral, ink, TextStyle.Small, Align.Center);
             }
         }
         // Beside the wheel: the key, its chords in order with their numerals.
@@ -135,7 +92,7 @@ internal static class LessonFigures
         {
             var lit = now is { } n && n.Root == chord.Root && n.Quality.IsMinor == chord.Quality.IsMinor;
             ui.TextIn(new RectF(x, y, 56, 22), key.Numeral(chord), lit ? theme.Text : theme.TextDim, TextStyle.Body);
-            ui.TextIn(new RectF(x + 60, y, w - 60, 22), Music.Harmony.Spell(key, chord.Root) + chord.Quality.Suffix, lit ? theme.Text : theme.Accent, TextStyle.Body);
+            ui.TextIn(new RectF(x + 60, y, w - 60, 22), chord.Name(key), lit ? theme.Text : theme.Accent, TextStyle.Body);
             y += 24;
         }
     }
@@ -166,7 +123,7 @@ internal static class LessonFigures
         }
     }
 
-    private static void DrawChords(Gui ui, RectF area, ChordFigure figure, LessonContext context, int sounding)
+    private static void DrawChords(Gui ui, RectF area, ChordFigure figure, GuitarContext context, int sounding)
     {
         var count = Math.Max(1, figure.Chords.Count);
         var w = Math.Min(area.W / count, area.H * 0.9f);
@@ -225,13 +182,13 @@ internal static class LessonFigures
                 continue;
             }
             ui.Draw.Rect(ui.Px(box), struck == sounding ? theme.Text : theme.Accent, 6 * ui.Unit);
-            if (note.Stroke != Songs.Stroke.Unknown)
-                ui.TextIn(new RectF(x - 8, inner.Y, 24, 22), note.Stroke == Songs.Stroke.Down ? "↓" : "↑", theme.Text, TextStyle.Body, Align.Center);
+            if (note.Stroke != Songs.Guitar.Stroke.Unknown)
+                ui.TextIn(new RectF(x - 8, inner.Y, 24, 22), note.Stroke == Songs.Guitar.Stroke.Down ? "↓" : "↑", theme.Text, TextStyle.Body, Align.Center);
             struck++;
         }
     }
 
-    private static void DrawNeck(Gui ui, RectF area, NeckFigure figure, LessonContext context, StringPalette palette, bool lowStringOnTop, int sounding)
+    private static void DrawNeck(Gui ui, RectF area, NeckFigure figure, GuitarContext context, StringPalette palette, bool lowStringOnTop, int sounding)
     {
         var theme = ui.Theme;
         var strings = context.Strings;
@@ -259,7 +216,7 @@ internal static class LessonFigures
         }
     }
 
-    private static void DrawTab(Gui ui, RectF area, TabFigure figure, LessonContext context, StringPalette palette, int sounding)
+    private static void DrawTab(Gui ui, RectF area, TabFigure figure, GuitarContext context, StringPalette palette, int sounding)
     {
         var theme = ui.Theme;
         var strings = context.Strings;

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Learn.Lessons;
@@ -9,7 +10,7 @@ internal static class P1
 
     public static IReadOnlyList<Step> Holding(LessonBuilder b)
     {
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         for (var beat = 0; beat < 8; beat++) chart.Note(beat, 0, 0, 1, stroke: Stroke.Down);
         var exercise = b.Exercise(chart, Hands);
         return
@@ -18,7 +19,7 @@ internal static class P1
                 "Sit up, with the {instrument}'s body resting on your leg and the neck pointing a little upward. Keep your shoulders " +
                 "loose and your wrists as straight as they comfortably go.\n\n" +
                 "Nothing should hurt. If something does, stop, shake it out and start again more gently."),
-            b.Context.IsBass
+            b.Guitar.IsBass
                 ? b.Read("pick.bass", "Picking or plucking",
                     "On a bass you can play with a pick or pluck with two fingers, the index and middle finger taking turns. Either works " +
                     "in these lessons.\n\n" +
@@ -41,7 +42,7 @@ internal static class P1
 
     public static IReadOnlyList<Step> Tuning(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var opens = Enumerable.Range(0, c.Strings).Select(s => (s, 0)).ToArray();
         return
         [
@@ -62,9 +63,9 @@ internal static class P1
 
     public static IReadOnlyList<Step> OpenStrings(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var up = Enumerable.Range(0, c.Strings).Select(s => (s, 0)).ToArray();
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         var at = chart.Run(0, 2, up);
         chart.Run(at, 2, up[..^1].Reverse().ToArray());
         var exercise = b.Exercise(chart, Hands);
@@ -87,9 +88,9 @@ internal static class P1
 
     public static IReadOnlyList<Step> Fretting(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s1 = Math.Min(1, c.Highest);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 1);
         var at = chart.Run(0, 2, [(0, 1, 1), (0, 2, 2), (0, 3, 3), (0, 4, 4)]);
         at = chart.Run(at, 2, [(s1, 1, 1), (s1, 2, 2), (s1, 3, 3), (s1, 4, 4)]);
@@ -121,9 +122,9 @@ internal static class P1
 
     public static IReadOnlyList<Step> Alternate(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s1 = Math.Min(1, c.Highest);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var notes = new List<(int, int)>();
         for (var k = 0; k < 8; k++) notes.Add((0, 0));
         for (var k = 0; k < 8; k++) notes.Add((s1, 0));
@@ -151,9 +152,9 @@ internal static class P1
 
     public static IReadOnlyList<Step> FirstRiff(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s1 = Math.Min(1, c.Highest);
-        var chart = b.Chart(76);
+        var chart = b.Guitar.Chart(76);
         chart.Hand(0, 1, 5);
         for (var round = 0; round < 2; round++)
         {

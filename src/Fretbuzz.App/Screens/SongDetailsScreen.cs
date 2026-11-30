@@ -1,5 +1,7 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Charts;
 using Fretbuzz.AppCore;
-using Fretbuzz.Game;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
@@ -123,7 +125,7 @@ internal sealed class SongDetailsScreen : IScreen
             Wrapped("", song.Sections.Select(s => $"{s.Name} {Time(s.Start)}"));
         }
 
-        foreach (var t in song.Tracks)
+        foreach (var t in song.Parts.OfType<GuitarPart>())
         {
             Heading($"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}");
             var tags = new List<string> { _shell.Name(t.Role), $"{t.StringCount} {T("songdetails.strings")}" };

@@ -1,4 +1,6 @@
-using Fretbuzz.Game;
+using Fretbuzz.Views.Guitar;
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Charts;
 using Fretbuzz.Views;
 
 /// <summary>Which stills the catalog holds: curated groups, not every combination.</summary>

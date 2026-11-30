@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Learn.Tests;
@@ -66,10 +68,10 @@ public sealed class CurriculumTests
     }
 
     /// <param name="sound">A figure's or question's sound: on a bass, chords sound on a standard guitar.</param>
-    private static void Playable(Song song, LessonContext context, int minNotes, bool sound = false)
+    private static void Playable(Song song, GuitarContext context, int minNotes, bool sound = false)
     {
-        var track = Assert.Single(song.Tracks);
-        if (sound && context.IsBass && track.Tuning.SequenceEqual(LessonContext.Standard.Tuning)) context = LessonContext.Standard;
+        var track = Assert.Single(song.GuitarParts());
+        if (sound && context.IsBass && track.Tuning.SequenceEqual(GuitarContext.Standard.Tuning)) context = GuitarContext.Standard;
         Assert.Equal(context.Tuning, track.Tuning);
         Assert.True(track.Notes.Count >= minNotes);
         Assert.All(track.Notes, n =>
@@ -140,7 +142,7 @@ public sealed class CurriculumTests
                                 break;
                             case PlayChord chord:
                                 if (context.IsBass) break;
-                                var shape = Assert.IsType<Music.ChordFingering>(chord.Shape);
+                                var shape = Assert.IsType<Music.Guitar.ChordFingering>(chord.Shape);
                                 for (var s = 0; s < shape.Frets.Length; s++)
                                     if (shape.Frets[s] >= 0)
                                         Assert.True(chord.Chord.Has(context.Pitch(s, shape.Frets[s])), where + $": {shape} isn't {chord.Chord.Name()}");
@@ -171,7 +173,7 @@ public sealed class CurriculumTests
     [Fact]
     public void Frets_are_found_by_pitch_class_from_a_fret_on()
     {
-        var c = LessonContext.Standard;
+        var c = GuitarContext.Standard;
         Assert.Equal(8, c.FretOf(0, 0, 1)); // C on the low E string
         Assert.Equal(3, c.FretOf(1, 0, 1)); // C on the A string
         Assert.Equal(12, c.FretOf(0, 4, 1)); // E above the open string

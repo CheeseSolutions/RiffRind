@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Formats.Rocksmith;
@@ -15,30 +16,27 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class SetupScreen : IScreen
 {
-    internal enum Step { Sound, Latency, Guitar, Songs }
+    internal enum Step { Sound, Latency, Instrument, Songs }
 
     private static readonly NavHint[] Hints =
     [
         new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
     ];
-    private static readonly string[] StepTitles = ["setup.sound", "setup.latency", "setup.guitar", "setup.songs"];
+    private readonly string[] _stepTitles;
 
     private readonly ShellContext _shell;
     private readonly AudioSection _audio;
     private readonly LatencyCalibration _latency;
-    private readonly GuitarCalibrationRun _guitar;
+    // The step of the seat's kind of instrument (a guitar: its calibration).
+    private readonly ISetupStep _instrument;
     private readonly TextBuffer _folder = new(256);
-    private readonly TextBuffer _guitarName;
     private readonly Step? _only;
     private readonly string[] _tapWith;
     private readonly string _soundMoreLabel, _soundLessLabel;
     private Step _step;
     private string _backLabel = "", _nextLabel = "";
-    private string _heading = "", _offsets = "", _latencyNote = "", _guitarNote = "", _pick = "", _songs = "", _keys = "", _folderNote = "";
+    private string _heading = "", _offsets = "", _latencyNote = "", _songs = "", _keys = "", _folderNote = "";
     private (float Audio, float Video, int Reported) _offsetsOf = (float.NaN, float.NaN, 0);
-    private string _guitarWarn = "";
-    private (int Target, GuitarCalibrationStep Step) _pickOf = (-1, GuitarCalibrationStep.Idle);
-    private GuitarFeedback _feedbackOf;
     private (int Songs, int Done, int Total, bool Scanning) _songsOf = (-1, 0, 0, false);
     private string[] _folders = [];
     private int _foldersVersion = -1;
@@ -49,11 +47,11 @@ internal sealed class SetupScreen : IScreen
     {
         _shell = shell;
         _only = only;
-        _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         var app = shell.App;
         _audio = new AudioSection(shell) { TestOnChange = only is null };
         _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session) { Seat = seat };
-        _guitar = new GuitarCalibrationRun(app.Engine, app.Settings) { Seat = seat };
+        _instrument = InstrumentUi.SetupStep(Instruments.Of(app.Settings.Seats, seat).Kind, shell, seat, alone: only is not null);
+        _stepTitles = ["setup.sound", "setup.latency", _instrument.Title, "setup.songs"];
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
         _soundMoreLabel = $"{shell.T("setup.sound.more")}##soundmore";
         _soundLessLabel = $"{shell.T("setup.sound.less")}##soundmore";
@@ -62,14 +60,14 @@ internal sealed class SetupScreen : IScreen
 
     private AppHost App => _shell.App;
     private bool Running => App.Engine.IsRunning;
-    private bool Busy => _latency.Test != LatencyTest.None || _guitar.Active;
+    private bool Busy => _latency.Test != LatencyTest.None || _instrument.Busy;
 
     private void Go(Step step)
     {
         _latency.Stop();
-        _guitar.Cancel();
+        _instrument.Cancel();
         _step = step;
-        _heading = _only is null ? $"{(int)step + 1} / {StepTitles.Length}  {_shell.T(StepTitles[(int)step])}" : _shell.T(StepTitles[(int)step]);
+        _heading = _only is null ? $"{(int)step + 1} / {_stepTitles.Length}  {_shell.T(_stepTitles[(int)step])}" : _shell.T(_stepTitles[(int)step]);
         // The same ids on every step, so the focus stays on Next from step to step.
         _backLabel = $"{_shell.T(step == Step.Sound ? "setup.leave" : "setup.back")}##back";
         _nextLabel = $"{_shell.T(_only is not null ? "setup.done" : step == Step.Songs ? "setup.finish" : "setup.next")}##next";
@@ -78,7 +76,7 @@ internal sealed class SetupScreen : IScreen
     public void Leave()
     {
         _latency.Dispose();
-        _guitar.Dispose();
+        _instrument.Dispose();
         if (_only is null) _audio.Now(App.Settings.Machine with { SetupDone = true }); // finished or not: it doesn't come back by itself
         _audio.Flush();
     }
@@ -95,7 +93,7 @@ internal sealed class SetupScreen : IScreen
             if (keyTaps) ui.Input.Take(NavAction.Confirm);
             _latency.Update();
         }
-        _guitar.Update();
+        _instrument.Update();
 
         ui.BeginPanel(ui.Column(760));
         if (_only is null)
@@ -110,7 +108,7 @@ internal sealed class SetupScreen : IScreen
         {
             case Step.Sound: DrawSound(ui); break;
             case Step.Latency: DrawLatency(ui); break;
-            case Step.Guitar: DrawGuitar(ui); break;
+            case Step.Instrument: _instrument.Draw(ui); break;
             default: DrawSongs(ui); break;
         }
         ui.EndScroll();
@@ -130,7 +128,7 @@ internal sealed class SetupScreen : IScreen
 
         if (active && ui.Back())
         {
-            if (Busy) { _latency.Stop(); _guitar.Cancel(); }
+            if (Busy) { _latency.Stop(); _instrument.Cancel(); }
             else if (_only is null) back = true;
             else next = true;
         }
@@ -165,16 +163,16 @@ internal sealed class SetupScreen : IScreen
         ref readonly var status = ref App.Engine.Status;
         foreach (var seat in seats)
         {
-            var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
+            var peak = Running && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0;
             _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
             var level = _peaks[seat.Index];
-            if (level > 0.03f && _guitarHeard[seat.Index] != seat.Gear.Name)
+            if (level > 0.03f && _instrumentHeard[seat.Index] != seat.Gear.Name)
             {
-                _guitarHeard[seat.Index] = seat.Gear.Name;
-                _guitarLabel[seat.Index] = $"{seat.Gear.Name}: {_shell.T("setup.sound.heard")}";
+                _instrumentHeard[seat.Index] = seat.Gear.Name;
+                _instrumentLabel[seat.Index] = $"{seat.Gear.Name}: {_shell.T("setup.sound.heard")}";
             }
             ui.PushId(seat.Index);
-            ui.Meter(_guitarHeard[seat.Index] == seat.Gear.Name ? _guitarLabel[seat.Index] : seat.Gear.Name,
+            ui.Meter(_instrumentHeard[seat.Index] == seat.Gear.Name ? _instrumentLabel[seat.Index] : seat.Gear.Name,
                 Gui.MeterOf(level), warn: 0.8f, bad: 0.97f);
             ui.PopId();
         }
@@ -186,9 +184,9 @@ internal sealed class SetupScreen : IScreen
         _audio.DrawDetails(ui);
     }
     private bool _soundMore;
-    private readonly float[] _peaks = new float[Fretbuzz.Engine.EngineAbi.MaxInputs];
-    private readonly string?[] _guitarHeard = new string?[Fretbuzz.Engine.EngineAbi.MaxInputs];
-    private readonly string[] _guitarLabel = new string[Fretbuzz.Engine.EngineAbi.MaxInputs];
+    private readonly float[] _peaks = new float[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
+    private readonly string?[] _instrumentHeard = new string?[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
+    private readonly string[] _instrumentLabel = new string[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 
@@ -287,129 +285,6 @@ internal sealed class SetupScreen : IScreen
         }
         ui.Draw.PopClip();
     }
-
-    // ---- 3: guitar -----------------------------------------------------------------------------------------------
-
-    private void DrawGuitar(Gui ui)
-    {
-        var run = _guitar;
-        if (run.Feedback != _feedbackOf)
-        {
-            _feedbackOf = run.Feedback;
-            _guitarNote = Describe(run.Feedback);
-        }
-        switch (run.Step)
-        {
-            case GuitarCalibrationStep.Idle:
-                Text(ui, "setup.guitar.1");
-                Text(ui, "setup.guitar.2");
-                ui.Space(4);
-                if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
-                if (_guitar.Seat >= App.Settings.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
-                if (ui.Button(_shell.T("setup.guitar.start")))
-                {
-                    _pickOf = (-1, GuitarCalibrationStep.Idle);
-                    run.Start(_guitarName.ToString());
-                }
-                Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
-                break;
-            case GuitarCalibrationStep.Silence:
-                ui.Label(_shell.T("setup.guitar.mute"));
-                ui.Meter("", (float)run.SilenceProgress, warn: 2, bad: 2);
-                if (ui.Button(_shell.T("setup.stop"))) run.Cancel();
-                break;
-            case GuitarCalibrationStep.Plucks:
-                if (_pickOf != (run.Target, run.Step))
-                {
-                    _pickOf = (run.Target, run.Step);
-                    var (s, fret) = run.Targets[run.Target];
-                    var tuning = run.Tuning;
-                    var where = fret == 0 ? _shell.T("setup.guitar.open") : $"{_shell.T("setup.guitar.fret")} {fret}";
-                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s], signs: true)}) {where}  →  {Notes.Name(tuning.Strings[s] + fret, signs: true)}";
-                }
-                ui.Label(_shell.T("setup.guitar.pick"));
-                ui.Label(_pick, TextStyle.Heading);
-                DrawPluckNeck(ui, run);
-                ui.Meter(_shell.T("settings.level"), Gui.MeterOfDb(run.LevelDb), warn: 0.8f, bad: 0.98f);
-                Note(ui, _guitarNote, run.Feedback.IsProblem ? ui.Theme.Warn : ui.Theme.Good);
-                ui.BeginRow([0, 0]);
-                if (ui.Button(_shell.T("setup.guitar.skip"))) run.Skip();
-                if (ui.Button(_shell.T("setup.stop"))) run.Cancel();
-                ui.EndRow();
-                break;
-            default:
-                if (_pickOf.Step != GuitarCalibrationStep.Done)
-                {
-                    _pickOf = (0, GuitarCalibrationStep.Done);
-                    var p = run.Profile;
-                    _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
-                    var off = run.OutOfTuneStrings();
-                    _guitarWarn = off.Count > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
-                        : run.TooQuiet ? _shell.T("setup.guitar.quiet") : "";
-                }
-                ui.Label(_shell.T("setup.guitar.done"));
-                ui.Label(_pick, TextStyle.Small, dim: true);
-                Note(ui, _guitarWarn, ui.Theme.Warn);
-                if (run.TooFew) Note(ui, _shell.T("setup.guitar.few"), ui.Theme.Warn);
-                ui.TextField(_shell.T("setup.guitar.name.label"), _guitarName);
-                ui.BeginRow([0, 0]);
-                ui.BeginDisabled(_guitarName.Length == 0);
-                var save = ui.Button(_shell.T("setup.guitar.save"));
-                ui.EndDisabled();
-                if (save)
-                {
-                    run.Save(_guitarName.ToString());
-                    _guitarNote = _shell.T("setup.guitar.saved");
-                    _feedbackOf = run.Feedback;
-                }
-                if (ui.Button(_shell.T("setup.guitar.discard"))) run.Discard();
-                ui.EndRow();
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Where to pick, on the tuner's neck: the string breathes, a dot on the fret to hold (a ring off the nut for the
-    /// open string), and a tick on every string that is done.
-    /// </summary>
-    private static readonly string FrettedLabel = GuitarCalibrationRun.Fretted.ToString();
-    private Tuning? _neckTuning;
-    private string[] _neckNames = [];
-
-    private void DrawPluckNeck(Gui ui, GuitarCalibrationRun run)
-    {
-        var tuning = run.Tuning;
-        var n = tuning.StringCount;
-        if (run.Target >= run.Targets.Count) return;
-        if (!ReferenceEquals(tuning, _neckTuning))
-        {
-            _neckTuning = tuning;
-            _neckNames = [.. tuning.Strings.Select(m => Notes.Name(m, tuning.PrefersFlats, signs: true))];
-        }
-        var (target, fret) = run.Targets[run.Target];
-        var view = App.Settings.ProfileOf(run.Seat).View;
-        var theme = ui.Theme;
-        var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.LeftHanded, view.LowStringOnTop);
-        var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
-        for (var i = 0; i < n; i++)
-        {
-            var c = theme.Strings.Color(i, n);
-            if (i == target) ui.FretboardString(neck, i, c, 1, breath * 0.6f);
-            else ui.FretboardString(neck, i, c with { W = 0.45f });
-        }
-        for (var i = 0; i < n; i++)
-        {
-            // Both of a string's picks (open, then fretted) come before the next string's.
-            var done = run.Target >= 2 * i + 2;
-            ui.FretboardPeg(neck, i, _neckNames[i], theme.Strings.Color(i, n), i == target, done ? "✓" : default, theme.Good);
-        }
-        ui.FretboardDot(neck, target, fret, theme.Strings.Color(target, n), fret > 0 ? FrettedLabel : default);
-    }
-
-    /// <summary>The calibration's last finding in words.</summary>
-    private string Describe(GuitarFeedback f) => f.Kind == GuitarFeedbackKind.None ? ""
-        : string.Format(_shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant()),
-            Notes.Name(f.Midi, signs: true), Notes.Name(f.HeardMidi, signs: true), f.Cents, f.Db);
 
     // ---- 4: songs ------------------------------------------------------------------------------------------------
 

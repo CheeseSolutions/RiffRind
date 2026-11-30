@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -14,7 +15,7 @@ internal static class P3
     /// <summary>Each chord strummed for <paramref name="bars"/> bars (down on every beat), one after the other.</summary>
     private static Exercise Each(LessonBuilder b, double bpm, int bars, params string[] names)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         foreach (var name in names)
         {
@@ -27,8 +28,8 @@ internal static class P3
     /// <summary>One chord, rung out for two beats, then each string picked alone from the lowest it plays, then rung again.</summary>
     private static Exercise Check(LessonBuilder b, string name)
     {
-        var c = b.Context;
-        var chart = b.Chart(60);
+        var c = b.Guitar;
+        var chart = b.Guitar.Chart(60);
         var chord = Chord(name);
         chart.Chord(0, chord, 2);
         if (Shape(c, chord) is { } shape)
@@ -48,11 +49,11 @@ internal static class P3
 
     private static QuizStep StrumQuiz(LessonBuilder b, string name, params string[] chords)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var order = chords;
         return b.Quiz(name, "Play it from memory", "A chord is named: strum it. The box shows up if it isn't heard right.", chords.Length * 2, (random, i) =>
         {
-            if (i == 0) order = [.. chords.Concat(chords).OrderBy(_ => random.Next())];
+            if (i == 0) order = [.. chords.Concat(chords).Shuffled(random)];
             var chord = Chord(order[i % order.Length]);
             return new Question(b.Shared("q.strum", "Strum {chord}.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(c, chord)));
         });
@@ -63,7 +64,7 @@ internal static class P3
             "Chords are a guitar thing: a bass plays their roots. The lesson's exercises play each chord's root on your bass, so " +
             "you can still learn the changes; the shapes are drawn for a guitar.");
 
-    private static Step[] Intro(LessonBuilder b) => b.Context.IsBass ? [BassNote(b)] : [];
+    private static Step[] Intro(LessonBuilder b) => b.Guitar.IsBass ? [BassNote(b)] : [];
 
     public static IReadOnlyList<Step> EmAm(LessonBuilder b) =>
     [
@@ -111,7 +112,7 @@ internal static class P3
     public static IReadOnlyList<Step> Changing(LessonBuilder b)
     {
         // The change on every second bar, then every bar, then every two beats.
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         string[] pair = ["G", "C"];
         var bar = 0;
         for (var k = 0; k < 4; k++) Common.Strum(chart, bar++, 1, Chord(pair[k / 2 % 2]), [0, 1, 2, 3]);
@@ -141,7 +142,7 @@ internal static class P3
     public static IReadOnlyList<Step> Strumming(LessonBuilder b)
     {
         double[] pattern = [0, 1, 1.5, 2.5, 3, 3.5];
-        var chart = b.Chart(75);
+        var chart = b.Guitar.Chart(75);
         var bar = 0;
         foreach (var name in new[] { "G", "D", "Em", "C", "G", "D", "C", "C" })
             Common.Strum(chart, bar++, 1, Chord(name), pattern);
@@ -159,9 +160,9 @@ internal static class P3
 
     public static IReadOnlyList<Step> Power(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var five = c.Tuning[0] + 7 - c.Tuning[1];
-        var chart = b.Chart(90);
+        var chart = b.Guitar.Chart(90);
         int[] roots = [0, 0, 3, 5, 0, 0, 5, 3];
         for (var bar = 0; bar < 2; bar++)
             for (var i = 0; i < roots.Length; i++)
@@ -186,9 +187,9 @@ internal static class P3
 
     public static IReadOnlyList<Step> Muting(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var five = c.Tuning[0] + 7 - c.Tuning[1];
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         for (var k = 0; k < 16; k++)
         {
             var f = k < 8 ? 3 : 5;
@@ -222,8 +223,8 @@ internal static class P3
 
     public static IReadOnlyList<Step> Arpeggio(LessonBuilder b)
     {
-        var c = b.Context;
-        var chart = b.Chart(70);
+        var c = b.Guitar;
+        var chart = b.Guitar.Chart(70);
         var bar = 0;
         foreach (var name in new[] { "Am", "C", "G", "Em" })
         {

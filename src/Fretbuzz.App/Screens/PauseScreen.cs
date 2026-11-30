@@ -1,3 +1,4 @@
+using Fretbuzz.App.Screens.Guitar;
 using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Render;
@@ -96,7 +97,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (stretch || loop)
             {
                 practice.Apply(session);
-                if (practice.Loop) session.SeekChart(practice.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
+                if (practice.Loop) session.SeekChart(practice.Start - Fretbuzz.Play.SongSession.LoopLeadIn);
                 _ended = false;
             }
             if (ui.Slider(shell.T("practice.speed"), ref practice.Speed, Practice.MinSpeed, Practice.MaxSpeed, Practice.SpeedStep, "0", " %")) practice.Apply(session);
@@ -115,7 +116,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         }
         if (ui.Button(shell.T("pause.restart")))
         {
-            if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Game.SongSession.LoopLeadIn);
+            if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Play.SongSession.LoopLeadIn);
             else clock?.Seek(0);
             foreach (var p in players) p.Detection.ResetScore();
             resume = true;

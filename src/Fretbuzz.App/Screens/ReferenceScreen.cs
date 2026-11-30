@@ -1,3 +1,6 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.App.Panels;
 using Fretbuzz.AppCore;
 using Fretbuzz.Learn;
@@ -22,13 +25,14 @@ internal sealed class ReferenceScreen : IScreen
     public enum Page { Chords, Scales, Intervals, Keys }
 
     private readonly ShellContext _shell;
-    private readonly LessonContext _context;
+    private readonly GuitarContext _context;
     private readonly LessonBuilder _b;
     private readonly string[] _pages, _kinds, _scales, _shapes, _labels, _strings, _frets, _intervals, _modes;
     private int _page, _root, _kind, _scale, _shape, _label, _string, _fret = 3, _interval = 7, _mode;
     private (int, int, int, int, int, int, int, int, int, int) _builtFor = (-1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     private Figure? _top, _bottom;
     private Figure? _playing;
+    private Fretbuzz.Songs.Song? _intervalSound;
     private string _heading = "";
     private string[] _facts = [];
 
@@ -36,7 +40,8 @@ internal sealed class ReferenceScreen : IScreen
     {
         _shell = shell;
         _page = (int)page;
-        _context = Lessons.ContextOf(shell.App.Settings, 0);
+        // (The reference is the guitar's: chords, scales and intervals on a neck. The first player's, or a standard one.)
+        _context = Lessons.ContextOf(shell.App.Settings, 0) as GuitarContext ?? GuitarContext.Standard;
         _b = new LessonBuilder("reference", _context);
         _pages = [shell.T("reference.chords"), shell.T("reference.scales"), shell.T("reference.intervals"), shell.T("reference.keys")];
         _kinds = [.. ChordQuality.All.Select(q => q.Suffix.Length == 0 ? shell.T("reference.kind.major") : q.Suffix == "m" ? shell.T("reference.kind.minor") : q.Suffix)];
@@ -86,11 +91,11 @@ internal sealed class ReferenceScreen : IScreen
         }
         Build();
         ui.Space(12);
-        var sound = (Page)_page == Page.Intervals ? Reference.IntervalSound(_b, _string, _fret, _interval + 1) : (_top?.Sound ?? _bottom?.Sound);
+        var sound = (Page)_page == Page.Intervals ? _intervalSound : (_top?.Sound ?? _bottom?.Sound);
         if (sound is not null && ui.Button(_shell.T("learnui.hear"), primary: true))
         {
             _playing = (Page)_page == Page.Intervals ? null : _top?.Sound is not null ? _top : _bottom;
-            if (!audition.Play(sound.Tracks[0], 0, sound.Length, 0)) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
+            if (!audition.Play(sound.Parts[0], 0, sound.Length, 0)) _shell.Ui.Toast(_shell.T("learnui.audio.off"), ToastKind.Warning);
         }
         ui.Space(12);
         ui.Label(_heading, TextStyle.Heading);
@@ -101,14 +106,14 @@ internal sealed class ReferenceScreen : IScreen
         var x = content.X + left + 24;
         var area = new RectF(x, content.Y, content.Right - x, content.H);
         var palette = ShellContext.PaletteOf(_shell.App.Settings.ProfileOf(0));
-        var onTop = _shell.App.Settings.ProfileOf(0).View.LowStringOnTop;
+        var onTop = _shell.App.Settings.ProfileOf(0).View.Guitar.LowStringOnTop;
         var now = audition.Time - _shell.App.Session.OutputLatency;
         var y = area.Y + 10;
         foreach (var figure in new[] { _top, _bottom })
         {
             if (figure is null) continue;
             var h = Math.Min(LessonFigures.Height(figure, _context, area.W), (area.H - 20) / (_top is null || _bottom is null ? 1 : 2) - 10);
-            LessonFigures.Draw(ui, new RectF(area.X, y, area.W, h), figure, _context, palette, onTop, ReferenceEquals(figure, _playing) ? LessonFigures.Sounding(figure, now) : -1);
+            LessonFigures.Draw(ui, new RectF(area.X, y, area.W, h), figure, _context, palette, onTop, ReferenceEquals(figure, _playing) ? figure.Sounding(now) : -1);
             y += h + 24;
         }
 
@@ -165,6 +170,7 @@ internal sealed class ReferenceScreen : IScreen
                 var chosenName = Reference.IntervalName(_interval + 1);
                 _top = map with { Dots = [.. map.Dots.Select(d => d.Label == chosenName ? d with { Kind = DotKind.Answer } : d)] };
                 _bottom = null;
+                _intervalSound = Reference.IntervalSound(_b, _string, _fret, _interval + 1);
                 _facts = [$"{chosenName}: {Reference.IntervalLongName(_interval + 1)}, {_interval + 1} {_shell.T("reference.halfsteps")}"];
                 break;
             }
@@ -173,16 +179,25 @@ internal sealed class ReferenceScreen : IScreen
                 var key = new MusicalKey(_root, _mode == 1);
                 _heading = key.Name();
                 _top = Reference.Key(_b, key);
-                _bottom = Reference.ScaleStrip(_b, _root, Scale.All.First(s => s.Name == (key.Minor ? "natural minor" : "major")));
+                _bottom = Reference.ScaleStrip(_b, _root, Scale.Of(key));
                 var sevenths = Harmony.ChordsOf(key, sevenths: true);
                 _facts =
                 [
-                    $"{_shell.T("reference.signature")}: {Reference.SignatureWords(key)}",
+                    Signature(key),
                     $"{_shell.T("reference.relative")}: {key.Relative.Name()}",
-                    $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => Harmony.Spell(key, ch.Root) + ch.Quality.Suffix))}",
+                    $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => ch.Name(key)))}",
                 ];
                 break;
             }
         }
+    }
+
+    /// <summary>"Key signature: 2 sharps (F♯ C♯)".</summary>
+    private string Signature(MusicalKey key)
+    {
+        var n = Harmony.Signature(key);
+        var notes = Reference.SignatureNotes(key);
+        var kind = n == 0 ? "none" : (n > 0 ? "sharp" : "flat") + (Math.Abs(n) == 1 ? "" : "s");
+        return _shell.T("reference.signature." + kind, ("n", Math.Abs(n)), ("notes", string.Join(' ', notes)));
     }
 }

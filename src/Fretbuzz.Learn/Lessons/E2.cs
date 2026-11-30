@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -38,9 +40,9 @@ internal static class E2
             Boxes(b, "C", "C/E", "C/G")),
         b.Quiz("quiz", "Play the bass note", "A chord is played. Play its lowest note (any octave).", 8, (random, i) =>
         {
-            var c = b.Context;
+            var c = b.Guitar;
             var root = random.Next(12);
-            var quality = random.Next(2) == 0 ? ChordQuality.Major : ChordQuality.All[1];
+            var quality = random.Next(2) == 0 ? ChordQuality.Major : ChordQuality.Minor;
             // Root position at first, inversions later.
             var bass = i < 3 ? root : (root + quality.Tones[random.Next(3)]) % 12;
             var chord = new ChordSymbol(root, quality, bass);
@@ -57,7 +59,7 @@ internal static class E2
             "Hum the note that would end it; then find it on the {instrument}."),
         b.Quiz("quiz", "Play the home note", "A progression plays. Play the note that sounds like home (any octave).", 8, (random, i) =>
         {
-            var c = b.Context;
+            var c = b.Guitar;
             var minor = i >= 4 && random.Next(2) == 0;
             var key = new MusicalKey(random.Next(12), minor);
             var progression = minor ? T6.Prog(key, "i iv VII III") : T6.Prog(key, "I IV V IV");
@@ -78,10 +80,10 @@ internal static class E2
     ];
 
     /// <summary>A short phrase in a major key: <paramref name="length"/> notes from its scale near the root, starting on it.</summary>
-    private static (int String, int Fret)[] Phrase(LessonContext c, Random random, int length)
+    private static (int String, int Fret)[] Phrase(GuitarContext c, Random random, int length)
     {
         var root = T5.RootAt(c, 3);
-        var shape = ScaleShapes.For(c.Tuning, root, [0, 2, 4, 5, 7, 9, 11])[0];
+        var shape = ScaleShapes.For(c.Tuning, root, Scale.Major.Intervals)[0];
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         var at = byPitch.FindIndex(n => n.Interval == 0);
         // Steps of a second or third, mostly; stays within the first octave and a half.
@@ -100,7 +102,7 @@ internal static class E2
 
     public static IReadOnlyList<Step> Melodies(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         (int String, int Fret)[] phrase = [];
         var length = 3;
         return

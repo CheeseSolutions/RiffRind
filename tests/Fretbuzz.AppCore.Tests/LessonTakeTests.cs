@@ -1,8 +1,10 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Synth;
+using Fretbuzz.Play.Takes;
 using Fretbuzz.Formats.Wav;
-using Fretbuzz.Game.Takes;
 using Fretbuzz.Learn;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 
 namespace Fretbuzz.AppCore.Tests;
 
@@ -11,7 +13,7 @@ public sealed class LessonTakeTests
     private const int Rate = 48000;
 
     /// <summary>A "take" of <paramref name="played"/> (the synthesized guitar) recorded from <paramref name="lead"/> seconds before chart time 0, with its sidecar.</summary>
-    private static string Record(string folder, Track played, double lead)
+    private static string Record(string folder, GuitarPart played, double lead)
     {
         var samples = PartSynth.Render(played, 0, played.Notes.Max(n => n.Time + n.Sustain) + 0.5, Rate);
         var path = Path.Combine(folder, "take.wav");
@@ -30,15 +32,15 @@ public sealed class LessonTakeTests
         var folder = Directory.CreateTempSubdirectory("fretbuzz-take").FullName;
         try
         {
-            var chart = new ChartBuilder(LessonContext.Standard, 70, countInBars: 0);
+            var chart = GuitarContext.Standard.Phrase(70);
             for (var k = 0; k < 3; k++) chart.Note(k * 3, 3, 7, 2, 3).Bend((0, 0), (0.5, 2), (1.8, 2));
             var song = chart.Build("t", "");
             // The player bends a quarter step short.
-            var played = new Track { Name = "Lead", Tuning = song.Tracks[0].Tuning };
-            played.Notes.AddRange(song.Tracks[0].Notes.Select(n => n with { Bend = [.. n.Bend!.Select(p => p with { Semitones = p.Semitones * 0.75 })], MaxBend = 1.5 }));
+            var played = new GuitarPart { Name = "Lead", Tuning = song.GuitarParts()[0].Tuning };
+            played.Notes.AddRange(song.GuitarParts()[0].Notes.Select(n => n with { Bend = [.. n.Bend!.Select(p => p with { Semitones = p.Semitones * 0.75 })], MaxBend = 1.5 }));
             var take = LessonTake.Load(Record(folder, played, 0.7))!;
             Assert.Equal(0.7 + 1.5, take.At(1.5), 3);
-            var report = take.Measure(song.Tracks[0]);
+            var report = take.Measure(song.GuitarParts()[0]);
             Assert.Equal(3, report.Bends!.Count);
             Assert.InRange(report.Bends.MeanCents, -65, -35);
             Assert.True(take.Stretch(0, 5).Length > 4 * Rate);

@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 namespace Fretbuzz.Formats.Wav;
 

@@ -1,8 +1,10 @@
+using Fretbuzz.App.Screens.Guitar;
+using Fretbuzz.Ui.Guitar;
 using Fretbuzz.Music;
 using System.Numerics;
 using Fretbuzz.App.Screens;
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 
@@ -74,7 +76,7 @@ internal static class AppWindow
             screens.Push(new LookScreen(shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, seated?.Gear.Id ?? app.Settings.Machine.Gears.FirstOrDefault()?.Id));
         }
         if (startScreen is "latency" or "guitar" or "folders")
-            screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Guitar, _ => SetupScreen.Step.Songs }));
+            screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Instrument, _ => SetupScreen.Step.Songs }));
         // The first start (no output chosen yet), or asked for.
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
@@ -165,7 +167,7 @@ internal static class AppWindow
             // The menus are shared: the colour-blind palette as soon as anyone playing needs it.
             var palette = app.Settings.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
             foreach (var seat in app.Settings.Seats)
-                if (seat.Profile.ColorBlindStrings) palette = StringPalette.ColorBlind;
+                if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);

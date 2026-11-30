@@ -1,5 +1,5 @@
 using System.Numerics;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;

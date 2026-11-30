@@ -31,9 +31,9 @@ public sealed class Drive : Effect
     private readonly Oversampler4x[] _os = [new(), new()];
     private readonly NativeBuffer _buffer; // the oversampled sub-block
     private readonly Svf.State[] _pre = new Svf.State[2], _post = new Svf.State[2];
-    private readonly float[] _dcX = new float[2], _dcY = new float[2];
+    private readonly DcBlocker[] _dc = new DcBlocker[2];
     private Svf _preFilter, _toneFilter;
-    private float _dcCoefficient, _sag;
+    private float _sag;
 
     public Drive(DriveKind kind) : base(kind switch
     {
@@ -49,13 +49,13 @@ public sealed class Drive : Effect
     protected override void OnSampleRate()
     {
         _preFilter.Highpass(_kind switch { DriveKind.Overdrive => 600, DriveKind.Distortion => 90, _ => 40 }, 0.6f, SampleRate);
-        _dcCoefficient = 1 - 2 * MathF.PI * 10 / SampleRate;
+        for (var c = 0; c < 2; c++) _dc[c].Configure(10, SampleRate);
     }
 
     public override void Reset()
     {
         foreach (var o in _os) o.Reset();
-        Array.Clear(_pre); Array.Clear(_post); Array.Clear(_dcX); Array.Clear(_dcY);
+        Array.Clear(_pre); Array.Clear(_post); for (var c = 0; c < 2; c++) _dc[c].Reset();
         _sag = 0;
     }
 
@@ -120,16 +120,10 @@ public sealed class Drive : Effect
         _os[ch].Down(os, x);
 
         var keepClean = _kind == DriveKind.Overdrive ? 0.5f : 0f;
-        float dcX = _dcX[ch], dcY = _dcY[ch];
+        ref var dc = ref _dc[ch];
+        // DC blocker (asymmetric curves produce DC), tone, clean blend.
         for (var i = 0; i < frames; i++)
-        {
-            // DC blocker (asymmetric curves produce DC), tone, clean blend.
-            var v = x[i];
-            dcY = v - dcX + _dcCoefficient * dcY;
-            dcX = v;
-            x[i] = _toneFilter.Process(ref _post[ch], dcY) + keepClean * clean[i] * gain[i] * 0.05f;
-        }
-        _dcX[ch] = dcX;
-        _dcY[ch] = SampleMath.Flush(dcY);
+            x[i] = _toneFilter.Process(ref _post[ch], dc.Process(x[i])) + keepClean * clean[i] * gain[i] * 0.05f;
+        dc.Flush();
     }
 }

@@ -40,8 +40,8 @@ public sealed class LibraryTests : IDisposable
         library.Wait();
         Assert.Equal(["B Band", "Test Artist"], library.Songs.Select(s => s.Artist));
         var cdlc = library.Songs[1];
-        Assert.Equal(("rocksmith-xml", 2), (cdlc.Format, cdlc.Tracks.Count));
-        Assert.Equal(["Lead", "Rhythm"], cdlc.Tracks.Select(t => t.Name));
+        Assert.Equal(("rocksmith-xml", 2), (cdlc.Format, cdlc.Parts.Count));
+        Assert.Equal(["Lead", "Rhythm"], cdlc.Parts.Select(t => t.Name));
 
         Assert.Equal(2, library.Errors.Count);
         var psarc = library.Errors.Single(e => e.Path.EndsWith(".psarc"));
@@ -80,10 +80,10 @@ public sealed class LibraryTests : IDisposable
         first.Wait();
         var second = Library();
         Assert.Equal(first.Songs.Select(s => s.Key), second.Songs.Select(s => s.Key));
-        Assert.Equal(TrackRole.Lead, second.Songs.Single(s => s.Title == "Test Song").Tracks[0].Role);
+        Assert.Equal(PartRole.Lead, second.Songs.Single(s => s.Title == "Test Song").Parts[0].Role);
 
         var song = second.Open(second.Songs.Single(s => s.Title == "Packed Song"));
-        Assert.Single(song.Tracks);
+        Assert.Single(song.Parts);
     }
 
     [Fact]

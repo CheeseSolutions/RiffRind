@@ -30,22 +30,41 @@ public readonly record struct MusicalKey(int Tonic, bool Minor)
 
     /// <summary>
     /// The chord's degree in this key: upper case for a major third, lower case for a minor one (without a third: the case of the key's own chord there), then what the
-    /// kind adds ("V7", "ii", "vii°", "♭VII", "I5"). Degrees outside the scale get ♭ or ♯; in minor the raised seventh
-    /// of a diminished chord is the plain "vii°" of harmonic minor. A slash chord's bass is left out.
+    /// kind adds ("V7", "ii", "vii°", "♭VII", "I5"). Degrees outside the scale get ♭ or ♯; in minor a diminished
+    /// chord on the seventh counts from the raised seventh (harmonic minor's "vii°"; on the plain seventh "♭vii°").
+    /// <see cref="Harmony.FromNumeral"/> reads it back. A slash chord's bass is left out.
     /// </summary>
     public string Numeral(ChordSymbol chord, bool signs = true)
     {
-        var interval = ((chord.Root - Tonic) % 12 + 12) % 12;
-        var (degree, shift) = (Minor ? MinorDegrees : MajorDegrees)[interval];
         var quality = chord.Quality;
-        // Without a third (power chords, sus) the numeral takes the case of the key's own chord on that degree:
-        // E5 in E minor is i5, G5 is III5; off the scale it is major, as borrowed chords mostly are (♭VII5).
-        var minor = quality.HasThird ? quality.IsMinor : shift == 0 && (Minor ? MinorTriads : MajorTriads)[degree];
-        if (interval == 6 && minor) (degree, shift) = (3, 1);                // ♯iv°, not ♭v°
-        if (Minor && interval == 11 && quality.Suffix is "dim" or "dim7" or "m7b5") shift = 0;
+        var (degree, shift, minor) = DegreeOf(chord.Root, quality);
+        if (degree == 6 && RaisedSeventh(this, quality)) shift--;          // vii° counts from the raised seventh
         var accidental = shift switch { < 0 => signs ? "♭" : "b", > 0 => signs ? "♯" : "#", _ => "" };
         return accidental + (minor ? Lower : Upper)[degree] + quality.NumeralSuffix;
     }
+
+    /// <summary>
+    /// Which degree of the key (0–6) <paramref name="pitchClass"/> is, and its accidental against the key's scale
+    /// (−1 lowered, +1 raised): what a numeral writes and what a spelling follows (<see cref="Harmony.Spell"/>).
+    /// With a chord's <paramref name="quality"/>: whether its numeral is lower case, and a minor chord a tritone up is
+    /// the raised fourth's (♯iv°), not the lowered fifth's.
+    /// </summary>
+    internal (int Degree, int Shift, bool Minor) DegreeOf(int pitchClass, ChordQuality? quality = null)
+    {
+        var interval = ((pitchClass - Tonic) % 12 + 12) % 12;
+        var (degree, shift) = (Minor ? MinorDegrees : MajorDegrees)[interval];
+        // Without a third (power chords, sus) the numeral takes the case of the key's own chord on that degree:
+        // E5 in E minor is i5, G5 is III5; off the scale it is major, as borrowed chords mostly are (♭VII5).
+        var minor = quality is null ? false : quality.HasThird ? quality.IsMinor : shift == 0 && (Minor ? MinorTriads : MajorTriads)[degree];
+        if (interval == 6 && minor) (degree, shift) = (3, 1);                // ♯iv°, not ♭v°
+        return (degree, shift, minor);
+    }
+
+    /// <summary>
+    /// Whether a chord of <paramref name="quality"/> on the seventh degree of <paramref name="key"/> is the raised
+    /// seventh's without an accidental: in minor, the diminished chords of the leading tone (harmonic minor's vii°).
+    /// </summary>
+    internal static bool RaisedSeventh(MusicalKey key, ChordQuality quality) => key.Minor && quality.Suffix is "dim" or "dim7" or "m7b5";
 
     /// <summary>The key with the same notes and the other mode (A minor for C major).</summary>
     public MusicalKey Relative => Minor ? new MusicalKey((Tonic + 3) % 12, false) : new MusicalKey((Tonic + 9) % 12, true);

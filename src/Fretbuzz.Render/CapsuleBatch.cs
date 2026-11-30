@@ -17,7 +17,8 @@ public sealed class CapsuleBatch : IDisposable
     private const int Around = 14, Stacks = 4;
     private readonly GL _gl;
     private readonly uint _program, _vao, _mesh, _instances;
-    private readonly int _uViewProj, _uEye, _uLight, _uFog, _uFogColor, _uRim;
+    private readonly int _uViewProj, _uEye, _uRim;
+    private readonly Lighting _lighting;
     private readonly float[] _data;
     private readonly int _max, _vertices;
     private int _count;
@@ -51,27 +52,24 @@ public sealed class CapsuleBatch : IDisposable
                 vColor = mix(iColorA, iColorB, aEnd);
                 gl_Position = uViewProj * vec4(vWorld, 1.0);
             }
-            """, """
-            #version 330 core
+            """, "#version 330 core\n" + Lighting.Glsl + """
             in vec3 vNormal; in vec3 vWorld; in vec4 vColor;
-            uniform vec3 uEye; uniform vec3 uLight; uniform vec2 uFog; uniform vec3 uFogColor; uniform vec2 uRim; // strength, power
+            uniform vec3 uEye; uniform vec2 uRim; // strength, power
             out vec4 color;
             void main() {
                 if (vColor.a < 0.004) discard; // faded out: it hides nothing behind it either
                 vec3 n = normalize(vNormal);
                 float facing = max(dot(n, normalize(uEye - vWorld)), 0.0);
                 float rim = pow(1.0 - facing, uRim.y);
-                float l = 0.55 + 0.45 * max(dot(n, uLight), 0.0);
-                float fog = clamp((-vWorld.z - uFog.x) / max(uFog.y - uFog.x, 0.001), 0.0, 1.0);
-                float a = clamp(vColor.a * (1.0 + uRim.x * rim), 0.0, 1.0) * (1.0 - fog * 0.6);
+                float l = Diffuse(n, 0.55, 0.45);
+                float fog = Fog(-vWorld.z);
+                float a = clamp(vColor.a * (1.0 + uRim.x * rim), 0.0, 1.0) * Faded(fog);
                 color = vec4(mix(vColor.rgb * l + rim * 0.25, uFogColor, fog), a);
             }
             """);
         _uViewProj = gl.GetUniformLocation(_program, "uViewProj");
         _uEye = gl.GetUniformLocation(_program, "uEye");
-        _uLight = gl.GetUniformLocation(_program, "uLight");
-        _uFog = gl.GetUniformLocation(_program, "uFog");
-        _uFogColor = gl.GetUniformLocation(_program, "uFogColor");
+        _lighting = new Lighting(gl, _program);
         _uRim = gl.GetUniformLocation(_program, "uRim");
 
         // Two half spheres, one per end, and the side between their equators: rings of the unit sphere from the
@@ -147,9 +145,7 @@ public sealed class CapsuleBatch : IDisposable
         _gl.UseProgram(_program);
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11);
         _gl.Uniform3(_uEye, eye.X, eye.Y, eye.Z);
-        _gl.Uniform3(_uLight, light.X, light.Y, light.Z);
-        _gl.Uniform2(_uFog, fogStart, fogEnd);
-        _gl.Uniform3(_uFogColor, fogColor.X, fogColor.Y, fogColor.Z);
+        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
         _gl.Uniform2(_uRim, rim, 2.2f);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));

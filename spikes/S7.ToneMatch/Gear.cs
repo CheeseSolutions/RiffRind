@@ -18,8 +18,8 @@ static class Gear
             lock (gate)
             {
                 files++;
-                if (song.Tracks.Any(t => t.ToneDefinitions.Count > 0)) described++;
-                foreach (var tone in song.Tracks.SelectMany(t => t.ToneDefinitions))
+                if (song.Parts.Any(t => t.ToneDefinitions.Count > 0)) described++;
+                foreach (var tone in song.Parts.SelectMany(t => t.ToneDefinitions))
                 {
                     tones++;
                     lengths.Add(tone.Blocks.Count);

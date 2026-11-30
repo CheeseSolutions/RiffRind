@@ -5,6 +5,6 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
   </ItemGroup>
 </Project>

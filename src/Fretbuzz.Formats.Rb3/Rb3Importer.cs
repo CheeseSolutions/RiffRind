@@ -1,3 +1,5 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
 using System.Globalization;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -85,9 +87,9 @@ public static class Rb3Importer
             var tuningKey = bass ? "real_bass_tuning" : "real_guitar_tuning";
             var converted = ConvertTrack(track, clock, midi.Division, bass, Offsets(ini.GetValueOrDefault(tuningKey, "")));
             if (converted.Notes.Count == 0) { warnings.Add($"{track.Name} has no expert notes"); continue; }
-            song.Tracks.Add(converted);
+            song.Parts.Add(converted);
         }
-        if (song.Tracks.Count == 0) warnings.Add("no Pro Guitar or Pro Bass part (PART REAL_GUITAR / PART REAL_BASS)");
+        if (song.Parts.Count == 0) warnings.Add("no Pro Guitar or Pro Bass part (PART REAL_GUITAR / PART REAL_BASS)");
 
         var audio = Path.Combine(folder, "song.ogg");
         if (File.Exists(audio)) song.Audio = new SongAudio { Format = "ogg", Name = audio, Open = () => File.OpenRead(audio) };
@@ -97,14 +99,14 @@ public static class Rb3Importer
         return song;
     }
 
-    private static Track ConvertTrack(MidiTrack track, MidiClock clock, int division, bool bass, int[] offsets)
+    private static GuitarPart ConvertTrack(MidiTrack track, MidiClock clock, int division, bool bass, int[] offsets)
     {
         var strings = bass ? 4 : 6;
-        var standard = bass ? new[] { 28, 33, 38, 43 } : [40, 45, 50, 55, 59, 64];
-        var result = new Track
+        var standard = TuningPresets.StandardPitches(bass ? Instrument.Bass : Instrument.Guitar, strings);
+        var result = new GuitarPart
         {
             Name = bass ? "Pro Bass" : "Pro Guitar",
-            Role = bass ? TrackRole.Bass : TrackRole.Combo,
+            Role = bass ? PartRole.Bass : PartRole.Combo,
             Instrument = bass ? Instrument.Bass : Instrument.Guitar,
             Tuning = [.. standard.Select((p, i) => p + (i < offsets.Length ? offsets[i] : 0))],
         };
@@ -120,7 +122,7 @@ public static class Rb3Importer
         bool Marked(int key, long tick) => spans.Any(s => s.Key == key && s.Start <= tick && tick < Math.Max(s.End, s.Start + 1));
 
         var lastFret = new int[6];
-        var notes = new List<Note>();
+        var notes = new List<GuitarNote>();
         foreach (var s in spans.Where(s => s.Key >= ExpertLow && s.Key < ExpertLow + 6).OrderBy(s => s.Start).ThenBy(s => s.Key))
         {
             // Bass charts use the lowest four lanes.
@@ -141,7 +143,7 @@ public static class Rb3Importer
             var start = clock.Seconds(s.Start);
             // Short notes are plain hits; RB charts sustains only from about an eighth note on.
             var sustain = s.End - s.Start >= division / 2 ? clock.Seconds(s.End) - start : 0;
-            notes.Add(new Note(start, str, fret)
+            notes.Add(new GuitarNote(start, str, fret)
             {
                 Sustain = sustain,
                 Techniques = t,

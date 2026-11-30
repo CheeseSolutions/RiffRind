@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -14,9 +16,9 @@ internal static class T2
     private static readonly LessonView Rhythm = new() { Theory = false, FretNumbers = true, Tab = true };
 
     /// <summary>A pattern repeated on the open low string for <paramref name="bars"/> bars.</summary>
-    private static ChartBuilder OnString(LessonBuilder b, double bpm, ReadOnlySpan<double> pattern, int bars, int beatsPerBar = 4, int s = 0, bool alternate = false)
+    private static GuitarChartBuilder OnString(LessonBuilder b, double bpm, ReadOnlySpan<double> pattern, int bars, int beatsPerBar = 4, int s = 0, bool alternate = false)
     {
-        var chart = b.Chart(bpm, beatsPerBar);
+        var chart = b.Guitar.Chart(bpm, beatsPerBar);
         for (var k = 0; k < bars; k++)
             for (var i = 0; i < pattern.Length; i++)
             {
@@ -60,7 +62,7 @@ internal static class T2
     {
         double[] whole = [0], halves = [0, 2], quarters = [0, 1, 2, 3], eighths = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
         double[] mixed = [0, 1, 1.5, 2, 3];
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var at = 0;
         foreach (var pattern in new[] { quarters, mixed, quarters, eighths })
         {
@@ -99,7 +101,7 @@ internal static class T2
 
     private static Song Song(LessonBuilder b, ReadOnlySpan<(double Beat, double Length)> notes)
     {
-        var chart = new ChartBuilder(b.Context, 70, countInBars: 0);
+        var chart = b.Guitar.Phrase(70);
         foreach (var (beat, length) in notes) chart.Note(beat, 0, 0, length);
         return chart.Build(b.LessonId, "");
     }
@@ -107,7 +109,7 @@ internal static class T2
     /// <summary>A bar of one pattern, then a bar of the other, strummed on Em.</summary>
     private static Song TwoPatterns(LessonBuilder b, double[] first, double[] second)
     {
-        var chart = new ChartBuilder(SoundContext(b.Context), 70, countInBars: 0);
+        var chart = b.Guitar.Sounds.Phrase(70);
         Strum(chart, 0, 2, Chord("Em"), first);
         Strum(chart, 2, 2, Chord("Em"), second);
         return chart.Build(b.LessonId, "");
@@ -123,11 +125,11 @@ internal static class T2
 
     public static IReadOnlyList<Step> Strumming(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var em = Chord("Em");
-        ChartBuilder Pattern(int p, double bpm)
+        GuitarChartBuilder Pattern(int p, double bpm)
         {
-            var chart = b.Chart(bpm);
+            var chart = b.Guitar.Chart(bpm);
             Strum(chart, 0, 4, em, Patterns[p]);
             return chart;
         }
@@ -166,7 +168,7 @@ internal static class T2
         double[] sixteenths = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75];
         double[] dotted = [0, 1.5, 2, 3.5];
         double[] gallop = [0, 0.5, 0.75, 1, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 3.75];
-        var c16 = b.Chart(60);
+        var c16 = b.Guitar.Chart(60);
         for (var k = 0; k < 2; k++)
             for (var i = 0; i < 16; i++) c16.Note(k * 4 + i * 0.25, 0, 0, 0.25, stroke: i % 2 == 0 ? Stroke.Down : Stroke.Up);
         return
@@ -195,7 +197,7 @@ internal static class T2
         double[] straight = [0, 1, 2, 3];
         double[] offbeats = [0.5, 1.5, 2.5, 3.5];
         double[] pushed = [0, 1, 1.5, 2.5, 3.5];
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         for (var bar = 0; bar < 4; bar++)
             foreach (var p in pushed)
                 chart.Note(bar * 4 + p, 0, 0, 0.5, stroke: Math.Abs(p % 1) > 0.1 ? Stroke.Up : Stroke.Down);
@@ -216,11 +218,11 @@ internal static class T2
 
     public static IReadOnlyList<Step> Triplets(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         double[] triplets = [0, 1 / 3.0, 2 / 3.0, 1, 4 / 3.0, 5 / 3.0, 2, 7 / 3.0, 8 / 3.0, 3, 10 / 3.0, 11 / 3.0];
         double[] swing = [0, 2 / 3.0, 1, 5 / 3.0, 2, 8 / 3.0, 3, 11 / 3.0];
         // The shuffle: root and fifth, then root and sixth, swung (E5–E6 in standard).
-        var shuffle = b.Chart(80);
+        var shuffle = b.Guitar.Chart(80);
         var s1 = Math.Min(1, c.Highest);
         var five = c.Tuning[0] + 7 - c.Tuning[s1];
         for (var bar = 0; bar < 4; bar++)
@@ -251,15 +253,15 @@ internal static class T2
 
     public static IReadOnlyList<Step> Signatures(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         double[] waltz = [0, 1, 2];
-        var chart3 = b.Chart(90, 3);
+        var chart3 = b.Guitar.Chart(90, 3);
         for (var bar = 0; bar < 8; bar++)
         {
             chart3.Note(bar * 3, 0, 0, 1, stroke: Stroke.Down);
             for (var k = 1; k < 3; k++) chart3.Note(bar * 3 + k, Math.Min(2, c.Highest), 0, 1, stroke: Stroke.Down);
         }
-        var chart6 = b.Chart(150, 6);
+        var chart6 = b.Guitar.Chart(150, 6);
         for (var bar = 0; bar < 6; bar++)
             for (var k = 0; k < 6; k++)
                 chart6.Note(bar * 6 + k, k % 3 == 0 ? 0 : Math.Min(2, c.Highest), 0, 1, stroke: Stroke.Down);

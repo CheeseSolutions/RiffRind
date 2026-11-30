@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Midi;
 using AtBeat = AlphaTab.Model.Beat;
@@ -95,11 +96,11 @@ public static class AlphaTabImporter
                 t.Name = track.Staves.Count(s => s.IsStringed) > 1 ? $"{trackName} {staff.Index + 1}" : trackName;
                 var program = (int)track.PlaybackInfo.Program;
                 t.Instrument = program is >= 32 and <= 39 || track.Name.Contains("bass", StringComparison.OrdinalIgnoreCase) ? Instrument.Bass : Instrument.Guitar;
-                t.Role = t.Instrument == Instrument.Bass ? TrackRole.Bass : TrackRole.Other;
-                song.Tracks.Add(t);
+                t.Role = t.Instrument == Instrument.Bass ? PartRole.Bass : PartRole.Other;
+                song.Parts.Add(t);
             }
         }
-        if (song.Tracks.Count == 0) warnings.Add("the file has no guitar or bass parts with tablature");
+        if (song.Parts.Count == 0) warnings.Add("the file has no guitar or bass parts with tablature");
         song.CoverStart();
         return song;
     }
@@ -107,15 +108,15 @@ public static class AlphaTabImporter
     /// <summary>alphaTab's MusicXML import turns spaces into non-breaking ones; titles and names want plain text.</summary>
     private static string Clean(string? text) => (text ?? "").Replace('\u00A0', ' ').Trim();
 
-    private static Track ConvertStaff(AtStaff staff, IList<MasterBarTickLookup> bars, TickClock clock, List<string> warnings)
+    private static GuitarPart ConvertStaff(AtStaff staff, IList<MasterBarTickLookup> bars, TickClock clock, List<string> warnings)
     {
         var strings = staff.Tuning.Count;
-        var track = new Track
+        var track = new GuitarPart
         {
             Tuning = [.. Enumerable.Range(1, strings).Select(s => (int)AtNote.GetStringTuning(staff, s))],
             Capo = (int)staff.Capo,
         };
-        var notes = new List<Note>();
+        var notes = new List<GuitarNote>();
         var chords = new List<Chord>();
         var shapes = new Dictionary<string, int>();
         // Where each alphaTab note ended up, per played occurrence (for ties): bar occurrence + note → index.
@@ -193,7 +194,7 @@ public static class AlphaTabImporter
         return occurrenceOfBar.TryGetValue(bar, out var o) && placed.TryGetValue((o, origin), out var i) ? i : null;
     }
 
-    private static Note ConvertNote(AtNote n, AtBeat beat, double start, double length)
+    private static GuitarNote ConvertNote(AtNote n, AtBeat beat, double start, double length)
     {
         var t = Technique.None;
         if (n.IsHammerPullDestination && n.HammerPullOrigin is { } origin) t |= n.Fret >= origin.Fret ? Technique.HammerOn : Technique.PullOff;
@@ -246,7 +247,7 @@ public static class AlphaTabImporter
             AlphaTab.Model.Fingers.LittleFinger => 4,
             _ => -1,
         };
-        return new Note(start, (int)n.String - 1, fret)
+        return new GuitarNote(start, (int)n.String - 1, fret)
         {
             Sustain = n.IsDead || n.IsStaccato ? 0 : length,
             Techniques = t, SlideTo = slideTo, UnpitchedSlideTo = unpitched, Bend = bend, MaxBend = maxBend, Finger = finger,

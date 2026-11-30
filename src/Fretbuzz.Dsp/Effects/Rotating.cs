@@ -41,9 +41,9 @@ internal sealed class Rotary : Effect
         _horn.Configure((int)(SampleRate * 0.004f));
         _drum.Configure((int)(SampleRate * 0.004f));
         _crossover.Lowpass(CrossoverHz, 0.5f, SampleRate);
-        _hornCoefficient = 1 - MathF.Exp(-1 / (HornSeconds * SampleRate));
-        _drumCoefficient = 1 - MathF.Exp(-1 / (DrumSeconds * SampleRate));
-        _dullCoefficient = 1 - MathF.Exp(-2 * MathF.PI * 1800 / SampleRate);
+        _hornCoefficient = OnePole.Follow(HornSeconds, SampleRate);
+        _drumCoefficient = OnePole.Follow(DrumSeconds, SampleRate);
+        _dullCoefficient = OnePole.Lowpass(1800, SampleRate);
     }
 
     public override void Reset()
@@ -196,11 +196,7 @@ internal sealed class Vibe : Effect
             var drive = 0.5f + 0.5f * _lfo.NextSine(P(Rate).Next(), SampleRate);
             _lamp += (drive > _lamp ? _brighten : _dim) * (drive - _lamp);
             var sweep = MathF.Pow(15, P(Depth).Next() * 0.01f * (_lamp - 0.5f) * 2); // up to ±3.9 octaves
-            for (var k = 0; k < 4; k++)
-            {
-                var g = MathF.Tan(MathF.PI * MathF.Min(StageHz[k] * sweep, SampleRate * 0.45f) / SampleRate);
-                gg[k] = g / (1 + g);
-            }
+            for (var k = 0; k < 4; k++) gg[k] = Allpass.Gain(StageHz[k] * sweep, SampleRate);
             left[i] = Voice(0, left[i], gg, vibrato);
             if (stereo) right[i] = Voice(4, right[i], gg, vibrato);
         }
@@ -209,13 +205,7 @@ internal sealed class Vibe : Effect
     private float Voice(int s, float x, ReadOnlySpan<float> gg, bool vibrato)
     {
         var v = x;
-        for (var k = 0; k < 4; k++)
-        {
-            ref var z = ref _state[s + k];
-            var low = z + gg[k] * (v - z);
-            z = SampleMath.Flush(2 * low - z);
-            v = 2 * low - v;
-        }
+        for (var k = 0; k < 4; k++) v = Allpass.Process(ref _state[s + k], gg[k], v);
         return vibrato ? v : 0.6f * (x + v);
     }
 }

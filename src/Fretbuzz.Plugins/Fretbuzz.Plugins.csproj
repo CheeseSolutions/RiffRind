@@ -5,8 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Plugins.Tests" />
-    <InternalsVisibleTo Include="Fretbuzz.Hosting.Tests" />
+    <InternalsVisibleTo Include="Fretbuzz.Audio.PluginFormats.Tests" />
     <ProjectReference Include="../Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
-    <ProjectReference Include="../Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Engine/Fretbuzz.Audio.Engine.csproj" />
   </ItemGroup>
 </Project>

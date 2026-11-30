@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Fretbuzz.Formats.Psarc;
@@ -26,7 +27,7 @@ public static class RocksmithImporter
         var sngs = archive.Entries.Where(e => e.Name.EndsWith(".sng", StringComparison.OrdinalIgnoreCase)).ToList();
         if (sngs.Count == 0) throw new InvalidDataException("the archive has no arrangements (.sng)");
 
-        var songs = new Dictionary<string, (Song Song, List<(int Order, Track Track)> Tracks)>(StringComparer.OrdinalIgnoreCase);
+        var songs = new Dictionary<string, (Song Song, List<(int Order, GuitarPart Track)> Tracks)>(StringComparer.OrdinalIgnoreCase);
         var lyrics = new List<(string SongKey, List<Lyric> Lyrics)>();
         foreach (var entry in sngs)
         {
@@ -89,24 +90,24 @@ public static class RocksmithImporter
                 s = (song, []);
                 songs[songKey] = s;
             }
-            var order = info.Role switch { TrackRole.Lead => 0, TrackRole.Rhythm => 1, TrackRole.Combo => 2, TrackRole.Bass => 3, _ => 4 } + (info.IsAlternate ? 10 : 0);
+            var order = info.Role switch { PartRole.Lead => 0, PartRole.Rhythm => 1, PartRole.Combo => 2, PartRole.Bass => 3, _ => 4 } + (info.IsAlternate ? 10 : 0);
             s.Tracks.Add((order, track));
         }
 
         var result = new List<Song>();
         foreach (var (song, tracks) in songs.Values)
         {
-            song.Tracks = [.. tracks.OrderBy(t => t.Order).Select(t => t.Track)];
+            song.Parts = [.. tracks.OrderBy(t => t.Order).Select(t => t.Track)];
             // The song's sections are the main part's (lead first), not whichever arrangement the archive lists
             // first; a part keeps its own only where they differ.
-            if (song.Tracks.Count > 0 && song.Tracks[0].Sections is { Count: > 0 } main) song.Sections = main;
-            foreach (var t in song.Tracks)
+            if (song.Parts.Count > 0 && song.Parts[0].Sections is { Count: > 0 } main) song.Sections = main;
+            foreach (var t in song.Parts)
                 if (t.Sections is null || t.Sections.Count == 0 || t.Sections.SequenceEqual(song.Sections)) t.Sections = null;
             // Its words: by the song's key, or the only words of an archive with one song.
             var words = lyrics.FirstOrDefault(l => songs.TryGetValue(l.SongKey, out var s) && ReferenceEquals(s.Song, song)).Lyrics
                 ?? (songs.Count == 1 && lyrics.Count == 1 ? lyrics[0].Lyrics : null);
             if (words is not null) song.Lyrics = words;
-            NameDuplicates(song.Tracks);
+            NameDuplicates(song.Parts);
             result.Add(song);
         }
         AttachAudio(archive, result, reopen, warnings);
@@ -141,7 +142,7 @@ public static class RocksmithImporter
         };
     }
 
-    private static void NameDuplicates(List<Track> tracks)
+    private static void NameDuplicates(List<Part> tracks)
     {
         foreach (var group in tracks.GroupBy(t => t.Name).Where(g => g.Count() > 1))
         {
@@ -185,11 +186,11 @@ public static class RocksmithImporter
         var isBass = Prop("pathBass") || arrangement.Equals("Bass", StringComparison.OrdinalIgnoreCase);
         var role = arrangement.ToLowerInvariant() switch
         {
-            "bass" => TrackRole.Bass,
-            "lead" => TrackRole.Lead,
-            "rhythm" => TrackRole.Rhythm,
-            "combo" => TrackRole.Combo,
-            _ => isBass ? TrackRole.Bass : Prop("pathLead") ? TrackRole.Lead : Prop("pathRhythm") ? TrackRole.Rhythm : TrackRole.Other,
+            "bass" => PartRole.Bass,
+            "lead" => PartRole.Lead,
+            "rhythm" => PartRole.Rhythm,
+            "combo" => PartRole.Combo,
+            _ => isBass ? PartRole.Bass : Prop("pathLead") ? PartRole.Lead : Prop("pathRhythm") ? PartRole.Rhythm : PartRole.Other,
         };
         var tuning = a?["Tuning"] as JsonObject;
         var offsets = tuning is null ? [] : Enumerable.Range(0, 6).Select(i => (int)(Number(tuning[$"string{i}"]) ?? 0)).ToArray();

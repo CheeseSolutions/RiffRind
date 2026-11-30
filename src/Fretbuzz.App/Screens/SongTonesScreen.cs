@@ -1,5 +1,5 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.AppCore;
-using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -26,31 +26,25 @@ internal sealed class SongTonesScreen : IScreen
     private readonly ShellContext _shell;
     private readonly string _title = "";
     private readonly List<Entry> _tones = [];
-    private readonly string[] _library;
     private readonly int[] _choice;
     // The tone being listened to (-1: none).
     private int _listening = -1;
 
     /// <param name="Seat">The seat whose input the part is heard on.</param>
     /// <param name="Chart">The chain the chart describes for it, or null.</param>
-    /// <param name="Choices">The dropdown: the gear's own tone, the chart's (with <paramref name="Chart"/>), then the library.</param>
-    private sealed record Entry(string Key, string Tone, string Where, double From, double To, Track Track, int Seat,
-        Fretbuzz.Engine.ChainSpec? Chart, string ChartEffects, string[] Choices)
-    {
-        /// <summary>Where the library's tones start in <see cref="Choices"/>.</summary>
-        public int First => Chart is null ? 1 : 2;
-    }
+    /// <param name="Choices">What it can play (<see cref="SongTones.Choices"/>), and <paramref name="Labels"/> for the dropdown.</param>
+    private sealed record Entry(string Key, string Tone, string Where, double From, double To, Part Track, int Seat,
+        Fretbuzz.Audio.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<SongTones.Choice> Choices, string[] Labels);
 
     /// <summary>The tones of the parts being played.</summary>
     public SongTonesScreen(ShellContext shell)
         : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Track)]) { }
 
     /// <summary>The tones of some parts of a song (one per seat, in seat order).</summary>
-    public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Track> tracks)
+    public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Part> tracks)
     {
         _shell = shell;
         var app = shell.App;
-        _library = [.. app.Tones.Library.All.Select(t => t.Name)];
         if (entry is not null)
         {
             _title = entry.Title;
@@ -63,23 +57,19 @@ internal sealed class SongTonesScreen : IScreen
                 {
                     var use = ToneUse.Of(song, track, tone);
                     var chart = app.SongTones.ChartChain(track, tone);
-                    string[] choices = chart is null ? [shell.T("tones.own"), .. _library] : [shell.T("tones.own"), shell.T("tones.chart"), .. _library];
+                    var choices = app.SongTones.Choices(track, tone);
+                    string[] labels = [.. choices.Select(c => c.Kind switch { SongTones.ChoiceKind.Own => shell.T("tones.own"), SongTones.ChoiceKind.Chart => shell.T("tones.chart"), _ => c.Name })];
                     var effects = chart is null ? "" : string.Join(", ", chart.Blocks.Select(b => Fretbuzz.Dsp.Effects.EffectCatalog.Find(b.Type)?.Name ?? b.Type));
-                    _tones.Add(new Entry(key, tone, Where(track, use), use.ListenFrom, use.ListenTo, track, seat, chart, effects, choices));
+                    _tones.Add(new Entry(key, tone, Where(track, use), use.ListenFrom, use.ListenTo, track, seat, chart, effects, choices, labels));
                 }
             }
         }
         // What plays now for each tone (the user's choice, else the library tone of the same name, else the chart's, else the gear's own).
-        _choice = [.. _tones.Select(t => app.SongTones.PlayedFor(t.Key, t.Track, t.Tone) switch
-        {
-            null => 0,
-            { Chart: not null } => 1,
-            { } played => Math.Max(0, Array.FindIndex(t.Choices, t.First, p => string.Equals(p, played.Name, StringComparison.OrdinalIgnoreCase))),
-        })];
+        _choice = [.. _tones.Select(t => app.SongTones.Chosen(t.Choices, t.Key, t.Track, t.Tone))];
     }
 
     /// <summary>"Lead · Intro, Verse, Chorus · 40 % of the notes": the part, its sections that use the tone, and how much.</summary>
-    private string Where(Track track, ToneUse use)
+    private string Where(Part track, ToneUse use)
     {
         var parts = new List<string> { track.Name };
         var sections = use.Sections;
@@ -111,8 +101,8 @@ internal sealed class SongTonesScreen : IScreen
             ui.Label(tone.Where, TextStyle.Small, dim: true);
             if (tone.Chart is not null) ui.Label($"{_shell.T("tones.chart.has")} {tone.ChartEffects}", TextStyle.Small, dim: true);
             ui.BeginRow([0, 150]);
-            if (ui.Dropdown(_shell.T("tones.plays"), ref _choice[i], tone.Choices))
-                _shell.App.SongTones.Choose(tone.Key, tone.Tone, _choice[i] == 0 ? "" : _choice[i] < tone.First ? SongTones.FromChart : tone.Choices[_choice[i]]);
+            if (ui.Dropdown(_shell.T("tones.plays"), ref _choice[i], tone.Labels))
+                _shell.App.SongTones.Choose(tone.Key, tone.Tone, tone.Choices[_choice[i]]);
             ui.BeginDisabled(!canListen || tone.To <= tone.From);
             if (ui.Button(_shell.T(_listening == i ? "tones.stop" : "tones.listen")))
             {
@@ -153,13 +143,14 @@ internal sealed class SongTonesScreen : IScreen
     private void Audition(int i)
     {
         var tone = _tones[i];
-        if (_choice[i] > 0 && _choice[i] < tone.First) _shell.App.Tones.Audition(tone.Tone, tone.Chart);
-        else _shell.App.Tones.Audition(Chosen(i));
+        var choice = tone.Choices[_choice[i]];
+        if (choice.Kind == SongTones.ChoiceKind.Chart) _shell.App.Tones.Audition(tone.Tone, tone.Chart);
+        else _shell.App.Tones.Audition(choice.Kind == SongTones.ChoiceKind.Library ? choice.Name : OwnTone(i));
     }
 
-    private string Chosen(int i)
+    /// <summary>The tone the seat's gear plays by itself.</summary>
+    private string OwnTone(int i)
     {
-        if (_choice[i] > 0) return _tones[i].Choices[_choice[i]];
         var seats = _shell.App.Settings.Seats;
         var seat = _tones[i].Seat;
         return seat < seats.Count ? _shell.App.Tones.ToneOf(seats[seat].Gear) : _shell.App.Settings.Machine.DefaultTone;

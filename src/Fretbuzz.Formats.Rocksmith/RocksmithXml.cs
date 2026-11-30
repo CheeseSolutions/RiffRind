@@ -18,7 +18,7 @@ public static class RocksmithXml
         var (sng, info, songInfo) = Read(doc.Root);
         var song = new Song { Info = songInfo with { SourcePath = path } };
         RocksmithConvert.FillGrid(song, sng);
-        song.Tracks.Add(RocksmithConvert.ToTrack(sng, info));
+        song.Parts.Add(RocksmithConvert.ToTrack(sng, info));
         return song;
     }
 
@@ -53,19 +53,19 @@ public static class RocksmithXml
             }
             if (one is null) continue;
             if (song is null) song = one;
-            else song.Tracks.AddRange(one.Tracks);
+            else song.Parts.AddRange(one.Parts);
         }
         if (song is not null && song.Audio is null && paths.FirstOrDefault() is { } first)
             song.Audio = FolderAudio(Path.GetDirectoryName(Path.GetFullPath(first))!);
         if (song is not null)
-            song.Tracks = [.. song.Tracks.OrderBy(t => (t.IsAlternate ? 10 : 0) + t.Role switch
-                { TrackRole.Lead => 0, TrackRole.Rhythm => 1, TrackRole.Combo => 2, TrackRole.Bass => 3, _ => 4 })];
+            song.Parts = [.. song.Parts.OrderBy(t => (t.IsAlternate ? 10 : 0) + t.Role switch
+                { PartRole.Lead => 0, PartRole.Rhythm => 1, PartRole.Combo => 2, PartRole.Bass => 3, _ => 4 })];
         return song;
     }
 
     /// <summary>
     /// The audio for an XML chart folder: an .ogg or .wav next to the XML (not a preview), timed to the chart like
-    /// Rocksmith's. XML has no audio of its own; DLC Builder folders and generated songs (the technique tour) keep it here.
+    /// Rocksmith's. XML has no audio of its own; DLC Builder folders and generated songs keep it here.
     /// </summary>
     private static SongAudio? FolderAudio(string folder)
     {
@@ -187,10 +187,10 @@ public static class RocksmithXml
         var props = root.Element("arrangementProperties");
         bool Prop(string name) => props is not null && I(props, name) != 0;
         var isBass = Prop("pathBass") || arrangement.Contains("bass", StringComparison.OrdinalIgnoreCase);
-        var role = isBass ? TrackRole.Bass
-            : arrangement.Contains("lead", StringComparison.OrdinalIgnoreCase) || Prop("pathLead") ? TrackRole.Lead
-            : arrangement.Contains("rhythm", StringComparison.OrdinalIgnoreCase) || Prop("pathRhythm") ? TrackRole.Rhythm
-            : arrangement.Contains("combo", StringComparison.OrdinalIgnoreCase) ? TrackRole.Combo : TrackRole.Other;
+        var role = isBass ? PartRole.Bass
+            : arrangement.Contains("lead", StringComparison.OrdinalIgnoreCase) || Prop("pathLead") ? PartRole.Lead
+            : arrangement.Contains("rhythm", StringComparison.OrdinalIgnoreCase) || Prop("pathRhythm") ? PartRole.Rhythm
+            : arrangement.Contains("combo", StringComparison.OrdinalIgnoreCase) ? PartRole.Combo : PartRole.Other;
         var name = arrangement.Length > 0 ? char.ToUpperInvariant(arrangement[0]) + arrangement[1..] : role.ToString();
         var alternate = props is not null && (props.Attribute("represent")?.Value == "0" || Prop("bonusArr"));
         var info = new RsArrangementInfo(name, role, isBass, alternate, offsets, F(root.Element("centOffset")?.Value), sng.Metadata.Capo, toneNames, Text("tonebase"));

@@ -1,7 +1,8 @@
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Charts;
 using System.Numerics;
 using Fretbuzz.AppCore;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -36,10 +37,10 @@ internal sealed class SongSyncScreen : IScreen
     private readonly ChartViewsPanel _views;
     private SongLoad? _loading;
     private SongSyncEditor? _edit;
-    private Track[] _tracks = [];
+    private GuitarPart[] _tracks = [];
     private string[] _trackNames = [], _scopes = [];
     private int _track = -1, _scope;
-    private ChartData? _chart;
+    private GuitarChart? _chart;
     /// <summary>The chart time of the shown part's first note ("First note is here" puts it at the line).</summary>
     private double _first;
     private string? _error;
@@ -84,9 +85,9 @@ internal sealed class SongSyncScreen : IScreen
                 var app = _shell.App;
                 _edit = new SongSyncEditor(app.Session, app.Songs, () => SongSyncEditor.MusicFolders(app.Settings), _entry, song);
                 // The parts to watch: the first lead part first, else the first with notes.
-                _tracks = [.. song.Tracks.Where(t => t.Notes.Count > 0)];
+                _tracks = [.. song.Parts.OfType<GuitarPart>().Where(t => t.NoteCount > 0)];
                 _trackNames = [.. _tracks.Select(t => t.Name.Length > 0 ? t.Name : _shell.Name(t.Role))];
-                var lead = Array.FindIndex(_tracks, t => t.Role == TrackRole.Lead && !t.IsAlternate);
+                var lead = Array.FindIndex(_tracks, t => t.Role == PartRole.Lead && !t.IsAlternate);
                 ShowTrack(song, Math.Max(0, lead));
             }
         }
@@ -214,7 +215,7 @@ internal sealed class SongSyncScreen : IScreen
     {
         if (index < 0 || index >= _tracks.Length) return;
         _track = index;
-        _chart = new ChartData(song, _tracks[index]);
+        _chart = new GuitarChart(song, _tracks[index]);
         _first = _edit?.FirstNoteOf(_tracks[index]) ?? 0;
     }
 
@@ -261,7 +262,7 @@ internal sealed class SongSyncScreen : IScreen
     private void DrawViews(Gui ui, RectF cell)
     {
         if (_chart is not { } chart || _edit is not { } edit) return;
-        _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0), _shell.App.Settings.NeckOf(0));
+        _views.Draw(ui, ui.Px(cell), chart, edit.ViewChartTime, _shell.App.Settings.ProfileOf(0), _shell.App.Settings.GearOf(0));
     }
 
     private void ChooseFile(SongSyncEditor edit)

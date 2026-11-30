@@ -41,13 +41,12 @@ public static class Find
     public static LinkQuery Chords(LessonBuilder b, string id, params string[] names)
     {
         var wanted = names.Select(n => ChordSymbol.Parse(n)!.Value).ToArray();
-        static bool Same(ChordSymbol a, ChordSymbol x) => a.Root % 12 == x.Root % 12 && a.Quality.Suffix == x.Quality.Suffix;
         var text = b.Shared("link.chords", "{chords}");
         return new LinkQuery(id, s =>
         {
             var heard = s.ChordNames.Select(ChordSymbol.Parse).OfType<ChordSymbol>().ToArray();
-            if (heard.Length == 0 || !wanted.All(w => heard.Any(h => Same(h, w)))) return 0;
-            var others = heard.Count(h => !wanted.Any(w => Same(h, w)));
+            if (heard.Length == 0 || !wanted.All(w => heard.Any(h => h.SameChord(w)))) return 0;
+            var others = heard.Count(h => !wanted.Any(h.SameChord));
             return 1.0 / (1 + 0.3 * others);
         }, s => text with { Args = [Arg("chords", string.Join(", ", names))] }, true);
     }
@@ -64,7 +63,7 @@ public static class Find
             for (var i = 0; i + want.Length <= have.Length; i++)
                 if (want.Select((w, k) => w == have[i + k]).All(x => x)) times++;
             return times == 0 ? 0 : Math.Min(1, times / 3.0);
-        }, s => text with { Args = [Arg("numerals", string.Join('–', want)), Arg("key", s.Key)] }, true);
+        }, s => text with { Args = [Arg("numerals", string.Join('–', want)), Arg("key", s.Key?.Name() ?? "")] }, true);
     }
 
     /// <summary>A scale of a kind ("minor pentatonic") played for <paramref name="seconds"/> or more of the section.</summary>
@@ -90,16 +89,15 @@ public static class Find
     public static LinkQuery Key(LessonBuilder b, bool minor)
     {
         var text = b.Shared("link.key", "in {key}");
-        var word = minor ? " minor" : " major";
-        return new LinkQuery("key" + word.Trim(), s => s.Key.EndsWith(word, StringComparison.Ordinal) && s.Notes >= 16 ? 1 : 0,
-            s => text with { Args = [Arg("key", s.Key)] }, true);
+        return new LinkQuery(minor ? "keyminor" : "keymajor", s => s.Key?.Minor == minor && s.Notes >= 16 ? 1 : 0,
+            s => text with { Args = [Arg("key", s.Key?.Name() ?? "")] }, true);
     }
 
     /// <summary>A section in another key than the rest of the song.</summary>
     public static LinkQuery KeyChange(LessonBuilder b)
     {
         var text = b.Shared("link.keychange", "a key change to {key}");
-        return new LinkQuery("keychange", s => s.KeyChange && s.Notes >= 8 ? 1 : 0, s => text with { Args = [Arg("key", s.Key)] });
+        return new LinkQuery("keychange", s => s.KeyChange && s.Notes >= 8 ? 1 : 0, s => text with { Args = [Arg("key", s.Key?.Name() ?? "")] });
     }
 
     /// <summary>A part played with a capo.</summary>

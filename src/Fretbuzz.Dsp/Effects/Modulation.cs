@@ -169,8 +169,7 @@ internal sealed class Phaser : Effect
             var mix = P(Mix).Next() * 0.01f;
             // ±2 octaves around the centre at full depth.
             var hz = center * MathF.Pow(4, depth * _lfo.NextSine(rate, SampleRate));
-            var g = MathF.Tan(MathF.PI * MathF.Min(hz, SampleRate * 0.45f) / SampleRate);
-            var gg = g / (1 + g);
+            var gg = Allpass.Gain(hz, SampleRate);
             left[i] = Voice(0, left[i], gg, stages, feedback, mix);
             if (stereo) right[i] = Voice(1, right[i], gg, stages, feedback, mix);
         }
@@ -180,14 +179,7 @@ internal sealed class Phaser : Effect
     {
         var v = x + feedback * _last[c];
         var s = c * 12;
-        for (var k = 0; k < stages; k++)
-        {
-            // TPT one-pole: low = s + g/(1+g)·(in − s); allpass = 2·low − in.
-            ref var z = ref _state[s + k];
-            var low = z + gg * (v - z);
-            z = SampleMath.Flush(2 * low - z);
-            v = 2 * low - v;
-        }
+        for (var k = 0; k < stages; k++) v = Allpass.Process(ref _state[s + k], gg, v);
         _last[c] = v;
         return x + mix * (v - x);
     }

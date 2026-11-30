@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shipping engine (ADR 0001): a NativeAOT shared library with its own runtime and GC.
+       Publish with scripts/publish-engine.sh (RID-specific); a plain build only compiles it.
+       The linker and the compiler pack are set for every NativeAOT project in Directory.Build.targets. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <AssemblyName>fretbuzz_engine</AssemblyName>
+    <!-- ADR 0006: AVX2 + FMA, so Vector256 is hardware-accelerated (NAM: 6 % of a core instead of 368 %).
+         The app checks the CPU before loading this library and falls back to the in-process engine. -->
+    <IlcInstructionSet Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'osx-x64'">x86-64-v3</IlcInstructionSet>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fretbuzz.Audio.Engine.Core/Fretbuzz.Audio.Engine.Core.csproj" />
+  </ItemGroup>
+</Project>

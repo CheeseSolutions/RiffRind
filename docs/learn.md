@@ -426,7 +426,7 @@ this song teaches" (the other direction, cheap once the index exists).
   phrygian dominant and locrian in `Scale.All`, intervals as a type, CAGED and pentatonic box shapes for any tuning,
   harmonising a scale, transposing. Song labels (`ChartTheory`) pick the new kinds up where they fit.
 - The technique tour (`tools/Fretbuzz.TechniqueTour`) becomes the first technique lessons' exercise source and is
-  kept as a test chart.
+  kept as a test chart. (Retired in cleanup 3: the P lessons replace it, `Takes --synth` makes a perfect take of any chart.)
 - Tests: generators against tunings (6/7/8 strings, bass, drop, left-handed), quizzes' answers checked by the theory
   code, the index's queries on synthesized songs; stills of each figure in `tools/Fretbuzz.Shots --only learn`.
 
@@ -693,4 +693,18 @@ Also: lesson charts no longer get a made-up hand position at fret 1 when the les
 of T3's interval exercises onto the little finger); T1.4 writes the octave shape's fingers (1 and 3, 4 across the
 B string). `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise (its first Watch step, or step number `<step>`).
+
+## 17. Lessons and other instruments (cleanup 4)
+
+From [cleanup-4.md](cleanup-4.md) and [ADR 0019](adr/0019-instruments.md):
+
+- A lesson is built for a `LessonContext`: the instrument's word, the instrument its sounds are made on, a
+  comfortable pitch, a chart written in pitches (`ChartBuilder`: `Play`, `Chord`, `Scale`, `Backing`, `Drone`).
+- `Learn.Guitar.GuitarContext` adds the tuning and the hand, and `GuitarChartBuilder` strings, frets, fingers and
+  techniques. A guitar lesson asks for them with `b.Guitar`.
+- A lesson says who it is for: `Lesson.For` (a kind of instrument; null: any). **Only E1.1 is for any instrument so
+  far.** The others speak of strings, necks and chord boxes in their words, figures and answers, and are the guitar's.
+  When they are reviewed with a user, the ear and rhythm lessons are the ones to rewrite on pitches.
+- The Learn screen offers the lessons of the seat's kind of instrument; progress is kept per kind (`guitar/T1.1`).
+- `AnyInstrumentTests` builds every lesson for any instrument on a context without a guitar.
 

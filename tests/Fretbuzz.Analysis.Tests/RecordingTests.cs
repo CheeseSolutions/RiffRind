@@ -2,7 +2,7 @@ using Fretbuzz.Formats.Wav;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Fretbuzz.Analysis.Recording;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.Analysis.Tests;
 

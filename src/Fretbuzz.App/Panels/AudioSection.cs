@@ -1,6 +1,7 @@
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Synth;
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
-using Fretbuzz.Game.Playback;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.App.Screens;

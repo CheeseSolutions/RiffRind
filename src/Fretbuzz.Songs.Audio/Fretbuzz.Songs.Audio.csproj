@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Audio made from a chart or matched against one, offline: a synthesized guitar playing a part (PartSynth), and
-       finding a chart in a recording (AudioAligner). No engine, no gameplay; the app, the game's tools and the tests use it. -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="Fretbuzz.Game.Tests" />
-    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
-    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
-  </ItemGroup>
-</Project>

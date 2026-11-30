@@ -26,41 +26,44 @@
 
 | Project | Responsibility | Depends on |
 |---|---|---|
-| `Music` | Pitch and instrument vocabulary: `Notes`, `Tuning`, `Instrument` | – |
-| `Audio.Sources` | Audio read forward (`IAudioSource`), decoded files (`IAudioReader`), sinks (`IAudioSink`), the decoders on offer (`AudioFormat`, `AudioDecoders`) | – |
-| `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath` | Audio.Sources |
-| `Songs` | Song model, timing, `Library/` (cache, scan, `ISongFormat`) and `Sync/` (music added to a chart: sync points, retiming, the file next to the chart) | Music |
-| `Songs.Audio` | Audio made from a chart or matched against one, offline: `PartSynth` (a synthesized guitar), `AudioAligner` (a chart found in a recording) | Songs, Dsp |
-| `Formats.Wav` | WAV reader/writer (an `IAudioSink`), `WavFile.ReadMono`, `WavFormat` | Audio.Sources |
+| `Music` | Pitch and theory vocabulary (`Notes`, `MusicalKey`, `Scale`, `ChordQuality`, `ChordSymbol`, `Harmony`, finders), `Instrument`; `Guitar/`: tunings, fingerings, voicings, scale shapes, the fretting hand | – |
+| `Audio.Files` | Audio read forward (`IAudioSource`), decoded files (`IAudioReader`), sinks (`IAudioSink`), the decoders on offer (`AudioFormat`, `AudioDecoders`) | – |
+| `Dsp` | Real-time signal processing: `Primitives/`, `Resampling/`, `Spectral/`, `Nam/` (model + WaveNet), `Effects/` (effects, catalog, runtime `Chain`), `SampleMath` | Audio.Files |
+| `Songs` | Song model (`Song`, `Part`, the pitch view `PartNote`/`PartChord`), timing, `Library/` (cache, scan, `ISongFormat`), `Sync/` (music added to a chart); `Guitar/`: `GuitarPart`, `GuitarNote`, techniques, chord shapes | Music |
+| `Songs.Alignment` | A chart found in a recording, offline: `AudioAligner`, `AudioFeatures` | Songs, Dsp |
+| `Synth` | Audio made from a chart or for the player, offline: `PartSynth` (a part's voice; `Guitar/GuitarSynth`), `Clicks`, `ClickTrack`, `TestSound` | Songs, Dsp, Audio.Files |
+| `Formats.Wav` | WAV reader/writer (an `IAudioSink`), `WavFile.ReadMono`, `WavFormat` | Audio.Files |
 | `Formats.Nam` | `.nam` JSON → `NamModel` | Dsp |
-| `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Audio.Sources, NVorbis |
+| `Formats.Vorbis` | Ogg Vorbis → `IAudioReader` | Audio.Files, NVorbis |
 | `Formats.Wem` | Wwise `.wem` → Ogg (ww2ogg port), `WemFormat` | Formats.Vorbis |
-| `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (added with ADR 0015) | Audio.Sources, NLayer |
-| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (added with ADR 0015) | Audio.Sources, SharpJaad |
+| `Formats.Mp3` | MP3 → `IAudioReader`, decoded whole for exact seeking (ADR 0015) | Audio.Files, NLayer |
+| `Formats.Aac` | AAC in MP4 (`.m4a`) → `IAudioReader`, decoded whole (ADR 0015) | Audio.Files, SharpJaad |
 | `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
 | `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
 | `Formats.All` | What the app and the tools read (`StandardFormats`: song formats, audio decoders); only programs reference it | every format |
-| `Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
-| `Engine` | Engine contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Engine.Abi |
-| `Audio` | Device layer: `IAudioBackend` (+ `BackendStatus`), `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Engine.Abi |
-| `Audio.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio |
-| `Hosting` | CLAP and VST3 hosting (no engine knowledge, no JSON) | – |
-| `Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Engine, Audio + backends, Dsp, Hosting, Formats.Nam, Formats.Wav |
-| `Engine.InProcess` | `IEngine` over `Engine.Core` in the host process | Engine.Core |
-| `Engine.Native` | NativeAOT `fb_*` exports | Engine.Core |
-| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers on one `TapLoop`; they write into sinks they are given) | Music, Dsp, Engine.Abi, Audio.Sources |
+| `Audio.Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Audio.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
+| `Audio.Engine` | The real-time audio engine's contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Audio.Engine.Abi |
+| `Audio.Devices` | Device layer: `IAudioBackend` (+ `BackendStatus`), `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Audio.Engine.Abi, Dsp |
+| `Audio.Devices.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio.Devices |
+| `Audio.PluginFormats` | CLAP and VST3 loading inside the engine (no engine knowledge, no JSON) | – |
+| `Audio.Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Audio.Engine, Audio.Devices + backends, Dsp, Audio.PluginFormats, Formats.Nam, Formats.Wav |
+| `Audio.Engine.InProcess` | `IEngine` over `Audio.Engine.Core` in the host process | Audio.Engine.Core |
+| `Audio.Engine.Native` | NativeAOT `fb_*` exports (the library is still `fretbuzz_engine`) | Audio.Engine.Core |
+| `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers on one `TapLoop`; they write into sinks they are given); `Guitar/`: `GuitarProfile`, plucks, open strings, the technique meter | Music, Dsp, Audio.Engine.Abi, Audio.Files |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
-| `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Engine |
-| `Game` | Gameplay without a screen: `ChartData`, detection plan and results, `SongSession` (given the decoders), `Playback/` (player, click, test sound), `Takes/` (the take format: WAV + sidecar) | Songs, Analysis, Engine, Audio.Sources, Formats.Wav |
-| `AppCore` | The application without a screen (ADR 0012): paths, machine settings, player profiles, engine session, tones, where recordings and takes go, `AppHost` | Engine, Plugins, Songs, Songs.Audio, Game, Analysis, Formats.Wav |
+| `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Audio.Engine |
+| `Charts` | What a chart means, without a screen or a clock: `Chart` (notes by time, groups, holds), `ChartTheory`, `SongKeys`, `Rhythm`, `DetectionPlan`, `ChartFactory`; `Guitar/`: `GuitarChart`, `GuitarTheory`, `Arpeggios`, `Hands/` | Songs |
+| `Play` | A song being played: `SongSession`, `Playback/` (player, clocks), `PlayDetection` with `INoteJudge` (`AudioNoteJudge`), `NoteResults`, `Takes/` | Charts, Songs, Analysis, Dsp, Synth, Audio.Engine, Audio.Files, Formats.Wav |
+| `Learn` | Lessons as content (ADR 0018): catalog, steps, figures, `LessonContext` + `ChartBuilder`, the song index's facts; `Guitar/`: `GuitarContext`, `GuitarChartBuilder` | Music, Songs, Charts |
+| `AppCore` | The application without a screen (ADR 0012): `Settings/`, `Play/`, `Learn/`, `Tones/`, `Setup/`, `Navigation/`, `Instruments/` (the instrument table, ADR 0019), `AppHost`, `EngineSession` | Audio.Engine, Plugins, Songs, Charts, Play, Synth, Learn, Songs.Alignment, Analysis, Formats.Wav |
 | `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
-| `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table | Render |
-| `Views` | Highway and tab views (geometry only; the colours they are handed) | Render, Game |
-| `App` | Composition root: `Screens/` (one `IScreen` per file), `Panels/` (what several screens draw), `AppWindow`, which formats are offered | everything above it |
+| `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table; `Guitar/`: string palette, guitar buttons, fretboard and chord box widgets | Render |
+| `Views` | Views of a chart (`IChartView`; geometry only, the colours they are handed), `LyricLines`; `Guitar/`: highway, tab, neck, hand rig | Render, Charts, Play |
+| `App` | Composition root: `Screens/` (one `IScreen` per file) and `Panels/` (what several screens draw), each with a `Guitar/` folder; `InstrumentUi`; `AppWindow`; which formats are offered | everything above it |
 
-Tests mirror the projects (`Music.Tests`, `Engine.Tests`, `Game.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
+Tests mirror the projects (`Music.Tests`, `Audio.Engine.Tests`, `Charts.Tests`, `Play.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.
 
 ## Build conventions
 
@@ -149,3 +152,52 @@ Names and structure (`docs/cleanup-2.md` §8):
 - **Narrower surface.**
   - Dsp's building blocks (filters, delay lines, oversamplers, arenas) and its effect classes are internal. The `EffectCatalog` and `Effect` are the way in.
 
+
+## Amendment (2026-11-29, branch `cleanup-3`)
+
+Where rules live (`docs/cleanup-3.md`):
+
+- **Music holds every rule about the hand and the theory that more than one place needs.**
+  - `FretHand`: a finger per fret, the stretch, barres, the index finger's fret.
+  - `HandReach`: how far the fingers reach, either the classic rule in frets or a real hand in millimetres on the instrument's neck (follow-up 3).
+  - Named `Scale`s and `ChordQuality` kinds, with one spelling (`ChordSymbol.Name(MusicalKey)`) and one chord-tone degree rule.
+  - `ChordVoicings` and `ScaleShapes` (boxes, CAGED, three per string), not lessons.
+
+  Lessons and the game ask Music. They don't re-type scales or spell chords themselves.
+- **Songs holds the chart's own facts:** `Note.BendAt`/`PreBent`, the one bend curve, `Note.FretAt`/`VibratoAt` (one slide and one vibrato, follow-up 2), `Easing` (follow-up 1), that the views, the synth, detection, the hands and the lessons read, and `Song.Steady` for songs made in code.
+- **Game holds what a chart means for a hand:**
+  - `Hands.RealNeck`: the real neck's size.
+  - The planner's costs in one file.
+  - `ChartData.Together`: the struck-together window.
+
+  Views read the plan; they decide no hand rules.
+- **AppCore runs a lesson** (`LessonSession`: steps, pass, progress, practice from a link) and lists song tone choices (`SongTones.Choices`). The App's screens draw them and word them with whole-sentence templates (`ShellContext.T(key, args)`).
+- **Analysis owns the technique limits** (`TechniqueLimits`), so a verdict means the same live and after a take.
+- **Dsp builds effects from shared primitives** (`ReadHead`, `OnePole`, `DcBlocker`, `Rt60`, `Allpass`, `FilterBank`), and Render's lit batches share `Lighting`.
+
+## Amendment (2026-11-30, branch `cleanup-4`)
+
+Names, structure and instruments ([cleanup-4.md](../cleanup-4.md), [ADR 0019](0019-instruments.md)). **The map above
+is rewritten with today's names**; the amendments before this one use the names of their time.
+
+| Was | Is |
+|---|---|
+| `Engine`, `.Abi`, `.Core`, `.InProcess`, `.Native` | `Audio.Engine`, `.Abi`, `.Core`, `.InProcess`, `.Native` |
+| `Audio`, `.PipeWire`, `.Jack`, `.Windows`, `.CoreAudio` | `Audio.Devices`, `.PipeWire`, … |
+| `Audio.Sources` | `Audio.Files` |
+| `Hosting` | `Audio.PluginFormats` |
+| `Game` | `Charts` (what a chart means) + `Play` (a song being played) |
+| `Songs.Audio` | `Synth` (with the clicks and the test chime from Game) + `Songs.Alignment` |
+| `Track`, `Note`, `ChartData` | `GuitarPart` (a `Part`), `GuitarNote`, `GuitarChart` (a `Chart`) |
+
+- **The solution has folders** (`Fretbuzz.slnx`): Audio (Engine, Devices, Plugins), Music, Formats, App, tests mirrored,
+  tools, spikes, samples. On disk the projects stay flat under `src/`.
+- **Instrument code is a `Guitar` namespace and folder inside each layer**, not a project. The common types of a layer
+  never name a string or a fret.
+- **Each layer has one place that asks which kind of instrument something is**, for its own concern: `ChartFactory`,
+  `PartSynth`, AppCore's `Instruments`, App's `InstrumentUi`.
+- **Charts no longer depends on Analysis.** The detection plan is plain data; `Play.AudioNoteJudge` turns it into what
+  the detector hears.
+- **Learn's row**: Music, Songs, Charts (it was missing from the map).
+- **`Audio.Devices` depends on Dsp** (the drift compensator's resampler); the map says so now.
+- Not reached: Views still references Play (for `NoteResults`); the plan had it on Charts only.

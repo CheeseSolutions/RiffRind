@@ -1,3 +1,5 @@
+using Fretbuzz.App.Screens.Guitar;
+using Fretbuzz.Ui.Guitar;
 using Fretbuzz.AppCore;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
@@ -49,12 +51,21 @@ internal sealed class ShellContext
 
     public string T(string key) => Ui.Strings[key];
 
+    /// <summary>The text <paramref name="key"/> with its {placeholders} filled (numbers written invariantly).</summary>
+    public string T(string key, params (string Name, object Value)[] args)
+    {
+        var text = T(key);
+        foreach (var (name, value) in args)
+            text = text.Replace("{" + name + "}", value is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : value.ToString());
+        return text;
+    }
+
     /// <summary>An instrument's name on screen.</summary>
-    public string Name(Music.Instrument instrument) => T(instrument == Music.Instrument.Bass ? "instrument.bass" : "instrument.guitar");
+    public string Name(Music.Instrument instrument) => T("instrument." + instrument.Id);
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
-    public string Name(Songs.TrackRole role) => T("role." + role.ToString().ToLowerInvariant());
+    public string Name(Songs.PartRole role) => T("role." + role.ToString().ToLowerInvariant());
     /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
-    public string[] InstrumentNames => [Name(Music.Instrument.Guitar), Name(Music.Instrument.Bass)];
+    public string[] InstrumentNames => [.. Music.Instrument.All.Select(Name)];
 
     /// <summary>A song as a title shows it: "Artist – Title", or the title alone.</summary>
     public static string TitleOf(LibraryEntry entry) => entry.Artist.Length > 0 ? $"{entry.Artist} – {entry.Title}" : entry.Title;
@@ -63,7 +74,7 @@ internal sealed class ShellContext
     public string Say(Problem problem) => Texts.Say(Ui.Strings, problem);
 
     /// <summary>The string colours <paramref name="profile"/> wants.</summary>
-    public static StringPalette PaletteOf(Profile profile) => profile.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
+    public static StringPalette PaletteOf(Profile profile) => profile.Guitar.ColorBlindStrings ? StringPalette.ColorBlind : StringPalette.Standard;
 
     /// <summary>
     /// Reads <paramref name="entry"/> in the background, then plays it on the Play screen (after the tuner, when a
@@ -139,6 +150,3 @@ internal sealed class ShellContext
         else Play();
     }
 }
-
-/// <summary>A practice opened from a lesson's link: on one section, at a speed, with the lesson's views.</summary>
-public sealed record PracticeStart(int Section, float Speed, Learn.LessonView View);

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
-  </ItemGroup>
-</Project>
