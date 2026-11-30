@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
 
@@ -11,12 +13,12 @@ internal static class T1
 
     public static IReadOnlyList<Step> StringsFretsTab(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var all = Enumerable.Range(0, c.Strings).ToArray();
         var opens = all.Select(s => (s, 0)).ToArray();
         (int, int)[] frets = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 5)];
         (int, int)[] tab = [(0, 0), (0, 3), (1, 0), (1, 2), (2, 0), (2, 2)];
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         chart.Run(0, 2, [(0, 0), (0, 3), (1, 0), (1, 2), (2, 0), (2, 2), (1, 2), (1, 0)]);
         var exercise = b.Exercise(chart, new LessonView { Theory = false, Tab = true, FretNumbers = true });
         return
@@ -54,12 +56,12 @@ internal static class T1
 
     public static IReadOnlyList<Step> Alphabet(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(1, c.Highest);
         var naturals = Enumerable.Range(0, 13).Where(f => IsNatural(c.Pitch(s, f))).ToArray();
         var lowNaturals = Enumerable.Range(0, 13).Where(f => IsNatural(c.Pitch(0, f))).ToArray();
         static bool HalfStep(int pitch) => (((pitch % 12) + 12) % 12) is 4 or 5 or 11 or 0; // E F, B C
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         var up = lowNaturals.Select(f => (0, f)).ToArray();
         var next = chart.Run(0, 2, up);
         chart.Run(next, 2, up[..^1].Reverse().ToArray());
@@ -95,7 +97,7 @@ internal static class T1
 
     public static IReadOnlyList<Step> LowStrings(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s1 = Math.Min(1, c.Highest);
         int[] marks = [3, 5, 7, 9, 12];
         string Names(int s) => string.Join(", ", marks.Select(f => c.NoteName(s, f)));
@@ -108,7 +110,7 @@ internal static class T1
             var s = i % 2 == 0 ? 0 : s1;
             walk.Add((s, c.FretOf(s, targets[i], 1)));
         }
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var at = chart.Run(0, 2, [.. walk]);
         chart.Run(at, 2, [.. walk]);
         var said = string.Join(", ", walk.Select(n => c.NoteName(n.Item1, n.Item2)));
@@ -142,14 +144,14 @@ internal static class T1
 
     public static IReadOnlyList<Step> Octaves(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = (S: 0, F: 3);
         var up = c.OctaveUp(root.S, root.F);
                 // The shift: where two strings up crosses a pair tuned a third apart (G–B in standard), the octave is a fret further.
         var shifted = Enumerable.Range(0, Math.Max(0, c.Strings - 2)).Select(s => (S: s, Gap: c.Tuning[s + 2] - c.Tuning[s])).FirstOrDefault(x => x.Gap < 10, (S: -1, Gap: 10));
         var dots = new List<FigureDot> { new(root.S, root.F, c.NoteName(root.S, root.F), DotKind.Root), new(root.S, root.F + 12, c.NoteName(root.S, root.F), DotKind.Root) };
         if (up is { } u) dots.Add(new FigureDot(u.String, u.Fret, c.NoteName(u.String, u.Fret), DotKind.Root));
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var pc in new[] { 7, 9, 0, 2 }) // G A C D
         {
@@ -202,7 +204,7 @@ internal static class T1
         ];
     }
 
-    private static NeckFigure ShiftFigure(LessonContext c, int s)
+    private static NeckFigure ShiftFigure(GuitarContext c, int s)
     {
         var f = 2;
         var o = c.OctaveUp(s, f);
@@ -213,12 +215,12 @@ internal static class T1
 
     public static IReadOnlyList<Step> EveryNote(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var cs = new List<FigureDot>();
         for (var s = 0; s < c.Strings; s++)
             for (var f = 0; f <= 12; f++)
                 if (((c.Pitch(s, f) % 12) + 12) % 12 == 0) cs.Add(new FigureDot(s, f, "C", s < 2 ? DotKind.Root : DotKind.Note));
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var d in cs.OrderBy(d => c.Pitch(d.String, d.Fret)).ThenBy(d => d.String))
         {
@@ -249,10 +251,10 @@ internal static class T1
 
     public static IReadOnlyList<Step> WhyTuning(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var pairs = Enumerable.Range(0, c.Strings - 1).Select(s => (S: s, Fret: c.Tuning[s + 1] - c.Tuning[s])).ToArray();
         var odd = pairs.Where(p => p.Fret != 5).ToArray();
-        var chart = b.Chart(60);
+        var chart = b.Guitar.Chart(60);
         var beat = 0.0;
         foreach (var (s, fret) in pairs)
         {

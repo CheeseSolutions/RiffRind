@@ -13,6 +13,9 @@ namespace Fretbuzz.AppCore;
 /// </summary>
 public abstract class InstrumentSupport
 {
+    /// <summary>Who a lesson is built for when the player at <paramref name="player"/> takes it on this kind of instrument.</summary>
+    public abstract Fretbuzz.Learn.LessonContext LessonContext(SettingsStore settings, int player);
+
     public abstract InstrumentKind Kind { get; }
 
     /// <summary>A new gear of <paramref name="instrument"/> as it comes out of the box (no id, name or connection yet).</summary>

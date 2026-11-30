@@ -36,7 +36,7 @@ public sealed class LessonSession : IDisposable
         Context = Lessons.ContextOf(app.Settings, player) with { Misses = app.Progress.Misses(ProfileId) };
         Plan = lesson.Build(Context);
         // Back where the player left it, unless it was finished.
-        var progress = app.Progress.Lesson(ProfileId, lesson.Id);
+        var progress = app.Progress.Lesson(ProfileId, Context.Kind, lesson.Id);
         GoTo(step >= 0 ? step : progress is { Done: false } p ? Math.Clamp(p.Step, 0, Plan.Steps.Count - 1) : 0);
     }
 
@@ -163,7 +163,7 @@ public sealed class LessonSession : IDisposable
     /// <summary>The lesson is done.</summary>
     public void Finish() => Record(null, true);
 
-    private void Record(double? score, bool done) => _app.Progress.RecordLesson(ProfileId, Lesson.Id, Index, score, done, DateTime.Now);
+    private void Record(double? score, bool done) => _app.Progress.RecordLesson(ProfileId, Context.Kind, Lesson.Id, Index, score, done, DateTime.Now);
 
     private void StopAll()
     {

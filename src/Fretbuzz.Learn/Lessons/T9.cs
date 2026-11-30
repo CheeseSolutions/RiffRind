@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -41,7 +42,7 @@ internal static class T9
         T5.Name(pitchClass, new MusicalKey(root, Scale.SoundsMinor(intervals)).PrefersFlats);
 
     /// <summary>The mode's shape from its root at fret <paramref name="fret"/> of the lowest string, up to two octaves above the root.</summary>
-    private static List<ShapeNote> Shape(LessonContext c, int root, int[] intervals, int fret)
+    private static List<ShapeNote> Shape(GuitarContext c, int root, int[] intervals, int fret)
     {
         var all = T10.ThreePerString(c, root, intervals, 0, fret);
         var top = c.Pitch(all[0].String, all[0].Fret) + 24;
@@ -49,7 +50,7 @@ internal static class T9
     }
 
     /// <summary>The shape up and back down in eighths from beat 0; returns the beat after it.</summary>
-    private static double UpAndDown(ChartBuilder chart, List<ShapeNote> shape)
+    private static double UpAndDown(GuitarChartBuilder chart, List<ShapeNote> shape)
     {
         var beat = T10.Run(chart, 0, shape, shape);
         beat = T10.Run(chart, beat, shape, Enumerable.Reverse(shape).Skip(1).SkipLast(1));
@@ -59,16 +60,16 @@ internal static class T9
     }
 
     /// <summary>A mode's run over a drone of its root.</summary>
-    private static ChartBuilder OverDrone(LessonBuilder b, int root, int[] intervals, string name, int fret, double bpm = 80)
+    private static GuitarChartBuilder OverDrone(LessonBuilder b, int root, int[] intervals, string name, int fret, double bpm = 80)
     {
-        var chart = b.Chart(bpm).Scale(root, new Scale(name, intervals));
-        var end = UpAndDown(chart, Shape(b.Context, root, intervals, fret));
+        var chart = b.Guitar.Chart(bpm).Scale(root, new Scale(name, intervals));
+        var end = UpAndDown(chart, Shape(b.Guitar, root, intervals, fret));
         chart.Drone(0, root, Math.Ceiling(end / 4) * 4);
         return chart;
     }
 
     /// <summary>Notes of <paramref name="shape"/> by their place in it (0 the root), each with its length, from beat <paramref name="at"/>.</summary>
-    private static double Line(ChartBuilder chart, double at, List<ShapeNote> shape, params (int Index, double Beats)[] notes)
+    private static double Line(GuitarChartBuilder chart, double at, List<ShapeNote> shape, params (int Index, double Beats)[] notes)
     {
         chart.Hand(at, Math.Max(1, shape.Where(n => n.Fret > 0).Min(n => n.Fret)));
         foreach (var (index, beats) in notes)
@@ -86,8 +87,8 @@ internal static class T9
     /// </summary>
     internal static Song ModeSound(LessonBuilder b, int root, int[] intervals)
     {
-        var c = b.Context;
-        var chart = b.Phrase(150);
+        var c = b.Guitar;
+        var chart = b.Guitar.Phrase(150);
         var drone = c.FretOf(0, root);
         var start = c.Tuning[1];
         while (((start - root) % 12 + 12) % 12 != 0) start++;
@@ -107,7 +108,7 @@ internal static class T9
     private static Question ByEar(LessonBuilder b, Random random, (string Name, int[] Intervals)[] modes)
     {
         var k = random.Next(modes.Length);
-        var root = (b.Context.Tuning[0] + random.Next(8)) % 12;
+        var root = (b.Guitar.Tuning[0] + random.Next(8)) % 12;
         var options = modes.Select(m => ModeName(b, m.Name)).ToArray();
         // The order of the options stays the same: the answer moves, not the list.
         return new Question(b.Ask("ear", "Which is it?"), new Choose(options, k), ModeSound(b, root, modes[k].Intervals), Ear: true);
@@ -116,7 +117,7 @@ internal static class T9
     /// <summary>A quiz: play degree X of a scale (any octave); the shape is shown with only its roots named.</summary>
     private static QuizStep Degrees(LessonBuilder b, string title, string body, int root, string scaleName, int[] scale, List<ShapeNote> shape, int count = 6)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var figure = new NeckFigure(Math.Max(12, shape.Max(n => n.Fret) + 2),
             [.. shape.Select(n => new FigureDot(n.String, n.Fret, n.Interval == 0 ? "1" : "", n.Interval == 0 ? DotKind.Root : DotKind.Note))]);
         return b.Quiz("find", title, body, count, (random, i) =>
@@ -132,7 +133,7 @@ internal static class T9
 
     public static IReadOnlyList<Step> WhatIs(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var parent = T5.RootAt(c, 3);
         var key = new MusicalKey(parent, false);
         var spelled = Harmony.Spelled(key);
@@ -186,17 +187,17 @@ internal static class T9
 
     public static IReadOnlyList<Step> DorianMode(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 5);
         var minor = new MusicalKey(root, true);
         var i = new ChordSymbol(root, ChordQuality.Minor);
         var iv = new ChordSymbol((root + 5) % 12, ChordQuality.Major);
         var shape = Shape(c, root, Dorian, 5);
-        var loop = b.Chart(80).Scale(root, Scale.Dorian);
+        var loop = b.Guitar.Chart(80).Scale(root, Scale.Dorian);
         var end = UpAndDown(loop, shape);
         for (var bar = 0; bar * 4 < end; bar++) loop.Backing(bar * 4, bar % 2 == 0 ? i : iv, 4);
         // A lick over the two chords that leans on the 6 (index 5), the 3rd of the IV.
-        var lick = b.Chart(80).Scale(root, Scale.Dorian);
+        var lick = b.Guitar.Chart(80).Scale(root, Scale.Dorian);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 16.0;
@@ -232,16 +233,16 @@ internal static class T9
 
     public static IReadOnlyList<Step> MixolydianMode(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 5);
         var key = new MusicalKey(root, false);
         var chords = T6.Prog(key, "I ♭VII IV I");
         var shape = Shape(c, root, Mixolydian, 5);
-        var loop = b.Chart(80).Scale(root, Scale.Mixolydian);
+        var loop = b.Guitar.Chart(80).Scale(root, Scale.Mixolydian);
         var end = UpAndDown(loop, shape);
         for (var bar = 0; bar * 4 < end; bar++) loop.Backing(bar * 4, chords[bar % 4], 4);
         // A line through the changes: 1 3 5 ♭7 over I, the ♭7 over ♭VII, the 4 and 6 over IV, home.
-        var riff = b.Chart(80).Scale(root, Scale.Mixolydian);
+        var riff = b.Guitar.Chart(80).Scale(root, Scale.Mixolydian);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 16.0;
@@ -278,13 +279,13 @@ internal static class T9
 
     public static IReadOnlyList<Step> LydianPhrygian(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var lyd = T5.RootAt(c, 3);
         var phr = T5.RootAt(c, 0);
         var lydian = OverDrone(b, lyd, Lydian, "lydian", 3);
         var shape = Shape(c, phr, Phrygian, 0);
         // A phrygian riff on the low strings: the root, the ♭2 above it, the ♭3, back.
-        var riff = b.Chart(90).Scale(phr, Scale.Phrygian);
+        var riff = b.Guitar.Chart(90).Scale(phr, Scale.Phrygian);
         var at = 0.0;
         for (var bar = 0; bar < 3; bar++) at = Line(riff, at, shape, (0, .5), (0, .5), (1, 1), (0, .5), (0, .5), (2, .5), (1, .5));
         Line(riff, at, shape, (0, 4));
@@ -314,7 +315,7 @@ internal static class T9
 
     public static IReadOnlyList<Step> LocrianMode(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var parent = T5.RootAt(c, 3);
         var key = new MusicalKey(parent, false);
         var root = (parent + 11) % 12;
@@ -362,7 +363,7 @@ internal static class T9
 
     public static IReadOnlyList<Step> HarmonicMinorScale(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 5);
         var minor = new MusicalKey(root, true);
         var i = new ChordSymbol(root, ChordQuality.Minor);
@@ -370,7 +371,7 @@ internal static class T9
         var fiveMinor = new ChordSymbol((root + 7) % 12, ChordQuality.Minor);
         // The shape from the 7 below the root, so the lick can end 7 → 1.
         var shape = T10.ThreePerString(c, root, HarmonicMinor, 6, 4);
-        var lick = b.Chart(70).Scale(root, Scale.HarmonicMinor);
+        var lick = b.Guitar.Chart(70).Scale(root, Scale.HarmonicMinor);
         for (var round = 0; round < 2; round++)
         {
             var at = round * 12.0;
@@ -419,7 +420,7 @@ internal static class T9
 
     public static IReadOnlyList<Step> MelodicMinorScale(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 5);
         var chart = OverDrone(b, root, MelodicMinor, "melodic minor", 5);
         var r = Name(root, MelodicMinor, root);

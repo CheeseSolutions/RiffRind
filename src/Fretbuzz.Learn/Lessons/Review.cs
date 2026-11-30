@@ -5,7 +5,7 @@ namespace Fretbuzz.Learn.Lessons;
 
 /// <summary>
 /// A unit's review (docs/learn.md §4, §8): questions from every quiz of the unit's lessons, built for the player's
-/// instrument, more often the kinds they missed (<see cref="LessonContext.Misses"/>), never the same kind twice in a row
+/// instrument, more often the kinds they missed (<see cref="GuitarContext.Misses"/>), never the same kind twice in a row
 /// when there is another.
 /// </summary>
 internal static class Review
@@ -26,11 +26,11 @@ internal static class Review
         // Each lesson's quiz steps, as the lesson builds them for this instrument (its chords fingered as it fingers
         // them; the review's texts are theirs). (The unit's lessons: its own review isn't among them.)
         var quizzes = lessons.Where(l => l.Ready)
-            .SelectMany(l => l.Build(b.Context).Steps.OfType<QuizStep>())
+            .SelectMany(l => l.Build(b.Guitar).Steps.OfType<QuizStep>())
             .Where(q => q.Quiz.Count > 0).ToList();
         if (extra is not null) quizzes.AddRange(extra(b));
         if (quizzes.Count == 0) return [intro];
-        var weights = quizzes.Select(q => 1 + 3 * b.Context.Misses.GetValueOrDefault(q.Title.Key)).ToArray();
+        var weights = quizzes.Select(q => 1 + 3 * b.Guitar.Misses.GetValueOrDefault(q.Title.Key)).ToArray();
         var last = -1;
         return
         [

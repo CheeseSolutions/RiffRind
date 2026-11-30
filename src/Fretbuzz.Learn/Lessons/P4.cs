@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -9,10 +10,10 @@ internal static class P4
 {
     private static readonly LessonView View = Hands with { FingerNumbers = true };
 
-    private static int S(LessonBuilder b) => Math.Min(2, b.Context.Highest);
+    private static int S(LessonBuilder b) => Math.Min(2, b.Guitar.Highest);
 
     /// <summary>A pair: <paramref name="from"/> picked, <paramref name="to"/> sounded by <paramref name="how"/> (none: picked too).</summary>
-    private static ChartBuilder Pair(ChartBuilder chart, double beat, int s, int from, int to, Technique how, double beats = 1)
+    private static GuitarChartBuilder Pair(GuitarChartBuilder chart, double beat, int s, int from, int to, Technique how, double beats = 1)
     {
         chart.Note(beat, s, from, beats, from == 0 ? -1 : from <= to ? 1 : 3, Stroke.Down);
         chart.Note(beat + beats, s, to, beats, to == 0 ? -1 : to >= from ? 3 : 1, how == Technique.None ? Stroke.Up : Stroke.Unknown, how);
@@ -21,7 +22,7 @@ internal static class P4
 
     private static Song Pairs(LessonBuilder b, int from, int to, Technique how, int times = 2)
     {
-        var chart = b.Phrase(80);
+        var chart = b.Guitar.Phrase(80);
         for (var k = 0; k < times; k++) Pair(chart, k * 2, S(b), from, to, how);
         return b.Sound(chart);
     }
@@ -29,10 +30,10 @@ internal static class P4
     public static IReadOnlyList<Step> Hammer(LessonBuilder b)
     {
         var s = S(b);
-        var pairs = b.Chart(70);
+        var pairs = b.Guitar.Chart(70);
         for (var k = 0; k < 8; k++) Pair(pairs, k * 2, s, 5, 7, Technique.HammerOn);
         pairs.Hand(0, 5);
-        var runs = b.Chart(70);
+        var runs = b.Guitar.Chart(70);
         runs.Hand(0, 5);
         for (var k = 0; k < 6; k++)
         {
@@ -63,10 +64,10 @@ internal static class P4
     public static IReadOnlyList<Step> Pull(LessonBuilder b)
     {
         var s = S(b);
-        var pairs = b.Chart(70);
+        var pairs = b.Guitar.Chart(70);
         pairs.Hand(0, 5);
         for (var k = 0; k < 8; k++) Pair(pairs, k * 2, s, 7, 5, Technique.PullOff);
-        var open = b.Chart(70);
+        var open = b.Guitar.Chart(70);
         open.Hand(0, 1);
         for (var k = 0; k < 8; k++) Pair(open, k * 2, s, 3, 0, Technique.PullOff);
         return
@@ -91,7 +92,7 @@ internal static class P4
     }
 
     /// <summary>The A minor pentatonic's two notes on <paramref name="s"/> between frets 5 and 8 (the box every lead player knows).</summary>
-    public static (int Low, int High) Box(LessonContext c, int s)
+    public static (int Low, int High) Box(GuitarContext c, int s)
     {
         int[] scale = [9, 0, 2, 4, 7];
         var frets = Enumerable.Range(5, 4).Where(f => scale.Contains(c.Pitch(s, f) % 12)).ToArray();
@@ -101,35 +102,35 @@ internal static class P4
     public static IReadOnlyList<Step> Trills(LessonBuilder b)
     {
         var s = S(b);
-        var trill = b.Chart(70);
+        var trill = b.Guitar.Chart(70);
         trill.Hand(0, 5);
         trill.Note(0, s, 5, 0.25, 1, Stroke.Down);
         for (var k = 1; k < 32; k++) trill.Note(k * 0.25, s, k % 2 == 0 ? 5 : 7, 0.25, k % 2 == 0 ? 1 : 3, techniques: k % 2 == 0 ? Technique.PullOff : Technique.HammerOn);
         // A legato run in the minor pentatonic box: picked only on each string's first note.
-        var run = b.Chart(70);
+        var run = b.Guitar.Chart(70);
         run.Hand(0, 5);
         var beat = 0.0;
-        var top = Math.Min(3, b.Context.Highest);
+        var top = Math.Min(3, b.Guitar.Highest);
         for (var str = 0; str <= top; str++)
         {
-            var (lo, hi) = Box(b.Context, str);
+            var (lo, hi) = Box(b.Guitar, str);
             run.Note(beat, str, lo, 0.5, 1, Stroke.Down);
             run.Note(beat + 0.5, str, hi, 0.5, hi - lo + 1, techniques: Technique.HammerOn);
             beat += 1;
         }
         for (var str = top; str >= 0; str--)
         {
-            var (lo, hi) = Box(b.Context, str);
+            var (lo, hi) = Box(b.Guitar, str);
             run.Note(beat, str, hi, 0.5, hi - lo + 1, Stroke.Down);
             run.Note(beat + 0.5, str, lo, 0.5, 1, techniques: Technique.PullOff);
             beat += 1;
         }
-        var uneven = b.Phrase(70);
+        var uneven = b.Guitar.Phrase(70);
         var random = new Random(2);
         uneven.Note(0, s, 5, 0.25, 1, Stroke.Down);
         for (var k = 1; k < 16; k++)
             uneven.Note(k * 0.25 + (random.NextDouble() - 0.5) * 0.12, s, k % 2 == 0 ? 5 : 7, 0.25, techniques: k % 2 == 0 ? Technique.PullOff : Technique.HammerOn);
-        var even = b.Phrase(70);
+        var even = b.Guitar.Phrase(70);
         even.Note(0, s, 5, 0.25, 1, Stroke.Down);
         for (var k = 1; k < 16; k++) even.Note(k * 0.25, s, k % 2 == 0 ? 5 : 7, 0.25, techniques: k % 2 == 0 ? Technique.PullOff : Technique.HammerOn);
         return

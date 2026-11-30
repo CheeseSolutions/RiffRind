@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Synth;
 using Fretbuzz.Play.Takes;
@@ -31,7 +32,7 @@ public sealed class LessonTakeTests
         var folder = Directory.CreateTempSubdirectory("fretbuzz-take").FullName;
         try
         {
-            var chart = new ChartBuilder(LessonContext.Standard, 70, countInBars: 0);
+            var chart = GuitarContext.Standard.Phrase(70);
             for (var k = 0; k < 3; k++) chart.Note(k * 3, 3, 7, 2, 3).Bend((0, 0), (0.5, 2), (1.8, 2));
             var song = chart.Build("t", "");
             // The player bends a quarter step short.

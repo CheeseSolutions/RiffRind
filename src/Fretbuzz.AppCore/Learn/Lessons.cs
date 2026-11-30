@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Learn;
 
 namespace Fretbuzz.AppCore;
@@ -6,15 +7,19 @@ namespace Fretbuzz.AppCore;
 public static class Lessons
 {
     /// <summary>
-    /// The instrument a lesson is built for when player <paramref name="player"/> takes it: their gear's instrument and
-    /// tuning, their hand. Someone without a gear gets a guitar in standard tuning.
+    /// The instrument a lesson is built for when player <paramref name="player"/> takes it: their gear's instrument as
+    /// its kind sets a lesson up (<see cref="InstrumentSupport.LessonContext"/>). Someone without a gear gets a guitar in standard tuning.
     /// </summary>
-    public static LessonContext ContextOf(SettingsStore settings, int player)
+    public static LessonContext ContextOf(SettingsStore settings, int player) =>
+        Instruments.Of(settings.Seats, player).LessonContext(settings, player);
+
+    /// <summary>A guitar's or bass's lesson context: the gear's tuning (standard without a gear), the profile's hand.</summary>
+    internal static GuitarContext GuitarContextOf(SettingsStore settings, int player)
     {
         var left = settings.ProfileOf(player).View.Guitar.LeftHanded;
-        if (player >= settings.Seats.Count) return LessonContext.Standard with { LeftHanded = left };
+        if (player >= settings.Seats.Count) return GuitarContext.Standard with { LeftHanded = left };
         var gear = settings.Seats[player].Gear;
-        return new LessonContext(gear.Instrument, [.. settings.Machine.TuningOf(gear).Strings], left);
+        return new GuitarContext(gear.Instrument, [.. settings.Machine.TuningOf(gear).Strings], left);
     }
 
     /// <summary>

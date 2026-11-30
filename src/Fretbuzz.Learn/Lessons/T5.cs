@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -21,7 +22,7 @@ internal static class T5
     internal static readonly LessonView ScaleView = new() { Theory = true, ScalePositions = true, ScaleDegrees = true, FretNumbers = true, GhostHands = true, FingerNumbers = true };
 
     /// <summary>The pitch class at fret <paramref name="fret"/> of the lowest string: a root that puts the shapes low on the neck.</summary>
-    internal static int RootAt(LessonContext c, int fret) => (c.Tuning[0] + fret) % 12;
+    internal static int RootAt(GuitarContext c, int fret) => (c.Tuning[0] + fret) % 12;
 
     internal static string Name(int pitchClass, bool flats = false) => Notes.PitchClass(pitchClass, flats, signs: true);
 
@@ -29,7 +30,7 @@ internal static class T5
     /// A shape played up and back down in eighths from <paramref name="beat"/>, one finger per fret from its lowest
     /// fret (open strings unfingered); returns the beat after it.
     /// </summary>
-    internal static double ShapeRun(ChartBuilder chart, double beat, ScaleShape shape, bool down = true, double step = 0.5)
+    internal static double ShapeRun(GuitarChartBuilder chart, double beat, ScaleShape shape, bool down = true, double step = 0.5)
     {
         var c = chart.Context;
         var low = Math.Max(1, shape.LowFret);
@@ -49,7 +50,7 @@ internal static class T5
     /// <summary>A shape's notes on the neck, labelled by degree (roots gold).</summary>
     internal static NeckFigure ShapeFigure(LessonBuilder b, ScaleShape shape, IReadOnlyList<int> scale, Song? sound = null, bool names = false)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = (c.Pitch(shape.Notes[0].String, shape.Notes[0].Fret) - shape.Notes[0].Interval + 120) % 12;
         var flats = new MusicalKey(root, Scale.SoundsMinor(scale)).PrefersFlats;
         return new NeckFigure(Math.Max(12, shape.HighFret + 2),
@@ -64,7 +65,7 @@ internal static class T5
     /// <summary>A quiz: play degree X of a scale (any octave); the place in the shape is shown after a miss.</summary>
     private static QuizStep PlayDegrees(LessonBuilder b, string title, string body, int root, string scaleName, IReadOnlyList<int> scale, ScaleShape shape, int count = 8)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         return b.Quiz("find", title, body, count, (random, i) =>
         {
             var interval = scale[1 + random.Next(scale.Count - 1)];
@@ -78,12 +79,12 @@ internal static class T5
 
     public static IReadOnlyList<Step> WhatIs(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         // C major along a string where C is within the first three frets.
         var s = Enumerable.Range(0, Math.Min(3, c.Strings)).First(x => c.FretOf(x, 0) <= 3);
         var f = c.FretOf(s, 0);
         var frets = Major.Append(12).Select(i => f + i).ToArray();
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, Math.Max(1, f));
         var beat = 0.0;
         foreach (var fret in frets) chart.Note(beat++, s, fret, 1);
@@ -126,10 +127,10 @@ internal static class T5
 
     public static IReadOnlyList<Step> OnePosition(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = RootAt(c, 3);
         var shape = ScaleShapes.For(c.Tuning, root, Major)[0];
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = ShapeRun(chart, 0, shape);
         ShapeRun(chart, Math.Ceiling(beat) + 1, shape);
         var key = new MusicalKey(root, false);
@@ -198,19 +199,19 @@ internal static class T5
 
     public static IReadOnlyList<Step> MinorPentatonic(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = RootAt(c, 5);
         var open = RootAt(c, 0);
         var shape = ScaleShapes.For(c.Tuning, root, MinorPenta)[0];
         var low = ScaleShapes.For(c.Tuning, open, MinorPenta)[0];
-        var box = b.Chart(70);
+        var box = b.Guitar.Chart(70);
         var beat = ShapeRun(box, 0, shape);
         ShapeRun(box, Math.Ceiling(beat) + 1, shape);
-        var lowBox = b.Chart(70);
+        var lowBox = b.Guitar.Chart(70);
         beat = ShapeRun(lowBox, 0, low);
         ShapeRun(lowBox, Math.Ceiling(beat) + 1, low);
         // Call and response: a phrase up from the root, answered by one that falls back to it.
-        var lick = b.Chart(80);
+        var lick = b.Guitar.Chart(80);
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         lick.Hand(0, shape.LowFret);
         for (var round = 0; round < 2; round++)
@@ -245,7 +246,7 @@ internal static class T5
     /// <summary>A scale's notes from its home up an octave, ending on the home's chord: the ending decides where home is.</summary>
     private static Song HomeRun(LessonBuilder b, int home, bool minor, IReadOnlyList<(int String, int Fret)> notes)
     {
-        var chart = b.Phrase(90);
+        var chart = b.Guitar.Phrase(90);
         for (var i = 0; i < notes.Count; i++) chart.Note(i, notes[i].String, notes[i].Fret, 1);
         chart.Chord(notes.Count, new ChordSymbol(home, ChordQuality.Triad(minor)), 3);
         return b.Sound(chart);
@@ -253,11 +254,11 @@ internal static class T5
 
     public static IReadOnlyList<Step> NaturalMinor(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var major = RootAt(c, 3);
         var minor = new MusicalKey(major, false).Relative.Tonic;
         var shape = ScaleShapes.For(c.Tuning, minor, Minor)[0];
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = ShapeRun(chart, 0, shape);
         beat = ShapeRun(chart, Math.Ceiling(beat) + 1, shape);
         // Over a drone of the minor root: it is home.
@@ -302,7 +303,7 @@ internal static class T5
 
     public static IReadOnlyList<Step> MajorPentatonic(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var minor = RootAt(c, 5);
         var major = new MusicalKey(minor, true).Relative.Tonic;
         // The relative minor's box 1, its degrees counted from the major root.
@@ -310,7 +311,7 @@ internal static class T5
         var shape = box with { Notes = [.. box.Notes.Select(n => n with { Interval = (n.Interval + 9) % 12 })] };
         var byPitch = shape.Notes.OrderBy(n => c.Pitch(n.String, n.Fret)).ToList();
         var firstRoot = byPitch.FindIndex(n => n.Interval == 0);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, shape.LowFret).Scale(major, Scale.MajorPentatonic);
         var beat = 0.0;
         // From the major root up to the top, back down to the root.
@@ -321,7 +322,7 @@ internal static class T5
             beat += 0.5;
         }
         // A country-ish lick: 6 slid up to the root, 2 3, then 5 down to 3 and home.
-        var lick = b.Chart(80);
+        var lick = b.Guitar.Chart(80);
         lick.Hand(0, shape.LowFret).Scale(major, Scale.MajorPentatonic);
         var six = byPitch.Skip(firstRoot).First(n => n.Interval == 9);
         var line = byPitch.Skip(firstRoot).Where(n => n.Interval is 0 or 2 or 4 or 7).Take(5).ToList();
@@ -363,7 +364,7 @@ internal static class T5
 
     public static IReadOnlyList<Step> BluesScale(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = RootAt(c, 5);
         var shape = ScaleShapes.For(c.Tuning, root, MinorPenta)[0];
         var blues = ScaleShapes.For(c.Tuning, root, Blues)[0];
@@ -371,7 +372,7 @@ internal static class T5
         // The 4 on the third string up: bent a half step it is the blue note, then released and down to the root.
         var four = byPitch.Skip(4).First(n => n.Interval == 5);
         var lower = byPitch.Where(n => c.Pitch(n.String, n.Fret) < c.Pitch(four.String, four.Fret)).ToList();
-        var lick = b.Chart(70);
+        var lick = b.Guitar.Chart(70);
         lick.Hand(0, shape.LowFret);
         for (var round = 0; round < 2; round++)
         {
@@ -382,9 +383,9 @@ internal static class T5
             down = down.Take(down.FindIndex(n => n.Interval == 0) + 1).ToList();
             for (var k = 0; k < down.Count; k++) lick.Note(at + 2 + k, down[k].String, down[k].Fret, k == down.Count - 1 ? 2 : 1, Finger(down[k].Fret, shape.LowFret));
         }
-        var run = b.Chart(70);
+        var run = b.Guitar.Chart(70);
         var beat = ShapeRun(run, 0, blues);
-        var sound = b.Phrase(70).Note(0, four.String, four.Fret, 2).Bend((0, 0), (0.5, 1), (1.5, 1));
+        var sound = b.Guitar.Phrase(70).Note(0, four.String, four.Fret, 2).Bend((0, 0), (0.5, 1), (1.5, 1));
         return
         [
             b.Read("what", "The blue note",
@@ -415,10 +416,10 @@ internal static class T5
 
     public static IReadOnlyList<Step> FiveBoxes(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = RootAt(c, 0);
         var shapes = ScaleShapes.For(c.Tuning, root, MinorPenta).Where(s => s.HighFret <= 15).ToList();
-        var all = b.Chart(70);
+        var all = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var shape in shapes) beat = Math.Ceiling(ShapeRun(all, beat, shape, down: false)) + 1;
         // A backing loop under it: i, ♭VII, ♭VI, ♭VII, a bar each.
@@ -430,7 +431,7 @@ internal static class T5
         ];
         for (var bar = 0; bar * 4 < beat; bar++) all.Backing(bar * 4, loop[bar % 4], 4);
         // Box 1 into box 2: up box 1, slide up the top string into box 2, down box 2.
-        var join = b.Chart(70);
+        var join = b.Guitar.Chart(70);
         beat = ShapeRun(join, 0, shapes[0], down: false);
         var two = shapes[1].Notes.OrderByDescending(n => c.Pitch(n.String, n.Fret)).ToList();
         join.Hand(beat, shapes[1].LowFret);
@@ -469,11 +470,11 @@ internal static class T5
 
     public static IReadOnlyList<Step> Caged(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = RootAt(c, 3);
         var shapes = ScaleShapes.For(c.Tuning, root, Major).Where(s => s.HighFret <= 15).ToList();
         var standard = ScaleShapes.IsStandardSix(c.Tuning);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = ShapeRun(chart, 0, shapes[0], down: false);
         // Joined: the second shape down from its top.
         var top = shapes[1].Notes.OrderByDescending(n => c.Pitch(n.String, n.Fret)).ToList();
@@ -483,7 +484,7 @@ internal static class T5
             chart.Note(beat, n.String, n.Fret, 0.5, Finger(n.Fret, shapes[1].LowFret));
             beat += 0.5;
         }
-        var each = b.Chart(70);
+        var each = b.Guitar.Chart(70);
         beat = 0;
         foreach (var shape in shapes) beat = Math.Ceiling(ShapeRun(each, beat, shape, down: false)) + 1;
         var key = new MusicalKey(root, false);

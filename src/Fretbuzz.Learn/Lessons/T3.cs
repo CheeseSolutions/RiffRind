@@ -1,3 +1,5 @@
+using Fretbuzz.Learn.Guitar;
+
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
 
@@ -13,7 +15,7 @@ internal static class T3
     /// <summary>Two notes, <paramref name="semitones"/> apart, from (s, fret): on the same string, labelled 1 and the interval.</summary>
     private static NeckFigure Pair(LessonBuilder b, int s, int fret, int semitones, bool across = false, bool named = true)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var upper = across ? Across(c, s, fret, semitones) : (s, fret + semitones);
         var frets = Math.Max(7, Math.Max(fret, upper.Item2) + 2);
         return new NeckFigure(frets,
@@ -25,17 +27,17 @@ internal static class T3
     /// <summary>The interval up from (s, fret), then turned over: the upper note, then the lower one an octave up.</summary>
     private static Songs.Song TurnedOver(LessonBuilder b, int s, int fret, int semitones)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var upper = Across(c, s, fret, semitones);
-        var octave = Where(c, c.Pitch(s, fret) + 12, upper.Item1) ?? (s, fret + 12);
-        var chart = new ChartBuilder(c, 70, countInBars: 0);
+        var octave = c.Where(c.Pitch(s, fret) + 12, upper.Item1) ?? (s, fret + 12);
+        var chart = c.Phrase(70);
         chart.Note(0, s, fret, 1.5).Note(1.5, upper.Item1, upper.Item2, 2.5);
         chart.Note(5, upper.Item1, upper.Item2, 1.5).Note(6.5, octave.String, octave.Fret, 2.5);
         return chart.Build(b.LessonId, "");
     }
 
     /// <summary>Where the note <paramref name="semitones"/> above (s, fret) lies on the next string up (or the same one when there is none or it would lie below the nut).</summary>
-    private static (int, int) Across(LessonContext c, int s, int fret, int semitones)
+    private static (int, int) Across(GuitarContext c, int s, int fret, int semitones)
     {
         if (s + 1 > c.Highest) return (s, fret + semitones);
         var f = c.Pitch(s, fret) + semitones - c.Tuning[s + 1];
@@ -48,10 +50,10 @@ internal static class T3
     /// </summary>
     private static Songs.Song Both(LessonBuilder b, (int String, int Fret) low, (int String, int Fret) high)
     {
-        var c = b.Context;
-        var chart = new ChartBuilder(c, 70, countInBars: 0);
+        var c = b.Guitar;
+        var chart = c.Phrase(70);
         chart.Note(0, low.String, low.Fret, 2).Note(2, high.String, high.Fret, 2);
-        var together = high.String != low.String ? high : Where(c, c.Pitch(high.String, high.Fret), low.String + 1) ?? high;
+        var together = high.String != low.String ? high : c.Where(c.Pitch(high.String, high.Fret), low.String + 1) ?? high;
         if (together.String != low.String)
             chart.Note(4.5, low.String, low.Fret, 3).Note(4.5, together.String, together.Fret, 3);
         return chart.Build(b.LessonId, "");
@@ -60,7 +62,7 @@ internal static class T3
     /// <summary>A quiz: the interval of one of <paramref name="kinds"/> above a note low on the neck, played.</summary>
     private static QuizStep PlayAbove(LessonBuilder b, string name, string title, string body, int count, int[] kinds)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         return b.Quiz(name, title, body, count, (random, i) =>
         {
             var semis = kinds[i % kinds.Length];
@@ -76,7 +78,7 @@ internal static class T3
     /// <summary>A quiz: which interval do two dots make? Chosen from <paramref name="kinds"/>.</summary>
     private static QuizStep NameShape(LessonBuilder b, string name, string title, string body, int count, int[] kinds, bool across)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         return b.Quiz(name, title, body, count, (random, i) =>
         {
             var semis = kinds[random.Next(kinds.Length)];
@@ -89,14 +91,14 @@ internal static class T3
     }
 
     /// <summary>The lowest string a fourth below the next (the low string in standard tuning, the next one in drop D).</summary>
-    private static int Base(LessonContext c) => Enumerable.Range(0, c.Strings - 1).FirstOrDefault(x => c.Tuning[x + 1] - c.Tuning[x] == 5);
+    private static int Base(GuitarContext c) => Enumerable.Range(0, c.Strings - 1).FirstOrDefault(x => c.Tuning[x + 1] - c.Tuning[x] == 5);
 
     public static IReadOnlyList<Step> WhatIs(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = 0;
         var f = 3;
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var n in new[] { 2, 4, 5, 7 })
         {
@@ -131,10 +133,10 @@ internal static class T3
 
     public static IReadOnlyList<Step> Seconds(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = Base(c);
         var f = 3;
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var n in new[] { 1, 2, 3, 4 })
         {
@@ -162,10 +164,10 @@ internal static class T3
 
     public static IReadOnlyList<Step> Fifths(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = Base(c);
         var f = 3;
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var pc in new[] { 9, 0, 2, 7 })
         {
@@ -197,10 +199,10 @@ internal static class T3
 
     public static IReadOnlyList<Step> Sixths(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = Base(c);
         var f = 3;
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var n in new[] { 8, 9, 10, 11, 6 })
         {
@@ -230,7 +232,7 @@ internal static class T3
 
     public static IReadOnlyList<Step> Shapes(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var f = 3;
         int[] all = [2, 3, 4, 5, 6, 7, 9, 10, 12];
         // A pair of strings a fourth apart (A–D in standard and drop tunings), and the pair a third apart if there is one.
@@ -258,7 +260,7 @@ internal static class T3
 
     public static IReadOnlyList<Step> Inversions(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var r = Base(c);
         var f = 3;
         return
@@ -286,7 +288,7 @@ internal static class T3
                 var (s, qf) = LowNote(c, random);
                 var pitch = c.Pitch(s, qf) + 14;
                 return new Question(b.Ask("ninth", "Play the ninth above this {note}.", Arg("note", c.NoteName(s, qf))),
-                    new PlayNote(pitch, false, Where(c, pitch, s + 1)), b.Sound([(s, qf)], 70, 2), Dot(c, s, qf, 9));
+                    new PlayNote(pitch, false, c.Where(pitch, s + 1)), b.Sound([(s, qf)], 70, 2), Dot(c, s, qf, 9));
             }),
         ];
     }

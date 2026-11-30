@@ -330,7 +330,7 @@ Song OpenForFingering(string what)
     if (!what.StartsWith("lesson:")) return formats.OpenAsPlayed(what);
     var parts = what.Split(':');
     var lesson = Fretbuzz.Learn.Curriculum.Find(parts[1]) ?? throw new ArgumentException($"no lesson {parts[1]}");
-    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+    var steps = lesson.Build(Fretbuzz.Learn.Guitar.GuitarContext.Standard).Steps;
     for (var k = 0; k < steps.Count; k++) Console.Error.WriteLine($"  step {k}: {steps[k].GetType().Name} {steps[k].Title.Key}");
     var step = parts.Length > 2 ? steps[int.Parse(parts[2])] : steps.First(x => x is Fretbuzz.Learn.WatchStep);
     return step switch

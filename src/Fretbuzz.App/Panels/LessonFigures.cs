@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Ui.Guitar;
 using System.Numerics;
 using Fretbuzz.Learn;
@@ -15,8 +16,8 @@ internal static class LessonFigures
     /// <summary>The figure's height for <paramref name="width"/> units of width.</summary>
     public static float Height(Figure figure, LessonContext context, float width) => figure switch
     {
-        NeckFigure => Math.Min(Gui.FretboardHeight(context.Strings), width * 0.42f),
-        TabFigure => 26 * context.Strings + 20,
+        NeckFigure => Math.Min(Gui.FretboardHeight(Guitar(context).Strings), width * 0.42f),
+        TabFigure => 26 * Guitar(context).Strings + 20,
         ChordFigure => Math.Min(240, width * 0.5f),
         RhythmFigure => 130,
         KeyFigure => Math.Min(360, width * 0.62f),
@@ -25,13 +26,16 @@ internal static class LessonFigures
     };
 
     /// <param name="sounding">The dot being played now (−1: none), drawn brighter.</param>
+    // Necks, tabs and chord boxes are a guitar lesson's figures: they are drawn for its guitar.
+    private static GuitarContext Guitar(LessonContext context) => (GuitarContext)context;
+
     public static void Draw(Gui ui, RectF area, Figure figure, LessonContext context, StringPalette palette, bool lowStringOnTop, int sounding = -1)
     {
         switch (figure)
         {
-            case NeckFigure neck: DrawNeck(ui, area, neck, context, palette, lowStringOnTop, sounding); break;
-            case TabFigure tab: DrawTab(ui, area, tab, context, palette, sounding); break;
-            case ChordFigure chords: DrawChords(ui, area, chords, context, sounding); break;
+            case NeckFigure neck: DrawNeck(ui, area, neck, Guitar(context), palette, lowStringOnTop, sounding); break;
+            case TabFigure tab: DrawTab(ui, area, tab, Guitar(context), palette, sounding); break;
+            case ChordFigure chords: DrawChords(ui, area, chords, Guitar(context), sounding); break;
             case RhythmFigure rhythm: DrawRhythm(ui, area, rhythm, sounding); break;
             case KeyFigure key: DrawKey(ui, area, key, sounding); break;
             case ScaleFigure scale: DrawScale(ui, area, scale, sounding); break;
@@ -119,7 +123,7 @@ internal static class LessonFigures
         }
     }
 
-    private static void DrawChords(Gui ui, RectF area, ChordFigure figure, LessonContext context, int sounding)
+    private static void DrawChords(Gui ui, RectF area, ChordFigure figure, GuitarContext context, int sounding)
     {
         var count = Math.Max(1, figure.Chords.Count);
         var w = Math.Min(area.W / count, area.H * 0.9f);
@@ -184,7 +188,7 @@ internal static class LessonFigures
         }
     }
 
-    private static void DrawNeck(Gui ui, RectF area, NeckFigure figure, LessonContext context, StringPalette palette, bool lowStringOnTop, int sounding)
+    private static void DrawNeck(Gui ui, RectF area, NeckFigure figure, GuitarContext context, StringPalette palette, bool lowStringOnTop, int sounding)
     {
         var theme = ui.Theme;
         var strings = context.Strings;
@@ -212,7 +216,7 @@ internal static class LessonFigures
         }
     }
 
-    private static void DrawTab(Gui ui, RectF area, TabFigure figure, LessonContext context, StringPalette palette, int sounding)
+    private static void DrawTab(Gui ui, RectF area, TabFigure figure, GuitarContext context, StringPalette palette, int sounding)
     {
         var theme = ui.Theme;
         var strings = context.Strings;

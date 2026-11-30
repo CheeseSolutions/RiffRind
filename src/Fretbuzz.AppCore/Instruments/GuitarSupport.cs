@@ -10,6 +10,8 @@ namespace Fretbuzz.AppCore;
 /// <summary>Guitars and basses: tuned strings on an audio input, listened to.</summary>
 public sealed class GuitarSupport : InstrumentSupport
 {
+    public override Fretbuzz.Learn.LessonContext LessonContext(SettingsStore settings, int player) => Lessons.GuitarContextOf(settings, player);
+
     public override InstrumentKind Kind => InstrumentKind.Guitar;
 
     public override Gear NewGear(Instrument instrument) =>

@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.App.Panels;
@@ -24,7 +25,7 @@ internal sealed class ReferenceScreen : IScreen
     public enum Page { Chords, Scales, Intervals, Keys }
 
     private readonly ShellContext _shell;
-    private readonly LessonContext _context;
+    private readonly GuitarContext _context;
     private readonly LessonBuilder _b;
     private readonly string[] _pages, _kinds, _scales, _shapes, _labels, _strings, _frets, _intervals, _modes;
     private int _page, _root, _kind, _scale, _shape, _label, _string, _fret = 3, _interval = 7, _mode;
@@ -39,7 +40,8 @@ internal sealed class ReferenceScreen : IScreen
     {
         _shell = shell;
         _page = (int)page;
-        _context = Lessons.ContextOf(shell.App.Settings, 0);
+        // (The reference is the guitar's: chords, scales and intervals on a neck. The first player's, or a standard one.)
+        _context = Lessons.ContextOf(shell.App.Settings, 0) as GuitarContext ?? GuitarContext.Standard;
         _b = new LessonBuilder("reference", _context);
         _pages = [shell.T("reference.chords"), shell.T("reference.scales"), shell.T("reference.intervals"), shell.T("reference.keys")];
         _kinds = [.. ChordQuality.All.Select(q => q.Suffix.Length == 0 ? shell.T("reference.kind.major") : q.Suffix == "m" ? shell.T("reference.kind.minor") : q.Suffix)];

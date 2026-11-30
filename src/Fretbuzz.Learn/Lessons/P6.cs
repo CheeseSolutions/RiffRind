@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -13,25 +14,25 @@ internal static class P6
     private static readonly LessonView View = Hands with { FingerNumbers = true };
 
     /// <summary>The string bends are played on: the G string on a guitar (the 4th lowest), the highest on anything with fewer.</summary>
-    private static int BendString(LessonContext c) => Math.Min(3, c.Highest);
+    private static int BendString(GuitarContext c) => Math.Min(3, c.Highest);
 
     /// <summary>A bend of <paramref name="semitones"/> from <paramref name="fret"/> on the bend string: up over half a beat, held.</summary>
-    private static ChartBuilder Bent(ChartBuilder chart, double beat, LessonContext c, int fret, double semitones, double beats = 2, double up = 0.5) =>
+    private static GuitarChartBuilder Bent(GuitarChartBuilder chart, double beat, GuitarContext c, int fret, double semitones, double beats = 2, double up = 0.5) =>
         chart.Note(beat, BendString(c), fret, beats, 3, Stroke.Down).Bend((0, 0), (up, semitones), (beats - 0.2, semitones));
 
     private static Song Bends(LessonBuilder b, double semitones, int times = 2, double up = 0.5)
     {
-        var p = b.Phrase(80);
-        for (var k = 0; k < times; k++) Bent(p, k * 2.5, b.Context, 7, semitones, 2, up);
+        var p = b.Guitar.Phrase(80);
+        for (var k = 0; k < times; k++) Bent(p, k * 2.5, b.Guitar, 7, semitones, 2, up);
         return b.Sound(p);
     }
 
     /// <summary>Fret the target, then bend up to it from below: the ear learns where the bend goes.</summary>
-    private static ChartBuilder TargetThenBend(LessonBuilder b, double semitones)
+    private static GuitarChartBuilder TargetThenBend(LessonBuilder b, double semitones)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 5);
         var target = 7 + (int)Math.Round(semitones);
         for (var k = 0; k < 4; k++)
@@ -44,7 +45,7 @@ internal static class P6
 
     public static IReadOnlyList<Step> HalfStep(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
         return
         [
@@ -81,18 +82,18 @@ internal static class P6
 
     public static IReadOnlyList<Step> Release(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 5);
         for (var k = 0; k < 4; k++)
         {
             chart.Note(k * 4, s, 7, 3, 3, Stroke.Down).Bend((0, 0), (0.5, 2), (1.5, 2), (2.2, 0));
             chart.Note(k * 4 + 3, s, 5, 1, 1, techniques: Technique.PullOff);
         }
-        var p = b.Phrase(80);
+        var p = b.Guitar.Phrase(80);
         p.Note(0, s, 7, 3, 3, Stroke.Down).Bend((0, 0), (0.5, 2), (1.5, 2), (2.2, 0));
-        var held = b.Phrase(80);
+        var held = b.Guitar.Phrase(80);
         held.Note(0, s, 7, 3, 3, Stroke.Down).Bend((0, 0), (0.5, 2), (1.5, 2), (1.55, 0));
         return
         [
@@ -109,7 +110,7 @@ internal static class P6
     /// <summary>Vibrato written as a bend that wobbles: <paramref name="rate"/> swings a second, <paramref name="width"/> semitones, a little irregular when <paramref name="jitter"/>.</summary>
     private static Song Wobble(LessonBuilder b, double rate, double width, double jitter = 0, double from = 0)
     {
-        var p = b.Phrase(60);
+        var p = b.Guitar.Phrase(60);
         var points = new List<(double, double)> { (0, from), (0.3, from) };
         var random = new Random(4);
         var beat = 0.3;
@@ -122,15 +123,15 @@ internal static class P6
             beat += half;
             points.Add((beat, from));
         }
-        p.Note(0, BendString(b.Context), 7, 3.5, 3, Stroke.Down).Bend([.. points]);
+        p.Note(0, BendString(b.Guitar), 7, 3.5, 3, Stroke.Down).Bend([.. points]);
         return b.Sound(p);
     }
 
     public static IReadOnlyList<Step> Vibrato(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
-        var chart = b.Chart(60);
+        var chart = b.Guitar.Chart(60);
         chart.Hand(0, 5);
         for (var k = 0; k < 4; k++) chart.Note(k * 4, s, 7, 3.5, 3, Stroke.Down, Technique.Vibrato);
         return
@@ -153,14 +154,14 @@ internal static class P6
 
     public static IReadOnlyList<Step> PreBend(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 5);
         for (var k = 0; k < 4; k++) chart.Note(k * 4, s, 7, 3, 3, Stroke.Down).Bend((0, 2), (1, 2), (1.8, 0));
-        var p = b.Phrase(80);
+        var p = b.Guitar.Phrase(80);
         p.Note(0, s, 7, 3, 3, Stroke.Down).Bend((0, 2), (1, 2), (1.8, 0));
-        var scoop = b.Phrase(80);
+        var scoop = b.Guitar.Phrase(80);
         scoop.Note(0, s, 7, 3, 3, Stroke.Down).Bend((0, 0), (0.2, 2), (1, 2), (1.8, 0));
         return
         [
@@ -177,14 +178,14 @@ internal static class P6
 
     public static IReadOnlyList<Step> Unison(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
         var up = Math.Min(s + 1, c.Highest);
         var target = c.Pitch(s, 7) + 2;
         var fret = Math.Max(0, target - c.Tuning[up]);
         Song Pair(double semitones)
         {
-            var p = b.Phrase(80);
+            var p = b.Guitar.Phrase(80);
             for (var k = 0; k < 2; k++)
             {
                 p.Note(k * 3, up, fret, 2.5, 1, Stroke.Down);
@@ -192,7 +193,7 @@ internal static class P6
             }
             return b.Sound(p);
         }
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, Math.Max(1, fret));
         for (var k = 0; k < 4; k++)
         {
@@ -216,12 +217,12 @@ internal static class P6
 
     public static IReadOnlyList<Step> BentVibrato(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = BendString(c);
         // Up a whole step, then the vibrato hangs from the bent pitch: down a little and back.
         Song Held(double width, double jitter)
         {
-            var p = b.Phrase(60);
+            var p = b.Guitar.Phrase(60);
             var points = new List<(double, double)> { (0, 0), (0.4, 2), (0.6, 2) };
             var random = new Random(5);
             var beat = 0.6;
@@ -236,7 +237,7 @@ internal static class P6
             p.Note(0, s, 7, 3.5, 3, Stroke.Down).Bend([.. points]);
             return b.Sound(p);
         }
-        var chart = b.Chart(60);
+        var chart = b.Guitar.Chart(60);
         chart.Hand(0, 5);
         for (var k = 0; k < 4; k++) chart.Note(k * 4, s, 7, 3.5, 3, Stroke.Down, Technique.Vibrato).Bend((0, 0), (0.5, 2), (3.3, 2));
         return

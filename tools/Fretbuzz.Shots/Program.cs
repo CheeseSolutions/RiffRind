@@ -55,7 +55,7 @@ static Fretbuzz.Songs.Song LessonSong(string what)
 {
     var parts = what.Split(':');
     var lesson = Fretbuzz.Learn.Curriculum.Find(parts[1]) ?? throw new ArgumentException($"no lesson {parts[1]}");
-    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+    var steps = lesson.Build(Fretbuzz.Learn.Guitar.GuitarContext.Standard).Steps;
     var step = parts.Length > 2 ? steps[int.Parse(parts[2])] : steps.First(x => x is Fretbuzz.Learn.WatchStep);
     return step switch
     {

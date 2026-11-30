@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Learn.Index;
 using Fretbuzz.Music;
@@ -7,12 +8,12 @@ namespace Fretbuzz.Learn.Tests;
 
 public sealed class IndexTests
 {
-    private static readonly LessonContext C = LessonContext.Standard;
+    private static readonly GuitarContext C = GuitarContext.Standard;
 
     /// <summary>A chart with two sections: power chords, then an easy riff with a gallop.</summary>
     private static Song TwoSections()
     {
-        var chart = new ChartBuilder(C, 100, countInBars: 0);
+        var chart = C.Phrase(100);
         for (var beat = 0; beat < 16; beat++) chart.Chord(beat, "E5", [0, 2, 2], [-1, 1, 1]);
         for (var beat = 16; beat < 32; beat++)
         {
@@ -112,7 +113,7 @@ public sealed class IndexTests
 
 public sealed class FigureSoundTests
 {
-    private static readonly LessonContext C = LessonContext.Standard;
+    private static readonly GuitarContext C = GuitarContext.Standard;
 
     private static Figure FigureOf(string lesson, string title)
     {

@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
@@ -43,14 +44,11 @@ internal static class Common
 
     public static ChordSymbol Chord(string name) => ChordSymbol.Parse(name) ?? throw new ArgumentException(name);
 
-    /// <summary>Sounds are made on a guitar: on a bass, chords would be roots only, so chord sounds use a standard guitar.</summary>
-    public static LessonContext SoundContext(LessonContext c) => c.IsBass ? LessonContext.Standard : c;
-
     /// <summary>Chord boxes for <paramref name="names"/> on this instrument (the easiest fingering each), with their sound.</summary>
     /// On a bass the boxes are a standard guitar's (the lessons say so).
     public static ChordFigure Boxes(LessonBuilder b, params string[] names)
     {
-        var c = SoundContext(b.Context);
+        var c = b.Guitar.Sounds;
         var list = new List<(string, ChordFingering)>();
         var chords = new List<ChordSymbol>();
         foreach (var name in names)
@@ -69,7 +67,7 @@ internal static class Common
     /// How a lesson fingers <paramref name="chord"/>: the easiest way, or with <paramref name="barre"/> a closed shape
     /// (no open strings) as low on the neck as there is one.
     /// </summary>
-    public static ChordFingering? Shape(LessonContext c, ChordSymbol chord, bool barre = false)
+    public static ChordFingering? Shape(GuitarContext c, ChordSymbol chord, bool barre = false)
     {
         if (c.IsBass) return null;
         if (!barre) return c.Fingering(chord);
@@ -78,7 +76,7 @@ internal static class Common
     }
 
     /// <summary>Strums chord <paramref name="name"/> with <paramref name="pattern"/> (beats from the bar's start, down on whole beats, up between) for <paramref name="bars"/> bars from <paramref name="bar"/>.</summary>
-    public static void Strum(ChartBuilder chart, int bar, int bars, ChordSymbol chord, ReadOnlySpan<double> pattern, int beatsPerBar = 4, bool barre = false)
+    public static void Strum(GuitarChartBuilder chart, int bar, int bars, ChordSymbol chord, ReadOnlySpan<double> pattern, int beatsPerBar = 4, bool barre = false)
     {
         var c = chart.Context;
         for (var k = 0; k < bars; k++)
@@ -109,7 +107,7 @@ internal static class Common
     /// <summary>Chords strummed in <paramref name="pattern"/>, a bar each, for a figure's sound (on a standard guitar on a bass).</summary>
     public static Song StrumSound(LessonBuilder b, ReadOnlySpan<double> pattern, double bpm, params string[] chords)
     {
-        var chart = new ChartBuilder(SoundContext(b.Context), bpm, countInBars: 0);
+        var chart = b.Guitar.Sounds.Phrase(bpm);
         for (var i = 0; i < chords.Length; i++) Strum(chart, i, 1, Chord(chords[i]), pattern);
         return chart.Build(b.LessonId, "");
     }
@@ -118,8 +116,8 @@ internal static class Common
     public static Song ArpeggioSound(LessonBuilder b, double bpm, out double[] starts, params string[] chords)
     {
         var at = new List<double>();
-        var c = SoundContext(b.Context);
-        var chart = new ChartBuilder(c, bpm, countInBars: 0);
+        var c = b.Guitar.Sounds;
+        var chart = c.Phrase(bpm);
         var beat = 0.0;
         foreach (var name in chords)
         {
@@ -144,8 +142,8 @@ internal static class Common
     /// </summary>
     public static Song PulseSound(LessonBuilder b, ReadOnlySpan<double> low, ReadOnlySpan<double> high, int beatsPerBar = 4, int bars = 2, double bpm = 80)
     {
-        var chart = new ChartBuilder(b.Context, bpm, beatsPerBar, countInBars: 0);
-        var up = Math.Min(2, b.Context.Highest);
+        var chart = b.Guitar.Phrase(bpm, beatsPerBar);
+        var up = Math.Min(2, b.Guitar.Highest);
         for (var k = 0; k < bars; k++)
         {
             foreach (var p in low) chart.Note(k * beatsPerBar + p, 0, 0, 0.4);
@@ -160,7 +158,7 @@ internal static class Common
     /// <summary>The same pattern on an open string, for a rhythm figure's sound.</summary>
     public static Song RhythmSound(LessonBuilder b, ReadOnlySpan<double> pattern, int beatsPerBar = 4, int bars = 1, double bpm = 80)
     {
-        var chart = new ChartBuilder(b.Context, bpm, beatsPerBar, countInBars: 0);
+        var chart = b.Guitar.Phrase(bpm, beatsPerBar);
         for (var k = 0; k < bars; k++)
             for (var i = 0; i < pattern.Length; i++)
             {
@@ -186,20 +184,9 @@ internal static class Common
     public static IOrderedEnumerable<T> Shuffled<T>(this IEnumerable<T> items, Random random) => items.OrderBy(_ => random.Next());
 
     /// <summary>A note picked low on the neck: string 0–1 (the root strings), fret 1–7.</summary>
-    public static (int String, int Fret) LowNote(LessonContext c, Random random) => (random.Next(Math.Min(2, c.Strings)), 1 + random.Next(7));
+    public static (int String, int Fret) LowNote(GuitarContext c, Random random) => (random.Next(Math.Min(2, c.Strings)), 1 + random.Next(7));
 
     /// <summary>A neck figure with one root dot named by its note, and the strings around it lit.</summary>
-    public static NeckFigure Dot(LessonContext c, int s, int fret, int frets = 12) =>
+    public static NeckFigure Dot(GuitarContext c, int s, int fret, int frets = 12) =>
         new(Math.Max(frets, fret + 2), [new FigureDot(s, fret, c.NoteName(s, fret), DotKind.Root)], Lit: [s]);
-
-    /// <summary>A note where it sounds <paramref name="pitch"/>, on the lowest string from <paramref name="from"/> up that reaches it within 12 frets.</summary>
-    public static (int String, int Fret)? Where(LessonContext c, int pitch, int from = 0)
-    {
-        for (var s = from; s < c.Strings; s++)
-        {
-            var f = pitch - c.Tuning[s];
-            if (f is >= 0 and <= 12) return (s, f);
-        }
-        return null;
-    }
 }

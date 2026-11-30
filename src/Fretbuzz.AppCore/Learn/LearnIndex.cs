@@ -166,7 +166,7 @@ public sealed class LearnIndex
     /// The sections of the player's songs that answer <paramref name="queries"/>, best first, one per song, at most
     /// <paramref name="count"/>: for <paramref name="context"/>'s instrument, ranked by how much the section is about it,
     /// how plain it is (<paramref name="plain"/>: how much other techniques count against it, <see cref="CheckOutStep.Plain"/>),
-    /// whether it can be played as the gear is tuned, has audio, was played before (a mix of known and new songs) and how
+    /// whether it can be played as the gear is set up (<see cref="LessonContext.Fit"/>), has audio, was played before (a mix of known and new songs) and how
     /// hard it is; different artists first.
     /// </summary>
     /// <param name="audio">Only songs with their own audio.</param>
@@ -186,15 +186,13 @@ public sealed class LearnIndex
             var songPlayed = played.Keys.Any(k => k.StartsWith(key + "|", StringComparison.Ordinal));
             foreach (var part in cached.Facts.Parts)
             {
-                if ((part.Instrument == Instrument.Bass) != context.IsBass) continue;
-                var tuned = part.Tuning.AsSpan().SequenceEqual(context.Tuning);
-                var close = tuned || (part.Tuning.Length == context.Tuning.Length && part.Tuning.Zip(context.Tuning).Count(x => x.First != x.Second) <= 1);
-                if (part.Tuning.Length > context.Strings) continue;
+                if (context.Fit(part) is not { } fit) continue;
+                var (tuned, close) = (fit.AsSetUp, fit.Nearly);
                 var partPlayed = songPlayed || (played.TryGetValue(SongTones.Key(entry, part.Name), out var progress) && progress.Plays > 0);
                 foreach (var section in part.Sections)
                     foreach (var query in queries)
                     {
-                        if (query.Chords && part.Instrument == Instrument.Bass) continue;
+                        if (query.Chords && !fit.Chords) continue;
                         var weight = query.Weight(section);
                         if (weight <= 0) continue;
                         var score = 2 * weight

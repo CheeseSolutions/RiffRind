@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -12,17 +13,17 @@ internal static class P9
 
     public static IReadOnlyList<Step> Tremolo(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(2, c.Highest);
-        var one = b.Chart(70);
+        var one = b.Guitar.Chart(70);
         one.Hand(0, 5);
         for (var k = 0; k < 4; k++) one.Note(k * 4, s, 7, 3.5, 3, Stroke.Down, Technique.Tremolo);
-        var melody = b.Chart(70);
+        var melody = b.Guitar.Chart(70);
         melody.Hand(0, 5);
         var frets = new[] { 5, 7, 8, 7, 5, 7, 5, 3 };
         for (var k = 0; k < frets.Length; k++) melody.Note(k * 2, s, frets[k], 2, frets[k] - 4, Stroke.Down, Technique.Tremolo);
-        var even = b.Phrase(70).Note(0, s, 7, 3.5, 3, Stroke.Down, Technique.Tremolo);
-        var uneven = b.Phrase(70);
+        var even = b.Guitar.Phrase(70).Note(0, s, 7, 3.5, 3, Stroke.Down, Technique.Tremolo);
+        var uneven = b.Guitar.Phrase(70);
         var random = new Random(6);
         for (var k = 0; k < 16; k++) uneven.Note(k * 0.2 + (random.NextDouble() - 0.5) * 0.1, s, 7, 0.2, 3, Stroke.Down);
         return
@@ -41,11 +42,11 @@ internal static class P9
 
     public static IReadOnlyList<Step> Gallops(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         double[] forward = [0, 0.5, 0.75], back = [0, 0.25, 0.5];
-        ChartBuilder Riff(double[] pattern)
+        GuitarChartBuilder Riff(double[] pattern)
         {
-            var chart = b.Chart(90);
+            var chart = b.Guitar.Chart(90);
             for (var beat = 0; beat < 16; beat++)
                 foreach (var p in pattern) chart.Note(beat + p, 0, 0, p == pattern[^1] ? 1 - p : pattern[Array.IndexOf(pattern, p) + 1] - p, -1, Stroke.Down, Technique.PalmMute);
             return chart;
@@ -66,20 +67,20 @@ internal static class P9
 
     public static IReadOnlyList<Step> Dynamics(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(2, c.Highest);
         int[] frets = [5, 7, 5, 7, 8, 7, 5, 7];
         Song Riff(Func<int, Technique> how, double length = 0.5)
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             for (var k = 0; k < frets.Length; k++) p.Note(k * 0.5, s, frets[k], length, -1, Stroke.Down, how(k));
             return b.Sound(p);
         }
-        var ring = b.Phrase(70);
+        var ring = b.Guitar.Phrase(70);
         var chord = c.IsBass ? Chord("E5") : Chord("Em");
         foreach (var (str, beat) in Enumerable.Range(0, Math.Min(4, c.Strings)).Select(k => (k, k * 0.5)))
-            ring.Note(beat, str, Shape(SoundContext(c), chord)?.Frets[str] is int f and >= 0 ? f : 0, 3 - beat, -1, Stroke.Down, Technique.LetRing);
-        var chart = b.Chart(90);
+            ring.Note(beat, str, Shape(c.Sounds, chord)?.Frets[str] is int f and >= 0 ? f : 0, 3 - beat, -1, Stroke.Down, Technique.LetRing);
+        var chart = b.Guitar.Chart(90);
         chart.Hand(0, 5);
         for (var bar = 0; bar < 4; bar++)
             for (var k = 0; k < frets.Length; k++)
@@ -105,11 +106,11 @@ internal static class P9
 
     public static IReadOnlyList<Step> Speed(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var top = Math.Min(3, c.Highest);
-        ChartBuilder Run(double bpm)
+        GuitarChartBuilder Run(double bpm)
         {
-            var chart = b.Chart(bpm);
+            var chart = b.Guitar.Chart(bpm);
             chart.Hand(0, 5);
             var beat = 0.0;
             for (var round = 0; round < 2; round++)

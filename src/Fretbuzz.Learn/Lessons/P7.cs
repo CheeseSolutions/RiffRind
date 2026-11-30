@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -14,28 +15,28 @@ internal static class P7
     private static readonly LessonView View = Hands with { FingerNumbers = true };
 
     /// <summary>The chord riffs are played on: E5, or the lowest string's power chord in another tuning.</summary>
-    private static Music.ChordSymbol Power(LessonContext c) => Chord(Music.Notes.PitchClass(c.Tuning[0], false, signs: false) + "5");
+    private static Music.ChordSymbol Power(GuitarContext c) => Chord(Music.Notes.PitchClass(c.Tuning[0], false, signs: false) + "5");
 
     private static Song Chugs(LessonBuilder b, Technique how, int count = 4, double bpm = 100)
     {
-        var p = b.Phrase(bpm);
-        for (var k = 0; k < count; k++) p.Chord(k * 0.5, Power(b.Context), 0.5, Stroke.Down, techniques: how);
+        var p = b.Guitar.Phrase(bpm);
+        for (var k = 0; k < count; k++) p.Chord(k * 0.5, Power(b.Guitar), 0.5, Stroke.Down, techniques: how);
         return b.Sound(p);
     }
 
     public static IReadOnlyList<Step> PalmMute(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var power = Power(c);
         // Quarters at 80, so each hit has time to show how long it rings (the try measures it against the open hits).
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         for (var bar = 0; bar < 4; bar++)
         {
             chart.Chord(bar * 4, power, 2, Stroke.Down);
             chart.Chord(bar * 4 + 2, power, 1, Stroke.Down, techniques: Technique.PalmMute);
             chart.Chord(bar * 4 + 3, power, 1, Stroke.Down, techniques: Technique.PalmMute);
         }
-        var eighths = b.Chart(100);
+        var eighths = b.Guitar.Chart(100);
         for (var k = 0; k < 24; k++) eighths.Chord(k * 0.5, power, 0.5, Stroke.Down, techniques: Technique.PalmMute);
         (string Name, string Words, Technique How)[] kinds =
         [
@@ -66,16 +67,16 @@ internal static class P7
 
     public static IReadOnlyList<Step> DeadNotes(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var chord = c.IsBass ? Power(c) : Chord("Em");
-        var chart = b.Chart(80);
+        var chart = b.Guitar.Chart(80);
         for (var bar = 0; bar < 4; bar++)
             foreach (var beat in new[] { 0.0, 1, 2, 3 })
                 chart.Chord(bar * 4 + beat, chord, 1, Stroke.Down, techniques: beat % 2 == 1 ? Technique.Mute : Technique.None);
-        var p = b.Phrase(80);
+        var p = b.Guitar.Phrase(80);
         foreach (var beat in new[] { 0.0, 1, 2, 3 })
             p.Chord(beat, chord, 1, Stroke.Down, techniques: beat % 2 == 1 ? Technique.Mute : Technique.None);
-        var plain = b.Phrase(80);
+        var plain = b.Guitar.Phrase(80);
         foreach (var beat in new[] { 0.0, 1, 2, 3 }) plain.Chord(beat, chord, 1, Stroke.Down);
         return
         [
@@ -93,9 +94,9 @@ internal static class P7
 
     public static IReadOnlyList<Step> Chugs(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var power = Power(c);
-        var chart = b.Chart(100);
+        var chart = b.Guitar.Chart(100);
         // Two bars of chugs, the open accents on the bar's 1 and the "and" of 3.
         for (var bar = 0; bar < 4; bar++)
             for (var k = 0; k < 8; k++)
@@ -103,7 +104,7 @@ internal static class P7
                 var accent = k == 0 || k == 5;
                 chart.Chord(bar * 4 + k * 0.5, power, accent ? 1 : 0.5, Stroke.Down, techniques: accent ? Technique.Accent : Technique.PalmMute);
             }
-        var p = b.Phrase(100);
+        var p = b.Guitar.Phrase(100);
         for (var k = 0; k < 8; k++)
         {
             var accent = k == 0 || k == 5;
@@ -123,9 +124,9 @@ internal static class P7
 
     public static IReadOnlyList<Step> Natural(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var top = Math.Min(4, c.Highest);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 5, 8);
         var beat = 0.0;
         foreach (var fret in new[] { 12, 7, 5 })
@@ -133,7 +134,7 @@ internal static class P7
                 chart.Note(beat, s, fret, 1.5, 4, Stroke.Down, Technique.Harmonic);
         Song At(Technique how)
         {
-            var p = b.Phrase(80);
+            var p = b.Guitar.Phrase(80);
             for (var s = Math.Max(0, top - 2); s <= top; s++) p.Note((s - top + 2) * 1.5, s, 12, 1.5, 4, Stroke.Down, how);
             return b.Sound(p);
         }
@@ -158,14 +159,14 @@ internal static class P7
 
     public static IReadOnlyList<Step> Pinch(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(2, c.Highest);
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, 5);
         for (var k = 0; k < 8; k++) chart.Note(k * 2, s, k % 2 == 0 ? 7 : 5, 2, k % 2 == 0 ? 3 : 1, Stroke.Down, Technique.PinchHarmonic);
         Song Two(Technique how)
         {
-            var p = b.Phrase(80);
+            var p = b.Guitar.Phrase(80);
             p.Note(0, s, 7, 2, 3, Stroke.Down, how);
             p.Note(2.5, s, 5, 2, 1, Stroke.Down, how);
             return b.Sound(p);
@@ -185,9 +186,9 @@ internal static class P7
 
     public static IReadOnlyList<Step> Tapped(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(3, c.Highest);
-        var p = b.Phrase(70);
+        var p = b.Guitar.Phrase(70);
         // Fretted at 5, tapped over 17: the harmonic an octave over the fretted note.
         p.Note(0, s, 5, 1.5, 1, Stroke.Down);
         p.Note(2, s, 17, 2, techniques: Technique.Harmonic | Technique.Tap);

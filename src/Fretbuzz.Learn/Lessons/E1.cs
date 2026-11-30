@@ -11,19 +11,10 @@ namespace Fretbuzz.Learn.Lessons;
 internal static class E1
 {
     /// <summary>Two notes one after the other.</summary>
-    private static Song Two(LessonBuilder b, int low, int high, bool together = false)
-    {
-        var c = SoundContext(b.Context);
-        var chart = new ChartBuilder(c, 70, countInBars: 0);
-        var first = Where(c, low) ?? (0, 0);
-        var second = Where(c, high, together ? first.String + 1 : 0) ?? Where(c, high) ?? (0, 0);
-        chart.Note(0, first.String, first.Fret, together ? 3 : 1.5);
-        chart.Note(together ? 0 : 1.5, second.String, second.Fret, together ? 3 : 2);
-        return chart.Build(b.LessonId, "");
-    }
+    private static Song Two(LessonBuilder b, int low, int high) => b.Tones(70, (low, 1.5), (high, 2));
 
-    /// <summary>A pitch in the instrument's comfortable range, from a few frets up its second string.</summary>
-    private static int Pitch(LessonBuilder b, Random random) => SoundContext(b.Context).Tuning[Math.Min(1, b.Context.Highest)] + random.Next(10);
+    /// <summary>A pitch in the instrument's comfortable range.</summary>
+    private static int Pitch(LessonBuilder b, Random random) => b.Guitar.Comfortable + random.Next(10);
 
     public static IReadOnlyList<Step> HigherLower(LessonBuilder b) =>
     [
@@ -50,12 +41,12 @@ internal static class E1
             "At first any octave counts; later it must be the same note in the same octave."),
         b.Quiz("quiz", "Play it back", "Listen, then find the note on your {instrument}. Hear it again as often as you need.", 8, (random, i) =>
         {
-            var c = b.Context;
+            var c = b.Guitar;
             var s = random.Next(Math.Min(3, c.Strings));
             var f = random.Next(8);
             var pitch = c.Pitch(s, f);
             var anyOctave = i < 4;
-            var chart = new ChartBuilder(c, 70, countInBars: 0).Note(0, s, f, 3);
+            var chart = c.Phrase(70).Note(0, s, f, 3);
             return new Question(b.Ask(anyOctave ? "any" : "exact", anyOctave ? "Play this note (any octave)." : "Play this note, in the same octave."),
                 new PlayNote(pitch, anyOctave, (s, f)), chart.Build(b.LessonId, ""), Ear: true);
         }),
@@ -74,14 +65,14 @@ internal static class E1
 
     private static QuizStep PlayIntervals(LessonBuilder b, string name, int[] kinds, int count)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         return b.Quiz(name, "Play it back from the root", "The root is shown and an interval above it is played. Play the upper note.", count, (random, i) =>
         {
             var (s, f) = LowNote(c, random);
             var semis = kinds[random.Next(kinds.Length)];
             var root = c.Pitch(s, f);
-            var chart = new ChartBuilder(c, 70, countInBars: 0).Note(0, s, f, 1.5);
-            var up = Where(c, root + semis, s) ?? (s, f + semis);
+            var chart = c.Phrase(70).Note(0, s, f, 1.5);
+            var up = c.Where(root + semis, s) ?? (s, f + semis);
             chart.Note(1.5, up.String, up.Fret, 2);
             return new Question(b.Ask("back", "Play the upper note of the interval above this {note}.", Arg("note", c.NoteName(s, f))),
                 new PlayNote(root + semis, false, up), chart.Build(b.LessonId, ""), Dot(c, s, f, 9), Ear: true);

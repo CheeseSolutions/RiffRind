@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
@@ -46,14 +47,14 @@ public static class Reference
     /// <summary>Up to <paramref name="count"/> ways to finger <paramref name="chord"/> here, easiest first, with the first one's sound.</summary>
     public static ChordFigure? Fingerings(LessonBuilder b, ChordSymbol chord, int count = 4)
     {
-        var c = SoundContext(b.Context);
+        var c = b.Guitar.Sounds;
         var all = ChordFingerings.For(chord, c.AsTuning, count);
         if (all.Count == 0) return null;
         return new ChordFigure([.. all.Select(f => (f.Position > 1 ? $"{chord.Name()} · {f.Position}" : chord.Name(), f))], b.Sound([chord], 70, 3));
     }
 
     /// <summary>The chord's notes over the neck's first frets (a bass's view of a chord: where to find its notes).</summary>
-    public static NeckFigure ChordTones(LessonContext c, ChordSymbol chord, int frets = 12) =>
+    public static NeckFigure ChordTones(GuitarContext c, ChordSymbol chord, int frets = 12) =>
         new(frets, [.. ScaleShapes.Everywhere(c.Tuning, chord.Root, chord.Quality.Tones, frets)
             .Select(n => new FigureDot(n.String, n.Fret, chord.Quality.Degree(n.Interval), n.Interval == 0 ? DotKind.Root : DotKind.Note))]);
 
@@ -65,7 +66,7 @@ public static class Reference
     /// </summary>
     public static NeckFigure ScaleNeck(LessonBuilder b, int root, Scale scale, int shape = -1, bool names = false)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var flats = Flats(root, scale);
         IReadOnlyList<ShapeNote> notes;
         if (shape >= 0) notes = ScaleShapes.For(c.Tuning, root, scale.Intervals)[shape].Notes;
@@ -89,7 +90,7 @@ public static class Reference
     /// <summary>The scale as a strip: notes from the root to its octave, degrees, steps; its sound one octave up.</summary>
     public static ScaleFigure ScaleStrip(LessonBuilder b, int root, Scale scale)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var intervals = scale.Intervals;
         string[] notes;
         if (scale.Name == Scale.Major.Name || scale.Name == Scale.NaturalMinor.Name)
@@ -107,7 +108,7 @@ public static class Reference
         // One octave up from the root's lowest place, on whatever strings carry it.
         var (s0, f0) = c.Lowest(root, 7);
         var start = c.Pitch(s0, f0);
-        var run = intervals.Append(12).Select(i => Where(c, start + i, s0) ?? (s0, f0 + i)).ToArray();
+        var run = intervals.Append(12).Select(i => c.Where(start + i, s0) ?? (s0, f0 + i)).ToArray();
         return new ScaleFigure(notes, degrees, steps, b.Sound(run, 100, 1));
     }
 
@@ -117,7 +118,7 @@ public static class Reference
     /// Every interval up to the octave around a root at (<paramref name="s"/>, <paramref name="fret"/>): each in its
     /// nearest place on the root's string or a higher one, labelled m2, M3, P5…
     /// </summary>
-    public static NeckFigure IntervalMap(LessonContext c, int s, int fret)
+    public static NeckFigure IntervalMap(GuitarContext c, int s, int fret)
     {
         var root = c.Pitch(s, fret);
         var dots = new List<FigureDot> { new(s, fret, "1", DotKind.Root) };
@@ -138,10 +139,10 @@ public static class Reference
     /// <summary>Two notes, the root then <paramref name="semitones"/> above it, then together.</summary>
     public static Song IntervalSound(LessonBuilder b, int s, int fret, int semitones)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = c.Pitch(s, fret);
-        var up = Where(c, root + semitones, s + 1 <= c.Highest && semitones > 0 ? s + 1 : s) ?? Where(c, root + semitones, s) ?? (s, fret + semitones);
-        var chart = b.Phrase(80);
+        var up = c.Where(root + semitones, s + 1 <= c.Highest && semitones > 0 ? s + 1 : s) ?? c.Where(root + semitones, s) ?? (s, fret + semitones);
+        var chart = b.Guitar.Phrase(80);
         chart.Note(0, s, fret, 1).Note(1, up.String, up.Fret, 1);
         if (up.String != s) chart.Note(2.5, s, fret, 2).Note(2.5, up.String, up.Fret, 2);
         return b.Sound(chart);

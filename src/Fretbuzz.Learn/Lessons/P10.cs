@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 using static Fretbuzz.Learn.LessonBuilder;
@@ -23,7 +24,7 @@ internal static class P10
     /// One bar of tapped triplets: tap the fifth (picking hand), pull off to the root, hammer the third, four times. The
     /// fretting hand's first finger holds the root, the fourth hammers the third.
     /// </summary>
-    private static void TapBar(ChartBuilder chart, int s, double beat, (int Tap, int Root, int Third) t, int beats = 4)
+    private static void TapBar(GuitarChartBuilder chart, int s, double beat, (int Tap, int Root, int Third) t, int beats = 4)
     {
         chart.Hand(beat, t.Root);
         for (var k = 0; k < beats; k++)
@@ -37,27 +38,27 @@ internal static class P10
 
     public static IReadOnlyList<Step> Tapping(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = c.Highest;
         var a = Triad(5, true);
         // One tap and its pull-off, a beat each pair, slowly.
-        var pair = b.Chart(70);
+        var pair = b.Guitar.Chart(70);
         pair.Hand(0, 5);
         for (var k = 0; k < 8; k++)
             pair.Note(k, s, a.Tap, 0.5, -1, Stroke.Unknown, Technique.Tap).Note(k + 0.5, s, a.Root, 0.5, 1, Stroke.Unknown, Technique.PullOff);
-        var triplets = b.Chart(60);
+        var triplets = b.Guitar.Chart(60);
         for (var bar = 0; bar < Progression.Length; bar++) TapBar(triplets, s, bar * 4, Triad(Progression[bar].Root, Progression[bar].Minor));
 
         // The examples: two bars of the triplet, clean; with open strings ringing along; uneven.
         Song Clean()
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             TapBar(p, s, 0, a, 4);
             return b.Sound(p);
         }
         Song Unmuted()
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             TapBar(p, s, 0, a, 4);
             // Each tap sets the strings below ringing: nothing rests on them.
             for (var k = 0; k < 4; k++)
@@ -66,7 +67,7 @@ internal static class P10
         }
         Song Uneven()
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             // The tap rushes, the hammer-on drags.
             for (var k = 0; k < 4; k++)
                 p.Note(k, s, a.Tap, 0.2, -1, Stroke.Unknown, Technique.Tap)
@@ -104,10 +105,10 @@ internal static class P10
 
     public static IReadOnlyList<Step> FretHand(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var top = Math.Min(3, c.Highest);
         // Up the pentatonic box: the first note picked, every other one hammered, the first on each new string from nowhere.
-        ChartBuilder Up(ChartBuilder chart, double beat)
+        GuitarChartBuilder Up(GuitarChartBuilder chart, double beat)
         {
             chart.Hand(beat, 5);
             for (var s = 0; s <= top; s++)
@@ -121,7 +122,7 @@ internal static class P10
             return chart;
         }
         // Down: on each string the higher note tapped from nowhere, pulled off to the lower.
-        ChartBuilder Down(ChartBuilder chart, double beat)
+        GuitarChartBuilder Down(GuitarChartBuilder chart, double beat)
         {
             chart.Hand(beat, 5);
             for (var s = top; s >= 0; s--)
@@ -133,9 +134,9 @@ internal static class P10
             }
             return chart;
         }
-        var up = Up(b.Chart(70), 0);
+        var up = Up(b.Guitar.Chart(70), 0);
         Up(up, top + 2);
-        var both = b.Chart(70);
+        var both = b.Guitar.Chart(70);
         Up(both, 0);
         Down(both, top + 1);
         Up(both, 2 * top + 3);
@@ -143,7 +144,7 @@ internal static class P10
 
         Song Example(bool bleed, bool dead)
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             var beat = 0.0;
             for (var s = 0; s <= top; s++)
             {
@@ -180,7 +181,7 @@ internal static class P10
     /// A triad on three neighbouring strings (<paramref name="first"/> and up), one note each, rising in pitch, within four
     /// frets: the lowest position from fret 1 that has one, the lowest string the root when it can be.
     /// </summary>
-    internal static int[]? SweepShape(LessonContext c, int first, int root, bool minor)
+    internal static int[]? SweepShape(GuitarContext c, int first, int root, bool minor)
     {
         int[] triad = [0, minor ? 3 : 4, 7];
         bool In(int pitch) => triad.Contains(((pitch - root) % 12 + 12) % 12);
@@ -210,7 +211,7 @@ internal static class P10
 
     public static IReadOnlyList<Step> Sweeps(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var first = Math.Max(0, c.Highest - 2);
         // The chords from the tapping lesson, named after the highest string's notes at frets 5, 1 and 3.
         var top = c.Highest;
@@ -218,7 +219,7 @@ internal static class P10
         var shapes = chords.Select(x => SweepShape(c, first, x.Root, x.Minor) ?? [5, 5, 5]).ToArray();
 
         // A sweep in triplets: down through the three strings, up back through two, a rest.
-        void Sweep(ChartBuilder chart, double beat, int[] shape, double gap = 1 / 3.0, bool ring = false)
+        void Sweep(GuitarChartBuilder chart, double beat, int[] shape, double gap = 1 / 3.0, bool ring = false)
         {
             chart.Hand(beat, shape.Min());
             var length = ring ? 2 : gap;
@@ -229,14 +230,14 @@ internal static class P10
                 .Note(beat + 3 * gap, first + 1, shape[1], length, -1, Stroke.Up, t)
                 .Note(beat + 4 * gap, first, shape[0], length, -1, Stroke.Up, t);
         }
-        var one = b.Chart(50);
+        var one = b.Guitar.Chart(50);
         for (var k = 0; k < 4; k++) Sweep(one, k * 2, shapes[0]);
-        var changes = b.Chart(60);
+        var changes = b.Guitar.Chart(60);
         for (var k = 0; k < 8; k++) Sweep(changes, k * 2, shapes[k / 2]);
 
         Song Example(bool ring, bool stall)
         {
-            var p = b.Phrase(90);
+            var p = b.Guitar.Phrase(90);
             for (var k = 0; k < 2; k++)
                 if (stall)
                 {
@@ -269,11 +270,11 @@ internal static class P10
 
     public static IReadOnlyList<Step> Whammy(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var s = Math.Min(2, c.Highest);
         Song Bar(params (double Beat, double Semitones)[] points)
         {
-            var p = b.Phrase(80);
+            var p = b.Guitar.Phrase(80);
             p.Note(0, s, 7, 5, -1, Stroke.Down).Bend(points);
             return b.Sound(p);
         }

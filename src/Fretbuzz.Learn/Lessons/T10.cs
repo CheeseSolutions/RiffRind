@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Learn.Index;
 using Fretbuzz.Music;
@@ -15,13 +16,13 @@ internal static class T10
 {
     private static readonly int[] Major = Scale.Major.Intervals, MinorPenta = Scale.MinorPentatonic.Intervals;
 
-    internal static List<ShapeNote> ThreePerString(LessonContext c, int root, IReadOnlyList<int> scale, int degree, int fromFret) =>
+    internal static List<ShapeNote> ThreePerString(GuitarContext c, int root, IReadOnlyList<int> scale, int degree, int fromFret) =>
         ScaleShapes.ThreePerString(c.Tuning, root, scale, degree, fromFret);
 
     internal static int Finger(IReadOnlyList<ShapeNote> shape, ShapeNote note) => ScaleShapes.FingerOf(shape, note);
 
     /// <summary>Plays <paramref name="notes"/> (from <paramref name="shape"/>) one after another, each <paramref name="step"/> beats; returns the beat after.</summary>
-    internal static double Run(ChartBuilder chart, double beat, IReadOnlyList<ShapeNote> shape, IEnumerable<ShapeNote> notes, double step = 0.5)
+    internal static double Run(GuitarChartBuilder chart, double beat, IReadOnlyList<ShapeNote> shape, IEnumerable<ShapeNote> notes, double step = 0.5)
     {
         var list = notes.ToList();
         if (list.Count == 0) return beat;
@@ -40,7 +41,7 @@ internal static class T10
             [.. shape.Select(n => new FigureDot(n.String, n.Fret, ScaleShapes.Degree(n.Interval, scale), n.Interval == 0 ? DotKind.Root : DotKind.Note))], Sound: sound);
 
     /// <summary>The notes of <paramref name="chord"/> between frets <paramref name="lo"/> and <paramref name="hi"/>, each pitch once, low to high.</summary>
-    internal static List<(int String, int Fret)> InWindow(LessonContext c, ChordSymbol chord, int lo, int hi)
+    internal static List<(int String, int Fret)> InWindow(GuitarContext c, ChordSymbol chord, int lo, int hi)
     {
         var seen = new HashSet<int>();
         var list = new List<(int String, int Fret)>();
@@ -51,7 +52,7 @@ internal static class T10
     }
 
     /// <summary>The chord's arpeggio in the window: from its lowest root up (up to four notes), back down, a bar of eighths ending on the root.</summary>
-    private static void Arpeggio(ChartBuilder chart, int bar, ChordSymbol chord, int lo, int hi, int count = 4)
+    private static void Arpeggio(GuitarChartBuilder chart, int bar, ChordSymbol chord, int lo, int hi, int count = 4)
     {
         var c = chart.Context;
         var tones = InWindow(c, chord, lo, hi);
@@ -75,16 +76,16 @@ internal static class T10
 
     public static IReadOnlyList<Step> ThreeNotes(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 3);
         var key = new MusicalKey(root, false);
         var first = ThreePerString(c, root, Major, 0, 1);
         var second = ThreePerString(c, root, Major, 1, first[0].Fret + 1);
-        var join = b.Chart(80).Scale(root, Scale.Major);
+        var join = b.Guitar.Chart(80).Scale(root, Scale.Major);
         var beat = Run(join, 0, first, first);
         Run(join, beat, second, Enumerable.Reverse(second));
         // Groups of three up the first shape: 1 2 3, 2 3 4, …
-        var groups = b.Chart(60).Scale(root, Scale.Major);
+        var groups = b.Guitar.Chart(60).Scale(root, Scale.Major);
         groups.Hand(0, Math.Max(1, first[0].Fret));
         beat = 0;
         for (var g = 0; g + 2 < first.Count; g++)
@@ -120,11 +121,11 @@ internal static class T10
 
     public static IReadOnlyList<Step> Arpeggios(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var key = new MusicalKey(T5.RootAt(c, 3), false);
         var chords = T6.Prog(key, "I vi IV V");
         const int Lo = 2, Hi = 6;
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         for (var bar = 0; bar < 8; bar++)
         {
             var chord = chords[bar % 4];
@@ -171,7 +172,7 @@ internal static class T10
 
     public static IReadOnlyList<Step> ChordTones(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var key = new MusicalKey(T5.RootAt(c, 3), false);
         var chords = T6.Prog(key, "I vi IV V");
         const int Lo = 2, Hi = 6;
@@ -194,7 +195,7 @@ internal static class T10
             thirds.Add(best);
             previous = c.Pitch(best.String, best.Fret);
         }
-        var chart = b.Chart(70);
+        var chart = b.Guitar.Chart(70);
         chart.Hand(0, Lo);
         for (var bar = 0; bar < 8; bar++)
         {
@@ -236,7 +237,7 @@ internal static class T10
 
     public static IReadOnlyList<Step> OneScale(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var root = T5.RootAt(c, 5);
         var minorKey = new MusicalKey(root, true);
         var loop = T6.Prog(minorKey, "i VI VII i");
@@ -251,7 +252,7 @@ internal static class T10
             [(2, .5), (3, .5), (4, .5), (5, .5), (6, 1), (5, 1)],
             [(4, .5), (3, .5), (2, .5), (1, .5), (0, 2)],
         ];
-        var one = b.Chart(80).Scale(root, Scale.MinorPentatonic);
+        var one = b.Guitar.Chart(80).Scale(root, Scale.MinorPentatonic);
         one.Hand(0, low);
         for (var bar = 0; bar < 8; bar++)
         {
@@ -266,7 +267,7 @@ internal static class T10
         }
         var i7 = new ChordSymbol(root, ChordQuality.Dominant7);
         var iv7 = new ChordSymbol((root + 5) % 12, ChordQuality.Dominant7);
-        var changes = b.Chart(70);
+        var changes = b.Guitar.Chart(70);
         for (var bar = 0; bar < 8; bar++)
         {
             var chord = bar % 2 == 0 ? i7 : iv7;

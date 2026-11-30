@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.Learn;
 
 namespace Fretbuzz.AppCore.Tests;
@@ -17,14 +18,23 @@ public sealed class LessonTests : IDisposable
         var paths = new AppPaths(_dir);
         var store = new ProgressStore(paths);
         var now = new DateTime(2026, 11, 28, 12, 0, 0);
-        store.RecordLesson("p", "T1.1", 3, null, false, now);
-        store.RecordLesson("p", "T1.1", 1, 0.9, false, now);
-        store.RecordLesson("p", "T1.1", 2, 0.7, true, now);
+        store.RecordLesson("p", InstrumentKind.Guitar, "T1.1", 3, null, false, now);
+        store.RecordLesson("p", InstrumentKind.Guitar, "T1.1", 1, 0.9, false, now);
+        store.RecordLesson("p", InstrumentKind.Guitar, "T1.1", 2, 0.7, true, now);
 
-        var read = new ProgressStore(paths).Lesson("p", "T1.1");
+        var read = new ProgressStore(paths).Lesson("p", InstrumentKind.Guitar, "T1.1");
         Assert.NotNull(read);
         Assert.Equal((3, 0.9, 0.7, true, now), (read.Step, read.Best, read.Last, read.Done, read.LastDone));
-        Assert.Null(store.Lesson("p", "T1.2"));
+        Assert.Null(store.Lesson("p", InstrumentKind.Guitar, "T1.2"));
+    }
+
+    [Fact]
+    public void Lesson_progress_from_before_the_kinds_is_the_guitars()
+    {
+        var paths = new AppPaths(_dir);
+        Directory.CreateDirectory(Path.GetDirectoryName(paths.ProgressFile("p"))!);
+        File.WriteAllText(paths.ProgressFile("p"), """{"Parts": {}, "Lessons": {"T1.1": {"Step": 2, "Best": 0.8, "Last": 0.8, "Done": true}}}""");
+        Assert.True(new ProgressStore(paths).Lesson("p", InstrumentKind.Guitar, "T1.1") is { Done: true, Step: 2 });
     }
 
     [Fact]

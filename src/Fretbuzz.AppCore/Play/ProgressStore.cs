@@ -1,3 +1,4 @@
+using Fretbuzz.Music;
 using Fretbuzz.Play;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -38,7 +39,7 @@ public sealed record LessonProgress
 public sealed record ProfileProgress
 {
     public Dictionary<string, PartProgress> Parts { get; set; } = new();
-    /// <summary>Per lesson id (<c>Fretbuzz.Learn.Lesson.Id</c>).</summary>
+    /// <summary>Per kind of instrument and lesson (<see cref="ProgressStore.LessonKey"/>): a lesson done on a guitar isn't done on another instrument.</summary>
     public Dictionary<string, LessonProgress> Lessons { get; set; } = new();
     /// <summary>Per kind of quiz question (<c>Fretbuzz.Learn.Question.Kind</c>): how many were asked and answered right the first time.</summary>
     public Dictionary<string, QuizTally> Quizzes { get; set; } = new();
@@ -88,6 +89,9 @@ public sealed class ProgressStore(AppPaths paths)
         read ??= new ProfileProgress();
         read.Parts ??= new();
         read.Lessons ??= new();
+        // (Lessons were kept by their id alone while there were only guitars: those are the guitar's.)
+        foreach (var id in read.Lessons.Keys.Where(k => !k.Contains('/')).ToList())
+            if (read.Lessons.Remove(id, out var had)) read.Lessons.TryAdd(LessonKey(InstrumentKind.Guitar, id), had);
         return _loaded[profileId] = read;
     }
 
@@ -152,16 +156,20 @@ public sealed class ProgressStore(AppPaths paths)
         return true;
     }
 
-    /// <summary>What <paramref name="profileId"/> did of lesson <paramref name="lessonId"/>, or null when it never opened it.</summary>
-    public LessonProgress? Lesson(string profileId, string lessonId) => Of(profileId).Lessons.GetValueOrDefault(lessonId);
+    /// <summary>What <paramref name="profileId"/> did of lesson <paramref name="lessonId"/> on a <paramref name="kind"/> of instrument, or null when it never opened it.</summary>
+    public LessonProgress? Lesson(string profileId, InstrumentKind kind, string lessonId) => Of(profileId).Lessons.GetValueOrDefault(LessonKey(kind, lessonId));
+
+    /// <summary>The key of a lesson's progress: "guitar/T1.1".</summary>
+    public static string LessonKey(InstrumentKind kind, string lessonId) => $"{kind.ToString().ToLowerInvariant()}/{lessonId}";
 
     /// <summary>
     /// Records a lesson's progress: the step reached (kept when an earlier one is opened again), an exercise score when
     /// one was just played (null: none), and that the lesson was finished.
     /// </summary>
-    public void RecordLesson(string profileId, string lessonId, int step, double? score, bool done, DateTime now)
+    public void RecordLesson(string profileId, InstrumentKind kind, string lessonId, int step, double? score, bool done, DateTime now)
     {
         var all = Of(profileId);
+        lessonId = LessonKey(kind, lessonId);
         var before = all.Lessons.GetValueOrDefault(lessonId);
         var next = (before ?? new LessonProgress()) with { };
         next.Step = Math.Max(next.Step, step);

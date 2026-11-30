@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music;
 using static Fretbuzz.Learn.LessonBuilder;
 using static Fretbuzz.Learn.Lessons.Common;
@@ -28,9 +29,9 @@ internal static class T6
     /// The chords one bar each (<paramref name="pattern"/> strummed in it), the whole <paramref name="times"/> round,
     /// key after key; on a bass, the roots.
     /// </summary>
-    internal static ChartBuilder Changes(LessonBuilder b, double bpm, int times, IEnumerable<ChordSymbol[]> progressions, double[]? pattern = null)
+    internal static GuitarChartBuilder Changes(LessonBuilder b, double bpm, int times, IEnumerable<ChordSymbol[]> progressions, double[]? pattern = null)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         foreach (var chords in progressions)
             for (var k = 0; k < times; k++)

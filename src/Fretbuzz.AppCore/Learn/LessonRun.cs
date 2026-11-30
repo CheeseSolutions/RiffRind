@@ -32,19 +32,20 @@ public sealed class LessonRun : IDisposable
     private Task<LessonTake?>? _take;
     private PlayDetection? _detection;
     private SongPart? _part;
-    private readonly GuitarChart _own;
-    private readonly GuitarPart? _backing;
+    private readonly Chart _own;
+    private readonly Part? _backing;
     /// <summary>The backing's level under the part (both go through the tone in a listen).</summary>
     private const float BackingLevel = 0.5f;
 
     /// <param name="backing">Chords or a drone under the exercise (<see cref="Learn.Exercise.Backing"/>), heard in a listen and a try.</param>
-    public LessonRun(AppHost app, Song song, int seat, GuitarPart? backing = null)
+    public LessonRun(AppHost app, Song song, int seat, Part? backing = null)
     {
         _app = app;
         _song = song;
         _backing = backing;
         Seat = seat;
-        Chart = _own = new GuitarChart(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Guitar.Hand);
+        // (The chart of the lesson's part, as the seat's player plays that kind of instrument.)
+        Chart = _own = ChartFactory.Make(song, song.Parts[0], Instruments.Of(song.Parts[0].Instrument).PlayedBy(app.Settings.ProfileOf(seat)));
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
@@ -59,7 +60,7 @@ public sealed class LessonRun : IDisposable
 
     public int Seat { get; }
     /// <summary>The chart as the views draw it.</summary>
-    public GuitarChart Chart { get; private set; }
+    public Chart Chart { get; private set; }
     /// <summary>The judged notes of a try (null while listening, or when nothing is judged: no seat, detection off).</summary>
     public NoteResults? Results => _trying ? _detection?.Results : null;
     public bool Listening => _listening;
@@ -96,7 +97,7 @@ public sealed class LessonRun : IDisposable
     {
         get
         {
-            if (Results is not { } results) return (0, Chart.Notes.Length);
+            if (Results is not { } results) return (0, Chart.Sounds.Length);
             var hits = 0;
             foreach (var state in results.State) if (state == NoteState.Hit) hits++;
             return (hits, results.State.Length);
@@ -112,7 +113,7 @@ public sealed class LessonRun : IDisposable
     /// </summary>
     public (double Mean, double Spread)? LastTiming { get; private set; }
 
-    private static void AddBacking(float[] samples, int rate, GuitarPart backing, float level = BackingLevel)
+    private static void AddBacking(float[] samples, int rate, Part backing, float level = BackingLevel)
     {
         var rendered = PartSynth.Render(backing, 0, samples.Length / (double)rate, rate, seed: 7);
         for (var i = 0; i < samples.Length && i < rendered.Length; i++) samples[i] += level * rendered[i];
@@ -148,19 +149,27 @@ public sealed class LessonRun : IDisposable
     public bool PlayTake()
     {
         if (LastTake is not { } take) return false;
-        var notes = ((GuitarPart)_song.Parts[0]).Notes;
-        if (notes.Count == 0) return false;
+        if (Sounding is not { } sounding) return false;
         Stop();
-        return _app.Audition.Play(take.Stretch(notes[0].Time, notes.Max(n => n.Time + n.Sustain)), take.Rate, Seat);
+        return _app.Audition.Play(take.Stretch(sounding.From, sounding.To), take.Rate, Seat);
     }
 
     /// <summary>Plays the example (the chart on the synthesized guitar, without the click or the views), for comparing with the take.</summary>
     public bool PlayExample()
     {
-        var notes = ((GuitarPart)_song.Parts[0]).Notes;
-        if (notes.Count == 0) return false;
+        if (Sounding is not { } sounding) return false;
         Stop();
-        return _app.Audition.Play(_song.Parts[0], notes[0].Time - 0.3, notes.Max(n => n.Time + n.Sustain) + 0.5, Seat);
+        return _app.Audition.Play(_song.Parts[0], sounding.From - 0.3, sounding.To + 0.5, Seat);
+    }
+
+    /// <summary>From the part's first note to the end of its last to ring out; null without notes.</summary>
+    private (double From, double To)? Sounding
+    {
+        get
+        {
+            var notes = _song.Parts[0].PitchNotes();
+            return notes.Length == 0 ? null : (notes[0].Time, notes.Max(n => n.End));
+        }
     }
 
     /// <summary>Starts a try: the chart from its count-in, judged; <paramref name="wait"/>: the song waits at each note until it is played.</summary>
@@ -191,10 +200,11 @@ public sealed class LessonRun : IDisposable
         // Every place up to the seat plays the one part, so the seat's detection finds it.
         session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song, [.. Enumerable.Repeat(0, Seat + 1)]);
         _part = session.Parts.Count > Seat ? session.Parts[Seat] : null;
-        if (_part is not null) Chart = (GuitarChart)_part.Chart;
+        if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);
         _detection = _app.Detection(Seat);
-        if (((GuitarPart)_song.Parts[0]).Notes.Exists(n => n.MaxBend > 0))
+        // (The live bend meter is the guitar's: a string pushed to a pitch.)
+        if (_song.Parts[0] is GuitarPart bent && bent.Notes.Exists(n => n.MaxBend > 0))
         {
             _pitch = new NoteListener(_app.Engine, _app.Settings, Seat);
             _frame.Restart();
@@ -255,11 +265,12 @@ public sealed class LessonRun : IDisposable
         if (recorded)
         {
             var path = _app.Paths.LessonTakeFile;
-            var track = ((GuitarPart)_song.Parts[0]);
+            // (Techniques are measured on a guitar's take: the meters are the guitar's.)
+            var track = _song.Parts[0] as GuitarPart;
             _take = Task.Run(() =>
             {
                 var take = LessonTake.Load(path);
-                take?.Measure(track);
+                if (track is not null) take?.Measure(track);
                 return take;
             });
         }
@@ -274,11 +285,10 @@ public sealed class LessonRun : IDisposable
     private void MeasureBend(double now)
     {
         Bend = null;
-        if (_pitch is null) return;
+        if (_pitch is null || _song.Parts[0] is not GuitarPart track) return;
         var dt = _frame.Elapsed.TotalSeconds;
         _frame.Restart();
         _pitch.Update(dt);
-        var track = ((GuitarPart)_song.Parts[0]);
         foreach (var n in track.Notes)
         {
             if (n.Time > now) break;

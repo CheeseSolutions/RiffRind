@@ -23,7 +23,7 @@ internal static class Dump
             {
                 foreach (var lesson in Fretbuzz.Learn.Curriculum.All)
                 {
-                    var steps = lesson.Build(Fretbuzz.Learn.LessonContext.Standard).Steps;
+                    var steps = lesson.Build(Fretbuzz.Learn.Guitar.GuitarContext.Standard).Steps;
                     for (var k = 0; k < steps.Count; k++)
                         if (steps[k] switch { Fretbuzz.Learn.WatchStep w => w.Exercise.Song, Fretbuzz.Learn.TryStep t => t.Exercise.Song, _ => null } is { } song)
                             Song($"lesson:{lesson.Id}:{k}", song, output);

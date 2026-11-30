@@ -1,3 +1,4 @@
+using Fretbuzz.Learn.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
@@ -21,7 +22,7 @@ internal static class T8
     /// <summary>Chord boxes with the lessons' names, easiest fingering each, and their sound (on a bass: a guitar's).</summary>
     private static ChordFigure Boxes(LessonBuilder b, params string[] names)
     {
-        var c = SoundContext(b.Context);
+        var c = b.Guitar.Sounds;
         return Figure(b, names.Select(n => (Chord(n).Name(), Shape(c, Chord(n)))));
     }
 
@@ -29,19 +30,19 @@ internal static class T8
     private static ChordFigure Figure(LessonBuilder b, IEnumerable<(string Name, ChordFingering? Shape)> shapes, double bpm = 70, double beats = 3)
     {
         var list = shapes.Where(x => x.Shape is not null).Select(x => (x.Name, x.Shape!)).ToList();
-        var chart = new ChartBuilder(SoundContext(b.Context), bpm, countInBars: 0);
+        var chart = b.Guitar.Sounds.Phrase(bpm);
         for (var i = 0; i < list.Count; i++) chart.Chord(i * beats, list[i].Name, list[i].Item2.Frets, list[i].Item2.Fingers, beats);
         return new ChordFigure(list, list.Count > 0 ? b.Sound(chart) : null);
     }
 
     // The voicings (ChordVoicings) for the lesson's instrument; a bass has none.
-    internal static ChordFingering? Rooted(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Rooted(c.AsTuning, chord, s);
-    internal static ChordFingering? Stack(LessonContext c, ChordSymbol chord, int from, int[] tones, int minFret = 1) => c.IsBass ? null : ChordVoicings.Stack(c.AsTuning, chord, from, tones, minFret);
-    internal static ChordFingering? Shell(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Shell(c.AsTuning, chord, s);
-    internal static ChordFingering? Drop2(LessonContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Drop2(c.AsTuning, chord, s);
+    internal static ChordFingering? Rooted(GuitarContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Rooted(c.AsTuning, chord, s);
+    internal static ChordFingering? Stack(GuitarContext c, ChordSymbol chord, int from, int[] tones, int minFret = 1) => c.IsBass ? null : ChordVoicings.Stack(c.AsTuning, chord, from, tones, minFret);
+    internal static ChordFingering? Shell(GuitarContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Shell(c.AsTuning, chord, s);
+    internal static ChordFingering? Drop2(GuitarContext c, ChordSymbol chord, int s) => c.IsBass ? null : ChordVoicings.Drop2(c.AsTuning, chord, s);
 
     /// <summary>The middle four strings (on six: the second to the fifth), where drop-2 voicings sit.</summary>
-    private static int Middle(LessonContext c) => Math.Max(0, c.Strings >= 6 ? c.Strings - 5 : c.Strings - 4);
+    private static int Middle(GuitarContext c) => Math.Max(0, c.Strings >= 6 ? c.Strings - 5 : c.Strings - 4);
 
     /// <summary>The kinds, by the words the ear quizzes use for them (shared with E2.2).</summary>
     private static readonly Dictionary<string, string> KindWords = new()
@@ -73,10 +74,10 @@ internal static class T8
 
     /// <summary>A play question: chord <paramref name="chord"/>, any voicing, with the easiest shape shown.</summary>
     private static Question Play(LessonBuilder b, ChordSymbol chord) =>
-        new(b.Ask("play", "Play {chord}, any voicing.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(b.Context, chord)));
+        new(b.Ask("play", "Play {chord}, any voicing.", Arg("chord", chord.Name())), new PlayChord(chord, Shape(b.Guitar, chord)));
 
     /// <summary>On a bass: what the lesson's chords mean for the player (they play the roots).</summary>
-    private static IEnumerable<Step> OnBass(LessonBuilder b) => b.Context.IsBass
+    private static IEnumerable<Step> OnBass(LessonBuilder b) => b.Guitar.IsBass
         ?
         [
             b.Read("bass", "On a bass",
@@ -86,9 +87,9 @@ internal static class T8
         : [];
 
     /// <summary>The chords one bar each with a strum <paramref name="pattern"/>, in the shapes given (on a bass: their roots).</summary>
-    private static ChartBuilder Voiced(LessonBuilder b, double bpm, IEnumerable<(ChordSymbol Chord, ChordFingering? Shape)> bars, double[] pattern)
+    private static GuitarChartBuilder Voiced(LessonBuilder b, double bpm, IEnumerable<(ChordSymbol Chord, ChordFingering? Shape)> bars, double[] pattern)
     {
-        var chart = b.Chart(bpm);
+        var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         foreach (var (chord, shape) in bars)
         {
@@ -97,7 +98,7 @@ internal static class T8
                 var beat = bar * 4 + pattern[i];
                 var next = i + 1 < pattern.Length ? pattern[i + 1] : 4;
                 var stroke = Math.Abs(pattern[i] - Math.Round(pattern[i])) < 1e-6 ? Stroke.Down : Stroke.Up;
-                if (shape is not null && !b.Context.IsBass) chart.Chord(beat, chord.Name(), shape.Frets, shape.Fingers, next - pattern[i], stroke);
+                if (shape is not null && !b.Guitar.IsBass) chart.Chord(beat, chord.Name(), shape.Frets, shape.Fingers, next - pattern[i], stroke);
                 else chart.Chord(beat, chord, next - pattern[i], stroke);
             }
             bar++;
@@ -109,8 +110,8 @@ internal static class T8
 
     public static IReadOnlyList<Step> ThreeSevenths(LessonBuilder b)
     {
-        var c = b.Context;
-        var s = SoundContext(c);
+        var c = b.Guitar;
+        var s = c.Sounds;
         var g = new MusicalKey(7, false);
         var prog = T6.Prog(g, "Imaj7 vi7 ii7 V7");
         var chart = T6.Changes(b, 70, 2, [prog]);
@@ -197,7 +198,7 @@ internal static class T8
             b.Read("stack", "Four notes on every degree",
                 "Stack one more third on each chord of a key and you get its sevenths. In a major key: Imaj7 ii7 iii7 IVmaj7 V7 vi7 " +
                 "viiø7. Only the V is a dominant 7.\n\nIn C: {chords}. Hear them up the scale.",
-                Figure(b, chords.Select(ch => (T6.Named(key, ch), Shape(SoundContext(b.Context), ch)))),
+                Figure(b, chords.Select(ch => (T6.Named(key, ch), Shape(b.Guitar.Sounds, ch)))),
                 Arg("chords", Names(key, chords))),
             b.Read("twofive", "ii7–V7–Imaj7",
                 "The progression jazz is built on, and many soul and pop songs too: Dm7–G7–Cmaj7 in C. The bass falls by fifths, " +
@@ -227,7 +228,7 @@ internal static class T8
 
     public static IReadOnlyList<Step> Colours(LessonBuilder b)
     {
-        var c = b.Context;
+        var c = b.Guitar;
         var prog = new[] { Chord("G"), Chord("Cadd9"), Chord("Dsus4"), Chord("D") };
         var chart = T6.Changes(b, 76, 2, [prog], [0, 1, 1.5, 2.5, 3]);
         string[] playable = ["Dsus4", "Dsus2", "Asus4", "Asus2", "Esus4", "Gsus4", "Csus2"];
@@ -259,7 +260,7 @@ internal static class T8
 
     public static IReadOnlyList<Step> Ninths(LessonBuilder b)
     {
-        var s = SoundContext(b.Context);
+        var s = b.Guitar.Sounds;
         var d9 = Chord("D9");
         var g9 = Chord("G9");
         // The funk shape: root, 3, ♭7, 9 on four strings from the second-lowest.
@@ -297,8 +298,8 @@ internal static class T8
 
     public static IReadOnlyList<Step> Voicings(LessonBuilder b)
     {
-        var c = b.Context;
-        var s = SoundContext(c);
+        var c = b.Guitar;
+        var s = c.Sounds;
         var key = new MusicalKey(0, false);
         var prog = T6.Prog(key, "ii7 V7 Imaj7 Imaj7");
         var middle = Middle(s);
@@ -358,7 +359,7 @@ internal static class T8
 
     public static IReadOnlyList<Step> Altered(LessonBuilder b)
     {
-        var s = SoundContext(b.Context);
+        var s = b.Guitar.Sounds;
         var e = Chord("E7#9");
         // Root, 3, ♭7, ♯9 on four strings from the second-lowest: the fifth left out.
         var eShape = Stack(s, e, 1, [0, 4, 10, 3]) ?? Rooted(s, e, 1) ?? Shape(s, e, true);
