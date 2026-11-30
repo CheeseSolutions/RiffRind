@@ -100,10 +100,10 @@ public sealed class ProgressStore(AppPaths paths)
     public bool Record(string profileId, string partKey, Song song, NoteResults results, DateTime now)
     {
         var chart = results.Chart;
-        var notes = chart.Notes;
+        var notes = chart.Sounds;
         var state = results.State;
         int judged = 0, hits = 0;
-        var sections = song.SectionsOf(chart.Track);
+        var sections = song.SectionsOf(chart.Part);
         Span<int> sectionJudged = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
         Span<int> sectionHits = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
         sectionJudged.Clear();

@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>The ways to hold an event and what each costs by itself.</summary>
 public static partial class FingeringPlanner
@@ -277,7 +277,7 @@ public static partial class FingeringPlanner
     private static int Anchor(HandPosition[] hands, double time)
     {
         if (hands.Length == 0) return 0;
-        var i = ChartData.LowerBound(hands, time + 1e-6, static h => h.Time) - 1;
+        var i = GuitarChart.LowerBound(hands, time + 1e-6, static h => h.Time) - 1;
         return hands[Math.Max(0, i)].Fret;
     }
 }

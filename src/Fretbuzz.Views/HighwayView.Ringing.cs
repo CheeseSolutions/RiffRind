@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
@@ -44,7 +45,7 @@ public sealed partial class HighwayView
     private enum Vibration { None, Now, Above, Below }
 
     /// <summary>Works out how every string rings at <paramref name="time"/>, from the latest note struck on it.</summary>
-    private void StringRings(ChartData chart, double time)
+    private void StringRings(GuitarChart chart, double time)
     {
         if (_rings.Length < chart.Strings) _rings = new StringRing[chart.Strings];
         Array.Clear(_rings);

@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>
 /// Works out a fingering for a chart: the path of hand positions and fingers that costs the least (a dynamic
@@ -76,7 +76,7 @@ public static partial class FingeringPlanner
         var habits = new Habits();
         for (var i = 0; i < notes.Length;)
         {
-            var j = ChartData.StruckWith(notes, i);
+            var j = GuitarChart.StruckWith(notes, i);
             var fretted = 0;
             for (var k = i; k < j; k++) if (first.Fingers[k] >= 1 && !first.Tapped[k]) fretted++;
             if (fretted >= ChordNotes)
@@ -126,7 +126,7 @@ public static partial class FingeringPlanner
             while (next < end)
             {
                 var mid = (next + end) / 2;
-                if (list[mid].Time <= note.Time + ChartData.Together) next = mid + 1; else end = mid;
+                if (list[mid].Time <= note.Time + GuitarChart.Together) next = mid + 1; else end = mid;
             }
             var at = after ? next : next - 1;
             if (at < 0 || at >= list.Count || Math.Abs(list[at].Time - note.Time) > HabitNear) return false;
@@ -159,7 +159,7 @@ public static partial class FingeringPlanner
         var ringing = new List<(int Note, double End)>();
         for (var i = 0; i < notes.Length;)
         {
-            var j = ChartData.StruckWith(notes, i);
+            var j = GuitarChart.StruckWith(notes, i);
             var e = new Event { First = i, Count = j - i, Time = notes[i].Time };
             for (var k = i; k < j; k++)
             {

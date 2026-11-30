@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using System.Numerics;
@@ -20,7 +21,7 @@ public sealed partial class HighwayView
     /// <summary>The neck's frets this frame (set by <see cref="DrawNeck"/>).</summary>
     private int _frets = 24;
 
-    private void DrawNeck(ChartData chart, double time)
+    private void DrawNeck(GuitarChart chart, double time)
     {
         var frets = _frets;
         var mid = -Length / 2 + 0.5f;
@@ -235,7 +236,7 @@ public sealed partial class HighwayView
     /// runs into the string's corner. Once the note ends the string settles over <see cref="StringRelease"/>. Open
     /// strings aren't pushed. A lift of 0: a straight string. A string in the way of a bend is pushed along.
     /// </summary>
-    private void StringPulls(ChartData chart, double time, Span<Vector2> pulls)
+    private void StringPulls(GuitarChart chart, double time, Span<Vector2> pulls)
     {
         pulls.Clear();
         Span<int> latest = stackalloc int[pulls.Length];
@@ -301,10 +302,10 @@ public sealed partial class HighwayView
     private void Dot(float x, float y, float r, Vector4 color) =>
         _opaque.Add(new Vector3(x, y, _face < 0 ? _shape.BoardZ(y, Mirror * x) : LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
 
-    private void DrawHandPositions(ChartData chart, double time)
+    private void DrawHandPositions(GuitarChart chart, double time)
     {
         var hands = chart.HandPositions;
-        var start = Math.Max(0, ChartData.LowerBound(hands, time, static h => h.Time) - 1);
+        var start = Math.Max(0, GuitarChart.LowerBound(hands, time, static h => h.Time) - 1);
         for (var i = start; i < hands.Length; i++)
         {
             var h = hands[i];
@@ -330,7 +331,7 @@ public sealed partial class HighwayView
     /// </summary>
     /// A chord picked string by string (<see cref="ChartTheory.Arpeggios"/>) shows its own notes instead: the shape the
     /// hand holds, its root gold, each note's degree in the chord.
-    private void DrawScalePositions(ChartData chart, double time)
+    private void DrawScalePositions(GuitarChart chart, double time)
     {
         const double FadeIn = 1.0, FadeOut = 0.4, ChordFade = 0.25;
         if (!Options.Theory || !Options.ScalePositions) return;
@@ -350,9 +351,10 @@ public sealed partial class HighwayView
             var p = theory.PhraseAt(time - FadeOut, ahead: FadeIn + FadeOut);
             if (p < 0) return;
             var phrase = theory.Phrases[p];
-            positions = phrase.Positions;
+            var neck = theory.Necks[p];
+            positions = neck.Positions;
             fade = (float)Math.Clamp(Math.Min((time - phrase.Start + FadeIn) / 0.5, (phrase.End + FadeOut - time) / FadeOut), 0, 1);
-            if (phrase.Wanders && chart.HandAt(time + 0.5) is { } hand)
+            if (neck.Wanders && chart.HandAt(time + 0.5) is { } hand)
             {
                 from = hand.Fret - 1;
                 to = hand.Fret + Math.Max(4, hand.Width); // the hand's reach
@@ -411,7 +413,7 @@ public sealed partial class HighwayView
         }
     }
 
-    private void DrawBeats(ChartData chart, double time)
+    private void DrawBeats(GuitarChart chart, double time)
     {
         for (var i = chart.FirstBeat(time); i < chart.Beats.Length; i++)
         {
@@ -430,7 +432,7 @@ public sealed partial class HighwayView
         }
     }
 
-    private void DrawFretNumbers(ChartData chart, double time)
+    private void DrawFretNumbers(GuitarChart chart, double time)
     {
         var hand = chart.HandAt(time);
         for (var f = 1; f <= _frets; f++)

@@ -1,5 +1,6 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -10,7 +11,7 @@ public class FingeringTests
     private static Fingering Plan(GuitarNote[] notes, HandPosition[]? hands = null, bool useChart = true)
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], HandPositions = [.. hands ?? []] };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         return useChart ? chart.Fingering : FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false);
     }
 
@@ -163,7 +164,7 @@ public class FingeringTests
     {
         var notes = new GuitarNote[] { new(1, 1, 12) { Techniques = Technique.Harmonic }, new(1.4, 2, 12) { Techniques = Technique.Harmonic } };
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         Assert.Equal([1, 1], chart.Fingering.Fingers.ToArray().Select(x => (int)x));
         var pose = new HandPose();
         chart.Hands.At(1.41, ref pose);
@@ -219,7 +220,7 @@ public class FingeringTests
             foreach (var n in f)
                 if (n.String >= from) notes.Add(new GuitarNote(time, n.String, n.Fret) { Finger = n.Finger, Sustain = 0.3, Techniques = Technique.LetRing });
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = notes };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pose = new HandPose();
         for (var t = 1.45; t < 2.0; t += 0.01)
         {
@@ -229,10 +230,10 @@ public class FingeringTests
         }
     }
 
-    private static ChartData Held(GuitarNote[] notes, ChordShape shape, double start, double end, HandPosition[]? hands = null)
+    private static GuitarChart Held(GuitarNote[] notes, ChordShape shape, double start, double end, HandPosition[]? hands = null)
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], Shapes = [shape], ShapeSpans = [new ShapeSpan(start, end, 0, true)], HandPositions = [.. hands ?? []] };
-        return new ChartData(new Song { Parts = [track] }, track);
+        return new GuitarChart(new Song { Parts = [track] }, track);
     }
 
     [Fact]
@@ -302,7 +303,7 @@ public class FingeringTests
         (int S, int F)[] c = [(1, 3), (2, 2), (3, 0), (4, 1), (5, 0), (4, 1), (3, 0), (2, 2)];
         var notes = c.Select((n, i) => new GuitarNote(1 + i * 0.3, n.S, n.F) { Sustain = 0.25 }).ToArray();
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var held = Assert.Single(chart.Theory.Arpeggios);
         Assert.False(held.FromChart);
         Assert.Equal("C", chart.Theory.ArpeggioNames[0]);
@@ -318,7 +319,7 @@ public class FingeringTests
         // Sixths over an open D: they make a D minor together, but no hand holds them as a chord.
         var notes = new GuitarNote[] { new(1, 3, 14), new(1.2, 5, 13), new(1.4, 3, 14), new(1.6, 2, 0), new(1.8, 3, 14), new(2.0, 5, 13) };
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        Assert.Empty(new ChartData(new Song { Parts = [track] }, track).Theory.Arpeggios);
+        Assert.Empty(new GuitarChart(new Song { Parts = [track] }, track).Theory.Arpeggios);
     }
 
     [Fact]
@@ -340,7 +341,7 @@ public class FingeringTests
         sbyte[] Fingers(Music.Guitar.HandSize? hand, params int[] frets)
         {
             var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. frets.Select((f, s) => new GuitarNote(1, s, f) { Sustain = 0.5 })] };
-            return new ChartData(new Song { Parts = [track] }, track, hand).Fingering.Fingers.ToArray();
+            return new GuitarChart(new Song { Parts = [track] }, track, hand).Fingering.Fingers.ToArray();
         }
         // At the nut: four frets index to little finger is the classic rule's stretch and a large hand's, not a small one's.
         Assert.Equal([1, 2, 4], Fingers(null, 1, 2, 5));

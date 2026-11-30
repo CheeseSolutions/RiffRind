@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts;
+namespace Fretbuzz.Charts.Guitar;
 
 /// <summary>
 /// A short song made in code that shows what the highway can draw, one technique after the other: a chord, a barre,

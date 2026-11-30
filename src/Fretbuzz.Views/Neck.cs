@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
@@ -11,7 +12,7 @@ internal static class Neck
     public const int DefaultFrets = 22;
 
     /// <summary>The frets the neck has: the player's <paramref name="frets"/>, or more when the chart goes higher.</summary>
-    public static int Frets(ChartData chart, int frets = DefaultFrets) => Math.Max(frets, chart.MaxFret);
+    public static int Frets(GuitarChart chart, int frets = DefaultFrets) => Math.Max(frets, chart.MaxFret);
 
     /// <summary>Open strings and chords without fretted notes are drawn across at least this many frets of the hand.</summary>
     public const int OpenWidth = 4;
@@ -21,7 +22,7 @@ internal static class Neck
     /// first fret, at least <see cref="OpenWidth"/> wide (the first frets without a hand position). In frets: the
     /// wires (from, to).
     /// </summary>
-    public static (int From, int To) OpenSpan(ChartData chart, double time)
+    public static (int From, int To) OpenSpan(GuitarChart chart, double time)
     {
         var hand = chart.HandAt(time);
         var from = (hand?.Fret ?? 1) - 1;

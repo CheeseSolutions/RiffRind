@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Play.Takes;
 using Fretbuzz.Charts;
@@ -26,7 +27,7 @@ public sealed class PlayDetection : IDisposable
     private readonly LiveDetector _detector = new();
     private EngineTap? _tap;
     private int _tapInput = -1, _rate;
-    private ChartData? _chart;
+    private Chart? _chart;
     private int _nextGroup, _nextHold;
     private double _lastChartTime = double.NaN;
     private bool _wasPlaying;
@@ -150,7 +151,7 @@ public sealed class PlayDetection : IDisposable
         if (!playing) return;
 
         var holds = chart.Holds;
-        var cents = chart.Track.CentOffset + _tuningOffset;
+        var cents = chart.Part.CentOffset + _tuningOffset;
         // Practice judges only the stretch that repeats: its lead-in is for getting ready, and what comes after its
         // end is never reached.
         var (from, to) = JudgedRange(chart);
@@ -195,14 +196,14 @@ public sealed class PlayDetection : IDisposable
     private const double PickupGap = 0.15, PickupLength = 1.0;
 
     /// <summary>The chart times judged: in practice the stretch (from its pickup, <see cref="JudgedFrom"/>), otherwise everything.</summary>
-    private (double From, double To) JudgedRange(ChartData chart) =>
+    private (double From, double To) JudgedRange(Chart chart) =>
         _session.Loop is { } loop ? (JudgedFrom(chart.Groups, loop.Start), loop.End) : (double.NegativeInfinity, double.PositiveInfinity);
 
     /// <summary>The detector's sample index for chart time <paramref name="t"/>, heard (and played) at now + (t − chartTime).</summary>
     private long? SampleAt(long nowNs, double chartTime, double t) =>
         _detector.SampleAt(nowNs + (long)((t - chartTime) / _session.Speed * 1e9));
 
-    private void Apply(ChartData chart, in Verdict v)
+    private void Apply(Chart chart, in Verdict v)
     {
         if (Results is not { } results) return;
         var at = _session.ViewTime;
@@ -214,7 +215,7 @@ public sealed class PlayDetection : IDisposable
         if (v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
         var g = chart.Groups[v.GroupId];
         for (var i = g.First; i < g.First + g.Count; i++)
-            if (chart.GroupOfNote[i] == v.GroupId && (v.Midi < 0 || chart.Track.AttackPitch(chart.Notes[i]) == v.Midi)) results.Set(i, v.Hit, v.TimingError, at);
+            if (chart.GroupOfNote[i] == v.GroupId && (v.Midi < 0 || chart.Sounds[i].Attack == v.Midi)) results.Set(i, v.Hit, v.TimingError, at);
         results.Count(v.Hit, v.TimingError, at);
         if (v.Hit && !double.IsNaN(v.TimingError))
         {
@@ -228,7 +229,7 @@ public sealed class PlayDetection : IDisposable
     /// <summary>Whether a group counts as played while waiting (<see cref="NoteVerifier.Enough"/>).</summary>
     internal static bool Enough(int hits, int strings) => NoteVerifier.Enough(hits, strings);
 
-    private bool OnTrack(ChartData chart, double chartTime) => OnTrack(chart.Groups, _next, _followEnd, chartTime);
+    private bool OnTrack(Chart chart, double chartTime) => OnTrack(chart.Groups, _next, _followEnd, chartTime);
 
     /// <summary>
     /// The song stands where the note to play (<paramref name="next"/>) is: between the note before it in the chart and
@@ -243,7 +244,7 @@ public sealed class PlayDetection : IDisposable
     }
 
     /// <summary>Stops the song at the note to play.</summary>
-    private void Wait(ChartData chart)
+    private void Wait(Chart chart)
     {
         _waiting = true;
         _session.Clock?.Pause();
@@ -251,7 +252,7 @@ public sealed class PlayDetection : IDisposable
     }
 
     /// <summary>A verdict on an attack while following: once all of its strings are in, it played the group or it didn't.</summary>
-    private void Followed(ChartData chart, in Verdict v)
+    private void Followed(Chart chart, in Verdict v)
     {
         if (v.Kind != VerdictKind.Attack || v.GroupId < 0 || v.GroupId >= chart.Groups.Length) return;
         if (v.Attack != _attackKey || v.GroupId != _attackGroup)
@@ -283,7 +284,7 @@ public sealed class PlayDetection : IDisposable
         _waiting = false;
     }
 
-    private void Restart(ChartData chart, double chartTime, bool resetScore)
+    private void Restart(Chart chart, double chartTime, bool resetScore)
     {
         _detector.Clear();
         _following = WaitForNotes;
@@ -308,7 +309,7 @@ public sealed class PlayDetection : IDisposable
             while (end < groups.Length && groups[end].Time < to) end++;
             (_next, _followStart, _followEnd) = (start, start, end);
             _attackKey = _attackGroup = -1;
-            _detector.Follow(_followNotes, start, end, chart.Track.CentOffset + _tuningOffset);
+            _detector.Follow(_followNotes, start, end, chart.Part.CentOffset + _tuningOffset);
         }
         if (resetScore) ResetScore();
     }

@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using System.Numerics;
@@ -7,7 +8,7 @@ namespace Fretbuzz.Views;
 /// <summary>The words over the picture: the section and its scale, the next section, the score, the latest verdict.</summary>
 public sealed partial class HighwayView
 {
-    private void DrawHud(ChartData chart, double time)
+    private void DrawHud(GuitarChart chart, double time)
     {
         var s = _textScale;
         var texts = Options.Texts;
@@ -51,15 +52,15 @@ public sealed partial class HighwayView
     }
 
     private string[] _phraseDetails = [];
-    private (ChartData? Chart, ViewTexts? Texts) _phraseDetailsOf;
+    private (GuitarChart? Chart, ViewTexts? Texts) _phraseDetailsOf;
 
     /// <summary>A passage's range in words, worked out once per chart (and when the words change).</summary>
-    private string PhraseDetail(ChartData chart, int phrase)
+    private string PhraseDetail(GuitarChart chart, int phrase)
     {
         if (!ReferenceEquals(_phraseDetailsOf.Chart, chart) || !ReferenceEquals(_phraseDetailsOf.Texts, Options.Texts))
         {
             _phraseDetailsOf = (chart, Options.Texts);
-            _phraseDetails = [.. chart.Theory.Phrases.Select(p => Options.Texts.Describe(p.Range))];
+            _phraseDetails = [.. chart.Theory.Phrases.Select((p, i) => Options.Texts.Describe(p.Range, chart.Theory.Necks[i]))];
         }
         return _phraseDetails[phrase];
     }
@@ -68,7 +69,7 @@ public sealed partial class HighwayView
     private const double VerdictWord = 0.6;
 
     /// <summary>Streak and accuracy at the top left; the latest verdict's word above the now line.</summary>
-    private void DrawScore(ChartData chart, NoteResults r, double time)
+    private void DrawScore(GuitarChart chart, NoteResults r, double time)
     {
         var s = _textScale;
         var texts = Options.Texts;

@@ -28,6 +28,62 @@ public sealed class GuitarPart : Part
     public override double? Start => Notes.Count > 0 ? Notes.Min(n => n.Time) : null;
     public override double End => Notes.Count > 0 ? Notes.Max(n => n.Time + n.Sustain) : 0;
 
+    /// <summary>The notes in play order: by time, notes struck together from the lowest string up. What a chart
+    /// prepared from the part indexes (and <see cref="PitchNotes"/> follows).</summary>
+    public GuitarNote[] Sorted() => [.. Notes.OrderBy(n => n.Time).ThenBy(n => n.String)];
+
+    public override PartNote[] PitchNotes()
+    {
+        var notes = Sorted();
+        var heard = new PartNote[notes.Length];
+        // A note is tied when the one before it on its string links into it: it has no attack of its own.
+        var lastOnString = new Dictionary<int, int>();
+        for (var i = 0; i < notes.Length; i++)
+        {
+            ref readonly var n = ref notes[i];
+            var tiedFrom = lastOnString.TryGetValue(n.String, out var p) && notes[p].Has(Technique.LinkNext) ? p : -1;
+            lastOnString[n.String] = i;
+            var onNeck = n.String >= 0 && n.String < Tuning.Length;
+            var traits = NoteTraits.None;
+            if (n.Has(Technique.Ignore) || !onNeck) traits |= NoteTraits.Ignored;
+            if (n.Has(Technique.Mute)) traits |= NoteTraits.Dead;
+            if (n.Has(Technique.PinchHarmonic)) traits |= NoteTraits.Indefinite;
+            if (n.Has(Technique.Harmonic)) traits |= NoteTraits.Overtone;
+            if (n.Has(Technique.HammerOn) || n.Has(Technique.PullOff) || n.Has(Technique.Ghost)) traits |= NoteTraits.Soft;
+            if (n.Chord >= 0 && !n.Has(Technique.Arpeggio)) traits |= NoteTraits.InChord;
+            if (n.UnpitchedSlideTo >= 0) traits |= NoteTraits.TrailsOff;
+            heard[i] = new PartNote(n.Time, n.Sustain)
+            {
+                Pitch = onNeck ? Pitch(n) : null,
+                Attack = onNeck ? AttackPitch(n) : null,
+                Traits = traits,
+                TiedFrom = tiedFrom,
+                GlideTo = onNeck && n.SlideTo >= 0 ? Tuning[n.String] + n.SlideTo : null,
+                Bend = n.Bend,
+                MaxBend = n.MaxBend,
+                PreBend = n.PreBend,
+            };
+        }
+        return heard;
+    }
+
+    public override PartChord[] PitchChords()
+    {
+        var chords = new PartChord[Chords.Count];
+        for (var c = 0; c < chords.Length; c++)
+        {
+            var chord = Chords[c];
+            var muted = (chord.Style & ChordStyle.Mute) != 0;
+            if (chord.Shape < 0 || chord.Shape >= Shapes.Count) { chords[c] = new PartChord(chord.Time, [], "", muted); continue; }
+            var shape = Shapes[chord.Shape];
+            var pitches = new List<int>(shape.Frets.Length);
+            for (var s = 0; s < shape.Frets.Length && s < Tuning.Length; s++)
+                if (shape.Frets[s] >= 0) pitches.Add(Tuning[s] + shape.Frets[s]);
+            chords[c] = new PartChord(chord.Time, [.. pitches], shape.Name, muted);
+        }
+        return chords;
+    }
+
     public override Part Retimed(Retiming to)
     {
         GuitarNote Note(GuitarNote n) => n with

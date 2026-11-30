@@ -1,4 +1,3 @@
-using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts;
@@ -7,7 +6,7 @@ namespace Fretbuzz.Charts;
 /// Notes struck together (or a rest), with the written value read off the beat grid: the time to the next onset,
 /// cut at the bar line, quantized to whole … 32nd (optionally dotted).
 /// </summary>
-/// <param name="FirstNote">Index of the first note in <see cref="ChartData.Notes"/>; -1 for a rest.</param>
+/// <param name="FirstNote">Index of the first note in <see cref="Chart.Sounds"/>; -1 for a rest.</param>
 /// <param name="Value">Base value as a fraction of a whole note (1, 0.5, 0.25 … 0.03125).</param>
 /// <param name="Beat">The beat the onset falls in, which groups beams.</param>
 public readonly record struct Onset(double Time, int FirstNote, int Count, double Value, bool Dotted, int Beat)
@@ -38,14 +37,14 @@ internal static class Rhythm
     }
 
     /// <summary>Builds the onsets of a track. <paramref name="notes"/> are sorted by time.</summary>
-    public static Onset[] Build(GuitarNote[] notes, Beat[] beats, IReadOnlyList<TimeSignature> signatures)
+    public static Onset[] Build(PartNote[] notes, Beat[] beats, IReadOnlyList<TimeSignature> signatures)
     {
         if (notes.Length == 0 || beats.Length < 2) return [];
         var groups = new List<(double Time, int First, int Count)>();
         for (var i = 0; i < notes.Length;)
         {
             var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < ChartData.Together) j++;
+            while (j < notes.Length && notes[j].Time - notes[i].Time < Chart.Together) j++;
             groups.Add((notes[i].Time, i, j - i));
             i = j;
         }
@@ -77,7 +76,7 @@ internal static class Rhythm
             {
                 // The last onset lasts as long as it rings (at least a beat).
                 var sustain = 0.0;
-                for (var k = first; k < first + count; k++) sustain = Math.Max(sustain, notes[k].Sustain);
+                for (var k = first; k < first + count; k++) sustain = Math.Max(sustain, notes[k].Length);
                 end = Math.Max(position + 1, grid.Position(time + sustain));
             }
             var barEnd = grid.NextBar(bar);
@@ -87,19 +86,6 @@ internal static class Rhythm
         }
         return [.. result];
     }
-
-    /// <summary>For each note, the index of the next note on the same string (-1 if none).</summary>
-    public static int[] NextOnString(GuitarNote[] notes)
-    {
-        var next = new int[notes.Length];
-        var last = new Dictionary<int, int>();
-        for (var i = notes.Length - 1; i >= 0; i--)
-        {
-            next[i] = last.TryGetValue(notes[i].String, out var n) ? n : -1;
-            last[notes[i].String] = i;
-        }
-        return next;
-    }
 }
 
 /// <summary>Song time ↔ fractional beat index, and bar lines, from the beat list.</summary>
@@ -108,7 +94,7 @@ internal sealed class BeatGrid(Beat[] beats, IReadOnlyList<TimeSignature> signat
     /// <summary>Fractional index into the beats (extrapolated before the first and after the last).</summary>
     public double Position(double time)
     {
-        var i = ChartData.LowerBound(beats, time, static b => b.Time);
+        var i = Chart.LowerBound(beats, time, static b => b.Time);
         if (i == 0) i = 1;
         if (i >= beats.Length) i = beats.Length - 1;
         var a = beats[i - 1];

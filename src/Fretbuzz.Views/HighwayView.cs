@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using System.Numerics;
@@ -88,7 +89,7 @@ public sealed partial class HighwayView : IDisposable
     private Vector4 StringColor(int s, int strings) => Options.StringColor(s, strings);
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
-    public void Draw(RenderTarget target, int width, int height, ChartData chart, double time)
+    public void Draw(RenderTarget target, int width, int height, GuitarChart chart, double time)
     {
         _width = width;
         _height = height;
@@ -155,7 +156,7 @@ public sealed partial class HighwayView : IDisposable
     /// <summary>How much of the picture's width (world units along the neck) is kept free on the bridge's side for the picking hand.</summary>
     private const float PickRoom = 2.2f;
 
-    private void UpdateCamera(ChartData chart, double time, float aspect)
+    private void UpdateCamera(GuitarChart chart, double time, float aspect)
     {
         // Which frets are in the picture is the camera's business: a path planned for the chart (HighwayCamera).
         _camera.Update(chart, time, Options.Frets);

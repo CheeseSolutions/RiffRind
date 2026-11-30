@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts;
+namespace Fretbuzz.Charts.Guitar;
 
 /// <summary>
 /// A chord picked string by string, held by the fretting hand as a whole from <see cref="Start"/> to
@@ -77,7 +77,7 @@ public static class Arpeggios
         Restart(-1);
         for (var i = 0; i < notes.Length && look;)
         {
-            var j = ChartData.StruckWith(notes, i);
+            var j = GuitarChart.StruckWith(notes, i);
             // An event that can't be part of a held shape ends the run (and starts none).
             var fits = true;
             for (var k = i; k < j && fits; k++)

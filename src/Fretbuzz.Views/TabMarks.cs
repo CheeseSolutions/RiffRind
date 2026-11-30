@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Music;
@@ -24,7 +25,7 @@ internal sealed class TabMarks
     public readonly record struct MarkGroup(double Time, int First, int End, Technique Marks, double Bend, double Sustain, double NextTime,
         bool PalmMuteOn, bool LetRingOn, bool PalmMuteOpen, bool LetRingOpen);
 
-    public ChartData Chart { get; }
+    public GuitarChart Chart { get; }
     public MarkGroup[] Onsets { get; }
     /// <summary>Per note: its onset in <see cref="Onsets"/>.</summary>
     public int[] OnsetOfNote { get; }
@@ -33,7 +34,7 @@ internal sealed class TabMarks
     /// <summary>Per string (0 = lowest-pitched): its open note's name, spelled for the song's key.</summary>
     public string[] StringNames { get; }
 
-    public TabMarks(ChartData chart)
+    public TabMarks(GuitarChart chart)
     {
         Chart = chart;
         var notes = chart.Notes;

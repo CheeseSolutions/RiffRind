@@ -1,4 +1,4 @@
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>
 /// A real guitar's neck in millimetres, the measure a hand is made for (a 25.5" scale): how much room a fret gives the

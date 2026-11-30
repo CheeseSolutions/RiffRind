@@ -1,4 +1,3 @@
-using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Songs;
 
@@ -7,7 +6,7 @@ namespace Fretbuzz.Charts;
 public enum HoldKind : byte { Sustain, Bend, Slide, Tie }
 
 /// <summary>
-/// A pitch that must sound at <see cref="Time"/> (chart seconds) after <see cref="GuitarNote"/>'s attack (M9 stage 4).
+/// A pitch that must sound at <see cref="Time"/> (chart seconds) after note <see cref="Note"/>'s attack (M9 stage 4).
 /// <see cref="Midi"/> may be fractional (bends). <see cref="Group"/>: the attack it follows (its timing moves the check);
 /// <see cref="Others"/>: the chord's other pitches.
 /// </summary>
@@ -17,14 +16,14 @@ public sealed record NoteHold(int Note, double Time, double Midi, int Group, int
 public static class DetectionPlan
 {
     /// <summary>What detection expects of group <paramref name="group"/>: its pitches (or an onset for dead notes) between two input samples.</summary>
-    public static ExpectedGroup Expected(ChartData chart, int group, long start, long next, double cents)
+    public static ExpectedGroup Expected(Chart chart, int group, long start, long next, double cents)
     {
         var g = chart.Groups[group];
         return new ExpectedGroup(group, start, start, next, g.Midis, cents, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch);
     }
 
     /// <summary>Every group as wait mode follows it (<see cref="NoteVerifier.Follow"/>): pitches and how far its bends reach.</summary>
-    public static FollowNote[] FollowNotes(ChartData chart) =>
+    public static FollowNote[] FollowNotes(Chart chart) =>
         [.. chart.Groups.Select((g, k) => BendRange(chart, k) is var (low, high)
             ? new FollowNote(k, g.Midis, g.Unpitched ? GroupKind.Onset : GroupKind.Pitch) { BendLow = low, BendHigh = high } : default)];
 
@@ -33,14 +32,14 @@ public static class DetectionPlan
     /// bend may be on its way up during the attack (up to the bend's top), a pre-bend may be picked unbent and pushed
     /// up at once (down to the fretted pitch). (0, 0) without bends.
     /// </summary>
-    public static (double Low, double High) BendRange(ChartData chart, int group)
+    public static (double Low, double High) BendRange(Chart chart, int group)
     {
         double low = 0, high = 0;
         var g = chart.Groups[group];
         for (var i = g.First; i < g.First + g.Count; i++)
         {
-            if (chart.GroupOfNote[i] != group || chart.Notes[i].Bend is not { Length: > 0 } bend) continue;
-            var n = chart.Notes[i];
+            if (chart.GroupOfNote[i] != group || chart.Sounds[i].Bend is not { Length: > 0 }) continue;
+            var n = chart.Sounds[i];
             var pre = Math.Round(n.PreBend);
             low = Math.Min(low, -pre);
             high = Math.Max(high, n.MaxBend - pre);
@@ -48,39 +47,33 @@ public static class DetectionPlan
         return (low, high);
     }
 
-    private static bool Unpitched(in GuitarNote n) => n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic);
-
-    internal static (NoteGroup[], int[], NoteHold[], int[]) Build(GuitarNote[] notes, GuitarPart track)
+    /// <summary>
+    /// Attack groups and holds of a part's notes (in play order): the group of each note, the holds in time order,
+    /// how many holds each note has.
+    /// </summary>
+    internal static (NoteGroup[], int[], NoteHold[], int[]) Build(PartNote[] notes)
     {
         var groups = new List<NoteGroup>();
         var of = new int[notes.Length];
         Array.Fill(of, -1);
-        // Tied notes: the previous note on the string links into them; they keep the attack of the chain's start.
-        var tiedFrom = new int[notes.Length];
-        Array.Fill(tiedFrom, -1);
-        var lastOnString = new Dictionary<int, int>();
-        for (var i = 0; i < notes.Length; i++)
-        {
-            if (lastOnString.TryGetValue(notes[i].String, out var p) && notes[p].Has(Technique.LinkNext)) tiedFrom[i] = p;
-            lastOnString[notes[i].String] = i;
-        }
 
         for (var i = 0; i < notes.Length;)
         {
             var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < ChartData.Together) j++;
+            while (j < notes.Length && notes[j].Time - notes[i].Time < Chart.Together) j++;
             var midis = new List<int>();
             var unpitched = new List<int>();
             for (var k = i; k < j; k++)
             {
                 ref readonly var n = ref notes[k];
-                if (n.Has(Technique.Ignore) || tiedFrom[k] >= 0 || n.String >= track.Tuning.Length) continue;
-                if (track.AttackPitch(n) is { } midi)
+                // A tied note keeps the attack of the chain's start.
+                if (n.Is(NoteTraits.Ignored) || n.TiedFrom >= 0) continue;
+                if (n.Attack is { } midi)
                 {
                     if (!midis.Contains(midi)) midis.Add(midi);
                     of[k] = groups.Count;
                 }
-                else if (Unpitched(n)) unpitched.Add(k);
+                else if (n.Is(NoteTraits.Dead | NoteTraits.Indefinite)) unpitched.Add(k);
             }
             if (midis.Count > 0) groups.Add(new NoteGroup(notes[i].Time, i, j - i, [.. midis]));
             else if (unpitched.Count > 0)
@@ -97,26 +90,25 @@ public static class DetectionPlan
         for (var i = 0; i < notes.Length; i++)
         {
             ref readonly var n = ref notes[i];
-            if (n.Has(Technique.Ignore) || n.String >= track.Tuning.Length) continue;
+            if (n.Is(NoteTraits.Ignored)) continue;
             var group = of[i];
-            if (tiedFrom[i] >= 0)
+            if (n.TiedFrom >= 0)
             {
-                var origin = tiedFrom[i];
-                while (tiedFrom[origin] >= 0) origin = tiedFrom[origin];
+                var origin = n.TiedFrom;
+                while (notes[origin].TiedFrom >= 0) origin = notes[origin].TiedFrom;
                 group = of[origin];
             }
-            if (group < 0 && tiedFrom[i] < 0) continue;   // nothing pitched to follow
+            if (group < 0 && n.TiedFrom < 0) continue;   // nothing pitched to follow
             if (group >= 0 && groups[group].Unpitched) continue;
-            var others = group >= 0 && tiedFrom[i] < 0 ? groups[group].Midis : [];
-            var basePitch = n.Has(Technique.Harmonic) ? track.AttackPitch(n) : track.Pitch(n);
-            if (basePitch is not { } pitch) continue;
+            var others = group >= 0 && n.TiedFrom < 0 ? groups[group].Midis : [];
+            if (n.Held is not { } pitch) continue;
             var before = holds.Count;
             void Add(double time, double midi, HoldKind kind) => holds.Add(new NoteHold(i, time, midi, group, others, kind));
 
-            if (tiedFrom[i] >= 0) Add(n.Time + 0.06, pitch, HoldKind.Tie);
-            var end = n.Time + n.Sustain;
-            if (n.SlideTo >= 0 && n.Sustain >= 0.1)
-                Add(Math.Max(n.Time + 0.1, end - 0.03), track.Tuning[n.String] + n.SlideTo, HoldKind.Slide);
+            if (n.TiedFrom >= 0) Add(n.Time + 0.06, pitch, HoldKind.Tie);
+            var end = n.End;
+            if (n.GlideTo is { } glide && n.Length >= 0.1)
+                Add(Math.Max(n.Time + 0.1, end - 0.03), glide, HoldKind.Slide);
             else if (n.Bend is { Length: > 0 } bend && n.MaxBend > 0)
             {
                 // Where the bend arrives and stays: a point whose value holds for at least 60 ms.
@@ -132,8 +124,8 @@ public static class DetectionPlan
                     added++;
                 }
             }
-            else if (n.Sustain >= 0.4 && n.UnpitchedSlideTo < 0)
-                Add(n.Time + Math.Clamp(n.Sustain * 0.75, 0.25, n.Sustain - 0.1), pitch, HoldKind.Sustain);
+            else if (n.Length >= 0.4 && !n.Is(NoteTraits.TrailsOff))
+                Add(n.Time + Math.Clamp(n.Length * 0.75, 0.25, n.Length - 0.1), pitch, HoldKind.Sustain);
             count[i] = holds.Count - before;
         }
         holds.Sort((a, b) => a.Time.CompareTo(b.Time));

@@ -2,7 +2,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>What going from one event's hold to the next costs.</summary>
 public static partial class FingeringPlanner

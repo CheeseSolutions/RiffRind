@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
@@ -81,7 +82,7 @@ public sealed partial class HighwayView
     /// keeps a finger on it), in the middle of its fret and along with its slide, let go over <see cref="StringRelease"/>;
     /// and its next note from <see cref="PressLead"/> before it.
     /// </summary>
-    private void ChartPresses(ChartData chart, double time)
+    private void ChartPresses(GuitarChart chart, double time)
     {
         if (!Options.StringPress) return;
         Span<int> latest = stackalloc int[chart.Strings];
@@ -115,10 +116,10 @@ public sealed partial class HighwayView
     /// <summary>
     /// Without the ghost hands, how far chart note <paramref name="i"/> is held down at <paramref name="time"/> (0–1):
     /// pressed over <see cref="PressLead"/> before it, held while the fingering holds it
-    /// (<see cref="Fretbuzz.Charts.Hands.Fingering.HeldEnd"/>), let go over <see cref="StringRelease"/>. The string presses
+    /// (<see cref="Fretbuzz.Charts.Guitar.Hands.Fingering.HeldEnd"/>), let go over <see cref="StringRelease"/>. The string presses
     /// and the finger labels both follow it.
     /// </summary>
-    private static float HeldDown(ChartData chart, int i, double time)
+    private static float HeldDown(GuitarChart chart, int i, double time)
     {
         ref readonly var note = ref chart.Notes[i];
         if (note.Time > time) return (float)Easing.Smooth(1 - (note.Time - time) / PressLead);

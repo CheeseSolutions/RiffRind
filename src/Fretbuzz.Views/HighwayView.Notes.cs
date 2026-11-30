@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -22,7 +23,7 @@ public sealed partial class HighwayView
     private const float VibratoLift = 0.1f, BendLift = 0.16f;
     private const int MaxTailPieces = 600;
 
-    private void DrawChords(ChartData chart, double time)
+    private void DrawChords(GuitarChart chart, double time)
     {
         for (var c = chart.FirstChord(time); c < chart.Chords.Length; c++)
         {
@@ -62,7 +63,7 @@ public sealed partial class HighwayView
         }
     }
 
-    private void DrawNotes(ChartData chart, double time)
+    private void DrawNotes(GuitarChart chart, double time)
     {
         var strings = chart.Strings;
         for (var i = chart.FirstNote(time); i < chart.Notes.Length; i++)

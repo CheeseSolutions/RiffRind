@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -40,7 +41,7 @@ internal sealed class HighwayCamera
     /// <summary>A framed picture at a time: <see cref="Time"/>'s frame is (<see cref="Low"/>, <see cref="High"/>), eased edge by edge to the next key.</summary>
     internal readonly record struct Key(double Time, float Low, float High);
 
-    private ChartData? _chart;
+    private GuitarChart? _chart;
     private int _frets;
     private Key[] _keys = [];
     private float _low, _high;
@@ -54,7 +55,7 @@ internal sealed class HighwayCamera
     internal ReadOnlySpan<Key> Keys => _keys;
 
     /// <summary>Every frame: <paramref name="time"/> is the chart time drawn.</summary>
-    public void Update(ChartData chart, double time, int frets = Neck.DefaultFrets)
+    public void Update(GuitarChart chart, double time, int frets = Neck.DefaultFrets)
     {
         if (!ReferenceEquals(chart, _chart) || frets != _frets)
         {
@@ -93,7 +94,7 @@ internal sealed class HighwayCamera
         public float Width => High - Low;
     }
 
-    internal static Key[] Plan(ChartData chart, int frets = Neck.DefaultFrets)
+    internal static Key[] Plan(GuitarChart chart, int frets = Neck.DefaultFrets)
     {
         var stretches = Stretches(chart);
         if (stretches.Count == 0) return [new Key(0, 0, MinWidth)];
@@ -140,7 +141,7 @@ internal sealed class HighwayCamera
     /// its fret and where it slides to, and the hand position at it, since open strings and chord frames are drawn
     /// across that.
     /// </summary>
-    internal static List<Stretch> Stretches(ChartData chart)
+    internal static List<Stretch> Stretches(GuitarChart chart)
     {
         var list = new List<Stretch>();
         foreach (ref readonly var note in chart.Notes.AsSpan())
@@ -150,7 +151,7 @@ internal sealed class HighwayCamera
     }
 
     /// <summary>The frets one note needs; false when it needs none (an open string without a hand position).</summary>
-    private static bool Needs(ChartData chart, in Fretbuzz.Songs.Guitar.GuitarNote note, out float low, out float high)
+    private static bool Needs(GuitarChart chart, in Fretbuzz.Songs.Guitar.GuitarNote note, out float low, out float high)
     {
         low = float.MaxValue;
         high = float.MinValue;

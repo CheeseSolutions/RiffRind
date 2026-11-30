@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 
@@ -64,7 +65,7 @@ public sealed class WaitModeTests
         track.Notes.Add(new Fretbuzz.Songs.Guitar.GuitarNote { Time = 1, String = 4, Fret = 12 });
         var song = new Fretbuzz.Songs.Song();
         song.Parts.Add(track);
-        var results = new NoteResults(new ChartData(song, track)) { Next = 0, Waiting = true };
+        var results = new NoteResults(new GuitarChart(song, track)) { Next = 0, Waiting = true };
         results.Wrong([64]);
         Assert.True(results.HeardInWrong(0));
         Assert.False(results.HeardInWrong(1));

@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>Where one fretting finger is at a moment (<see cref="HandMotion.At"/>).</summary>
 public struct FingerPose
@@ -153,7 +153,7 @@ public sealed class HandMotion
         {
             var fingers = fingering.Fingers;
             var tapped = fingering.Tapped;
-            for (var j = i; j < notes.Length && notes[j].Time - notes[i].Time < ChartData.Together; j++)
+            for (var j = i; j < notes.Length && notes[j].Time - notes[i].Time < GuitarChart.Together; j++)
                 if (fingers[j] == fingers[i] && !tapped[j] && notes[j].Fret == hold.Fret
                     && notes[j].String >= hold.String - 0.5f && notes[j].String <= hold.String + hold.Across + 0.5f) return true;
             return false;
@@ -195,9 +195,9 @@ public sealed class HandMotion
             }
             // (A finger of a held shape lies across all its strings from the start, and is down before its note.)
             float lies = fingering.LiesFrom[i], across = fingering.LiesTo[i] - lies;
-            var keeps = kept[finger - 1] >= note.Time - ChartData.Together;
+            var keeps = kept[finger - 1] >= note.Time - GuitarChart.Together;
             kept[finger - 1] = Math.Max(keeps ? kept[finger - 1] : double.MinValue, fingering.HeldUntil[i]);
-            if (list.Count > 0 && note.Time - list[^1].Start < ChartData.Together)
+            if (list.Count > 0 && note.Time - list[^1].Start < GuitarChart.Together)
             {
                 // One finger on several notes struck together (a barre): the string furthest from the hand's edge.
                 var same = list[^1];
@@ -270,7 +270,7 @@ public sealed class HandMotion
                 {
                     if (g == f) continue;
                     // (The other finger's holds after this one's start: both lists run forward in time.)
-                    while (from[g] < holds[g].Count && holds[g][from[g]].Start <= hold.Start + ChartData.Together) from[g]++;
+                    while (from[g] < holds[g].Count && holds[g][from[g]].Start <= hold.Start + GuitarChart.Together) from[g]++;
                     for (var o = from[g]; o < holds[g].Count; o++)
                     {
                         var other = holds[g][o];
@@ -301,7 +301,7 @@ public sealed class HandMotion
                 if (h + 1 < holds[f].Count && holds[f][h + 1].Start - hold.End <= Idle) continue;
                 // (A note left ringing gets a moment to ring.)
                 var ring = hold.Note >= 0 && notes[hold.Note].Has(Technique.LetRing) ? hold.Start + LetRingMoment : 0;
-                var after = ChartData.LowerBound(notes, Math.Max(hold.End, ring) - ChartData.Together, static n => n.Time);
+                var after = GuitarChart.LowerBound(notes, Math.Max(hold.End, ring) - GuitarChart.Together, static n => n.Time);
                 if (after < notes.Length) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, Math.Max(notes[after].Time, hold.Start + Touch)) };
             }
     }
@@ -321,7 +321,7 @@ public sealed class HandMotion
             if (shift.Fret == positions[p - 1].Fret) continue;
             // (An open string before the shift is time to move in; a far shift takes longer, and a chord left ringing
             // doesn't keep the hand until the last moment.)
-            var last = ChartData.LowerBound(notes, shift.Time - ChartData.Together, static n => n.Time) - 1;
+            var last = GuitarChart.LowerBound(notes, shift.Time - GuitarChart.Together, static n => n.Time) - 1;
             while (last >= 0 && (notes[last].Fret <= 0 || tapped[last])) last--;
             var lead = Math.Max(ShiftLead, Strike + ShiftSettle + Travel(shift.Fret - positions[p - 1].Fret, 0));
             var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, shift.Time - lead);
@@ -333,14 +333,14 @@ public sealed class HandMotion
                     while (lo < hi)
                     {
                         var mid = (lo + hi) / 2;
-                        if (holds[f][mid].Start < shift.Time - ChartData.Together) lo = mid + 1; else hi = mid;
+                        if (holds[f][mid].Start < shift.Time - GuitarChart.Together) lo = mid + 1; else hi = mid;
                     }
                     var h = lo - 1;
                     if (h < 0) continue;
                     var hold = holds[f][h];
                     if (Math.Min(hold.Cut, hold.End) < depart - LongGone) continue;
                     // (Where a slide takes it is where it should be; a finger within a fret of its place stays.)
-                    if (hold.End > shift.Time - ChartData.Together && hold.EndFret != hold.Fret) continue;
+                    if (hold.End > shift.Time - GuitarChart.Together && hold.EndFret != hold.Fret) continue;
                     // (Unless its next note is elsewhere and soon: then it goes with the hand.)
                     var leaves = h + 1 < holds[f].Count && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start - shift.Time <= Idle;
                     if (Math.Abs(hold.EndFret - (shift.Fret + f)) <= 1 && !leaves) continue;
@@ -362,8 +362,8 @@ public sealed class HandMotion
         {
             var last = first;
             while (last + 1 < taps.Length && taps[last + 1].Start - taps[last].End <= Idle
-                && ChartData.LowerBound(picks, taps[last].Start, static t => t) == ChartData.LowerBound(picks, taps[last + 1].Start, static t => t)) last++;
-            var stroke = ChartData.LowerBound(picks, taps[first].Start, static t => t);
+                && GuitarChart.LowerBound(picks, taps[last].Start, static t => t) == GuitarChart.LowerBound(picks, taps[last + 1].Start, static t => t)) last++;
+            var stroke = GuitarChart.LowerBound(picks, taps[first].Start, static t => t);
             var before = stroke > 0 ? picks[stroke - 1] + PickClear : double.MinValue;
             var after = stroke < picks.Length ? picks[stroke] - PickClear : double.MaxValue;
             var arrive = taps[first].Start - Strike;
@@ -388,7 +388,7 @@ public sealed class HandMotion
         for (var f = 0; f < 4; f++) Finger(_holds[f], time, ref pose[f]);
         // The picking hand on the neck: there for a whole visit, one smooth way there and one back.
         pose.Tap = default;
-        var v = ChartData.LowerBound(_visits, time, static x => x.Back);
+        var v = GuitarChart.LowerBound(_visits, time, static x => x.Back);
         if (v < _visits.Length && time > _visits[v].Leave)
         {
             ref readonly var visit = ref _visits[v];
@@ -404,7 +404,7 @@ public sealed class HandMotion
         pose.Position = 1;
         if (_positions.Length > 0)
         {
-            var i = Math.Max(0, ChartData.LowerBound(_positions, time + 1e-9, static p => p.Time) - 1);
+            var i = Math.Max(0, GuitarChart.LowerBound(_positions, time + 1e-9, static p => p.Time) - 1);
             pose.Position = _positions[i].Fret;
             if (i + 1 < _positions.Length && time >= _positions[i].Time)
             {
@@ -421,7 +421,7 @@ public sealed class HandMotion
         pose.Presence = 0;
         if (_starts.Length > 0)
         {
-            var coming = ChartData.LowerBound(_starts, time, static t => t);
+            var coming = GuitarChart.LowerBound(_starts, time, static t => t);
             var since = coming > 0 ? time - _ends[coming - 1] : double.MaxValue;
             var until = coming < _starts.Length ? _starts[coming] - time : double.MaxValue;
             pose.Presence = (float)Math.Max(1 - Ease((since - Rest) / Fade), 1 - Ease((until - Rest) / Fade));
@@ -432,7 +432,7 @@ public sealed class HandMotion
     {
         pose = default;
         if (holds.Length == 0) return;
-        var n = ChartData.LowerBound(holds, time + 1e-9, static h => h.Start); // the next hold
+        var n = GuitarChart.LowerBound(holds, time + 1e-9, static h => h.Start); // the next hold
         var c = n - 1;                                                         // the one it is on, or was on last
         var hasNext = n < holds.Length;
         if (c >= 0)

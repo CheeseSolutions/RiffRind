@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>The fretting hand's index finger is at <see cref="Fret"/> from <see cref="Time"/> (a finger per fret from there).</summary>
 public readonly record struct HandShift(double Time, int Fret);
@@ -62,7 +62,7 @@ public sealed class Fingering
     /// <summary>The index finger's fret at <paramref name="time"/> (the first position before it; 1 without any).</summary>
     public int PositionAt(double time)
     {
-        var i = ChartData.LowerBound(_positions, time + 1e-6, static p => p.Time) - 1;
+        var i = GuitarChart.LowerBound(_positions, time + 1e-6, static p => p.Time) - 1;
         return i >= 0 ? _positions[i].Fret : _positions.Length > 0 ? _positions[0].Fret : 1;
     }
 }

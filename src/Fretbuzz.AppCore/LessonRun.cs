@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Synth;
@@ -31,7 +32,7 @@ public sealed class LessonRun : IDisposable
     private Task<LessonTake?>? _take;
     private PlayDetection? _detection;
     private SongPart? _part;
-    private readonly ChartData _own;
+    private readonly GuitarChart _own;
     private readonly GuitarPart? _backing;
     /// <summary>The backing's level under the part (both go through the tone in a listen).</summary>
     private const float BackingLevel = 0.5f;
@@ -43,7 +44,7 @@ public sealed class LessonRun : IDisposable
         _song = song;
         _backing = backing;
         Seat = seat;
-        Chart = _own = new ChartData(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Hand);
+        Chart = _own = new GuitarChart(song, ((GuitarPart)song.Parts[0]), app.Settings.ProfileOf(seat).Hand);
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
@@ -58,7 +59,7 @@ public sealed class LessonRun : IDisposable
 
     public int Seat { get; }
     /// <summary>The chart as the views draw it.</summary>
-    public ChartData Chart { get; private set; }
+    public GuitarChart Chart { get; private set; }
     /// <summary>The judged notes of a try (null while listening, or when nothing is judged: no seat, detection off).</summary>
     public NoteResults? Results => _trying ? _detection?.Results : null;
     public bool Listening => _listening;

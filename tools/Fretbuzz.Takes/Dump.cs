@@ -1,5 +1,6 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using System.Globalization;
 using System.Text;
@@ -47,15 +48,20 @@ internal static class Dump
     {
         foreach (var track in song.GuitarParts())
         {
-            var chart = new ChartData(song, track);
+            var chart = new GuitarChart(song, track);
             o.WriteLine($"# {name} / {track.Name}");
             var th = chart.Theory;
             o.WriteLine($"key {th.Key?.Name() ?? "-"}");
             for (var s = 0; s < th.SectionTitles.Length; s++)
                 o.WriteLine($"section {s} {th.SectionTitles[s]} | {th.SectionKeys[s]?.Name() ?? "-"} | change {th.KeyChanges[s]} | {th.Progressions[s]}");
             for (var c = 0; c < th.ChordNames.Length; c++) o.WriteLine($"chord {c} {th.ChordNames[c]} {th.ChordNumerals[c]}");
-            foreach (var p in th.Phrases)
-                o.WriteLine($"phrase {F(p.Start)} {F(p.End)} {p.Name} {p.Range} {p.Repeats} {p.Wanders} {string.Join(' ', p.Positions.Select(Position))}");
+            for (var k = 0; k < th.Phrases.Length; k++)
+            {
+                var (p, r, n) = (th.Phrases[k], th.Phrases[k].Range, th.Necks[k]);
+                // (The range as it was printed when the frets were part of it: the dumps stay comparable.)
+                var range = $"PhraseRange {{ First = {r.First}, Last = {r.Last}, Low = {r.Low}, High = {r.High}, LowFret = {n.LowFret}, HighFret = {n.HighFret}, Flats = {r.Flats}, HandStays = {n.HandStays} }}";
+                o.WriteLine($"phrase {F(p.Start)} {F(p.End)} {p.Name} {range} {p.Repeats} {n.Wanders} {string.Join(' ', n.Positions.Select(Position))}");
+            }
             for (var a = 0; a < th.Arpeggios.Length; a++)
             {
                 var h = th.Arpeggios[a];

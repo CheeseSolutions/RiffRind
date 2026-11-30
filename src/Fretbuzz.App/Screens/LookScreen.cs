@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.App.Panels;
@@ -29,7 +30,7 @@ internal sealed class LookScreen : IScreen
     private readonly string? _gearId;
     private readonly ChartViewsPanel _views;
     private readonly string[] _facings, _passages, _necks, _hands;
-    private ChartData? _chart;
+    private GuitarChart? _chart;
     private Music.Guitar.HandSize? _hand;
     private int _strings, _passage;
     private double _time;
@@ -64,7 +65,7 @@ internal sealed class LookScreen : IScreen
         if (_chart is null || strings != _strings || profile.Hand != _hand)
         {
             var song = DemoChart.Build(_strings = strings);
-            _chart = new ChartData(song, (GuitarPart)song.Parts[0], _hand = profile.Hand);
+            _chart = new GuitarChart(song, (GuitarPart)song.Parts[0], _hand = profile.Hand);
         }
         _time += _shell.Dt;
         double from = 0, to = DemoChart.Length;

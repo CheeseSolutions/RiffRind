@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using System.Numerics;
@@ -39,7 +40,7 @@ internal sealed class SongSyncScreen : IScreen
     private GuitarPart[] _tracks = [];
     private string[] _trackNames = [], _scopes = [];
     private int _track = -1, _scope;
-    private ChartData? _chart;
+    private GuitarChart? _chart;
     /// <summary>The chart time of the shown part's first note ("First note is here" puts it at the line).</summary>
     private double _first;
     private string? _error;
@@ -214,7 +215,7 @@ internal sealed class SongSyncScreen : IScreen
     {
         if (index < 0 || index >= _tracks.Length) return;
         _track = index;
-        _chart = new ChartData(song, _tracks[index]);
+        _chart = new GuitarChart(song, _tracks[index]);
         _first = _edit?.FirstNoteOf(_tracks[index]) ?? 0;
     }
 

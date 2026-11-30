@@ -3,6 +3,7 @@
 // pitch moved ±1/±2 semitones, a bend checked unbent, a slide checked at its start fret).
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Takes;
@@ -97,7 +98,7 @@ if (args.Contains("--theory"))
     var song = formats.OpenAsPlayed(file);
     foreach (var track in song.GuitarParts())
     {
-        var chart = new ChartData(song, track);
+        var chart = new GuitarChart(song, track);
         Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Theory.Key?.Name() ?? "no key"}");
         var section = -2;
         string? last = null;
@@ -123,14 +124,14 @@ if (args.Contains("--theory"))
         if (args.Contains("--progressions"))
             for (var i = 0; i < chart.Sections.Length; i++)
                 if (chart.Theory.Progressions[i].Length > 0) Console.WriteLine($"  = {chart.Sections[i].Name}: {chart.Theory.Progressions[i]}");
-        static string Range(PhraseRange r)
+        static string Range(PhraseRange r, PhraseNeck n)
         {
             string Note(int midi) => Notes.Name(midi, r.Flats, signs: true);
             var range = r.Last < r.First ? $"{Note(r.First)} down to {Note(r.Last)}" : r.Last > r.First ? $"{Note(r.First)} up to {Note(r.Last)}" : $"{Note(r.Low)} to {Note(r.High)}";
-            return !r.HandStays ? range : r.LowFret == r.HighFret ? $"{range} · fret {r.LowFret}" : $"{range} · frets {r.LowFret}–{r.HighFret}";
+            return !n.HandStays ? range : n.LowFret == n.HighFret ? $"{range} · fret {n.LowFret}" : $"{range} · frets {n.LowFret}–{n.HighFret}";
         }
-        foreach (var phrase in chart.Theory.Phrases)
-            Console.WriteLine($"  ~ {phrase.Start,7:0.00}-{phrase.End,7:0.00} {(phrase.Repeats ? "(again) " : "")}{phrase.Name} · {Range(phrase.Range)}");
+        foreach (var (phrase, k) in chart.Theory.Phrases.Select((p, k) => (p, k)))
+            Console.WriteLine($"  ~ {phrase.Start,7:0.00}-{phrase.End,7:0.00} {(phrase.Repeats ? "(again) " : "")}{phrase.Name} · {Range(phrase.Range, chart.Theory.Necks[k])}");
     }
     return;
 }
@@ -154,8 +155,8 @@ if (args.Contains("--fingering"))
     {
         foreach (var t in song.GuitarParts())
         {
-            var c = new ChartData(song, t, hand);
-            var blind = Fretbuzz.Charts.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
+            var c = new GuitarChart(song, t, hand);
+            var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
                 arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t));
             int fingered = 0, same = 0, placed = 0, near = 0;
@@ -179,13 +180,13 @@ if (args.Contains("--fingering"))
         // fretted notes without a finger.
         foreach (var t in song.GuitarParts())
         {
-            var c = new ChartData(song, t, hand);
+            var c = new GuitarChart(song, t, hand);
             if (c.Notes.Length == 0) continue;
             var faults = new SortedDictionary<string, List<double>>();
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
             for (var i = 0; i < c.Notes.Length; i++)
                 if (c.Notes[i].Fret > 0 && !c.Fingering.Tapped[i] && c.Fingering.Fingers[i] is < 0 or > 4) Fault("fretted note without a finger", c.Notes[i].Time);
-            var pose = new Fretbuzz.Charts.Hands.HandPose();
+            var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
             var before = pose;
             var sounding = 0;
             bool Bending(float str, float fret, double time)
@@ -235,18 +236,18 @@ if (args.Contains("--fingering"))
         return;
     }
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
-    var chart = new ChartData(song, track, hand);
+    var chart = new GuitarChart(song, track, hand);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
-    var fg = args.Contains("--blind") ? Fretbuzz.Charts.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
+    var fg = args.Contains("--blind") ? Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
         arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords), reach: ReachOf(track)) : chart.Fingering;
     // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
     var heldAt = 0;
     if (args.Contains("--poses"))
     {
         // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
-        var at = new Fretbuzz.Charts.Hands.HandPose();
+        var at = new Fretbuzz.Charts.Guitar.Hands.HandPose();
         for (var t = from; t < to; t += 0.05)
         {
             chart.Hands.At(t, ref at);
@@ -262,7 +263,7 @@ if (args.Contains("--fingering"))
         // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than three
         // quarters of a fret or a string in 5 ms; the fastest shifts a chart asks for peak at 0.6-0.7: Hurricane's solo
         // goes 12 frets in 0.16 s), and pressing fingers that cross (a higher finger on a lower fret).
-        var pose = new Fretbuzz.Charts.Hands.HandPose();
+        var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
         var before = pose;
         chart.Hands.At(from, ref before);
         int fast = 0, crossed = 0;
@@ -347,7 +348,7 @@ if (args.Contains("--chart"))
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
     var song = formats.OpenAsPlayed(rest[0]);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
-    var chart = new ChartData(song, track);
+    var chart = new GuitarChart(song, track);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");
@@ -699,7 +700,7 @@ static void Follow(string wav, string songPath, string? trackName, IReadOnlyList
 {
     var song = formats.OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
-    var chart = new ChartData(song, track);
+    var chart = new GuitarChart(song, track);
     var audio = ReadMono(wav, out var rate);
     var groups = chart.Groups;
     // Attacks: the level jumping by 8 dB within 30 ms, at least 80 ms apart.
@@ -761,7 +762,7 @@ static void WaitMode(string wav, string songPath, string? trackName, IReadOnlyLi
 {
     var song = formats.OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
-    var chart = new ChartData(song, track);
+    var chart = new GuitarChart(song, track);
     var audio = ReadMono(wav, out var rate);
     Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
     var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
@@ -839,7 +840,7 @@ sealed class Take
 {
     public required string Title { get; init; }
     public required GuitarPart Track { get; init; }
-    public required ChartData Chart { get; init; }
+    public required GuitarChart Chart { get; init; }
     public required float[] Audio { get; init; }
     public required int Rate { get; init; }
     public required (double Chart, long Sample)[] Anchors { get; init; }
@@ -880,7 +881,7 @@ sealed class Take
         {
             Title = sidecar.Title,
             Track = track,
-            Chart = new ChartData(song, track),
+            Chart = new GuitarChart(song, track),
             Audio = [.. samples],
             Rate = sidecar.SampleRate,
             Anchors = [.. sidecar.Anchors],

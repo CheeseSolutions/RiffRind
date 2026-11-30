@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 using System.Numerics;
@@ -47,7 +48,7 @@ internal sealed class ChartViewsPanel : IDisposable
 
     /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for
     /// <paramref name="profile"/> on a gear with <paramref name="neck"/>.</summary>
-    public void Draw(Gui ui, RectF pixels, ChartData chart, double time, Profile profile, NeckSettings neck)
+    public void Draw(Gui ui, RectF pixels, GuitarChart chart, double time, Profile profile, NeckSettings neck)
     {
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));

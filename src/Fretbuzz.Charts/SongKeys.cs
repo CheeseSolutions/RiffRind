@@ -1,4 +1,3 @@
-using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 
@@ -28,8 +27,8 @@ public static class SongKeys
     public static (MusicalKey? Song, MusicalKey?[] Sections) Find(Song song, IReadOnlyList<Section>? marks = null)
     {
         marks ??= song.Sections;
-        var tracks = song.Parts.OfType<GuitarPart>().Where(t => !t.IsAlternate && t.Tuning.Length > 0).ToList();
-        if (tracks.Count == 0) tracks = [.. song.Parts.OfType<GuitarPart>().Where(t => t.Tuning.Length > 0)];
+        var tracks = song.Parts.Where(t => !t.IsAlternate).ToList();
+        if (tracks.Count == 0) tracks = song.Parts;
 
         var total = new double[12];
         var sections = new double[marks.Count][];
@@ -39,16 +38,16 @@ public static class SongKeys
 
         foreach (var track in tracks)
         {
-            var notes = track.Notes.Where(Pitched).OrderBy(n => n.Time).ToArray();
+            var notes = track.PitchNotes().Where(n => n.Plain).ToArray();
             for (var i = 0; i < notes.Length; i++)
             {
                 var note = notes[i];
                 // How long the note is heard: its sustain, or up to the next attack, at most 1.5 s.
                 var next = i + 1;
                 while (next < notes.Length && notes[next].Time <= note.Time + 1e-4) next++;
-                var gap = next < notes.Length ? notes[next].Time - note.Time : note.Sustain;
-                var weight = Math.Clamp(Math.Max(note.Sustain, gap), 0.05, 1.5);
-                var pitch = track.Pitch(note);
+                var gap = next < notes.Length ? notes[next].Time - note.Time : note.Length;
+                var weight = Math.Clamp(Math.Max(note.Length, gap), 0.05, 1.5);
+                var pitch = note.Pitch!.Value;
                 var pc = (pitch % 12 + 12) % 12;
                 total[pc] += weight;
                 var s = SectionOf(marks, note.Time);
@@ -94,10 +93,6 @@ public static class SongKeys
             if (!scale.Contains((pc - key.Tonic + 12) % 12)) outside += weights[pc];
         return outside;
     }
-
-    /// <summary>Notes with a pitch that belongs to the harmony: no dead notes, harmonics (they sound elsewhere) or ignored notes.</summary>
-    private static bool Pitched(GuitarNote n) =>
-        !n.Has(Technique.Mute) && !n.Has(Technique.Harmonic) && !n.Has(Technique.PinchHarmonic) && !n.Has(Technique.Ignore);
 
     private static int SectionOf(IReadOnlyList<Section> sections, double time)
     {

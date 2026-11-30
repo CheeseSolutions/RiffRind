@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 
@@ -27,7 +28,7 @@ internal readonly struct NoteLook
 
     public bool Judged => State is NoteState.Hit or NoteState.Miss;
 
-    public static NoteLook Of(NoteResults? results, ChartData chart, int note, double time)
+    public static NoteLook Of(NoteResults? results, GuitarChart chart, int note, double time)
     {
         if (results is null || !ReferenceEquals(results.Chart, chart) || chart.GroupOfNote[note] < 0) return new NoteLook { JudgedAge = double.NaN };
         var state = results.State[note];

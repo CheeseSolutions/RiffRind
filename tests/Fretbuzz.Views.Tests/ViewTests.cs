@@ -19,7 +19,7 @@ public class BendLabelTests
 
 public class HighwayCameraTests
 {
-    private static Fretbuzz.Charts.ChartData Chart(IEnumerable<(double Time, int Fret)> notes, IEnumerable<Fretbuzz.Songs.Guitar.HandPosition> hands)
+    private static Fretbuzz.Charts.Guitar.GuitarChart Chart(IEnumerable<(double Time, int Fret)> notes, IEnumerable<Fretbuzz.Songs.Guitar.HandPosition> hands)
     {
         var track = new Fretbuzz.Songs.Guitar.GuitarPart
         {
@@ -28,11 +28,11 @@ public class HighwayCameraTests
             HandPositions = [.. hands],
         };
         var song = new Fretbuzz.Songs.Song { Info = new Fretbuzz.Songs.SongInfo { Title = "Test", Length = 120 }, Parts = [track] };
-        return new Fretbuzz.Charts.ChartData(song, track);
+        return new Fretbuzz.Charts.Guitar.GuitarChart(song, track);
     }
 
     /// <summary>Runs the camera from <paramref name="from"/> to <paramref name="to"/> at 60 frames a second; returns how far each edge moved in all.</summary>
-    private static (float Low, float High) Run(HighwayCamera camera, Fretbuzz.Charts.ChartData chart, double from, double to)
+    private static (float Low, float High) Run(HighwayCamera camera, Fretbuzz.Charts.Guitar.GuitarChart chart, double from, double to)
     {
         float low = 0, high = 0;
         camera.Update(chart, from);

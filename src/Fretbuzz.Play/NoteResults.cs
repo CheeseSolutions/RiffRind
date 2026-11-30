@@ -1,4 +1,5 @@
 
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using System.Diagnostics;
 
@@ -7,23 +8,23 @@ namespace Fretbuzz.Play;
 public enum NoteState : byte { Pending, Hit, Miss }
 
 /// <summary>
-/// Detection results per note of a <see cref="ChartData"/> (M9), written by the app as verdicts arrive and read by
+/// Detection results per note of a <see cref="Chart"/> (M9), written by the app as verdicts arrive and read by
 /// the views, plus the running score. Effects are timed from <see cref="JudgedAt"/> (verdicts arrive 0.1–0.25 s
 /// after the note). UI thread.
 /// </summary>
 public sealed class NoteResults
 {
-    public NoteResults(ChartData chart)
+    public NoteResults(Chart chart)
     {
         Chart = chart;
-        State = new NoteState[chart.Notes.Length];
-        Timing = new float[chart.Notes.Length];
-        JudgedAt = new double[chart.Notes.Length];
+        State = new NoteState[chart.Sounds.Length];
+        Timing = new float[chart.Sounds.Length];
+        JudgedAt = new double[chart.Sounds.Length];
         Array.Fill(Timing, float.NaN);
         Array.Fill(JudgedAt, double.NaN);
         HoldState = new NoteState[chart.Holds.Length];
-        Technique = new NoteState[chart.Notes.Length];
-        _holdsPassed = new int[chart.Notes.Length];
+        Technique = new NoteState[chart.Sounds.Length];
+        _holdsPassed = new int[chart.Sounds.Length];
         // A note's technique is judged by its holds other than ties (a tie is the note's only check).
         _techniqueHolds = (int[])chart.HoldCount.Clone();
         foreach (var h in chart.Holds)
@@ -32,7 +33,7 @@ public sealed class NoteResults
 
     private readonly int[] _techniqueHolds;
 
-    /// <summary>Per hold in <see cref="ChartData.Holds"/>.</summary>
+    /// <summary>Per hold in <see cref="Chart.Holds"/>.</summary>
     public NoteState[] HoldState { get; }
     /// <summary>Per note: its holds (sustain, bend, slide): Hit once all passed, Miss as soon as one failed; Pending otherwise or without holds.</summary>
     public NoteState[] Technique { get; }
@@ -60,7 +61,7 @@ public sealed class NoteResults
         else if (Technique[h.Note] != NoteState.Miss && ++_holdsPassed[h.Note] >= _techniqueHolds[h.Note]) Technique[h.Note] = NoteState.Hit;
     }
 
-    public ChartData Chart { get; }
+    public Chart Chart { get; }
     public NoteState[] State { get; }
     /// <summary>Seconds early (negative) or late of the attack that was judged; NaN when none was found.</summary>
     public float[] Timing { get; }
@@ -79,7 +80,7 @@ public sealed class NoteResults
     public NoteState this[int note] => State[note];
 
     /// <summary>
-    /// Practice waiting for the notes: the group (<see cref="ChartData.Groups"/>) to play next, which the views show
+    /// Practice waiting for the notes: the group (<see cref="Chart.Groups"/>) to play next, which the views show
     /// clearly instead of misses; −1 when the song doesn't wait for notes.
     /// </summary>
     public int Next { get; set; } = -1;
@@ -109,7 +110,7 @@ public sealed class NoteResults
         if (Next < 0 || Next >= Chart.Groups.Length || heard.IsEmpty) return;
         var group = Chart.Groups[Next];
         for (var i = group.First; i < group.First + group.Count && _heardCount < _heard.Length; i++)
-            if (Chart.Track.AttackPitch(Chart.Notes[i]) is { } midi && heard.Contains(midi)) _heard[_heardCount++] = i;
+            if (Chart.Sounds[i].Attack is { } midi && heard.Contains(midi)) _heard[_heardCount++] = i;
     }
 
     /// <summary>Whether note <paramref name="note"/> (of <see cref="Next"/>) sounded in the latest wrong attack.</summary>
@@ -150,7 +151,7 @@ public sealed class NoteResults
     public void ResetFrom(double time)
     {
         for (var i = 0; i < State.Length; i++)
-            if (Chart.Notes[i].Time >= time - 0.001)
+            if (Chart.Sounds[i].Time >= time - 0.001)
             {
                 State[i] = NoteState.Pending;
                 Timing[i] = float.NaN;

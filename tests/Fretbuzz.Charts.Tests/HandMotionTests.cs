@@ -1,5 +1,6 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -7,13 +8,13 @@ namespace Fretbuzz.Charts.Tests;
 
 public class HandMotionTests
 {
-    private static ChartData Chart(params GuitarNote[] notes)
+    private static GuitarChart Chart(params GuitarNote[] notes)
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new ChartData(new Song { Parts = [track] }, track);
+        return new GuitarChart(new Song { Parts = [track] }, track);
     }
 
-    private static HandPose At(ChartData chart, double time)
+    private static HandPose At(GuitarChart chart, double time)
     {
         var pose = new HandPose();
         chart.Hands.At(time, ref pose);
@@ -270,7 +271,7 @@ public class HandMotionTests
         var tuning = new int[strings];
         for (var s = 0; s < strings; s++) tuning[s] = 28 + 5 * s;
         var track = new GuitarPart { Name = "Part", Tuning = tuning, Notes = [.. notes] };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pick = new PickPose();
         for (var t = 0.0; t < 4; t += 0.01)
         {
@@ -289,7 +290,7 @@ public class HandMotionTests
     [Fact]
     public void A_finger_lifts_off_to_change_strings_but_not_along_one()
     {
-        float Highest(ChartData chart, int finger)
+        float Highest(GuitarChart chart, int finger)
         {
             var most = 0f;
             for (var t = 1.0; t < 2.0; t += 0.005) most = MathF.Max(most, At(chart, t)[finger].Lift);
@@ -321,7 +322,7 @@ public class DemoChartTests
     public void The_demo_builds_for_every_instrument_with_all_its_passages(int strings)
     {
         var song = DemoChart.Build(strings);
-        var chart = new ChartData(song, song.GuitarParts()[0]);
+        var chart = new GuitarChart(song, song.GuitarParts()[0]);
         Assert.Equal(strings, chart.Strings);
         Assert.All(chart.Notes, n => Assert.InRange(n.String, 0, strings - 1));
         Assert.Equal(chart.Notes.Length, chart.Fingering.Fingers.Length);
@@ -341,7 +342,7 @@ public class DemoChartTests
             Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new GuitarNote(1, 2, 7) { Techniques = Technique.Mute }, new GuitarNote(3, 2, 7) { Sustain = 0.5 }],
         };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pose = new HandPose();
         chart.Hands.At(1.001, ref pose);
         var dead = pose[chart.Fingering.Fingers[0] - 1];
@@ -362,7 +363,7 @@ public class DemoChartTests
             Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new GuitarNote(1, 3, fret) { Finger = 3, Sustain = 1, MaxBend = 1, Bend = [new BendPoint(1.3, 1)] }],
         };
-        var chart = new ChartData(new Song { Parts = [track] }, track);
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pose = new HandPose();
         chart.Hands.At(1.5, ref pose);
         Assert.Equal(1, pose[2].Press);

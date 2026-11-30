@@ -98,19 +98,13 @@ public static class AudioAligner
     private static List<ChartOnset> Onsets(Song song)
     {
         var notes = new List<(double Time, int Pitch, float Weight)>();
-        foreach (var track in song.Parts.OfType<GuitarPart>())
-        {
-            // A note tied into (the one before it on its string says LinkNext) has no attack of its own.
-            var tied = new bool[track.StringCount];
-            foreach (var n in track.Notes)
+        foreach (var part in song.Parts)
+            foreach (var n in part.PitchNotes())
             {
-                if (n.String < 0 || n.String >= track.StringCount) continue;
-                var into = tied[n.String];
-                tied[n.String] = n.Has(Technique.LinkNext);
-                if (into || n.Has(Technique.Mute)) continue;
-                notes.Add((n.Time, track.Pitch(n), n.Has(Technique.HammerOn) || n.Has(Technique.PullOff) || n.Has(Technique.Ghost) ? 0.5f : 1));
+                // A tied note has no attack of its own, a dead one no pitch.
+                if (n.Pitch is not { } pitch || n.TiedFrom >= 0 || n.Is(NoteTraits.Dead)) continue;
+                notes.Add((n.Time, pitch, n.Is(NoteTraits.Soft) ? 0.5f : 1));
             }
-        }
         notes.Sort((a, b) => a.Time.CompareTo(b.Time));
         var result = new List<ChartOnset>();
         foreach (var (time, pitch, weight) in notes)
@@ -325,13 +319,13 @@ public static class AudioAligner
     {
         var chroma = new float[frames * 12];
         var one = new float[12];
-        foreach (var track in song.Parts.OfType<GuitarPart>())
-            foreach (var n in track.Notes)
+        foreach (var part in song.Parts)
+            foreach (var n in part.PitchNotes())
             {
-                if (n.Has(Technique.Mute) || n.String < 0 || n.String >= track.StringCount) continue;
+                if (n.Pitch is not { } pitch || n.Is(NoteTraits.Dead)) continue;
                 Array.Clear(one);
-                Add(one, track.Pitch(n), 1);
-                var rings = Math.Max(n.Sustain, 0.3);
+                Add(one, pitch, 1);
+                var rings = Math.Max(n.Length, 0.3);
                 int from = Math.Max(0, (int)(n.Time / step)), to = Math.Min(frames - 1, (int)((n.Time + rings) / step));
                 for (var f = from; f <= to; f++)
                 {

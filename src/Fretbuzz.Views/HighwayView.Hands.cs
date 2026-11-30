@@ -1,4 +1,5 @@
-using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 using System.Numerics;
@@ -83,7 +84,7 @@ public sealed partial class HighwayView
     /// and what they and the tapping finger press down (<see cref="AddPress"/>), so the strings can be drawn pressed.
     /// Once per frame (the hand's resting string follows its fingers).
     /// </summary>
-    private void LayoutHands(ChartData chart, double time)
+    private void LayoutHands(GuitarChart chart, double time)
     {
         _handsLaid = false;
         // (A jump in time, back or far ahead: no catching up, the hands are where they are.)
@@ -274,7 +275,7 @@ public sealed partial class HighwayView
     /// that only while no finger presses (<paramref name="pressing"/>: the hand's firmest finger).</summary>
     private static float Say(in FingerPose finger, float pressing) => finger.Placed * (finger.Press + 0.15f * (1 - finger.Press) * (1 - pressing));
 
-    private void DrawHands(ChartData chart)
+    private void DrawHands(GuitarChart chart)
     {
         HandStrain = 0;
         _frettingHand.Clear();
@@ -442,7 +443,7 @@ public sealed partial class HighwayView
     /// the middle of its fret (along with its slide and its bend), from <see cref="PressLead"/> before it; a finger on
     /// several strings at one fret (a barre) is one bar. A tapped note is T.
     /// </summary>
-    private void ChartFingerLabels(ChartData chart, double time)
+    private void ChartFingerLabels(GuitarChart chart, double time)
     {
         // Per string: 1–4 the finger, TapLabel a tapped note, 0 nothing.
         const int TapLabel = 5;

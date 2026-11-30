@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
@@ -45,7 +46,7 @@ public class SongKeysTests
     public void A_progression_gets_its_key_names_and_numerals()
     {
         var song = Strummed(("Verse", ["G", "Em", "C", "D"], 4), ("Chorus", ["C", "G", "D", "G"], 4));
-        var chart = new ChartData(song, song.GuitarParts()[0]);
+        var chart = new GuitarChart(song, song.GuitarParts()[0]);
         Assert.Equal("G major", chart.Theory.Key!.Value.Name());
         Assert.Equal(["G", "Em", "C", "D"], chart.Theory.ChordNames.Take(4));
         Assert.Equal(["I", "vi", "IV", "V"], chart.Theory.ChordNumerals.Take(4));
@@ -57,7 +58,7 @@ public class SongKeysTests
     public void A_minor_song_ending_on_its_tonic_is_minor()
     {
         var song = Strummed(("Verse", ["Am", "F", "C", "G"], 4), ("Outro", ["Am"], 4));
-        var chart = new ChartData(song, song.GuitarParts()[0]);
+        var chart = new GuitarChart(song, song.GuitarParts()[0]);
         Assert.Equal("A minor", chart.Theory.Key!.Value.Name());
         Assert.Equal(["i", "VI", "III", "VII"], chart.Theory.ChordNumerals.Take(4));
     }
@@ -70,7 +71,7 @@ public class SongKeysTests
             ("Bridge", ["Em", "Bm", "C", "Em"], 3),
             ("Chorus", ["A", "D", "E", "A"], 4),
             ("Outro", ["G", "C", "D", "G"], 4));
-        var chart = new ChartData(song, song.GuitarParts()[0]);
+        var chart = new GuitarChart(song, song.GuitarParts()[0]);
         Assert.Equal(["G major", "G major", "A major", "G major"], chart.Theory.SectionKeys.Select(k => k!.Value.Name()));
         Assert.Equal([true, false, true, true], chart.Theory.KeyChanges);
         var chorus = song.Sections[2].Start;
@@ -86,7 +87,7 @@ public class SongKeysTests
         track.Shapes[0] = track.Shapes[0] with { Name = "G/B" };   // the charter's spelling: G B D fits it
         track.Shapes[1] = track.Shapes[1] with { Name = "E5" };    // a shape named for another tuning: doesn't fit
         track.Shapes[2] = track.Shapes[2] with { Name = "Dsus" };  // unknown to the app: named from the frets
-        var chart = new ChartData(song, track);
+        var chart = new GuitarChart(song, track);
         Assert.Equal(["G/B", "C", "D"], chart.Theory.ChordNames.Take(3));
     }
 
@@ -94,7 +95,7 @@ public class SongKeysTests
     public void A_song_without_notes_has_no_key()
     {
         var song = new Song { Parts = [new GuitarPart { Tuning = Standard }], Sections = [new Section("Intro", 0, 4)] };
-        var chart = new ChartData(song, song.GuitarParts()[0]);
+        var chart = new GuitarChart(song, song.GuitarParts()[0]);
         Assert.Null(chart.Theory.Key);
         Assert.Equal("Intro", chart.Theory.SectionTitles[0]);
     }
@@ -120,15 +121,17 @@ public class ChartTheoryTests
         Strum(5);
         var song = new Song { Parts = [track], Sections = [new Section("Verse", 0, 6)] };
 
-        var theory = new ChartTheory(song, track);
+        var theory = new GuitarTheory(song, track);
         Assert.Equal("A minor", theory.Key!.Value.Name());
         var phrase = Assert.Single(theory.Phrases);
+        var neck = Assert.Single(theory.Necks);
         Assert.Equal("A minor pentatonic", phrase.Name);
-        Assert.Equal(new PhraseRange(72, 50, 50, 72, 5, 8, false, true), phrase.Range);
+        Assert.Equal(new PhraseRange(72, 50, 50, 72, false), phrase.Range);
+        Assert.Equal((5, 8, true, false), (neck.LowFret, neck.HighFret, neck.HandStays, neck.Wanders));
         // The pentatonic box in the 5th position: two frets per string, roots (A) on both E strings and the D string.
-        Assert.Equal(12, phrase.Positions.Length);
-        Assert.All(phrase.Positions, p => Assert.InRange(p.Fret, 5, 8));
-        Assert.Equal([(0, 5), (2, 7), (5, 5)], phrase.Positions.Where(p => p.Root).Select(p => (p.String, p.Fret)));
+        Assert.Equal(12, neck.Positions.Length);
+        Assert.All(neck.Positions, p => Assert.InRange(p.Fret, 5, 8));
+        Assert.Equal([(0, 5), (2, 7), (5, 5)], neck.Positions.Where(p => p.Root).Select(p => (p.String, p.Fret)));
         Assert.Equal(0, theory.PhraseAt(2.5));
         Assert.Equal(0, theory.PhraseAt(1.0, ahead: 2));
         Assert.Equal(-1, theory.PhraseAt(5.5));

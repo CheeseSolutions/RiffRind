@@ -1,4 +1,4 @@
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>
 /// What the planner's choices cost: the weights of its dynamic programme, in one place. A hold's own cost

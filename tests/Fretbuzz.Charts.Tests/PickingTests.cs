@@ -1,5 +1,6 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
@@ -7,11 +8,11 @@ namespace Fretbuzz.Charts.Tests;
 
 public class PickingTests
 {
-    private static ChartData Chart(GuitarNote[] notes, Chord[]? chords = null, double beat = 0.5)
+    private static GuitarChart Chart(GuitarNote[] notes, Chord[]? chords = null, double beat = 0.5)
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], Chords = [.. chords ?? []], Shapes = [new ChordShape("E", [0, 2, 2, 1, 0, 0], [-1, 2, 3, 1, -1, -1])] };
         var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
-        return new ChartData(song, track);
+        return new GuitarChart(song, track);
     }
 
     [Fact]

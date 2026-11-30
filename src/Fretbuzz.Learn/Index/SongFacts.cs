@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
@@ -40,7 +41,7 @@ public sealed class SongFacts
         foreach (var track in song.Parts.OfType<GuitarPart>())
         {
             if (track.Notes.Count == 0) continue;
-            var theory = new ChartTheory(song, track, keys);
+            var theory = new GuitarTheory(song, track, keys);
             var sections = song.SectionsOf(track);
             var part = new PartFacts
             {
@@ -61,7 +62,7 @@ public sealed class SongFacts
         return facts;
     }
 
-    private static SectionFacts Section(Song song, GuitarPart track, ChartTheory theory, Section section, int index, double[] beats)
+    private static SectionFacts Section(Song song, GuitarPart track, GuitarTheory theory, Section section, int index, double[] beats)
     {
         var f = new SectionFacts
         {
@@ -155,14 +156,15 @@ public sealed class SongFacts
         }
 
         // Scales of the passages in the section (the time they cover inside it).
-        foreach (var phrase in theory.Phrases)
+        for (var p = 0; p < theory.Phrases.Length; p++)
         {
+            var phrase = theory.Phrases[p];
             var seconds = Math.Min(phrase.End, section.End) - Math.Max(phrase.Start, section.Start);
             if (seconds <= 0 || phrase.Name.Length == 0) continue;
             var kind = phrase.Scale.Name;
             var existing = f.Scales.FindIndex(x => x.Name == phrase.Name);
             if (existing >= 0) f.Scales[existing] = f.Scales[existing] with { Seconds = f.Scales[existing].Seconds + seconds };
-            else f.Scales.Add(new ScaleUse(phrase.Name, kind, seconds, phrase.Range.LowFret, phrase.Range.HighFret));
+            else f.Scales.Add(new ScaleUse(phrase.Name, kind, seconds, theory.Necks[p].LowFret, theory.Necks[p].HighFret));
         }
         return f;
     }

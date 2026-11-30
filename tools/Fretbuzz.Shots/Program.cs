@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using System.Globalization;
@@ -68,7 +69,7 @@ using var font = new Font();
 using var target = new RenderTarget(window.Renderer, samples: 4);
 var options = new ViewOptions { StringColor = StringPalette.Standard.Color };
 var highway = new HighwayView(window.Renderer, font) { Options = options };
-var charts = new Dictionary<int, ChartData>();
+var charts = new Dictionary<int, GuitarChart>();
 
 if (Value("--song") is { } songPath)
 {
@@ -76,7 +77,7 @@ if (Value("--song") is { } songPath)
     var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
-    var played = new ChartData(song, track);
+    var played = new GuitarChart(song, track);
     (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
@@ -199,7 +200,7 @@ foreach (var group in groups)
         if (!charts.TryGetValue(look.Strings, out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[look.Strings] = chart = new ChartData(song, song.GuitarParts()[0]);
+            charts[look.Strings] = chart = new GuitarChart(song, song.GuitarParts()[0]);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

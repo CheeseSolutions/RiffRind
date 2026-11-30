@@ -78,6 +78,14 @@ public abstract class Part
     /// <summary>When the last note has rung out (0 without notes).</summary>
     public abstract double End { get; }
 
+    /// <summary>
+    /// The notes as anything can hear them (<see cref="PartNote"/>), in the part's play order: by time, notes struck
+    /// together in the instrument's order. Worked out on every call: keep the result.
+    /// </summary>
+    public abstract PartNote[] PitchNotes();
+    /// <summary>The chords the chart names, in its order, as pitches (<see cref="PartChord"/>). Worked out on every call.</summary>
+    public abstract PartChord[] PitchChords();
+
     /// <summary>A copy with every time moved onto added music (<see cref="SongRetimer"/>).</summary>
     public abstract Part Retimed(Retiming to);
 

@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -42,7 +43,7 @@ public sealed class TabView : IDisposable
     }
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
-    public void Draw(RenderTarget target, int width, int height, ChartData chart, double time, bool technical)
+    public void Draw(RenderTarget target, int width, int height, GuitarChart chart, double time, bool technical)
     {
         target.Begin(width, height, ViewColors.Background);
         if (!ReferenceEquals(_marks?.Chart, chart)) _marks = new TabMarks(chart); // once per chart, not per frame
@@ -62,7 +63,7 @@ public sealed class TabView : IDisposable
         target.End();
     }
 
-    private void Layout(int width, int height, ChartData chart, double time, bool technical)
+    private void Layout(int width, int height, GuitarChart chart, double time, bool technical)
     {
         _width = width;
         _height = height;
@@ -94,7 +95,7 @@ public sealed class TabView : IDisposable
 
     // ---------------- grid ----------------
 
-    private void DrawGrid(ChartData chart)
+    private void DrawGrid(GuitarChart chart)
     {
         for (var s = 0; s < _strings; s++)
         {
@@ -144,7 +145,7 @@ public sealed class TabView : IDisposable
         }
     }
 
-    private void DrawSections(ChartData chart)
+    private void DrawSections(GuitarChart chart)
     {
         var from = TimeAt(_left);
         var to = TimeAt(_width);
@@ -164,14 +165,14 @@ public sealed class TabView : IDisposable
         }
     }
 
-    private void DrawChordNames(ChartData chart)
+    private void DrawChordNames(GuitarChart chart)
     {
         if (!Options.Theory) return;
         var numerals = Options.Numerals;
         var size = _gap * 0.68f;
         var from = TimeAt(_left);
         var to = TimeAt(_width + 100);
-        for (var c = ChartData.LowerBound(chart.Chords, from, static ch => ch.Time); c < chart.Chords.Length; c++)
+        for (var c = GuitarChart.LowerBound(chart.Chords, from, static ch => ch.Time); c < chart.Chords.Length; c++)
         {
             var chord = chart.Chords[c];
             if (chord.Time > to) break;
@@ -189,7 +190,7 @@ public sealed class TabView : IDisposable
     /// Each single-note passage's scale over it, in the chord name lane, with a thin line along the passage; a passage
     /// in the same scale as the one just before gets the line only.
     /// </summary>
-    private void DrawScales(ChartData chart)
+    private void DrawScales(GuitarChart chart)
     {
         if (!Options.Theory) return;
         var from = TimeAt(_left);
@@ -210,7 +211,7 @@ public sealed class TabView : IDisposable
 
     // ---------------- notes ----------------
 
-    private void DrawNotes(ChartData chart, TabMarks marks)
+    private void DrawNotes(GuitarChart chart, TabMarks marks)
     {
         var to = TimeAt(_width + 50);
         var notes = chart.Notes;
@@ -227,7 +228,7 @@ public sealed class TabView : IDisposable
         }
     }
 
-    private void DrawNote(ChartData chart, TabMarks marks, int i)
+    private void DrawNote(GuitarChart chart, TabMarks marks, int i)
     {
         ref readonly var note = ref chart.Notes[i];
         var x = X(note.Time);
@@ -388,7 +389,7 @@ public sealed class TabView : IDisposable
 
     // ---------------- rhythm (technical) ----------------
 
-    private void DrawRhythm(ChartData chart)
+    private void DrawRhythm(GuitarChart chart)
     {
         var onsets = chart.Onsets;
         if (onsets.Length == 0) return;

@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -5,7 +6,7 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Tests;
 
-public class ChartDataTests
+public class GuitarChartTests
 {
     private static (Song, GuitarPart) Chart()
     {
@@ -32,7 +33,7 @@ public class ChartDataTests
     public void Prepares_sorted_notes_bounds_and_chord_frames()
     {
         var (song, track) = Chart();
-        var c = new ChartData(song, track);
+        var c = new GuitarChart(song, track);
         Assert.Equal([1.0, 2.0, 2.0, 3.0], c.Notes.Select(n => n.Time));
         Assert.Equal(17, Math.Max(c.MaxFret, 17));
         Assert.Equal(4.0, c.LongestSustain);
@@ -47,7 +48,7 @@ public class ChartDataTests
     {
         var (song, track) = Chart();
         track.Notes.Add(new GuitarNote(4.0, 0, 3) { Techniques = Technique.Mute });
-        var c = new ChartData(song, track);
+        var c = new GuitarChart(song, track);
         Assert.Equal([1.0, 2.0, 3.0, 4.0], c.Groups.Select(g => g.Time));
         Assert.True(c.Groups[3].Unpitched);
         Assert.Equal([45], c.Groups[0].Midis);             // string 0 fret 5
@@ -66,7 +67,7 @@ public class ChartDataTests
     public void Finds_what_is_visible_and_where_the_hand_is()
     {
         var (song, track) = Chart();
-        var c = new ChartData(song, track);
+        var c = new GuitarChart(song, track);
         // At 6.5 s the 3.0 s note still sustains (until 7.0), so the search starts early enough to include it.
         Assert.True(c.FirstNote(6.5) <= 3);
         Assert.Equal(0, c.FirstNote(0));
@@ -86,10 +87,10 @@ public class ChartDataTests
             Notes = [new(1, 2, 12), new(1.5, 3, 0), new(2, 2, 14)],
         };
         var song = new Song { Parts = [track] };
-        var c = new ChartData(song, track);
+        var c = new GuitarChart(song, track);
         Assert.Empty(c.HandPositions);
         Assert.InRange(c.HandAt(1.5)!.Value.Fret, 9, 12);
-        Assert.Null(new ChartData(song, new GuitarPart { Name = "Open", Tuning = track.Tuning, Notes = [new(1, 3, 0)] }).HandAt(1));
+        Assert.Null(new GuitarChart(song, new GuitarPart { Name = "Open", Tuning = track.Tuning, Notes = [new(1, 3, 0)] }).HandAt(1));
     }
 }
 
@@ -112,7 +113,7 @@ public class RhythmTests
         // Bar 2 is empty (a whole rest). Bar 3: a chord (two notes) held to the end of the bar.
         var beats = Enumerable.Range(0, 16).Select(i => new Beat(i * 0.5, i % 4 == 0 ? i / 4 + 1 : -1)).ToArray();
         GuitarNote[] notes = [new(0.5, 0, 3), new(0.75, 0, 5), new(1.0, 1, 2), new(1.5, 1, 4), new(4.0, 0, 0) { Sustain = 1.9 }, new(4.0, 1, 2) { Sustain = 1.9 }];
-        var onsets = Rhythm.Build(notes, beats, [new TimeSignature(0, 4, 4)]);
+        var onsets = Rhythm.Build(new GuitarPart { Tuning = [40, 45], Notes = [.. notes] }.PitchNotes(), beats, [new TimeSignature(0, 4, 4)]);
         Assert.Equal(
             [(true, 0.25, false), (false, 0.125, false), (false, 0.125, false), (false, 0.25, false), (false, 0.25, false), (true, 1.0, false), (false, 1.0, false)],
             onsets.Select(o => (o.IsRest, o.Value, o.Dotted)));
@@ -125,16 +126,16 @@ public class RhythmTests
     public void Links_notes_on_the_same_string()
     {
         GuitarNote[] notes = [new(0, 0, 3), new(0, 1, 5), new(1, 0, 5), new(2, 1, 7)];
-        Assert.Equal([2, 3, -1, -1], Rhythm.NextOnString(notes));
+        Assert.Equal([2, 3, -1, -1], GuitarChart.NextOnStringOf(notes));
     }
 }
 
 public class DetectionPlanTests
 {
-    private static ChartData Chart(params GuitarNote[] notes)
+    private static GuitarChart Chart(params GuitarNote[] notes)
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new ChartData(new Song { Parts = [track] }, track);
+        return new GuitarChart(new Song { Parts = [track] }, track);
     }
 
     [Fact]

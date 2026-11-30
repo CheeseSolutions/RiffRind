@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Synth;
@@ -46,7 +47,7 @@ public sealed class SongSession : IDisposable
     /// Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.
     /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
     /// </summary>
-    /// <param name="hands">The hand each player's fingering is planned for (<see cref="ChartData.Hand"/>; missing: the classic rule).</param>
+    /// <param name="hands">The hand each player's fingering is planned for (<see cref="GuitarChart.Hand"/>; missing: the classic rule).</param>
     public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<Music.Guitar.HandSize?>? hands = null)
     {
         if (!ReferenceEquals(Song, song))
@@ -93,7 +94,7 @@ public sealed class SongSession : IDisposable
                 var hand = hands is not null && k < hands.Count ? hands[k] : null;
                 var track = (GuitarPart)song.Parts[index];
                 var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, track) && p.Chart.Hand == hand)?.Chart
-                    ?? new ChartData(song, track, hand);
+                    ?? new GuitarChart(song, track, hand);
                 parts.Add(new SongPart(k, index, track, chart));
             }
         Parts = parts;
@@ -250,4 +251,4 @@ public sealed class SongSession : IDisposable
 }
 
 /// <summary>What one player plays of the song: a track and its prepared chart.</summary>
-public sealed record SongPart(int Player, int TrackIndex, GuitarPart Track, ChartData Chart);
+public sealed record SongPart(int Player, int TrackIndex, GuitarPart Track, GuitarChart Chart);

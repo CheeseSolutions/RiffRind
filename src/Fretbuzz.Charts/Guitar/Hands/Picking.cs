@@ -1,7 +1,7 @@
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Charts.Hands;
+namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>
 /// One stroke of the picking hand: the strings from <see cref="LowString"/> to <see cref="HighString"/> struck at
@@ -55,7 +55,7 @@ public sealed class Picking
         var beat = 0;
         for (var i = 0; i < notes.Length;)
         {
-            var j = ChartData.StruckWith(notes, i);
+            var j = GuitarChart.StruckWith(notes, i);
             int low = int.MaxValue, high = -1;
             bool mute = false, tremolo = false;
             var stroke = Stroke.Unknown;
@@ -174,7 +174,7 @@ public sealed class Picking
     {
         // A stroke is centred on its note: the next event is the first that hasn't begun. (Found by the notes' times,
         // which are in order; a wide strum begins earlier than a single note just before it.)
-        n = ChartData.LowerBound(Events, time + 1e-9, static e => e.Time);
+        n = GuitarChart.LowerBound(Events, time + 1e-9, static e => e.Time);
         if (n < Events.Length && Start(Events[n]) <= time) n++;
         through = 0;
         rest = 0;
