@@ -66,4 +66,48 @@ public sealed class NeckShapeTests
         Assert.Equal(0.2f, neck.Gap(Frets.Wire(20)), 4);
         Assert.Equal(0, neck.ArchZ(0.14f, Frets.Wire(20)));
     }
+
+    [Fact]
+    public void The_necks_back_is_a_surface_behind_the_board_that_grows_thicker_up_the_neck()
+    {
+        foreach (var facing in new[] { NeckFacing.Away, NeckFacing.Toward })
+            foreach (var shape in NeckShape.Presets)
+            {
+                var neck = new NeckGeometry(shape, 0.2f, 0.14f, 6, facing);
+                float first = Frets.Wire(1), twelfth = Frets.Wire(12);
+                Assert.Equal(shape.ThicknessMm * neck.UnitsPerMm, neck.Thickness(first), 4);
+                Assert.Equal((shape.ThicknessMm + shape.ThickerAtTwelfthMm) * neck.UnitsPerMm, neck.Thickness(twelfth), 4);
+                // The middle of the back is the neck's thickness behind the board, facing straight away from it.
+                var (y, z, away) = neck.Back(first, 0);
+                Assert.Equal(neck.MiddleY(first), y, 4);
+                Assert.Equal(neck.Thickness(first), (z - neck.BoardZ(y, first)) * neck.Face, 4);
+                Assert.Equal(neck.Face, away.Y, 3);
+                // Every point on it is on the wood's surface; a step out of it is outside, a step in is inside.
+                for (var side = -0.95f; side <= 0.95f; side += 0.1f)
+                {
+                    (y, z, away) = neck.Back(first, side);
+                    Assert.Equal(0, neck.Within(y, z, first), 3);
+                    var step = 2 * neck.UnitsPerMm;
+                    Assert.True(neck.Within(y + away.X * step, z + away.Y * step, first) < 0);
+                    Assert.True(neck.Within(y - away.X * step, z - away.Y * step, first) > 0);
+                }
+                // The strings' side of the board is never inside the neck.
+                Assert.True(neck.Within(neck.MiddleY(first), neck.BoardZ(neck.MiddleY(first), first) - neck.Face * 0.01f, first) < 0);
+            }
+    }
+
+    [Fact]
+    public void A_fuller_profile_has_more_wood_at_its_shoulders()
+    {
+        static float Shoulder(NeckProfile profile)
+        {
+            var neck = new NeckGeometry(NeckShape.LesPaul with { Profile = profile }, 0.2f, 0.14f, 6);
+            var along = FretScale.Classic.Middle(5);
+            var (y, z, _) = neck.Back(along, 0.7f);
+            return (z - neck.BoardZ(neck.MiddleY(along), along)) * neck.Face;
+        }
+        Assert.True(Shoulder(NeckProfile.V) < Shoulder(NeckProfile.C));
+        Assert.True(Shoulder(NeckProfile.C) < Shoulder(NeckProfile.D));
+        Assert.True(Shoulder(NeckProfile.D) < Shoulder(NeckProfile.U));
+    }
 }

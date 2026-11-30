@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Fretbuzz.Views.Guitar;
 
 /// <summary>Which way the highway's neck looks.</summary>
@@ -10,6 +12,10 @@ public enum NeckFacing
     /// the camera's side. The exact mirror image of <see cref="Away"/> in depth.</summary>
     Toward,
 }
+
+/// <summary>The shape of a neck's back, as guitar makers name it: a round C, a flatter D with fuller shoulders, a deep
+/// U, a V with a ridge down the middle.</summary>
+public enum NeckProfile { C, D, U, V }
 
 /// <summary>
 /// The shape of the highway's neck, in a real guitar's measures: the space between two strings at the nut and at the
@@ -32,22 +38,28 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
     /// on the classic highway (wider, and narrowing less up the neck, so high notes stay readable).</summary>
     public float FretWidening { get; init; } = 1f;
 
+    /// <summary>The shape of the neck's back (not drawn: the ghost hand's thumb rests on it and its palm stays out of
+    /// it), and how much thicker the neck is at the 12th fret than at the 1st, where <see cref="ThicknessMm"/> is
+    /// measured (necks grow about 2 mm).</summary>
+    public NeckProfile Profile { get; init; } = NeckProfile.C;
+    public float ThickerAtTwelfthMm { get; init; } = 2f;
+
     private const float Inch = 25.4f;
 
     /// <summary>A Les Paul: 43 mm nut (about 35 mm from E to E), a Tune-o-matic's 10.4 mm at the bridge, 12" radius.</summary>
-    public static NeckShape LesPaul { get; } = new("Les Paul (12\")", 7.0f, 10.4f, 12 * Inch, 12 * Inch, 22f) { Id = "lespaul" };
+    public static NeckShape LesPaul { get; } = new("Les Paul (12\")", 7.0f, 10.4f, 12 * Inch, 12 * Inch, 22f) { Id = "lespaul", ThickerAtTwelfthMm = 3f };
 
     /// <summary>A Stratocaster: 42 mm nut, 10.5 mm saddles, the round 9.5" board, a slimmer neck.</summary>
     public static NeckShape Strat { get; } = new("Stratocaster (9.5\")", 7.0f, 10.5f, 9.5f * Inch, 9.5f * Inch, 21f) { Id = "strat" };
 
     /// <summary>A modern flat, thin neck: 16" radius.</summary>
-    public static NeckShape Modern { get; } = new("Modern (16\")", 7.1f, 10.5f, 16 * Inch, 16 * Inch, 19f) { Id = "modern" };
+    public static NeckShape Modern { get; } = new("Modern (16\")", 7.1f, 10.5f, 16 * Inch, 16 * Inch, 19f) { Id = "modern", Profile = NeckProfile.D, ThickerAtTwelfthMm = 1.5f };
 
     /// <summary>A compound radius: round for chords at the nut (10"), flat for bends up the neck (16").</summary>
     public static NeckShape Compound { get; } = new("Compound (10\"-16\")", 7.0f, 10.5f, 10 * Inch, 16 * Inch, 20f) { Id = "compound" };
 
     /// <summary>A classical guitar: a wide, flat board on a thick neck.</summary>
-    public static NeckShape Classical { get; } = new("Classical (flat)", 8.6f, 11.6f, float.PositiveInfinity, float.PositiveInfinity, 24f) { Id = "classical" };
+    public static NeckShape Classical { get; } = new("Classical (flat)", 8.6f, 11.6f, float.PositiveInfinity, float.PositiveInfinity, 24f) { Id = "classical", Profile = NeckProfile.D, ThickerAtTwelfthMm = 1f };
 
     /// <summary>The highway before necks had a shape: parallel strings on a flat board.</summary>
     public static NeckShape Flat { get; } = new("Flat", 7.0f, 7.0f, float.PositiveInfinity, float.PositiveInfinity) { Id = "flat" };
@@ -96,6 +108,49 @@ internal readonly struct NeckGeometry(NeckShape shape, float nutGap, float baseY
     /// when it lies on the board <paramref name="along"/> the neck, and when it lies on a fret wire's crown there.</summary>
     public float BoardDepth(int s, int count, float along) => CrownDepth(s, count, along) + 2 * WireHalf;
     public float CrownDepth(int s, int count, float along) => ThickestString + Clearance(along) - StringHalf(s, count);
+
+    /// <summary>World units per millimetre of the real neck (its string gap at the nut is the highway's).</summary>
+    public float UnitsPerMm => nutGap / shape.NutGapMm;
+
+    /// <summary>How far the neck's edges are past its outer strings (millimetres).</summary>
+    private const float EdgeMm = 3.5f;
+
+    /// <summary>The middle of the neck across the strings <paramref name="along"/> it, and half its width.</summary>
+    public float MiddleY(float along) => RowY((strings - 1) / 2f, along);
+    public float HalfWidth(float along) => (strings - 1) * Gap(along) / 2 + EdgeMm * UnitsPerMm;
+
+    /// <summary>The neck from the board's face to the middle of its back <paramref name="along"/> it: thicker up the neck.</summary>
+    public float Thickness(float along) =>
+        (shape.ThicknessMm + shape.ThickerAtTwelfthMm * Math.Clamp((Frets.FretAt(MathF.Max(along, 0)) - 1) / 11, 0, 1.5f)) * UnitsPerMm;
+
+    /// <summary>How square the back's shoulders are (a superellipse's exponent: 2 is half an ellipse).</summary>
+    private float Squareness => shape.Profile switch { NeckProfile.D => 2.6f, NeckProfile.U => 3.4f, NeckProfile.V => 1.5f, _ => 2f };
+
+    /// <summary>
+    /// A point on the neck's back <paramref name="along"/> it: <paramref name="side"/> runs across it from −1 (the
+    /// edge by the bottom row) over 0 (the middle of the back) to 1. Its height and depth, and the way out of the wood
+    /// there (a unit vector in height and depth).
+    /// </summary>
+    public (float Y, float Z, Vector2 Out) Back(float along, float side)
+    {
+        float a = HalfWidth(along), t = Thickness(along), n = Squareness, middle = MiddleY(along);
+        side = Math.Clamp(side, -1, 1);
+        var deep = MathF.Pow(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(side), n)), 1 / n);
+        var normal = new Vector2(MathF.Sign(side) * MathF.Pow(MathF.Abs(side), n - 1) / a, Face * MathF.Pow(deep, n - 1) / t);
+        normal = normal.LengthSquared() > 1e-12f ? Vector2.Normalize(normal) : new Vector2(0, Face);
+        return (middle + side * a, BoardZ(middle, along) + Face * deep * t, normal);
+    }
+
+    /// <summary>How deep inside the neck's wood a point at height <paramref name="y"/> and depth <paramref name="z"/> is
+    /// <paramref name="along"/> it (about; negative: outside, by about that much). The wood is behind the board's face.</summary>
+    public float Within(float y, float z, float along)
+    {
+        float a = HalfWidth(along), t = Thickness(along), n = Squareness, middle = MiddleY(along);
+        var deep = (z - BoardZ(middle, along)) * Face;
+        if (deep < 0) return deep;
+        var g = MathF.Pow(MathF.Abs(y - middle) / a, n) + MathF.Pow(deep / t, n);
+        return MathF.Min(deep, (1 - MathF.Pow(g, 1 / n)) * MathF.Min(a, t));
+    }
 
     /// <summary>Share of the way from the nut to the bridge (0 at the nut, 1 at the bridge).</summary>
     private float Share(float along) => Math.Clamp(along / Frets.Bridge, -0.05f, 1f);

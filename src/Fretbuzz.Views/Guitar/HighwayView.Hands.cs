@@ -101,6 +101,7 @@ public sealed partial class HighwayView
         var passed = time - _handsTime;
         _handFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / PalmLag)) : 1;
         _wristFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / WristLag)) : 1;
+        _thumbFollow = passed is >= 0 and < 0.25 ? (float)(1 - Math.Exp(-passed / ThumbLag)) : 1;
         _restFollow = passed is >= 0 and < 0.25 ? (float)(passed * 60) : -1;
         _handsTime = time;
         if (_hand.Size != Options.HandSize) _hand = new HandAnatomy(Options.HandSize);
@@ -402,7 +403,7 @@ public sealed partial class HighwayView
     }
 
     /// <summary>How much of a forearm is drawn before it has faded out (millimetres of hand).</summary>
-    private const float ArmShown = 90f;
+    private const float ArmShown = 55f;
 
     /// <summary>
     /// A hand to draw: where it is, what its joints do, where its forearm fades out and how opaque its knuckles are.
@@ -528,7 +529,15 @@ public sealed partial class HighwayView
     /// player the neck's back is, where the thumb lies.</summary>
     private const float PalmTilt = 1.0f, KnucklesPast = 10f, KnucklesNear = -2f;
     /// <summary>The neck's back from the strings, in millimetres of hand: the neck's thickness less what the strings stand off it.</summary>
-    private float NeckBack => Options.Neck.ThicknessMm - 3f;
+    /// <summary>The thumb on the neck's back: how far to the nut's side of the index's tip (millimetres of hand), and
+    /// where across the back (0 the middle, 1 the edge away from the palm, −1 the palm's edge) it rests, hooks over
+    /// for a bend, and lies at the nearest when it can't reach further.</summary>
+    private const float ThumbBehind = 22f, ThumbRests = 0.3f, ThumbHooked = 0.97f, ThumbNearest = 0.75f;
+    /// <summary>How far a string is pulled (world units) when the thumb is hooked all the way, and how long the thumb
+    /// takes to follow (seconds of the song).</summary>
+    private const float ThumbHooksAt = 0.08f;
+    private const double ThumbLag = 0.18;
+    private float _thumbHook, _thumbFollow = 1;
     /// <summary>How much further down the camera looks with the hands (the look-at point drops by this, times the zoom), and
     /// how much further toward the player the board in front of the strings then reaches.</summary>
     private const float HandRoom = 1.9f, HandBoard = 1.1f;
@@ -557,6 +566,7 @@ public sealed partial class HighwayView
         ref Vector3 last, ref bool there)
     {
         Span<Vector3> joints = _joints, reached = stackalloc Vector3[4];
+        var there0 = there;
         const float scale = FrettingScale;
         var anatomy = _hand;
         // The hand is posed on the neck squeezed along its length to a real neck's proportions about the hand's place
@@ -752,12 +762,40 @@ public sealed partial class HighwayView
             // Bent as a real finger bends where that gets it to its string.
             short2[f] = !HandSolver.Touch(anatomy, f, anatomy.Axes(frame, f, posture.Cup), scale, tip, out posture[f], approach, presses[f], lying) && presses[f] > 0;
         }
-        // The thumb lies on the neck's back, well to the nut's side of the index (so the two don't lie over each other
-        // in the picture).
+        // The thumb's pad rests on the neck's back (the neck's own shape: NeckGeometry.Back), to the nut's side of the
+        // index (so the two don't lie over each other in the picture). Across the back it lies past the middle, away
+        // from the palm; behind the middle for a barre, which squeezes the neck; and it comes up to the far edge
+        // and hooks over it while a string is bent, the hand's grip for the push.
         var thumbRadius = anatomy[HandAnatomy.Thumb].AtTip * scale;
-        var restY = edgeY - edge.Y * ((strings - 1) * GapAt(middleX) * 0.5f);
-        var rest = new Vector3(tips[0].X - Mirror * (26 * scale), restY, LineZ(middleX, restY) + _face * (NeckBack * scale + thumbRadius));
-        HandSolver.Oppose(anatomy, frame, rest, out posture.Thumb);
+        var thumbAlong = Mirror * (tips[0].X - Mirror * (ThumbBehind * scale));
+        var bending = 0f;
+        for (var f = 0; f < 4; f++)
+        {
+            var on = Math.Clamp((int)MathF.Round(_handPose[f].String), 0, strings - 1);
+            bending = MathF.Max(bending, presses[f] * MathF.Min(1, MathF.Abs(_pulls[on].Y) / ThumbHooksAt));
+        }
+        // (Slowly: a vibrato doesn't shake the thumb.)
+        _thumbHook = there0 ? float.Lerp(_thumbHook, bending, _thumbFollow) : bending;
+        var hook = (float)Easing.Smooth(_thumbHook);
+        var farSide = -edge.Y; // across the back, away from the palm
+        var wantedSide = float.Lerp(float.Lerp(ThumbRests, 0, whole), ThumbHooked, hook);
+        // Where the thumb can't get to it lies nearer the palm's edge of the back.
+        Vector3 ThumbAt(float side)
+        {
+            var (y, z, away) = _shape.Back(thumbAlong, farSide * side);
+            return new Vector3(Mirror * thumbAlong, y + away.X * thumbRadius, z + away.Y * thumbRadius);
+        }
+        var thumbFrame = frame;
+        if (!HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(wantedSide), out posture.Thumb))
+        {
+            float can = -ThumbNearest, cannot = wantedSide;
+            for (var i = 0; i < 7; i++)
+            {
+                var mid = (can + cannot) / 2;
+                if (HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(mid), out _)) can = mid; else cannot = mid;
+            }
+            HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(can), out posture.Thumb);
+        }
 
         anatomy.Place(frame, posture, joints);
         for (var f = 0; f < 4; f++)
@@ -806,9 +844,9 @@ public sealed partial class HighwayView
     private static float Lying(Vector3 flat) => (float)Easing.Smooth(flat.Length() / (StringGap * 0.8f));
 
     /// <summary>How opaque the fretting hand still is at its knuckles (its fingertips: fully).</summary>
-    private const float KnuckleOpacity = 2.1f;
+    private const float KnuckleOpacity = 1.6f;
     /// <summary>The palm is nearly solid (times the hand's own faintness), so that one sees where the hand is under the neck.</summary>
-    private const float PalmOpacity = 2.5f;
+    private const float PalmOpacity = 1.2f;
 
     /// <summary>
     /// The pick, its point at <see cref="_pick"/> and its body along <paramref name="axis"/> into the grip: a flat
