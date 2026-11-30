@@ -1,7 +1,7 @@
+using Fretbuzz.Play;
 using System.Text.Json;
 using Fretbuzz.Analysis.Detection;
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.AppCore;
 

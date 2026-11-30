@@ -1,14 +1,14 @@
+using Fretbuzz.Charts;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using Fretbuzz.Game;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
 
 // Draws a catalog of highway stills across the look settings and writes them with an index.html to look through
-// (docs/look-settings.md): the demo chart (Fretbuzz.Game.DemoChart) at fixed moments, one group per question
+// (docs/look-settings.md): the demo chart (Fretbuzz.Charts.DemoChart) at fixed moments, one group per question
 // ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
 //
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]

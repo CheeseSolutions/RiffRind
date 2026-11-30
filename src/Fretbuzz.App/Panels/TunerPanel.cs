@@ -1,6 +1,6 @@
 using System.Numerics;
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;

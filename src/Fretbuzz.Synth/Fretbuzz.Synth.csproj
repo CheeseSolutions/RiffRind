@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sounds made in code, offline: a synthesized guitar playing a part (PartSynth), metronome clicks, the test chime.
+       No engine, no gameplay. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Synth.Tests" />
+    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
+  </ItemGroup>
+</Project>

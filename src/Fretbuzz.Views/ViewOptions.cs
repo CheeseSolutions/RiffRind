@@ -1,5 +1,5 @@
+using Fretbuzz.Charts;
 using System.Numerics;
-using Fretbuzz.Game;
 
 namespace Fretbuzz.Views;
 
@@ -27,7 +27,7 @@ public sealed class ViewOptions
     public float TabSpeed { get; set; } = 220f;
     /// <summary>Technical tab: fretting fingers next to the fret numbers.</summary>
     public bool Fingers { get; set; } = true;
-    /// <summary>Chord names, keys and scales (<see cref="Fretbuzz.Game.ChartTheory"/>).</summary>
+    /// <summary>Chord names, keys and scales (<see cref="Fretbuzz.Charts.ChartTheory"/>).</summary>
     public bool Theory { get; set; } = true;
     /// <summary>With <see cref="Theory"/>: each chord's degree in the key (Roman numerals).</summary>
     public bool Numerals { get; set; } = true;

@@ -1,5 +1,5 @@
-using Fretbuzz.Engine;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Engine;
+using Fretbuzz.Audio.Files;
 
 namespace Fretbuzz.Analysis.Recording;
 

@@ -1,4 +1,4 @@
-using Fretbuzz.Game;
+using Fretbuzz.Play;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;
@@ -17,7 +17,7 @@ public sealed class Practice
     /// <summary>A player with fewer judged notes in a round neither speeds it up nor holds it back.</summary>
     private const int CountsFrom = 4;
 
-    private readonly int[] _roundHits = new int[Engine.EngineAbi.MaxInputs], _roundJudged = new int[Engine.EngineAbi.MaxInputs];
+    private readonly int[] _roundHits = new int[Audio.Engine.EngineAbi.MaxInputs], _roundJudged = new int[Audio.Engine.EngineAbi.MaxInputs];
     private double _lastTime = double.NaN;
 
     /// <param name="part">The first player's part: its sections (<see cref="Song.SectionsOf"/>).</param>

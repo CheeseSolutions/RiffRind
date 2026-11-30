@@ -8,10 +8,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Dsp.Tests" />
     <!-- The resampling and stretching stages are audio sources. -->
-    <ProjectReference Include="../Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- TensorPrimitives: span math (sums, norms, scaling) without hand-written SIMD. Flows on to Analysis and Game. -->
+    <!-- TensorPrimitives: span math (sums, norms, scaling) without hand-written SIMD. Flows on to Analysis, Charts and Play. -->
     <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 </Project>

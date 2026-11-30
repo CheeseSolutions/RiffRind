@@ -1,8 +1,9 @@
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Synth;
+using Fretbuzz.Charts;
+using Fretbuzz.Play;
 using System.Diagnostics;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 
 namespace Fretbuzz.AppCore;

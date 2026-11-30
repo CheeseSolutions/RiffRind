@@ -2,7 +2,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Charts/Fretbuzz.Charts.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Synth/Fretbuzz.Synth.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Songs.Alignment/Fretbuzz.Songs.Alignment.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />

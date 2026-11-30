@@ -186,9 +186,9 @@ internal sealed class SetupScreen : IScreen
         _audio.DrawDetails(ui);
     }
     private bool _soundMore;
-    private readonly float[] _peaks = new float[Fretbuzz.Engine.EngineAbi.MaxInputs];
-    private readonly string?[] _guitarHeard = new string?[Fretbuzz.Engine.EngineAbi.MaxInputs];
-    private readonly string[] _guitarLabel = new string[Fretbuzz.Engine.EngineAbi.MaxInputs];
+    private readonly float[] _peaks = new float[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
+    private readonly string?[] _guitarHeard = new string?[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
+    private readonly string[] _guitarLabel = new string[Fretbuzz.Audio.Engine.EngineAbi.MaxInputs];
 
     // ---- 2: latency ----------------------------------------------------------------------------------------------
 

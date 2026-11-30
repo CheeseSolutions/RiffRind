@@ -1,6 +1,6 @@
+using Fretbuzz.Play.Takes;
 using Fretbuzz.Analysis.Technique;
 using Fretbuzz.Formats.Wav;
-using Fretbuzz.Game.Takes;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;

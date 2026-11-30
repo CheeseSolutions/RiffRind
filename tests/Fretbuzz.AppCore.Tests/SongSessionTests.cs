@@ -1,5 +1,5 @@
+using Fretbuzz.Play;
 using Fretbuzz.Formats.All;
-using Fretbuzz.Game;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 

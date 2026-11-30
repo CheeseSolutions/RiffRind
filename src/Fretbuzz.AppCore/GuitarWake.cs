@@ -13,8 +13,8 @@ public sealed class GuitarWake
     /// <summary>The three plucks of the wake-up have to fit into this.</summary>
     public const double GestureSeconds = 2;
 
-    private readonly double[] _first = new double[Engine.EngineAbi.MaxInputs];
-    private readonly int[] _step = new int[Engine.EngineAbi.MaxInputs];
+    private readonly double[] _first = new double[Audio.Engine.EngineAbi.MaxInputs];
+    private readonly int[] _step = new int[Audio.Engine.EngineAbi.MaxInputs];
     private double _lastPress;
 
     /// <summary>Plucks press buttons.</summary>

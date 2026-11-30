@@ -1,6 +1,5 @@
+using Fretbuzz.Play.Playback;
 using Fretbuzz.Dsp;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Playback;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;
@@ -46,7 +45,7 @@ public sealed class SongPreview(AppHost app)
         var player = _player;
         if (player.Error is not null || player.Ended) { End(); return; }
         if (player.IsSeeking) return;
-        var at = player.Position(Engine.Monotonic.NowNs(), app.Session.OutputLatency) - _from;
+        var at = player.Position(Audio.Engine.Monotonic.NowNs(), app.Session.OutputLatency) - _from;
         var gain = Math.Clamp(Math.Min(at / FadeIn, (Seconds - at) / FadeOut), 0, 1);
         player.Volume = (float)(gain * gain) * SampleMath.DbToGain(app.Settings.Machine.SongVolumeDb);
         if (at >= Seconds) End();

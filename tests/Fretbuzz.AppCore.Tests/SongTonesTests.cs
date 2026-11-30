@@ -1,6 +1,7 @@
+using Fretbuzz.Charts;
+using Fretbuzz.Play;
 using Fretbuzz.Formats.All;
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Plugins;
 using Fretbuzz.Plugins.Native;
 using Fretbuzz.Songs;

@@ -1,5 +1,4 @@
 using Fretbuzz.AppCore;
-using Fretbuzz.Game.Playback;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -34,7 +33,7 @@ internal sealed class SongTonesScreen : IScreen
     /// <param name="Chart">The chain the chart describes for it, or null.</param>
     /// <param name="Choices">What it can play (<see cref="SongTones.Choices"/>), and <paramref name="Labels"/> for the dropdown.</param>
     private sealed record Entry(string Key, string Tone, string Where, double From, double To, Track Track, int Seat,
-        Fretbuzz.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<SongTones.Choice> Choices, string[] Labels);
+        Fretbuzz.Audio.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<SongTones.Choice> Choices, string[] Labels);
 
     /// <summary>The tones of the parts being played.</summary>
     public SongTonesScreen(ShellContext shell)

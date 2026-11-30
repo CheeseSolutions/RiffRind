@@ -1,7 +1,7 @@
+using Fretbuzz.Charts.Hands;
+using Fretbuzz.Charts;
 using System.Globalization;
 using System.Text;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Hands;
 using Fretbuzz.Songs;
 
 // --dump <song or list file> ...: everything the game works out per part, written out in full so that two builds can

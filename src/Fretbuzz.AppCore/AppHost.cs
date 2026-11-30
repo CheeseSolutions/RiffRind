@@ -1,6 +1,6 @@
-using Fretbuzz.Audio.Sources;
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
+using Fretbuzz.Play;
+using Fretbuzz.Audio.Files;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Plugins;
 using Fretbuzz.Plugins.Native;
 using Fretbuzz.Songs;

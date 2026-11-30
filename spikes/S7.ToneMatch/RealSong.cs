@@ -1,5 +1,5 @@
+using Fretbuzz.Synth;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 using static Common;
 

@@ -7,16 +7,16 @@
 //   --seek-check <audio file>: decodes the file straight through and after seeks, and compares.
 //   --export-xml <folder>: writes the chart (after --flatten, --shift, --stretch) as Rocksmith XML files without
 //              audio and stops: a song to try "Add music" on in the app.
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Songs.Alignment;
 using System.Diagnostics;
 using System.Globalization;
 using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
-using Fretbuzz.Game.Playback;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 var files = args.Where((a, i) => !a.StartsWith("--") && (i == 0 || args[i - 1] is not ("--shift" or "--stretch" or "--export-xml"))).ToArray();
 if (files.Length == 0) { Console.WriteLine("usage: Fretbuzz.Sync <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]"); return; }

@@ -1,5 +1,5 @@
+using Fretbuzz.Charts;
 using Fretbuzz.Songs;
-using Fretbuzz.Game;
 
 namespace Fretbuzz.Views;
 

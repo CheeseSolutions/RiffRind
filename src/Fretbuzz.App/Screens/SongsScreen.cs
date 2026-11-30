@@ -36,8 +36,8 @@ internal sealed class SongsScreen : IScreen
     // The focused song.
     private LibraryEntry? _details;
     private string[] _partNames = [];
-    private readonly int[] _parts = new int[Engine.EngineAbi.MaxInputs];
-    private readonly string?[] _partsChosen = new string?[Engine.EngineAbi.MaxInputs];
+    private readonly int[] _parts = new int[Audio.Engine.EngineAbi.MaxInputs];
+    private readonly string?[] _partsChosen = new string?[Audio.Engine.EngineAbi.MaxInputs];
     private readonly int[] _progressOf = [-1, -1, -1, -1];
     private int _progressVersion;
     private readonly string[] _progress = ["", "", "", ""];

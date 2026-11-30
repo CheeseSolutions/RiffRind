@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.AppCore;
 

@@ -1,7 +1,7 @@
+using Fretbuzz.Synth;
 using System.Text.Json;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 using static Common;
 

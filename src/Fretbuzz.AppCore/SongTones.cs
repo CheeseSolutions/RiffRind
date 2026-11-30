@@ -1,5 +1,5 @@
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
+using Fretbuzz.Play;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 

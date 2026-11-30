@@ -1,8 +1,8 @@
+using Fretbuzz.Synth;
+using Fretbuzz.Play.Takes;
 using Fretbuzz.Formats.Wav;
-using Fretbuzz.Game.Takes;
 using Fretbuzz.Learn;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 
 namespace Fretbuzz.AppCore.Tests;
 

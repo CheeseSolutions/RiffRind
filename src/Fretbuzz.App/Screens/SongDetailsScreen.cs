@@ -1,5 +1,5 @@
+using Fretbuzz.Charts;
 using Fretbuzz.AppCore;
-using Fretbuzz.Game;
 using Fretbuzz.Music;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;

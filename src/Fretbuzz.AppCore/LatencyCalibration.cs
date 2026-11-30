@@ -1,7 +1,8 @@
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Synth;
+using Fretbuzz.Play;
 using Fretbuzz.Analysis.Timing;
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Playback;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.AppCore;
 

@@ -1,28 +1,39 @@
 <Solution>
-  <Folder Name="/samples/">
-    <Project Path="samples/Fretbuzz.SamplePlugins/Fretbuzz.SamplePlugins.csproj" />
-  </Folder>
-  <Folder Name="/spikes/">
-    <Project Path="spikes/S4.Detection/S4.Detection.csproj" />
-    <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
-    <Project Path="spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
-  </Folder>
-  <Folder Name="/src/">
+  <Folder Name="/Audio/">
     <Project Path="src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
-    <Project Path="src/Fretbuzz.App/Fretbuzz.App.csproj" />
-    <Project Path="src/Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
-    <Project Path="src/Fretbuzz.Audio.CoreAudio/Fretbuzz.Audio.CoreAudio.csproj" />
-    <Project Path="src/Fretbuzz.Audio.Jack/Fretbuzz.Audio.Jack.csproj" />
-    <Project Path="src/Fretbuzz.Audio.PipeWire/Fretbuzz.Audio.PipeWire.csproj" />
-    <Project Path="src/Fretbuzz.Audio.Windows/Fretbuzz.Audio.Windows.csproj" />
-    <Project Path="src/Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
-    <Project Path="src/Fretbuzz.Audio/Fretbuzz.Audio.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
     <Project Path="src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
-    <Project Path="src/Fretbuzz.Engine.Abi/Fretbuzz.Engine.Abi.csproj" />
-    <Project Path="src/Fretbuzz.Engine.Core/Fretbuzz.Engine.Core.csproj" />
-    <Project Path="src/Fretbuzz.Engine.InProcess/Fretbuzz.Engine.InProcess.csproj" />
-    <Project Path="src/Fretbuzz.Engine.Native/Fretbuzz.Engine.Native.csproj" />
-    <Project Path="src/Fretbuzz.Engine/Fretbuzz.Engine.csproj" />
+    <Project Path="src/Fretbuzz.Synth/Fretbuzz.Synth.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Devices/">
+    <Project Path="src/Fretbuzz.Audio.Devices.CoreAudio/Fretbuzz.Audio.Devices.CoreAudio.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Devices.Jack/Fretbuzz.Audio.Devices.Jack.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Devices.PipeWire/Fretbuzz.Audio.Devices.PipeWire.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Devices.Windows/Fretbuzz.Audio.Devices.Windows.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Devices/Fretbuzz.Audio.Devices.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Engine/">
+    <Project Path="src/Fretbuzz.Audio.Engine.Abi/Fretbuzz.Audio.Engine.Abi.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Engine.Core/Fretbuzz.Audio.Engine.Core.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Engine.InProcess/Fretbuzz.Audio.Engine.InProcess.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Engine.Native/Fretbuzz.Audio.Engine.Native.csproj" />
+    <Project Path="src/Fretbuzz.Audio.Engine/Fretbuzz.Audio.Engine.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Plugins/">
+    <Project Path="src/Fretbuzz.Audio.PluginFormats/Fretbuzz.Audio.PluginFormats.csproj" />
+    <Project Path="src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
+    <Project Path="src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
+    <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/Music/">
+    <Project Path="src/Fretbuzz.Charts/Fretbuzz.Charts.csproj" />
+    <Project Path="src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
+    <Project Path="src/Fretbuzz.Music/Fretbuzz.Music.csproj" />
+    <Project Path="src/Fretbuzz.Play/Fretbuzz.Play.csproj" />
+    <Project Path="src/Fretbuzz.Songs.Alignment/Fretbuzz.Songs.Alignment.csproj" />
+    <Project Path="src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
+  </Folder>
+  <Folder Name="/Formats/">
     <Project Path="src/Fretbuzz.Formats.Aac/Fretbuzz.Formats.Aac.csproj" />
     <Project Path="src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
     <Project Path="src/Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
@@ -34,18 +45,43 @@
     <Project Path="src/Fretbuzz.Formats.Vorbis/Fretbuzz.Formats.Vorbis.csproj" />
     <Project Path="src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
     <Project Path="src/Fretbuzz.Formats.Wem/Fretbuzz.Formats.Wem.csproj" />
-    <Project Path="src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
-    <Project Path="src/Fretbuzz.Hosting/Fretbuzz.Hosting.csproj" />
-    <Project Path="src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
-    <Project Path="src/Fretbuzz.Music/Fretbuzz.Music.csproj" />
-    <Project Path="src/Fretbuzz.Plugins/Fretbuzz.Plugins.csproj" />
+  </Folder>
+  <Folder Name="/App/">
+    <Project Path="src/Fretbuzz.App/Fretbuzz.App.csproj" />
+    <Project Path="src/Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
     <Project Path="src/Fretbuzz.Render/Fretbuzz.Render.csproj" />
-    <Project Path="src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
-    <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
-    <Project Path="src/Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
-    <Project Path="src/Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
     <Project Path="src/Fretbuzz.Ui/Fretbuzz.Ui.csproj" />
     <Project Path="src/Fretbuzz.Views/Fretbuzz.Views.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/App/">
+    <Project Path="tests/Fretbuzz.AppCore.Tests/Fretbuzz.AppCore.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Ui.Tests/Fretbuzz.Ui.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Views.Tests/Fretbuzz.Views.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/">
+    <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Detection.Tests/Fretbuzz.Detection.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Synth.Tests/Fretbuzz.Synth.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Devices/">
+    <Project Path="tests/Fretbuzz.Audio.Devices.Tests/Fretbuzz.Audio.Devices.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Engine/">
+    <Project Path="tests/Fretbuzz.Audio.Engine.Tests/Fretbuzz.Audio.Engine.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Plugins/">
+    <Project Path="tests/Fretbuzz.Audio.PluginFormats.Tests/Fretbuzz.Audio.PluginFormats.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Plugins.Tests/Fretbuzz.Plugins.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Sdk.Tests/Fretbuzz.Sdk.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Music/">
+    <Project Path="tests/Fretbuzz.Charts.Tests/Fretbuzz.Charts.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Learn.Tests/Fretbuzz.Learn.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Music.Tests/Fretbuzz.Music.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Play.Tests/Fretbuzz.Play.Tests.csproj" />
+    <Project Path="tests/Fretbuzz.Songs.Tests/Fretbuzz.Songs.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Fretbuzz.Bench/Fretbuzz.Bench.csproj" />
@@ -54,21 +90,12 @@
     <Project Path="tools/Fretbuzz.Sync/Fretbuzz.Sync.csproj" />
     <Project Path="tools/Fretbuzz.Takes/Fretbuzz.Takes.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Fretbuzz.Analysis.Tests/Fretbuzz.Analysis.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.AppCore.Tests/Fretbuzz.AppCore.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Audio.Tests/Fretbuzz.Audio.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Detection.Tests/Fretbuzz.Detection.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Dsp.Tests/Fretbuzz.Dsp.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Engine.Tests/Fretbuzz.Engine.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Game.Tests/Fretbuzz.Game.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Hosting.Tests/Fretbuzz.Hosting.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Learn.Tests/Fretbuzz.Learn.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Music.Tests/Fretbuzz.Music.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Plugins.Tests/Fretbuzz.Plugins.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Sdk.Tests/Fretbuzz.Sdk.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Songs.Tests/Fretbuzz.Songs.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Ui.Tests/Fretbuzz.Ui.Tests.csproj" />
-    <Project Path="tests/Fretbuzz.Views.Tests/Fretbuzz.Views.Tests.csproj" />
+  <Folder Name="/spikes/">
+    <Project Path="spikes/S4.Detection/S4.Detection.csproj" />
+    <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
+    <Project Path="spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Fretbuzz.SamplePlugins/Fretbuzz.SamplePlugins.csproj" />
   </Folder>
 </Solution>

@@ -2,7 +2,7 @@ using Fretbuzz.Dsp;
 using Fretbuzz.Formats.Wem;
 using Fretbuzz.Formats.All;
 using NVorbis;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 namespace Fretbuzz.Songs.Tests;
 

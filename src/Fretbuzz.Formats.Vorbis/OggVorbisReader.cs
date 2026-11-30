@@ -1,5 +1,5 @@
 using NVorbis;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 
 namespace Fretbuzz.Formats.Vorbis;
 

@@ -1,6 +1,7 @@
+using Fretbuzz.Charts;
+using Fretbuzz.Play;
 using System.Numerics;
 using Fretbuzz.AppCore;
-using Fretbuzz.Game;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;

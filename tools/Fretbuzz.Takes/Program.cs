@@ -3,12 +3,13 @@
 // pitch moved ±1/±2 semitones, a bend checked unbent, a slide checked at its start fret).
 // The positives assume the take was played as charted; the misses are listed so you can check them by ear.
 // usage: dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]
+using Fretbuzz.Play.Takes;
+using Fretbuzz.Charts;
+using Fretbuzz.Play;
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Formats.Wav;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Takes;
 using Fretbuzz.Music;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
@@ -152,7 +153,7 @@ if (args.Contains("--fingering"))
         foreach (var t in song.Tracks)
         {
             var c = new ChartData(song, t, hand);
-            var blind = Fretbuzz.Game.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
+            var blind = Fretbuzz.Charts.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
                 arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t));
             int fingered = 0, same = 0, placed = 0, near = 0;
@@ -182,7 +183,7 @@ if (args.Contains("--fingering"))
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
             for (var i = 0; i < c.Notes.Length; i++)
                 if (c.Notes[i].Fret > 0 && !c.Fingering.Tapped[i] && c.Fingering.Fingers[i] is < 0 or > 4) Fault("fretted note without a finger", c.Notes[i].Time);
-            var pose = new Fretbuzz.Game.Hands.HandPose();
+            var pose = new Fretbuzz.Charts.Hands.HandPose();
             var before = pose;
             var sounding = 0;
             bool Bending(float str, float fret, double time)
@@ -236,14 +237,14 @@ if (args.Contains("--fingering"))
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.Tracks.Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
-    var fg = args.Contains("--blind") ? Fretbuzz.Game.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
+    var fg = args.Contains("--blind") ? Fretbuzz.Charts.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
         arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords), reach: ReachOf(track)) : chart.Fingering;
     // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
     var heldAt = 0;
     if (args.Contains("--poses"))
     {
         // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
-        var at = new Fretbuzz.Game.Hands.HandPose();
+        var at = new Fretbuzz.Charts.Hands.HandPose();
         for (var t = from; t < to; t += 0.05)
         {
             chart.Hands.At(t, ref at);
@@ -259,7 +260,7 @@ if (args.Contains("--fingering"))
         // --motion: the moments a finger of the ghost hand moves faster than a hand does (more than three
         // quarters of a fret or a string in 5 ms; the fastest shifts a chart asks for peak at 0.6-0.7: Hurricane's solo
         // goes 12 frets in 0.16 s), and pressing fingers that cross (a higher finger on a lower fret).
-        var pose = new Fretbuzz.Game.Hands.HandPose();
+        var pose = new Fretbuzz.Charts.Hands.HandPose();
         var before = pose;
         chart.Hands.At(from, ref before);
         int fast = 0, crossed = 0;
@@ -376,7 +377,7 @@ if (args.Contains("--synth"))
     var song = formats.Import(rest[0], [])[0];
     var track = rest.Length > 2 ? song.Tracks.First(t => t.Name == rest[1]) : song.Tracks[0];
     double from = SynthArg("--from", 0), to = SynthArg("--to", from + 20);
-    var samples = Fretbuzz.Songs.Audio.PartSynth.Render(track, from, to, 48000);
+    var samples = Fretbuzz.Synth.PartSynth.Render(track, from, to, 48000);
     using (var writer = new Fretbuzz.Formats.Wav.WavWriter(rest[^1], 1, 48000)) writer.Write(samples);
     Console.WriteLine($"{rest[^1]}: {song.Info.Title} / {track.Name}, {from:0.00}-{to:0.00} s, {samples.Length / 48000.0:0.0} s");
     return;

@@ -143,7 +143,7 @@ public sealed class RocksmithTests : IDisposable
         Assert.Null(lead.Sections);
         Assert.Equal(["No guitar"], bass.Sections!.Select(s => s.Name));
         Assert.Same(song.Sections, song.SectionsOf(lead));
-        Assert.Equal("No guitar", new Fretbuzz.Game.ChartData(song, bass).Sections[0].Name);
+        Assert.Equal("No guitar", new Fretbuzz.Charts.ChartData(song, bass).Sections[0].Name);
 
         // The same sections everywhere: no part keeps a copy.
         var same = Assert.Single(RocksmithImporter.Import(Dlc(_keys), _keys, []));

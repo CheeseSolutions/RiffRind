@@ -1,5 +1,6 @@
+using Fretbuzz.Charts;
+using Fretbuzz.Play;
 using System.Numerics;
-using Fretbuzz.Game;
 
 namespace Fretbuzz.Views;
 

@@ -1,5 +1,5 @@
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Plugins.Native;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;

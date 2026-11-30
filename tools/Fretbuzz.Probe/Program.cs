@@ -1,5 +1,5 @@
-using Fretbuzz.Engine;
-using Fretbuzz.Engine.InProcess;
+using Fretbuzz.Audio.Engine;
+using Fretbuzz.Audio.Engine.InProcess;
 
 // Backend: --jack, or --backend pipewire|jack|wasapi|asio|coreaudio (default: PipeWire on Linux, WASAPI on Windows).
 // fbprobe [--native] [--jack] list

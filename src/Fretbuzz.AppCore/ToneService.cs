@@ -1,4 +1,4 @@
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Plugins;
 using Fretbuzz.Plugins.Native;
 

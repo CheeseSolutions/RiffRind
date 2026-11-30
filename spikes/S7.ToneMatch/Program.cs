@@ -9,12 +9,11 @@
 // See docs/spikes/S7-tone-matching.md.
 using System.Globalization;
 using System.Text.Json;
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 using Fretbuzz.Formats.All;
 using Fretbuzz.Formats.Rocksmith;
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Songs;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs.Library;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

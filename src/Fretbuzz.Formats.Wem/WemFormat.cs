@@ -1,4 +1,4 @@
-using Fretbuzz.Audio.Sources;
+using Fretbuzz.Audio.Files;
 using Fretbuzz.Formats.Vorbis;
 
 namespace Fretbuzz.Formats.Wem;

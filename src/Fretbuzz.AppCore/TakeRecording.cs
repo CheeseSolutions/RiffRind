@@ -1,6 +1,6 @@
 using Fretbuzz.Formats.Wav;
 using Fretbuzz.Analysis.Recording;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 
 namespace Fretbuzz.AppCore;
 

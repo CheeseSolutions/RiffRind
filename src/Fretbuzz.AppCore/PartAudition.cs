@@ -1,5 +1,5 @@
-using Fretbuzz.Engine;
-using Fretbuzz.Songs.Audio;
+using Fretbuzz.Synth;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;

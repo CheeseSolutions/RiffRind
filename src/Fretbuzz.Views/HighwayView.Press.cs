@@ -1,4 +1,4 @@
-using Fretbuzz.Game;
+using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Views;
@@ -114,7 +114,7 @@ public sealed partial class HighwayView
     /// <summary>
     /// Without the ghost hands, how far chart note <paramref name="i"/> is held down at <paramref name="time"/> (0–1):
     /// pressed over <see cref="PressLead"/> before it, held while the fingering holds it
-    /// (<see cref="Fretbuzz.Game.Hands.Fingering.HeldEnd"/>), let go over <see cref="StringRelease"/>. The string presses
+    /// (<see cref="Fretbuzz.Charts.Hands.Fingering.HeldEnd"/>), let go over <see cref="StringRelease"/>. The string presses
     /// and the finger labels both follow it.
     /// </summary>
     private static float HeldDown(ChartData chart, int i, double time)

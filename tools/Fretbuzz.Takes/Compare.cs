@@ -1,5 +1,5 @@
+using Fretbuzz.Synth;
 using Fretbuzz.Dsp.Spectral;
-using Fretbuzz.Songs.Audio;
 using Fretbuzz.Songs;
 
 /// <summary>

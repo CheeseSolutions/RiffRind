@@ -1,6 +1,5 @@
 using Fretbuzz.Analysis.Detection;
-using Fretbuzz.Engine;
-using Fretbuzz.Game;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore.Tests;

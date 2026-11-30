@@ -1,6 +1,6 @@
 using Fretbuzz.Analysis.Detection;
 using Fretbuzz.Analysis.Timing;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore;

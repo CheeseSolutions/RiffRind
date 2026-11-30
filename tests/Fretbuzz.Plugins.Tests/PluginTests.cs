@@ -1,6 +1,6 @@
-using Fretbuzz.Engine;
-using Fretbuzz.Engine.Core;
-using Fretbuzz.Engine.InProcess;
+using Fretbuzz.Audio.Engine;
+using Fretbuzz.Audio.Engine.Core;
+using Fretbuzz.Audio.Engine.InProcess;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 

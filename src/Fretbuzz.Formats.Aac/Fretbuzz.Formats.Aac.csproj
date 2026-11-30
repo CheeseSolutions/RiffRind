@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- AAC in an MP4 container (.m4a) as an IAudioReader (SharpJaad): the music users add to charts that come without audio. -->
   <ItemGroup>
-    <ProjectReference Include="../Fretbuzz.Audio.Sources/Fretbuzz.Audio.Sources.csproj" />
+    <ProjectReference Include="../Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
     <!-- AAC decoding and MP4 demultiplexing (MIT; a port of JAAD). -->
     <PackageReference Include="SharpJaad" />
     <PackageReference Include="SharpJaad.AAC" />

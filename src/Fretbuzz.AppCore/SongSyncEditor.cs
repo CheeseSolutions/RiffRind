@@ -1,7 +1,8 @@
-using Fretbuzz.Audio.Sources;
-using Fretbuzz.Game;
-using Fretbuzz.Game.Playback;
-using Fretbuzz.Songs.Audio;
+using Fretbuzz.Play.Playback;
+using Fretbuzz.Synth;
+using Fretbuzz.Songs.Alignment;
+using Fretbuzz.Play;
+using Fretbuzz.Audio.Files;
 using Fretbuzz.Songs;
 using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;

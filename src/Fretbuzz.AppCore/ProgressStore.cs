@@ -1,6 +1,6 @@
+using Fretbuzz.Play;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Fretbuzz.Game;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.AppCore;

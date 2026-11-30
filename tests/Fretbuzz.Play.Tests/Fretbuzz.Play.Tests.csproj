@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fretbuzz.Play/Fretbuzz.Play.csproj" />
+  </ItemGroup>
+</Project>

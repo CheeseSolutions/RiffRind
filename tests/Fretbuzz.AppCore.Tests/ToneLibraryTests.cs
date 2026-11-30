@@ -56,7 +56,7 @@ public sealed class ToneLibraryTests : IDisposable
         var library = new ToneLibrary(_dir);
         var count = library.All.Count;
         Assert.False(library.Delete("Clean")); // built in
-        library.Set(new Tone("Clean", new Fretbuzz.Engine.ChainSpec()));
+        library.Set(new Tone("Clean", new Fretbuzz.Audio.Engine.ChainSpec()));
         Assert.Equal(count, library.All.Count);
         Assert.Empty(library.Find("clean")!.Chain.Blocks);
         Assert.True(library.Delete("Clean"));

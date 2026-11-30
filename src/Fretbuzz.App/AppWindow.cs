@@ -2,7 +2,7 @@ using Fretbuzz.Music;
 using System.Numerics;
 using Fretbuzz.App.Screens;
 using Fretbuzz.AppCore;
-using Fretbuzz.Engine;
+using Fretbuzz.Audio.Engine;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 

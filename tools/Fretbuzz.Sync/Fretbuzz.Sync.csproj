@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.Game/Fretbuzz.Game.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Songs.Audio/Fretbuzz.Songs.Audio.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Play/Fretbuzz.Play.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Songs.Alignment/Fretbuzz.Songs.Alignment.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
   </ItemGroup>
 </Project>

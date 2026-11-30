@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Analysis/Fretbuzz.Analysis.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
+    <ProjectReference Include="../../src/Fretbuzz.Synth/Fretbuzz.Synth.csproj" />
   </ItemGroup>
 </Project>
