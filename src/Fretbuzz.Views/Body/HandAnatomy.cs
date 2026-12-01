@@ -270,6 +270,9 @@ internal sealed class HandAnatomy
     }
 
     /// <summary>The thumb's base, knuckle, end joint and tip for its angles.</summary>
+    /// <summary>Where the thumb starts, in the palm's frame (millimetres).</summary>
+    public Vector3 ThumbBaseAt => _bases[Thumb];
+
     public void PlaceThumb(in PalmFrame frame, in ThumbAngles angles, Span<Vector3> joints)
     {
         ref readonly var bones = ref _digits[Thumb];

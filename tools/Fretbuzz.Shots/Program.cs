@@ -146,6 +146,8 @@ if (Value("--song") is { } songPath)
         // travels a second, how often it turns back (off the strings and on again, or along the neck) and its
         // fastest (world units; the string gap is 0.2).
         var (inNeckFrames, inNeckWorst, inNeckSum, thereFrames) = (0, float.MinValue, 0.0, 0);
+        // (Frames where the thumb that braces a bend falls short of its place over the neck's edge by more than a fifth of the back's half.)
+        var (thumbShort, thumbWorst) = (0, 0f);
         // And joints that snap: a finger's joint or the palm's place changing by more than a hand does in a sixtieth
         // of a second (0.25 radians: 15 radians a second).
         var wasBends = new float[20];
@@ -193,6 +195,7 @@ if (Value("--song") is { } songPath)
             if (there && t >= from)
             {
                 thereFrames++;
+                if (highway.HandThumbShort > 0.2f) { thumbShort++; thumbWorst = MathF.Max(thumbWorst, highway.HandThumbShort); }
                 if (highway.HandInNeck > 1) inNeckFrames++;
                 inNeckWorst = MathF.Max(inNeckWorst, highway.HandInNeck);
                 inNeckSum += highway.HandInNeck;
@@ -222,6 +225,7 @@ if (Value("--song") is { } songPath)
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
+        Console.WriteLine($"{thumbShort} frames where the bracing thumb misses its place over the neck (worst {thumbWorst:0.00} of the back's half)");
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
         string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]
             : $"finger {j / 4 + 1}'s {new[] { "spread", "knuckle", "middle joint", "end joint" }[j % 4]}";

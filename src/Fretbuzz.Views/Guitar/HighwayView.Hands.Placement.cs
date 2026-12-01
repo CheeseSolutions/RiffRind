@@ -26,11 +26,13 @@ public sealed partial class HighwayView
     /// <item><b>Home</b>: among the places that do all that, the one nearest where a relaxed hand holds a neck
     /// (<see cref="KnucklesPast"/>, <see cref="KnucklesNear"/>, unturned, under its fingers). Weak: it only decides
     /// where nothing else does. But in a bend, where the palm goes with the pushed string (<see cref="BendFromWrist"/>).</item>
+    /// <item><b>The thumb's brace</b>: a bend heavy enough to be pushed from the wrist turns against the thumb hooked
+    /// over the neck (docs/string-forces.md); the hand is where that thumb reaches its place.</item>
     /// </list>
     /// </summary>
     private ref struct FrettingFit : IResiduals
     {
-        public const int Unknowns = 4, Residuals = 4 * 4 + 1 + 6 + 2 + Unknowns;
+        public const int Unknowns = 4, Residuals = 4 * 4 + 1 + 6 + 2 + 1 + Unknowns;
 
         public HandAnatomy Hand;
         public NeckGeometry Neck;
@@ -41,6 +43,10 @@ public sealed partial class HighwayView
         public int Barring;
         /// <summary>The knuckles' row with every unknown at 0, and the unturned hand's directions.</summary>
         public Vector3 Base, Edge, Front, Forward, Across, Volar, Elbow;
+        /// <summary>Where the thumb's tip is wanted on the neck's back, and how much it braces a bend there (0: it
+        /// lies where it gets to).</summary>
+        public Vector3 ThumbTip;
+        public float ThumbBraces;
         public ReadOnlySpan<Vector3> Tips;
         /// <summary>How much each finger has to be where its tip is asked: pressing, or over its place about to.</summary>
         public ReadOnlySpan<float> Claims;
@@ -119,6 +125,10 @@ public sealed partial class HighwayView
             r[i++] = WristHolds * MathF.Max(MathF.Max(0, flexed - WristFlexed), -WristExtended - flexed) * TurnArm;
             r[i++] = WristHolds * MathF.Max(MathF.Max(0, ulnar - WristUlnar), -WristRadial - ulnar) * TurnArm;
 
+            // The thumb that the wrist turns against: its place over the neck within the thumb's reach.
+            ref readonly var thumb = ref Hand[HandAnatomy.Thumb];
+            r[i++] = ThumbHolds * ThumbBraces * MathF.Max(0, Vector3.Distance(At(Hand.ThumbBaseAt), ThumbTip) / Scale - ThumbReach * (thumb.Metacarpal + thumb.Length));
+
             // And where nothing else decides: at home.
             r[i++] = HomeAlong * x[0];
             r[i++] = PastHolds * (x[1] - PastHome);
@@ -138,6 +148,10 @@ public sealed partial class HighwayView
     /// <summary>A pressing fingertip on its string (<see cref="HandSolver.Miss"/>) weighs this much; being comfortably
     /// within reach weighs this much.</summary>
     private const float MustReach = 2f, Comfort = 0.4f;
+    /// <summary>A thumb reaches this share of its length from its base (as <see cref="HandSolver.Oppose"/> finds), and
+    /// the thumb bracing a bend weighs this much against a fingertip a millimetre out of reach: the hand comes in
+    /// to hook it, as far as the fingers let it. [EST]</summary>
+    private const float ThumbReach = 0.97f, ThumbHolds = 0.6f;
     /// <summary>How far along the neck a finger lying across strings may slant from its knuckle to the strings
     /// (millimetres): a small barre is laid on as the hand has it, it doesn't square the hand up.</summary>
     private const float Slant = 14f;

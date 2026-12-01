@@ -16,10 +16,13 @@ public sealed partial class HandIntent
     private const double GripKept = 1.5;
     /// <summary>How far the thumb comes over for a long vibrato that needs no strength: the wrist's pivot. [EST]</summary>
     private const float VibratoHook = 0.5f;
+    /// <summary>Pushes closer than this are braced as one. [EST]</summary>
+    private const double BraceKept = 0.4;
 
-    private static GripSpan[] GripsOf(List<FingerHold>[] holds, GuitarNote[] notes, Fingering fingering)
+    private static GripSpan[] GripsOf(List<FingerHold>[] holds, GuitarNote[] notes, Fingering fingering, out GripSpan[] braces)
     {
         var spans = new List<GripSpan>();
+        var pushes = new List<GripSpan>();
         for (var f = 0; f < 4; f++)
             foreach (var hold in holds[f])
             {
@@ -50,6 +53,17 @@ public sealed partial class HandIntent
                 if (merged.Count > 0 && merged[^1].Grip == span.Grip && span.From - merged[^1].To <= GripKept)
                     merged[^1] = merged[^1] with { To = Math.Max(merged[^1].To, span.To), Degree = Math.Max(merged[^1].Degree, span.Degree) };
                 else merged.Add(span);
+        // (The pushes themselves: every bent note while it sounds, not as long as its finger stays down after it.)
+        for (var i = 0; i < notes.Length; i++)
+            if (fingering.Load.Hook(i) > 0 && notes[i].MaxBend > 0)
+                pushes.Add(new(notes[i].Time, notes[i].Time + Math.Max(notes[i].Sustain, 0), Grip.Over, fingering.Load.Hook(i)));
+        // The braces: each push by itself, those that overlap or follow at once as one.
+        var braced = new List<GripSpan>();
+        foreach (var push in pushes.OrderBy(s => s.From))
+            if (braced.Count > 0 && push.From - braced[^1].To <= BraceKept)
+                braced[^1] = braced[^1] with { To = Math.Max(braced[^1].To, push.To), Degree = Math.Max(braced[^1].Degree, push.Degree) };
+            else braced.Add(push);
+        braces = [.. braced];
         return [.. merged];
     }
 }

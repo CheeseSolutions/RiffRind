@@ -62,13 +62,16 @@ public sealed partial class HandIntent
     public FingerHold[] Taps { get; }
     /// <summary>The grips other than <see cref="Grip.Behind"/>, per kind in time order, none of a kind overlapping.</summary>
     public GripSpan[] Grips { get; }
+    /// <summary>When the thumb hooked over the neck braces a push (the bends that need it, each by itself: spans of
+    /// <see cref="Grip.Over"/> with how far over, in time order, none overlapping).</summary>
+    public GripSpan[] Braces { get; }
     /// <summary>Per note: from when its string may rise for a pre-bend, its finger being down (NaN: not pre-bent).</summary>
     public double[] PreBendFrom { get; }
 
-    public static HandIntent None { get; } = new([[], [], [], []], [], [], []);
+    public static HandIntent None { get; } = new([[], [], [], []], [], [], [], []);
 
-    private HandIntent(FingerHold[][] holds, FingerHold[] taps, GripSpan[] grips, double[] preBendFrom) =>
-        (Holds, Taps, Grips, PreBendFrom) = (holds, taps, grips, preBendFrom);
+    private HandIntent(FingerHold[][] holds, FingerHold[] taps, GripSpan[] grips, GripSpan[] braces, double[] preBendFrom) =>
+        (Holds, Taps, Grips, Braces, PreBendFrom) = (holds, taps, grips, braces, preBendFrom);
 
     public static HandIntent Of(GuitarNote[] notes, Fingering fingering, int[] nextOnString, int strings)
     {
@@ -85,6 +88,7 @@ public sealed partial class HandIntent
         LandEarlyAcrossStrings(holds);
         LandWithAHurriedShift(holds, notes, fingering);
         fingering.Bends(BendDirections(notes, fingering, strings));
-        return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], GripsOf(holds, notes, fingering), preBendFrom);
+        var grips = GripsOf(holds, notes, fingering, out var braces);
+        return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], grips, braces, preBendFrom);
     }
 }

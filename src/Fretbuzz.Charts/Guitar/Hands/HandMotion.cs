@@ -60,6 +60,10 @@ public struct HandPose
     /// <summary>The sideways force the hand holds against bent strings now, newtons: what the wrist turns against
     /// the thumb for.</summary>
     public float Push;
+    /// <summary>How much the hand is closed round the neck for the thumb to brace a bend's push (0 to 1: as far as
+    /// the thumb hooks for it): set up ahead of each bend that needs it and let go after, whatever the grip between
+    /// bends (<see cref="Over"/> stays through a passage of them).</summary>
+    public float Brace;
     /// <summary>How hard the hardest-pressing finger presses, against what it has (a full barre near the nut is
     /// most of an index finger): what the thumb behind the neck squeezes against.</summary>
     public float Squeeze;
@@ -142,12 +146,14 @@ public sealed class HandMotion
     private readonly HandShift[] _positions;
     private readonly double[] _picks;
     private readonly GripSpan[][] _grips;
+    private readonly GripSpan[] _braces;
     private readonly HandLoad _load;
 
     /// <summary>Carries out <paramref name="fingering"/>'s <see cref="Fingering.Intent"/>.</summary>
     public HandMotion(GuitarNote[] notes, Fingering fingering, Plucking plucking)
     {
         _load = fingering.Load;
+        _braces = fingering.Intent.Braces;
         _holds = fingering.Intent.Holds;
         _taps = fingering.Intent.Taps;
         _grips = [.. Enum.GetValues<Grip>().Select(g => fingering.Intent.Grips.Where(s => s.Grip == g).ToArray())];
@@ -256,6 +262,7 @@ public sealed class HandMotion
         pose.High = Gripping(_grips[(int)Grip.High], time);
         pose.Barre = Gripping(_grips[(int)Grip.Barre], time);
         pose.Over = Gripping(_grips[(int)Grip.Over], time) * (1 - pose.Barre);
+        pose.Brace = Bracing(_braces, time) * (1 - pose.Barre) * (1 - pose.High);
 
         // There while something is played, or soon will be.
         pose.Presence = 0;
@@ -277,6 +284,21 @@ public sealed class HandMotion
         var most = 0.0;
         for (var k = Math.Max(0, i - 1); k <= i && k < spans.Length; k++)
             most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - GripAhead - GripChange)) / GripChange), 1 - Ease((time - spans[k].To - GripStays) / GripChange)));
+        return (float)most;
+    }
+
+    /// <summary>The hand closes round the neck for a push over this long, done as the push starts, and opens again
+    /// over this long once it ends: the next thing it plays finds it free. [EST]</summary>
+    private const double BraceSets = 0.4, BraceLets = 0.25;
+
+    /// <summary>How much the thumb braces a push at <paramref name="time"/>, from the pushes in time order.</summary>
+    private static float Bracing(GripSpan[] spans, double time)
+    {
+        if (spans.Length == 0) return 0;
+        var i = GuitarChart.LowerBound(spans, time, static s => s.To);
+        var most = 0.0;
+        for (var k = Math.Max(0, i - 1); k <= i && k < spans.Length; k++)
+            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - BraceSets)) / BraceSets), 1 - Ease((time - spans[k].To) / BraceLets)));
         return (float)most;
     }
 

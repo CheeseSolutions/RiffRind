@@ -1,4 +1,5 @@
 using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs;
 using Fretbuzz.Songs.Guitar;
 
 namespace Fretbuzz.Charts.Guitar.Hands;

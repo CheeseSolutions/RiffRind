@@ -414,6 +414,9 @@ public sealed partial class HighwayView
     /// <summary>How deep the fretting hand's palm was in the neck's wood last (millimetres of hand; negative: clear of
     /// it by that much). For tools/Fretbuzz.Shots --check.</summary>
     public float HandInNeck { get; private set; }
+    /// <summary>How far short of its place over the neck's edge the thumb that braces a bend was last (across the
+    /// neck's back: 1 is from its middle to its edge; 0: there, or not hooked). For tools/Fretbuzz.Shots --check.</summary>
+    public float HandThumbShort { get; private set; }
     /// <summary>How deep a ball of the hand is in the neck (world units; the hand is posed on the squeezed neck).</summary>
     private float InNeck(Vector3 at, float radius) => _shape.Within(at.Y, at.Z, Mirror * at.X) + radius;
     /// <summary>How much of the fretting hand is there (0: none).</summary>
@@ -794,7 +797,10 @@ public sealed partial class HighwayView
     /// where across the back (0 the middle, 1 the edge away from the palm, −1 the palm's edge) it rests, hooks over
     /// for a bend, and lies at the nearest when it can't reach further.</summary>
     private const float ThumbBehind = 22f, ThumbRests = 0.3f, ThumbHooked = 0.97f, ThumbNearest = 0.75f;
-    /// <summary>A bend is pushed from the wrist, the fingers locked: the palm itself goes this share of the way the
+    /// <summary>A heavy bend is pushed from the wrist, the fingers locked, against the thumb hooked over the neck; a
+    /// light one by the fingers alone, the hand still. How much of the push is the wrist's is how far the plan has
+    /// the thumb over (<see cref="HandPose.Over"/>: by the string's force, docs/string-forces.md). Of that share the
+    /// palm itself goes this much of the way the
     /// string is pushed (the pivot gives a little), held to it this firmly (against a fingertip a millimetre out of
     /// reach). [EST; held firmly (0.8) a vibrato shook the whole hand: Hurricane's lead 1235 → 1386 jerks.]</summary>
     private const float BendFromWrist = 0.3f, BendHolds = 0.25f;
@@ -805,6 +811,15 @@ public sealed partial class HighwayView
     private const float BendLever = 55f, BendTurnMost = 0.45f;
     /// <summary>A string pushed this far (world units) is a bend the whole hand is in.</summary>
     private const float BendFelt = 0.08f;
+    /// <summary>A fingertip holding a string against its pull leans into it: its last bone tilts this far against
+    /// the push (a share of its arch) from half an easy effort, fully at one and a half
+    /// (<see cref="Music.Guitar.HandStrength.Easy"/>), and
+    /// the joint gives. [EST]</summary>
+    private const float LoadLean = 0.45f;
+    /// <summary>A barre that takes most of what the finger has (<see cref="HandPose.Squeeze"/>): the thumb comes
+    /// right behind the barring finger to squeeze against it, and the wrist drops this far (millimetres of hand).
+    /// [EST: "the arm pulls back", docs/fingering.md, section 4b]</summary>
+    private const float SqueezeDrop = 5f;
     /// <summary>How much further down the camera looks with the hands (the look-at point drops by this, times the zoom), and
     /// how much further toward the player the board in front of the strings then reaches.</summary>
     private const float HandRoom = 1.9f, HandBoard = 1.1f;
@@ -869,6 +884,10 @@ public sealed partial class HighwayView
         }
         // The forearm turns for it (as one turns a door knob), about where the index's knuckle lies against the
         // neck's edge: the fingers keep their shape and go across with the string, the wrist goes the other way.
+        // (As much of it as the wrist has: with the thumb behind the neck the fingers push a light bend alone.)
+        var fromWrist = _handPose.Over;
+        pushed *= fromWrist;
+        pushing *= fromWrist;
         var tilt = PalmTilt + Math.Clamp(pushed / BendLever, -BendTurnMost, BendTurnMost);
         float cos = MathF.Cos(tilt), sin = MathF.Sin(tilt);
         var forward = -edge * cos - Front * sin; // from the wrist to the fingers: along the strings' plane and away
@@ -935,12 +954,36 @@ public sealed partial class HighwayView
         var homeBase = new Vector3(centre + Mirror * ElbowBridgeward * scale, edgeY, LineZ(centre, edgeY)) + edge * (KnucklesPast * scale) + Front * (KnucklesNear * scale);
         var homeWrist = homeBase - (across * anatomy.Row.X + forward * anatomy.Row.Y + volar * anatomy.Row.Z) * scale;
         var elbowAt = homeWrist + Vector3.Normalize(-forward + volar * ForearmLift) * (ForearmLength * scale);
+        // (A barre that is hard to hold: how much of the squeeze the hand sets itself up for.)
+        var squeeze = MathF.Max(whole, _handPose.Barre) * Math.Clamp(_handPose.Squeeze, 0, 1);
+        var thumbRadius = anatomy[HandAnatomy.Thumb].AtTip * scale;
+        // (Behind the neck it is opposite the first two fingers, between them (Niedt; docs/fingering.md, section 3);
+        // hooked over the top it lies to the nut's side of the index, along the neck's edge.)
+        // (Half a knuckle's width up the neck from the index: a free middle finger's wandering doesn't move it.)
+        var between = MathF.Abs(anatomy.KnuckleAt(1).X - anatomy.KnuckleAt(0).X) / 2;
+        // (Squeezing a barre it is right behind the barring finger.)
+        var thumbAlong = Mirror * tips[0].X + float.Lerp(between * (1 - squeeze), -ThumbBehind, _handPose.Over) * scale;
+        // (The grip is the plan's, taken ahead of the passage: HandIntent. Past the heel the thumb stays at it.)
+        thumbAlong = float.Lerp(thumbAlong, MathF.Min(thumbAlong, _fretScale.Wire(RealNeck.Heel)), _handPose.High);
+        var farSide = -edge.Y; // across the back, away from the palm
+        var wantedSide = float.Lerp(float.Lerp(ThumbRests, 0, MathF.Max(whole, _handPose.Barre)), ThumbHooked, _handPose.Over);
+        // Where the thumb can't get to it lies nearer the palm's edge of the back.
+        Vector3 ThumbAt(float side)
+        {
+            var (y, z, away) = _shape.Back(thumbAlong, farSide * side);
+            return new Vector3(Mirror * thumbAlong, y + away.X * thumbRadius, z + away.Y * thumbRadius);
+        }
+        // The thumb braces the pushes that need it: the hand closes round the neck ahead of each (the plan's).
+        var braces = _handPose.Brace;
         var fit = new FrettingFit
         {
-            PastHome = KnucklesPast + BendFromWrist * pushed, PastHolds = float.Lerp(HomePast, BendHolds, pushing),
+            PastHome = KnucklesPast + BendFromWrist * pushed + SqueezeDrop * squeeze, PastHolds = float.Lerp(HomePast, BendHolds, pushing),
             Hand = anatomy, Neck = _shape, Scale = scale, Mirror = Mirror, Whole = whole, Barring = barring, Cup = HandAnatomy.RestCup,
             Base = new Vector3(middleX, edgeY, LineZ(middleX, edgeY)), Edge = edge, Front = Front, Forward = forward, Across = across, Volar = volar,
             Elbow = elbowAt,
+            // (The thumb that braces a bend has to get to its place over the neck: the hand comes in for it. Past
+            // the heel it stays where it is.)
+            ThumbTip = ThumbAt(wantedSide), ThumbBraces = braces,
             Tips = landed[..4], Claims = claims, Lying = lies, WholeFinger = wholeFinger, MayPass = mayPass, LastEnds = lastEnds, MiddleEnds = middleEnds,
         };
         // (Always from a relaxed hand's place: the answer is the moment's, not the last frame's carried on.)
@@ -1015,6 +1058,15 @@ public sealed partial class HighwayView
                 var lain = tip - BarrePoint(tips[f], nears[f], bones.Distal * scale - over[f]);
                 if (lain.LengthSquared() > 1e-10f) approach = Vector3.Normalize(Vector3.Lerp(arched, Vector3.Normalize(lain), lying));
             }
+            // (Holding a bent string, the tip leans into the string's pull: as hard as the hold is for it.)
+            // (From half an easy effort on: a vibrato's light swings don't rock the joint.)
+            var held = (float)Easing.Smooth(_handPose[f].Load / (float)Music.Guitar.HandStrength.Easy - 0.5f) * presses[f];
+            if (held > 0)
+            {
+                var on = Math.Clamp((int)MathF.Round(_handPose[f].String), 0, strings - 1);
+                var against = new Vector3(0, -MathF.Sign(_handPulls[on].Y), 0);
+                approach = Vector3.Normalize(approach + against * (LoadLean * held));
+            }
             // Bent as a real finger bends where that gets it to its string.
             short2[f] = !HandSolver.Touch(anatomy, f, anatomy.Axes(frame, f, posture.Cup), scale, tip, out posture[f], approach, claims[f], lying) && presses[f] > 0;
             posture[f] = HandSolver.Lift(anatomy, f, anatomy.Axes(frame, f, posture.Cup), scale, posture[f], off);
@@ -1045,23 +1097,8 @@ public sealed partial class HighwayView
         // The thumb's pad rests on the neck's back (the neck's own shape: NeckGeometry.Back). Across the back it lies past the middle, away
         // from the palm; behind the middle for a barre, which squeezes the neck; and it comes up to the far edge
         // and hooks over it while a string is bent, the hand's grip for the push.
-        var thumbRadius = anatomy[HandAnatomy.Thumb].AtTip * scale;
-        // (Behind the neck it is opposite the first two fingers, between them (Niedt; docs/fingering.md, section 3);
-        // hooked over the top it lies to the nut's side of the index, along the neck's edge.)
-        // (Half a knuckle's width up the neck from the index: a free middle finger's wandering doesn't move it.)
-        var between = MathF.Abs(anatomy.KnuckleAt(1).X - anatomy.KnuckleAt(0).X) / 2;
-        var thumbAlong = Mirror * tips[0].X + float.Lerp(between, -ThumbBehind, _handPose.Over) * scale;
-        // (The grip is the plan's, taken ahead of the passage: HandIntent. Past the heel the thumb stays at it.)
-        thumbAlong = float.Lerp(thumbAlong, MathF.Min(thumbAlong, _fretScale.Wire(RealNeck.Heel)), _handPose.High);
-        var farSide = -edge.Y; // across the back, away from the palm
-        var wantedSide = float.Lerp(float.Lerp(ThumbRests, 0, MathF.Max(whole, _handPose.Barre)), ThumbHooked, _handPose.Over);
-        // Where the thumb can't get to it lies nearer the palm's edge of the back.
-        Vector3 ThumbAt(float side)
-        {
-            var (y, z, away) = _shape.Back(thumbAlong, farSide * side);
-            return new Vector3(Mirror * thumbAlong, y + away.X * thumbRadius, z + away.Y * thumbRadius);
-        }
         var thumbFrame = frame;
+        HandThumbShort = 0;
         if (!HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(wantedSide), out posture.Thumb))
         {
             float can = -ThumbNearest, cannot = wantedSide;
@@ -1071,6 +1108,7 @@ public sealed partial class HighwayView
                 if (HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(mid), out _)) can = mid; else cannot = mid;
             }
             HandSolver.Oppose(anatomy, thumbFrame, ThumbAt(can), out posture.Thumb);
+            HandThumbShort = (wantedSide - can) * braces;
         }
 
         anatomy.Place(frame, posture, joints);
