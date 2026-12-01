@@ -41,7 +41,8 @@
 | `Formats.Psarc` | PSARC archive container (TOC decryption included) | – |
 | `Formats.Rocksmith` | SNG/XML → `Song`, keys, `ISongFormat`s | Songs, Formats.Psarc |
 | `Formats.GuitarPro` | Guitar Pro / MusicXML / alphaTex via alphaTab | Songs, AlphaTab |
-| `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs |
+| `Formats.Midi` | Standard MIDI Files: the reader, and `.mid` files as songs with keyboard parts (`MidiImporter`) | Songs |
+| `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs, Formats.Midi |
 | `Formats.All` | What the app and the tools read (`StandardFormats`: song formats, audio decoders); only programs reference it | every format |
 | `Audio.Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Audio.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
 | `Audio.Engine` | The real-time audio engine's contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Audio.Engine.Abi |
@@ -201,3 +202,14 @@ is rewritten with today's names**; the amendments before this one use the names 
 - **Learn's row**: Music, Songs, Charts (it was missing from the map).
 - **`Audio.Devices` depends on Dsp** (the drift compensator's resampler); the map says so now.
 - Not reached: Views still references Play (for `NoteResults`); the plan had it on Charts only.
+
+## Amendment (2026-12-01): a keyboard
+
+The keyboard's first round ([keyboard.md](../keyboard.md)) follows ADR 0019: its code is in `Keyboard` namespaces
+and folders next to the guitar's (`Music.Keyboard`, `Songs.Keyboard`, `Charts.Keyboard`, `Play.Keyboard`,
+`Synth.Keyboard`, `Views.Keyboard`, `Ui.Keyboard`, `Learn.Keyboard`, `AppCore/Keyboard`, `App/Keyboard`,
+`App/Panels/Keyboard`). What both instruments' views use moved out of `Views.Guitar` into `Views` (`NoteLook`,
+`ViewColors`, `ViewTexts`, `ChartHud`, `LaneCamera`). `Dsp/Instruments` holds voices the engine plays
+(ADR 0023). The window's physical keys stay in Render (`Scan`); the class that turns them into notes
+(`PcKeyboard`) is the App's, because only the App sees both the window and AppCore's note devices.
+

@@ -92,7 +92,8 @@ S1 measures A under deliberate GC stress before we commit.
 | MP3 audio (music the player adds to a chart) | NLayer | MIT | Decoded whole: frame-wise seeking is up to 23 ms off (ADR 0015) |
 | M4A / AAC audio (the same) | SharpJaad + SharpJaad.AAC | MIT | A C# port of JAAD; decoded whole |
 | Guitar Pro 3–7, MusicXML | alphaTab 1.9 (NuGet, unmodified) | MPL-2.0 | .NET build is published (M7) |
-| RB3 Pro Guitar MIDI | Own MIDI parser + C3 documentation | — | YARG.Core not used |
+| RB3 Pro Guitar MIDI | Own MIDI parser (`Formats.Midi`) + C3 documentation | — | YARG.Core not used |
+| MIDI files (keyboard parts) | Own MIDI parser (`Formats.Midi`) | — | [keyboard.md](keyboard.md) |
 | Source separation (remove guitar from backing) | Demucs / HT-Demucs via ONNX | MIT | Offline processing, late milestone |
 | Evaluation data | GuitarSet (hexaphonic, per-string annotations) | CC BY 4.0 | Ground truth for detection, including string ID |
 
@@ -231,13 +232,15 @@ fretbuzz/
 - **Chart fingers or the plan's** (user, 2026-12-01): a setting to let the fingering plan override a chart's own
   fingers and hand shapes (today the chart wins: [fingering.md](fingering.md), section 11). Not scheduled.
 
-- **Other instruments** (asked for with cleanup 4; most likely first: a keyboard over MIDI, later singing and other MIDI
-  instruments). Cleanup 4 prepared the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)): parts,
-  charts, judging, synth voices, gear, settings, views and lessons have a common type and the guitar's. Still needed
-  for a keyboard, none of it started:
-  - **A latency spike first**: key press → sound ≤ 10 ms through a software instrument.
-  - **Engine ABI 12**: MIDI device input, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), a sound source ahead of a chain.
-  - **The keyboard itself**: its part (hands, velocity, pedal), chart, view, hands and fingering, a judge that compares key events with the chart's groups, a voice in the synth, a gear without an audio input (services address inputs by seat number today), its lessons.
+- **Other instruments** (asked for with cleanup 4; later singing and other MIDI instruments). Cleanup 4 prepared
+  the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)). **A keyboard's first round is
+  built** (2026-12-01, branch `k1-keyboard`, unplayed and unheard: [keyboard.md](keyboard.md),
+  [ADR 0023](adr/0023-note-sources.md), [S8](spikes/S8-note-source.md)): the instrument, its part, a judge of key
+  events, a sound in the engine (ABI 12: generated inputs and note sources), the view, a demo song, MIDI files, and
+  the computer's keys as a stand-in for the device. Still needed:
+  - **A MIDI device** (an `INoteDevice`; keyboard.md says what it must do), and then the key-to-sound latency end to end.
+  - **In the engine**: events placed inside their block, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), pedal and controllers.
+  - **The keyboard itself**: hands and fingering, its lessons, a default tone, event takes, a Look page.
   - **Importers** reading what they drop today: piano staves (Guitar Pro, MusicXML), RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
   - **A vocal part** (lyrics with pitch).
   - What "still assumes a guitar" is listed in [cleanup-4.md](cleanup-4.md).

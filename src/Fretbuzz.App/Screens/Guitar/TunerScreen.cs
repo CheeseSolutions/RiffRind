@@ -85,6 +85,15 @@ internal sealed class TunerScreen : IScreen
             ui.PushId(k);
             ui.BeginPanel(new RectF(left + k * (column + 24), top, column, content.Bottom - top - footer - 2 * theme.Gap));
             ui.Label(_titles[k], TextStyle.Heading);
+            if (!Instruments.Of(seat.Gear).ListenedTo)
+            {
+                // (Keys report their notes: there is nothing to tune.)
+                panel.Tuner.Active = false;
+                ui.Label(T("tuner.nothing"), dim: true);
+                ui.EndPanel();
+                ui.PopId();
+                continue;
+            }
             ui.BeginScroll("tuner", ui.Remaining);
             panel.Draw(ui);
             ui.Space(8);

@@ -196,6 +196,7 @@ internal static class Texts
         ["instrument.guitar"] = "Guitar",
         ["instrument.bass"] = "Bass",
         ["instrument.keyboard"] = "Keyboard",
+        ["tuner.nothing"] = "This instrument needs no tuning here.",
         ["role.keys"] = "Keys",
         ["keys.device"] = "Played on",
         ["keys.device.pc-keyboard"] = "This computer's keyboard",

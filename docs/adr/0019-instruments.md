@@ -42,3 +42,7 @@ and the lessons written for any instrument, so a guitar assumption that creeps b
 - Not everything is behind a seam yet; [cleanup-4.md](../cleanup-4.md) lists what still assumes a guitar.
 - A keyboard needs engine work this ADR doesn't cover (MIDI input, note events to plugins, a sound source ahead of a
   chain): PLAN §9b.
+- 2026-12-01: the keyboard's first round used these seams as they were ([keyboard.md](../keyboard.md)); the sound
+  source ahead of a chain is [ADR 0023](0023-note-sources.md). Added to the tables: `InstrumentSupport.ListenedTo`
+  and `AddSongs`, `InstrumentUi.ViewsFor`. Lifted out of the guitar's views when the second view was written:
+  `NoteLook`, `ViewColors`, `ViewTexts`, `ChartHud`, `LaneCamera`.

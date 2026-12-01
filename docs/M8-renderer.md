@@ -134,6 +134,13 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - On real charts (Hurricane, Wanted Dead or Alive) it moves about 1 to 9 times a minute and is still 88–98 % of
     the time. Frames are 4–5 frets where the hand stays and up to ~18 in solos.
 
+## Keyboard view
+
+`Views/Keyboard/KeyboardView` (2026-12-01, [keyboard.md](keyboard.md)): the keys across the now line, a bar per note
+along its key's lane. It shares the highway's camera (`LaneCamera`), verdict timing (`NoteLook`), colours
+(`ViewColors`) and words (`ChartHud`, `ViewTexts`), which moved from `Views/Guitar` to `Views`; the highway's
+pictures are unchanged by the move. Stills: `tools/Fretbuzz.Shots --only keys`.
+
 ## Tab views
 
 - **Tab:** fret numbers spaced by time past a playhead, in string colors. Sustains, chord names, sections, bar numbers, P.M./let-ring spans, bends, h/p arcs, slides and short marks.

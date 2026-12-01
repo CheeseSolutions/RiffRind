@@ -62,8 +62,9 @@ internal sealed class KeyboardViewsPanel : IPartViews
         var pc = _shell.PcKeys;
         // Whose keys are shown held: the seat's that plays this gear.
         var seat = -1;
-        if (gear is not null)
-            foreach (var s in _shell.App.Settings.Seats) if (s.Gear.Id == gear.Id) seat = s.Index;
+        var seats = _shell.App.Settings.Seats;
+        for (var k = 0; gear is not null && k < seats.Count; k++)
+            if (seats[k].Gear.Id == gear.Id) seat = seats[k].Index;
         _options.Pressed = seat >= 0 ? _shell.App.Notes.Of(seat).Keys : null;
         var onPc = gear is { Keys.Device: NoteDevices.PcKeyboard };
         var rows = onPc ? pc.Base : -1;
