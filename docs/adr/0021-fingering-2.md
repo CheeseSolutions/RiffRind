@@ -45,3 +45,6 @@
 - The style and the picking hand's choice are rows of the Look screen (with the hand's size), not of Profiles.
 - `capture.sh`/`compare.sh` of cleanup 4 were not rerun: fingerings changed by design, so its fingering listing and
   stills no longer compare.
+- Fourth round (fingering.md, section 13): single notes are fingered from the hand's frame, not weighed finger by
+  finger ("costs between states" stays for chords and for the path between frames); the palm's place in the view is
+  a function of the song's time, no longer a filter over frames.

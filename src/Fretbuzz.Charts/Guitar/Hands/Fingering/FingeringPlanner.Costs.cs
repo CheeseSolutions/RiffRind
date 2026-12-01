@@ -41,7 +41,7 @@ public static partial class FingeringPlanner
     /// <summary>Per finger (index 0 unused): one of two strings bent together at a fret. The index and middle finger
     /// push hardest together. [EST: from one player filmed on Hurricane's solo (index and middle with time to get
     /// there); the order of the other fingers is the hand's strength.]</summary>
-    private static readonly float[] BendTogether = [0, 0.1f, 0.1f, 0.5f, 1.2f];
+    private static readonly float[] BendTogether = [0, 0.1f, 0.1f, 0.7f, 1.4f];
     /// <summary>A hold wider than a hand (the planner's last resort): spread over the fingers.</summary>
     private const float WiderThanAHand = 4f;
     /// <summary>A chart's own fingers are trusted this much further than a hand stretches (a big hand's).</summary>

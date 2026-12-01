@@ -623,3 +623,46 @@ bends it was two thirds of a fret out.
 `Shots --song <file> --check` counts frames with a pressing fingertip drawn outside its fret's wires
 (`HighwayView.HandOffFret`): Hurricane's lead 305 before, 0 after; 0 on the leads of Voodoo Child, Tuesday's Gone,
 Wake Me Up When September Ends and Sir Duke. This is the check that a still shows the note the chart says.
+
+## 13. Re-assessment: the hand's frame first, the palm by the song's time (fourth round, 2026-12-01; listings, numbers and a few stills, nothing seen in play)
+
+From the user's play: at the end of Hurricane the ring finger bent the G string at the 14th fret, hopped to the
+B string's 15th and back, the little finger idle and a helper parked beside it; two strings bent together were
+one flat finger, where a cover shows two fingers. Asked to re-assess why such things remain, the answer was the
+design, not a missing rule:
+
+| Cause | Now |
+|---|---|
+| The planner weighed every finger for every note against the notes before it. A quarter of the sample's single notes left the hand position the chart itself gives. | A single note's ways are places for the hand: with the index at a fret, the note's fret says the finger (`HandReach.FrameFinger`: a finger per fret where a real hand reaches it, one-two-four where the frets are longer than the hand, a bass near the nut). Inside the chart's position where the note lies in it. The exceptions have names (`FingeringPlanner.Shapes.cs`, `InTheFrame`): a chord's finger tucked under its fret, the ring finger on the little finger's fret (bends and shaken notes; where it reaches without a stretch, by the style: `FingeringStyle.RingReach`), the index back a fret, the little finger a fret past. While the hand stays, fingers keep their frets (`TwoFrets`). |
+| The chart's one finger for two strings bent together was followed. | They take a finger each, side by side: the index and the middle finger where there is time to bring the hand (the end of Hurricane's solo, as the user saw it played), the middle and the ring finger where the index is busy in the lick (`BendTogether`, [EST] from that report). The chart's hand position, which is its one finger's, doesn't bind them. |
+| The index walked between two strings at its fret. | Going back and forth it lies across both (`HandIntent.LieAcross`): the small barre of a pentatonic box. |
+| The palm followed its fingers through filters that remembered the last frame (a lag, a carried turn, a warm start): a still was not the hand of the song played, and each rule that fixed a jerk moved it. | The palm's place is worked out by itself at moments 25 ms apart and is their average over 150 ms before and after now (`HighwayView.PalmAround`, `PalmSample`): a function of the song's time alone. It sets off before the fingers must be somewhere. It is still never further from where the fingers want it now than pressing fingers reach. The string free fingers hover at is the same average. What still remembers frames: free fingers' 80 ms drift and the picking hand's forearm. |
+| A finger pressed in the new position 35 ms ahead of its note while the hand was given until the note to get there. | In a shift with less time than the hand takes, the first fingers there land with their note (`HandIntent.LandWithAHurriedShift`). |
+
+Reference licks are tests now: Hurricane's outro box (3, 1, 4, 1 without a shift:
+`Fingers_keep_their_frets_in_the_hands_frame`) and two strings bent together
+(`Two_strings_bent_together_have_a_finger_each`).
+
+Figures (Hurricane's lead unless said):
+
+| | before | after |
+|---|---|---|
+| a finger per fret from the chart's position (lead / second lead) | 79.5 / 78.7 % | 81.2 / 81.6 % |
+| the same, bass | 54.5 % | 44.9 % (one-two-four is not a finger per fret: by design) |
+| the same over the sample | 76.6 % | 71.3 % (the bass parts) |
+| agreement with the chart's fingers | 96.65 % | 95.81 % (bends 53 %: the chart's one finger for two strings is not taken) |
+| sample agreement, rock / classical | 83.30 / 83.26 % | 83.17 / 83.26 % |
+| lint over the sample: swaps, wobbles, slips, tucked, stretched, hops | 228, 152, 58, 161, 14, 6 | 255, 122, 56, 194, 2, 6 |
+| `Shots --check`: out of shape / outside its fret | 0 / 0 | 0 / 0 |
+| frames where the hand jerks (faster than 7 units a second) | 1399 | 1375 |
+| starts or stops at a stroke | 158 | 131 |
+| joints that snap | 116 | 174 (the palm's place is now measured as drawn, under its fingers; fingers alone: about as before) |
+| a frame at 320 x 180 | not measured | 1.1 ms |
+
+The jerk count hardly moved, and it won't by smoothing: it counts speed, and the fast frames are shifts the chart
+asks for (four frets in the 120 ms between two picked notes going into the outro lick). Voodoo Child's lead has
+2 passages out of shape with the new palm (0 off-fret); not looked into.
+
+Open: free fingers and helpers are not yet decided with the frame (a helper can still wait beside a finger that
+plays); the palm's solve started cold has two answers in places (turned or not) and the average blends through
+them; the lint's swaps rose with the ring finger's free reach; a player's two-finger bend pair is one report.

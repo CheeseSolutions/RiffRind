@@ -334,7 +334,9 @@ and back; a finger lingers on the high E's 1st fret after the descent).** The ca
   the finger flat by that amount (`Lying`), and the palm's drop-back is weighted by it.
 - Other on/off switches in the drawing are gradual too: fingers sharing a fret make room as the other arrives,
   the "put the tip on its string anyway" fallback blends in with the press, the cramped-hand drop is weighted.
-- **The palm has weight**: its knuckles follow where the fingers want them over `PalmLag` (60 ms of the song;
+- **The palm has weight** (since Fingering 2's fourth round a function of the song's time: the average of its place
+  over 150 ms before and after, `HighwayView.PalmAround`; fingering.md, section 13. What follows is the first form):
+  its knuckles follow where the fingers want them over `PalmLag` (60 ms of the song;
   not across a seek). The fingertips stay exact.
 - **Fingers leave with the hand**: one that had let go of its note earlier waits over its place until the hand
   shifts (`Hold.Leave`), instead of setting off alone and stretching the hand over a dozen frets.

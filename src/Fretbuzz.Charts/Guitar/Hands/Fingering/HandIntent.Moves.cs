@@ -141,6 +141,35 @@ public sealed partial class HandIntent
     }
 
 
+    /// <summary>In a shift it has too little time for, a finger is down this long before its note. [EST]</summary>
+    private const double Hurried = 0.01;
+
+    /// <summary>
+    /// A shift with less time than the hand takes over it (<see cref="HandTiming.ShiftSpan"/>): the fingers that play
+    /// first there land with their note, not ahead of it. The hand has the whole gap to travel in then, and no finger
+    /// presses in the new position while the hand is still on its way.
+    /// </summary>
+    private static void LandWithAHurriedShift(List<FingerHold>[] holds, GuitarNote[] notes, Fingering fingering)
+    {
+        var positions = fingering.Positions;
+        for (var p = 1; p < positions.Length; p++)
+        {
+            var shift = positions[p];
+            var frets = shift.Fret - positions[p - 1].Fret;
+            // (As much ahead as the gap leaves beside the hand's travel.)
+            var lead = Math.Max(Hurried, shift.Time - Math.Max(positions[p - 1].Time, shift.Free + Touch) - ShiftSpan(frets));
+            if (frets == 0 || lead >= Strike) continue;
+            for (var f = 0; f < 4; f++)
+                for (var h = 0; h < holds[f].Count; h++)
+                {
+                    var hold = holds[f][h];
+                    if (hold.Start < shift.Time - GuitarChart.Together) continue;
+                    if (hold.Start <= shift.Time + GuitarChart.Together && !hold.Hammered && !hold.Supports) holds[f][h] = hold with { Early = lead - Strike };
+                    break;
+                }
+        }
+    }
+
     /// <summary>
     /// The landing order: fingers that come down for one chord land one after the other from the lowest string, the
     /// last with the note, where they have the time.

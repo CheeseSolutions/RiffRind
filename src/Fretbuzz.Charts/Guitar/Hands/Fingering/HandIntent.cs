@@ -21,7 +21,8 @@ using static HandTiming;
 /// <param name="Hammered">It sounds its note by falling on it.</param>
 /// <param name="Guide">Through the shift after it the finger stays on its string and glides to its next note (a guide
 /// finger: Niedt), while the hand moves: from <paramref name="GlideFrom"/> to <paramref name="GlideTo"/>.</param>
-/// <param name="Early">It lands this long ahead of the others of its chord (the landing order).</param>
+/// <param name="Early">It lands this long ahead of the others of its chord (the landing order); less than nothing: that
+/// much later than a finger does, in a hurried shift.</param>
 /// <param name="Supports">It only stands behind another finger's bend.</param>
 /// <param name="Fades">Its slide ends nowhere (an unpitched slide): it lets the string up along the way.</param>
 /// <param name="Stopped">It lets the string up at <paramref name="End"/> and keeps touching it (a staccato note).</param>
@@ -81,6 +82,7 @@ public sealed partial class HandIntent
         ShiftTogether(holds, notes, fingering);
         LandInOrder(holds);
         LandEarlyAcrossStrings(holds);
+        LandWithAHurriedShift(holds, notes, fingering);
         fingering.Bends(BendDirections(notes, fingering, strings));
         return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], GripsOf(holds, notes, fingering), preBendFrom);
     }

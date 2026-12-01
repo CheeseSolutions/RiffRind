@@ -148,6 +148,7 @@ if (Value("--song") is { } songPath)
         var snaps = new List<(double At, int Joint, float By)>();
         // And pressing fingertips drawn outside their fret's wires: the picture of a wrong note.
         var offFret = new List<(double At, float By)>();
+        var (drawing, drawn) = (0.0, 0);
         var wasTips = new System.Numerics.Vector3[4];
         var wasMoves = new System.Numerics.Vector3[4];
         var steady = new int[4];
@@ -162,7 +163,9 @@ if (Value("--song") is { } songPath)
         double from = Number("--from", 0), to = Number("--to", song.Length);
         for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
         {
+            var began = System.Diagnostics.Stopwatch.GetTimestamp();
             highway.Draw(target, 320, 180, played, t);
+            (drawing, drawn) = (drawing + System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds, drawn + 1);
             var there = highway.HandPresence > 0.5f;
             if (there && wasThere && t >= from)
             {
@@ -213,6 +216,7 @@ if (Value("--song") is { } songPath)
         }
         Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its fret" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
         string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]

@@ -394,7 +394,8 @@ public sealed class HandMotion
     {
         if (!next.Hammered)
         {
-            pose.Press = Math.Max(pose.Press, (float)Ease((time - (next.Start - Strike - next.Early)) / Strike));
+            // (In a hurried shift it comes down as it arrives: pressed by its note all the same.)
+            pose.Press = Math.Max(pose.Press, (float)Ease((time - (next.Start - Math.Max(Strike, Lead(next)))) / Strike));
             return;
         }
         var height = (float)Math.Clamp((since - HammerQuick) / (HammerCalm - HammerQuick), 0.25, 1);

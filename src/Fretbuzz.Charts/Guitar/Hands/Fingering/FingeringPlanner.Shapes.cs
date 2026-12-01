@@ -19,7 +19,10 @@ public static partial class FingeringPlanner
             var anchor = Anchor(e.Time);
             // (Anywhere the chart's position has the index: a wide one leaves it room.)
             var room = Math.Max(0, AnchorWidth(e.Time) - FretHand.Frets);
-            float Pull(int position) => anchor > 0 ? AnchorPull * Math.Max(0, Math.Max(anchor - position, position - anchor - room)) : 0;
+            // (Not for two strings bent together: the chart's position is where its one finger for both has the hand,
+            // and the plan gives them a finger each.)
+            var bentTogether = struck.Length == 2 && notes[struck[0]].MaxBend > 0 && notes[struck[1]].MaxBend > 0 && notes[struck[0]].Fret == notes[struck[1]].Fret;
+            float Pull(int position) => anchor > 0 && !bentTogether ? AnchorPull * Math.Max(0, Math.Max(anchor - position, position - anchor - room)) : 0;
 
             // The chart's own fingers, when every fretted note has one and a hand can hold them.
             if (ChartFingers(struck) is { } chart)
