@@ -525,7 +525,7 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
 9. **Done** (section 13): the fourth round: the hand's frame first, the palm by the song's time, a finger across
    two strings on its pad.
 
-Where it stands (2026-12-01): ready to merge at the user's request. The user played Hurricane after the last round
+Where it stands (2026-12-01): merged into `main` at the user's request. The user played Hurricane after the last round
 ("much better") and compared Wanted Dead or Alive in both formats. Decided by the user: where a chart gives fingers
 and hand shapes they win over the plan's own (the Rocksmith file's D section holds the chart's shape for its whole
 8 seconds and reaches for the riff with the ring finger; the Guitar Pro file, with nothing given, lets the shape go
