@@ -182,7 +182,7 @@ Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, I
    last note. The hand's move costs most (less with time, with a guide finger, over an open string or a pause, both
    together both; a move shorter than 50 mm is a share of one). A shape moved along the neck keeps its fingers; a
    line isn't played by one finger slipping along a string; what a technique needs is a rule.
-4. **Figures**: four events in a row that come again are a figure; a second run of the path leans on how each
+4. **Figures**: three events in a row that come again are a figure; a second run of the path leans on how each
    single note of a figure was most often fingered.
 
 `tools/Fretbuzz.Takes --fingering <song> --blind --explain <from> <to> [--ways]` prints what the search weighed;
@@ -190,19 +190,19 @@ Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, I
 
 | Measure | Before, sample | Now, sample | Before, Hurricane lead | Now |
 |---|---|---|---|---|
-| Fingers as the chart's | 80.84 % | 82.55 % | 98.56 % | 96.29 % |
-| ... single notes (1 330) | 61.7 % | 61.7 % | | |
-| ... notes struck together (37 142) | 81.8 % | 83.1 % | 98.9 % | 96.6 % |
+| Fingers as the chart's | 80.84 % | 82.59 % | 98.56 % | 96.29 % |
+| ... single notes (1 330) | 61.7 % | 61.4 % | | |
+| ... notes struck together (37 142) | 81.8 % | 83.2 % | 98.9 % | 96.6 % |
 | ... bends (106) | 84.9 % | 89.6 % | 100 % | 100 % |
 | ... hammer-ons and pull-offs (306) | 49.7 % | 98.0 % | 50 % of 6 | 50 % |
-| A finger per fret from the chart's hand position | 70.15 % | 73.14 % | 65.61 % | 67.59 % |
-| Hand within a fret of the chart's | 94.68 % | 94.81 % | 99.03 % | 99.48 % |
+| A finger per fret from the chart's hand position | 70.15 % | 73.12 % | 65.61 % | 66.80 % |
+| Hand within a fret of the chart's | 94.68 % | 94.78 % | 99.03 % | 99.48 % |
 | Shifts per 100 notes | 7.0 | 8.1 | 14.0 | 14.1 |
-| ... with a guide finger | 68.0 % | 58.8 % | 56.9 % | 54.2 % |
-| ... over an open string or a pause | 18.6 % | 21.7 % | 25.0 % | 24.2 % |
-| Finger travel, mm a note | 10.6 | 11.1 | 18.5 | 19.2 |
-| Hops per 100 notes | 1.12 | 1.26 | 0.67 | 0.74 |
-| Repeated figures fingered alike | 82.8 % | 92.0 % | 71.4 % | 94.4 % |
+| ... with a guide finger | 68.0 % | 58.4 % | 56.9 % | 54.2 % |
+| ... over an open string or a pause | 18.6 % | 21.8 % | 25.0 % | 24.7 % |
+| Finger travel, mm a note | 10.6 | 11.1 | 18.5 | 19.1 |
+| Hops per 100 notes | 1.12 | 1.26 | 0.67 | 0.82 |
+| Repeated figures fingered alike | 82.8 % | 92.4 % | 71.4 % | 95.8 % |
 | Technique violations | 7 | 5 | 0 | 0 |
 | `--check` faults (sample) | 94 | 98 | | |
 
@@ -213,6 +213,10 @@ describe, and keeps the hand where it is under a new shape where the chart moves
 more, not fewer: a shape moved along the neck now moves the hand instead of being taken with other fingers in
 place (Rise Above: 89 → 97 %), and that counts as shifts. The Wanted Dead or Alive intro is the guide-finger figure
 (middle finger on the G string throughout, index and ring alternating on the high E) without a rule of its own.
+
+Single notes with a chart finger are few (1 330) and 147 of them are one riff of 1979, which sits on an edge between
+the ring and the little finger: it moved that figure between 61 and 73 % from one round of tuning to the next. Figures
+of two, three and four events measure alike (82.5, 82.6, 82.6 %).
 
 Tried and dropped: weighting the hardest move of the whole path (Hori 2016; no gain, and a song-long maximum means
 little: it would have to be per phrase); leaning on how shapes struck together were most often fingered (the

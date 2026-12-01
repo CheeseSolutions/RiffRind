@@ -68,7 +68,7 @@ public static partial class FingeringPlanner
     /// <summary>A note fingered otherwise than its figure is elsewhere in the part.</summary>
     private const float Unlike = 0.6f;
     /// <summary>A figure is this many events in a row, none further from the one before than <see cref="FigureGap"/> (seconds).</summary>
-    private const int FigureEvents = 4;
+    private const int FigureEvents = 3;
     private const double FigureGap = 0.6;
     /// <summary>A held shape's start and end are taken this loosely, seconds.</summary>
     private const double ShapeSlack = 0.005;
