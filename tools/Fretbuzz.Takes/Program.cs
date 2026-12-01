@@ -249,10 +249,13 @@ if (args.Contains("--fingering"))
             var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
             var before = pose;
             var sounding = 0;
-            bool Bending(float str, float fret, double time)
+            // (A finger laid across strings pushes a bend on any of them.)
+            // (And the fingers stay down together after it until one is needed: as long as a finger stays planted.)
+            const double StayDown = 0.7;
+            bool Bending(float str, float across, float fret, double time)
             {
                 for (var i = sounding; i < c.Notes.Length && c.Notes[i].Time <= time + 0.3; i++)
-                    if (c.Notes[i].MaxBend > 0 && c.Notes[i].String == (int)str && c.Notes[i].Fret == (int)fret && time <= c.Notes[i].Time + Math.Max(c.Notes[i].Sustain, 0.15) + 0.2) return true;
+                    if (c.Notes[i].MaxBend > 0 && c.Notes[i].String >= (int)str && c.Notes[i].String <= (int)MathF.Round(str + across) && c.Notes[i].Fret == (int)fret && time <= c.Notes[i].Time + Math.Max(c.Notes[i].Sustain, 0.15) + StayDown) return true;
                 return false;
             }
             for (var time = 0.0; time < song.Length; time += 0.005)
@@ -271,7 +274,7 @@ if (args.Contains("--fingering"))
                         if (pose[g].Press <= 0.9) continue;
                         if (pose[g].Fret < pose[f].Fret - 0.5) Fault($"finger {g + 1} on a lower fret than finger {f + 1}", time);
                         // (Helpers pushing a bend share the bending finger's fret where it has room: not a fault.)
-                        if (Math.Abs(pose[g].Fret - pose[f].Fret) < 0.5 && Math.Abs(pose[g].String - pose[f].String) < 0.5 && !Bending(MathF.Round(pose[g].String), MathF.Round(pose[g].Fret), time))
+                        if (Math.Abs(pose[g].Fret - pose[f].Fret) < 0.5 && Math.Abs(pose[g].String - pose[f].String) < 0.5 && !Bending(MathF.Round(pose[g].String), pose[g].Barre, MathF.Round(pose[g].Fret), time))
                             Fault($"fingers {f + 1} and {g + 1} on one note", time);
                     }
                     if (pose[f].Barre < 0.5) continue;

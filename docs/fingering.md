@@ -426,8 +426,8 @@ strings sound, with what (`PluckWith`: pick, thumb, index, middle, ring, little,
 
 | Pass | File | What it decides |
 |---|---|---|
-| Mode | `Plucking.Mode.cs` | Pick, fingers or hybrid per stretch (stretches split at gaps of 1.5 s). The chart's plucking fingers win, then the profile's choice (Look → "Picking hand"), then the instrument (bass and nylon: fingers), then the texture: strings struck together that a pick can't strum (more than one silent string between) and an independent thumb voice say fingers; wide strums, tremolo, palm mutes and pinch harmonics say pick; a pick with a few such pinches plays hybrid. [EST: heuristics, no published classifier.] |
-| Strokes | `Plucking.Strokes.cs` | The pendulum on the run's grid, kept through rests and legato notes; all down when slow or palm-muted eighths; one note per string on neighbouring strings is swept on in the direction of travel; the chart's strokes win. Strums carry their strings and spread (`Songs.Guitar.Strumming`, which the synth uses too). |
+| Mode | `Plucking.Mode.cs` | Pick, fingers or hybrid per stretch (stretches split at gaps of 1.5 s). The chart's plucking fingers win, then the profile's choice (Look → "Picking hand"), then the instrument (bass and nylon: fingers), then the texture: strings struck together that a pick can't strum (more than one silent string between) say fingers (an independent thumb voice is not looked for: a bass note ringing under an arpeggio is picked as often as plucked in rock); wide strums, tremolo, palm mutes and pinch harmonics say pick; a pick with a few such pinches plays hybrid. [EST: heuristics, no published classifier.] |
+| Strokes | `Plucking.Strokes.cs` | The pendulum on the run's grid, kept through rests and legato notes; single notes and power chords (up to three strings) all down when slow or palm-muted eighths; strums of four strings or more follow the beat's pendulum (down on the beat, up between, from the quickest step within 1.3 s), an up strum at 0.75 of the force, an accent at 1.35 [EST]; one note per string on neighbouring strings is swept on in the direction of travel; the chart's strokes win. Strums carry their strings and spread (`Songs.Guitar.Strumming`, which the synth uses too). |
 | Fingers | `Plucking.Fingers.cs` | A path search over the attacks like the fretting hand's: home strings, no finger twice quickly, crossings uncrossed, the thumb on the bass voice; weight sets `PluckStyle.Classical` (nylon), `ThumbAndTwo` (steel and electric: Travis, Knopfler; ring and little finger braced on the top) and `Bass` (i-m, rest strokes, rakes). |
 | Motion | `Plucking.Motion.cs` | `PluckPose` per frame: the pick's row and swing, or each finger's string, plant and pull; how much of a pick hand it is (eased over 0.4 s around a change of mode). |
 
@@ -446,11 +446,41 @@ every bass part with the fingers; 83 quick strokes repeated in one direction amo
 either side of a hammered note, and the charts' own up strokes). Dust in the Wind (not in the sample): the lead is
 guessed as fingers throughout, the thumb on 588 of 1201 attacks (Travis picking); the strummed rhythm part as a pick.
 
+### Second round (2026-12-01, after the user's review: "a complete makeover of anything skipped")
+
+The first round moved the techniques of Hands 4 over instead of rebuilding them, and said otherwise. What the
+second round rebuilt from section 4b, and what is still as Hands 4 had it:
+
+| Technique | Now decided by the plan | State |
+|---|---|---|
+| Bends | Which way a string goes (`HandIntent.Bends.cs`, `FretHand.BendToward`: the top strings are pushed toward the low strings, the low ones pulled; strings under one finger go together; away from a string held still beside it); helpers for double-stop bends, long vibrato, slides into bends, at the first fret, past a busy finger. The view turns the forearm about the neck's edge at the index's knuckle (`BendLever` 55 mm, at most 0.45 rad [EST]) instead of sliding the palm. | Rebuilt. Per-finger bend limits (Bontempi) are not in the plan. |
+| Pre-bends | One clock (`HandIntent.PreBendDown`/`PreBendAfter`); the view's string follows it. | Rebuilt. |
+| Vibrato | Backed by helpers when 0.3 s or longer; grip over the top when wide. | Partly: the classical vibrato along the string is not drawn; rate and depth are Hands 4's. |
+| Grips | A barre grip for three strings or more under any finger (a ring-finger barre too); the thumb stays hooked past the heel. The thumb behind the neck is opposite the first two fingers (was 22 mm to the nut's side of the index). | Rebuilt. No index roll or wrist drop is drawn for a barre, no hinge barre. |
+| Legato | Every finger of a pull-off run is planted from the run's first note, and under a tap. | Rebuilt for pull-offs. Trills and left-hand taps are plain presses; the flick is Hands 4's. |
+| Staccato | The fretting finger lets the string up after `GuitarNote.StaccatoHold` (the synth's clock) and stays on it (`FingerHold.Stopped`). | New. |
+| Slides | A finger lets the string up along an unpitched slide (`FingerHold.Fades`). Planning the hand as unmoved by one was measured and dropped (82.59 to 82.52 % agreement). | Partly. |
+| Capo | Frets at or under the capo are open to the planner. | New. |
+| Thumb fretting | A note the chart gives the thumb takes the over-the-top grip. | As before: the thumb's tip is not put on the note; the planner never chooses the thumb itself. |
+| Harmonics, dead notes, chokes | | As Hands 4. Artificial and tapped harmonics are not told apart on import. |
+| Strums | See Strokes above; force in `Attack.Force`, `PluckPose.Force` scales the hand's roll. | Rebuilt. Rocksmith's strum directions and Guitar Pro's brushes are still not imported; the synth strums by the chart's marks, not the plan's strokes. |
+| Hybrid picking | `PluckPose.Hybrid`: middle and ring finger hover and pluck beside the pick, with marks. | New (it was planned and never drawn). |
+| Fingerstyle | The ring finger braces only where the stretch never plucks with it (`RingBraced`); the fingers' set moves across the strings with what they play (`SetAt`); the classical school plucks the classical way. | Rebuilt. No fingerstyle tremolo, rest strokes are per style, not per melody note. |
+| Bass | The thumb anchors a string below the one played and moves with the hand ("floating thumb"). Slap and pop are struck and hooked (`PluckFinger.Strike`), not plucked across. | New. No still of a slap exists: no chart at hand has one. |
+| Palm mute | For any attack, pick or fingers (`Plucking.Played`): on 0.15 s before, kept 1 s between muted notes [EST]. | Rebuilt in the plan. The view still brings the hand into the picture for it (the bridge is outside the picture). |
+| Pinch harmonic | `Attack.Pinch`: the grip moves to the pick's point. | New. |
+| Tapping | `PluckPose.TapFinger`: the middle finger while the hand holds a pick, which stays between thumb and index; the index without one. | Rebuilt. |
+| The picking hand's posture | | **Still a constructed posture per mode**, not a fit with contacts; where along the string the hand plays is the picture's edge; pick slant, tremolo motion and the pick scrape are Hands 4's. |
+
+Hurricane's lead after the round (`Shots --song --check`): 0 passages out of shape, 1258 frames where the hand jerks,
+158 where a joint snaps (before the round: 0 / 1241 / 150). The sample's agreement is unchanged (82.59 %). All of
+it is stills and numbers: nothing was seen in play or heard.
+
 Not built from the plan, and open:
 - No Dire Straits song is in the library: the electric thumb-and-two guess is untested on the music it was made for.
-- The hand's place is a fixed posture per mode, not a fit of its own; no anchor contacts are solved, the braced
-  fingers are a pose. Slap and pop are planned as attacks but drawn as plucks.
-- Guitar Pro brush durations, rasgueado and Rocksmith's down strokes are not imported.
+- The picking hand's place and posture (the table's last row).
+- Guitar Pro brush durations, rasgueado and Rocksmith's strum directions are not imported; the synth doesn't hear
+  the planned strokes.
 - Stroke marks are on the highway only, not in the tab.
 - Every amplitude and time of the motion is an estimate by eye.
 

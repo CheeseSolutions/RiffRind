@@ -35,8 +35,12 @@
 ## Deviations (as built, 2026-12-01)
 
 - The picking hand's place is a posture per mode (pick, fingers) the hand eases between, not a least-squares fit of
-  its own with anchor contacts; slap and pop are planned but drawn as plucks.
-- Guitar Pro's brush durations and rasgueado and Rocksmith's down strokes are not imported.
+  its own with anchor contacts. What the posture shows is the plan's since the second round (hybrid fingers, who
+  braces, the bass thumb's anchor, the tapping finger, slap and pop, force, pinch): fingering.md, section 9.
+- The first round carried Hands 4's techniques over where the plan said to rebuild them; the second round's table
+  in fingering.md, section 9, says what is rebuilt and what is still carried over.
+- Guitar Pro's brush durations and rasgueado and Rocksmith's strum directions are not imported; the synth strums by
+  the chart's marks, not the planned strokes.
 - Stroke and plucking-finger marks are on the highway, not in the tab.
 - The style and the picking hand's choice are rows of the Look screen (with the hand's size), not of Profiles.
 - `capture.sh`/`compare.sh` of cleanup 4 were not rerun: fingerings changed by design, so its fingering listing and
