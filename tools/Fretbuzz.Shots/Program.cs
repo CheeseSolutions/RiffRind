@@ -146,6 +146,8 @@ if (Value("--song") is { } songPath)
         // of a second (0.25 radians: 15 radians a second).
         var wasBends = new float[20];
         var snaps = new List<(double At, int Joint, float By)>();
+        // And pressing fingertips drawn outside their fret's wires: the picture of a wrong note.
+        var offFret = new List<(double At, float By)>();
         var wasTips = new System.Numerics.Vector3[4];
         var wasMoves = new System.Numerics.Vector3[4];
         var steady = new int[4];
@@ -179,6 +181,7 @@ if (Value("--song") is { } songPath)
                     if (MathF.Abs(highway.HandBends[j] - wasBends[j]) > worst) (worst, joint) = (MathF.Abs(highway.HandBends[j] - wasBends[j]), j);
                 if (worst > 0.25f) snaps.Add((t, joint, worst));
             }
+            if (there && t >= from && highway.HandOffFret > 0.02f) offFret.Add((t, highway.HandOffFret));
             highway.HandBends.CopyTo(wasBends);
             if (there && t >= from)
             {
@@ -208,6 +211,7 @@ if (Value("--song") is { } songPath)
             if (!(there && wasThere)) wasMoving = false;
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
         }
+        Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its fret" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");

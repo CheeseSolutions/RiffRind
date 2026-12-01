@@ -605,3 +605,21 @@ Hurricane's lead, 13,613 frames:
 The last three rows are not an improvement in number: a quick shift is now travelled over four or five frames
 instead of half-travelled and then leapt, and each of those frames is over the threshold. What is left at the top of
 the list is the chart's own: slides of five frets in 80 ms, ten frets between two notes 120 ms apart.
+
+### A fingertip in the wrong fret (2026-12-01, the user in play: "this shows incorrect play")
+
+Hurricane's intro: the ring finger bends the B string at the 10th fret, the little finger plays the high E there,
+and the little finger was drawn in the 11th fret. Three fingertips were asked into one fret (the bend, a helper
+behind it, the little finger) and the view kept them a fingertip apart, over the wire. At the solo's 22nd-fret
+bends it was two thirds of a fret out.
+
+| Cause | Now |
+|---|---|
+| the view moved fingers sharing a fret apart without an end | a fingertip never leaves its fret: the last one stops short of its wire and the ones before it move back, lying closer than fingertips are broad where the fret hasn't the room |
+| helpers counted only the bending finger in its fret | fingers that play other strings at that fret meanwhile take their room: the helpers stand a fret behind |
+| a helper behind another helper was let go as "two fingers on one note" | a bend and the fingers behind it are placed together |
+| a one-fret change of the hand's position let a helper go while its bend was held | a finger that holds its note through a shift keeps the hand |
+
+`Shots --song <file> --check` counts frames with a pressing fingertip drawn outside its fret's wires
+(`HighwayView.HandOffFret`): Hurricane's lead 305 before, 0 after; 0 on the leads of Voodoo Child, Tuesday's Gone,
+Wake Me Up When September Ends and Sir Duke. This is the check that a still shows the note the chart says.

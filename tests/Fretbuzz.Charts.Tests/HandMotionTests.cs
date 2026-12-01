@@ -60,6 +60,25 @@ public class HandMotionTests
         }
     }
 
+    /// <summary>With the little finger playing the next string at the bend's fret, the fingers behind the bend
+    /// stand a fret back and stay there: a fret holds two fingertips, not three (Hurricane's intro pushed the
+    /// little finger into the next fret).</summary>
+    [Fact]
+    public void Bend_helpers_leave_the_fret_to_the_fingers_that_play_in_it()
+    {
+        var chart = Chart(
+            new GuitarNote(1, 4, 10) { Finger = 3, Bend = [new BendPoint(0, 0), new BendPoint(0.3, 2)], MaxBend = 2, Sustain = 2 },
+            new GuitarNote(1.5, 5, 10) { Finger = 4, Sustain = 1 });
+        var pose = At(chart, 2);
+        Assert.Equal(10, pose[2].Fret, 2);
+        Assert.Equal(10, pose[3].Fret, 2);
+        for (var f = 0; f < 2; f++)
+        {
+            Assert.True(pose[f].Press > 0.99f && pose[f].String == 4, $"finger {f + 1}: fret {pose[f].Fret:0.0} string {pose[f].String:0.0} press {pose[f].Press:0.00} placed {pose[f].Placed:0.00}");
+            Assert.True(pose[f].Fret <= 9.01f, $"finger {f + 1} at fret {pose[f].Fret:0.0}");
+        }
+    }
+
     [Fact]
     public void A_finger_waits_over_its_next_note()
     {

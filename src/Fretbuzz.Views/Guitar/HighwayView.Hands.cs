@@ -95,6 +95,9 @@ public sealed partial class HighwayView
     /// <summary>How far short of its string a pressing finger may be because the palm is still on its way
     /// (millimetres of hand): further, and the palm is there sooner.</summary>
     private const float PalmShort = 1.5f;
+    /// <summary>The nearest to the wire behind it, and to its own, that a fingertip comes down in a fret (shares of
+    /// the fret's width) when fingers crowd it. [EST]</summary>
+    private const float FirstInFret = 0.12f, LastInFret = 0.9f;
 
     /// <summary>Whether the hands are in the picture this frame (<see cref="LayoutHands"/>).</summary>
     private bool _handsLaid;
@@ -195,9 +198,26 @@ public sealed partial class HighwayView
                 // (Softly: a finger arriving in the fret moves the others over as it comes.)
                 for (var g = 0; g < f; g++)
                     met += MathF.Max(0, placed[g] + thick * (f - g) - met) * (float)Easing.Smooth(_handPose[g].Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(_handPose[g].Fret - finger.Fret), 0, 1);
+                // (But never out of its fret: a fingertip past the wire is the picture of another note. Where a fret
+                // hasn't the room, the fingers before it move back, and then they lie closer than fingertips are
+                // broad: they are on different strings, or stacked on one.)
+                met = MathF.Min(met, _fretScale.Wire(finger.Fret - 1) + LastInFret * _fretScale.Width(finger.Fret));
                 placed[f] = float.Lerp(placed[f], met, (1 - barred) * (1 - finger.Wire) * (1 - Math.Clamp(finger.Barre, 0, 1)));
-                fit += Say(finger, pressing) * (placed[f] - (f - 1.5f) * tipGap);
             }
+            for (var f = 3; f > 0; f--)
+            {
+                if (_handPose[f].Placed <= 0) continue;
+                for (var g = f - 1; g >= 0; g--)
+                {
+                    ref readonly var other = ref _handPose[g];
+                    if (other.Placed <= 0 || other.Wire > 0) continue;
+                    var sharing = (float)Easing.Smooth(_handPose[f].Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - _handPose[f].Fret), 0, 1) * (1 - barred) * (1 - Math.Clamp(other.Barre, 0, 1));
+                    var back = MathF.Max(_fretScale.Wire(other.Fret - 1) + FirstInFret * _fretScale.Width(other.Fret), placed[f] - thick * (f - g));
+                    placed[g] -= MathF.Max(0, placed[g] - back) * sharing;
+                }
+            }
+            for (var f = 0; f < 4; f++)
+                if (_handPose[f].Placed > 0) fit += Say(_handPose[f], pressing) * (placed[f] - (f - 1.5f) * tipGap);
         }
         // The hand lies where its placed fingers put it (else at its position); a free finger stays where a relaxed
         // hand has it, between its neighbours (never crossing them).
@@ -304,6 +324,9 @@ public sealed partial class HighwayView
     /// finger is put on its string anyway and looks bent out of shape. For tools/Fretbuzz.Shots --check.
     /// </summary>
     public float HandStrain { get; private set; }
+    /// <summary>How far outside its fret's wires the worst pressing fingertip is drawn (frets; negative: inside). A
+    /// finger drawn in another fret shows a wrong note.</summary>
+    public float HandOffFret { get; private set; }
     /// <summary>Where the fretting hand's knuckles were drawn last, and the direction from its index to its little
     /// finger: for tools/Fretbuzz.Shots --check, which looks for a hand that jumps or twitches.</summary>
     public Vector3 HandKnuckles { get; private set; }
@@ -1009,6 +1032,13 @@ public sealed partial class HighwayView
         inNeck = MathF.Max(inNeck, MathF.Max(InNeck(joints[HandAnatomy.Palm], anatomy.PalmHalf * scale), InNeck(joints[HandAnatomy.Wrist], anatomy.PalmHalf * scale)));
         HandInNeck = inNeck / scale;
         for (var f = 0; f < 4; f++) _handTips[f] = joints[HandAnatomy.Tip(f)] with { X = centre + (joints[HandAnatomy.Tip(f)].X - centre) * stretch };
+        HandOffFret = 0;
+        for (var f = 0; f < 4; f++)
+        {
+            if (presses[f] <= 0.9f || _handPose[f].Wire > 0) continue;
+            var at = _fretScale.FretAt(Mirror * _handTips[f].X);
+            HandOffFret = MathF.Max(HandOffFret, MathF.Max(_handPose[f].Fret - 1 - at, at - _handPose[f].Fret));
+        }
         // The arm, fading out.
         var armEnd = frame.Wrist + Vector3.Normalize(elbow - frame.Wrist) * (ArmShown * scale);
         HandBody.Emit(hand, anatomy, frame, joints, HandAnatomy.ThumbToward(frame, posture.Thumb), new(PalmOpacity, KnuckleOpacity, 1, true, armEnd) { Broader = HandAnatomy.Broader / MathF.Pow(stretch, StretchedFingers) });

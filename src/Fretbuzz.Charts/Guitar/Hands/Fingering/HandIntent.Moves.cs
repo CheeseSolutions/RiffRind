@@ -41,6 +41,8 @@ public sealed partial class HandIntent
                     {
                         var other = holds[g][o];
                         if (other.Start >= Math.Min(until, cut)) break;
+                        // (A bend and the fingers behind it are placed together, as many to a fret as fit: AddHelpers.)
+                        if ((hold.Supports || other.Supports) && other.Note == hold.Note) continue;
                         // How far ahead the other finger is, as fingers go: where its note starts and where a slide takes it.
                         // (Fingers are 0–3 here, 1–4 for the reach.)
                         bool Fits(int fret) => reach.Fits(hold.EndFret, f + 1, fret, g + 1) && !(fret == hold.EndFret && Math.Abs(other.String - hold.String) < 0.5f);
@@ -96,6 +98,13 @@ public sealed partial class HandIntent
             var after = GuitarChart.LowerBound(notes, shift.Time - GuitarChart.Together, static n => n.Time);
             while (after < notes.Length && (notes[after].Fret <= 0 || tapped[after])) after++;
             var first = after < notes.Length ? notes[after].Time : double.MaxValue;
+            // (A finger that holds its note on through the first note there keeps the hand: the others reach from
+            // where they are, and the fingers behind a bend stay behind it.)
+            var kept = false;
+            for (var f = 0; f < 4 && !kept; f++)
+                foreach (var hold in holds[f])
+                    if (!hold.Supports && hold.Note >= 0 && hold.Start < depart && hold.EndFret == hold.Fret && Math.Min(hold.End, hold.Cut) > first + Touch) { kept = true; break; }
+            if (kept) continue;
             for (var f = 0; f < 4; f++)
                 {
                     // The finger's last hold before the shift.

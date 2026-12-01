@@ -210,7 +210,15 @@ public sealed partial class HandIntent
                 var end = Math.Min(hold.End, hold.Cut);
                 // A bend, or a vibrato long enough to be one from the wrist (backed like a bend: section 4b).
                 if (notes[hold.Note].MaxBend <= 0 && !(notes[hold.Note].Has(Technique.Vibrato) && end - hold.Start >= VibratoBacked)) continue;
+                // (Fingers that play other strings at its fret meanwhile take their room in it too: with the little
+                // finger on the next string there, the helpers stand a fret behind, not three fingertips to a fret.)
                 int helped = 0, fret = hold.Fret, there = 1;
+                for (var g = 0; g < 4; g++)
+                {
+                    if (g == f) continue;
+                    foreach (var other in holds[g])
+                        if (!other.Supports && other.Fret == fret && other.Start < end && Math.Min(other.End, other.Cut) > hold.Start) { there++; break; }
+                }
                 for (var g = f - 1; g >= 0 && helped < Helpers; g--)
                 {
                     // (At the first fret they crowd into it: there is no fret below.)
