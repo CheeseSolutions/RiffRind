@@ -16,14 +16,14 @@ public class PluckingTests
     }
 
     /// <summary>A part of plain notes for a kind of guitar (a bass: four strings), as the player wants it plucked.</summary>
-    private static Plucking Pluck(GuitarNote[] notes, GuitarKind kind = GuitarKind.Unknown, bool bass = false, PluckChoice choice = PluckChoice.Auto)
+    private static Plucking Pluck(GuitarNote[] notes, GuitarKind kind = GuitarKind.Unknown, bool bass = false, PluckChoice choice = PluckChoice.Auto, double beat = 0.5)
     {
         var track = new GuitarPart
         {
             Name = "Part", Instrument = bass ? Music.Instrument.Bass : Music.Instrument.Guitar, Kind = kind,
             Tuning = bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64], Notes = [.. notes],
         };
-        var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * 0.5, i / 4))] };
+        var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
         return new GuitarChart(song, track, plucking: choice).Plucking;
     }
 
@@ -267,5 +267,29 @@ public class PluckingTests
             before = pose.Row;
         }
         Assert.InRange(jumps, 0, 1);
+    }
+
+    /// <summary>A strummed pattern in eighths with steps left out (down, down-up, up-down-up at a beat of 0.6 s): the
+    /// hand keeps swinging on the beat, so what falls between the beats is an up strum (docs/fingering.md, 4b).</summary>
+    [Fact]
+    public void A_strum_pattern_is_down_on_the_beat_and_up_between()
+    {
+        GuitarNote[] Strum(double t) => [.. Enumerable.Range(1, 5).Select(s => new GuitarNote(t, s, s == 1 ? 3 : 0))];
+        // Beats at 0.6: steps of 0.3. Played: 1, 2, 2&, 3&, 4, 4&.
+        double[] times = [1.2, 1.8, 2.1, 2.7, 3.0, 3.3];
+        var p = Pluck([.. times.SelectMany(Strum)], beat: 0.6);
+        Assert.Equal("dduudu", Ups(p));
+        // Up strums come back lighter.
+        Assert.True(p.Attacks[2].Force < p.Attacks[1].Force);
+    }
+
+    /// <summary>Power chords in eighths are driven down, as rock rhythm parts are; an accent is a harder stroke.</summary>
+    [Fact]
+    public void Power_chords_are_driven_down_and_accents_are_harder()
+    {
+        GuitarNote[] Fifth(double t, bool accent) => [new GuitarNote(t, 0, 3) { Techniques = accent ? Technique.Accent : Technique.None }, new GuitarNote(t, 1, 5), new GuitarNote(t, 2, 5)];
+        var p = Pluck([.. Enumerable.Range(0, 6).SelectMany(k => Fifth(1 + k * 0.25, k == 3))]);
+        Assert.Equal("dddddd", Ups(p));
+        Assert.True(p.Attacks[3].Force > p.Attacks[2].Force);
     }
 }

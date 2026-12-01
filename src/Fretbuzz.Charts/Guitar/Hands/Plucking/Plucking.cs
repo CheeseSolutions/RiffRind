@@ -26,8 +26,9 @@ public enum PluckChoice : byte { Auto, Pick, Fingers }
 /// One attack of the picking hand: the strings from <see cref="LowString"/> to <see cref="HighString"/> sounded at
 /// <see cref="Time"/> by <see cref="With"/>, going down (toward the highest string) or up, taking <see cref="Spread"/>
 /// from its first string to its last. <see cref="End"/>: until when a tremolo goes on (else <see cref="Time"/>).
+/// <see cref="Force"/>: how hard, against an ordinary stroke (an accent more, a strum coming back up less).
 /// </summary>
-public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0);
+public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0, float Force = 1);
 
 /// <summary>The picking hand plays by <see cref="Mode"/> from <see cref="From"/> on.</summary>
 public readonly record struct ModeSpan(double From, PluckMode Mode);
@@ -57,14 +58,18 @@ public sealed partial class Plucking
     /// <summary>The way of the fingers the part is planned with.</summary>
     public PluckStyle Style { get; }
 
+    /// <summary>How hard an accented attack is, and a strum coming back up, against an ordinary stroke. [EST]</summary>
+    private const float Accented = 1.35f, UpStrum = 0.75f;
+
     /// <summary>Notes struck together, of which <see cref="Strings"/> are attacked (ascending; <see cref="Notes"/> the chart notes on them).</summary>
-    private readonly record struct Struck(double Time, int[] Strings, int[] Notes, bool PalmMute, bool Tremolo, double End, Stroke Stroke, bool Pinch, bool Strummed, Technique Any);
+    private readonly record struct Struck(double Time, int[] Strings, int[] Notes, bool PalmMute, bool Tremolo, double End, Stroke Stroke, bool Pinch, bool Strummed, Technique Any, bool Accent = false);
 
     public Plucking(GuitarNote[] notes, Chord[] chords, Beat[] beats, int[] nextOnString, int strings = 6, Instrument? instrument = null,
         GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Auto, PluckStyle? style = null)
     {
         var bass = instrument == Instrument.Bass;
-        Style = style ?? (bass ? PluckStyle.Bass : kind == GuitarKind.Nylon ? PluckStyle.Classical : PluckStyle.ThumbAndTwo);
+        // (A bass has its own way whatever the school; else the player's school, else the instrument's.)
+        Style = bass ? PluckStyle.Bass : style ?? (kind == GuitarKind.Nylon ? PluckStyle.Classical : PluckStyle.ThumbAndTwo);
         var struck = Gather(notes, chords, nextOnString);
         var modes = ModesOf(struck, notes, bass, kind, choice);
         var fingers = Fingers(struck, modes, notes, strings);
@@ -81,7 +86,9 @@ public sealed partial class Plucking
             void Add(PluckWith with, bool up, int from, int to, bool chart, double spread = 0)
             {
                 for (var k = from; k <= to; k++) AttackOf[e.Notes[k]] = attacks.Count;
-                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread));
+                // (An up strum catches the strings lighter than a down strum: section 4, "Strums".)
+                var force = (e.Accent ? Accented : 1) * (with == PluckWith.Pick && up && to - from >= 2 ? UpStrum : 1);
+                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread, force));
             }
             // What is slapped or popped is, whatever else the hand does.
             if ((e.Any & (Technique.Slap | Technique.Pop)) != 0)
@@ -135,7 +142,7 @@ public sealed partial class Plucking
         {
             var j = GuitarChart.StruckWith(notes, i);
             on.Clear();
-            bool mute = false, tremolo = false, pinch = false, strummed = false;
+            bool mute = false, tremolo = false, pinch = false, strummed = false, accent = false;
             var stroke = Stroke.Unknown;
             var any = Technique.None;
             var end = notes[i].Time;
@@ -147,6 +154,7 @@ public sealed partial class Plucking
                 if (on.Count > 0 && notes[on[^1]].String == note.String) continue;
                 on.Add(k);
                 any |= note.Techniques;
+                accent |= note.Has(Technique.Accent);
                 mute |= note.Has(Technique.PalmMute);
                 pinch |= note.Has(Technique.PinchHarmonic);
                 if (note.Has(Technique.Tremolo)) { tremolo = true; end = Math.Max(end, note.Time + note.Sustain); }
@@ -155,6 +163,7 @@ public sealed partial class Plucking
                 {
                     var style = chords[note.Chord].Style;
                     mute |= (style & ChordStyle.PalmMute) != 0;
+                    accent |= (style & ChordStyle.Accent) != 0;
                     strummed |= (style & (ChordStyle.StrumUp | ChordStyle.StrumDown)) != 0;
                     if ((style & ChordStyle.StrumUp) != 0) stroke = Stroke.Up;
                     else if ((style & ChordStyle.StrumDown) != 0) stroke = Stroke.Down;
@@ -163,7 +172,7 @@ public sealed partial class Plucking
             var time = notes[i].Time;
             i = j;
             if (on.Count == 0) continue;
-            events.Add(new Struck(time, [.. on.Select(k => notes[k].String)], [.. on], mute, tremolo, end, stroke, pinch, strummed, any));
+            events.Add(new Struck(time, [.. on.Select(k => notes[k].String)], [.. on], mute, tremolo, end, stroke, pinch, strummed, any, accent));
         }
         return [.. events];
     }
