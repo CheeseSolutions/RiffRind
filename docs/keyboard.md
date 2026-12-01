@@ -1,6 +1,6 @@
 # Keyboard, first round (K1 to K4)
 
-Status: **built on `k1-keyboard` (2026-12-01), not merged. Checked in stills, listings, tests and measurements only:
+Status: **merged into `main` (2026-12-01, at the user's request: "ok for now"). Checked in stills, listings, tests and measurements only:
 nothing was heard, and nobody has played it** (not on the computer's keys either: the app was run and screenshot,
 no key was pressed by hand). Asked for and planned with the user: there is no MIDI keyboard yet, so everything around
 the device was built, with the computer's keyboard as a stand-in that a MIDI port replaces.
