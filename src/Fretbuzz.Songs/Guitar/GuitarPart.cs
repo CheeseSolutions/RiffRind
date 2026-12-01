@@ -96,7 +96,7 @@ public sealed class GuitarPart : Part
         };
         return RetimedInto(new GuitarPart
         {
-            Tuning = Tuning, Capo = Capo, Shapes = Shapes,
+            Tuning = Tuning, Capo = Capo, Shapes = Shapes, Kind = Kind,
             Notes = [.. Notes.Select(Note)],
             Chords = [.. Chords.Select(c => c with { Time = to.Time(c.Time), Sustain = to.Span(c.Time, c.Sustain) })],
             HandPositions = [.. HandPositions.Select(h => h with { Time = to.Time(h.Time) })],

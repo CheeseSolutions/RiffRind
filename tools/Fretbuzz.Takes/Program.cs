@@ -180,6 +180,43 @@ if (args.Contains("--fingering"))
         }
         return sum;
     }
+    // --fingering <song> --plucking (or --sample <list> --plucking): how the picking hand is planned to play each
+    // part: the share of attacks with a pick, with the fingers and hybrid, where the mode changes, down and up
+    // strokes, and quick strokes repeated in one direction (a pick going the same way twice within 0.2 s on single
+    // notes, unless it sweeps on to the next string in its direction; --list: where).
+    void Plucked(Song played)
+    {
+        foreach (var t in played.GuitarParts())
+        {
+            var c = new GuitarChart(played, t, hand, style);
+            var attacks = c.Plucking.Attacks;
+            int pick = 0, fingers = 0, down = 0, up = 0, same = 0, thumb = 0;
+            for (var i = 0; i < attacks.Length; i++)
+            {
+                var a = attacks[i];
+                if (a.With == Fretbuzz.Charts.Guitar.Hands.PluckWith.Pick)
+                {
+                    pick++;
+                    if (a.Up) up++; else down++;
+                    if (i > 0 && attacks[i - 1] is { With: Fretbuzz.Charts.Guitar.Hands.PluckWith.Pick } b && b.Up == a.Up && a.Time - b.Time < 0.2 && a.LowString == a.HighString && b.LowString == b.HighString && (a.Up ? a.LowString >= b.LowString : a.LowString <= b.LowString)) { same++; if (args.Contains("--list")) Console.WriteLine($"  {b.Time:0.00} then {a.Time:0.00}: {(a.Up ? "up" : "down")} twice, strings {b.LowString} and {a.LowString}{(a.PalmMute ? ", muted" : "")}"); }
+                }
+                else if (a.With != Fretbuzz.Charts.Guitar.Hands.PluckWith.None) { fingers++; if (a.With == Fretbuzz.Charts.Guitar.Hands.PluckWith.Thumb) thumb++; }
+            }
+            var modes = string.Join(", ", c.Plucking.Modes.Take(8).Select(m => $"{m.Mode.ToString().ToLowerInvariant()} from {m.From:0}"));
+            if (c.Plucking.Modes.Length > 8) modes += $", ... ({c.Plucking.Modes.Length} spans)";
+            Console.WriteLine($"{played.Info.Artist} - {played.Info.Title} / {t.Name} ({t.Kind.ToString().ToLowerInvariant()}): pick {pick} (down {down}, up {up}, quick repeats {same}), fingers {fingers} (thumb {thumb}); {modes}");
+        }
+    }
+    if (args.Contains("--plucking"))
+    {
+        if (Array.IndexOf(args, "--sample") is var pi and >= 0)
+        {
+            var songs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz", "Songs");
+            foreach (var name in File.ReadLines(args[pi + 1]).Where(l => l.Trim().Length > 0)) Plucked(formats.OpenAsPlayed(Path.Combine(songs, name.Trim())));
+        }
+        else Plucked(OpenForFingering(rest[0]));
+        return;
+    }
     if (Array.IndexOf(args, "--sample") is var si and >= 0)
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz", "Songs");

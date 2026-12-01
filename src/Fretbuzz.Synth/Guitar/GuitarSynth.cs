@@ -202,17 +202,21 @@ public static class GuitarSynth
         }
     }
 
-    /// <summary>A chord's strings are struck one after the other: low to high on a down strum, high to low on an up strum.</summary>
+    /// <summary>A chord's strings are struck one after the other, low to high on a down strum, high to low on an up
+    /// strum, as far apart as a strum with that much time has them (<see cref="Strumming.PerString"/>: the rule the
+    /// ghost hand's pick follows too).</summary>
     private static double Strum(GuitarPart track, GuitarNote[] notes, int index)
     {
         var note = notes[index];
         if (note.Chord < 0) return 0;
         int below = 0, count = 0;
         for (var j = index; j >= 0 && Math.Abs(notes[j].Time - note.Time) < 1e-4; j--) { count++; if (notes[j].String < note.String) below++; }
-        for (var j = index + 1; j < notes.Length && Math.Abs(notes[j].Time - note.Time) < 1e-4; j++) count++;
+        var next = index + 1;
+        for (; next < notes.Length && Math.Abs(notes[next].Time - note.Time) < 1e-4; next++) count++;
+        var until = next < notes.Length ? notes[next].Time - note.Time : double.MaxValue;
         var up = note.Chord < track.Chords.Count && (track.Chords[note.Chord].Style & ChordStyle.StrumUp) != 0;
         var rank = up ? count - 1 - below : below;
-        return rank * 0.005;
+        return rank * Strumming.PerString(count, until);
     }
 
     /// <summary>The pickup's coil and the cable: a resonant low-pass (RBJ biquad), and the DC taken out.</summary>
