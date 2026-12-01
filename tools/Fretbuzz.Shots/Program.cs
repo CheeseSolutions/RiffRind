@@ -218,7 +218,7 @@ if (Value("--song") is { } songPath)
         string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]
             : $"finger {j / 4 + 1}'s {new[] { "spread", "knuckle", "middle joint", "end joint" }[j % 4]}";
         Console.WriteLine($"{snaps.Count} frames where a joint snaps");
-        foreach (var group in snaps.GroupBy(x => x.Joint).OrderByDescending(g => g.Count())) Console.WriteLine($"  {group.Count(),5}  {Joint(group.Key)}, worst {group.Max(x => x.By):0.00} at {group.MaxBy(x => x.By).At:0.00}");
+        foreach (var group in snaps.GroupBy(x => x.Joint).OrderByDescending(g => g.Count())) Console.WriteLine($"  {group.Count(),5}  {Joint(group.Key)}, worst {group.Max(x => x.By):0.00} at {group.MaxBy(x => x.By).At:0.00}; " + string.Join(" ", group.GroupBy(x => (int)x.At).OrderByDescending(g => g.Count()).Take(12).Select(g => $"{g.Key}s:{g.Count()}")));
         speeds.Sort();
         if (freeTime > 0) Console.WriteLine($"free fingers: {freePath / freeTime:0.00} units a second, {turns / freeTime:0.00} turns a second, fastest {speeds[^1]:0.0}, 99 % under {speeds[(int)(speeds.Count * 0.99)]:0.0}, 90 % under {speeds[(int)(speeds.Count * 0.9)]:0.0} units a second ({freeTime:0} finger-seconds)");
         if (args.Contains("--all")) foreach (var j in jerks) Console.WriteLine($"  {j.At,7:0.000}  moved {j.Moved:0.00}  turned {j.Turned:0.0}°");

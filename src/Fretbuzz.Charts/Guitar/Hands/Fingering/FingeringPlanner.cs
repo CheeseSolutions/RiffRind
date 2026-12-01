@@ -146,7 +146,7 @@ public static partial class FingeringPlanner
                 var shape = held.Shapes[held.Of[i]];
                 heldUntil[i] = Math.Max(heldUntil[i], shape.End);
                 for (var on = 0; on < Math.Min(shape.Frets.Length, shape.Fingers.Length); on++)
-                    if (shape.Fingers[on] == fingers[i] && shape.Frets[on] == notes[i].Fret)
+                    if (shape.Fingers[on] == fingers[i] && shape.Frets[on] == notes[i].Fret && !Others(i, on))
                     {
                         liesFrom[i] = (sbyte)Math.Min(liesFrom[i], on);
                         liesTo[i] = (sbyte)Math.Max(liesTo[i], on);
@@ -157,6 +157,14 @@ public static partial class FingeringPlanner
                     from = notes[lead].Time >= shape.Start - ShapeSlack ? notes[i].Time : Math.Max(from, notes[lead].Time + notes[lead].Sustain);
                 // (A slide starts at its note.)
                 if (notes[i].SlideTarget <= 0) heldFrom[i] = Math.Min(notes[i].Time, from);
+            }
+            // (Whether the plan has another finger on that string of the shape where the chart's shape has this one: two
+            // strings bent together, which the plan gives a finger each.)
+            bool Others(int i, int on)
+            {
+                for (var j = i - 1; j >= 0 && notes[j].Time >= notes[i].Time - Chart.Together; j--) if (notes[j].String == on && fingers[j] != fingers[i]) return true;
+                for (var j = i + 1; j < notes.Length && notes[j].Time <= notes[i].Time + Chart.Together; j++) if (notes[j].String == on && fingers[j] != fingers[i]) return true;
+                return false;
             }
             // From when the hand may leave for each position: once the notes it frets where it is are done, held
             // shapes and all; their whole length where the shift still has its time, else from the last one's touch.
