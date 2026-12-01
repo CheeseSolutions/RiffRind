@@ -22,10 +22,11 @@ public static class DemoChart
         new("prebend", "Pre-bend", 13, 13.4), new("slide", "Slide", 17, 18.0), new("vibrato", "Vibrato", 21, 22.1),
         new("harmonic", "Harmonics", 25, 25.6), new("dead", "Dead notes", 29, 30.03), new("hammer", "Hammer-ons", 33, 33.62),
         new("tap", "Tapping", 37, 37.65), new("scale", "Scale run", 41, 42.6), new("palm", "Palm mutes", 46, 47.08),
+        new("fingers", "Fingerstyle", 51, 52.0),
     ];
 
     /// <summary>How long the demo is; it can be looped.</summary>
-    public const double Length = 50;
+    public const double Length = 55;
 
     public static Scene SceneOf(string id) => Scenes.First(s => s.Id == id);
 
@@ -127,6 +128,19 @@ public static class DemoChart
         // Palm-muted power chords.
         t = At("palm");
         for (var k = 0; k < 6; k++) Strum(t + 0.5 * k, "A5", [5, 7, 7, -1, -1, -1], [1, 3, 4, -1, -1, -1], 0.3, Technique.PalmMute);
+
+        // Fingerstyle over a C chord: the thumb alternates on two bass strings, index and middle fill in above
+        // (the plucking fingers are the chart's: the hand puts its pick away for them).
+        t = At("fingers");
+        (int String, int Fret, Pluck With)[] pattern = [(1, 3, Pluck.Thumb), (3, 0, Pluck.Index), (2, 2, Pluck.Thumb), (4, 1, Pluck.Middle)];
+        for (var k = 0; k < 12; k++)
+        {
+            var (s, fret, with) = pattern[k % 4];
+            if (s + shift < 0) continue;
+            notes.Add(new GuitarNote(t + 0.25 * k, s + shift, fret) { Sustain = 0.4, Techniques = Technique.LetRing, Pluck = with });
+            // (Every other bar starts with a pinch: thumb and middle finger together.)
+            if (k % 8 == 0) notes.Add(new GuitarNote(t + 0.25 * k, 4 + shift, 1) { Sustain = 0.4, Techniques = Technique.LetRing, Pluck = Pluck.Middle });
+        }
 
         notes.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));
         var info = new SongInfo { Title = "Fretbuzz demo", Artist = "Fretbuzz", Length = Length, Format = "demo" };
