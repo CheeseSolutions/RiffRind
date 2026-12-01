@@ -123,7 +123,8 @@ if (Value("--song") is { } songPath)
     if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
     look.Apply(options);
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
-    var played = new GuitarChart(song, track, scaleLength: look.Neck.ScaleLengthMm);
+    // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
+    var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
     {

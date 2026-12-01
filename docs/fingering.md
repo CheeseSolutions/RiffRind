@@ -454,7 +454,7 @@ second round rebuilt from section 4b, and what is still as Hands 4 had it:
 
 | Technique | Now decided by the plan | State |
 |---|---|---|
-| Bends | Which way a string goes (`HandIntent.Bends.cs`, `FretHand.BendToward`: the top strings are pushed toward the low strings, the low ones pulled; strings under one finger go together; away from a string held still beside it); helpers for double-stop bends, long vibrato, slides into bends, at the first fret, past a busy finger. The view turns the forearm about the neck's edge at the index's knuckle (`BendLever` 55 mm, at most 0.45 rad [EST]) instead of sliding the palm. | Rebuilt. Since string forces (2026-12-01, [string-forces.md](string-forces.md)) helpers, the thumb's hook and the bending finger follow the force in newtons; per-finger limits are `HandStrength`'s. |
+| Bends | Which way a string goes (`HandIntent.Bends.cs`, `FretHand.BendToward`: the top strings are pushed toward the low strings, the low ones pulled; strings bent or shaken together go one way, under one finger or several; away from a string held still beside it); helpers for double-stop bends, long vibrato, slides into bends, at the first fret, past a busy finger. The view turns the forearm about the neck's edge at the index's knuckle (`BendLever` 55 mm, at most 0.45 rad [EST]) instead of sliding the palm. | Rebuilt. Since string forces (2026-12-01, [string-forces.md](string-forces.md)) helpers, the thumb's hook and the bending finger follow the force in newtons; per-finger limits are `HandStrength`'s. |
 | Pre-bends | One clock (`HandIntent.PreBendDown`/`PreBendAfter`); the view's string follows it. | Rebuilt. |
 | Vibrato | Backed by helpers when 0.3 s or longer; grip over the top when wide. | Partly: the classical vibrato along the string is not drawn; rate and depth are Hands 4's. |
 | Grips | A barre grip for three strings or more under any finger (a ring-finger barre too); the thumb stays hooked past the heel. The thumb behind the neck is opposite the first two fingers (was 22 mm to the nut's side of the index). | Rebuilt. No index roll or wrist drop is drawn for a barre, no hinge barre. |
@@ -716,3 +716,25 @@ The strings' forces now decide the bending finger, its helpers, the thumb's grip
 hand's strokes are: [string-forces.md](string-forces.md), [ADR 0022](adr/0022-string-forces.md). The "about 10 mm a
 half step" of section 4b was a first guess (14 mm on a .010 at the twelfth fret). After a change to the planner or
 the hands also run `tools/Fretbuzz.Takes --fingering <song> --load --sum`.
+
+## 15. From fingerstyle play: Money for Nothing (2026-12-01; stills and numbers only)
+
+The user played Dire Straits' Money for Nothing with the fingers and reported two things.
+
+- **Two strings shaken against each other.** The opening double stop (A and D string, fret 5, fingers 2 and 3, both
+  with vibrato) had the A string pulled and the D string pushed. The chart says only "vibrato"; the direction is the
+  plan's (`HandIntent.Bends.cs`), which took each finger's string by the board's rule alone and joined only strings
+  under one finger. Now every string bent or shaken together goes one way, the way of the highest of them, whatever
+  fingers hold them (section 4b: "both strings travel together and stay parallel"), and not off the board past the
+  lowest string. Test: `Strings_shaken_together_go_one_way`.
+- **Plucking fingertips in front of their strings.** A fingertip's middle was put on its string's line and a
+  fingertip's radius off the strings' plane, so from the camera it sat over the string above. One rule now
+  (`HighwayView.PluckTip`, the fingerstyle hand and hybrid picking's fingers): the tip is beside its string on the side
+  it plucks from (a finger under it, the thumb over it), reaches in among the strings (`PluckReach`, [EST: by eye]),
+  goes through the string and on, and with a rest stroke stops against the next string.
+
+`tools/Fretbuzz.Shots --song <file> --fingers` shoots a song played with the fingers. `--check` counts nothing of the
+picking hand yet (unchanged: Money for Nothing 0 out of shape / 1383 jerks / 249 snaps, Hurricane as before). The hand
+is drawn over the picture, so a string never hides a fingertip: how far in it reaches shows only in where it sits.
+Money for Nothing's lead has one frame with a pressing fingertip outside its fret (491 s), from before this change.
+

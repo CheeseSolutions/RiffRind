@@ -686,6 +686,17 @@ public class DemoChartTests
         Assert.Equal(new sbyte[] { 1, 1, -1, -1, -1, -1, 0 }, chart.Fingering.BendToward.ToArray());
     }
 
+    /// <summary>Two strings shaken together under two fingers go one way, also where the board's rule alone would
+    /// send them apart (the A string pulled, the D string pushed: Money for Nothing's opening double stop).</summary>
+    [Fact]
+    public void Strings_shaken_together_go_one_way()
+    {
+        GuitarNote Shaken(int s, int finger) => new(1, s, 5) { Finger = finger, Chord = 0, Sustain = 0.9, Techniques = Technique.Vibrato };
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [Shaken(1, 2), Shaken(2, 3)] };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal(new sbyte[] { -1, -1 }, chart.Fingering.BendToward.ToArray());
+    }
+
     /// <summary>A unison bend: the string the index holds still isn't bent into.</summary>
     [Fact]
     public void A_bend_stays_clear_of_a_string_held_still_beside_it()
