@@ -37,41 +37,62 @@ public class FretHandTests
     }
 
     [Fact]
-    public void The_fret_rule_reaches_the_same_everywhere()
+    public void A_hand_spans_more_frets_where_they_are_narrower()
     {
-        foreach (var fret in new[] { 1, 5, 12, 17 })
-        {
-            Assert.Equal(4, HandReach.Frets.Most(fret, 3));
-            Assert.Equal(2, HandReach.Frets.Most(fret, 1));
-            Assert.False(HandReach.Frets.Stretches(fret, 3, 3));
-            Assert.True(HandReach.Frets.Stretches(fret, 3, 4));
-        }
+        var hand = HandReach.Guitar;
+        // Index to little finger: a finger per fret at the nut, not five frets; five from the third fret; six at the twelfth.
+        Assert.True(hand.Fits(1, 1, 4, 4));
+        Assert.False(hand.Fits(1, 1, 5, 4));
+        Assert.True(hand.Fits(3, 1, 7, 4));
+        Assert.True(hand.Fits(12, 1, 17, 4));
+        // Index and ring finger three frets apart: from the fifth fret up (the rock player's box), not at the nut.
+        Assert.False(hand.Fits(1, 1, 4, 3));
+        Assert.True(hand.Fits(5, 1, 8, 3));
+        Assert.Equal(0, hand.Strain(12, 1, 15, 3));
+        Assert.True(hand.Strain(5, 1, 8, 3) > 0);
+    }
+
+    [Fact]
+    public void Fingers_stay_in_fret_order_and_one_finger_on_one_fret()
+    {
+        var hand = HandReach.Guitar;
+        Assert.False(hand.Fits(5, 2, 4, 3));  // crossed: a higher finger on a lower fret
+        Assert.True(hand.Fits(7, 3, 7, 1));   // one fret, two fingers (on two strings)
+        Assert.True(hand.Fits(7, 1, 7, 1));   // one finger lying across
+        Assert.False(hand.Fits(7, 1, 8, 1));
     }
 
     [Theory]
-    [InlineData(HandSize.Small, 5)]
-    [InlineData(HandSize.Medium, 3)]
-    [InlineData(HandSize.Large, 1)]
-    public void A_real_hand_stretches_as_the_fret_rule_at_its_reference_fret_less_below_more_above(HandSize size, int reference)
+    [InlineData(HandSize.Small)]
+    [InlineData(HandSize.Medium)]
+    [InlineData(HandSize.Large)]
+    public void Every_hand_holds_a_finger_per_fret_at_the_nut_and_a_larger_one_reaches_further(HandSize size)
     {
-        var hand = HandReach.RealHand(Instrument.Guitar, size);
-        Assert.Equal(4, hand.Most(reference, 3));                       // index to little finger: four frets with the stretch
-        Assert.False(hand.Stretches(reference, 3, 3));                  // a finger per fret is no stretch there
-        Assert.True(hand.Stretches(reference, 3, 4));
-        Assert.True(hand.Most(1, 3) <= 4 && hand.Most(15, 3) > 4);      // the wide frets at the nut, the narrow ones high up
-        Assert.True(hand.Most(15, 3) <= FretHand.Reach(3) + HandReach.MostBeyond);
-        Assert.True(hand.Most(1, 3) >= 3);                              // a finger per fret at the first fret, even a small hand
+        var hand = HandReach.Of(Instrument.Guitar, size);
+        Assert.True(hand.Fits(1, 1, 4, 4));
+        Assert.True(hand.Most(1, 4) >= HandReach.Of(Instrument.Guitar, HandSize.Small).Most(1, 4));
+        Assert.True(hand.Highest(7, 1, 4) >= hand.Highest(1, 1, 4));
+        Assert.Equal(size == HandSize.Large, hand.Fits(1, 1, 5, 4));
     }
 
     [Fact]
     public void The_same_hand_covers_fewer_frets_on_a_bass()
     {
-        var guitar = HandReach.RealHand(Instrument.Guitar, HandSize.Medium);
-        var bass = HandReach.RealHand(Instrument.Bass, HandSize.Medium);
-        Assert.Equal(2, bass.Most(1, 3));                               // 1-2-4: index on the 1st fret, little finger on the 3rd
-        foreach (var fret in new[] { 1, 5, 9, 12 }) Assert.True(bass.Most(fret, 3) < guitar.Most(fret, 3) || bass.Most(fret, 3) == 1);
-        Assert.False(FretHand.Fits(1, 1, 4, 4, bass));
-        Assert.True(FretHand.Fits(1, 1, 3, 4, bass));
-        Assert.True(FretHand.Fits(1, 1, 4, 4, guitar));
+        var guitar = HandReach.Of(Instrument.Guitar);
+        var bass = HandReach.Of(Instrument.Bass);
+        // 1-2-4: index on the 1st fret, little finger on the 3rd.
+        Assert.False(bass.Fits(1, 1, 4, 4));
+        Assert.True(bass.Fits(1, 1, 3, 4));
+        Assert.True(guitar.Fits(1, 1, 4, 4));
+        foreach (var fret in new[] { 1, 5, 9, 12 }) Assert.True(bass.Highest(fret, 1, 4) < guitar.Highest(fret, 1, 4));
+    }
+
+    [Fact]
+    public void Fingers_crowd_on_frets_narrower_than_they_are()
+    {
+        var hand = HandReach.Guitar;
+        Assert.Equal(0, hand.Crowding(1, 1, 4, 4));
+        Assert.True(hand.Crowding(17, 1, 18, 4) > 0);
+        Assert.Equal(0, hand.Crowding(7, 1, 7, 2));
     }
 }

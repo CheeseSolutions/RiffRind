@@ -39,16 +39,20 @@ public sealed class GuitarChart : Chart
     /// <summary>How the picking hand plays the chart.</summary>
     public Picking Picking { get; }
 
-    /// <summary>The hand the fingering is planned for: null for the classic rule (a finger per fret and one more,
-    /// anywhere), else a real hand of that size on the part's instrument (<see cref="HandReach.RealHand"/>).</summary>
+    /// <summary>The size of the hand the fingering is planned for, on the part's instrument (<see cref="HandReach"/>;
+    /// null: a medium hand).</summary>
     public HandSize? Hand { get; }
+    /// <summary>The school the fingering follows (<see cref="FingeringStyle"/>; null: rock).</summary>
+    public FingeringStyle? Style { get; }
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null) : base(song, track, new GuitarTheory(song, track))
+    /// <param name="style">See <see cref="Style"/>.</param>
+    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null) : base(song, track, new GuitarTheory(song, track))
     {
         Track = track;
         Hand = hand;
-        PlayedBy = new PlayedBy(hand);
+        Style = style;
+        PlayedBy = new PlayedBy(hand, style);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
@@ -77,7 +81,7 @@ public sealed class GuitarChart : Chart
         }
 
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
-            reach: hand is { } size ? HandReach.RealHand(track.Instrument, size) : HandReach.Frets);
+            reach: HandReach.Of(track.Instrument, hand), style: style);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
         Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);

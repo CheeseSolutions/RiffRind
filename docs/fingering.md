@@ -165,14 +165,67 @@ Sayegh 1989 (paywalled); Radicioni, Anselma & Lombardo 2004; Tuohy & Potter; ElK
 Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, Iznaola); Trajano de Lima et al. 2004
 (right-hand fingering, record only); Grady's paid material. No public data set of finger-marked tabs was found.
 
-## 6. The design and where it stands
+## 6. The planner (built 2026-12-01)
+
+`src/Fretbuzz.Charts/Guitar/Hands/Fingering/`, in passes, each a file of `FingeringPlanner`:
+
+1. **Phrases**: notes struck together are an event; what still rings under it; what is held as a shape (the
+   chart's, or an arpeggio found in the notes); whether the hand was free before it (an open string, a pause).
+2. **Shapes**: every way a hand can hold an event (fingers for its notes and where the index finger is), with what
+   it asks: pairs of fingers stretched or crowded in millimetres on a real neck (`Music.Guitar.HandReach`: for each
+   pair a distance held without effort and the most it reaches, scaled by the hand's size), what a finger costs to
+   use, to bend, to lay across strings (`Music.Guitar.FingeringStyle`: `Rock`, `Classical`), a lean toward a finger
+   per fret, the chord book's way for chords.
+3. **Path**: the cheapest path. Every hold carries, along the cheapest way to it, where each finger last was
+   (string or strings, fret, where the hand was, when), so a move is judged against more than the note before:
+   fingers stay in order and within reach of where the others just were, a finger's travel is measured from its own
+   last note. The hand's move costs most (less with time, with a guide finger, over an open string or a pause, both
+   together both; a move shorter than 50 mm is a share of one). A shape moved along the neck keeps its fingers; a
+   line isn't played by one finger slipping along a string; what a technique needs is a rule.
+4. **Figures**: four events in a row that come again are a figure; a second run of the path leans on how each
+   single note of a figure was most often fingered.
+
+`tools/Fretbuzz.Takes --fingering <song> --blind --explain <from> <to> [--ways]` prints what the search weighed;
+`--fingering run:0/3,0/5,1/2+2/2` plans a run of notes typed in; `--style rock|classical`, `--reach small|medium|large`.
+
+| Measure | Before, sample | Now, sample | Before, Hurricane lead | Now |
+|---|---|---|---|---|
+| Fingers as the chart's | 80.84 % | 82.55 % | 98.56 % | 96.29 % |
+| ... single notes (1 330) | 61.7 % | 61.7 % | | |
+| ... notes struck together (37 142) | 81.8 % | 83.1 % | 98.9 % | 96.6 % |
+| ... bends (106) | 84.9 % | 89.6 % | 100 % | 100 % |
+| ... hammer-ons and pull-offs (306) | 49.7 % | 98.0 % | 50 % of 6 | 50 % |
+| A finger per fret from the chart's hand position | 70.15 % | 73.14 % | 65.61 % | 69.96 % |
+| Hand within a fret of the chart's | 94.68 % | 94.81 % | 99.03 % | 99.40 % |
+| Shifts per 100 notes | 7.0 | 8.1 | 14.0 | 14.1 |
+| ... with a guide finger | 68.0 % | 58.8 % | 56.9 % | 54.2 % |
+| ... over an open string or a pause | 18.6 % | 21.7 % | 25.0 % | 24.2 % |
+| Finger travel, mm a note | 10.6 | 11.1 | 18.5 | 19.1 |
+| Hops per 100 notes | 1.12 | 1.26 | 0.67 | 0.67 |
+| Repeated figures fingered alike | 82.8 % | 92.0 % | 71.4 % | 95.8 % |
+| Technique violations | 7 | 5 | 0 | 0 |
+| `--check` faults (sample) | 94 | 98 | | |
+
+Read with care: the old planner's weights were tuned on this sample for weeks, the new one's for a day. Where the new
+one disagrees with the charts it mostly prefers the ring finger to the little one where the ring reaches without
+effort (Hurricane's lead: 19 notes at the 12th fret; 1979's riff), which is the rock convention the sources
+describe, and keeps the hand where it is under a new shape where the chart moves it (Somebody Told Me). Shifts are
+more, not fewer: a shape moved along the neck now moves the hand instead of being taken with other fingers in
+place (Rise Above: 89 → 97 %), and that counts as shifts. The Wanted Dead or Alive intro is the guide-finger figure
+(middle finger on the G string throughout, index and ring alternating on the high E) without a rule of its own.
+
+Tried and dropped: weighting the hardest move of the whole path (Hori 2016; no gain, and a song-long maximum means
+little: it would have to be per phrase); leaning on how shapes struck together were most often fingered (the
+majority of a first path was as often the wrong way: 82.1 → 81.4 %).
+
+## 7. Order of work and where it stands
 
 See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on top of `hands-4`):
 
 1. **Done**: the baseline above, `FingeringReport`, the sample list.
 2. **Done**: this document and ADR 0021.
-3. Reach in millimetres and `FingeringStyle`; the planner's passes (phrases, shapes, path, figures); the old planner
-   deleted; measured against section 1.
+3. **Done** (section 6): reach in millimetres and `FingeringStyle`; the planner's passes; the old planner deleted;
+   measured against section 1.
 4. The plan's intents (guides, kept and planted fingers, supporters, barres, grips) and the motion rewritten to
    carry them out.
 5. The view: grips, bends from the wrist, fingertips' places in the fret.

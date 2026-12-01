@@ -296,8 +296,8 @@ public sealed class HandMotion
                         var other = holds[g][o];
                         if (other.Start >= Math.Min(until, cut)) break;
                         // How far ahead the other finger is, as fingers go: where its note starts and where a slide takes it.
-                        // (Fingers are 0–3 here: their order and how far apart is what counts.)
-                        bool Fits(int fret) => FretHand.Fits(hold.EndFret, f, fret, g, reach) && !(fret == hold.EndFret && Math.Abs(other.String - hold.String) < 0.5f);
+                        // (Fingers are 0–3 here, 1–4 for the reach.)
+                        bool Fits(int fret) => reach.Fits(hold.EndFret, f + 1, fret, g + 1) && !(fret == hold.EndFret && Math.Abs(other.String - hold.String) < 0.5f);
                         if (Fits(other.Fret) && Fits(other.EndFret)) continue;
                         cut = other.Start - Strike;
                         break;

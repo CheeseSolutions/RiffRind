@@ -1,86 +1,90 @@
 namespace Fretbuzz.Music.Guitar;
 
-/// <summary>A hand's size, for <see cref="HandReach.RealHand"/>: where on a guitar's neck "a finger per fret and one more"
-/// is exactly its stretch (small: the 5th fret, index to little finger about 100 mm; medium: the 3rd, 112 mm; large: the
-/// 1st, 126 mm).</summary>
+/// <summary>How big the player's fretting hand is.</summary>
 public enum HandSize { Small, Medium, Large }
 
 /// <summary>
-/// How far apart a fretting hand's fingers reach, the rule <see cref="FretHand.Fits(int, int, int, int, HandReach)"/>
-/// and the planner of a whole chart (Game's <c>FingeringPlanner</c>, <c>HandMotion</c>) work with.
-/// <list type="bullet">
-/// <item><see cref="Frets"/>: in frets, the same anywhere on the neck: a finger per fret, and one more by stretching.</item>
-/// <item><see cref="RealHand"/>: in millimetres on a real neck of the instrument's scale. The hand spans what the fret
-/// rule gives at its <see cref="ReferenceFret"/> on a guitar; nearer the nut, where frets are wider, that is fewer
-/// frets, up the neck more (at most <see cref="MostBeyond"/> past the fret rule). On a bass's longer neck the same hand
-/// covers less: index to little finger over two frets low on the neck, the bass player's 1-2-4.</item>
-/// </list>
+/// How far apart a hand's fingers reach along a string, in millimetres on a real neck (docs/fingering.md, section 2):
+/// for every pair of fingers a distance they hold without effort and the most they stretch to. Frets get narrower up
+/// the neck, so the same hand spans four frets at the nut and six at the twelfth; a bass has longer frets and takes
+/// three where a guitar takes four. Fingers are 1 to 4, index to little finger.
 /// </summary>
 public sealed record HandReach
 {
-    /// <summary>A finger per fret and one more, anywhere (the classic rule, the default).</summary>
-    public static HandReach Frets { get; } = new();
-
-    /// <summary>Nut to bridge, millimetres (0: <see cref="Frets"/>).</summary>
-    public double ScaleLength { get; private init; }
-
-    /// <summary>The fret where this hand stretches exactly a finger per fret and one more, on a guitar.</summary>
-    public int ReferenceFret { get; private init; }
-
-    public bool Real => ScaleLength > 0;
-
-    /// <summary>The scale lengths of a common guitar (25.5") and bass (34"), millimetres.</summary>
+    /// <summary>Scale lengths (nut to bridge, millimetres): a guitar's 25.5 inches, a bass's 34.</summary>
     public const double GuitarScale = 648, BassScale = 864;
 
-    /// <summary>
-    /// A real hand of <paramref name="size"/> on the neck of <paramref name="instrument"/> (see <see cref="HandSize"/>).
-    /// </summary>
-    public static HandReach RealHand(Instrument instrument, HandSize size) => new()
-    {
-        ScaleLength = instrument == Instrument.Bass ? BassScale : GuitarScale,
-        ReferenceFret = size switch { HandSize.Small => 5, HandSize.Large => 1, _ => 3 },
-    };
+    /// <summary>The string's length the frets are laid out on.</summary>
+    public double ScaleLength { get; private init; } = GuitarScale;
+    public HandSize Size { get; private init; } = HandSize.Medium;
 
-    /// <summary>How far a hand of <paramref name="size"/> stretches from its index to its little finger, millimetres
-    /// (<see cref="HandSize"/>); the ghost hand is drawn in proportion.</summary>
+    /// <summary>A medium hand on a guitar.</summary>
+    public static HandReach Guitar { get; } = new();
+
+    public static HandReach Of(Instrument instrument, HandSize? size = null) => Of(instrument == Instrument.Bass ? BassScale : GuitarScale, size);
+    public static HandReach Of(double scaleLength, HandSize? size = null) => new() { ScaleLength = scaleLength, Size = size ?? HandSize.Medium };
+
+    /// <summary>From the index fingertip to the little finger's at full stretch (millimetres): a medium hand spans
+    /// frets 3 to 7 of a guitar. [EST] from Radicioni and Lombardo's four frets for that pair and what players say of
+    /// small and large hands; no measurement was found.</summary>
     public static double Stretch(HandSize size) => size switch { HandSize.Small => 100, HandSize.Large => 126, _ => 112 };
 
-    /// <summary>The most frets past the fret rule a real hand reaches high up the neck.</summary>
-    public const int MostBeyond = 2;
+    // Per pair of fingers (12, 13, 14, 23, 24, 34), a medium hand, millimetres between the fingertips along the
+    // string. The most: Radicioni and Lombardo 2005's frets per pair (2, 3, 4, their 0 for 2-3 taken as 2, 3, 1 taken
+    // as 2 from the ninth fret up), laid out from a guitar's third fret (index to little finger: frets 3 to 7, the stretch of
+    // three notes on a string two whole steps apart). Without effort: a finger per fret there. [EST]
+    private static readonly double[] Easy = [38, 62, 90, 36, 62, 36], Far = [62, 88, 114, 56, 86, 46];
+    /// <summary>Fingertips closer along the string than this per finger between them crowd each other. [EST]</summary>
+    private const double Crowded = 14;
 
-    /// <summary>Where fret <paramref name="fret"/>'s wire is on a neck of <paramref name="scale"/>, millimetres from the nut.</summary>
+    private static int Pair(int a, int b) => (Math.Min(a, b), Math.Max(a, b)) switch { (1, 2) => 0, (1, 3) => 1, (1, 4) => 2, (2, 3) => 3, (2, 4) => 4, _ => 5 };
+    private double Sized => Stretch(Size) / Stretch(HandSize.Medium);
+
+    /// <summary>How far apart fingers <paramref name="a"/> and <paramref name="b"/> are held without effort, and at most.</summary>
+    public double Comfortable(int a, int b) => a == b ? 0 : Easy[Pair(a, b)] * Sized;
+    public double Most(int a, int b) => a == b ? 0 : Far[Pair(a, b)] * Sized;
+
+    /// <summary>How far a fret's wire is from the nut on a string of <paramref name="scale"/> (the same unit).</summary>
     public static double Wire(double scale, double fret) => scale * (1 - Math.Pow(2, -fret / 12));
+    public double Wire(double fret) => Wire(ScaleLength, fret);
 
-    /// <summary>Millimetres between fingers on <paramref name="low"/> and <paramref name="frets"/> frets higher on this neck.</summary>
-    private double Span(int low, int frets) => Span(ScaleLength, low, frets);
-
-    private static double Span(double scale, int low, int frets) => Wire(scale, Math.Max(low, 1) + frets) - Wire(scale, Math.Max(low, 1));
-
-    /// <summary>What the hand spans over <paramref name="frets"/> frets at its reference fret on a guitar, millimetres.</summary>
-    private double HandSpan(int frets) => Span(GuitarScale, ReferenceFret, frets) + 1e-9;
+    /// <summary>How far apart along the string fingertips on two frets are.</summary>
+    public double Apart(int fretA, int fretB) => Math.Abs(Wire(fretB) - Wire(fretA));
 
     /// <summary>
-    /// The most frets two fingers <paramref name="apart"/> fingers apart reach, the lower of them on
-    /// <paramref name="lowFret"/>. In frets: <see cref="FretHand.Reach"/>. On a real neck: as many as fit in the span
-    /// the fret rule gives at the reference fret; at least one when the fingers differ.
+    /// Finger <paramref name="a"/> on <paramref name="fretA"/> and finger <paramref name="b"/> on
+    /// <paramref name="fretB"/> can be down together: the higher finger isn't on the lower fret, one finger is on one
+    /// fret, and they are no further apart than the pair stretches (<paramref name="slack"/> times that).
     /// </summary>
-    public int Most(int lowFret, int apart)
+    public bool Fits(int fretA, int a, int fretB, int b, double slack = 1)
     {
-        if (!Real) return FretHand.Reach(apart);
-        if (apart == 0) return 0;
-        var span = HandSpan(FretHand.Reach(apart));
-        var frets = 1;
-        while (frets < FretHand.Reach(apart) + MostBeyond && Span(lowFret, frets + 1) <= span) frets++;
-        return frets;
+        if (a == b) return fretA == fretB;
+        if (FretHand.Spread(fretA, a, fretB, b) < 0) return false;
+        return Apart(fretA, fretB) <= Most(a, b) * slack + 1e-9;
     }
 
-    /// <summary>
-    /// Whether fingers <paramref name="apart"/> apart, <paramref name="frets"/> frets apart from
-    /// <paramref name="lowFret"/>, are stretched (what a planner charges for): more frets than fingers apart, and on a
-    /// real neck also wider than a finger per fret at the hand's reference fret (high up, where frets are narrow, a
-    /// fret more is no stretch). A finger per fret near the nut isn't charged: what the hand can't reach is left out by
-    /// <see cref="Most"/>.
-    /// </summary>
-    public bool Stretches(int lowFret, int apart, int frets) =>
-        frets > apart && (!Real || Span(lowFret, frets) > HandSpan(apart));
+    /// <summary>How hard the pair is stretched: 0 while held without effort, 1 at the most it reaches (more beyond).</summary>
+    public double Strain(int fretA, int a, int fretB, int b)
+    {
+        if (a == b) return 0;
+        double easy = Comfortable(a, b), over = Apart(fretA, fretB) - easy;
+        return over <= 0 ? 0 : over / (Most(a, b) - easy);
+    }
+
+    /// <summary>How much the pair is crowded: 0 with room for the fingers between them, 1 with both at one place
+    /// along the string (on one fret they sit on different strings, which is no crowding).</summary>
+    public double Crowding(int fretA, int a, int fretB, int b)
+    {
+        if (a == b || fretA == fretB) return 0;
+        var room = Crowded * Math.Abs(b - a) * Sized;
+        return Math.Max(0, 1 - Apart(fretA, fretB) / room);
+    }
+
+    /// <summary>The highest fret finger <paramref name="b"/> reaches with finger <paramref name="a"/> on <paramref name="fret"/> (b above a).</summary>
+    public int Highest(int fret, int a, int b)
+    {
+        var top = fret;
+        while (top < fret + 12 && Fits(fret, a, top + 1, b)) top++;
+        return top;
+    }
 }

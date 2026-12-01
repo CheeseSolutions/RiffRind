@@ -44,9 +44,11 @@ public sealed record Profile
 /// <summary>A profile's choices that only mean something on a guitar or a bass.</summary>
 public sealed record GuitarPlaying
 {
-    /// <summary>The hand fingerings are planned for: null for the classic rule (a finger per fret and one more,
-    /// anywhere on the neck), else a real hand of that size on a real neck (<see cref="Music.Guitar.HandReach"/>).</summary>
+    /// <summary>The size of the hand fingerings are planned for and the ghost hand is drawn as
+    /// (<see cref="Music.Guitar.HandReach"/>; null: medium).</summary>
     public Music.Guitar.HandSize? Hand { get; set; }
+    /// <summary>The school fingerings follow (<see cref="Music.Guitar.FingeringStyle.Id"/>; unknown or missing: rock).</summary>
+    public string Style { get; set; } = Music.Guitar.FingeringStyle.Rock.Id;
     /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
     public bool Navigation { get; set; } = true;
     /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>

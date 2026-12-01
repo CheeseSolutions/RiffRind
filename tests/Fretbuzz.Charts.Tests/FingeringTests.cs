@@ -28,11 +28,20 @@ public class FingeringTests
     }
 
     [Fact]
-    public void Three_notes_a_string_with_whole_steps_stretch_the_index_not_the_pinky()
+    public void Three_notes_a_string_two_whole_steps_apart_are_stretched_1_2_4()
     {
-        var f = Plan(Run((0, 3), (0, 5), (0, 7), (1, 3), (1, 5), (1, 7)));
+        // (From the fifth fret: at the third the same span is all a medium hand reaches, and gliding up is as good.)
+        var f = Plan(Run((0, 5), (0, 7), (0, 9), (1, 5), (1, 7), (1, 9)));
         Assert.Equal([1, 2, 4, 1, 2, 4], f.Fingers.ToArray().Select(x => (int)x));
         Assert.Single(f.Positions.ToArray());
+    }
+
+    [Fact]
+    public void Three_notes_a_string_take_the_finger_the_half_step_asks_for()
+    {
+        // Half step then whole step 1-2-4, whole then half 1-3-4 (docs/fingering.md, the hand's frame).
+        Assert.Equal([1, 2, 4], Plan(Run((2, 7), (2, 8), (2, 10))).Fingers.ToArray().Select(x => (int)x));
+        Assert.Equal([1, 3, 4], Plan(Run((2, 7), (2, 9), (2, 10))).Fingers.ToArray().Select(x => (int)x));
     }
 
     [Fact]
@@ -343,12 +352,94 @@ public class FingeringTests
             var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. frets.Select((f, s) => new GuitarNote(1, s, f) { Sustain = 0.5 })] };
             return new GuitarChart(new Song { Parts = [track] }, track, hand).Fingering.Fingers.ToArray();
         }
-        // At the nut: four frets index to little finger is the classic rule's stretch and a large hand's, not a small one's.
-        Assert.Equal([1, 2, 4], Fingers(null, 1, 2, 5));
+        // At the nut: five frets index to little finger is a large hand's stretch, not a medium or a small one's.
+        Assert.Equal([1, 1, 4], Fingers(null, 1, 2, 5));
         Assert.Equal([1, 2, 4], Fingers(Music.Guitar.HandSize.Large, 1, 2, 5));
         Assert.Equal([1, 1, 4], Fingers(Music.Guitar.HandSize.Small, 1, 2, 5));
-        // High up five frets fit a real hand, even a small one; the classic rule never stretches that far.
-        Assert.Equal([1, 1, 4], Fingers(null, 12, 13, 17));
+        // High up, where the frets are narrow, six frets fit any hand.
+        Assert.Equal([1, 2, 4], Fingers(null, 12, 13, 17));
         Assert.Equal([1, 2, 4], Fingers(Music.Guitar.HandSize.Small, 12, 13, 17));
+    }
+
+    private static int[] Fingers(Fingering f) => [.. f.Fingers.ToArray().Select(x => (int)x)];
+
+    private static Fingering PlanAs(Music.Guitar.FingeringStyle style, GuitarNote[] notes, Music.Instrument? on = null)
+    {
+        var instrument = on ?? Music.Instrument.Guitar;
+        var track = new GuitarPart { Name = "Part", Instrument = instrument, Tuning = [.. Music.Guitar.TuningPresets.StandardPitches(instrument, instrument == Music.Instrument.Bass ? 4 : 6)], Notes = [.. notes] };
+        return new GuitarChart(new Song { Parts = [track] }, track, style: style).Fingering;
+    }
+
+    [Fact]
+    public void A_shape_moved_along_the_neck_keeps_its_fingers()
+    {
+        // Power chords G5, A5, G5, and a dyad walking down fret by fret: the hand moves, the fingers stay as they are
+        // (it doesn't stay put and take the same shape with other fingers).
+        var power = Fingers(Plan([new(1, 0, 3), new(1, 1, 5), new(1.3, 0, 5), new(1.3, 1, 7), new(1.6, 0, 5), new(1.6, 1, 7), new(1.9, 0, 3), new(1.9, 1, 5)]));
+        Assert.Equal([1, 3, 1, 3, 1, 3, 1, 3], power);
+        var walk = Plan([new(1, 1, 7), new(1, 2, 6), new(1.4, 1, 6), new(1.4, 2, 5), new(1.8, 1, 5), new(1.8, 2, 4), new(2.2, 1, 4), new(2.2, 2, 3)]);
+        for (var i = 2; i < 8; i++) Assert.Equal(walk.Fingers[i - 2], walk.Fingers[i]);
+        Assert.Equal(4, walk.Positions.Length);
+    }
+
+    [Fact]
+    public void A_figure_that_comes_again_is_fingered_as_before()
+    {
+        // The same four notes after two different lead-ins.
+        (int, int)[] figure = [(2, 7), (2, 9), (3, 7), (3, 8)];
+        var f = Fingers(Plan(Run([(1, 5), (1, 7), .. figure, (0, 8), (0, 10), .. figure])));
+        Assert.Equal(f[2..6], f[8..12]);
+    }
+
+    [Fact]
+    public void A_line_is_not_played_by_one_finger_slipping_along_a_string()
+    {
+        var f = Fingers(Plan(Run((2, 5), (2, 6), (2, 7), (2, 8))));
+        Assert.Equal([1, 2, 3, 4], f);
+    }
+
+    [Fact]
+    public void Rock_spares_the_little_finger_where_the_ring_finger_reaches_and_the_classical_school_uses_it()
+    {
+        // Three frets above the index at the twelfth fret: 51 mm, a ring finger's reach without effort.
+        var notes = Run((5, 12), (5, 15), (4, 12), (4, 15));
+        Assert.Equal([1, 3, 1, 3], Fingers(PlanAs(Music.Guitar.FingeringStyle.Rock, notes)));
+        Assert.Equal([1, 4, 1, 4], Fingers(PlanAs(Music.Guitar.FingeringStyle.Classical, notes)));
+        // At the fifth fret the same three frets are 77 mm: the little finger's, in either school.
+        notes = Run((5, 5), (5, 8), (4, 5), (4, 8));
+        Assert.Equal([1, 4, 1, 4], Fingers(PlanAs(Music.Guitar.FingeringStyle.Rock, notes)));
+    }
+
+    [Fact]
+    public void On_a_bass_two_frets_at_the_nut_are_the_index_and_the_little_finger()
+    {
+        // 1-2-4: a bass's frets are a third longer, the hand covers three where a guitar's covers four.
+        Assert.Equal([1, 4, 1, 4], Fingers(PlanAs(Music.Guitar.FingeringStyle.Rock, Run((0, 1), (0, 3), (1, 1), (1, 3)), Music.Instrument.Bass)));
+        Assert.Equal([1, 3, 1, 3], Fingers(PlanAs(Music.Guitar.FingeringStyle.Rock, Run((0, 1), (0, 3), (1, 1), (1, 3)))));
+    }
+
+    [Fact]
+    public void A_shift_falls_on_an_open_string_when_there_is_one()
+    {
+        // Frets 2 to 5, an open string, frets 7 to 10: one position before it and one after, none in between.
+        var f = Plan(Run((2, 2), (2, 4), (2, 5), (3, 0), (2, 7), (2, 9), (2, 10)));
+        Assert.Equal(2, f.Positions.Length);
+        Assert.Equal(2.0, f.Positions[1].Time, 3);
+    }
+
+    [Fact]
+    public void A_hammer_on_has_a_lower_finger_behind_it_and_a_pull_off_goes_to_one()
+    {
+        var notes = new GuitarNote[]
+        {
+            new(1, 2, 7), new(1.2, 2, 9) { Techniques = Technique.HammerOn }, new(1.4, 2, 10) { Techniques = Technique.HammerOn },
+            new(1.6, 2, 9) { Techniques = Technique.PullOff }, new(1.8, 2, 7) { Techniques = Technique.PullOff },
+        };
+        var f = Fingers(Plan(notes));
+        Assert.True(f[0] < f[1] && f[1] < f[2]);
+        Assert.Equal(f[1], f[3]);
+        Assert.Equal(f[0], f[4]);
+        var chart = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
+        Assert.Equal(0, FingeringReport.Of(notes, new GuitarChart(new Song { Parts = [chart] }, chart).Fingering, Music.Guitar.HandReach.GuitarScale).Violations);
     }
 }

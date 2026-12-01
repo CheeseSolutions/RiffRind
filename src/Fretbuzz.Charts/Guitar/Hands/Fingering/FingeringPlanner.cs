@@ -1,0 +1,165 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
+
+namespace Fretbuzz.Charts.Guitar.Hands;
+
+/// <summary>
+/// Works out how a chart is fingered (docs/fingering.md, ADR 0021). The fretting hand's state is which finger is
+/// where and where the hand is; a fingering is the cheapest path of such states over the chart's events. In passes:
+/// <list type="number">
+/// <item><b>Phrases</b>: the notes struck together are an event; what still rings under it, what the chart or the
+/// notes themselves hold as a shape, whether the hand was free before it.</item>
+/// <item><b>Shapes</b>: every way a hand can hold an event, each with what it asks of the hand: fingers stretched
+/// or crowded (millimetres on a real neck, <see cref="HandReach"/>), the weaker fingers, barres, the finger a bend
+/// wants (<see cref="FingeringStyle"/>).</item>
+/// <item><b>Path</b>: the cheapest way through them. Going from one state to the next costs what moves: the hand
+/// (less with time, with a finger that stays on its string, over an open string or a pause), each finger from
+/// where it last was, fingers crossing; what a technique needs is a rule (a slide keeps its finger, a hammer-on
+/// has a lower finger behind it).</item>
+/// <item><b>Figures</b>: what comes more than once is fingered the same way each time (a second run of the path).</item>
+/// </list>
+/// The chart's own fingers are kept where a hand can hold them, and its hand positions pull the hand to them.
+/// </summary>
+public static partial class FingeringPlanner
+{
+    /// <summary>
+    /// Fingers <paramref name="notes"/> (sorted by time, then string). <paramref name="useChart"/>: keep the chart's
+    /// fingers and follow its hand positions; false works everything out (to measure the planner against charts that
+    /// have them). <paramref name="shapes"/>, <paramref name="spans"/>: the chart's chord shapes and when the hand
+    /// holds them. <paramref name="arpeggios"/>: chords picked string by string that the chart doesn't mark
+    /// (<see cref="Arpeggios.Find"/>), held like the chart's shapes.
+    /// </summary>
+    public static Fingering Plan(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
+        IReadOnlyList<HeldChord>? arpeggios = null, HandReach? reach = null, FingeringStyle? style = null)
+    {
+        var found = arpeggios?.Where(a => !a.FromChart).ToArray() ?? [];
+        var held = (useChart && shapes != null && spans != null) || found.Length > 0
+            ? HeldShapes(notes, useChart ? shapes ?? [] : [], useChart ? spans ?? [] : [], found) : null;
+        var planning = new Planning(notes, strings, useChart ? hands : [], nextOnString, useChart, held, reach ?? HandReach.Guitar, style ?? FingeringStyle.Rock);
+        planning.Phrases();
+        planning.Shapes();
+        var path = planning.Path(null);
+        if (planning.Figures(path) is { } figures) path = planning.Path(figures);
+        return planning.Result(path);
+    }
+
+    /// <summary>For the tools (<c>Takes --fingering --explain</c>): prints what every search from now on weighed for
+    /// the events between two times (<paramref name="ways"/>: with the moves from the holds before). Null stops it.</summary>
+    public static void Explain(double start, double end, Action<string>? print, bool ways = false) =>
+        Planning.Trace = print == null ? null : (planning, figures) =>
+        {
+            print(figures == null ? "the first search:" : "the search with the part's figures:");
+            foreach (var line in planning.Explain(start, end, ways)) print(line);
+        };
+
+    /// <summary>A way to hold an event: the index finger's fret, and a finger for each of <see cref="Notes"/> (chart
+    /// note indices: the event's fretted notes and the ones still ringing that it keeps).</summary>
+    private readonly record struct Hold(int Position, int[] Notes, sbyte[] Fingers, float Cost)
+    {
+        public sbyte FingerOf(int note)
+        {
+            for (var k = 0; k < Notes.Length; k++) if (Notes[k] == note) return Fingers[k];
+            return -1;
+        }
+    }
+
+    /// <summary>Where a finger last was: a note it played, the strings it lay on (one, or from <see cref="String"/> to
+    /// <see cref="To"/> across them), its fret (where a slide took it), where the hand was then, and when.
+    /// <see cref="Fret"/> 0: not used yet.</summary>
+    private struct Finger
+    {
+        public int Note, Position;
+        public sbyte String, To, Fret;
+        public double Struck;
+    }
+
+    private sealed class Event
+    {
+        public int First, Count;
+        public double Time;
+        /// <summary>The fretted notes struck now, and the earlier ones still ringing (not on a string struck now).</summary>
+        public int[] Struck = [], Ring = [];
+        /// <summary>The strings that sound open now.</summary>
+        public bool[] Open = [];
+        public List<Hold> Holds = [];
+        /// <summary>The chart fingers every note of it.</summary>
+        public bool Fixed;
+        /// <summary>How many frets a slide of this event carries the hand (0: none), and when it arrives.</summary>
+        public int Slide;
+        public double SlideEnd;
+        /// <summary>The hand had nothing to hold before it: an open string sounded, or nothing did for a while.</summary>
+        public bool Free;
+        // The search: per hold the cheapest way to it, where it came from, and where that leaves every finger (five
+        // per hold, index 0 unused).
+        public float[] Best = [];
+        public int[] From = [];
+        public Finger[] Memory = [];
+    }
+
+    private sealed partial class Planning(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Held? held, HandReach reach, FingeringStyle style)
+    {
+        private readonly List<Event> _events = [];
+        /// <summary>Per note: the chart's own finger (the note's, else its held shape's; −1 none), tapped by the
+        /// picking hand, the note before it on its string (−1 none).</summary>
+        private readonly sbyte[] _own = new sbyte[notes.Length];
+        private readonly bool[] _picking = new bool[notes.Length];
+        private readonly int[] _before = new int[notes.Length];
+
+        /// <summary>Lays the path out as a <see cref="Fingering"/>.</summary>
+        public Fingering Result(int[] path)
+        {
+            var fingers = new sbyte[notes.Length];
+            var fromChart = new bool[notes.Length];
+            var heldUntil = new double[notes.Length];
+            Array.Fill(fingers, (sbyte)-1);
+            for (var i = 0; i < notes.Length; i++) heldUntil[i] = notes[i].Time;
+            var positions = new List<HandShift>();
+            for (var n = 0; n < _events.Count; n++)
+            {
+                var e = _events[n];
+                var hold = e.Holds[path[n]];
+                for (var k = 0; k < hold.Notes.Length; k++)
+                {
+                    var note = hold.Notes[k];
+                    heldUntil[note] = Math.Max(heldUntil[note], e.Time);
+                    if (note < e.First) continue;
+                    fingers[note] = hold.Fingers[k];
+                    fromChart[note] = e.Fixed;
+                }
+                if (positions.Count == 0 || positions[^1].Fret != hold.Position) positions.Add(new HandShift(e.Time, hold.Position));
+                // (Where a slide takes the hand, unless other notes are played before it gets there.)
+                if (e.Slide != 0 && hold.Position + e.Slide >= 1 && (n + 1 >= _events.Count || e.SlideEnd <= _events[n + 1].Time)) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide));
+            }
+            // The held shapes: every finger is down from the shape's start to its end, a finger on several strings
+            // lies across them. (Not while its string still plays something else.)
+            var heldFrom = new double[notes.Length];
+            var liesFrom = new sbyte[notes.Length];
+            var liesTo = new sbyte[notes.Length];
+            for (var i = 0; i < notes.Length; i++)
+            {
+                heldFrom[i] = notes[i].Time;
+                liesFrom[i] = liesTo[i] = (sbyte)notes[i].String;
+                if (held == null || held.Of[i] < 0 || fingers[i] != held.Finger(notes, i)) continue;
+                var shape = held.Shapes[held.Of[i]];
+                heldUntil[i] = Math.Max(heldUntil[i], shape.End);
+                for (var on = 0; on < Math.Min(shape.Frets.Length, shape.Fingers.Length); on++)
+                    if (shape.Fingers[on] == fingers[i] && shape.Frets[on] == notes[i].Fret)
+                    {
+                        liesFrom[i] = (sbyte)Math.Min(liesFrom[i], on);
+                        liesTo[i] = (sbyte)Math.Max(liesTo[i], on);
+                    }
+                var from = shape.Start;
+                var lead = _before[i];
+                if (lead >= 0 && (notes[lead].Fret != notes[i].Fret || fingers[lead] != fingers[i]))
+                    from = notes[lead].Time >= shape.Start - ShapeSlack ? notes[i].Time : Math.Max(from, notes[lead].Time + notes[lead].Sustain);
+                // (A slide starts at its note.)
+                if (notes[i].SlideTarget <= 0) heldFrom[i] = Math.Min(notes[i].Time, from);
+            }
+            return new Fingering(fingers, _picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach, Style = style };
+        }
+    }
+
+    /// <summary>Tapped by the picking hand.</summary>
+    private static bool Tapped(in GuitarNote note) => note.Has(Technique.Tap) && !note.Has(Technique.FretHandTap);
+    private static bool Fretted(in GuitarNote note) => note.Fret > 0 && !Tapped(note);
+}

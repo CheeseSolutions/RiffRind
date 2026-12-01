@@ -40,8 +40,10 @@ public sealed class Fingering
     /// own string unless the finger is a barre of a held shape).</summary>
     public ReadOnlySpan<sbyte> LiesFrom => _liesFrom;
     public ReadOnlySpan<sbyte> LiesTo => _liesTo;
-    /// <summary>How far the fingers reach in this plan: what the hand's motion holds them to as well.</summary>
-    public HandReach Reach { get; init; } = HandReach.Frets;
+    /// <summary>The hand the plan is made for: how far its fingers reach (what the hand's motion holds them to as
+    /// well), and the school it fingers by.</summary>
+    public HandReach Reach { get; init; } = HandReach.Guitar;
+    public FingeringStyle Style { get; init; } = FingeringStyle.Rock;
 
     internal Fingering(sbyte[] fingers, bool[] tapped, bool[] fromChart, HandShift[] positions, double[] heldUntil, double[] heldFrom, sbyte[] liesFrom, sbyte[] liesTo)
     {

@@ -41,11 +41,11 @@ public sealed class SongSessionTests : IDisposable
         var parts = _session.Parts;
         Assert.Same(parts[0].Chart, parts[2].Chart);
         Assert.NotSame(parts[0].Chart, parts[1].Chart);
-        var (classic, small) = ((GuitarChart)parts[0].Chart, (GuitarChart)parts[1].Chart);
-        Assert.Null(classic.Hand);
+        var (anyone, small) = ((GuitarChart)parts[0].Chart, (GuitarChart)parts[1].Chart);
+        Assert.Null(anyone.Hand);
         Assert.Equal(Music.Guitar.HandSize.Small, small.Hand);
-        Assert.True(small.Fingering.Reach.Real);
-        Assert.False(classic.Fingering.Reach.Real);
+        Assert.Equal(Music.Guitar.HandSize.Small, small.Fingering.Reach.Size);
+        Assert.Equal(Music.Guitar.HandSize.Medium, anyone.Fingering.Reach.Size);
     }
 
     [Fact]

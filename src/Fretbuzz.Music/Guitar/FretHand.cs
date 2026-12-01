@@ -1,8 +1,8 @@
 namespace Fretbuzz.Music.Guitar;
 
 /// <summary>
-/// What a fretting hand can hold, the rules both the chord book (<see cref="ChordFingerings"/>) and the planner of a
-/// whole chart (Game's <c>FingeringPlanner</c>, <c>HandMotion</c>) work with. Fingers are 1–4, index to little finger;
+/// The frame of a fretting hand in frets, the rules the chord book (<see cref="ChordFingerings"/>) and the planner of a
+/// whole chart (<c>FingeringPlanner</c>, <c>HandMotion</c>) share; how far fingers reach on a real neck is <see cref="HandReach"/>'s. Fingers are 1–4, index to little finger;
 /// frets count from the nut. What each of them makes of a rule (forbidden, or allowed at a price) is theirs.
 /// </summary>
 public static class FretHand
@@ -23,15 +23,9 @@ public static class FretHand
     /// </summary>
     public static int Reach(int apart) => apart + 1;
 
-    /// <summary>Whether two different fingers can hold their frets: in fret order and within <see cref="Reach"/>.</summary>
-    public static bool Fits(int fretA, int a, int fretB, int b) => Fits(fretA, a, fretB, b, HandReach.Frets);
-
-    /// <summary>Whether two different fingers can hold their frets: in fret order and within what <paramref name="reach"/> allows there.</summary>
-    public static bool Fits(int fretA, int a, int fretB, int b, HandReach reach)
-    {
-        var spread = Spread(fretA, a, fretB, b);
-        return spread >= 0 && spread <= reach.Most(Math.Min(fretA, fretB), Math.Abs(b - a));
-    }
+    /// <summary>Whether two different fingers can hold their frets by the chord book's rule: in fret order and within
+    /// <see cref="Reach"/> (a real hand on a real neck: <see cref="HandReach.Fits"/>).</summary>
+    public static bool Fits(int fretA, int a, int fretB, int b) => Spread(fretA, a, fretB, b) is >= 0 and var spread && spread <= Reach(Math.Abs(b - a));
 
     /// <summary>
     /// Whether a finger lying across strings at <paramref name="barre"/> would stop a string under it that sounds
