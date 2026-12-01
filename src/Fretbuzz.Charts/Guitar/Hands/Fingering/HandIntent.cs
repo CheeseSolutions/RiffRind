@@ -23,9 +23,10 @@ using static HandTiming;
 /// finger: Niedt), while the hand moves: from <paramref name="GlideFrom"/> to <paramref name="GlideTo"/>.</param>
 /// <param name="Early">It lands this long ahead of the others of its chord (the landing order).</param>
 /// <param name="Supports">It only stands behind another finger's bend.</param>
+/// <param name="Fades">Its slide ends nowhere (an unpitched slide): it lets the string up along the way.</param>
 /// <param name="Stopped">It lets the string up at <paramref name="End"/> and keeps touching it (a staccato note).</param>
 public readonly record struct FingerHold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0,
-    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false);
+    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false, bool Fades = false);
 
 /// <summary>How the fretting hand holds the neck (docs/fingering.md, section 3, "The thumb and the grip").</summary>
 public enum Grip

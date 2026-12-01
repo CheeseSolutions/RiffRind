@@ -261,7 +261,7 @@ public sealed class HandMotion
             var fret = on.Fret + (on.EndFret - on.Fret) * slid;
             if (time < release)
             {
-                pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = on.Light, Pick = on.Pick };
+                pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = Math.Max(on.Light, on.Fades ? slid : 0), Pick = on.Pick };
                 // (About to pull off: the tip loads the string, dragging it toward the floor.)
                 if (on.PullsOff && on.Cut <= release + 1e-6) (pose.Flick, pose.Drag) = (Flicking(time - release, release - on.Start), 1);
                 // (It rolls onto the strings its next note adds, or off the ones it leaves, just before that note.)

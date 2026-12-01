@@ -137,7 +137,7 @@ public sealed partial class HandIntent
                 preBendFrom[i] = start + PreBendAfter;
             }
             // (A harmonic's finger leaves the string at once: it would stop it.)
-            list.Add(new FingerHold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, Stopped: stopped, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
+            list.Add(new FingerHold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, Stopped: stopped, Fades: note.SlideTo < 0 && note.UnpitchedSlideTo > 0, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
         }
         return (holds, taps);
     }
