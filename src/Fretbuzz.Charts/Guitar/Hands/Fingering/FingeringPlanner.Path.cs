@@ -109,6 +109,10 @@ public static partial class FingeringPlanner
                 {
                     if (notes[a.Notes[j]].String != notes[b.Notes[k]].String) continue;
                     if (a.Fingers[j] != b.Fingers[k]) return false;
+                    // (The hand goes with the finger: as far along the neck as it does. A finger that lands somewhere
+                    // else in the hand than it left from has been put down anew.)
+                    var slid = notes[a.Notes[j]].SlideTarget > 0 ? notes[a.Notes[j]].SlideTarget : notes[a.Notes[j]].Fret;
+                    if (notes[b.Notes[k]].Fret - slid != b.Position - Math.Max(1, a.Position + (notes[a.Notes[j]].SlideTarget > 0 ? slid - notes[a.Notes[j]].Fret : 0))) return false;
                     guided = true;
                 }
             }
@@ -252,8 +256,10 @@ public static partial class FingeringPlanner
                         // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
                         // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
                         // leaves its finger pushed aside.)
-                        if (apart == 0 && b.Position == other.Position && note.String != notes[other.Note].String
-                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing) && notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0) cost += SameFret * weight;
+                        // (On its own string the note is the finger's own: it comes back to it, as when it is struck again.)
+                        if (apart == 0 && b.Position == other.Position && (note.String != notes[other.Note].String || g != led)
+                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing) && notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)
+                            cost += (note.String != notes[other.Note].String ? SameFret : Restruck) * weight;
                     }
                     if (g != led) continue;
                     // A string keeps its finger when the hand moves along it in a quick change; the same note struck
