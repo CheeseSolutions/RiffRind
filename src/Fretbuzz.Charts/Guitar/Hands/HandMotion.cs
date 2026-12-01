@@ -103,6 +103,10 @@ public sealed class HandMotion
     private const double QuickHop = 0.2, CalmHop = 0.5;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
     private const double Approach = HandTiming.Approach;
+    /// <summary>A free finger is at most a fret per finger and this much from a pressing one, and this far behind the
+    /// hand's first fret or past its last (frets). [EST]</summary>
+    private const float Stretched = 1f, Behind = 0.5f;
+    private const int Fingers = 4;
     /// <summary>The hand changes its grip over this long, has it this long before the passage that needs it and keeps
     /// it this long after. [EST]</summary>
     private const double GripChange = 0.3, GripAhead = 0.1, GripStays = 0.3;
@@ -171,9 +175,44 @@ public sealed class HandMotion
     }
 
     /// <summary>The hand at <paramref name="time"/>.</summary>
+    /// <summary>The hand's place at a time: it shifts to each position just before it is needed.</summary>
+    private float PositionAt(double time)
+    {
+        if (_positions.Length == 0) return 1;
+        var i = Math.Max(0, GuitarChart.LowerBound(_positions, time + 1e-9, static p => p.Time) - 1);
+        float position = _positions[i].Fret;
+        if (i + 1 < _positions.Length && time >= _positions[i].Time)
+        {
+            var next = _positions[i + 1];
+            var (from, to) = ShiftOver(_positions[i], next);
+            position += (next.Fret - _positions[i].Fret) * (float)Ease((time - from) / Math.Max(1e-6, to - from));
+        }
+        return position;
+    }
+
     public void At(double time, ref HandPose pose)
     {
         for (var f = 0; f < 4; f++) Finger(_holds[f], time, ref pose[f]);
+        // One hand. A finger that doesn't press is where the hand is: over the frets the hand has under it, wherever
+        // its last or next note lies (waiting for a note far along the neck it comes with the hand, and one that has
+        // let go goes with it; the index was over the 19th fret with the hand at the 13th). And it keeps to its side
+        // of each finger that presses, within a hand's stretch of it, as firmly as that one presses.
+        pose.Position = PositionAt(time);
+        Span<float> frets = stackalloc float[4];
+        for (var f = 0; f < 4; f++) frets[f] = pose[f].Fret;
+        for (var f = 0; f < 4; f++)
+        {
+            var free = 1 - pose[f].Press * pose[f].Placed;
+            if (free <= 0) continue;
+            pose[f].Fret += (Math.Clamp(pose[f].Fret, pose.Position - Behind, pose.Position + Fingers - 1 + Stretched + Behind) - pose[f].Fret) * free;
+            for (var g = 0; g < 4; g++)
+            {
+                var firm = g == f ? 0 : pose[g].Press * pose[g].Placed * free;
+                if (firm <= 0) continue;
+                var (low, high) = g > f ? (frets[g] - (g - f) - Stretched, frets[g]) : (frets[g], frets[g] + (f - g) + Stretched);
+                pose[f].Fret += (Math.Clamp(pose[f].Fret, low, high) - pose[f].Fret) * firm;
+            }
+        }
         // The picking hand on the neck: there for a whole visit, one smooth way there and one back.
         pose.Tap = default;
         var v = GuitarChart.LowerBound(_visits, time, static x => x.Back);
@@ -189,19 +228,6 @@ public sealed class HandMotion
             pose.Tap.Placed = (float)Math.Clamp(Ease((time - visit.Leave) / (visit.Arrive - visit.Leave)) * (1 - Ease((time - visit.Depart) / (visit.Back - visit.Depart))), 0, 1);
         }
 
-        // The hand's place: it shifts to each position just before it is needed.
-        pose.Position = 1;
-        if (_positions.Length > 0)
-        {
-            var i = Math.Max(0, GuitarChart.LowerBound(_positions, time + 1e-9, static p => p.Time) - 1);
-            pose.Position = _positions[i].Fret;
-            if (i + 1 < _positions.Length && time >= _positions[i].Time)
-            {
-                var next = _positions[i + 1];
-                var (from, to) = ShiftOver(_positions[i], next);
-                pose.Position += (next.Fret - _positions[i].Fret) * (float)Ease((time - from) / Math.Max(1e-6, to - from));
-            }
-        }
 
         // The grip: eased in ahead of the passage that needs it, the one more needed taking over.
         pose.High = Gripping(_grips[(int)Grip.High], time);

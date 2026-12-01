@@ -131,6 +131,12 @@ if (Value("--song") is { } songPath)
         // And where the hand jerks: the knuckles' way and the hand's turn from one frame to the next at 60 frames a
         // second (world units, a fret low on the neck is about 1; degrees).
         var jerks = new List<(double At, float Moved, float Turned)>();
+        // And where it starts or stops at a stroke: its velocity changing by more than this from one frame to the next
+        // (world units a frame: from rest to 15 units a second within a sixtieth). Quick moves the music asks for (a
+        // slide of twelve frets) are jerks above but not this: they speed up and slow down.
+        const float Kick = 0.25f;
+        var kicks = new List<(double At, float By)>();
+        var (wasVelocity, wasMoving) = (default(System.Numerics.Vector3), false);
         var (was, wasAcross, wasThere) = (default(System.Numerics.Vector3), default(System.Numerics.Vector3), false);
         // And how restless the free fingers are: a fingertip that doesn't press, against the hand's knuckles. How far it
         // travels a second, how often it turns back (off the strings and on again, or along the neck) and its
@@ -161,6 +167,9 @@ if (Value("--song") is { } songPath)
                 var moved = System.Numerics.Vector3.Distance(highway.HandKnuckles, was);
                 var turned = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(highway.HandAcross, wasAcross), -1, 1)) * 180 / MathF.PI;
                 if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
+                var velocity = highway.HandKnuckles - was;
+                if (wasMoving && (velocity - wasVelocity).Length() > Kick) kicks.Add((t, (velocity - wasVelocity).Length()));
+                (wasVelocity, wasMoving) = (velocity, true);
                 if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
             }
             if (there && wasThere && t >= from)
@@ -196,9 +205,11 @@ if (Value("--song") is { } songPath)
                 (wasTips[f], wasMoves[f]) = (tip, move);
                 steady[f]++;
             }
+            if (!(there && wasThere)) wasMoving = false;
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
         }
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
+        Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
         string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]
             : $"finger {j / 4 + 1}'s {new[] { "spread", "knuckle", "middle joint", "end joint" }[j % 4]}";

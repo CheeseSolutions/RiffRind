@@ -235,7 +235,8 @@ public static partial class FingeringPlanner
                     // along (heard as a slide, which the chart would say).
                     if (across == 0 && was.Fret != note.Fret && since < 2 * Hurry && was.Struck >= from.Time - Chart.Together && to.Count == 1 && !to.Free) cost += Slip;
                     // The finger that has bent a string doesn't go over to the next one at the same fret.
-                    if (beside && notes[was.Note].MaxBend > 0 && note.MaxBend <= 0) cost += BendHop;
+                    // (Straight from the bend: once another finger has played, the string is back and so is the finger.)
+                    if (beside && notes[was.Note].MaxBend > 0 && note.MaxBend <= 0 && was.Struck >= from.Time - Chart.Together) cost += BendHop;
                 }
 
                 // The other fingers: in fret order with where they just were, a string keeping its finger.
@@ -251,7 +252,7 @@ public static partial class FingeringPlanner
                     {
                         if (Math.Sign(finger - g) * Math.Sign(apart) < 0) cost += Crossed * weight;
                         // (And within reach of each other, as if held together: the hand doesn't open and close note by note.)
-                        else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
+                        else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 && recent ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
                         if (apart == 0 && Math.Sign(note.String - other.String) * Math.Sign(finger - g) < 0) cost += Order * weight;
                         // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
                         // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which

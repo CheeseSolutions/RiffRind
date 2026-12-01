@@ -35,6 +35,31 @@ public class HandMotionTests
         }
     }
 
+    /// <summary>One hand: while a finger presses, no other finger is on the far side of it or further than a hand
+    /// stretches, however far along the neck its next note is; and the hand doesn't leave before its last note there.</summary>
+    [Fact]
+    public void Fingers_go_to_a_far_position_with_the_hand_not_ahead_of_it()
+    {
+        // A finger holds the 15th fret; three quarters of a second later the index plays the 3rd.
+        var chart = Chart(new(1, 3, 12), new(1.25, 3, 15) { Sustain = 0.25 }, new(2, 3, 3), new(2.25, 3, 5));
+        var held = chart.Fingering.Fingers[1] - 1;
+        for (var t = 1.26; t < 1.44; t += 1 / 120.0)
+        {
+            var pose = At(chart, t);
+            Assert.True(pose[held].Press > 0.99f, $"let go at {t:0.000}");
+            Assert.True(pose.Position > 11, $"the hand left at {t:0.000}");
+            for (var f = 0; f < held; f++)
+                if (pose[f].Placed > 0.5f) Assert.InRange(pose[f].Fret, 15 - (held - f) - 1.01f, 15.01f);
+        }
+        // And it gets there in one piece: no finger a hand's stretch ahead of the hand on the way.
+        for (var t = 1.5; t < 2; t += 1 / 120.0)
+        {
+            var pose = At(chart, t);
+            for (var f = 0; f < 4; f++)
+                if (pose[f].Placed > 0.5f) Assert.True(pose[f].Fret - pose.Position is > -1.5f and < 5.5f, $"finger {f + 1} at {pose[f].Fret:0.00}, press {pose[f].Press:0.00}, hand at {pose.Position:0.00}, time {t:0.000}");
+        }
+    }
+
     [Fact]
     public void A_finger_waits_over_its_next_note()
     {

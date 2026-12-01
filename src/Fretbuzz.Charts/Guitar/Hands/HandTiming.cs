@@ -14,14 +14,18 @@ internal static class HandTiming
     public const double Idle = 1.0, Approach = 0.5;
 
     /// <summary>When the hand moves from one position to the <paramref name="next"/>: with time to spare it is there
-    /// before its fingers go to their places; else it arrives with the note.</summary>
+    /// before its fingers go to their places; else it arrives with the note. It doesn't leave before the last note
+    /// it plays where it is has been touched.</summary>
     public static (double From, double To) ShiftOver(in HandShift last, in HandShift next)
     {
-        var gap = next.Time - last.Time;
-        var span = Math.Min(Math.Clamp(0.1 + 0.05 * Math.Abs(next.Fret - last.Fret), 0.15, 0.6), gap);
+        var gap = next.Time - Math.Max(last.Time, Math.Min(next.Free + Touch, next.Time));
+        var span = Math.Min(ShiftSpan(next.Fret - last.Fret), gap);
         var early = Math.Clamp(gap - span - 0.3, 0, Approach + 0.1);
         return (next.Time - early - span, next.Time - early);
     }
+
+    /// <summary>How long the hand takes over so many frets when it has the time.</summary>
+    public static double ShiftSpan(int frets) => Math.Clamp(0.1 + 0.05 * Math.Abs(frets), 0.15, 0.6);
 
     /// <summary>How long a finger takes from one place to another: longer for further, as a hand moves.</summary>
     // (To another string a finger lifts off and comes down again: that takes longer than moving along one.)

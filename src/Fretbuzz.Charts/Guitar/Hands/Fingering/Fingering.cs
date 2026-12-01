@@ -6,7 +6,11 @@ using Fretbuzz.Songs;
 namespace Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>The fretting hand's index finger is at <see cref="Fret"/> from <see cref="Time"/> (a finger per fret from there).</summary>
-public readonly record struct HandShift(double Time, int Fret);
+public readonly record struct HandShift(double Time, int Fret)
+{
+    /// <summary>From when the hand may go there: the last thing it plays where it was before (or a slide's start).</summary>
+    public double Free { get; init; } = double.NegativeInfinity;
+}
 
 /// <summary>
 /// How a chart is fingered (the ghost hands, the tab's finger digits): a finger per note and where the fretting hand

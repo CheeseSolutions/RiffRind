@@ -131,7 +131,7 @@ public static partial class FingeringPlanner
                 }
                 if (positions.Count == 0 || positions[^1].Fret != hold.Position) positions.Add(new HandShift(e.Time, hold.Position));
                 // (Where a slide takes the hand, unless other notes are played before it gets there.)
-                if (e.Slide != 0 && hold.Position + e.Slide >= 1 && (n + 1 >= _events.Count || e.SlideEnd <= _events[n + 1].Time)) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide));
+                if (e.Slide != 0 && hold.Position + e.Slide >= 1 && (n + 1 >= _events.Count || e.SlideEnd <= _events[n + 1].Time)) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide) { Free = e.Time });
             }
             // The held shapes: every finger is down from the shape's start to its end, a finger on several strings
             // lies across them. (Not while its string still plays something else.)
@@ -158,7 +158,23 @@ public static partial class FingeringPlanner
                 // (A slide starts at its note.)
                 if (notes[i].SlideTarget <= 0) heldFrom[i] = Math.Min(notes[i].Time, from);
             }
-            return new Fingering(fingers, _picking, fromChart, [.. positions.OrderBy(p => p.Time)], heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach, Style = style };
+            // From when the hand may leave for each position: once the notes it frets where it is are done, held
+            // shapes and all; their whole length where the shift still has its time, else from the last one's touch.
+            // (A slide's shift is the slide: from its start.)
+            var shifts = positions.OrderBy(p => p.Time).ToArray();
+            for (var p = 1; p < shifts.Length; p++)
+            {
+                if (!double.IsNegativeInfinity(shifts[p].Free)) continue;
+                var (last, rung) = (double.NegativeInfinity, double.NegativeInfinity);
+                for (var i = GuitarChart.LowerBound(notes, shifts[p].Time - 1e-9, static n => n.Time) - 1; i >= 0 && notes[i].Time >= shifts[p - 1].Time - 1e-9; i--)
+                {
+                    if (fingers[i] < 1) continue;
+                    last = Math.Max(last, notes[i].Time);
+                    rung = Math.Max(rung, Math.Max(notes[i].Time + notes[i].Sustain, heldUntil[i]));
+                }
+                shifts[p] = shifts[p] with { Free = Math.Max(last, Math.Min(rung, shifts[p].Time - HandTiming.ShiftSpan(shifts[p].Fret - shifts[p - 1].Fret))) };
+            }
+            return new Fingering(fingers, _picking, fromChart, shifts, heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach, Style = style };
         }
     }
 

@@ -359,6 +359,17 @@ if (args.Contains("--fingering"))
         var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
         var before = pose;
         chart.Hands.At(from, ref before);
+        // --motion --trace: the pose itself, a line a sixtieth of a second (the hand's position, then fret, string,
+        // placed and press per finger).
+        if (args.Contains("--trace"))
+        {
+            for (var t = from; t < Math.Min(to, song.Length); t += 1 / 60.0)
+            {
+                chart.Hands.At(t, ref pose);
+                Console.WriteLine($"  {t,8:0.000}  at {pose.Position,5:0.00}  " + string.Join("  ", Enumerable.Range(0, 4).Select(f => $"{pose[f].Fret,5:0.00} s{pose[f].String,4:0.0} {pose[f].Placed:0.00}/{pose[f].Press:0.00}")));
+            }
+            return;
+        }
         int fast = 0, crossed = 0;
         double lastFast = -1, lastCross = -1;
         for (var t = from + 0.005; t < Math.Min(to, song.Length); t += 0.005)

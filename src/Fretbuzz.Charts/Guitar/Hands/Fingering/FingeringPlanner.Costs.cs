@@ -118,7 +118,7 @@ public static partial class FingeringPlanner
     /// <summary>Two fingers stretched apart one after the other in a passage cost this share of the stretch held
     /// together; a stretch counts up to <see cref="MostStrain"/> times what the pair reaches.</summary>
     private const float InTurn = 0.4f;
-    /// <summary>Ring and little finger stretched apart in turn weigh this much instead of <see cref="WeakPair"/>: a
+    /// <summary>Ring and little finger stretched apart from one note to the next weigh this much instead of <see cref="WeakPair"/>: a
     /// whole step between them is what a hand spreads its first two fingers to avoid (three notes a string: 1-2-4).</summary>
     private const float RingLittle = 3f;
     private const double MostStrain = 2;

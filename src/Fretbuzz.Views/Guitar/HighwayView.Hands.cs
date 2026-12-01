@@ -70,6 +70,9 @@ public sealed partial class HighwayView
     private HandPose _handPose;
     private PluckPose _pickPose;
     private float _handPresence, _tapping, _restString = 2.5f, _frettingTurn;
+    /// <summary>Where along the neck the fretting hand's fingers had their places last frame (their claims' mean, on
+    /// the highway), which the palm travels with.</summary>
+    private float _fingersAlong = float.NaN;
     // Where each neck hand's knuckles were last frame: the palm follows its fingers smoothly (a hand has weight).
     private Vector3 _frettingKnuckles;
     /// <summary>The hands' skeleton (<see cref="ViewOptions.HandSize"/>).</summary>
@@ -759,6 +762,14 @@ public sealed partial class HighwayView
         }
         tips = squeezed[..4];
         nears = squeezed[4..];
+        // The palm travels with its fingers: as far along the neck as their places went since the last frame, the lag
+        // below working on what is left (the palm's place about them). Lagging the fingers themselves left it behind
+        // by a fret and more in a quick shift, to be fetched in one frame when the first finger pressed.
+        var (fingersAlong, claimed) = (0f, 0f);
+        for (var f = 0; f < 4; f++) (fingersAlong, claimed) = (fingersAlong + claims[f] * tips[f].X, claimed + claims[f]);
+        fingersAlong = float.Lerp(centre, fingersAlong / MathF.Max(claimed, 1e-3f), MathF.Min(1, claimed));
+        if (there && _handFollow < 1 && !float.IsNaN(_fingersAlong)) last.X += fingersAlong - _fingersAlong;
+        _fingersAlong = fingersAlong;
         if (there) last.X = centre + (last.X - centre) / stretch;
         var edge = new Vector3(0, Options.LowStringOnTop ? -1 : 1, 0); // from the strings past the hand's edge
         // A bend's push, as the fingers have it: how far across the neck the pressing fingers' strings are pushed
