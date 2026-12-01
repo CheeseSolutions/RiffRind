@@ -224,7 +224,9 @@ public static partial class FingeringPlanner
                     var beside = was.Fret == note.Fret && across > 0 && across <= StringGap;
                     // One finger hopping to another string in a hurry (in a line of single notes; a chord change moves
                     // every finger anyway). A roll onto the neighbouring string at the same fret is easier.
-                    if (across > 0 && since < Hurry && to.Count == 1) cost += beside ? Hop * style.Roll : Hop;
+                    // (Consecutive notes, as the rule has it: with another finger's note between them the finger has had
+                    // its time to go over.)
+                    if (across > 0 && since < Hurry && to.Count == 1 && was.Struck >= from.Time - Chart.Together) cost += beside ? Hop * style.Roll : Hop;
                     // One finger for two frets of a string in a row, in a line with nothing between them: it has to slip
                     // along (heard as a slide, which the chart would say).
                     if (across == 0 && was.Fret != note.Fret && since < 2 * Hurry && was.Struck >= from.Time - Chart.Together && to.Count == 1 && !to.Free) cost += Slip;
@@ -245,8 +247,13 @@ public static partial class FingeringPlanner
                     {
                         if (Math.Sign(finger - g) * Math.Sign(apart) < 0) cost += Crossed * weight;
                         // (And within reach of each other, as if held together: the hand doesn't open and close note by note.)
-                        else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 2 ? WeakPair : 1);
+                        else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
                         if (apart == 0 && Math.Sign(note.String - other.String) * Math.Sign(finger - g) < 0) cost += Order * weight;
+                        // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
+                        // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
+                        // leaves its finger pushed aside.)
+                        if (apart == 0 && b.Position == other.Position && note.String != notes[other.Note].String
+                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing) && notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0) cost += SameFret * weight;
                     }
                     if (g != led) continue;
                     // A string keeps its finger when the hand moves along it in a quick change; the same note struck

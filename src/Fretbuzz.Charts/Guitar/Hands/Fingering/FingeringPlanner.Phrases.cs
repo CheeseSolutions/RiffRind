@@ -35,6 +35,18 @@ public static partial class FingeringPlanner
                     && (lowest < 0 || FretHand.Places(frets[on], fingers[on], frets[lowest], fingers[lowest]))) lowest = on;
             list[s] = new HeldShape(start, end, frets, fingers, lowest < 0 ? 0 : Math.Max(1, FretHand.Position(frets[lowest], fingers[lowest])));
         }
+        // A shape written inside a longer one that has its fingers too (part of a chord strummed by itself while the
+        // chord is held) is that shape's hand: the hand doesn't go to where the part alone would have it.
+        for (var s = 0; s < list.Length; s++)
+            for (var t = 0; t < list.Length; t++)
+            {
+                if (t == s || list[t].Position <= 0 || list[t].Start > list[s].Start + ShapeSlack || list[t].End < list[s].End - ShapeSlack) continue;
+                var part = list[s].End - list[s].Start < list[t].End - list[t].Start;
+                for (var on = 0; on < list[s].Frets.Length && part; on++)
+                    if (list[s].Frets[on] > 0 && on < list[s].Fingers.Length && list[s].Fingers[on] >= 1)
+                        part = on < list[t].Frets.Length && on < list[t].Fingers.Length && list[t].Frets[on] == list[s].Frets[on] && list[t].Fingers[on] == list[s].Fingers[on];
+                if (part) { list[s] = list[s] with { Position = list[t].Position }; break; }
+            }
         var of = new int[notes.Length];
         var active = new List<int>();
         var next = 0;

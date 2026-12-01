@@ -145,12 +145,17 @@ public static partial class FingeringPlanner
                     // fret below them and up to their lowest fret (tucked in).
                     for (var position = Math.Max(1, fret - finger); position <= fret; position++)
                     {
-                        var idle = position == fret ? Tucked : 0f;
+                        // (Fingers held together sit as their shape has them, two on one fret and all: only how far
+                        // the idle index is from them counts. A single note is in the hand's frame, a finger per fret
+                        // from the index: a finger under its own fret is tucked in; one past it reaches, which the
+                        // ring and little finger do gladly and the middle finger where the hand is spread.)
+                        var idle = set.Length > 1 && position == fret ? TuckedShape : 0f;
                         var fits = true;
                         for (var m = 0; m < set.Length && fits; m++)
                         {
                             fits = reach.Fits(position, 1, notes[set[m]].Fret, assigned[m]);
-                            idle += Lean * Math.Abs(FretHand.Position(notes[set[m]].Fret, assigned[m]) - position);
+                            var off = FretHand.Position(notes[set[m]].Fret, assigned[m]) - position;
+                            idle += set.Length > 1 ? Lean * Math.Abs(off) : off < 0 ? Tucked * -off : (assigned[m] == 2 ? MiddleReach : Lean) * off;
                         }
                         if (fits) found.Add(new Hold(position, set, copy, cost + idle));
                     }

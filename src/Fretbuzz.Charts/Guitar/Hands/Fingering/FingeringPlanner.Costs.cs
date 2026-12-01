@@ -25,10 +25,12 @@ public static partial class FingeringPlanner
     private const float OneFretOrder = 0.8f;
     /// <summary>The index reaching a fret back from where the hand is, without the hand moving.</summary>
     private const float IndexBack = 0.9f;
-    /// <summary>No index finger down: the hand is wherever the index would be within its reach of the others. Per
-    /// fret a finger is away from a finger per fret above the index (the frame a hand rests in), and with the lowest
-    /// finger on the index's own fret (tucked in).</summary>
-    private const float Lean = 0.1f, Tucked = 0.3f;
+    /// <summary>No index finger down: the hand is wherever the index would be within its reach of the others. The
+    /// hand's frame is a finger per fret from the index: per fret a finger plays under its own fret (tucked in: the
+    /// middle finger on the index's fret), per fret the middle finger reaches past its own (a whole step from the
+    /// index is the ring finger's), and per fret the ring or little finger does (the rock hand's extension). Fingers
+    /// held together with the index tucked in at their lowest fret: <see cref="TuckedShape"/>.</summary>
+    private const float Tucked = 0.7f, MiddleReach = 0.9f, Lean = 0.1f, TuckedShape = 0.3f;
     /// <summary>A hold wider than a hand (the planner's last resort): spread over the fingers.</summary>
     private const float WiderThanAHand = 4f;
     /// <summary>A chart's own fingers are trusted this much further than a hand stretches (a big hand's).</summary>
@@ -110,9 +112,15 @@ public static partial class FingeringPlanner
     /// <summary>Fingers crossing from one note to the next in a passage; on one fret, the lower string not under the
     /// lower finger. Against a note before the last one, <see cref="Earlier"/> times that.</summary>
     private const float Crossed = 2f, Order = 0.5f, Earlier = 0.5f;
+    /// <summary>A fret that another finger just played on another string, the hand staying: the frame gives a fret
+    /// one finger (more than a roll onto the next string costs the rock hand, less than one costs the classical).</summary>
+    private const float SameFret = 0.6f;
     /// <summary>Two fingers stretched apart one after the other in a passage cost this share of the stretch held
     /// together; a stretch counts up to <see cref="MostStrain"/> times what the pair reaches.</summary>
     private const float InTurn = 0.4f;
+    /// <summary>Ring and little finger stretched apart in turn weigh this much instead of <see cref="WeakPair"/>: a
+    /// whole step between them is what a hand spreads its first two fingers to avoid (three notes a string: 1-2-4).</summary>
+    private const float RingLittle = 3f;
     private const double MostStrain = 2;
     /// <summary>The same note struck again under another finger (per note the shape keeps).</summary>
     private const float Restruck = 1f;

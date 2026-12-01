@@ -207,6 +207,36 @@ if (args.Contains("--fingering"))
             Console.WriteLine($"{played.Info.Artist} - {played.Info.Title} / {t.Name} ({t.Kind.ToString().ToLowerInvariant()}): pick {pick} (down {down}, up {up}, quick repeats {same}), fingers {fingers} (thumb {thumb}); {modes}");
         }
     }
+    // --fingering <song> --lint (or --sample <list> --lint): what is plainly odd in each part's fingering as the game
+    // shows it (FingeringLint), counted by kind; --list: where.
+    var odd = new int[Enum.GetValues<Fretbuzz.Charts.Guitar.Hands.Oddity>().Length];
+    var linted = 0;
+    void Lint(Song played)
+    {
+        foreach (var t in played.GuitarParts())
+        {
+            var c = new GuitarChart(played, t, hand, style);
+            var found = Fretbuzz.Charts.Guitar.Hands.FingeringLint.Find(c.Notes, c.Fingering, c.NextOnString);
+            linted += c.Notes.Length;
+            foreach (var f in found) odd[(int)f.Kind]++;
+            Console.WriteLine($"{played.Info.Artist} - {played.Info.Title} / {t.Name}: {c.Notes.Length} notes, " + string.Join(", ", found.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key.ToString().ToLowerInvariant()} {g.Count()}")));
+            if (args.Contains("--list"))
+                foreach (var f in found)
+                    Console.WriteLine($"    {f.Time,8:0.000} {f.Kind.ToString().ToLowerInvariant(),-9}" + (f.Note >= 0 ? $" s{c.Notes[f.Note].String} f{c.Notes[f.Note].Fret} finger {c.Fingering.Fingers[f.Note]}{(c.Fingering.FromChart[f.Note] ? "*" : "")} hand at {c.Fingering.PositionAt(f.Time)}" : "")
+                        + (f.Other >= 0 ? $"  after s{c.Notes[f.Other].String} f{c.Notes[f.Other].Fret} finger {c.Fingering.Fingers[f.Other]}{(c.Fingering.FromChart[f.Other] ? "*" : "")}" : ""));
+        }
+    }
+    if (args.Contains("--lint"))
+    {
+        if (Array.IndexOf(args, "--sample") is var li and >= 0)
+        {
+            var songs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz", "Songs");
+            foreach (var name in File.ReadLines(args[li + 1]).Where(l => l.Trim().Length > 0)) Lint(formats.OpenAsPlayed(Path.Combine(songs, name.Trim())));
+        }
+        else Lint(OpenForFingering(rest[0]));
+        Console.WriteLine($"in all: {linted} notes, " + string.Join(", ", Enum.GetValues<Fretbuzz.Charts.Guitar.Hands.Oddity>().Select(k => $"{k.ToString().ToLowerInvariant()} {odd[(int)k]}")));
+        return;
+    }
     if (args.Contains("--plucking"))
     {
         if (Array.IndexOf(args, "--sample") is var pi and >= 0)

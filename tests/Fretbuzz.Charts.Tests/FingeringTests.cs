@@ -18,6 +18,32 @@ public class FingeringTests
     /// <summary>Notes a quarter of a second apart: (string, fret) pairs.</summary>
     private static GuitarNote[] Run(params (int String, int Fret)[] notes) => [.. notes.Select((n, i) => new GuitarNote(1 + i * 0.25, n.String, n.Fret))];
 
+    /// <summary>One note struck over and over is under the finger the hand's place gives it, whatever finger the
+    /// same note has in another passage (Hurricane's intro took the middle finger a later lick has there).</summary>
+    [Fact]
+    public void A_repeated_note_keeps_its_own_finger_whatever_it_has_elsewhere()
+    {
+        var notes = new List<GuitarNote>();
+        for (var k = 0; k < 12; k++) notes.Add(new(1 + k * 0.125, 3, 9));
+        // Later, at another place on the neck, the same note is the middle finger's, many times.
+        for (var r = 0; r < 6; r++)
+            foreach (var (k, fret) in new[] { 8, 9, 9, 9, 9, 10, 9, 9, 9 }.Index()) notes.Add(new(10 + r * 2 + k * 0.125, 3, fret));
+        var f = Plan([.. notes]);
+        Assert.All(f.Fingers[..12].ToArray(), finger => Assert.Equal(1, finger));
+    }
+
+    /// <summary>Within one position a fret is one finger's on every string, and a whole step above the index is the
+    /// ring finger's: a blues run down the box (15-12, 15-12, 14-12, 14-12).</summary>
+    [Fact]
+    public void A_fret_keeps_its_finger_across_the_strings()
+    {
+        var f = Plan([.. Run((4, 15), (4, 12), (3, 15), (3, 12), (2, 14), (2, 12), (1, 14), (1, 12)).Select(n => n with { Time = 1 + (n.Time - 1) * 0.4 })]);
+        var fingers = f.Fingers.ToArray();
+        Assert.Equal(fingers[0], fingers[2]);
+        Assert.Equal(3, fingers[4]);
+        Assert.Equal(3, fingers[6]);
+    }
+
     [Fact]
     public void A_pentatonic_box_is_a_finger_per_fret()
     {

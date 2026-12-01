@@ -56,7 +56,12 @@ public static partial class FingeringPlanner
                     whole = k == 0 || _events[start + k].Time - _events[start + k - 1].Time <= FigureGap;
                     figure = figure * 1000003 + own[start + k];
                 }
-                if (!whole) continue;
+                // (One note struck again and again is no figure: it says nothing about the hand, which is wherever the
+                // music around it has it. Hurricane's intro, one note under the index, took the middle finger a later
+                // passage has on that note.)
+                var one = true;
+                for (var k = 1; k < FigureEvents && one; k++) one = own[start + k] == own[start];
+                if (!whole || one) continue;
                 for (var k = 0; k < FigureEvents; k++)
                     if (_events[start + k] is { Fixed: false, Struck.Length: 1 }) keys[start + k].Add(figure * FigureEvents + k);
             }
