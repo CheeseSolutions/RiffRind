@@ -195,14 +195,14 @@ Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, I
 | ... notes struck together (37 142) | 81.8 % | 83.1 % | 98.9 % | 96.6 % |
 | ... bends (106) | 84.9 % | 89.6 % | 100 % | 100 % |
 | ... hammer-ons and pull-offs (306) | 49.7 % | 98.0 % | 50 % of 6 | 50 % |
-| A finger per fret from the chart's hand position | 70.15 % | 73.14 % | 65.61 % | 69.96 % |
-| Hand within a fret of the chart's | 94.68 % | 94.81 % | 99.03 % | 99.40 % |
+| A finger per fret from the chart's hand position | 70.15 % | 73.14 % | 65.61 % | 67.59 % |
+| Hand within a fret of the chart's | 94.68 % | 94.81 % | 99.03 % | 99.48 % |
 | Shifts per 100 notes | 7.0 | 8.1 | 14.0 | 14.1 |
 | ... with a guide finger | 68.0 % | 58.8 % | 56.9 % | 54.2 % |
 | ... over an open string or a pause | 18.6 % | 21.7 % | 25.0 % | 24.2 % |
-| Finger travel, mm a note | 10.6 | 11.1 | 18.5 | 19.1 |
-| Hops per 100 notes | 1.12 | 1.26 | 0.67 | 0.67 |
-| Repeated figures fingered alike | 82.8 % | 92.0 % | 71.4 % | 95.8 % |
+| Finger travel, mm a note | 10.6 | 11.1 | 18.5 | 19.2 |
+| Hops per 100 notes | 1.12 | 1.26 | 0.67 | 0.74 |
+| Repeated figures fingered alike | 82.8 % | 92.0 % | 71.4 % | 94.4 % |
 | Technique violations | 7 | 5 | 0 | 0 |
 | `--check` faults (sample) | 94 | 98 | | |
 
