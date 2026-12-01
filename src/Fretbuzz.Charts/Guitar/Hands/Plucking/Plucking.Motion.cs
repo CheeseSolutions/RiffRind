@@ -16,6 +16,8 @@ public struct PluckFinger
     /// <summary>1: the attack is a slap (the thumb's side struck onto the string from off it, bouncing back) or a
     /// pop (the finger hooked under the string and pulled away from the board), not a pluck across.</summary>
     public float Strike;
+    /// <summary>1: it rests on its string as the hand's anchor and plays nothing (a bassist's thumb).</summary>
+    public float Anchor;
 }
 
 /// <summary>The picking hand at a moment (<see cref="Plucking.At"/>).</summary>
@@ -101,6 +103,7 @@ public sealed partial class Plucking
     private readonly Attack[][] _fingers = new Attack[4][];
     private Attack[] _plucked = [];
     private bool[] _ringPlucks = [];
+    private Attack[] _set = [];
     private int _strings;
 
     private void Prepare(int strings)
@@ -110,6 +113,7 @@ public sealed partial class Plucking
         _plucked = [.. Attacks.Where(a => a.With != PluckWith.Pick)];
         for (var f = 0; f < 4; f++)
             _fingers[f] = [.. Attacks.Where(a => FingerOf(a.With) == f)];
+        _set = [.. _plucked.Where(a => FingerOf(a.With) >= 1)];
         // Per stretch of one mode: whether the ring finger plucks in it (else it may brace the hand).
         _ringPlucks = new bool[Modes.Length];
         foreach (var a in _fingers[3]) _ringPlucks[Math.Max(0, GuitarChart.LowerBound(Modes, a.Time + 1e-9, static m => m.From) - 1)] = true;
@@ -124,6 +128,11 @@ public sealed partial class Plucking
         PluckWith.Ring or PluckWith.Little => 3,
         _ => -1,
     };
+
+    /// <summary>The index finger's string with the hand's set of fingers where an attack has it: the attack's
+    /// finger on its string, the others on the strings beside it (a bass: the string played).</summary>
+    private float SetAt(in Attack a) =>
+        Style.Rakes ? a.LowString : Math.Clamp((a.Up ? a.HighString : a.LowString) - (FingerOf(a.With) - 1), 1, Math.Max(1, _strings - 3));
 
     /// <summary>The mode at <paramref name="time"/> (the first one before any).</summary>
     public PluckMode ModeAt(double time) => Modes[Math.Max(0, GuitarChart.LowerBound(Modes, time + 1e-9, static m => m.From) - 1)].Mode;
@@ -153,14 +162,19 @@ public sealed partial class Plucking
         Picked(time, ref pose);
         Played(time, ref pose);
         for (var f = 0; f < 4; f++) Plucked(_fingers[f], f, time, ref pose[f]);
-        // Where the hand is: a guitar's stays over its strings; a bass's goes with what it plays.
+        // Where the hand is: its set of fingers moves across the strings with what they play (a guitarist's
+        // index, middle and ring on three neighbouring strings, moved down for a chord on inner strings; a bassist's
+        // hand goes with every string change). The thumb's notes don't move it.
         pose.Home = Home(1, _strings);
-        if (Style.Rakes && _plucked.Length > 0)
+        if (_set.Length > 0)
         {
-            var n = GuitarChart.LowerBound(_plucked, time + 1e-9, static a => a.Time);
-            float last = _plucked[Math.Max(0, n - 1)].LowString, next = _plucked[Math.Min(n, _plucked.Length - 1)].LowString;
-            pose.Home = n < _plucked.Length ? float.Lerp(last, next, (float)Ease(1 - (_plucked[n].Time - time - Plant) / HomeFollows)) : last;
+            var n = GuitarChart.LowerBound(_set, time + 1e-9, static a => a.Time);
+            float last = SetAt(_set[Math.Max(0, n - 1)]), next = SetAt(_set[Math.Min(n, _set.Length - 1)]);
+            pose.Home = n < _set.Length ? float.Lerp(last, next, (float)Ease(1 - (_set[n].Time - time - Plant) / HomeFollows)) : last;
         }
+        // A bassist's thumb is the hand's anchor: it rests on the string below the one played (on the pickup for
+        // the lowest), and moves with the hand ("floating thumb"; docs/fingering.md, section 4b).
+        if (Style.Rakes && _fingers[0].Length == 0) pose.Thumb = new PluckFinger { String = pose.Home - 1, Touch = 1 - pose.Pick, Anchor = 1 };
     }
 
     /// <summary>One plucking finger: over its home string until it has a note; on its way to the note's string as late

@@ -292,4 +292,29 @@ public class PluckingTests
         Assert.Equal("dddddd", Ups(p));
         Assert.True(p.Attacks[3].Force > p.Attacks[2].Force);
     }
+
+    /// <summary>A bassist's thumb anchors the hand a string below the one played and goes with it.</summary>
+    [Fact]
+    public void A_bass_thumb_rests_a_string_below_the_one_played()
+    {
+        var p = Pluck(Line(0.5, (1, 3), (1, 5), (3, 2)), bass: true);
+        var pose = new PluckPose();
+        p.At(1.25, ref pose);
+        Assert.Equal(1, pose.Thumb.Anchor);
+        Assert.Equal(0, pose.Thumb.String, 2);
+        p.At(2.4, ref pose);
+        Assert.Equal(2, pose.Thumb.String, 2);
+    }
+
+    /// <summary>The plucking fingers' set moves down the strings for notes on inner strings.</summary>
+    [Fact]
+    public void The_finger_set_moves_to_inner_strings()
+    {
+        var p = Pluck(Line(0.5, (3, 0), (4, 1), (5, 0), (1, 2), (2, 2), (3, 2)), choice: PluckChoice.Fingers);
+        var pose = new PluckPose();
+        p.At(1.6, ref pose);
+        var high = pose.Home;
+        p.At(3.6, ref pose);
+        Assert.True(pose.Home <= high);
+    }
 }

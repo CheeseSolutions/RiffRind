@@ -551,7 +551,7 @@ public sealed partial class HighwayView
         {
             ref readonly var finger = ref _pickPose[f];
             // (Middle and ring pluck in hybrid picking too, beside the pick.)
-            var shown = (float)Easing.Smooth(MathF.Max(finger.Touch, finger.Pull) * 1.5f) * (f >= 2 ? MathF.Max(fingers, _pickPose.Hybrid) : fingers) * _handPresence;
+            var shown = (1 - finger.Anchor) * (float)Easing.Smooth(MathF.Max(finger.Touch, finger.Pull) * 1.5f) * (f >= 2 ? MathF.Max(fingers, _pickPose.Hybrid) : fingers) * _handPresence;
             if (shown <= 0.01f) continue;
             var on = Math.Clamp((int)MathF.Round(finger.String), 0, strings - 1);
             FingerLabel(PluckLetters[f], _pluckAt[f], _pluckAt[f], LabelRadius(on, strings, _pluckAt[f].X), shown);
