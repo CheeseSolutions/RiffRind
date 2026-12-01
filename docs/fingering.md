@@ -168,6 +168,160 @@ the thumb, and are divided on holding a chord under an arpeggio (hold and let ri
 a bass voice under a melody, ringing arpeggios with skips speak for fingers or hybrid; fast runs on one string,
 tremolo, palm-muted eighths, pinch harmonics and full strums for a pick. Chosen per section, not per bar.
 
+## 4b. Technique by technique: how it is played (second round, 2026-12-01)
+
+Read after the user found that the first round had carried most techniques and the picking hand's posture over from
+Hands 4 without looking them up. **[P]**: read on the page; **[SN]**: seen only in a search summary (page blocked);
+**[INF]**: derived here, not read. Sources by short name; URLs in the list at the end of this section.
+
+**Bends.**
+- Finger: the ring finger most often; the middle with the index behind; the index alone ("brute strength", the thumb
+  gives the counterforce, no helpers); the little finger hardest, with every spare finger behind it [P: GW-bend, GP-hour].
+- Helpers: one or two fingers behind on the same string, kept together [P: GW-bend, GW-Timmons].
+- Thumb hooked over the top edge as the anchor; the side of the index's knuckle pressed against the neck's lower edge
+  is the fulcrum [P: GP-master, MR-bends, GW-bend, GW-Timmons].
+- Motion: "an upward twist of the wrist"; the fingers keep their shape, "your wrist does the work" [P: GW-bend].
+- Direction: go where there is room. Low E and A are pulled toward the floor, the others pushed toward the ceiling
+  [P: GP-master]; Wikipedia has strings 6-4 down, 3-1 up; physics doesn't care [R: Grimes 2014]. Built: the two
+  lowest strings pulled, the others pushed; a barre across two strings may pull (GP-hour: slips less) **[EST: pushed
+  like its strings]**.
+- Neighbours: the fingertip's pad lies angled, touching the lower strings as a mute; the index rests against the
+  underside of the next lower string [P: MR-clean, GP-master]. Whether strings ride under or ahead of the tips: not found.
+- Pre-bend: bent silently, then picked. Ending: held, vibrato, or released; silenced by loosening the grip without
+  lifting [P: GP-hour, GP-master].
+- Limits: 1-2 semitones common, 3-5 for the skilled; more mid-neck than at the nut [P: Wikipedia, Finger vibrato].
+- Travel: no source gives millimetres. **[INF]** for a plain .010 string from Grimes' modulus: about 10 mm a half
+  step and 19 mm a whole step at fret 12, 14 mm a whole step at fret 3, 9 mm at fret 1 (order of magnitude).
+- Double-stop bend: a finger each or, more often, one finger across both; strings stay parallel; unequal bends with
+  ring and little finger (Knopfler) [P: GP-hour, GP-master, GW-Knopfler].
+- Unison bend: strings 2-3: ring bends G, index holds B; strings 1-2: index holds the high E, ring or little finger
+  bends B; the index's string must not move. Oblique bend: the still note under the ring or little finger [P: GP-hour].
+
+**Vibrato.**
+- Rock: from the wrist (less often the forearm; Clapton from the elbow), the fingers only keep the string on the
+  fret; the index's knuckle locked under the neck as the pivot; bass strings pulled down, the first string pushed,
+  the middle ones toward the middle of the board [P: PG-vibrato, MR-vibrato, GW-vibrato].
+- B.B. King: the index frets, the others fan out, the thumb lets go; the wrist rotates [P: GW-vibrato].
+- On a bent note: release about a quarter step and re-bend; below the target, never above [P: GP-master].
+- Classical: the fingertip rocks along the string within the fret, with the palm; sharp and flat [P: Wikipedia CGT].
+- Rates: about 5 Hz typical for strings [R: Özaslan, citing Järveläinen]; three guitarists asked for slow/moderate/
+  fast: 1.5-2.0 / 2.6-2.7 / 3.6-5.4 Hz, along the string at most 60 cents, across it wider [R: UFMG thesis].
+  Teaching: three or four pulses a beat [P: MR-vibrato].
+
+**Hammer-ons, pull-offs, trills.**
+- Hammer: from about an inch above, working toward half an inch, from the knuckle; speed, not power; the lower
+  finger keeps pressing [SN: Total Guitar, Sweetwater; P: Wikipedia CGT].
+- Pull-off: not lifted: pulled away sideways, toward the floor, so the string is plucked, not bent out of tune; the
+  lower finger already down [P: fretjam; SN: GW].
+- Hammer-on from nowhere: a fret-hand tap leading a string change [P: MR-tapping].
+
+**Slides.** Contact kept, pressure eased so the finger glides, pressed again on arrival; the thumb stays if the
+slide is short and travels, relaxed, if long; a slide in starts two or three frets below with little pressure,
+picked while moving; a slide out eases off toward the nut and lifts after a few frets [P: GW-slide]. Whole shapes
+slide (Knopfler's triads) [P: GW-Knopfler].
+
+**Harmonics.** Natural: touched directly over the wire, not pressed, released right after the stroke; at the 12th
+fret the index may lie across strings [P: MR-harmonics]. Artificial/harp: the fretting hand frets normally, the
+picking hand's index touches 12 (5, 7, 9) frets above and another finger or the thumb plucks [P: Wikipedia CGT].
+Pinch: fretted normally. Tapped harmonics: not found.
+
+**Muting with the fretting hand.** Dead notes and chokes: pressure released, fingers not lifted [P: MR-mute]. The
+underside of a fretting finger mutes the next higher string, its tip the next lower one [P: MR-tapping]. Power
+chord on A and D: a finger touches the low E, the little finger's side the G; the thumb over the top can mute the
+low E [P: how-to-play-electric-guitar, PG-palm].
+
+**Barres.** The index flat, then rolled onto its thumb-side edge, close and parallel to the wire; thumb behind,
+halfway down the neck or lower, opposite the index or between index and ring; wrist low, elbow close to the body;
+the arm pulls back [P: StringKick]. A-shape: the ring finger across strings 4-3-2, muting the first [P: StringKick].
+Partial: the index's end joint collapses across the strings it needs; only the outer strings need pressing
+[P: Niedt-bars]. A roll between neighbouring strings at one fret: one finger lies on both and shifts its pressure
+[P: PG-roll].
+
+**Tapping.** Index or middle finger; with a pick in the hand the middle (the pick stays between thumb and index);
+the thumb rests on the neck's top edge; the tap firm, behind the wire, held; released with a sideways flick, either
+way; the tapping hand's palm mutes the bass strings [P: GW-tap, GW-tap5, MR-tapping].
+
+**Posture, fretting hand.** Classical: thumb straight behind the neck, opposite the index or behind the second
+finger, never over the board; fingertips land square; elbow out at low frets, in at high ones [P: Dummies-LH,
+Wikipedia CGT]. Above the 12th fret the heel of the hand rests on the upper bout [SN: Niedt-high]. Thumb over the
+top is for bends, vibrato and muting the low E; behind for barres and stretches.
+
+**The pick.** On the side of the index's first joint under the thumb's pad; 5-10 mm showing (2-5 for tremolo);
+edge turned 15-20° [P: MR-pick, GW-tremolo]. Four joint motions: elbow, forearm rotation, wrist side to side
+(commonest), wrist flexion [P: GW-anatomy]. Grady's strokes: escaping upward on the upstroke or the downstroke (a
+slanted path; string changes happen on the escaped stroke), double escape (an arc), trapped (parallel to the
+strings: sweeps) [P: Grady]. Excursions and angles: not found.
+- Anchor: the heel lightly on the bridge, or the little finger on the body; floating for strumming [P: MR-pick;
+  SN: forum].
+- Strumming: a constant pendulum, through rests and single notes too [P: PG-palm]; elbow with forearm rotation
+  [R: LSU]; hand displacement 1-17 cm, rotation about ±80°, down faster than up, two players at 120-140 a minute
+  [R: PMC7583031]. The upstroke takes the top half of the strings [SN: Raitt].
+- Palm mute: the fleshy side of the hand at the bridge, just covering the strings; heavier a little toward the
+  pickup; usually down strokes [P: GW-palm].
+- Pinch harmonic: on a downstroke the thumb's side touches right after the pick, little pick showing; the place
+  along the string chooses the harmonic [P: GW-pinch].
+- Sweep: through the string, coming to rest on the next, one motion; down toward the higher strings, up coming
+  back [P: PG-sweep, GW-sweep]. Rake: muted strings dragged through into the note [SN].
+- Tremolo: from the wrist, as little movement as possible [P: GW-tremolo]; Grady accepts the elbow.
+- Hybrid: the pick between thumb and index plays the lower strings downward, middle and ring (rarely the little
+  finger) pluck upward on higher ones, hovering "like spider legs" or resting on their strings [P: GW-hybrid].
+
+**Fingerstyle.** Classical: forearm on the guitar a third of the way from the elbow; wrist straight or slightly
+arched; the thumb in front of the fingers; i, m, a resting on strings 3, 2, 1, loosely curled; the stroke into the
+palm from the large knuckle [P: TICG, Niedt-RH]. Free stroke clears the next string; rest stroke comes to rest on
+it; the thumb often plays rest strokes [P: Siccas]. Planting: the finger on the string before it plucks; one after
+the other, or all at once going up an arpeggio [P: CGC-plant]. Scales alternate i-m; tremolo p-a-m-i [P: Wikipedia CGT].
+- Travis: the thumb alternates basses, light palm damping on the bass strings only; index and middle (ring) the
+  melody [P: PG-Travis, GW-Travis].
+- Knopfler: thumb and first two fingers; the hand rests on the body, braced by the other two fingers; skin, not
+  nail; thumb and second finger together; the thumb four to the bar; thumb on strings 4-5, index on 3, middle on 2,
+  fast lines p-i-m [P: GP-Knopfler, GW-Knopfler2, MR-Knopfler, GW-Knopfler, PG-Knopfler].
+
+**Bass.** Strict i-m rest strokes from the large knuckle, landing on the next lower string; a rake only going from
+a higher to a lower string (one finger through both) [P: cursa, notreble-rake]. Thumb: on the pickup, or moving
+(pickup for E, on E for A, ...), or floating on the strings below [P: cursa, notreble-thumb]. Slap: a wrist flick,
+the thumb's bony side at the end of the fingerboard, bouncing off or going through; pop: the index hooked under D,
+the middle under G, the wrist turning the other way [P: Dummies-slap, PG-slap, GW-slap]. Pick: near the bridge,
+the heel damping [P: TalkingBass].
+
+Sources: GW-bend guitarworld.com/lessons/how-to-bend-guitar-strings · GW-Timmons …/andy-timmons-string-bending ·
+GP-hour guitarplayer.com/technique/string-bending-the-one-hour-workout · GP-master
+guitarplayer.com/lessons/string-bending-masterclass-how-to-make-your-guitar-wail-and-sing-like-the-pros · MR-bends
+musicradar.com/how-to/guitar-lesson-get-started-with-string-bends · MR-clean
+musicradar.com/guitartechniques/how-to-play-perfect-clean-string-bends-494563 · Grimes 2014
+pmc.ncbi.nlm.nih.gov/articles/PMC4108333 · GW-Knopfler guitarworld.com/lessons/dire-straits-mark-knopfler-guitar-lesson ·
+PG-vibrato premierguitar.com/lessons/shake-it-off-everything-you-need-to-know-about-vibrato · MR-vibrato
+musicradar.com/how-to/improve-your-vibrato-in-20-minutes · GW-vibrato
+guitarworld.com/lessons/killer-vibrato-how-master-five-essential-performance-techniques · Wikipedia CGT
+en.wikipedia.org/wiki/Classical_guitar_technique · Özaslan iiia.csic.es/media/publications/ttho.pdf · UFMG thesis
+repositorio.ufmg.br//bitstreams/dae7dfe1-d51f-47d0-b4f0-36ca5f79b096/download · fretjam fretjam.com/pull-off.html ·
+MR-tapping musicradar.com/tuition/guitars/30-day-guitar-challenge-day-29-tapping-masterclass-626706 · GW-slide
+guitarworld.com/lessons/learning-slide-how-legato-technique-can-enhance-your-sound · MR-harmonics
+musicradar.com/how-to/guitar-basics-getting-started-with-natural-harmonics · MR-mute
+musicradar.com/how-to/how-to-improve-your-fret-hand-muting-on-guitar · PG-palm
+premierguitar.com/lessons/beginner/how-to-palm-mute · StringKick stringkick.com/blog-lessons/barre-chords ·
+Niedt-bars douglasniedt.com/Bars-Collapsing-1st-Finger-To-And-From-Bars-Part-2.html · PG-roll
+premierguitar.com/lessons/fretboard-workshop-roll-the-bones · GW-tap
+guitarworld.com/lessons/how-to-two-hand-tap-like-eddie-van-halen · GW-tap5
+guitarworld.com/lessons/5-ways-to-make-two-hand-tapping-work-for-you · Dummies-LH dummies.com (how to position
+your left hand for classical guitar) · MR-pick musicradar.com (do you know that there's a right and wrong way to
+hold a guitar pick) · GW-tremolo guitarworld.com/lessons/getting-started-tremolo-picking · GW-anatomy
+guitarworld.com/lessons/guitar-anatomy-four-fundamental-movements-every-guitarist-should-know · Grady
+troygrady.com/2018/11/16/four-fundamental-pickstrokes-can-you-spot-them · LSU
+repository.lsu.edu/mechanical_engineering_pubs/891 · PMC7583031 pmc.ncbi.nlm.nih.gov/articles/PMC7583031 ·
+GW-palm guitarworld.com/lessons/techniques/palm-muting · GW-pinch guitarworld.com/lessons/techniques/pinch-harmonics ·
+PG-sweep premierguitar.com/lessons/shred/get-started-with-sweep-picking · GW-hybrid guitarworld.com (in-depth
+guide: hybrid picking) · TICG thisisclassicalguitar.com/right-hand-technique-for-classical-guitar · Niedt-RH
+douglasniedt.com/techtiprighthandposition.html · Siccas siccasguitars.com/blogs/stories/rest-stroke-vs-free-stroke-classical-guitar ·
+CGC-plant classicalguitarcorner.com/right-hand-preparation · PG-Travis premierguitar.com/twang-101-travis-picking-essentials ·
+GP-Knopfler guitarplayer.com/players (Mark Knopfler on his picking technique) · MR-Knopfler
+musicradar.com/artists/mark-knopfler-evolution-of-his-fingerpicking-style · PG-Knopfler
+premierguitar.com/lessons/intermediate/mark-knopflers-fingerstyle-finesse · cursa cursa.app (right-hand plucking
+mechanics; thumb anchor and floating thumb) · notreble-rake notreble.com/?p=116495 · Dummies-slap, PG-slap
+premierguitar.com/on-bass-slap-bass-fundamentals, GW-slap guitarworld.com/lessons/techniques/how-to-play-slap-bass ·
+TalkingBass talkingbass.net/bass-technique-pick-for-beginners. A motion-capture set of two-handed guitar playing
+exists (Xu & Wang, SIGGRAPH Asia 2024, arxiv.org/abs/2409.16629); not opened.
+
 ## 5. Could not be read
 
 Sayegh 1989 (paywalled); Radicioni, Anselma & Lombardo 2004; Tuohy & Potter; ElKoura & Singh 2003 (cost details);
