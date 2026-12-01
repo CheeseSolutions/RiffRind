@@ -226,7 +226,7 @@ public sealed partial class HighwayView
     /// <summary>How long a string takes to settle once a bent or shaken note ends.</summary>
     private const double StringRelease = 0.08;
     /// <summary>How long before a pre-bent note its string goes up (at most: not before the note before it ends).</summary>
-    private const double PreBendLead = 0.35;
+    private const double PreBendLead = Charts.Guitar.Hands.HandIntent.PreBendDown - Charts.Guitar.Hands.HandIntent.PreBendAfter; // the plan's clock
     /// <summary>How close a bent string comes to the string it pushes along.</summary>
     private const float PushedGap = 0.06f;
 

@@ -244,7 +244,7 @@ public sealed class HandMotion
             // It lets go when a lower note wants the string, when it has to leave for its next note, or after a while.
             // (With its next note coming soon it stays down until it leaves for it; the same note again: it never lifts.)
             var soon = hasNext && holds[n].Start - on.End <= Idle;
-            var release = Math.Min(on.Cut, soon ? double.MaxValue : on.End + Planted);
+            var release = Math.Min(on.Cut, on.Stopped ? on.End : soon ? double.MaxValue : on.End + Planted);
             var again = false;
             if (hasNext)
             {

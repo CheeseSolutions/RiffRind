@@ -433,6 +433,29 @@ public class HandMotionTests
         var high = Chart(new(1, 5, 19), new(1.3, 5, 21));
         Assert.Equal(1, At(high, 1.1).High, 2);
     }
+
+    /// <summary>A staccato note is stopped by its fretting finger: it lets the string up soon after the attack, by
+    /// the synth's rule, and stays on the string.</summary>
+    [Fact]
+    public void A_staccato_note_is_let_up_by_its_finger()
+    {
+        var chart = Chart(new GuitarNote(1, 2, 5) { Sustain = 0.8, Techniques = Technique.Staccato });
+        var finger = chart.Fingering.Fingers[0] - 1;
+        Assert.Equal(1, At(chart, 1.05)[finger].Press, 3);
+        var after = At(chart, 1 + GuitarNote.StaccatoHold + 0.15)[finger];
+        Assert.True(after.Press < 0.2f, $"still pressing: {after.Press}");
+        Assert.True(after.Placed > 0.3f); // still at its string, not flown off
+    }
+
+    /// <summary>Under a capo the notes at its fret are open strings: no finger.</summary>
+    [Fact]
+    public void Notes_at_the_capo_take_no_finger()
+    {
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Capo = 2, Notes = [new(1, 2, 2), new(1.5, 2, 4)] };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.True(chart.Fingering.Fingers[0] < 1);
+        Assert.InRange(chart.Fingering.Fingers[1], 1, 4);
+    }
 }
 
 public class DemoChartTests

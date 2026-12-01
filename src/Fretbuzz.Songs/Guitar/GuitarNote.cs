@@ -47,6 +47,10 @@ public enum GuitarKind : byte { Unknown, Electric, Steel, Nylon }
 /// <summary>One note on one string. <see cref="String"/> 0 is the lowest-pitched string.</summary>
 public readonly record struct GuitarNote(double Time, int String, int Fret)
 {
+    /// <summary>A staccato note: the fretting hand stops it this soon (or halfway to the next note on its string,
+    /// if that comes sooner). [EST: by ear.]</summary>
+    public const double StaccatoHold = 0.12;
+
     public double Sustain { get; init; }
     public Technique Techniques { get; init; }
     /// <summary>Fret a pitched slide ends on (-1: no slide).</summary>

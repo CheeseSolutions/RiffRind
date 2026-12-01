@@ -61,8 +61,6 @@ public static class GuitarSynth
     private const double Noise = 0.03;
     /// <summary>Tremolo picking: picks a second (a fast player's sixteenths at 200 bpm), each a little off the grid.</summary>
     private const double TremoloRate = 13, TremoloJitter = 0.004;
-    /// <summary>A staccato note: the hand stops it this soon (or halfway to the next note, if that comes sooner).</summary>
-    private const double StaccatoHold = 0.12;
     /// <summary>
     /// A pinch harmonic: the thumb catches the string at a node of its 3rd partial (19 half steps up) right after the
     /// pick; the fretted note is still there, much weaker.
@@ -111,7 +109,7 @@ public static class GuitarSynth
             {
                 var next = notes.Skip(i + 1).FirstOrDefault(x => x.String == note.String && x.Time > note.Time + 1e-4);
                 var gap = next.Time > note.Time ? next.Time - note.Time : double.MaxValue;
-                (stop, release) = (note.Time + Math.Min(StaccatoHold, gap / 2), LetGo);
+                (stop, release) = (note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2), LetGo);
             }
             // Never before the stretch: a note right at its start jittered earlier would be lost (a lesson's first note).
             var start = Math.Max(from, note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004);

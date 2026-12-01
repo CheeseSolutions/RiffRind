@@ -63,6 +63,14 @@ public sealed partial class HandIntent
             // Held as long as it sounds, and as long as the fingering keeps it under the notes after it; a harmonic is only touched.
             var harmonic = note.Has(Technique.Harmonic);
             var end = harmonic ? note.Time + HarmonicTouch : Math.Max(note.Time + Math.Max(note.Sustain, Touch), fingering.HeldUntil[i]);
+            // A staccato note is stopped by the finger that frets it: it lets the string up and keeps touching it
+            // (the time is the synth's: one rule for what is heard and seen).
+            var stopped = note.Has(Technique.Staccato) && !harmonic;
+            if (stopped)
+            {
+                var gap = nextOnString[i] >= 0 ? notes[nextOnString[i]].Time - note.Time : double.MaxValue;
+                end = Math.Min(end, note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2));
+            }
             // A lower note on the string (by another finger, or the open string) wants this finger off it.
             var cut = double.MaxValue;
             var pullsOff = false;
@@ -129,7 +137,7 @@ public sealed partial class HandIntent
                 preBendFrom[i] = start + PreBendAfter;
             }
             // (A harmonic's finger leaves the string at once: it would stop it.)
-            list.Add(new FingerHold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
+            list.Add(new FingerHold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, Stopped: stopped, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
         }
         return (holds, taps);
     }
