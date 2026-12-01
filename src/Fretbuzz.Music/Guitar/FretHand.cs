@@ -7,6 +7,14 @@ namespace Fretbuzz.Music.Guitar;
 /// </summary>
 public static class FretHand
 {
+    /// <summary>
+    /// Which way a string is bent (and shaken): 1 toward the higher strings (pulled toward the floor), −1 toward the
+    /// lower ones (pushed toward the ceiling). A string goes where the board has room: the lowest strings are pulled,
+    /// the others pushed (Guitar Player's masterclass: low E and A down, the rest up; docs/fingering.md, section 4b).
+    /// [EST]: a third of the strings counts as the lowest (two of six, one of four).
+    /// </summary>
+    public static int BendToward(int s, int strings) => s < Math.Max(1, strings / 3) ? 1 : -1;
+
     /// <summary>A finger per fret: the frets the four fingers cover without stretching (index to little finger).</summary>
     public const int Frets = 4;
 

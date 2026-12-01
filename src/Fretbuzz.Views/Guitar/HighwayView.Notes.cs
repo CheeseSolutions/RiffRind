@@ -110,13 +110,13 @@ public sealed partial class HighwayView
                     NoteState.Hit => Vector4.Lerp(color, ViewColors.Hit, 0.6f),
                     _ => color,
                 };
-                DrawTail(note, x, tail, time);
+                DrawTail(note, x, tail, time, BendSign(chart, i));
             }
             // A sustained note: once struck, its gem rides the head of the tail at the line for the whole sustain,
             // where the finger is (along a slide, up with a bend or a vibrato).
             var riding = age >= 0 && end > time && note.Sustain >= 0.05;
-            if (riding) Ride(note, ref x, ref y, ref halfX, time);
-            else y += (float)note.PreBend * BendLift; // a pre-bent note flies in at the height it is struck at
+            if (riding) Ride(note, ref x, ref y, ref halfX, time, BendSign(chart, i));
+            else y += (float)note.PreBend * BendLift * BendSign(chart, i); // a pre-bent note flies in at the height it is struck at
             var lineZ = LineZ(x, y); // where the board's curve puts it
             var slope = StringSlope(note.String, strings, x); // and how its string tilts there
             if (look.Judged && age >= 0)
@@ -152,9 +152,9 @@ public sealed partial class HighwayView
 
     /// <summary>Moves a struck note's gem (<paramref name="x"/>, <paramref name="y"/>, its width) to where its tail is
     /// at the line: along the slide, as wide as the fret it is passing, and up with the bend and the vibrato.</summary>
-    private void Ride(in GuitarNote note, ref float x, ref float y, ref float halfX, double time)
+    private void Ride(in GuitarNote note, ref float x, ref float y, ref float halfX, double time, float toward)
     {
-        var p = TailPoint(note, x, time);
+        var p = TailPoint(note, x, time, toward);
         if (note.SlideTarget > 0 && note.Fret > 0)
         {
             halfX = _fretScale.Width((float)note.FretAt(time)) * 0.4f;
@@ -261,7 +261,7 @@ public sealed partial class HighwayView
     /// the (narrowing) neck, bends lift the tail along their curve, vibrato swells into a smooth wave, tremolo breaks
     /// the tail into dashes. A soft glow runs under it.
     /// </summary>
-    private void DrawTail(in GuitarNote note, float x, Vector4 color, double time)
+    private void DrawTail(in GuitarNote note, float x, Vector4 color, double time, float toward)
     {
         var from = Math.Max(note.Time, time);
         var to = Math.Min(note.Time + note.Sustain, time + Ahead);
@@ -277,12 +277,12 @@ public sealed partial class HighwayView
         var count = (int)Math.Ceiling((to - from) / step - 1e-6);
         if (count > MaxTailPieces) step = (to - from) / (count = MaxTailPieces);
         var t0 = from;
-        var p0 = TailPoint(note, x, t0);
+        var p0 = TailPoint(note, x, t0, toward);
         var z0 = Z(t0, time) + p0.Z;
         for (var k = 0; k < count; k++)
         {
             var t1 = k == count - 1 ? to : from + (k + 1) * step;
-            var p1 = TailPoint(note, x, t1);
+            var p1 = TailPoint(note, x, t1, toward);
             var z1 = Z(t1, time) + p1.Z;
             // Tremolo: dashes fixed to the note, so they scroll with it.
             if (!tremolo || (int)(((t0 + t1) / 2 - note.Time) / TremoloDash) % 2 == 0)
@@ -305,10 +305,10 @@ public sealed partial class HighwayView
 
     /// <summary>Where a tail is at chart time <paramref name="t"/>: the gem's place (x, y and the board's depth there),
     /// moved along the neck by the slide and lifted by the bend and the vibrato.</summary>
-    private Vector3 TailPoint(in GuitarNote note, float x, double t)
+    private Vector3 TailPoint(in GuitarNote note, float x, double t, float toward)
     {
         x = TailX(note, x, t);
-        var y = StringY(note.String, _strings, x) + Lift(note, t);
+        var y = StringY(note.String, _strings, x) + Lift(note, t) * toward;
         return new Vector3(x, y, LineZ(x, y));
     }
 
@@ -322,8 +322,18 @@ public sealed partial class HighwayView
         return note.Fret > 0 ? FretX(note.Fret + (slideTo - note.Fret) * e) : x + (FretX(slideTo) - x) * e;
     }
 
-    /// <summary>How far a note's string is pushed at <paramref name="t"/>: the bend and the vibrato (also where the
-    /// string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
+    /// <summary>Which way on the screen note <paramref name="i"/>'s string goes when it is bent or shaken (1 up, −1
+    /// down): the way the plan has the hand bend it (<see cref="Fingering.BendToward"/>: toward the higher or the
+    /// lower strings), wherever those are drawn.</summary>
+    private float BendSign(GuitarChart chart, int i)
+    {
+        var toward = chart.Fingering.BendToward;
+        var way = (uint)i < (uint)toward.Length && toward[i] != 0 ? toward[i] : Music.Guitar.FretHand.BendToward(chart.Notes[i].String, chart.Strings);
+        return StringY(1, 2, 0) > StringY(0, 2, 0) ? way : -way;
+    }
+
+    /// <summary>How far a note's string is pushed at <paramref name="t"/>, either way: the bend and the vibrato (also
+    /// where the string at the now line is pushed to, <see cref="StringPulls"/>).</summary>
     private static float Lift(in GuitarNote note, double t)
     {
         var lift = (float)note.BendAt(t) * BendLift;

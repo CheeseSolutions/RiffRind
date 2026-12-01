@@ -538,4 +538,38 @@ public class DemoChartTests
         Assert.Equal(1, pose[0].Press);
         Assert.Equal(3, pose[0].String, 3);
     }
+
+    /// <summary>A string is bent where the board has room: the lowest strings pulled toward the higher ones, the
+    /// others pushed toward the lower ones; strings under one finger go together (docs/fingering.md, section 4b).</summary>
+    [Fact]
+    public void Bends_go_where_the_board_has_room()
+    {
+        GuitarNote Bent(double t, int s, int fret, int finger = 3) => new(t, s, fret) { Finger = finger, Sustain = 0.5, MaxBend = 1, Bend = [new BendPoint(t + 0.2, 1)] };
+        var track = new GuitarPart
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [Bent(1, 0, 5), Bent(2, 1, 5), Bent(3, 2, 7), Bent(4, 5, 12), Bent(5, 3, 7) with { Chord = 0 }, Bent(5, 4, 7) with { Chord = 0 }, new GuitarNote(6, 2, 5)],
+        };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal(new sbyte[] { 1, 1, -1, -1, -1, -1, 0 }, chart.Fingering.BendToward.ToArray());
+    }
+
+    /// <summary>A unison bend: the string the index holds still isn't bent into.</summary>
+    [Fact]
+    public void A_bend_stays_clear_of_a_string_held_still_beside_it()
+    {
+        var track = new GuitarPart
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes =
+            [
+                // The lowest strings are pulled toward the higher ones: not with a held note there.
+                new GuitarNote(1, 1, 7) { Finger = 3, Chord = 0, Sustain = 1, MaxBend = 1, Bend = [new BendPoint(1.2, 1)] },
+                new GuitarNote(1, 2, 5) { Finger = 1, Chord = 0, Sustain = 1 },
+            ],
+        };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal(-1, chart.Fingering.BendToward[0]);
+        Assert.Equal(0, chart.Fingering.BendToward[1]);
+    }
 }

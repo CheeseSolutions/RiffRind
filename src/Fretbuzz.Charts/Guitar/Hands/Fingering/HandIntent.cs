@@ -66,7 +66,7 @@ public sealed partial class HandIntent
     private HandIntent(FingerHold[][] holds, FingerHold[] taps, GripSpan[] grips, double[] preBendFrom) =>
         (Holds, Taps, Grips, PreBendFrom) = (holds, taps, grips, preBendFrom);
 
-    public static HandIntent Of(GuitarNote[] notes, Fingering fingering, int[] nextOnString)
+    public static HandIntent Of(GuitarNote[] notes, Fingering fingering, int[] nextOnString, int strings)
     {
         var preBendFrom = new double[notes.Length];
         Array.Fill(preBendFrom, double.NaN);
@@ -77,6 +77,7 @@ public sealed partial class HandIntent
         LetGoWhenDone(holds, notes);
         ShiftTogether(holds, notes, fingering);
         LandInOrder(holds);
+        fingering.Bends(BendDirections(notes, fingering, strings));
         return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], GripsOf(holds, notes, fingering), preBendFrom);
     }
 }

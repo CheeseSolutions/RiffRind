@@ -42,7 +42,7 @@ public static partial class FingeringPlanner
         var path = planning.Path(null);
         if (planning.Figures(path) is { } figures) path = planning.Path(figures);
         var fingering = planning.Result(path);
-        fingering.Intent = HandIntent.Of(notes, fingering, nextOnString);
+        fingering.Intent = HandIntent.Of(notes, fingering, nextOnString, strings);
         return fingering;
     }
 

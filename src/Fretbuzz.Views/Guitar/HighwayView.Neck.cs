@@ -260,7 +260,7 @@ public sealed partial class HighwayView
             var settle = time <= end ? 1 : 1 - Easing.Smooth((time - end) / StringRelease);
             if (settle <= 0) continue;
             var t = Math.Min(time, end);
-            pulls[s] = new Vector2(Mirror * TailX(note, FretX(note.Fret), t), Lift(note, t) * (float)settle);
+            pulls[s] = new Vector2(Mirror * TailX(note, FretX(note.Fret), t), Lift(note, t) * (float)settle * BendSign(chart, latest[s]));
         }
         // A pre-bent note: the string goes up before it is struck, once the note before it on the string has ended.
         for (var s = 0; s < pulls.Length; s++)
@@ -279,16 +279,20 @@ public sealed partial class HighwayView
                 from = Math.Max(from, before.Time + before.Sustain);
             }
             var lift = (float)(bend * BendLift * Easing.Smooth((time - from) / Math.Max(1e-3, next.Time - from)));
-            if (lift > pulls[s].Y) pulls[s] = new Vector2(Mirror * FretX(next.Fret), lift);
+            if (lift > MathF.Abs(pulls[s].Y)) pulls[s] = new Vector2(Mirror * FretX(next.Fret), lift * BendSign(chart, coming[s]));
         }
-        // A string pushed far enough reaches the next one and takes it along (bends push up, toward the next row),
-        // as the fingers behind a bend do on a guitar; that one may push the next in turn.
-        for (var row = 0; row + 1 < pulls.Length; row++)
-        {
-            int s = RowString(row, pulls.Length), next = RowString(row + 1, pulls.Length);
-            var needed = pulls[s].Y - _shape.Gap(pulls[s].X) + PushedGap;
-            if (needed > 0 && needed > pulls[next].Y && pulls[next].Y == 0) pulls[next] = new Vector2(pulls[s].X, needed);
-        }
+        // A string bent far enough reaches the next one in its way and takes it along, as the fingertips behind a
+        // bend do on a guitar; that one may push the next in turn. [EST: whether strings gather under the fingertips
+        // or ahead of them was not found.] Upward first, row by row, then downward.
+        for (var row = 0; row + 1 < pulls.Length; row++) PushAlong(pulls, row, 1);
+        for (var row = pulls.Length - 1; row > 0; row--) PushAlong(pulls, row, -1);
+    }
+
+    private void PushAlong(Span<Vector2> pulls, int row, int way)
+    {
+        int s = RowString(row, pulls.Length), next = RowString(row + way, pulls.Length);
+        var needed = way * pulls[s].Y - _shape.Gap(pulls[s].X) + PushedGap;
+        if (needed > 0 && pulls[next].Y == 0) pulls[next] = new Vector2(pulls[s].X, way * needed);
     }
 
     /// <summary>The string on row <paramref name="row"/> from the bottom (the inverse of <see cref="StringY"/>).</summary>

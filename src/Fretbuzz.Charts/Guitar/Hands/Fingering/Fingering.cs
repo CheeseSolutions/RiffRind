@@ -46,6 +46,11 @@ public sealed class Fingering
     public FingeringStyle Style { get; init; } = FingeringStyle.Rock;
     /// <summary>What the hand does with the fingering: holds, guides, grips (<see cref="HandIntent"/>).</summary>
     public HandIntent Intent { get; internal set; } = HandIntent.None;
+    /// <summary>Per chart note: which way its string goes when the note is bent or shaken: 1 toward the higher
+    /// strings, −1 toward the lower ones, 0 a note that is neither (<see cref="HandIntent.BendDirections"/>).</summary>
+    public ReadOnlySpan<sbyte> BendToward => _bendToward;
+    private sbyte[] _bendToward = [];
+    internal void Bends(sbyte[] toward) => _bendToward = toward;
 
     internal Fingering(sbyte[] fingers, bool[] tapped, bool[] fromChart, HandShift[] positions, double[] heldUntil, double[] heldFrom, sbyte[] liesFrom, sbyte[] liesTo)
     {
