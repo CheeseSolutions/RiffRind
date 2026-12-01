@@ -175,4 +175,18 @@ public sealed partial class HandIntent
             for (var k = 0; k < count; k++) at[group[k]]++;
         }
     }
+
+    /// <summary>A finger coming from another string is down earlier than one that stays on its string
+    /// (<see cref="AcrossStrings"/>), where there is time for it.</summary>
+    private static void LandEarlyAcrossStrings(List<FingerHold>[] holds)
+    {
+        foreach (var list in holds)
+            for (var h = 1; h < list.Count; h++)
+            {
+                var (before, hold) = (list[h - 1], list[h]);
+                if (hold.Hammered || hold.Supports || Math.Abs(hold.String - before.String) < 0.5f) continue;
+                if (hold.Start - Math.Min(before.End, before.Cut) < AcrossNeeds) continue;
+                list[h] = hold with { Early = hold.Early + AcrossStrings };
+            }
+    }
 }

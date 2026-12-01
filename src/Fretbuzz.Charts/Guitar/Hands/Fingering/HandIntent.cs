@@ -79,6 +79,7 @@ public sealed partial class HandIntent
         LetGoWhenDone(holds, notes);
         ShiftTogether(holds, notes, fingering);
         LandInOrder(holds);
+        LandEarlyAcrossStrings(holds);
         fingering.Bends(BendDirections(notes, fingering, strings));
         return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], GripsOf(holds, notes, fingering), preBendFrom);
     }

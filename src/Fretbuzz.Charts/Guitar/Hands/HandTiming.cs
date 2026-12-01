@@ -7,6 +7,9 @@ internal static class HandTiming
     /// <summary>A finger comes down this long before its note (35 to 65 ms measured: Heijink and Meulenbroek);
     /// a note is held at least this long.</summary>
     public const double Strike = 0.035, Touch = 0.04;
+    /// <summary>A finger that comes from another string lands this much earlier (the upper end of the measured
+    /// 35 to 65 ms: leads are longer after a string change, Heijink and Meulenbroek), where it has this long.</summary>
+    public const double AcrossStrings = 0.03, AcrossNeeds = 0.25;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
     public const double Idle = 1.0, Approach = 0.5;
 
