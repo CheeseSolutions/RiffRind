@@ -1,0 +1,66 @@
+using Fretbuzz.Music;
+using Fretbuzz.Songs.Sync;
+
+namespace Fretbuzz.Songs.Keyboard;
+
+/// <summary>Which hand a keyboard note is written for, where the source says.</summary>
+public enum KeyHand { None, Left, Right }
+
+/// <summary>A note of a keyboard part: a key held from <see cref="Time"/> for <see cref="Length"/> seconds.</summary>
+/// <param name="Pitch">The key (MIDI).</param>
+/// <param name="Velocity">How hard it is struck, 1–127.</param>
+public readonly record struct KeyboardNote(double Time, double Length, int Pitch, int Velocity = KeyboardNote.Usual, KeyHand Hand = KeyHand.None)
+{
+    /// <summary>The velocity of a note whose source gives none (mezzo-forte).</summary>
+    public const int Usual = 80;
+
+    public double End => Time + Length;
+}
+
+/// <summary>A part for a keyboard: keys held over time, for one or both hands.</summary>
+public sealed class KeyboardPart : Part
+{
+    public KeyboardPart() => (Instrument, Role) = (Instrument.Keyboard, PartRole.Keys);
+
+    /// <summary>Every note; <see cref="Sorted"/> gives the play order.</summary>
+    public List<KeyboardNote> Notes { get; set; } = [];
+    /// <summary>Names the source gives to notes struck together at a time ("" for none).</summary>
+    public List<(double Time, string Name)> ChordNames { get; set; } = [];
+
+    public override int NoteCount => Notes.Count;
+    public override IEnumerable<double> NoteTimes => Notes.Select(n => n.Time).Order();
+    public override double? Start => Notes.Count > 0 ? Notes.Min(n => n.Time) : null;
+    public override double End => Notes.Count > 0 ? Notes.Max(n => n.End) : 0;
+
+    /// <summary>The lowest and highest key played; null without notes.</summary>
+    public (int Lowest, int Highest)? Range => Notes.Count > 0 ? (Notes.Min(n => n.Pitch), Notes.Max(n => n.Pitch)) : null;
+
+    /// <summary>The notes in play order: by time, notes struck together from the lowest key up. What a chart prepared
+    /// from the part indexes (and <see cref="PitchNotes"/> follows).</summary>
+    public KeyboardNote[] Sorted() => [.. Notes.OrderBy(n => n.Time).ThenBy(n => n.Pitch)];
+
+    public override PartNote[] PitchNotes()
+    {
+        var notes = Sorted();
+        var heard = new PartNote[notes.Length];
+        for (var i = 0; i < notes.Length; i++)
+        {
+            var n = notes[i];
+            var together = i > 0 && notes[i - 1].Time == n.Time || i + 1 < notes.Length && notes[i + 1].Time == n.Time;
+            heard[i] = new PartNote(n.Time, n.Length) { Pitch = n.Pitch, Attack = n.Pitch, Traits = together ? NoteTraits.InChord : NoteTraits.None };
+        }
+        return heard;
+    }
+
+    public override PartChord[] PitchChords()
+    {
+        var notes = Sorted();
+        return [.. ChordNames.OrderBy(c => c.Time).Select(c => new PartChord(c.Time, [.. notes.Where(n => n.Time == c.Time).Select(n => n.Pitch)], c.Name, Muted: false))];
+    }
+
+    public override Part Retimed(Retiming to) => RetimedInto(new KeyboardPart
+    {
+        Notes = [.. Notes.Select(n => n with { Time = to.Time(n.Time), Length = to.Time(n.End) - to.Time(n.Time) })],
+        ChordNames = [.. ChordNames.Select(c => (to.Time(c.Time), c.Name))],
+    }, to);
+}

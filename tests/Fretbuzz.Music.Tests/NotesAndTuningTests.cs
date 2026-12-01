@@ -81,7 +81,8 @@ public class InstrumentTests
         Assert.Same(Instrument.Bass, System.Text.Json.JsonSerializer.Deserialize<Instrument>(json));
         Assert.Same(Instrument.Bass, System.Text.Json.JsonSerializer.Deserialize<Instrument>("\"Bass\"")); // as an enum wrote it
         Assert.Same(Instrument.Guitar, System.Text.Json.JsonSerializer.Deserialize<Instrument>("\"theremin\""));
-        Assert.Equal([0, 1], Instrument.All.Select(i => i.Index));
-        Assert.All(Instrument.All, i => Assert.Equal(InstrumentKind.Guitar, i.Kind));
+        Assert.Equal([0, 1, 2], Instrument.All.Select(i => i.Index));
+        Assert.Equal([Instrument.Guitar, Instrument.Bass], Instrument.Of(InstrumentKind.Guitar));
+        Assert.Equal([Instrument.Keyboard], Instrument.Of(InstrumentKind.Keyboard));
     }
 }

@@ -5,9 +5,9 @@ namespace Fretbuzz.Music;
 
 /// <summary>
 /// What kind of instrument something is: which notes it has, how it is drawn, fingered, heard and judged. A bass is a
-/// guitar with other strings; a keyboard would be a kind of its own.
+/// guitar with other strings; a keyboard is a kind of its own.
 /// </summary>
-public enum InstrumentKind { Guitar }
+public enum InstrumentKind { Guitar, Keyboard }
 
 /// <summary>
 /// An instrument as data: its id (kept in settings and caches) and its kind. Code that differs between a guitar and
@@ -18,15 +18,19 @@ public sealed class Instrument
 {
     public static readonly Instrument Guitar = new("guitar", InstrumentKind.Guitar);
     public static readonly Instrument Bass = new("bass", InstrumentKind.Guitar);
+    public static readonly Instrument Keyboard = new("keyboard", InstrumentKind.Keyboard);
 
     /// <summary>Every instrument, in the order a choice lists them.</summary>
-    public static IReadOnlyList<Instrument> All { get; } = new List<Instrument> { Guitar, Bass };
+    public static IReadOnlyList<Instrument> All { get; } = new List<Instrument> { Guitar, Bass, Keyboard };
 
     /// <summary>Its place in <see cref="All"/>.</summary>
     public int Index => ((IList<Instrument>)All).IndexOf(this);
 
     public string Id { get; }
     public InstrumentKind Kind { get; }
+
+    /// <summary>The instruments of a kind, in <see cref="All"/>'s order.</summary>
+    public static IEnumerable<Instrument> Of(InstrumentKind kind) => All.Where(i => i.Kind == kind);
 
     private Instrument(string id, InstrumentKind kind) => (Id, Kind) = (id, kind);
 

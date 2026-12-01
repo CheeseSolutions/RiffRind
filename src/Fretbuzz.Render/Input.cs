@@ -14,6 +14,18 @@ public enum Key
     Minus, Equals, Period, Comma, Slash, Semicolon,
 }
 
+/// <summary>
+/// Where a key is on the keyboard, whatever its layout prints on it (named after a US layout): for keys used by their
+/// place, as the rows that stand in for a piano's keys. <see cref="Key"/> is what the layout says the key means.
+/// </summary>
+public enum Scan
+{
+    None,
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    D1, D2, D3, D4, D5, D6, D7, D8, D9, D0,
+    Minus, Equals, LeftBracket, RightBracket, Backslash, Semicolon, Apostrophe, Grave, Comma, Period, Slash,
+}
+
 [Flags]
 public enum KeyMods { None = 0, Ctrl = 1, Shift = 2, Alt = 4, Super = 8 }
 
@@ -35,6 +47,8 @@ public readonly struct InputEvent
 {
     public InputKind Kind { get; init; }
     public Key Key { get; init; }
+    /// <summary>The key's place on the keyboard (key events); None for keys outside the letter block.</summary>
+    public Scan Scan { get; init; }
     public KeyMods Mods { get; init; }
     /// <summary>A key held down repeating (KeyDown only).</summary>
     public bool Repeat { get; init; }

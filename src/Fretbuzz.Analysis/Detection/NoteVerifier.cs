@@ -145,7 +145,10 @@ public sealed class NoteVerifier
     /// How far (seconds) from the expected time to look for the player's attack; the analysis then anchors on it.
     /// 0 judges at the expected time (S4's evaluation).
     /// </summary>
-    public double TimingWindow { get; set; } = 0.1;
+    public double TimingWindow { get; set; } = TimingReach;
+    /// <summary>How far from its time an attack may be and still be the note's (seconds, either way): the same for
+    /// every judge, however it hears the player.</summary>
+    public const double TimingReach = 0.1;
     /// <summary>Samples pushed so far: the index of the next sample.</summary>
     public long Position => _position;
     public int SampleRate => _rate;

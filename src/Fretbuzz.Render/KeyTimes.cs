@@ -15,16 +15,22 @@ public sealed class KeyTimes(IWindowEvents inner, Func<long> monotonicNowNs) : I
     {
         if (e.Kind == InputKind.KeyDown && !e.Repeat)
         {
-            // Event timestamps count from the window library's own start; shift them onto CLOCK_MONOTONIC.
-            var now = monotonicNowNs();
-            var ns = e.TimeNs + now - GameWindow.TicksNs;
-            // An event is handled within a frame of when it happened. A timestamp that says otherwise is not to be
-            // trusted (seen on Wayland with KWin: presses seconds apart carried the same, old time): use now.
-            if (e.TimeNs <= 0 || ns > now || now - ns > MaxAgeNs) ns = now;
+            var ns = TimeOf(e);
             _ring[(_head + _count) % _ring.Length] = (e.Key, ns);
             if (_count < _ring.Length) _count++; else _head = (_head + 1) % _ring.Length;
         }
         inner.Handle(e);
+    }
+
+    /// <summary>When an event happened, on the app's CLOCK_MONOTONIC timeline (key presses and releases alike).</summary>
+    public long TimeOf(in InputEvent e)
+    {
+        // Event timestamps count from the window library's own start; shift them onto CLOCK_MONOTONIC.
+        var now = monotonicNowNs();
+        var ns = e.TimeNs + now - GameWindow.TicksNs;
+        // An event is handled within a frame of when it happened. A timestamp that says otherwise is not to be
+        // trusted (seen on Wayland with KWin: presses seconds apart carried the same, old time): use now.
+        return e.TimeNs <= 0 || ns > now || now - ns > MaxAgeNs ? now : ns;
     }
 
     /// <summary>Takes the oldest unread key press.</summary>

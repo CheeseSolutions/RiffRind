@@ -116,12 +116,22 @@ public sealed unsafe class GameWindow : IDisposable
                     | ((mod & SDL_Keymod.SDL_KMOD_ALT) != 0 ? KeyMods.Alt : 0) | ((mod & SDL_Keymod.SDL_KMOD_GUI) != 0 ? KeyMods.Super : 0);
                 handler.Handle(new InputEvent
                 {
-                    Kind = e.key.down ? InputKind.KeyDown : InputKind.KeyUp, Key = Map(e.key.key), Mods = mods, Repeat = e.key.repeat,
+                    Kind = e.key.down ? InputKind.KeyDown : InputKind.KeyUp, Key = Map(e.key.key), Scan = Map(e.key.scancode), Mods = mods, Repeat = e.key.repeat,
                     TimeNs = (long)e.key.timestamp,
                 });
                 break;
         }
     }
+
+    /// <summary>SDL's scancodes are USB usage ids: letters from 4, digits 1..9, 0 from 30, punctuation as listed.</summary>
+    private static Scan Map(SDL_Scancode s) => (int)s switch
+    {
+        >= 4 and <= 29 => Scan.A + ((int)s - 4),
+        >= 30 and <= 39 => Scan.D1 + ((int)s - 30),
+        45 => Scan.Minus, 46 => Scan.Equals, 47 => Scan.LeftBracket, 48 => Scan.RightBracket, 49 => Scan.Backslash,
+        51 => Scan.Semicolon, 52 => Scan.Apostrophe, 53 => Scan.Grave, 54 => Scan.Comma, 55 => Scan.Period, 56 => Scan.Slash,
+        _ => Scan.None,
+    };
 
     private static Key Map(SDL_Keycode k)
     {

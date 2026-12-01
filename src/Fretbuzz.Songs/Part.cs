@@ -3,7 +3,7 @@ using Fretbuzz.Songs.Sync;
 
 namespace Fretbuzz.Songs;
 
-public enum PartRole { Lead, Rhythm, Bass, Combo, Other }
+public enum PartRole { Lead, Rhythm, Bass, Combo, Other, Keys }
 
 /// <summary>A scale given with a part: its root (pitch class, 0 = C), its notes as half steps above the root, its name ("dorian").</summary>
 public sealed record PartScale(int Root, int[] Intervals, string Name);

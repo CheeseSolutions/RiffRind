@@ -86,7 +86,7 @@ public class StringForcesTests
     [InlineData(9)]
     public void Every_string_count_has_a_set_with_playable_tensions(int strings)
     {
-        foreach (var instrument in Instrument.All)
+        foreach (var instrument in Instrument.Of(InstrumentKind.Guitar))
         {
             var pitches = TuningPresets.StandardPitches(instrument, strings);
             var forces = StringForces.Usual(instrument, pitches);
