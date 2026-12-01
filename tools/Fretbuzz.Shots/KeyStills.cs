@@ -17,10 +17,29 @@ using Fretbuzz.Views.Keyboard;
 /// </summary>
 internal static class KeyStills
 {
-    public static void Write(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height)
+    private static KeyboardViewOptions Options()
     {
         var palette = KeyboardPalette.Standard;
-        KeyboardViewOptions Options() => new() { White = palette.White, Black = palette.Black, Held = palette.Pressed, NoteColor = palette.Note };
+        return new() { White = palette.White, Black = palette.Black, Held = palette.Pressed, NoteColor = palette.Note };
+    }
+
+    /// <summary>A song's part (by name, else its first) in the keyboard's view at <paramref name="times"/>: a guitar's part is shown by its pitches.</summary>
+    public static void WriteSong(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height, Fretbuzz.Songs.Song song, string? partName, double[] times)
+    {
+        using var view = new KeyboardView(renderer, font) { Options = Options() };
+        var part = song.Parts.FirstOrDefault(p => p.Name == partName) ?? song.Parts[0];
+        var chart = ChartFactory.Make(song, part);
+        foreach (var time in times)
+        {
+            view.Draw(target, width, height, chart, time);
+            var name = Path.Combine(folder, FormattableString.Invariant($"keys-song-{time:0.00}.png"));
+            Png.Write(name, target.ReadPixels(), width, height);
+            Console.WriteLine(name);
+        }
+    }
+
+    public static void Write(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height)
+    {
         using var view = new KeyboardView(renderer, font);
         var song = KeyboardDemo.Build();
         var chart = ChartFactory.Make(song, song.Parts[0]);

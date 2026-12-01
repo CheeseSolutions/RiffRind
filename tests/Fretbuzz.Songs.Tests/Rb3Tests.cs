@@ -10,7 +10,7 @@ public sealed class Rb3Tests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("fretbuzz-rb3").FullName;
 
     /// <summary>A tiny SMF writer: events per track as (tick, bytes), using running status for consecutive note ons.</summary>
-    private static byte[] Midi(params (string Name, (long Tick, byte[] Event)[] Events)[] tracks)
+    internal static byte[] Midi(params (string Name, (long Tick, byte[] Event)[] Events)[] tracks)
     {
         var s = new MemoryStream();
         void U32(Stream o, int v) { o.WriteByte((byte)(v >> 24)); o.WriteByte((byte)(v >> 16)); o.WriteByte((byte)(v >> 8)); o.WriteByte((byte)v); }
@@ -43,7 +43,7 @@ public sealed class Rb3Tests : IDisposable
         return s.ToArray();
     }
 
-    private static (long, byte[])[] Note(long tick, long length, int key, int velocity, int channel = 0) =>
+    internal static (long, byte[])[] Note(long tick, long length, int key, int velocity, int channel = 0) =>
         [(tick, [(byte)(0x90 | channel), (byte)key, (byte)velocity]), (tick + length, [(byte)(0x80 | channel), (byte)key, 0])];
 
     private static (long, byte[]) Text(long tick, string text) => (tick, [0xFF, 0x01, (byte)text.Length, .. System.Text.Encoding.ASCII.GetBytes(text)]);

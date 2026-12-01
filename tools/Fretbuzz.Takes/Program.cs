@@ -30,7 +30,7 @@ if (args.Contains("--dump"))
     Dump.Run(args.SkipWhile(a => a != "--dump").Skip(1).TakeWhile(a => !a.StartsWith("--")), f => formatsForDump.OpenAsPlayed(f), Console.Out);
     return;
 }
-if (files.Length == 0 && !args.Contains("--fingering")) { Console.WriteLine($"No takes in {target}"); return; }
+if (files.Length == 0 && !args.Contains("--fingering") && !args.Contains("--keys")) { Console.WriteLine($"No takes in {target}"); return; }
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 
 // --open-strings: what the open string detector (guitar navigation, ADR 0013) makes of the takes: how many charted
@@ -518,6 +518,37 @@ if (args.Contains("--compare"))
 {
     string? Opt(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     if (Take.Load(args[Array.IndexOf(args, "--compare") + 1], formats) is { } compared) Compare.Run(compared, Opt("--through"), Opt("--out"));
+    return;
+}
+
+// --keys <song file|demo> [part] [--wav <file> [--from s] [--to s]]: a song's keyboard parts as the game reads them
+// (docs/keyboard.md): notes, range, hands, groups to judge, sections; --wav plays the part on the built-in keys.
+if (args.Contains("--keys"))
+{
+    var rest = args.SkipWhile(a => a != "--keys").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
+    string? KeysOpt(string name) => Array.IndexOf(args, name) is var at and >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+    var warnings = new List<string>();
+    var song = rest[0] == "demo" ? Fretbuzz.Charts.Keyboard.KeyboardDemo.Build() : formats.Import(rest[0], warnings)[0];
+    Console.WriteLine($"{song.Info.Title} ({song.Info.Format}), {song.Length:0.0} s, {song.Beats.Count} beats, tempo {string.Join(" > ", song.Tempos.Take(6).Select(t => $"{t.Bpm:0.#}"))}{(song.Tempos.Count > 6 ? " ..." : "")}");
+    foreach (var warning in warnings) Console.WriteLine($"  note: {warning}");
+    var parts = song.Parts.OfType<Fretbuzz.Songs.Keyboard.KeyboardPart>().ToList();
+    foreach (var part in parts)
+    {
+        var chart = ChartFactory.Make(song, part);
+        var (low, high) = part.Range ?? (0, 0);
+        int left = part.Notes.Count(n => n.Hand == Fretbuzz.Songs.Keyboard.KeyHand.Left), right = part.Notes.Count(n => n.Hand == Fretbuzz.Songs.Keyboard.KeyHand.Right);
+        Console.WriteLine($"  {part.Name}: {part.Notes.Count} notes ({left} left, {right} right), {Fretbuzz.Music.Notes.Name(low)}-{Fretbuzz.Music.Notes.Name(high)}, " +
+            $"{chart.Groups.Length} groups to judge, {part.PitchChords().Count()} chords, most keys at once {chart.Groups.Max(g => g.Midis.Length)}, key {chart.Theory.Key?.Name(signs: false) ?? "?"}");
+    }
+    foreach (var section in song.Sections.Take(12)) Console.WriteLine($"  section {section.Name}: {section.Start:0.00}-{section.End:0.00}");
+    if (KeysOpt("--wav") is { } wav && parts.Count > 0)
+    {
+        var part = parts.FirstOrDefault(x => rest.Length > 1 && x.Name == rest[1]) ?? parts[0];
+        double from = double.Parse(KeysOpt("--from") ?? "0", System.Globalization.CultureInfo.InvariantCulture), to = double.Parse(KeysOpt("--to") ?? $"{from + 20}", System.Globalization.CultureInfo.InvariantCulture);
+        var samples = Fretbuzz.Synth.PartSynth.Render(part, from, to, 48000);
+        using (var writer = new Fretbuzz.Formats.Wav.WavWriter(wav, 1, 48000)) writer.Write(samples);
+        Console.WriteLine($"{wav}: {part.Name}, {from:0.00}-{to:0.00} s, {samples.Length / 48000.0:0.0} s, peak {samples.Max(MathF.Abs):0.00}");
+    }
     return;
 }
 

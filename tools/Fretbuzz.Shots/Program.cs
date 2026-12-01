@@ -101,7 +101,12 @@ if (only == "anatomy")
 }
 if (only == "keys")
 {
-    KeyStills.Write(folder, window.Renderer, font, target, width, height);
+    // (--song <file> --at 3,12.5: a song of the player's in the keyboard's view at those moments, keys-song-<time>.png.)
+    if (Value("--song") is { } keysSong)
+        KeyStills.WriteSong(folder, window.Renderer, font, target, width, height,
+            Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(keysSong), Value("--track"),
+            [.. (Value("--at") ?? "5").Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))]);
+    else KeyStills.Write(folder, window.Renderer, font, target, width, height);
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };

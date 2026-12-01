@@ -2,6 +2,7 @@ using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using System.Globalization;
 using Fretbuzz.Music;
+using Fretbuzz.Formats.Midi;
 using Fretbuzz.Songs;
 
 namespace Fretbuzz.Formats.Rb3;
@@ -37,10 +38,8 @@ public static class Rb3Importer
             Tempos = [.. clock.Tempos],
         };
 
-        var signatures = midi.Tracks.SelectMany(t => t.Meta).Where(m => m.Type == 0x58 && m.Data.Length >= 2)
-            .Select(m => (m.Tick, Num: (int)m.Data[0], Den: 1 << m.Data[1])).OrderBy(s => s.Tick).ToList();
-        if (signatures.Count == 0 || signatures[0].Tick > 0) signatures.Insert(0, (0, 4, 4));
-        song.TimeSignatures = [.. signatures.Select(s => new TimeSignature(clock.Seconds(s.Tick), s.Num, s.Den))];
+        var signatures = MidiClock.Signatures(midi);
+        song.TimeSignatures = clock.TimeSignatures(signatures);
 
         long lastTick = midi.Tracks.SelectMany(t => t.Events).Select(e => e.Tick).DefaultIfEmpty().Max();
         if (midi.Tracks.FirstOrDefault(t => t.Name == "EVENTS") is { } events)
@@ -67,17 +66,7 @@ public static class Rb3Importer
             foreach (var e in beat.Events.Where(e => e.On && e.Key is 12 or 13).OrderBy(e => e.Tick))
                 song.Beats.Add(new Beat(clock.Seconds(e.Tick), e.Key == 12 ? ++measure : -1));
         }
-        else
-        {
-            var measure = 0;
-            for (var s = 0; s < signatures.Count; s++)
-            {
-                var step = midi.Division * 4L / signatures[s].Den;
-                var until = s + 1 < signatures.Count ? signatures[s + 1].Tick : lastTick + 1;
-                for (long tick = signatures[s].Tick, k = 0; tick < until; tick += step, k++)
-                    song.Beats.Add(new Beat(clock.Seconds(tick), k % signatures[s].Num == 0 ? ++measure : -1));
-            }
-        }
+        else song.Beats = clock.Beats(signatures, lastTick);
 
         foreach (var (prefix, bass) in new[] { ("PART REAL_GUITAR", false), ("PART REAL_BASS", true) })
         {
@@ -111,14 +100,7 @@ public static class Rb3Importer
             Tuning = [.. standard.Select((p, i) => p + (i < offsets.Length ? offsets[i] : 0))],
         };
 
-        // Pair note ons with offs per key and channel.
-        var spans = new List<(long Start, long End, int Channel, int Key, int Velocity)>();
-        var open = new Dictionary<(int, int), (long Tick, int Velocity)>();
-        foreach (var e in track.Events.OrderBy(e => e.Tick).ThenBy(e => e.On ? 1 : 0))
-        {
-            if (e.On) open[(e.Channel, e.Key)] = (e.Tick, e.Velocity);
-            else if (open.Remove((e.Channel, e.Key), out var start)) spans.Add((start.Tick, e.Tick, e.Channel, e.Key, start.Velocity));
-        }
+        var spans = track.Spans();
         bool Marked(int key, long tick) => spans.Any(s => s.Key == key && s.Start <= tick && tick < Math.Max(s.End, s.Start + 1));
 
         var lastFret = new int[6];

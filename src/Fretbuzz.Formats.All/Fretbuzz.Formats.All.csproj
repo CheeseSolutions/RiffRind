@@ -5,6 +5,7 @@
     <ProjectReference Include="../Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.GuitarPro/Fretbuzz.Formats.GuitarPro.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
+    <ProjectReference Include="../Fretbuzz.Formats.Midi/Fretbuzz.Formats.Midi.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Vorbis/Fretbuzz.Formats.Vorbis.csproj" />
     <ProjectReference Include="../Fretbuzz.Formats.Wem/Fretbuzz.Formats.Wem.csproj" />

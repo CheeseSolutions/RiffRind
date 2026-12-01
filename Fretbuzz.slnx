@@ -40,6 +40,7 @@
     <Project Path="src/Fretbuzz.Formats.Mp3/Fretbuzz.Formats.Mp3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Nam/Fretbuzz.Formats.Nam.csproj" />
     <Project Path="src/Fretbuzz.Formats.Psarc/Fretbuzz.Formats.Psarc.csproj" />
+    <Project Path="src/Fretbuzz.Formats.Midi/Fretbuzz.Formats.Midi.csproj" />
     <Project Path="src/Fretbuzz.Formats.Rb3/Fretbuzz.Formats.Rb3.csproj" />
     <Project Path="src/Fretbuzz.Formats.Rocksmith/Fretbuzz.Formats.Rocksmith.csproj" />
     <Project Path="src/Fretbuzz.Formats.Vorbis/Fretbuzz.Formats.Vorbis.csproj" />

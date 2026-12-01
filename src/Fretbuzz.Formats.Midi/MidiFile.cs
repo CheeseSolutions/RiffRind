@@ -1,12 +1,15 @@
 using System.Text;
 using Fretbuzz.Songs;
 
-namespace Fretbuzz.Formats.Rb3;
+namespace Fretbuzz.Formats.Midi;
 
-/// <summary>A standard MIDI file, as much as chart formats need: note on/off, tempo, time signatures, text.</summary>
-internal sealed class MidiFile
+/// <summary>A standard MIDI file, as much as charts need: note on/off, program changes, tempo, time signatures, text.</summary>
+public sealed class MidiFile
 {
+    /// <summary>Ticks per quarter note.</summary>
     public int Division { get; private init; }
+    /// <summary>0: one track with everything; 1: tracks played together; 2: independent patterns.</summary>
+    public int Format { get; private init; }
     public List<MidiTrack> Tracks { get; } = [];
 
     public static MidiFile Parse(byte[] data)
@@ -14,12 +17,12 @@ internal sealed class MidiFile
         var r = new Reader(data);
         if (r.Ascii(4) != "MThd") throw new InvalidDataException("not a MIDI file");
         var headerLength = r.U32();
-        r.U16(); // format
+        var format = r.U16();
         var count = r.U16();
         var division = r.U16();
         if ((division & 0x8000) != 0) throw new InvalidDataException("SMPTE-timed MIDI files aren't supported");
         r.Skip((int)headerLength - 6);
-        var file = new MidiFile { Division = division };
+        var file = new MidiFile { Division = division, Format = format };
         for (var t = 0; t < count && !r.End; t++)
         {
             var id = r.Ascii(4);
@@ -59,6 +62,7 @@ internal sealed class MidiFile
                         var d2 = kind is 0xC0 or 0xD0 ? (byte)0 : r.Byte();
                         if (kind == 0x90 && d2 > 0) track.Events.Add(new MidiNote(tick, true, channel, d1, d2));
                         else if (kind == 0x80 || kind == 0x90) track.Events.Add(new MidiNote(tick, false, channel, d1, d2));
+                        else if (kind == 0xC0) track.Programs.Add(new MidiProgram(tick, channel, d1));
                         break;
                     }
                 }
@@ -96,22 +100,46 @@ internal sealed class MidiFile
     }
 }
 
-internal sealed class MidiTrack
+public sealed class MidiTrack
 {
     public string Name { get; set; } = "";
     public List<MidiNote> Events { get; } = [];
     public List<MidiMeta> Meta { get; } = [];
+    /// <summary>The instrument chosen per channel (General MIDI numbers from 0).</summary>
+    public List<MidiProgram> Programs { get; } = [];
+
+    /// <summary>
+    /// The notes of the track as spans: every note on with the note off that ends it (per channel and key), in the
+    /// order they start. A note that is never ended is left out.
+    /// </summary>
+    public List<MidiSpan> Spans()
+    {
+        var spans = new List<MidiSpan>();
+        var open = new Dictionary<(int, int), (long Tick, int Velocity)>();
+        foreach (var e in Events.OrderBy(e => e.Tick).ThenBy(e => e.On ? 1 : 0))
+        {
+            if (e.On) open[(e.Channel, e.Key)] = (e.Tick, e.Velocity);
+            else if (open.Remove((e.Channel, e.Key), out var start)) spans.Add(new MidiSpan(start.Tick, e.Tick, e.Channel, e.Key, start.Velocity));
+        }
+        spans.Sort(static (a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Key.CompareTo(b.Key));
+        return spans;
+    }
 }
 
-internal readonly record struct MidiNote(long Tick, bool On, int Channel, int Key, int Velocity);
+public readonly record struct MidiProgram(long Tick, int Channel, int Program);
 
-internal readonly record struct MidiMeta(long Tick, byte Type, byte[] Data)
+/// <summary>A note from its note on to its note off (ticks).</summary>
+public readonly record struct MidiSpan(long Start, long End, int Channel, int Key, int Velocity);
+
+public readonly record struct MidiNote(long Tick, bool On, int Channel, int Key, int Velocity);
+
+public readonly record struct MidiMeta(long Tick, byte Type, byte[] Data)
 {
     public string Text => Encoding.Latin1.GetString(Data);
 }
 
 /// <summary>Ticks → seconds over the tempo track.</summary>
-internal sealed class MidiClock
+public sealed class MidiClock
 {
     private readonly int _division;
     private readonly List<(long Tick, double Seconds, double MicrosPerQuarter)> _points = [(0, 0, 500_000)];
@@ -137,5 +165,33 @@ internal sealed class MidiClock
         var p = _points[0];
         for (var i = 1; i < _points.Count && _points[i].Tick <= tick; i++) p = _points[i];
         return p.Seconds + (tick - p.Tick) * p.MicrosPerQuarter / 1e6 / _division;
+    }
+
+    /// <summary>The file's time signatures by tick, 4/4 from the start when it has none there.</summary>
+    public static List<(long Tick, int Num, int Den)> Signatures(MidiFile file)
+    {
+        var signatures = file.Tracks.SelectMany(t => t.Meta).Where(m => m.Type == 0x58 && m.Data.Length >= 2)
+            .Select(m => (m.Tick, Num: Math.Max(1, (int)m.Data[0]), Den: 1 << Math.Min(6, (int)m.Data[1]))).OrderBy(s => s.Tick).ToList();
+        if (signatures.Count == 0 || signatures[0].Tick > 0) signatures.Insert(0, (0, 4, 4));
+        return signatures;
+    }
+
+    /// <summary>The time signatures as the song has them.</summary>
+    public List<TimeSignature> TimeSignatures(List<(long Tick, int Num, int Den)> signatures) =>
+        [.. signatures.Select(s => new TimeSignature(Seconds(s.Tick), s.Num, s.Den))];
+
+    /// <summary>A beat per signature's unit up to <paramref name="lastTick"/>, bars counted from 1.</summary>
+    public List<Beat> Beats(List<(long Tick, int Num, int Den)> signatures, long lastTick)
+    {
+        var beats = new List<Beat>();
+        var measure = 0;
+        for (var s = 0; s < signatures.Count; s++)
+        {
+            var step = Math.Max(1, _division * 4L / signatures[s].Den);
+            var until = s + 1 < signatures.Count ? signatures[s + 1].Tick : lastTick + 1;
+            for (long tick = signatures[s].Tick, k = 0; tick < until; tick += step, k++)
+                beats.Add(new Beat(Seconds(tick), k % signatures[s].Num == 0 ? ++measure : -1));
+        }
+        return beats;
     }
 }
