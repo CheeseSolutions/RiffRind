@@ -37,6 +37,13 @@ public enum Technique : uint
 /// <summary>The picking hand's stroke: down is toward the highest string.</summary>
 public enum Stroke : byte { Unknown, Down, Up }
 
+/// <summary>The picking hand's finger that plucks a note, where the chart says (classical p, i, m, a, c).</summary>
+public enum Pluck : byte { Unknown, Thumb, Index, Middle, Ring, Little }
+
+/// <summary>What a guitar part is written for, where the source says: it decides how the picking hand plays it
+/// when nothing else does (nylon strings with the fingers, the rest with a pick).</summary>
+public enum GuitarKind : byte { Unknown, Electric, Steel, Nylon }
+
 /// <summary>One note on one string. <see cref="String"/> 0 is the lowest-pitched string.</summary>
 public readonly record struct GuitarNote(double Time, int String, int Fret)
 {
@@ -55,6 +62,8 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
     public int Finger { get; init; } = -1;
     /// <summary>How the note is picked, when the chart says.</summary>
     public Stroke Stroke { get; init; }
+    /// <summary>The finger that plucks it, when the chart says.</summary>
+    public Pluck Pluck { get; init; }
     /// <summary>Index into <see cref="GuitarPart.Chords"/> when this note belongs to a chord, else -1.</summary>
     public int Chord { get; init; } = -1;
 

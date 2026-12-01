@@ -1,0 +1,292 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Charts.Guitar.Hands;
+
+/// <summary>One plucking finger at a moment.</summary>
+public struct PluckFinger
+{
+    /// <summary>The string its tip is at (fractional on its way, and while it brushes over several).</summary>
+    public float String;
+    /// <summary>0: off the strings, 1: on its string (planted before a note, or brushing).</summary>
+    public float Touch;
+    /// <summary>0: at its string, 1: through it and followed through (a finger toward the palm, the thumb away
+    /// from it). With <see cref="PluckPose.RestStroke"/> it stays there, on the next string.</summary>
+    public float Pull;
+}
+
+/// <summary>The picking hand at a moment (<see cref="Plucking.At"/>).</summary>
+public struct PluckPose
+{
+    /// <summary>1: the hand holds a pick and what the pick's fields say goes; 0: it plays with its fingers.</summary>
+    public float Pick;
+    /// <summary>Where the pick is across the strings: a string index, fractional between and beside them.</summary>
+    public float Row;
+    /// <summary>0: lifted off the strings, 1: going through them.</summary>
+    public float Through;
+    /// <summary>0: the hand is off the strings, 1: its heel lies on them at the bridge (a palm mute).</summary>
+    public float Mute;
+    /// <summary>How fast the pick moves across the strings and which way: positive toward the highest string (a down
+    /// stroke), 1 at a full strum's speed.</summary>
+    public float Swing;
+    /// <summary>Where the stroke comes from: 0 the wrist (single notes: the hand pivots, the forearm stays), 1 the forearm (strums).</summary>
+    public float Arm;
+    /// <summary>0: playing, 1: time enough between strokes that the hand comes away from the strings and relaxes.</summary>
+    public float Rest;
+    /// <summary>The plucking fingers: thumb (p), index (i), middle (m), ring (a). In hybrid picking the middle and
+    /// ring finger pluck while the hand holds the pick.</summary>
+    public PluckFinger Thumb, Index, Middle, Ring;
+    /// <summary>The string the fingers' hand is over (where its index finger is at home).</summary>
+    public float Home;
+    /// <summary>1: the ring and little finger rest on the guitar's top (<see cref="PluckStyle.Braced"/>).</summary>
+    public float Braced;
+    /// <summary>1: a finger comes to rest on the next lower string after its note (<see cref="PluckStyle.RestStrokes"/>).</summary>
+    public float RestStroke;
+
+    /// <summary>Finger 0 (thumb) to 3 (ring).</summary>
+    [System.Diagnostics.CodeAnalysis.UnscopedRef]
+    public ref PluckFinger this[int finger]
+    {
+        get
+        {
+            switch (finger)
+            {
+                case 0: return ref Thumb;
+                case 1: return ref Index;
+                case 2: return ref Middle;
+                case 3: return ref Ring;
+                default: throw new ArgumentOutOfRangeException(nameof(finger));
+            }
+        }
+    }
+}
+
+/// <summary>The picking hand's motion: the attacks carried out.</summary>
+public sealed partial class Plucking
+{
+    /// <summary>A single string is crossed by the pick in this long (a strum: and its <see cref="Attack.Spread"/>).</summary>
+    private const double Cross = 0.045;
+    private const float Beside = 0.45f; // how far beside a string the pick starts and ends, in strings
+    private const double TremoloRate = 13;
+    /// <summary>A finger is on its string this long before a note with time before it (planted: Niedt), at most this
+    /// share of the time since its last; it gets there over this long; it is through the string in this long and
+    /// back over its place in this long. [EST: no measurements in what could be read.]</summary>
+    private const double Plant = 0.12, PlantShare = 0.4, FingerMove = 0.09, PullThrough = 0.05, PullBack = 0.16;
+    /// <summary>The hand changes between pick and fingers over this long, done this long before the first attack the new way. [EST]</summary>
+    private const double ModeChange = 0.4, ModeAhead = 0.15;
+    /// <summary>A bass's plucking hand follows the strings played over this long.</summary>
+    private const double HomeFollows = 0.25;
+
+    private Attack[] _picks = [];
+    private readonly Attack[][] _fingers = new Attack[4][];
+    private Attack[] _plucked = [];
+    private int _strings;
+
+    private void Prepare(int strings)
+    {
+        _strings = strings;
+        _picks = [.. Attacks.Where(a => a.With == PluckWith.Pick)];
+        _plucked = [.. Attacks.Where(a => a.With != PluckWith.Pick)];
+        for (var f = 0; f < 4; f++)
+            _fingers[f] = [.. Attacks.Where(a => FingerOf(a.With) == f)];
+    }
+
+    /// <summary>Which of the four plucking fingers an attack is made with (-1: the pick). A slap is the thumb's, a pop the index's.</summary>
+    public static int FingerOf(PluckWith with) => with switch
+    {
+        PluckWith.Thumb or PluckWith.Slap => 0,
+        PluckWith.Index or PluckWith.Pop => 1,
+        PluckWith.Middle => 2,
+        PluckWith.Ring or PluckWith.Little => 3,
+        _ => -1,
+    };
+
+    /// <summary>The mode at <paramref name="time"/> (the first one before any).</summary>
+    public PluckMode ModeAt(double time) => Modes[Math.Max(0, GuitarChart.LowerBound(Modes, time + 1e-9, static m => m.From) - 1)].Mode;
+
+    /// <summary>The picking hand at <paramref name="time"/>.</summary>
+    public void At(double time, ref PluckPose pose)
+    {
+        pose = default;
+        // Pick or fingers: changed ahead of the first attack the new way.
+        var m = Math.Max(0, GuitarChart.LowerBound(Modes, time + 1e-9, static x => x.From) - 1);
+        static float Holds(PluckMode mode) => mode == PluckMode.Fingers ? 0 : 1;
+        pose.Pick = Holds(Modes[m].Mode);
+        if (m + 1 < Modes.Length)
+            pose.Pick = float.Lerp(pose.Pick, Holds(Modes[m + 1].Mode), (float)Ease((time - (Modes[m + 1].From - ModeAhead - ModeChange)) / ModeChange));
+        pose.Braced = Style.Braced ? 1 - pose.Pick : 0;
+        pose.RestStroke = Style.RestStrokes ? 1 : 0;
+        Picked(time, ref pose);
+        for (var f = 0; f < 4; f++) Plucked(_fingers[f], f, time, ref pose[f]);
+        // Where the hand is: a guitar's stays over its strings; a bass's goes with what it plays.
+        pose.Home = Home(1, _strings);
+        if (Style.Rakes && _plucked.Length > 0)
+        {
+            var n = GuitarChart.LowerBound(_plucked, time + 1e-9, static a => a.Time);
+            float last = _plucked[Math.Max(0, n - 1)].LowString, next = _plucked[Math.Min(n, _plucked.Length - 1)].LowString;
+            pose.Home = n < _plucked.Length ? float.Lerp(last, next, (float)Ease(1 - (_plucked[n].Time - time - Plant) / HomeFollows)) : last;
+        }
+    }
+
+    /// <summary>One plucking finger: over its home string until it has a note; on its way to the note's string as late
+    /// as it can be calmly; planted on it before the note where there is time; through the string at the note; back
+    /// (or, a rest stroke, resting on the next string until it goes on).</summary>
+    private void Plucked(Attack[] attacks, int f, double time, ref PluckFinger pose)
+    {
+        pose = new PluckFinger { String = Home(f, _strings) };
+        if (attacks.Length == 0) return;
+        var n = GuitarChart.LowerBound(attacks, time + 1e-9, static a => a.Time);
+        var hasNext = n < attacks.Length;
+        // (A slap and a pop come from off the strings: they aren't planted.)
+        double Lead(int k) => attacks[k].With is PluckWith.Slap or PluckWith.Pop ? 0 : Math.Min(Plant, PlantShare * (k > 0 ? attacks[k].Time - attacks[k - 1].Time : double.MaxValue));
+        static float First(in Attack a) => a.Up ? a.HighString : a.LowString;
+        static float Last(in Attack a) => a.Up ? a.LowString : a.HighString;
+        if (n > 0)
+        {
+            ref readonly var on = ref attacks[n - 1];
+            var u = time - on.Time;
+            // (A brush goes over its strings first.)
+            pose.String = float.Lerp(First(on), Last(on), on.Spread > 0 ? (float)Math.Clamp(u / on.Spread, 0, 1) : 1);
+            var after = u - on.Spread;
+            pose.Touch = after < 0 ? 1 : 0;
+            pose.Pull = after < 0 ? 0 : after < PullThrough ? (float)Ease(after / PullThrough) : Style.RestStrokes ? 1 : 1 - (float)Ease((after - PullThrough) / PullBack);
+        }
+        if (!hasNext) return;
+        ref readonly var next = ref attacks[n];
+        var planted = next.Time - Lead(n);
+        var go = (float)Ease((time - (planted - FingerMove)) / FingerMove);
+        pose.String = float.Lerp(pose.String, First(next), go);
+        pose.Pull *= 1 - go;
+        pose.Touch = Math.Max(pose.Touch * (1 - go), (float)Ease((time - planted) / Math.Max(0.02, Math.Min(0.03, Lead(n)))) * (Lead(n) > 0 ? 1 : 0));
+    }
+
+    /// <summary>The pick's part of the pose.</summary>
+    private void Picked(double time, ref PluckPose pose)
+    {
+        if (_picks.Length == 0) return;
+        pose.Row = RowAt(time, out pose.Through, out pose.Arm, out pose.Rest, out var n);
+        // The speed across the strings, from where the pick was a moment ago.
+        const double dt = 0.006;
+        pose.Swing = Math.Clamp((pose.Row - RowAt(time - dt, out _, out _, out _, out _)) / (float)dt / StrumSpeed, -1, 1);
+
+        if (n == 0)
+        {
+            pose.Mute = _picks[0].PalmMute ? (float)Ease(1 - (_picks[0].Time - time) / 0.15) : 0;
+            return;
+        }
+        // The heel stays on the strings between muted strokes, comes on just before one and leaves after a while.
+        ref readonly var on = ref _picks[n - 1];
+        var done = Done(on);
+        var was = on.PalmMute ? 1 - Ease((time - done - 1.0) / 0.3) : 0;
+        if (n < _picks.Length && _picks[n].Time - time < 0.15)
+            was += ((_picks[n].PalmMute ? 1 : 0) - was) * Ease(1 - (_picks[n].Time - time) / 0.15);
+        pose.Mute = (float)was;
+    }
+
+    /// <summary>How long the pick takes through an event's strings.</summary>
+    private static double Length(in Attack e) => Cross + e.Spread;
+    private static float From(in Attack e) => e.Up ? e.HighString + Beside : e.LowString - Beside;
+    private static float To(in Attack e) => e.Up ? e.LowString - Beside : e.HighString + Beside;
+    private static double Start(in Attack e) => e.Time - Length(e) / 2;
+    private static double Done(in Attack e) => Math.Max(Start(e) + Length(e), e.End);
+    /// <summary>How much of a stroke the forearm makes: a strum across many strings, not a single string's flick of the wrist.</summary>
+    private static float ArmOf(in Attack e) => Math.Clamp((e.HighString - e.LowString - 0.5f) / 3f, 0, 1);
+
+    /// <summary>A stroke speeds up into its strings over at most this long and follows through past them as long (seconds).</summary>
+    private const double Swing = 0.06;
+    /// <summary>How far past its strings a stroke follows through, at most (strings): a palm-muted one hardly.</summary>
+    private const float Over = 1.1f, MutedOver = 0.35f;
+    /// <summary>The pick's speed across the strings that counts as a full strum's (strings a second).</summary>
+    private const float StrumSpeed = 60;
+    /// <summary>With this long between strokes the hand comes away from the strings.</summary>
+    private const double Breathe = 0.45;
+
+    /// <summary>How long event <paramref name="k"/> speeds up into its strings (lead-in) and follows through past them,
+    /// as the time around it allows; and how fast it crosses them (strings a second, signed).</summary>
+    private (double In, double Out, float Speed) Ends(int k)
+    {
+        ref readonly var e = ref _picks[k];
+        var speed = (To(e) - From(e)) / (float)Length(e);
+        var over = e.PalmMute ? MutedOver : Over;
+        // (The speed comes up from nothing over the lead-in: the pick covers half of it at full speed.)
+        var most = 2 * over / Math.Max(1e-3, Math.Abs(speed));
+        var before = k > 0 ? Start(e) - Done(_picks[k - 1]) : double.MaxValue;
+        var after = k + 1 < _picks.Length ? Start(_picks[k + 1]) - Done(e) : double.MaxValue;
+        var lead = Math.Min(Math.Min(Swing, most), 0.4 * before);
+        var follow = e.Tremolo ? 0 : Math.Min(Math.Min(Swing, most), 0.4 * after);
+        return (Math.Max(0, lead), Math.Max(0, follow), speed);
+    }
+
+    /// <summary>
+    /// Where the pick is across the strings at <paramref name="time"/>: through its strings at constant speed, sped up
+    /// into them and following through past them (further for a wide strum), then on to where its next stroke starts.
+    /// </summary>
+    private float RowAt(double time, out float through, out float arm, out float rest, out int n)
+    {
+        // A stroke is centred on its note: the next event is the first that hasn't begun. (Found by the notes' times,
+        // which are in order; a wide strum begins earlier than a single note just before it.)
+        n = GuitarChart.LowerBound(_picks, time + 1e-9, static e => e.Time);
+        if (n < _picks.Length && Start(_picks[n]) <= time) n++;
+        through = 0;
+        rest = 0;
+        if (n == 0)
+        {
+            ref readonly var first = ref _picks[0];
+            var (into, _, speed) = Ends(0);
+            arm = ArmOf(first);
+            var t = Start(first) - time;
+            rest = (float)Ease((t - Breathe) / 0.3);
+            if (t < into) { through = (float)Ease(1 - t / Math.Max(0.03, into)); return From(first) - speed * (float)(t * t / (2 * Math.Max(1e-4, into))); }
+            return From(first) - speed * (float)(into / 2);
+        }
+        ref readonly var on = ref _picks[n - 1];
+        var (_, follow, v) = Ends(n - 1);
+        var start = Start(on);
+        var length = Length(on);
+        var done = Done(on);
+        arm = ArmOf(on);
+        if (time < done)
+        {
+            through = 1;
+            if (on.Tremolo && time > start + length)
+            {
+                // Back and forth over the string, as long as the note lasts.
+                var swing = Math.Cos((time - (start + length)) * Math.PI * TremoloRate);
+                return (on.LowString + on.HighString) / 2f + (float)swing * (To(on) - (on.LowString + on.HighString) / 2f);
+            }
+            return From(on) + (To(on) - From(on)) * (float)((time - start) / length);
+        }
+        // Following through, slowing down past the strings.
+        var u = time - done;
+        var past = To(on) + v * (float)(follow / 2);
+        if (u < follow)
+        {
+            through = (float)(1 - Ease(u / Math.Max(0.03, follow)));
+            return To(on) + v * (float)(u - u * u / (2 * follow));
+        }
+        through = (float)(1 - Ease(u / 0.03));
+        if (n >= _picks.Length) { rest = (float)Ease((u - Breathe) / 0.3); return past; }
+
+        // To where the next stroke's lead-in starts: straight away when it comes soon, else in its own time.
+        ref readonly var next = ref _picks[n];
+        var (lead, _, w) = Ends(n);
+        var nextStart = Start(next);
+        var leadFrom = From(next) - w * (float)(lead / 2);
+        var free = nextStart - lead - (done + follow);
+        // (With time between strokes the hand comes away from the strings, and back for the next.)
+        rest = (float)Math.Min(Ease((u - follow) / 0.25), Ease((nextStart - time - 0.1) / 0.25)) * (float)Ease((free - Breathe) / 0.3);
+        arm = float.Lerp(arm, ArmOf(next), (float)Ease((time - (done + follow)) / Math.Max(0.03, free)));
+        if (time >= nextStart - lead)
+        {
+            var t = nextStart - time;
+            through = Math.Max(through, (float)Ease(1 - t / Math.Max(0.03, lead)));
+            return From(next) - w * (float)(t * t / (2 * Math.Max(1e-4, lead)));
+        }
+        var travel = Math.Min(free, 0.2);
+        var k = (float)Ease((time - (done + follow)) / Math.Max(1e-4, travel));
+        through = Math.Max(through, (float)Ease(1 - (nextStart - lead - time) / 0.03));
+        return past + (leadFrom - past) * k;
+    }
+
+    private static double Ease(double u) => Easing.Smoother(u);
+}

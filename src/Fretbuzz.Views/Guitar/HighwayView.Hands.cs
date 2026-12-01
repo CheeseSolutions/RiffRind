@@ -23,7 +23,7 @@ namespace Fretbuzz.Views.Guitar;
 /// The fretting hand is where the chart's motion plan has it (<see cref="HandMotion"/>: fingers
 /// prepare, stay planted, slide, relax; the hand fades out in rests), and a pressing finger goes with its string's bend or
 /// vibrato; the picking hand's pick goes through the strings as the chart's picking plan has it
-/// (<see cref="Picking"/>: strokes down and up, strums, tremolo, palm mutes) (docs/ghost-hands.md).
+/// (<see cref="Plucking"/>: strokes down and up, strums, tremolo, palm mutes) (docs/ghost-hands.md).
 /// </summary>
 public sealed partial class HighwayView
 {
@@ -68,7 +68,7 @@ public sealed partial class HighwayView
     private Vector3 _pick;
     private readonly int[] _fingerFirst = new int[4], _fingerLast = new int[4]; // the strings each finger presses
     private HandPose _handPose;
-    private PickPose _pickPose;
+    private PluckPose _pickPose;
     private float _handPresence, _tapping, _restString = 2.5f, _frettingTurn;
     // Where each neck hand's knuckles were last frame: the palm follows its fingers smoothly (a hand has weight).
     private Vector3 _frettingKnuckles;
@@ -347,7 +347,7 @@ public sealed partial class HighwayView
         // The picking hand: over the string being played, at the very edge of the picture on the bridge's side (the
         // pick just inside it, the hand itself mostly past it). For a tap or a pick scrape it goes onto the neck, one
         // way there and one back (HandMotion's visits).
-        chart.Picking.At(_handsTime, ref _pickPose);
+        chart.Plucking.At(_handsTime, ref _pickPose);
         ref readonly var tap = ref _handPose.Tap;
         var onNeck = tap.Placed;
         var scrape = onNeck * tap.Pick;
@@ -971,7 +971,7 @@ public sealed partial class HighwayView
     /// the strings toward the bridge (a palm mute), the fingers curled closer. <paramref name="scrape"/>: the pick is
     /// slanted, its edge on the string (a pick scrape). Returns where the heel is.
     /// </summary>
-    private Vector3 DrawPickingHand(Vector3 bass, in PickPose pose, float wristBehind, float mute, float scrape)
+    private Vector3 DrawPickingHand(Vector3 bass, in PluckPose pose, float wristBehind, float mute, float scrape)
     {
         const float scale = PickingScale;
         var unit = scale / HandScale;

@@ -9,6 +9,8 @@ public sealed class GuitarPart : Part
     public int[] Tuning { get; set; } = [];
     /// <summary>Capo fret (0: none). Fret numbers in notes are absolute (a capo at 2 makes open strings fret 2).</summary>
     public int Capo { get; set; }
+    /// <summary>What kind of guitar the part is written for, where the source says.</summary>
+    public GuitarKind Kind { get; set; }
 
     /// <summary>Every note at full difficulty, single notes and chord notes alike, sorted by time then string.</summary>
     public List<GuitarNote> Notes { get; set; } = [];

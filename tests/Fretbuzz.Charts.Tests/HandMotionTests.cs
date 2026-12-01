@@ -278,11 +278,11 @@ public class HandMotionTests
         for (var s = 0; s < strings; s++) tuning[s] = 28 + 5 * s;
         var track = new GuitarPart { Name = "Part", Tuning = tuning, Notes = [.. notes] };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
-        var pick = new PickPose();
+        var pick = new PluckPose();
         for (var t = 0.0; t < 4; t += 0.01)
         {
             var pose = At(chart, t);
-            chart.Picking.At(t, ref pick);
+            chart.Plucking.At(t, ref pick);
             Assert.True(float.IsFinite(pose.Position) && float.IsFinite(pose.Presence) && float.IsFinite(pick.Row) && float.IsFinite(pick.Through));
             for (var f = 0; f < 4; f++)
             {

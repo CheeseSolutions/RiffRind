@@ -37,7 +37,7 @@ public sealed class GuitarChart : Chart
     /// <summary>How the fretting hand moves through the chart.</summary>
     public HandMotion Hands { get; }
     /// <summary>How the picking hand plays the chart.</summary>
-    public Picking Picking { get; }
+    public Plucking Plucking { get; }
 
     /// <summary>The size of the hand the fingering is planned for, on the part's instrument (<see cref="HandReach"/>;
     /// null: a medium hand).</summary>
@@ -47,12 +47,13 @@ public sealed class GuitarChart : Chart
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
     /// <param name="style">See <see cref="Style"/>.</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null) : base(song, track, new GuitarTheory(song, track))
+    /// <param name="plucking">How the player wants the picking hand to play where the chart doesn't say (<see cref="Hands.Plucking"/>).</param>
+    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Auto) : base(song, track, new GuitarTheory(song, track))
     {
         Track = track;
         Hand = hand;
         Style = style;
-        PlayedBy = new PlayedBy(hand, style);
+        PlayedBy = new PlayedBy(hand, style, plucking);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
@@ -83,8 +84,8 @@ public sealed class GuitarChart : Chart
         Fingering = FingeringPlanner.Plan(Notes, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
             reach: HandReach.Of(track.Instrument, hand), style: style);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
-        Picking = new Picking(Notes, Chords, Beats, NextOnString);
-        Hands = new HandMotion(Notes, Fingering, Picking);
+        Plucking = new Plucking(Notes, Chords, Beats, NextOnString, Strings, track.Instrument, track.Kind, plucking);
+        Hands = new HandMotion(Notes, Fingering, Plucking);
     }
 
     public int FirstChord(double time) => LowerBound(Chords, time - LongestSustain - 0.25, static c => c.Time);

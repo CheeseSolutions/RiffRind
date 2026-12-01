@@ -343,7 +343,7 @@ if (args.Contains("--fingering"))
         var finger = fg.Tapped[i] ? "tap" : fg.Fingers[i] switch { < 0 => "-", 0 => "T", var f => f.ToString() };
         // The picking hand's stroke at the note: v down, ^ up (* = the chart's own), ~ tremolo, m palm muted; nothing: not picked.
         var stroke = "";
-        foreach (var e in chart.Picking.Events)
+        foreach (var e in chart.Plucking.Attacks)
             if (Math.Abs(e.Time - n.Time) < 0.003 && n.String >= e.LowString && n.String <= e.HighString)
                 stroke = $"{(e.Up ? "^" : "v")}{(e.FromChart ? "*" : "")}{(e.Tremolo ? "~" : "")}{(e.PalmMute ? "m" : "")}";
         Console.WriteLine($"  {n.Time,8:0.000}  s{n.String} f{n.Fret,-2} {finger + (fg.FromChart[i] ? "*" : ""),-4} {stroke,-4}{(n.Techniques != 0 ? "  " + n.Techniques : "")}{(n.MaxBend > 0 ? $"  bend {n.MaxBend:0.#}" : "")}{(n.SlideTarget > 0 ? $"  slide to {n.SlideTarget}" : "")}{(n.Sustain > 0 ? $"  for {n.Sustain:0.00}" : "")}{(fg.HeldUntil[i] > n.Time + Math.Max(n.Sustain, 0.01) ? $"  held until {fg.HeldUntil[i]:0.000}" : "")}{(fg.HeldFrom[i] < n.Time - 0.01 ? $"  down from {fg.HeldFrom[i]:0.000}" : "")}");

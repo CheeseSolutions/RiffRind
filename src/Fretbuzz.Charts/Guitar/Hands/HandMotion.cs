@@ -126,12 +126,12 @@ public sealed class HandMotion
     private readonly GripSpan[][] _grips;
 
     /// <summary>Carries out <paramref name="fingering"/>'s <see cref="Fingering.Intent"/>.</summary>
-    public HandMotion(GuitarNote[] notes, Fingering fingering, Picking picking)
+    public HandMotion(GuitarNote[] notes, Fingering fingering, Plucking plucking)
     {
         _holds = fingering.Intent.Holds;
         _taps = fingering.Intent.Taps;
         _grips = [.. Enum.GetValues<Grip>().Select(g => fingering.Intent.Grips.Where(s => s.Grip == g).ToArray())];
-        _picks = [.. picking.Events.Select(e => e.Time)];
+        _picks = [.. plucking.Attacks.Select(e => e.Time)];
         _visits = Visits(_taps, _picks);
         _starts = new double[notes.Length];
         _ends = new double[notes.Length];

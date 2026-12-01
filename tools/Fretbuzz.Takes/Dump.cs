@@ -71,16 +71,16 @@ internal static class Dump
             for (var i = 0; i < chart.Notes.Length; i++)
                 o.WriteLine($"note {i} s{chart.Notes[i].String} f{chart.Notes[i].Fret} finger {fg.Fingers[i]} tap {fg.Tapped[i]} chart {fg.FromChart[i]} held {F(fg.HeldFrom[i])}..{F(fg.HeldUntil[i])} lies {fg.LiesFrom[i]}-{fg.LiesTo[i]} hand {chart.HandAt(chart.Notes[i].Time)?.Fret.ToString(C) ?? "-"}");
             o.WriteLine("positions " + string.Join(' ', fg.Positions.ToArray().Select(p => $"{F(p.Time)}:{p.Fret}")));
-            foreach (var e in chart.Picking.Events) o.WriteLine($"pick {e}");
+            foreach (var e in chart.Plucking.Attacks) o.WriteLine($"pick {e}");
             var pose = new HandPose();
-            var pick = new PickPose();
+            var pick = new PluckPose();
             var line = new StringBuilder();
             var end = Math.Max(song.Length, chart.Notes.Length > 0 ? chart.Notes[^1].Time + 2 : 0);
             for (var n = 0; n * 0.01 < end; n++)
             {
                 var t = n * 0.01;
                 chart.Hands.At(t, ref pose);
-                chart.Picking.At(t, ref pick);
+                chart.Plucking.At(t, ref pick);
                 line.Clear().Append("t ").Append(F(t)).Append(' ').Append(F(pose.Position)).Append(' ').Append(F(pose.Presence));
                 for (var f = 0; f < 4; f++) Finger(line, pose[f]);
                 Finger(line, pose.Tap);

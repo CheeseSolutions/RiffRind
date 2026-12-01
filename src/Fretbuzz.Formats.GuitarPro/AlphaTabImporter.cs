@@ -96,6 +96,8 @@ public static class AlphaTabImporter
                 t.Name = track.Staves.Count(s => s.IsStringed) > 1 ? $"{trackName} {staff.Index + 1}" : trackName;
                 var program = (int)track.PlaybackInfo.Program;
                 t.Instrument = program is >= 32 and <= 39 || track.Name.Contains("bass", StringComparison.OrdinalIgnoreCase) ? Instrument.Bass : Instrument.Guitar;
+                // (General MIDI: 24 a nylon-string guitar, 25 a steel-string one, 26 to 31 electric ones.)
+                t.Kind = t.Instrument == Instrument.Bass ? GuitarKind.Unknown : program switch { 24 => GuitarKind.Nylon, 25 => GuitarKind.Steel, >= 26 and <= 31 => GuitarKind.Electric, _ => GuitarKind.Unknown };
                 t.Role = t.Instrument == Instrument.Bass ? PartRole.Bass : PartRole.Other;
                 song.Parts.Add(t);
             }
@@ -252,6 +254,15 @@ public static class AlphaTabImporter
             Sustain = n.IsDead || n.IsStaccato ? 0 : length,
             Techniques = t, SlideTo = slideTo, UnpitchedSlideTo = unpitched, Bend = bend, MaxBend = maxBend, Finger = finger,
             Stroke = beat.PickStroke switch { AlphaTab.Model.PickStroke.Up => Stroke.Up, AlphaTab.Model.PickStroke.Down => Stroke.Down, _ => Stroke.Unknown },
+            Pluck = n.RightHandFinger switch
+            {
+                AlphaTab.Model.Fingers.Thumb => Pluck.Thumb,
+                AlphaTab.Model.Fingers.IndexFinger => Pluck.Index,
+                AlphaTab.Model.Fingers.MiddleFinger => Pluck.Middle,
+                AlphaTab.Model.Fingers.AnnularFinger => Pluck.Ring,
+                AlphaTab.Model.Fingers.LittleFinger => Pluck.Little,
+                _ => Pluck.Unknown,
+            },
         };
     }
 
