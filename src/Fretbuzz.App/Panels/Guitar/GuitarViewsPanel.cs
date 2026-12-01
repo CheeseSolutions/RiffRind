@@ -55,7 +55,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         var chart = (GuitarChart)part;
         var neck = gear?.Guitar.Neck ?? SettingsStore.DefaultNeck;
         var view = profile.View;
-        Apply(view, neck, ShellContext.PaletteOf(profile));
+        Apply(view, neck, gear, ShellContext.PaletteOf(profile));
         // (The ghost hand is the player's own size, where they said it; else a medium one.)
         _options.HandSize = profile.Guitar.Hand is { } hand ? (float)(HandReach.Stretch(hand) / HandReach.Stretch(HandSize.Medium)) : 1f;
         var tabHeight = view.Guitar.Mode switch
@@ -79,12 +79,12 @@ internal sealed class GuitarViewsPanel : IPartViews
     }
 
     /// <summary>The player's settings in the views' terms, when they changed (records are replaced on a change).</summary>
-    private void Apply(ViewSettings view, NeckSettings neck, StringPalette palette)
+    private void Apply(ViewSettings view, NeckSettings neck, Gear? gear, StringPalette palette)
     {
         if (!ReferenceEquals(neck, _neckOf))
         {
             _neckOf = neck;
-            _options.Neck = Necks.Shape(neck);
+            _options.Neck = Necks.Shape(neck, gear);
             _options.Frets = neck.Frets;
         }
         if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;

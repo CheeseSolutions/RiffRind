@@ -156,3 +156,22 @@ repaired).
 - Played by nobody yet; the pinch-in's strength and the wires in front of the strings (Away) are the user's to judge.
 - `tools/Fretbuzz.Takes --motion` was not rerun (the fingertip layout moved, its arithmetic didn't).
 - Inlay styles per neck preset; a bridge; the low-string-at-the-bottom hand.
+
+## Fret spacing (2026-12-01)
+
+The frets are drawn as far apart as a real neck's (the user's decision after seeing Hurricane both ways): the
+default of "Frets drawn wider" is 0 %; 100 % is the classic highway (wider, narrowing less up the neck).
+
+How far apart a real neck's frets are is its scale length, a measure of the neck's shape like the radius: a preset
+has its own (`NeckShape.ScaleLengthMm`: Les Paul 24.75", classical 650 mm, the others Fender's 25.5"), a custom neck
+takes the "Scale length" slider (shown with the other measures, to read for a preset). Presets describe a guitar's
+neck; on a bass the same neck is longer by as much as basses are (`Gear.ScaleOf`: 25.5" becomes 34", a Les Paul's
+24.75" becomes 33"), and a custom neck's length follows when the gear changes instrument.
+
+Not changed: the fingering planner's reach still counts with 648 mm on a guitar and 864 mm on a bass
+(`HandReach`), whatever the gear's neck (3 % between a Les Paul and a Stratocaster). A `machine.json` written
+before this keeps its saved 100 % (nothing is migrated): set the slider to 0 on the Look screen.
+
+Stills: `tools/Fretbuzz.Shots --only frets`; a song either way with `--song <file> --at ... --widening 0..1`.
+Hurricane's lead with the default neck (`--check`): 0 out of shape, 0 off-fret, 892 jerks (1367 with the classic
+frets: shifts are shorter), 136 snaps.

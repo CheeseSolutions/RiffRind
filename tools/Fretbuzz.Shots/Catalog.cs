@@ -120,7 +120,7 @@ internal static class Catalog
             foreach (var widening in new[] { 1f, 0.5f, 0f })
                 frets.Add(new Shot(scene, d with { Neck = NeckShape.LesPaul with { FretWidening = widening } }, $"{DemoChart.SceneOf(scene).Name}, frets widened {widening * 100:0} %"));
         frets.Add(new Shot("chord", d with { Strings = 4, Neck = NeckShape.LesPaul with { FretWidening = 0, ScaleLengthMm = 864 } }, "Bass, a real 34\" neck's frets"));
-        groups.Add(new("frets", "9. Fret spacing", "The same passages with the classic highway's wide frets, halfway, and a real neck's spacing (where the hand is life-size and not stretched).", frets));
+        groups.Add(new("frets", "9. Fret spacing", "The same passages with the classic highway's wide frets, halfway, and a real neck's spacing (the default, where the hand is life-size and not stretched).", frets));
         return groups;
     }
 }

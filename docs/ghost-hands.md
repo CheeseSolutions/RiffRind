@@ -614,8 +614,9 @@ not seen in play.**
   (`Placed >= 0.5`), and each finger's joints were solved fresh from its tip. There was no hammer-on motion, and a
   pull-off let go at the note and shifted for 90 ms.
 - **Fret spacing is the neck's** (`NeckShape.ScaleLengthMm`, `FretWidening`; Look → "Frets drawn wider", "Scale
-  length"). At 0 % the frets are a real neck's and the hand is life-size with nothing stretched. The default is still
-  100 % (the classic highway): **the user decides the default** from `tools/Fretbuzz.Shots --only frets`.
+  length"). At 0 % the frets are a real neck's and the hand is life-size with nothing stretched. That is the default
+  since 2026-12-01 (the user's decision, from four moments of Hurricane shot both ways); 100 % is the classic highway.
+  The scale length is a measure of the neck's shape like its radius (`docs/look-settings.md`, "Fret spacing").
 - **The rig** (`Views/Body`): measured bones, joint ranges, fingers that fan when straight and converge when bent, a
   cupping palm, a thumb with a saddle joint. `Touch` arches a pressing fingertip or lays it flat, `Follow` moves a
   free finger with its neighbours, `Oppose` puts the thumb's pad on a point. The same rig and skin draw the fretting,

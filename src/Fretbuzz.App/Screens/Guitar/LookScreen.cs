@@ -117,9 +117,10 @@ internal sealed class LookScreen : IScreen
 
     // A preset's measures as settings, to read on the sliders: worked out once per neck.
     private NeckSettings? _measuredOf, _measured;
-    private NeckSettings Measured(NeckSettings neck)
+    private NeckSettings Measured(Gear gear)
     {
-        if (!ReferenceEquals(neck, _measuredOf)) _measured = Necks.Measures(_measuredOf = neck, Necks.Shape(neck));
+        var neck = gear.Guitar.Neck;
+        if (!ReferenceEquals(neck, _measuredOf)) _measured = Necks.Measures(_measuredOf = neck, Necks.Shape(neck, gear));
         return _measured!;
     }
 
@@ -185,19 +186,19 @@ internal sealed class LookScreen : IScreen
         {
             // A preset is used as it is; "custom" starts from the neck that was showing.
             if (preset < presets.Count) Set(neck with { Preset = presets[preset].Id });
-            else Set(Measured(neck) with { Preset = NeckSettings.Custom });
+            else Set(Measured(gear) with { Preset = NeckSettings.Custom });
         }
         float frets = neck.Frets;
         if (ui.Slider(_shell.T("profiles.frets"), ref frets, NeckSettings.MinFrets, NeckSettings.MaxFrets, 1, "0")) Set(neck with { Frets = (int)MathF.Round(frets) });
-        // How far apart the frets are drawn: a real neck's (of its scale length) or the classic highway's wider ones.
+        // How far apart the frets are drawn: a real neck's (of its scale length, below) or toward the classic highway's wider ones.
         var widening = neck.FretWidening * 100;
         if (ui.Slider(_shell.T("look.neck.frets.wide"), ref widening, 0, 100, 25, "0", "%")) Set(neck with { FretWidening = widening / 100 });
-        var scaleLength = neck.ScaleLengthMm;
-        if (ui.Slider(_shell.T("look.neck.scale"), ref scaleLength, NeckSettings.MinScaleMm, NeckSettings.MaxScaleMm, 1f, "0", " mm")) Set(neck with { ScaleLengthMm = scaleLength });
 
         // The measures: a preset's own (to read), or the custom neck's (to change).
-        var shown = neck.IsCustom ? neck : Measured(neck);
+        var shown = neck.IsCustom ? neck : Measured(gear);
         ui.BeginDisabled(!neck.IsCustom);
+        var scaleLength = shown.ScaleLengthMm;
+        if (ui.Slider(_shell.T("look.neck.scale"), ref scaleLength, NeckSettings.MinScaleMm, NeckSettings.MaxScaleMm, 1f, "0", " mm")) Set(neck with { ScaleLengthMm = scaleLength });
         var flat = shown.NutRadiusMm <= 0 && shown.BridgeRadiusMm <= 0;
         if (ui.Toggle(_shell.T("look.neck.flat"), ref flat)) Set(neck with { NutRadiusMm = flat ? 0 : 12 * Inch, BridgeRadiusMm = flat ? 0 : 12 * Inch });
         ui.BeginDisabled(flat);

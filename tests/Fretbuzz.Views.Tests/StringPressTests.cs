@@ -4,8 +4,8 @@ namespace Fretbuzz.Views.Tests;
 
 public sealed class StringPressTests
 {
-    private static readonly FretScale Frets = FretScale.Classic;
     private static readonly NeckGeometry Neck = new(NeckShape.LesPaul, 0.2f, 0.14f, 6);
+    private static readonly FretScale Frets = Neck.Frets;
 
     [Fact]
     public void Fret_positions_can_be_read_back_from_the_neck()

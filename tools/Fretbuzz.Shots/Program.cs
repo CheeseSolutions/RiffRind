@@ -16,7 +16,7 @@ using Fretbuzz.Views;
 // ("does every facing work with every handedness?"), each still captioned with what differs from the defaults.
 //
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
-//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom]
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom] [--widening 0..1]
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
 //     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
 //     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
@@ -42,7 +42,7 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening";
 }
 
 if (only == "learn")
@@ -106,7 +106,10 @@ if (Value("--song") is { } songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
     var played = new GuitarChart(song, track);
-    (new Look() with { LowStringOnTop = !args.Contains("--low-bottom") }).Apply(options);
+    var look = new Look() with { LowStringOnTop = !args.Contains("--low-bottom") };
+    // --widening 0..1: how far the frets are drawn wider than the neck's own (1 the classic highway, 0 a real neck, the default).
+    if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
+    look.Apply(options);
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
     {

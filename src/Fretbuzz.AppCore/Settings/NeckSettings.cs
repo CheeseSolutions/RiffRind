@@ -32,11 +32,14 @@ public sealed record NeckSettings
     public float CurveScale { get; set; } = 4f;
     /// <summary>The neck's frets (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = 22;
-    /// <summary>Nut to bridge in mm (a guitar's 648, a bass's 864): how far apart a real neck's frets are.</summary>
-    public float ScaleLengthMm { get; set; } = (float)Music.Guitar.HandReach.GuitarScale;
-    /// <summary>How the frets are spaced on the highway: 0 as on the real neck, 1 as on the classic highway (wider,
-    /// narrowing less up the neck).</summary>
-    public float FretWidening { get; set; } = 1f;
+    /// <summary>Nut to bridge in mm (a Les Paul's 24.75", a Stratocaster's 648, a bass's 864): how far apart a real
+    /// neck's frets are. A measure like the others: a preset has its own, this is the custom neck's.</summary>
+    public float ScaleLengthMm { get; set; } = DefaultScaleMm;
+    /// <summary>The default preset's scale length (a Les Paul's 24.75").</summary>
+    public const float DefaultScaleMm = 628.65f;
+    /// <summary>How the frets are spaced on the highway: 0 as on the real neck (the default), 1 as on the classic
+    /// highway (wider, narrowing less up the neck).</summary>
+    public float FretWidening { get; set; }
 
     public bool IsCustom => Preset == Custom;
 
@@ -56,8 +59,8 @@ public sealed record NeckSettings
             ThicknessMm = Clamp(ThicknessMm, MinThicknessMm, MaxThicknessMm, 22),
             CurveScale = Clamp(CurveScale, MinCurveScale, MaxCurveScale, 4),
             Frets = Math.Clamp(Frets, MinFrets, MaxFrets),
-            ScaleLengthMm = Clamp(ScaleLengthMm, MinScaleMm, MaxScaleMm, (float)Music.Guitar.HandReach.GuitarScale),
-            FretWidening = Clamp(FretWidening, 0, 1, 1),
+            ScaleLengthMm = Clamp(ScaleLengthMm, MinScaleMm, MaxScaleMm, DefaultScaleMm),
+            FretWidening = Clamp(FretWidening, 0, 1, 0),
         };
     }
 

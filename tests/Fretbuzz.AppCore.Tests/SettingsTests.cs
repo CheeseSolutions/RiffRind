@@ -211,6 +211,26 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_neck_has_real_frets_and_is_as_long_as_its_instrument()
+    {
+        // The default: a real neck's spacing, a Les Paul's 24.75".
+        Assert.Equal((0f, 24.75f * 25.4f), (new NeckSettings().FretWidening, new NeckSettings().ScaleLengthMm), new Cmp());
+        var guitar = new Gear { Instrument = Instrument.Guitar };
+        Assert.Equal(648f, guitar.ScaleOf(648), 3);
+        // A bass's neck of the same make is a bass's length: Fender's 25.5" is 34"; a custom neck's own length follows.
+        var bass = guitar.WithNeck(new NeckSettings { Preset = NeckSettings.Custom, ScaleLengthMm = 648 }).WithInstrument(Instrument.Bass);
+        Assert.Equal(864f, bass.ScaleOf(648), 3);
+        Assert.Equal(864f, bass.Guitar.Neck.ScaleLengthMm, 3);
+        Assert.Equal(648f, bass.WithInstrument(Instrument.Guitar).Guitar.Neck.ScaleLengthMm, 3);
+    }
+
+    private sealed class Cmp : IEqualityComparer<(float, float)>
+    {
+        public bool Equals((float, float) a, (float, float) b) => MathF.Abs(a.Item1 - b.Item1) < 1e-3f && MathF.Abs(a.Item2 - b.Item2) < 1e-3f;
+        public int GetHashCode((float, float) x) => 0;
+    }
+
+    [Fact]
     public void Profiles_round_trip_and_feed_the_play_settings()
     {
         var store = new SettingsStore(_paths);

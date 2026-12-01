@@ -74,7 +74,7 @@ public sealed class NeckShapeTests
             foreach (var shape in NeckShape.Presets)
             {
                 var neck = new NeckGeometry(shape, 0.2f, 0.14f, 6, facing);
-                float first = Frets.Wire(1), twelfth = Frets.Wire(12);
+                float first = neck.Frets.Wire(1), twelfth = neck.Frets.Wire(12);
                 Assert.Equal(shape.ThicknessMm * neck.UnitsPerMm, neck.Thickness(first), 4);
                 Assert.Equal((shape.ThicknessMm + shape.ThickerAtTwelfthMm) * neck.UnitsPerMm, neck.Thickness(twelfth), 4);
                 // The middle of the back is the neck's thickness behind the board, facing straight away from it.

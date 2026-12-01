@@ -66,16 +66,23 @@ public sealed record Gear
 
     /// <summary>
     /// The gear as another instrument: in that instrument's standard tuning, and no longer known to be tuned (a tuning
-    /// of the other instrument doesn't fit it).
+    /// of the other instrument doesn't fit it); a custom neck's scale length grows or shrinks with the instrument's.
     /// </summary>
     public Gear WithInstrument(Instrument instrument) =>
         instrument == Instrument ? this : this with
         {
             Instrument = instrument,
-            Guitar = Guitar with { TuningId = StandardTuning(instrument).Id, Tuned = null, Neck = Guitar.Neck with { ScaleLengthMm = StandardScale(instrument) } },
+            Guitar = Guitar with { TuningId = StandardTuning(instrument).Id, Tuned = null, Neck = Guitar.Neck with { ScaleLengthMm = Guitar.Neck.ScaleLengthMm * StandardScale(instrument) / StandardScale(Instrument) } },
         };
 
-    /// <summary>The usual scale length of <paramref name="instrument"/> in mm (a neck's own can be set on the look screen).</summary>
+    /// <summary>
+    /// The scale length on this gear of a neck that measures <paramref name="guitarScaleMm"/> on a guitar: neck presets
+    /// are described as a guitar's, and a bass's neck of the same make is longer by as much as basses are (a Fender's
+    /// 25.5" becomes 34").
+    /// </summary>
+    public float ScaleOf(float guitarScaleMm) => guitarScaleMm * StandardScale(Instrument) / StandardScale(Instrument.Guitar);
+
+    /// <summary>The usual scale length of <paramref name="instrument"/> in mm.</summary>
     public static float StandardScale(Instrument instrument) =>
         (float)(instrument == Instrument.Bass ? Music.Guitar.HandReach.BassScale : Music.Guitar.HandReach.GuitarScale);
 
