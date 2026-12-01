@@ -521,3 +521,87 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
 6. **Done** (section 9, with what is open): the picking hand: attacks for pick and fingers, the mode per stretch,
    its motion, a posture for playing with the fingers.
 7. **Done** (section 10): the settings, the classical weights measured, the status.
+8. **Done** (section 12): the third round, trivial mistakes and the hand through a shift.
+
+## 12. Trivial mistakes (third round, 2026-12-01; listings, numbers and a few stills, nothing seen in play)
+
+The user, playing Hurricane: its intro (one note under the index, then the charted 1-4 shape on it) took the middle
+finger, "a trivial mistake", and asked for a look through more songs and for fewer jerks and snaps.
+
+### A lint
+
+`FingeringLint` (Charts) lists what a guitarist sees as plainly odd, whatever a chart says: `tools/Fretbuzz.Takes
+--fingering <song> --lint [--list]`, or `--sample tools/fingering-sample.txt --lint`.
+
+| Kind | What it is |
+|---|---|
+| swap | a note struck again within a passage under another finger |
+| wobble | the hand going a fret away and straight back |
+| slip | one finger for two frets of a string in a row, with no slide |
+| tucked | a finger under the fret the hand gives it, with the right one free |
+| stretched | a finger past the fret the hand gives it, with the right one free (not the rock hand's ring and little finger one fret on, not a bass's one-two-four) |
+| crossed | a higher finger on a lower fret |
+| hop | one finger for two strings at different frets in a hurry |
+
+It is a list to read and to count, not a score: some of what it finds a player does on purpose (a swap to free a
+finger for what comes).
+
+### What was wrong, and what the rules say now
+
+| Seen | Cause | Now |
+|---|---|---|
+| Hurricane's intro under the middle finger | the figures pass took a run of one note for a figure and leaned on the finger the same note has in a later lick | a note struck over and over is no figure |
+| fingers under their fret, the middle finger a whole step from the index with the ring free | single notes had one flat cost for not being a finger per fret | the hand's frame: per fret a finger is under its own (`Tucked`), the middle finger reaching (`MiddleReach`), ring and little finger reaching cost little (`Lean`); shapes held together are judged as shapes |
+| a fret played by two fingers on two strings in turn | nothing said a fret is one finger's | `SameFret` while the hand stays (not while the first note rings, nor around bends) |
+| the ring finger kept off a fret after a bend or a little finger's note half a second earlier | the bend-hop rule and the ring-little stretch had no limit in time | both hold from one note to the next only |
+| a hop counted through other fingers' notes | the same | a hop is between consecutive notes |
+| a chord's inner shape moving the hand | a shape written inside a longer held shape was placed anew | it keeps the outer shape's place |
+| a "guide finger" that landed elsewhere in the hand | a shift counted as guided whenever a finger stayed on its string | guided only when the hand goes as far as the finger does |
+| a note back under another finger after its neighbour | nothing | a note comes back to the finger that had it (`Restruck`) |
+
+### The sample (blind, rock)
+
+| | before the round | after |
+|---|---|---|
+| fingers agreeing with the chart's | 82.59 % | 83.30 % |
+| single notes / chords / bends / legato | 61.4 / 83.2 / 89.6 / 98.0 % | 58.6 / 84.0 / 94.3 / 100 % |
+| a finger per fret where the chart marks none | 73.12 % | 76.61 % |
+| lint: swap / wobble / slip / tucked / stretched / hop (79,578 notes) | 871 / 166 / 59 / 1099 / 408 / 11 | 228 / 152 / 58 / 161 / 14 / 6 |
+
+(The first lint figures include false alarms the lint itself has since lost: chart-given pairs, the rock reach.)
+The charted single notes agree less than before (61.4 to 58.6 %): 39 notes of 1330, most of them one riff charted
+with the little finger where the frame gives the ring finger. Classical weights: 83.26 % (single 73.2, bends 75.5).
+Hurricane's lead: 96.65 % (bends and legato 100 %); its lint is down to two charted barres, two wobbles, one tucked
+finger and one stretched one.
+
+Still there: 228 swaps (the commonest: index after middle or ring on the same note a moment later, many on bass
+parts where the hand shifts by a fret between them), 152 wobbles, 58 slips. No recordings or lessons of the songs
+were consulted; what counts as odd is the lint's rules.
+
+### The hand through a shift
+
+`tools/Fretbuzz.Shots --song <file> --check` also counts where the hand starts or stops at a stroke (its velocity
+changing by more than 0.25 units from one frame to the next); `tools/Fretbuzz.Takes --fingering <song> <part>
+--motion --trace --from a --to b` lists the pose a sixtieth of a second at a time.
+
+| Seen | Cause | Now |
+|---|---|---|
+| the palm fetched in one frame at the end of a quick chord shift | the palm followed where the fingers wanted it through a lag, fell a fret and more behind, and was pulled in when the first finger pressed | the palm travels with its fingers; the lag works on its place about them |
+| the index over the 19th fret with the ring finger still sliding to the 15th | a finger went to its next note's fret as soon as it was free, wherever the hand was | a finger that doesn't press stays over the frets the hand has under it, and on its side of the fingers that press (`HandMotion.At`, one pass) |
+| the hand's position on its way while a chord was still held | a shift was timed from the position before, not from when the hand was free | `HandShift.Free` (the plan's): after the last notes fretted there, held shapes and sustains included, as far as the shift keeps its time |
+
+Hurricane's lead, 13,613 frames:
+
+| | before | after |
+|---|---|---|
+| passages with a finger out of shape | 0 | 0 |
+| frames where a joint snaps | 160 | 116 |
+| the hand turning more than 5 degrees in a frame | 19 | 2 |
+| the hand moving more than 1.2 units in a frame | 14 | 9 |
+| more than 0.5 units in a frame | 140 | 226 |
+| frames over the jerk threshold (0.12 units or 2.5 degrees) | 1271 | 1399 |
+| free fingers, units a second / turns a second | 1.59 / 3.67 | 1.25 / 3.60 |
+
+The last three rows are not an improvement in number: a quick shift is now travelled over four or five frames
+instead of half-travelled and then leapt, and each of those frames is over the threshold. What is left at the top of
+the list is the chart's own: slides of five frets in 80 ms, ten frets between two notes 120 ms apart.
