@@ -164,6 +164,8 @@ public sealed partial class HandIntent
     /// <summary>A finger still busy when a long bend starts joins it this long after it is done, where the bend then
     /// goes on at least this long. [EST]</summary>
     private const double HelperJoins = 0.15, HelperWorth = 0.4;
+    /// <summary>A vibrato at least this long is backed by helper fingers like a bend. [EST]</summary>
+    private const double VibratoBacked = 0.3;
 
     /// <summary>
     /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, on the
@@ -174,7 +176,8 @@ public sealed partial class HandIntent
     /// finger on it).
     /// A finger bending two strings at once, laid across them (a double-stop bend), is helped by fingers laid across
     /// the same strings (docs/fingering.md, section 3, "Bends over two strings"). A finger that is still on the note
-    /// before joins a long bend when it is done there.
+    /// before joins a long bend when it is done there. A note that slides into its bend takes its helpers along; a
+    /// long vibrato is backed like a bend.
     /// </summary>
     private static void AddHelpers(List<FingerHold>[] holds, GuitarNote[] notes)
     {
@@ -191,14 +194,16 @@ public sealed partial class HandIntent
             for (var h = 0; h < count; h++)
             {
                 var hold = holds[f][h];
-                if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0 || hold.EndFret != hold.Fret || notes[hold.Note].MaxBend <= 0) continue;
+                if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0) continue;
                 var end = Math.Min(hold.End, hold.Cut);
+                // A bend, or a vibrato long enough to be one from the wrist (backed like a bend: section 4b).
+                if (notes[hold.Note].MaxBend <= 0 && !(notes[hold.Note].Has(Technique.Vibrato) && end - hold.Start >= VibratoBacked)) continue;
                 int helped = 0, fret = hold.Fret, there = 1;
                 for (var g = f - 1; g >= 0 && helped < Helpers; g--)
                 {
-                    if (there >= RealNeck.Fingertips(fret)) (fret, there) = (fret - 1, 0);
+                    // (At the first fret they crowd into it: there is no fret below.)
+                    if (there >= RealNeck.Fingertips(fret) && fret > 1) (fret, there) = (fret - 1, 0);
                     there++;
-                    if (fret < 1) break;
                     var from = hold.Start;
                     if (!Free(holds[g], hold.Start - HelperBefore, end + HelperAfter))
                     {
@@ -207,11 +212,12 @@ public sealed partial class HandIntent
                         foreach (var other in holds[g])
                             if (other.Start <= hold.Start) done = Math.Max(done, Math.Min(other.End, other.Cut));
                         from = Math.Max(hold.Start, done + HelperJoins);
-                        if (end - from < HelperWorth || !Free(holds[g], from, end + HelperAfter)) break;
+                        // (Else the next finger down may be free.)
+                        if (end - from < HelperWorth || !Free(holds[g], from, end + HelperAfter)) continue;
                     }
                     var at = 0;
                     while (at < holds[g].Count && holds[g][at].Start <= from) at++;
-                    holds[g].Insert(at, new FingerHold(from, hold.End, hold.Cut, hold.String, fret, fret, hold.Note, Across: hold.Across, Supports: true));
+                    holds[g].Insert(at, new FingerHold(from, hold.End, hold.Cut, hold.String, fret, fret + hold.EndFret - hold.Fret, hold.Note, Across: hold.Across, Supports: true));
                     helped++;
                 }
             }
