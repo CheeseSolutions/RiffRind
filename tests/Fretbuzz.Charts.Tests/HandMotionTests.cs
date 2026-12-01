@@ -447,6 +447,17 @@ public class HandMotionTests
         Assert.True(after.Placed > 0.3f); // still at its string, not flown off
     }
 
+    /// <summary>A run of pull-offs down a string: the last finger it goes to is down from the first note.</summary>
+    [Fact]
+    public void Every_finger_of_a_pull_off_run_is_planted_from_its_start()
+    {
+        var chart = Chart(new GuitarNote(1, 4, 8), new GuitarNote(1.2, 4, 7) { Techniques = Technique.PullOff }, new GuitarNote(1.4, 4, 5) { Techniques = Technique.PullOff });
+        var last = chart.Fingering.Fingers[2] - 1;
+        var pose = At(chart, 1.05)[last];
+        Assert.Equal(1, pose.Press, 2);
+        Assert.Equal(5, pose.Fret, 2);
+    }
+
     /// <summary>Under a capo the notes at its fret are open strings: no finger.</summary>
     [Fact]
     public void Notes_at_the_capo_take_no_finger()

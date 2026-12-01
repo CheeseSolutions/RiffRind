@@ -945,12 +945,15 @@ public sealed partial class HighwayView
             if (there0 && follow < 1) posture[f] = FingerAngles.Lerp(_fingerAngles[f], posture[f], follow);
             _fingerAngles[f] = posture[f];
         }
-        // The thumb's pad rests on the neck's back (the neck's own shape: NeckGeometry.Back), to the nut's side of the
-        // index (so the two don't lie over each other in the picture). Across the back it lies past the middle, away
+        // The thumb's pad rests on the neck's back (the neck's own shape: NeckGeometry.Back). Across the back it lies past the middle, away
         // from the palm; behind the middle for a barre, which squeezes the neck; and it comes up to the far edge
         // and hooks over it while a string is bent, the hand's grip for the push.
         var thumbRadius = anatomy[HandAnatomy.Thumb].AtTip * scale;
-        var thumbAlong = Mirror * (tips[0].X - Mirror * (ThumbBehind * scale));
+        // (Behind the neck it is opposite the first two fingers, between them (Niedt; docs/fingering.md, section 3);
+        // hooked over the top it lies to the nut's side of the index, along the neck's edge.)
+        // (Half a knuckle's width up the neck from the index: a free middle finger's wandering doesn't move it.)
+        var between = MathF.Abs(anatomy.KnuckleAt(1).X - anatomy.KnuckleAt(0).X) / 2;
+        var thumbAlong = Mirror * tips[0].X + float.Lerp(between, -ThumbBehind, _handPose.Over) * scale;
         // (The grip is the plan's, taken ahead of the passage: HandIntent. Past the heel the thumb stays at it.)
         thumbAlong = float.Lerp(thumbAlong, MathF.Min(thumbAlong, _fretScale.Wire(RealNeck.Heel)), _handPose.High);
         var farSide = -edge.Y; // across the back, away from the palm

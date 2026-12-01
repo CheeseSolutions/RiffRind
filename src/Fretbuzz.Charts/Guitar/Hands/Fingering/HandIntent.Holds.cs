@@ -159,7 +159,11 @@ public sealed partial class HandIntent
                 var hold = holds[f][h];
                 if (hold.Note < 0 || !notes[hold.Note].Has(Technique.PullOff) || hold.Start < notes[hold.Note].Time) continue;
                 var from = before[hold.Note];
-                if (from < 0 || fingering.Tapped[from] || notes[from].Fret <= hold.Fret || fingering.Fingers[from] == f + 1) continue;
+                // (Pulled off from a tap as well: the fretting finger is under the tap before it lands.)
+                if (from < 0 || notes[from].Fret <= hold.Fret || (!fingering.Tapped[from] && fingering.Fingers[from] == f + 1)) continue;
+                // A run of pull-offs down the string (4, 2, 1): every finger it goes to is down from its first note.
+                while (notes[from].Has(Technique.PullOff) && before[from] >= 0 && notes[before[from]].Fret > notes[from].Fret
+                    && (fingering.Tapped[before[from]] || fingering.Fingers[before[from]] != f + 1)) from = before[from];
                 var free = h == 0 ? double.MinValue : Math.Min(holds[f][h - 1].End, holds[f][h - 1].Cut) + Strike + Travel(hold.Fret - holds[f][h - 1].EndFret, hold.String - holds[f][h - 1].String);
                 var down = Math.Max(notes[from].Time, free);
                 if (down < hold.Start) holds[f][h] = hold with { Start = down };
