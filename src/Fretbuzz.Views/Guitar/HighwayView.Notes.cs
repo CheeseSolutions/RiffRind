@@ -12,12 +12,8 @@ namespace Fretbuzz.Views.Guitar;
 /// <summary>Chords and notes: gems, tails, verdict effects, the note to play and the marks over them.</summary>
 public sealed partial class HighwayView
 {
-    /// <summary>Seconds between the rings the note to play sends out while the song waits.</summary>
-    private const double RingPeriod = 1.1;
-    /// <summary>How long a hit or miss effect lasts, from its verdict.</summary>
-    private const double Effect = 0.45;
-    /// <summary>How long a gem stays at the now line: without a verdict to wait for, and waiting for one.</summary>
-    private const double Linger = 0.12, Wait = 0.35;
+    // (Every view's: NoteLook.)
+    private const double RingPeriod = NoteLook.RingPeriod, Effect = NoteLook.Effect, Linger = NoteLook.Linger, Wait = NoteLook.Wait;
     private const double TremoloDash = 0.045;
     /// <summary>How far a vibrato pushes the string at its widest (a bend of a semitone lifts it 0.16).</summary>
     private const float VibratoLift = 0.1f, BendLift = 0.16f;

@@ -195,7 +195,7 @@ internal sealed class PlayScreen : IScreen
         var playing = clock.IsPlaying;
         _started |= playing;
         if (!active) return;
-        _shell.GuitarBusy = true; // the guitars play the song here
+        _shell.InstrumentsBusy = true; // the guitars play the song here
         // Practice opens on its menu: what to repeat and how fast comes first.
         if (_first && _practice is not null)
         {

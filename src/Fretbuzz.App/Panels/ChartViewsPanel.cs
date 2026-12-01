@@ -11,7 +11,8 @@ namespace Fretbuzz.App.Panels;
 /// <summary>
 /// A part as one player sees it, drawn into render targets and put on the screen: the views of the part's instrument
 /// (<see cref="InstrumentUi.Views"/>), as the player's view settings say. The Play screen has one per seat, the sync
-/// screen one. The views of a kind of instrument are made when a chart of that kind is first drawn.
+/// screen one. The views of a kind of instrument are made when a chart is first drawn with them
+/// (<see cref="InstrumentUi.ViewsFor"/>).
 /// </summary>
 internal sealed class ChartViewsPanel(ShellContext shell, float minTab = 120) : IDisposable
 {
@@ -31,7 +32,7 @@ internal sealed class ChartViewsPanel(ShellContext shell, float minTab = 120) : 
     /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for
     /// <paramref name="profile"/> playing <paramref name="gear"/> (null: nobody's gear, the instrument as it comes).</summary>
     public void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear) =>
-        ViewsOf(chart.Part.Instrument.Kind).Draw(ui, pixels, chart, time, profile, gear);
+        ViewsOf(InstrumentUi.ViewsFor(chart, gear)).Draw(ui, pixels, chart, time, profile, gear);
 
     private IPartViews ViewsOf(InstrumentKind kind)
     {

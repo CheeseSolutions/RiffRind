@@ -91,7 +91,7 @@ internal sealed class SongSyncScreen : IScreen
                 ShowTrack(song, Math.Max(0, lead));
             }
         }
-        _shell.GuitarBusy = true; // the guitar would play along here, not press buttons
+        _shell.InstrumentsBusy = true; // the guitar would play along here, not press buttons
         var content = ui.Content.Inset(24, 12);
         ui.BeginPanel(content);
         ui.Label(_title, TextStyle.Heading);

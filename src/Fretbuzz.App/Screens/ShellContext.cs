@@ -20,15 +20,18 @@ internal sealed class ShellContext
     private IReadOnlyList<string?>? _loadingParts;
     private bool _loadingPractice;
 
-    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys)
+    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys, Keyboard.PcKeyboard pcKeys)
     {
         Keys = keys;
+        PcKeys = pcKeys;
         App = app;
         Ui = ui;
         Screens = screens;
         Window = window;
         Font = font;
         app.Songs.Scanned += () => _scanned = true; // from the scan's thread
+        // (Which built-in songs are offered follows the gears.)
+        app.Settings.Changed += previous => { if (!ReferenceEquals(previous.Gears, app.Settings.Machine.Gears)) _scanned = true; };
     }
 
     public AppHost App { get; }
@@ -38,6 +41,8 @@ internal sealed class ShellContext
     public Font Font { get; }
     /// <summary>Key presses with the time they happened (latency tests tap with a key).</summary>
     public KeyTimes Keys { get; }
+    /// <summary>The computer's keyboard as a note device.</summary>
+    public Keyboard.PcKeyboard PcKeys { get; }
     /// <summary>Set by a screen to close the app.</summary>
     public bool Quit { get; set; }
     /// <summary>--seek: where the next opened song starts (seconds).</summary>
@@ -104,10 +109,11 @@ internal sealed class ShellContext
 
 
     /// <summary>
-    /// Set by a screen while plucked strings must not press buttons (a song is being played); asked for again every
-    /// frame it holds.
+    /// Set by a screen while the instruments are played, not used to press buttons (a song is being played): plucked
+    /// strings press nothing, and the computer's key rows are a keyboard's keys (<see cref="Keyboard.PcKeyboard"/>).
+    /// Asked for again every frame it holds.
     /// </summary>
-    public bool GuitarBusy { get; set; }
+    public bool InstrumentsBusy { get; set; }
 
     /// <summary>
     /// Where the next practice starts, when a lesson opened it (docs/learn.md §7): its section (an index into the part's
@@ -128,7 +134,7 @@ internal sealed class ShellContext
         {
             _scanned = false;
             _sinceRefresh = 0;
-            Songs = App.Songs.Songs;
+            Songs = [.. App.BuiltInSongs(), .. App.Songs.Songs];
             SongsVersion++;
         }
 

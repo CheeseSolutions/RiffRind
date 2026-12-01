@@ -1,0 +1,96 @@
+using System.Net;
+using System.Text;
+using Fretbuzz.Charts;
+using Fretbuzz.Charts.Keyboard;
+using Fretbuzz.Music;
+using Fretbuzz.Play;
+using Fretbuzz.Play.Keyboard;
+using Fretbuzz.Render;
+using Fretbuzz.Songs.Keyboard;
+using Fretbuzz.Ui.Keyboard;
+using Fretbuzz.Views.Keyboard;
+
+/// <summary>
+/// Stills of the keyboard's view (docs/keyboard.md): every passage of its demo song as it comes, then the same view
+/// with what playing adds: verdicts, keys held down with the computer keys' letters, a note the song waits for, the
+/// notes hidden, a grand piano's 88 keys.
+/// </summary>
+internal static class KeyStills
+{
+    public static void Write(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height)
+    {
+        var palette = KeyboardPalette.Standard;
+        KeyboardViewOptions Options() => new() { White = palette.White, Black = palette.Black, Held = palette.Pressed, NoteColor = palette.Note };
+        using var view = new KeyboardView(renderer, font);
+        var song = KeyboardDemo.Build();
+        var chart = ChartFactory.Make(song, song.Parts[0]);
+        var page = new StringBuilder("<!doctype html><meta charset=utf-8><title>Fretbuzz keyboard</title><body style='background:#14141a;color:#e6e6ee;font:14px system-ui'>");
+        var count = 0;
+
+        void Shoot(string name, string caption, double time, Chart of, KeyboardViewOptions options, NoteResults? results = null)
+        {
+            (view.Options, view.Results) = (options, results);
+            view.Draw(target, width, height, of, time);
+            Png.Write(Path.Combine(folder, $"keys-{name}.png"), target.ReadPixels(), width, height);
+            page.Append($"<figure style='display:inline-block;margin:6px'><a href='keys-{name}.png'><img src='keys-{name}.png' width={width / 2}></a><figcaption>{WebUtility.HtmlEncode(caption)}</figcaption></figure>");
+            count++;
+        }
+
+        foreach (var scene in KeyboardDemo.Scenes) Shoot(scene.Id, scene.Name, scene.Still, chart, Options());
+
+        // Played: every note before the moment judged, every fifth one missed, the latest a little late.
+        {
+            var time = KeyboardDemo.SceneOf("hands").Still;
+            var results = new NoteResults(chart);
+            for (var i = 0; i < chart.Sounds.Length && chart.Sounds[i].Time <= time; i++)
+            {
+                var hit = i % 5 != 3;
+                results.Set(i, hit, 0.05, chart.Sounds[i].Time);
+                results.Count(hit, 0.05, chart.Sounds[i].Time);
+            }
+            Shoot("judged", "Judged: hits, a miss, the latest verdict", time + 0.06, chart, Options(), results);
+        }
+
+        // Keys held down on the computer's rows, with their letters.
+        {
+            var time = KeyboardDemo.SceneOf("chords").Still;
+            var keys = new KeyState();
+            foreach (var pitch in new[] { 60, 64, 67 }) keys.Take(NoteEvent.Down(pitch, 100, 0));
+            keys.Take(NoteEvent.Down(49, 40, 0));
+            var letters = new string?[128];
+            string[] lower = ["Z", "S", "X", "D", "C", "V", "G", "B", "H", "N", "J", "M"], upper = ["Q", "2", "W", "3", "E", "R", "5", "T", "6", "Y", "7", "U", "I", "9", "O", "0", "P"];
+            for (var k = 0; k < lower.Length; k++) letters[48 + k] = lower[k];
+            for (var k = 0; k < upper.Length; k++) letters[60 + k] = upper[k];
+            var options = Options();
+            (options.Pressed, options.KeyLabel, options.Include) = (keys, pitch => letters[pitch], (48, 76));
+            Shoot("held", "Keys held (a chord and a soft wrong key), the computer keys' letters", time, chart, options);
+        }
+
+        // Waiting for a chord, one key of it struck wrong a moment ago.
+        {
+            var time = KeyboardDemo.SceneOf("chords").Start;
+            var results = new NoteResults(chart);
+            var group = Array.FindIndex(chart.Groups, g => g.Time >= time - 0.01);
+            (results.Next, results.Waiting) = (group, true);
+            Shoot("waiting", "Wait mode: the song stands at the chord to play", time, chart, Options(), results);
+        }
+
+        {
+            var options = Options();
+            options.HideNotes = true;
+            Shoot("hidden", "Notes hidden (by ear)", KeyboardDemo.SceneOf("scale").Still, chart, options);
+        }
+
+        // A grand piano's whole range: the lowest and the highest key and a few between.
+        {
+            var part = new KeyboardPart { Name = "Piano" };
+            for (var k = 0; k < 30; k++) part.Notes.Add(new KeyboardNote(1 + k * 0.25, 0.4, 21 + k * 3, Hand: k < 15 ? KeyHand.Left : KeyHand.Right));
+            var wide = Fretbuzz.Songs.Song.Steady(new Fretbuzz.Songs.SongInfo { Title = "88 keys", Length = 10 }, part, 120, 4, 20);
+            Shoot("piano", "88 keys", 2.2, ChartFactory.Make(wide, part), Options());
+            Shoot("piano-wide", "88 keys, a wide picture", 2.2, ChartFactory.Make(wide, part), Options());
+        }
+
+        File.WriteAllText(Path.Combine(folder, "keys.html"), page.ToString());
+        Console.WriteLine($"{count} keyboard stills in {folder}; open {Path.Combine(folder, "keys.html")}");
+    }
+}

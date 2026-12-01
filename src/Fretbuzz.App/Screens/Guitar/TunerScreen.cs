@@ -43,7 +43,7 @@ internal sealed class TunerScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (active) _shell.GuitarBusy = true; // strings are being tuned, not pressing buttons
+        if (active) _shell.InstrumentsBusy = true; // strings are being tuned, not pressing buttons
         var settings = App.Settings;
         var seats = settings.Seats;
         var machine = settings.Machine;

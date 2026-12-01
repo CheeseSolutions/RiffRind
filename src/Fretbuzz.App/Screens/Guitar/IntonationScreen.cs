@@ -56,7 +56,7 @@ internal sealed class IntonationScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (active) _shell.GuitarBusy = true; // the strings are being measured, not pressing buttons
+        if (active) _shell.InstrumentsBusy = true; // the strings are being measured, not pressing buttons
         if (_check.Update()) Describe();
 
         var theme = ui.Theme;

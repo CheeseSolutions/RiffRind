@@ -27,6 +27,9 @@ public sealed record ViewSettings
     /// <summary>The highway and the tab.</summary>
     public GuitarViewSettings Guitar { get; set; } = new();
 
+    /// <summary>The keyboard's lanes.</summary>
+    public KeyboardViewSettings Keyboard { get; set; } = new();
+
     /// <summary>With the guitar's views changed by <paramref name="change"/>.</summary>
     public ViewSettings WithGuitar(Func<GuitarViewSettings, GuitarViewSettings> change) => this with { Guitar = change(Guitar) };
 
@@ -36,7 +39,17 @@ public sealed record ViewSettings
         NoteSpeed = float.IsFinite(NoteSpeed) ? Math.Clamp(NoteSpeed, 4, 20) : 9,
         Theory = Enum.IsDefined(Theory) ? Theory : TheoryLabels.NamesAndNumerals,
         Guitar = (Guitar ?? new()).Normalized(),
+        Keyboard = Keyboard ?? new(),
     };
+}
+
+/// <summary>How a player wants to see a chart on a keyboard. The screens turn it into <c>Fretbuzz.Views.Keyboard.KeyboardViewOptions</c>.</summary>
+public sealed record KeyboardViewSettings
+{
+    /// <summary>The octave's number on every C.</summary>
+    public bool OctaveNames { get; set; } = true;
+    /// <summary>Played on the computer's keys: each key's letter on the key it plays.</summary>
+    public bool KeyLetters { get; set; } = true;
 }
 
 /// <summary>

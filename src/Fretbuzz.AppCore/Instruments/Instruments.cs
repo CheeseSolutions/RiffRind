@@ -17,6 +17,10 @@ public abstract class InstrumentSupport
     public abstract Fretbuzz.Learn.LessonContext LessonContext(SettingsStore settings, int player);
 
     public abstract InstrumentKind Kind { get; }
+    /// <summary>Songs made in code for this kind of instrument (its demo), added to the library at start. None by default.</summary>
+    public virtual void AddSongs(Songs.Library.SongLibrary library) { }
+    /// <summary>It reaches the computer as sound on an audio input (a guitar); false: it reports its notes through a note device.</summary>
+    public abstract bool ListenedTo { get; }
 
     /// <summary>A new gear of <paramref name="instrument"/> as it comes out of the box (no id, name or connection yet).</summary>
     public abstract Gear NewGear(Instrument instrument);
@@ -44,7 +48,7 @@ public abstract class InstrumentSupport
 /// <summary>The table of the kinds of instrument the app supports.</summary>
 public static class Instruments
 {
-    private static readonly InstrumentSupport[] All = [new GuitarSupport()];
+    internal static readonly InstrumentSupport[] All = [new GuitarSupport(), new KeyboardSupport()];
 
     public static InstrumentSupport Of(InstrumentKind kind)
     {

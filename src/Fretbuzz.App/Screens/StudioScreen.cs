@@ -57,7 +57,7 @@ internal sealed class StudioScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (active) _shell.GuitarBusy = true;
+        if (active) _shell.InstrumentsBusy = true;
         var settings = App.Settings;
         var seats = settings.Seats;
         if (_version != Library.Version)

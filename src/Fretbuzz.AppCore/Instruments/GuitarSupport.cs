@@ -12,6 +12,7 @@ public sealed class GuitarSupport : InstrumentSupport
 {
     public override Fretbuzz.Learn.LessonContext LessonContext(SettingsStore settings, int player) => Lessons.GuitarContextOf(settings, player);
 
+    public override bool ListenedTo => true;
     public override InstrumentKind Kind => InstrumentKind.Guitar;
 
     public override Gear NewGear(Instrument instrument) =>

@@ -48,7 +48,7 @@ internal sealed class PluginParamsScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (active) _shell.GuitarBusy = true;
+        if (active) _shell.InstrumentsBusy = true;
         App.Tones.Audition(_edit.Name);
         var chain = _edit.Chain;
         var index = chain.Blocks.FindIndex(b => b.Id == _block);

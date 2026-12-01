@@ -130,7 +130,7 @@ internal sealed class SeatsPanel(ShellContext shell)
         {
             var k = seat.Index;
             // The gears plugged into the same input: the one in use and those on standby.
-            _gears[k] = [.. settings.Machine.Gears.Where(g => g.Audio.Device == seat.Gear.Audio.Device && g.Audio.Channel == seat.Gear.Audio.Channel)];
+            _gears[k] = [.. settings.Machine.Gears.Where(g => g.SharesInputWith(seat.Gear))];
             if (_gears[k].Length == 0) _gears[k] = [seat.Gear];
             _gearNames[k] = [.. _gears[k].Select(g => g.Name)];
             var t = seat.Gear.Tone;

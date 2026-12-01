@@ -189,7 +189,7 @@ internal sealed class SongsScreen : IScreen
             ui.Space(4);
             ui.Label(T("songs.noaudio"), TextStyle.Small, dim: true);
         }
-        if ((!song.HasAudio || song.AudioAdded) && ui.Button(T(song.AudioAdded ? "songs.music.edit" : "songs.music.add")))
+        if (!song.BuiltIn && (!song.HasAudio || song.AudioAdded) && ui.Button(T(song.AudioAdded ? "songs.music.edit" : "songs.music.add")))
         {
             _preview.Stop();
             _shell.Screens.Push(new SongSyncScreen(_shell, song, App.LoadChart(song)));
@@ -327,7 +327,8 @@ internal sealed class SongsScreen : IScreen
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
-        _partNames = [.. entry.Parts.Select(t => $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}")];
+        // (A guitar's part with its tuning; another instrument's with what it is.)
+        _partNames = [.. entry.Parts.Select(t => t.Tuning.Length > 0 ? $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}" : $"{t.Name} · {_shell.Name(t.Instrument)}")];
         var names = entry.Parts.Select(t => t.Name).ToList();
         var roles = entry.Parts.Select(t => t.Role).ToList();
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));

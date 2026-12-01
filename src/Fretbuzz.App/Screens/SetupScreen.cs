@@ -83,7 +83,7 @@ internal sealed class SetupScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (Busy) _shell.GuitarBusy = true; // strums and plucks are the test's, not button presses
+        if (Busy) _shell.InstrumentsBusy = true; // strums and plucks are the test's, not button presses
         // While a test takes key taps, Space and Enter are taps, not "press the focused button".
         var keyTaps = _latency.Test != LatencyTest.None && !_latency.WithGuitar;
         if (_latency.Test != LatencyTest.None)

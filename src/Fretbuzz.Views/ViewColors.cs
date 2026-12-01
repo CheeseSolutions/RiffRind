@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Fretbuzz.Views.Guitar;
+namespace Fretbuzz.Views;
 
 /// <summary>The colours every view shares, so a mark, a bend or a verdict looks the same on the highway and the tab.</summary>
 public static class ViewColors

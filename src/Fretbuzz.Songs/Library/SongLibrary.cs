@@ -29,6 +29,10 @@ public sealed record LibraryEntry
     public List<string> Warnings { get; init; } = [];
 
     public string Key => $"{Path}#{Index}";
+
+    /// <summary>What a built-in song's <see cref="Path"/> starts with: it is made in code, there is no file.</summary>
+    public const string BuiltInPrefix = "builtin:";
+    [JsonIgnore] public bool BuiltIn => Path.StartsWith(BuiltInPrefix, StringComparison.Ordinal);
 }
 
 /// <summary>A file the scan couldn't import, and why.</summary>
@@ -84,6 +88,28 @@ public sealed class SongLibrary
         get
         {
             lock (_lock) return [.. _files.Values.SelectMany(f => f.Songs).OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase)];
+        }
+    }
+
+    private readonly Dictionary<string, (LibraryEntry Entry, Func<Song> Make)> _builtIn = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Adds a song made in code (an instrument's demo): it is opened like the files' songs, but listed apart
+    /// (<see cref="BuiltIn"/>), so the app decides when to offer it. Call before the songs are shown.
+    /// </summary>
+    public LibraryEntry AddBuiltIn(string id, Func<Song> make)
+    {
+        var entry = Summarize(LibraryEntry.BuiltInPrefix + id, 0, make(), []);
+        lock (_lock) _builtIn[entry.Path] = (entry, make);
+        return entry;
+    }
+
+    /// <summary>The songs made in code.</summary>
+    public IReadOnlyList<LibraryEntry> BuiltIn
+    {
+        get
+        {
+            lock (_lock) return [.. _builtIn.Values.Select(b => b.Entry)];
         }
     }
 
@@ -189,11 +215,18 @@ public sealed class SongLibrary
     };
 
     /// <summary>Imports an entry's song (for playing it), on the music the user added to it if there is any.</summary>
-    public Song Open(LibraryEntry entry) => AddedAudioFile.Apply(OpenChart(entry), entry.Path, AddedAudioFile.Load(entry.Path, entry.Index));
+    public Song Open(LibraryEntry entry) =>
+        entry.BuiltIn ? OpenChart(entry) : AddedAudioFile.Apply(OpenChart(entry), entry.Path, AddedAudioFile.Load(entry.Path, entry.Index));
 
     /// <summary>Imports an entry's song as its file has it, without added music (for syncing it to music).</summary>
     public Song OpenChart(LibraryEntry entry)
     {
+        if (entry.BuiltIn)
+        {
+            Func<Song>? make;
+            lock (_lock) make = _builtIn.TryGetValue(entry.Path, out var b) ? b.Make : null;
+            return make?.Invoke() ?? throw new InvalidDataException("no such built-in song");
+        }
         var warnings = new List<string>();
         var songs = _formats.Import(entry.Path, warnings);
         if (entry.Index >= songs.Count) throw new InvalidDataException("the file changed since the last scan; rescan");

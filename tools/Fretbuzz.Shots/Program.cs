@@ -20,6 +20,9 @@ using Fretbuzz.Views;
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
 //     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
 //     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
+//   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --only keys
+//     the keyboard's view of its demo song (Fretbuzz.Charts.Keyboard.KeyboardDemo), plain, judged, with keys held and
+//     waited for: keys-<scene>.png and keys.html.
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --only learn [--lesson T8]
 //     every lesson step with a figure (docs/learn.md §8), drawn by the app itself (FRETBUZZ_STILLS) with a scratch
 //     configuration (a guitar in standard tuning): learn/<lesson>-<step>.png and learn.html. Run from the repository.
@@ -94,6 +97,11 @@ if (only == "anatomy")
     }
     File.WriteAllText(Path.Combine(folder, "anatomy.html"), page.ToString());
     Console.WriteLine($"hand stills in {folder}; open {Path.Combine(folder, "anatomy.html")}");
+    return;
+}
+if (only == "keys")
+{
+    KeyStills.Write(folder, window.Renderer, font, target, width, height);
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };

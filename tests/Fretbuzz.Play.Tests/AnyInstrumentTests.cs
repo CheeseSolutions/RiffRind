@@ -132,4 +132,46 @@ public sealed class AnyInstrumentTests
         // (The synth has the guitar's voice only: another instrument's part is silence until it brings one.)
         Assert.All(PartSynth.Render(part, 0, 1, 48000), sample => Assert.Equal(0f, sample));
     }
+
+    private sealed class Keys : Keyboard.INoteFeed
+    {
+        public readonly List<INoteSink> Sinks = [];
+        public bool Connected => true;
+        public void Add(INoteSink sink) => Sinks.Add(sink);
+        public void Remove(INoteSink sink) => Sinks.Remove(sink);
+        public void Send(NoteEvent e) { foreach (var sink in Sinks.ToArray()) sink.Send(e); }
+    }
+
+    [Fact]
+    public void A_keyboard_part_played_on_its_keys_is_judged_from_their_events()
+    {
+        // Four notes within a second; the second is skipped, the third struck on the wrong key first.
+        var part = new Fretbuzz.Songs.Keyboard.KeyboardPart { Name = "Keys" };
+        part.Notes.AddRange([new(0.3, 0.1, 60), new(0.5, 0.1, 62), new(0.7, 0.1, 64), new(0.9, 0.1, 65)]);
+        var song = Song.Steady(new SongInfo { Title = "Keys", Length = 2 }, part, 120, 4, 6);
+        using var session = Open(song);
+        var keys = new Keys();
+        using var detection = new PlayDetection(session, new Settings(), new Keyboard.KeyEventJudge(keys));
+        session.Clock!.Play();
+        var struck = new bool[4];
+        var until = Environment.TickCount64 + 10_000;
+        while (detection.Judged < 4 && Environment.TickCount64 < until)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                if (struck[i] || session.ViewTime < part.Notes[i].Time) continue;
+                struck[i] = true;
+                var now = Monotonic.NowNs();
+                if (i == 1) continue;
+                if (i == 2) keys.Send(NoteEvent.Down(70, 90, now));
+                keys.Send(NoteEvent.Down(part.Notes[i].Pitch, 90, now));
+                keys.Send(NoteEvent.Up(part.Notes[i].Pitch, now + 1));
+            }
+            detection.Update();
+            Thread.Sleep(2);
+        }
+        var results = detection.Results!;
+        Assert.Equal([NoteState.Hit, NoteState.Miss, NoteState.Hit, NoteState.Hit], results.State);
+        Assert.Equal((3, 4), (results.Hits, results.Judged));
+    }
 }

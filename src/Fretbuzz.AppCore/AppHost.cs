@@ -35,11 +35,13 @@ public sealed class AppHost : IDisposable
         Songs = new SongLibrary(paths.SongLibraryCache,
             () => [AppPaths.DefaultSongsFolder, .. foundSongFolders?.Invoke() ?? [], .. Settings.Machine.SongFolders], formats);
         Songs.Rescan();
+        foreach (var support in Instruments.All) support.AddSongs(Songs);
         LearnIndex = new LearnIndex(paths.LearnIndexCache, Songs, Progress);
         Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
         Audition = new PartAudition(Engine);
+        Notes = new NoteInputs(Settings);
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -64,6 +66,13 @@ public sealed class AppHost : IDisposable
     /// <summary>The CLAP and VST3 plugins on offer.</summary>
     public NativePluginCatalog NativePlugins { get; }
     public SongLibrary Songs { get; }
+    /// <summary>
+    /// The songs made in code that are worth offering now: those with a part for a kind of instrument somebody has
+    /// (a keyboard's demo only when there is a keyboard among the gears).
+    /// </summary>
+    public IEnumerable<LibraryEntry> BuiltInSongs() =>
+        Songs.BuiltIn.Where(e => e.Parts.Any(p => Settings.Machine.Gears.Any(g => g.Instrument.Kind == p.Instrument.Kind)));
+
     /// <summary>What each song teaches: lessons' "In your songs" links.</summary>
     public LearnIndex LearnIndex { get; }
     /// <summary>The song being played.</summary>
@@ -74,6 +83,9 @@ public sealed class AppHost : IDisposable
     public TakeRecording Recording { get; }
     /// <summary>A part played by a synthesized guitar through a seat's tone (the song tones' Listen).</summary>
     public PartAudition Audition { get; }
+
+    /// <summary>The note devices, and the notes of each seat that plays one (a keyboard).</summary>
+    public NoteInputs Notes { get; }
 
     /// <summary>An editor for tone <paramref name="name"/> of the library (the Studio, a plugin's parameters).</summary>
     public ToneEditor EditTone(string name = "") => new(Tones, Engine.Engine, Paths) { Name = name };
@@ -201,6 +213,7 @@ public sealed class AppHost : IDisposable
     /// <summary>Every frame, drawn or not: engine status, plugin upkeep, auditions, saving settings.</summary>
     public void Update()
     {
+        Notes.Update(); // first: what was played since the last frame is judged and drawn in this one
         Engine.Update();
         SongTones.Update();
         Audition.Update();

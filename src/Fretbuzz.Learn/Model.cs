@@ -221,15 +221,20 @@ public abstract record Figure(Song? Sound)
                 if (now >= times[i]) return i == times.Count - 1 && now > times[i] + last ? -1 : i;
             return -1;
         }
-        var notes = ((GuitarPart)sound.Parts[0]).Notes;
+        // (Any instrument's sound: only when its notes are struck matters here.)
         var attacks = 0;
-        for (var i = 0; i < notes.Count; i++) if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) attacks++;
+        var index = -1;
+        var before = double.NegativeInfinity;
+        foreach (var time in sound.Parts[0].NoteTimes)
+        {
+            if (time <= before + 1e-6) continue;
+            before = time;
+            attacks++;
+            if (time <= now) index++;
+        }
         // Attacks past the marks (an interval's two notes played together at the end) light none.
         var marks = Marks;
         if (attacks < marks) return -1;
-        var index = -1;
-        for (var i = 0; i < notes.Count && notes[i].Time <= now; i++)
-            if (i == 0 || notes[i].Time > notes[i - 1].Time + 1e-6) index++;
         return index < marks ? index : -1;
     }
 

@@ -60,7 +60,7 @@ internal sealed class TuneUpScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        if (active) _shell.GuitarBusy = true;
+        if (active) _shell.InstrumentsBusy = true;
         var theme = ui.Theme;
         var content = ui.Page;
         var count = _needs.Count;

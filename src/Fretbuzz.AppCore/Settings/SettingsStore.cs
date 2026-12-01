@@ -19,6 +19,7 @@ public sealed class SettingsStore
     private readonly HashSet<string> _dirtyProfiles = [], _deletedProfiles = [];
     private readonly PlayerSettings[] _players = new PlayerSettings[EngineAbi.MaxInputs];
     private List<(string Id, string Description)>? _inputs; // null: not listed yet, every gear counts as plugged in
+    private List<string>? _noteDevices;                      // likewise, for gears that report their notes
     private IReadOnlyList<Seat> _seats = [];
     private List<string> _guestIds = []; // the session only: not saved
     private IReadOnlyList<Profile> _guests = [], _playing = [];
@@ -204,13 +205,12 @@ public sealed class SettingsStore
 
     private static Gear NewGear(IReadOnlyList<Gear> gears, string device, int channel, Music.Instrument instrument, string? name, bool auto)
     {
-        var kind = instrument == Music.Instrument.Bass ? "Bass" : "Guitar";
+        var kind = Gear.DefaultName(instrument);
         var title = name ?? kind;
         for (var n = 2; name is null && gears.Any(g => g.Name == title); n++) title = $"{kind} {n}";
-        return Instruments.Of(instrument).NewGear(instrument) with
-        {
-            Id = Gear.NewId(gears), Name = title, Auto = auto, Audio = new AudioInput { Device = device, Channel = channel },
-        };
+        var gear = Instruments.Of(instrument).NewGear(instrument) with { Id = Gear.NewId(gears), Name = title, Auto = auto };
+        // (A gear that reports its notes comes with its device; the others go on the audio input asked for.)
+        return gear.ReportsNotes ? gear : gear.OnInput(device, channel);
     }
 
     public void RemoveGear(string id) => Set(Machine with { Gears = [.. Machine.Gears.Where(g => g.Id != id)] });
@@ -271,6 +271,20 @@ public sealed class SettingsStore
         if (Reseat()) Touch(Machine);
     }
 
+    /// <summary>The note devices that are there now (<see cref="NoteInputs"/>): the gears that are one of them sit.</summary>
+    public void SetNoteDevices(IEnumerable<string> ids)
+    {
+        var list = ids.ToList();
+        if (_noteDevices is not null && _noteDevices.SequenceEqual(list)) return;
+        _noteDevices = list;
+        if (Reseat()) Touch(Machine);
+    }
+
+    /// <summary>Whether a gear's way into the computer is there now.</summary>
+    private bool PluggedIn(Gear g) => g.ReportsNotes
+        ? _noteDevices is null || _noteDevices.Contains(g.Keys.Device)
+        : g.Audio.Device.Length > 0 && (_inputs is null || _inputs.Any(i => i.Id == g.Audio.Device));
+
     /// <summary>
     /// Works the seats out again. Returns whether anything changed (the caller raises <see cref="Changed"/>).
     /// </summary>
@@ -298,8 +312,8 @@ public sealed class SettingsStore
             foreach (var g in gears)
             {
                 if (sitting.Count == EngineAbi.MaxInputs) break;
-                if (g.Standby || g.Audio.Device.Length == 0 || sitting.Any(s => s.SharesInputWith(g))) continue;
-                if (_inputs is null || _inputs.Any(i => i.Id == g.Audio.Device)) sitting.Add(g);
+                if (g.Standby || !g.HasConnection || sitting.Any(s => s.SharesInputWith(g))) continue;
+                if (PluggedIn(g)) sitting.Add(g);
             }
         }
 
@@ -319,7 +333,7 @@ public sealed class SettingsStore
             if (profile is null) { profile = NewProfile(null); created = true; }
             var gear = g.Profile == profile.Id ? g : g with { Profile = profile.Id };
             if (!ReferenceEquals(gear, g)) gears = [.. gears.Select(x => x.Id == gear.Id ? gear : x)];
-            seats.Add(new Seat(seats.Count, seats.Count, gear, profile)); // every gear has an audio input today: seat k is on engine input k
+            seats.Add(new Seat(seats.Count, seats.Count, gear, profile)); // seat k is on engine input k (a gear that reports its notes too: its sound is made there)
         }
 
         // The guests: those that exist and didn't get a seat.

@@ -1,8 +1,7 @@
-using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
 
-namespace Fretbuzz.Views.Guitar;
+namespace Fretbuzz.Views;
 
 /// <summary>
 /// How a note's verdict shows, the same in every view: judged (hit or miss, and how long ago), the note to play while
@@ -12,6 +11,10 @@ internal readonly struct NoteLook
 {
     /// <summary>How long a wrong attack flashes on the note to play.</summary>
     public const double WrongFlash = 0.6;
+    /// <summary>How long a verdict's effect plays at the now line, and how often a ring leaves the note the song waits for (seconds).</summary>
+    public const double Effect = 0.45, RingPeriod = 1.1;
+    /// <summary>How long a note stays at the now line once its time has passed: when nothing judges it, and while its verdict is still due.</summary>
+    public const double Linger = 0.12, Wait = 0.35;
 
     /// <summary>The note's verdict; null when the view shows no results for it (none, another chart, a tied note).</summary>
     public NoteState? State { get; init; }
@@ -28,7 +31,7 @@ internal readonly struct NoteLook
 
     public bool Judged => State is NoteState.Hit or NoteState.Miss;
 
-    public static NoteLook Of(NoteResults? results, GuitarChart chart, int note, double time)
+    public static NoteLook Of(NoteResults? results, Chart chart, int note, double time)
     {
         if (results is null || !ReferenceEquals(results.Chart, chart) || chart.GroupOfNote[note] < 0) return new NoteLook { JudgedAge = double.NaN };
         var state = results.State[note];

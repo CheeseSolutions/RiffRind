@@ -17,13 +17,17 @@ namespace Fretbuzz.App;
 internal static class AppWindow
 {
     /// <summary>Sends the window's events to the screens, except the keys that are the window's own.</summary>
-    private sealed class Events(NavInput screens) : IWindowEvents
+    private sealed class Events(NavInput screens, Keyboard.PcKeyboard notes) : IWindowEvents
     {
         public bool ToggleFullscreen;
+        /// <summary>When an event happened (<see cref="KeyTimes.TimeOf"/>).</summary>
+        public KeyTimes? Times;
 
         public void Handle(in InputEvent e)
         {
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
+            // While notes are played on the computer's keys, the rows' keys are notes and nobody else's.
+            if (Times is not null && notes.Handle(e, Times.TimeOf(e))) return;
             screens.Handle(e);
         }
     }
@@ -42,9 +46,11 @@ internal static class AppWindow
         ui.Strings.Fallback = Learn.Curriculum.Words;
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
-        var events = new Events(ui.Input);
-        var keys = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys) { Seek = seek };
+        var pcKeys = new Keyboard.PcKeyboard();
+        var events = new Events(ui.Input, pcKeys);
+        var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = seek };
+        app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
         if (startScreen == "songs") screens.Push(new SongsScreen(shell));
@@ -131,8 +137,10 @@ internal static class AppWindow
 
             // The guitars press buttons, except while they play a song or text is typed, and while their controls
             // are asleep (GuitarWake): then they only listen for the wake-up. G switches by hand.
-            var listen = !shell.GuitarBusy && !ui.WantsText;
-            shell.GuitarBusy = false;
+            var listen = !shell.InstrumentsBusy && !ui.WantsText;
+            // (Asked for during the last frame: the rows are notes from the next key on.)
+            pcKeys.Capture = shell.InstrumentsBusy && !ui.WantsText;
+            shell.InstrumentsBusy = false;
             var seconds = Environment.TickCount64 / 1000.0;
             if (!listen) wake.Rest(seconds);
             else if (ui.Input.KeyPressed(Key.G))
@@ -146,7 +154,8 @@ internal static class AppWindow
             for (var k = 0; k < guitars.Length; k++)
             {
                 var guitar = guitars[k];
-                guitar.Enabled = listen;
+                // (Only an instrument that is listened to has strings to pluck.)
+                guitar.Enabled = listen && k < app.Settings.Seats.Count && Instruments.Of(app.Settings.Seats[k].Gear).ListenedTo;
                 plucked.Clear();
                 guitar.Update(plucked);
                 foreach (var s in plucked)

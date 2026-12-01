@@ -1,4 +1,5 @@
 using Fretbuzz.App.Panels.Guitar;
+using Fretbuzz.App.Panels.Keyboard;
 using Fretbuzz.App.Screens;
 using Fretbuzz.AppCore;
 using Fretbuzz.Charts;
@@ -42,15 +43,24 @@ internal interface ISetupStep : IDisposable
 /// </summary>
 internal static class InstrumentUi
 {
+    /// <summary>
+    /// The kind of instrument whose views show <paramref name="chart"/> to someone playing <paramref name="gear"/>: a
+    /// keyboard shows any part as the keys that sound it; otherwise a part is seen as its own instrument's.
+    /// </summary>
+    public static InstrumentKind ViewsFor(Chart chart, Gear? gear) =>
+        gear is { Instrument.Kind: InstrumentKind.Keyboard } ? InstrumentKind.Keyboard : chart.Part.Instrument.Kind;
+
     public static IPartViews Views(InstrumentKind kind, ShellContext shell, float minTab) => kind switch
     {
         InstrumentKind.Guitar => new GuitarViewsPanel(shell, minTab),
+        InstrumentKind.Keyboard => new KeyboardViewsPanel(shell),
         _ => throw new NotSupportedException($"No views for instruments of kind {kind}."),
     };
 
     public static IGearSection GearSection(InstrumentKind kind, ShellContext shell) => kind switch
     {
         InstrumentKind.Guitar => new GuitarGearSection(shell),
+        InstrumentKind.Keyboard => new KeyboardGearSection(shell),
         _ => throw new NotSupportedException($"No gear section for instruments of kind {kind}."),
     };
 
@@ -58,6 +68,7 @@ internal static class InstrumentUi
     public static ISetupStep SetupStep(InstrumentKind kind, ShellContext shell, int seat, bool alone) => kind switch
     {
         InstrumentKind.Guitar => new GuitarSetupStep(shell, seat, alone),
+        InstrumentKind.Keyboard => new KeyboardSetupStep(shell, seat),
         _ => throw new NotSupportedException($"No setup step for instruments of kind {kind}."),
     };
 }

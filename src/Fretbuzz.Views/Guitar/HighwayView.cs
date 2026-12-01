@@ -19,7 +19,7 @@ public sealed partial class HighwayView : IChartView
     private const float StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
     /// <summary>The camera's vertical field of view, how much room is left past the nut at the picture's edge (the bar
     /// numbers and the start of the headstock), and past the board's end.</summary>
-    private const float Fov = MathF.PI * 46 / 180, EdgeMargin = 1.0f, BoardMargin = 0.45f;
+    private const float Fov = LaneCamera.Fov, EdgeMargin = 1.0f, BoardMargin = 0.45f;
     /// <summary>Neck shown on each side of the framed frets (world units), and how close and how far the camera may go.
     /// The closest still keeps the strings and the labels above the notes clear of the picture's middle.</summary>
     private const float FrameMargin = 0.55f, MinZoom = 0.6f, MaxZoom = 3f;
@@ -34,6 +34,8 @@ public sealed partial class HighwayView : IChartView
     /// <summary>The pick: flat, among the strings (they hide what of it is behind them).</summary>
     private readonly FlatBatch _pickShape;
     private readonly TextBatch _text;
+    private readonly ChartHud _hud;
+    private LaneCamera _lane;
     /// <summary>Technique marks drawn over the picture (bend arrows, vibrato waves), under the text.</summary>
     private readonly ShapeBatch _shapes;
     private readonly char[] _buffer = new char[128];
@@ -59,6 +61,7 @@ public sealed partial class HighwayView : IChartView
         _handMarks = new CapsuleBatch(renderer, 96);
         _pickShape = new FlatBatch(renderer, 32);
         _text = new TextBatch(renderer, font);
+        _hud = new ChartHud(_text);
         _shapes = new ShapeBatch(renderer, 16384);
     }
 
@@ -185,31 +188,16 @@ public sealed partial class HighwayView : IChartView
         along = MathF.Min(along, _boardEnd + BoardMargin + pickRoom - halfView);
         along = MathF.Max(along, halfView - EdgeMargin);
         _camX = Mirror * along;
-        var eye = _eye = new Vector3(_camX, 4.5f * zoom, 6.2f * zoom);
         // Looking far down the neck puts the strings near the bottom of the picture: none of it is left empty.
         // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
-        var view = Matrix4x4.CreateLookAt(eye, new Vector3(_camX, 0.3f - (Options.Hands ? HandRoom * zoom : 0), -7.2f * zoom), Vector3.UnitY);
-        var proj = Matrix4x4.CreatePerspectiveFieldOfView(Fov, aspect, 0.1f, 120f);
-        _viewProj = view * proj;
+        _lane.Look(_camX, zoom, aspect, Options.Hands ? HandRoom * zoom : 0);
+        (_eye, _viewProj) = (_lane.Eye, _lane.ViewProj);
     }
 
     /// <summary>Half the picture's width at the strings for a zoom: from the strings' depth in front of the camera.</summary>
-    private static float HalfView(float zoom, float aspect)
-    {
-        var depth = Vector3.Dot(new Vector3(0, BaseY - 4.5f * zoom, -6.2f * zoom), Vector3.Normalize(new Vector3(0, 0.3f - 4.5f * zoom, -13.4f * zoom)));
-        return depth * MathF.Tan(Fov / 2) * aspect;
-    }
+    private static float HalfView(float zoom, float aspect) => LaneCamera.HalfView(zoom, aspect, BaseY);
 
-    private bool Project(Vector3 world, out Vector2 screen, out float scale)
-    {
-        var clip = Vector4.Transform(new Vector4(world, 1), _viewProj);
-        screen = default;
-        scale = 0;
-        if (clip.W <= 0.05f) return false;
-        screen = new Vector2((clip.X / clip.W * 0.5f + 0.5f) * _width, (0.5f - clip.Y / clip.W * 0.5f) * _height);
-        scale = 10f / clip.W;
-        return screen.X > -100 && screen.X < _width + 100 && screen.Y > -100 && screen.Y < _height + 100;
-    }
+    private bool Project(Vector3 world, out Vector2 screen, out float scale) => _lane.Project(world, _width, _height, out screen, out scale);
 
     public void Dispose()
     {

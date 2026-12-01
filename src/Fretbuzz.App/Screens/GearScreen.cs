@@ -146,15 +146,16 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
         _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
-        _shares = gear.Audio.Device.Length > 0 && gears.Any(g => g.Id != gear.Id && g.Audio.Device == gear.Audio.Device && g.Audio.Channel == gear.Audio.Channel);
+        _shares = gear.HasConnection && gears.Any(g => g.Id != gear.Id && g.SharesInputWith(gear));
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
     {
         if (SeatOf(seats, gear) is { } seat) return $"{T("gear.state.in")} · {seat.Profile.Name}";
-        if (gear.Audio.Device.Length == 0) return T("gear.state.noinput");
+        if (!gear.HasConnection) return T("gear.state.noinput");
         if (gear.Standby) return T("gear.state.standby");
-        return T(devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Audio.Device) ? "gear.state.waiting" : "gear.state.out");
+        var there = gear.ReportsNotes ? App.Notes.Devices.Any(d => d.Id == gear.Keys.Device) : devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Audio.Device);
+        return T(there ? "gear.state.waiting" : "gear.state.out");
     }
 
     private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
@@ -163,6 +164,26 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var seat = SeatOf(seats, gear);
         if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
 
+        if (Instruments.Of(gear).ListenedTo) DrawAudioInput(ui, gear, seat);
+
+        var instrument = gear.Instrument.Index;
+        if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
+            settings.Set(gear.WithInstrument(Instrument.All[instrument]));
+        if (ui.Button(_toneLabel)) OpenTones(gear);
+        _section?.Draw(ui, gear, seat);
+
+        ui.Space(8);
+        if (ui.Button(T("gear.delete")))
+        {
+            settings.RemoveGear(gear.Id);
+            ui.Focus = _listId;
+        }
+    }
+
+    /// <summary>The audio input an instrument that is listened to is plugged into: device, channel, level and gain.</summary>
+    private void DrawAudioInput(Gui ui, Gear gear, Seat? seat)
+    {
+        var settings = App.Settings;
         var device = Math.Max(0, Array.IndexOf(_inputIds, gear.Audio.Device));
         if (ui.Choice(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
         if (_channels.Length > 1)
@@ -187,19 +208,6 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         }
         var gain = gear.Audio.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));
-
-        var instrument = gear.Instrument.Index;
-        if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
-            settings.Set(gear.WithInstrument(Instrument.All[instrument]));
-        if (ui.Button(_toneLabel)) OpenTones(gear);
-        _section?.Draw(ui, gear, seat);
-
-        ui.Space(8);
-        if (ui.Button(T("gear.delete")))
-        {
-            settings.RemoveGear(gear.Id);
-            ui.Focus = _listId;
-        }
     }
 
     private void OpenTones(Gear gear)

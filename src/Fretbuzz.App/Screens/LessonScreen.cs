@@ -110,7 +110,7 @@ internal sealed class LessonScreen : IScreen
         _session.Update(_shell.Dt);
         Worded();
         // Notes and chords play the lesson or answer the question here, they don't press buttons.
-        if (active && (_session.Running || _session.Quiz is { State: not QuizState.Done, Current.Answer: PlayNote or PlayChord })) _shell.GuitarBusy = true;
+        if (active && (_session.Running || _session.Quiz is { State: not QuizState.Done, Current.Answer: PlayNote or PlayChord })) _shell.InstrumentsBusy = true;
 
         // The lesson and where in it.
         var head = new RectF(content.X, content.Y, content.W, 64);
