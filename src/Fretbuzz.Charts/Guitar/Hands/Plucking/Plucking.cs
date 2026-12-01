@@ -27,8 +27,9 @@ public enum PluckChoice : byte { Auto, Pick, Fingers }
 /// <see cref="Time"/> by <see cref="With"/>, going down (toward the highest string) or up, taking <see cref="Spread"/>
 /// from its first string to its last. <see cref="End"/>: until when a tremolo goes on (else <see cref="Time"/>).
 /// <see cref="Force"/>: how hard, against an ordinary stroke (an accent more, a strum coming back up less).
+/// <see cref="Pinch"/>: the thumb's side touches the string right after the pick (a pinch harmonic).
 /// </summary>
-public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0, float Force = 1);
+public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0, float Force = 1, bool Pinch = false);
 
 /// <summary>The picking hand plays by <see cref="Mode"/> from <see cref="From"/> on.</summary>
 public readonly record struct ModeSpan(double From, PluckMode Mode);
@@ -88,7 +89,7 @@ public sealed partial class Plucking
                 for (var k = from; k <= to; k++) AttackOf[e.Notes[k]] = attacks.Count;
                 // (An up strum catches the strings lighter than a down strum: section 4, "Strums".)
                 var force = (e.Accent ? Accented : 1) * (with == PluckWith.Pick && up && to - from >= 2 ? UpStrum : 1);
-                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread, force));
+                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread, force, e.Pinch && with == PluckWith.Pick));
             }
             // What is slapped or popped is, whatever else the hand does.
             if ((e.Any & (Technique.Slap | Technique.Pop)) != 0)

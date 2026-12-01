@@ -22,11 +22,11 @@ public static class DemoChart
         new("prebend", "Pre-bend", 13, 13.4), new("slide", "Slide", 17, 18.0), new("vibrato", "Vibrato", 21, 22.1),
         new("harmonic", "Harmonics", 25, 25.6), new("dead", "Dead notes", 29, 30.03), new("hammer", "Hammer-ons", 33, 33.62),
         new("tap", "Tapping", 37, 37.65), new("scale", "Scale run", 41, 42.6), new("palm", "Palm mutes", 46, 47.08),
-        new("fingers", "Fingerstyle", 51, 52.0),
+        new("fingers", "Fingerstyle", 51, 52.0), new("hybrid", "Hybrid picking", 56, 56.6),
     ];
 
     /// <summary>How long the demo is; it can be looped.</summary>
-    public const double Length = 55;
+    public const double Length = 60;
 
     public static Scene SceneOf(string id) => Scenes.First(s => s.Id == id);
 
@@ -140,6 +140,19 @@ public static class DemoChart
             notes.Add(new GuitarNote(t + 0.25 * k, s + shift, fret) { Sustain = 0.4, Techniques = Technique.LetRing, Pluck = with });
             // (Every other bar starts with a pinch: thumb and middle finger together.)
             if (k % 8 == 0) notes.Add(new GuitarNote(t + 0.25 * k, 4 + shift, 1) { Sustain = 0.4, Techniques = Technique.LetRing, Pluck = Pluck.Middle });
+        }
+
+        // Hybrid picking: the pick takes a bass note, the middle and ring finger the two strings above a gap
+        // (the pick's strokes are the chart's: the hand keeps its pick).
+        t = At("hybrid");
+        var low = Math.Max(0, 1 + shift);
+        for (var k = 0; k < 6; k++)
+        {
+            var at = t + 0.3 * k;
+            notes.Add(new GuitarNote(at, low, 3) { Stroke = Stroke.Down, Sustain = 0.25 });
+            if (k % 2 == 0) continue;
+            notes.Add(new GuitarNote(at, 4 + shift, 1) { Sustain = 0.25 });
+            notes.Add(new GuitarNote(at, 5 + shift, 0) { Sustain = 0.25 });
         }
 
         notes.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));

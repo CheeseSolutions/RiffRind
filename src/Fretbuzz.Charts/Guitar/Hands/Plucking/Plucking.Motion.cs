@@ -13,6 +13,9 @@ public struct PluckFinger
     /// <summary>0: at its string, 1: through it and followed through (a finger toward the palm, the thumb away
     /// from it). With <see cref="PluckPose.RestStroke"/> it stays there, on the next string.</summary>
     public float Pull;
+    /// <summary>1: the attack is a slap (the thumb's side struck onto the string from off it, bouncing back) or a
+    /// pop (the finger hooked under the string and pulled away from the board), not a pluck across.</summary>
+    public float Strike;
 }
 
 /// <summary>The picking hand at a moment (<see cref="Plucking.At"/>).</summary>
@@ -38,8 +41,19 @@ public struct PluckPose
     public PluckFinger Thumb, Index, Middle, Ring;
     /// <summary>The string the fingers' hand is over (where its index finger is at home).</summary>
     public float Home;
-    /// <summary>1: the ring and little finger rest on the guitar's top (<see cref="PluckStyle.Braced"/>).</summary>
-    public float Braced;
+    /// <summary>1: the little finger rests on the guitar's top (<see cref="PluckStyle.Braced"/>), and the ring
+    /// finger with it (<see cref="RingBraced"/>) unless the passage has it pluck.</summary>
+    public float Braced, RingBraced;
+    /// <summary>1: the hand holds a pick and plucks with its middle and ring finger as well (hybrid picking): they
+    /// hover over their strings instead of curling into the palm.</summary>
+    public float Hybrid;
+    /// <summary>How hard the hand is playing, against an ordinary stroke (accents, strums coming back up).</summary>
+    public float Force;
+    /// <summary>1: the thumb's side follows the pick onto the string (a pinch harmonic): little of the pick shows.</summary>
+    public float Pinch;
+    /// <summary>The finger this hand taps with on the neck: the middle finger while it holds a pick (which stays
+    /// between thumb and index), the index when it holds none (Guitar World; docs/fingering.md, section 4b).</summary>
+    public readonly int TapFinger => Pick > 0.5f ? 1 : 0;
     /// <summary>1: a finger comes to rest on the next lower string after its note (<see cref="PluckStyle.RestStrokes"/>).</summary>
     public float RestStroke;
 
@@ -74,12 +88,19 @@ public sealed partial class Plucking
     private const double Plant = 0.12, PlantShare = 0.4, FingerMove = 0.09, PullThrough = 0.05, PullBack = 0.16;
     /// <summary>The hand changes between pick and fingers over this long, done this long before the first attack the new way. [EST]</summary>
     private const double ModeChange = 0.4, ModeAhead = 0.15;
-    /// <summary>A bass's plucking hand follows the strings played over this long.</summary>
+    /// <summary>The heel comes onto the strings this long before a muted attack, stays this long after the last and
+    /// leaves over this long. [EST]</summary>
+    private const double MuteOn = 0.15, MuteKept = 1.0, MuteOff = 0.3;
+    /// <summary>The hand's force follows the attacks over this long; the thumb's touch for a pinch harmonic is there
+    /// this long around the stroke. [EST]</summary>
+    private const double ForceEases = 0.12, PinchAround = 0.12;
+    /// <summary>A bass's plucking hand follows the strings played over this long. [EST]</summary>
     private const double HomeFollows = 0.25;
 
     private Attack[] _picks = [];
     private readonly Attack[][] _fingers = new Attack[4][];
     private Attack[] _plucked = [];
+    private bool[] _ringPlucks = [];
     private int _strings;
 
     private void Prepare(int strings)
@@ -89,6 +110,9 @@ public sealed partial class Plucking
         _plucked = [.. Attacks.Where(a => a.With != PluckWith.Pick)];
         for (var f = 0; f < 4; f++)
             _fingers[f] = [.. Attacks.Where(a => FingerOf(a.With) == f)];
+        // Per stretch of one mode: whether the ring finger plucks in it (else it may brace the hand).
+        _ringPlucks = new bool[Modes.Length];
+        foreach (var a in _fingers[3]) _ringPlucks[Math.Max(0, GuitarChart.LowerBound(Modes, a.Time + 1e-9, static m => m.From) - 1)] = true;
     }
 
     /// <summary>Which of the four plucking fingers an attack is made with (-1: the pick). A slap is the thumb's, a pop the index's.</summary>
@@ -114,9 +138,20 @@ public sealed partial class Plucking
         pose.Pick = Holds(Modes[m].Mode);
         if (m + 1 < Modes.Length)
             pose.Pick = float.Lerp(pose.Pick, Holds(Modes[m + 1].Mode), (float)Ease((time - (Modes[m + 1].From - ModeAhead - ModeChange)) / ModeChange));
+        static float Both(PluckMode mode) => mode == PluckMode.Hybrid ? 1 : 0;
+        pose.Hybrid = Both(Modes[m].Mode);
+        float ring = _ringPlucks[m] ? 0 : 1;
+        if (m + 1 < Modes.Length)
+        {
+            var change = (float)Ease((time - (Modes[m + 1].From - ModeAhead - ModeChange)) / ModeChange);
+            pose.Hybrid = float.Lerp(pose.Hybrid, Both(Modes[m + 1].Mode), change);
+            ring = float.Lerp(ring, _ringPlucks[m + 1] ? 0 : 1, change);
+        }
         pose.Braced = Style.Braced ? 1 - pose.Pick : 0;
+        pose.RingBraced = pose.Braced * ring;
         pose.RestStroke = Style.RestStrokes ? 1 : 0;
         Picked(time, ref pose);
+        Played(time, ref pose);
         for (var f = 0; f < 4; f++) Plucked(_fingers[f], f, time, ref pose[f]);
         // Where the hand is: a guitar's stays over its strings; a bass's goes with what it plays.
         pose.Home = Home(1, _strings);
@@ -135,6 +170,7 @@ public sealed partial class Plucking
     {
         pose = new PluckFinger { String = Home(f, _strings) };
         if (attacks.Length == 0) return;
+        static float Struck(in Attack a) => a.With is PluckWith.Slap or PluckWith.Pop ? 1 : 0;
         var n = GuitarChart.LowerBound(attacks, time + 1e-9, static a => a.Time);
         var hasNext = n < attacks.Length;
         // (A slap and a pop come from off the strings: they aren't planted.)
@@ -150,7 +186,9 @@ public sealed partial class Plucking
             var after = u - on.Spread;
             // (The tip stays on the string until it has pulled through it.)
             pose.Touch = after < 0 ? 1 : 1 - (float)Ease(after / PullThrough);
-            pose.Pull = after < 0 ? 0 : after < PullThrough ? (float)Ease(after / PullThrough) : Style.RestStrokes ? 1 : 1 - (float)Ease((after - PullThrough) / PullBack);
+            pose.Strike = Struck(on);
+            // (A slap bounces back and a pop lets go: neither comes to rest on the next string.)
+            pose.Pull = after < 0 ? 0 : after < PullThrough ? (float)Ease(after / PullThrough) : Style.RestStrokes && pose.Strike == 0 ? 1 : 1 - (float)Ease((after - PullThrough) / PullBack);
         }
         if (!hasNext) return;
         ref readonly var next = ref attacks[n];
@@ -158,6 +196,7 @@ public sealed partial class Plucking
         var go = (float)Ease((time - (planted - FingerMove)) / FingerMove);
         pose.String = float.Lerp(pose.String, First(next), go);
         pose.Pull *= 1 - go;
+        pose.Strike = float.Lerp(pose.Strike, Struck(next), go);
         pose.Touch = Math.Max(pose.Touch * (1 - go), (float)Ease((time - planted) / Math.Max(0.02, Math.Min(0.03, Lead(n)))) * (Lead(n) > 0 ? 1 : 0));
     }
 
@@ -170,18 +209,32 @@ public sealed partial class Plucking
         const double dt = 0.006;
         pose.Swing = Math.Clamp((pose.Row - RowAt(time - dt, out _, out _, out _, out _)) / (float)dt / StrumSpeed, -1, 1);
 
-        if (n == 0)
+    }
+
+    /// <summary>What every attack has, a pick's or a finger's: the heel on the strings for muted ones (it stays
+    /// between them, comes on just before one and leaves after a while), how hard, the thumb's touch of a pinch.</summary>
+    private void Played(double time, ref PluckPose pose)
+    {
+        pose.Force = 1;
+        if (Attacks.Length == 0) return;
+        var n = GuitarChart.LowerBound(Attacks, time + 1e-9, static a => a.Time);
+        double was = 0, force = 1, pinch = 0;
+        if (n > 0)
         {
-            pose.Mute = _picks[0].PalmMute ? (float)Ease(1 - (_picks[0].Time - time) / 0.15) : 0;
-            return;
+            ref readonly var on = ref Attacks[n - 1];
+            var done = Math.Max(on.Time + on.Spread, on.End);
+            was = on.PalmMute ? 1 - Ease((time - done - MuteKept) / MuteOff) : 0;
+            force = on.Force;
+            pinch = on.Pinch ? 1 - Ease((time - on.Time) / PinchAround) : 0;
         }
-        // The heel stays on the strings between muted strokes, comes on just before one and leaves after a while.
-        ref readonly var on = ref _picks[n - 1];
-        var done = Done(on);
-        var was = on.PalmMute ? 1 - Ease((time - done - 1.0) / 0.3) : 0;
-        if (n < _picks.Length && _picks[n].Time - time < 0.15)
-            was += ((_picks[n].PalmMute ? 1 : 0) - was) * Ease(1 - (_picks[n].Time - time) / 0.15);
-        pose.Mute = (float)was;
+        if (n < Attacks.Length)
+        {
+            ref readonly var next = ref Attacks[n];
+            was += ((next.PalmMute ? 1 : 0) - was) * Ease(1 - (next.Time - time) / MuteOn);
+            force += (next.Force - force) * Ease(1 - (next.Time - time) / ForceEases);
+            pinch = Math.Max(pinch, next.Pinch ? Ease(1 - (next.Time - time) / PinchAround) : 0);
+        }
+        (pose.Mute, pose.Force, pose.Pinch) = ((float)was, (float)force, (float)pinch);
     }
 
     /// <summary>How long the pick takes through an event's strings.</summary>

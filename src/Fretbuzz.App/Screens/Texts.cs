@@ -635,6 +635,7 @@ internal static class Texts
         ["look.passage.scale"] = "Scale run",
         ["look.passage.palm"] = "Palm mutes",
         ["look.passage.fingers"] = "Fingerstyle",
+        ["look.passage.hybrid"] = "Hybrid picking",
         ["look.facing"] = "The neck faces",
         ["look.facing.away"] = "Away (your own view)",
         ["look.facing.toward"] = "You (as in a mirror)",
