@@ -22,8 +22,11 @@ internal static class AppLoop
     {
         var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
         var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null;
-        Key[] keys = [.. (Environment.GetEnvironmentVariable("FRETBUZZ_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(name => Enum.Parse<Key>(name, ignoreCase: true))];
+        // (hold:<Scan> presses a key by its place and keeps it down: a note key held for a screenshot.)
+        (Key Key, Scan Scan, bool Hold)[] keys = [.. (Environment.GetEnvironmentVariable("FRETBUZZ_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => name.StartsWith("hold:", StringComparison.OrdinalIgnoreCase)
+                ? (Enum.TryParse<Key>(name[5..], true, out var k) ? k : default, Enum.Parse<Scan>(name[5..], ignoreCase: true), true)
+                : (Enum.Parse<Key>(name, ignoreCase: true), Scan.None, false))];
         var pressed = 0;
         var clock = Stopwatch.StartNew();
         double last = 0, nextFrame = 0, drawMax = 0, drawSum = 0, frameMax = 0;
@@ -35,8 +38,9 @@ internal static class AppLoop
             last = now;
             if (pressed < keys.Length && now >= 500 + pressed * 100)
             {
-                events.Handle(new InputEvent { Kind = InputKind.KeyDown, Key = keys[pressed] });
-                events.Handle(new InputEvent { Kind = InputKind.KeyUp, Key = keys[pressed++] });
+                var (key, scan, hold) = keys[pressed++];
+                events.Handle(new InputEvent { Kind = InputKind.KeyDown, Key = key, Scan = scan });
+                if (!hold) events.Handle(new InputEvent { Kind = InputKind.KeyUp, Key = key, Scan = scan });
             }
             if (!window.BeginFrame(clear))
             {

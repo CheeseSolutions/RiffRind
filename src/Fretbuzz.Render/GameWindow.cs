@@ -48,7 +48,6 @@ public sealed unsafe class GameWindow : IDisposable
         if (_context is null) throw new InvalidOperationException($"SDL_GL_CreateContext: {SDL_GetError()}");
         SDL_GL_MakeCurrent(_window, _context);
         VSync = vsync;
-        SDL_StartTextInput(_window);
         Renderer = new Renderer(GL.GetApi(name => SDL_GL_GetProcAddress(name)));
         Driver = SDL_GetCurrentVideoDriver() ?? "";
     }
@@ -122,6 +121,23 @@ public sealed unsafe class GameWindow : IDisposable
                 break;
         }
     }
+
+    /// <summary>
+    /// Whether typed characters are asked for (<see cref="InputKind.Text"/>). On only while text is typed: an input
+    /// method that is listening may keep key presses to itself (a held letter offering its accents), and keys used
+    /// by their place (notes on the letter rows) then never arrive as held.
+    /// </summary>
+    public bool TextInput
+    {
+        get => _textInput;
+        set
+        {
+            if (_textInput == value) return;
+            _textInput = value;
+            if (value) SDL_StartTextInput(_window); else SDL_StopTextInput(_window);
+        }
+    }
+    private bool _textInput;
 
     /// <summary>SDL's scancodes are USB usage ids: letters from 4, digits 1..9, 0 from 30, punctuation as listed.</summary>
     private static Scan Map(SDL_Scancode s) => (int)s switch

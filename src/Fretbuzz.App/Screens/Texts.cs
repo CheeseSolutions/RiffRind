@@ -714,6 +714,8 @@ internal static class Texts
         ["gear.state.in"] = "plugged in",
         ["gear.state.noinput"] = "no input chosen",
         ["gear.state.out"] = "not plugged in",
+        ["gear.state.aside"] = "not in use",
+        ["seats.remove.how"] = "Gear brings it back (In use).",
         ["gear.state.standby"] = "another gear is on its input",
         ["gear.state.waiting"] = "waiting for a free seat",
         ["settings.tunerbefore"] = "Tuner before a song",

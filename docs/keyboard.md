@@ -21,6 +21,14 @@ Decisions: the sound is made in the engine ([ADR 0023](adr/0023-note-sources.md)
 
 To try it: Gear → Add a gear → Instrument: Keyboard. Then Songs → Keyboard demo → Play or Practice.
 
+A keyboard on the computer's keys can't be unplugged, so it leaves the session by a button: "Remove" under its
+seat on the main menu, or Gear → "In use" (which also brings it back; `SettingsStore.SetAside` / `Use`).
+
+The window asks for typed characters only while a text field is edited (`GameWindow.TextInput`). It used to ask
+always; an input method that listens can keep held letters to itself, which is the suspected cause of the user's
+report (2026-12-01) that some of the rows' keys didn't hold. **Not reproduced here**: with scripted key events
+(`FRETBUZZ_KEYS=hold:W,hold:Z,...`, a key by its place, kept down) every key holds.
+
 ## The computer's keys
 
 ```

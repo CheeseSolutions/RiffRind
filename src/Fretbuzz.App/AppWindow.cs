@@ -187,6 +187,7 @@ internal static class AppWindow
                 ui.TextIn(bar, ui.Strings["guitar.asleep"], ui.Theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.End();
+            window.TextInput = ui.WantsText; // characters only while a text field is typed into
             renderer.Draw(ui.Draw, w, h);
         }, () => shell.Quit || stills is { Done: true }, stills is null ? null : stills.Next);
 

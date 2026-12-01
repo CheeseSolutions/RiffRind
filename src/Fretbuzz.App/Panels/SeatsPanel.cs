@@ -78,6 +78,17 @@ internal sealed class SeatsPanel(ShellContext shell)
             _peaks[k] = Math.Max(connected ? status.Inputs[k].Peak : 0, _peaks[k] * 0.9f);
             var level = Gui.MeterOf(_peaks[k]);
             ui.Meter(shell.T("seats.level"), level, warn: 0.8f, bad: 0.97f);
+            // An instrument that can't be unplugged leaves by a button.
+            if (seat.Gear.ReportsNotes)
+            {
+                ui.BeginDisabled(settings.SeatsFrozen);
+                if (ui.Button(shell.T("seats.guest.remove")))
+                {
+                    settings.SetAside(seat.Gear);
+                    ui.Toast(shell.T("seats.remove.how"), ToastKind.Info, 5);
+                }
+                ui.EndDisabled();
+            }
             ui.PopId();
         }
         for (var i = 0; i < guests.Count; i++)

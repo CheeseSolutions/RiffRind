@@ -146,14 +146,24 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
         _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
-        _shares = gear.HasConnection && gears.Any(g => g.Id != gear.Id && g.SharesInputWith(gear));
+        _shares = Shares(gear);
+    }
+
+    private bool Shares(Gear gear) => gear.HasConnection && App.Settings.Machine.Gears.Any(g => g.Id != gear.Id && g.SharesInputWith(gear));
+
+    /// <summary>Whether the gear plays: one of several on an input, or one that can't be unplugged to leave.</summary>
+    private void DrawInUse(Gui ui, Gear gear)
+    {
+        var inUse = !gear.Standby;
+        if (!ui.Toggle(T("gear.inuse"), ref inUse)) return;
+        if (inUse) App.Settings.Use(gear); else App.Settings.SetAside(gear);
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
     {
         if (SeatOf(seats, gear) is { } seat) return $"{T("gear.state.in")} · {seat.Profile.Name}";
         if (!gear.HasConnection) return T("gear.state.noinput");
-        if (gear.Standby) return T("gear.state.standby");
+        if (gear.Standby) return T(Shares(gear) ? "gear.state.standby" : "gear.state.aside");
         var there = gear.ReportsNotes ? App.Notes.Devices.Any(d => d.Id == gear.Keys.Device) : devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Audio.Device);
         return T(there ? "gear.state.waiting" : "gear.state.out");
     }
@@ -165,6 +175,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
 
         if (Instruments.Of(gear).ListenedTo) DrawAudioInput(ui, gear, seat);
+        else DrawInUse(ui, gear); // it can't be unplugged to leave
 
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
@@ -191,14 +202,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             var channel = Math.Clamp(gear.Audio.Channel, 0, _channels.Length - 1);
             if (ui.Choice(T("settings.channel"), ref channel, _channels)) settings.Set(gear.OnInput(gear.Audio.Device, channel));
         }
-        if (_shares)
-        {
-            var inUse = !gear.Standby;
-            if (ui.Toggle(T("gear.inuse"), ref inUse))
-            {
-                if (inUse) settings.Use(gear); else settings.Set(gear with { Standby = true });
-            }
-        }
+        if (_shares) DrawInUse(ui, gear);
         if (seat is not null)
         {
             // The level as the engine sees it, -60 to 0 dBFS.

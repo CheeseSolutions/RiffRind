@@ -215,6 +215,12 @@ public sealed class SettingsStore
 
     public void RemoveGear(string id) => Set(Machine with { Gears = [.. Machine.Gears.Where(g => g.Id != id)] });
 
+    /// <summary>
+    /// Takes a gear out of use: it gives up its seat until it is used again (<see cref="Use"/>). The way out for a
+    /// gear that can't be unplugged (the computer's own keys).
+    /// </summary>
+    public void SetAside(Gear gear) => Set(gear with { Standby = true });
+
     /// <summary>Makes a gear the one in use on its input.</summary>
     public void Use(Gear gear) =>
         Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.Id == gear.Id ? g with { Standby = false } : g.SharesInputWith(gear) ? g with { Standby = true } : g)] });
