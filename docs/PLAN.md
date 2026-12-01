@@ -228,6 +228,9 @@ fretbuzz/
 
 - **Ghost hands** (asked for 2026-11-27): translucent hands on the highway showing fingering, shifts, picking and tapping. Built 2026-11-27/28 ([ghost-hands.md](ghost-hands.md), [ADR 0017](adr/0017-ghost-hands.md)); open: thumb, fingerstyle, slap/pop, the view with the low string at the bottom.
 
+- **Chart fingers or the plan's** (user, 2026-12-01): a setting to let the fingering plan override a chart's own
+  fingers and hand shapes (today the chart wins: [fingering.md](fingering.md), section 11). Not scheduled.
+
 - **Other instruments** (asked for with cleanup 4; most likely first: a keyboard over MIDI, later singing and other MIDI
   instruments). Cleanup 4 prepared the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)): parts,
   charts, judging, synth voices, gear, settings, views and lessons have a common type and the guitar's. Still needed

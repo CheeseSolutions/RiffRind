@@ -1,6 +1,6 @@
 # ADR 0021: Fingering 2, both hands planned from what is known
 
-- Status: accepted (2026-12-01, planned with the user), being built on `fingering-2`. Research, sources and the
+- Status: accepted (2026-12-01, planned with the user), built on `fingering-2`. Research, sources and the
   figures before: [fingering.md](../fingering.md). Replaces the planner and motion of
   [ADR 0017](0017-ghost-hands.md); builds on the hand of [ADR 0020](0020-anatomical-hand.md).
 - Context: the fingering planner was a dynamic programme with some sixty hand-tuned costs that looked one note
@@ -48,3 +48,7 @@
 - Fourth round (fingering.md, section 13): single notes are fingered from the hand's frame, not weighed finger by
   finger ("costs between states" stays for chords and for the path between frames); the palm's place in the view is
   a function of the song's time, no longer a filter over frames.
+- A chart's fingers and hand shapes win over the plan's own wherever the chart gives them (user's decision,
+  2026-12-01, after comparing Wanted Dead or Alive as a Rocksmith and as a Guitar Pro file: the plan alone read
+  better there). A setting to prefer the plan is for later. The one exception stays: two strings bent together
+  take a finger each whatever one finger the chart writes.

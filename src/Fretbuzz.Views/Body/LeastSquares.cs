@@ -15,8 +15,6 @@ internal interface IResiduals
 /// </summary>
 internal static class LeastSquares
 {
-    /// <summary>The most unknowns (a palm's place and turn).</summary>
-    public const int MostUnknowns = 6;
     /// <summary>The damping at which steps are too short to matter.</summary>
     private const float Stuck = 1e4f;
 

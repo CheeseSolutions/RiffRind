@@ -75,6 +75,7 @@ public sealed partial class HighwayView
     /// <summary>The picking hand at the strings and tapping on the neck (the hand drawn is between the two).</summary>
     private HandPlacement _pickPlace, _tapPlace, _pluckPlace;
     private readonly Vector3[] _joints = new Vector3[HandAnatomy.Joints];
+    /// <summary>The fretting hand was drawn in the frame before: its free fingers drift on from there (<see cref="FingerLag"/>).</summary>
     private bool _frettingThere;
     private double _handsTime = double.NaN;
     private float _wristFollow = 1;

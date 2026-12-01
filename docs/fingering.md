@@ -522,6 +522,16 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
    its motion, a posture for playing with the fingers.
 7. **Done** (section 10): the settings, the classical weights measured, the status.
 8. **Done** (section 12): the third round, trivial mistakes and the hand through a shift.
+9. **Done** (section 13): the fourth round: the hand's frame first, the palm by the song's time, a finger across
+   two strings on its pad.
+
+Where it stands (2026-12-01): ready to merge at the user's request. The user played Hurricane after the last round
+("much better") and compared Wanted Dead or Alive in both formats. Decided by the user: where a chart gives fingers
+and hand shapes they win over the plan's own (the Rocksmith file's D section holds the chart's shape for its whole
+8 seconds and reaches for the riff with the ring finger; the Guitar Pro file, with nothing given, lets the shape go
+and reads better); making that a setting is for later (PLAN, section 9b). Not seen in play by anyone: the picking
+hand's second round, fingerstyle, the classical style. Nothing was heard (the synth strums with the shared
+`Strumming`).
 
 ## 12. Trivial mistakes (third round, 2026-12-01; listings, numbers and a few stills, nothing seen in play)
 
@@ -687,3 +697,9 @@ Hurricane's lead after it: 0 out of shape, 0 outside its fret, 1367 jerks, 128 s
 snap. Open: in a plainer passage than the song's the plan still prefers the middle and the little finger for the
 pair over reaching up; whether a quick two-string bend is one finger after all (the sources' "most often") is the
 user's to say.
+
+Final figures on the branch (2026-12-01): the sample 83.17 % agreement with the charts' fingers (71.2 % a finger
+per fret from the chart's position, the bass parts one-two-four), lint 256 swaps, 122 wobbles, 56 slips, 185
+tucked, 15 stretched, 0 crossed, 6 hops in 79,578 notes; Hurricane's lead 0 out of shape, 0 outside its fret,
+1367 jerks, 128 starts or stops, 135 joints that snap; Voodoo Child's and Wake Me Up When September Ends' leads
+2 passages slightly out of shape each (not looked into).

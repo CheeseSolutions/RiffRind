@@ -134,9 +134,6 @@ public sealed partial class Plucking
     private float SetAt(in Attack a) =>
         Style.Rakes ? a.LowString : Math.Clamp((a.Up ? a.HighString : a.LowString) - (FingerOf(a.With) - 1), 1, Math.Max(1, _strings - 3));
 
-    /// <summary>The mode at <paramref name="time"/> (the first one before any).</summary>
-    public PluckMode ModeAt(double time) => Modes[Math.Max(0, GuitarChart.LowerBound(Modes, time + 1e-9, static m => m.From) - 1)].Mode;
-
     /// <summary>The picking hand at <paramref name="time"/>.</summary>
     public void At(double time, ref PluckPose pose)
     {
