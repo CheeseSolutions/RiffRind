@@ -185,3 +185,10 @@ the Look screen.
 Stills: `tools/Fretbuzz.Shots --only frets`; a song either way with `--song <file> --at ... --widening 0..1`.
 Stills of a song are fingered for the neck they draw. Hurricane's lead with the default neck (`--check`): 0 out of
 shape, 0 off-fret, 887 jerks (1367 with the classic frets: shifts are shorter), 138 snaps.
+
+## Strings (2026-12-01)
+
+Gear → Neck on the highway → "Strings": the gear's string set (`GuitarSetup.Strings`; empty: the instrument's usual
+one, 10-46 or 45-105), listed with its total tension for the gear's tuning and scale length. It decides what bends
+and strokes ask of the ghost hands ([string-forces.md](string-forces.md)); nothing else on the highway changes with
+it. The preview has four passages for it: Light bend, Heavy bend, Double-stop bend, Soft and hard strokes.

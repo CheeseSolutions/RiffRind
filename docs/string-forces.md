@@ -110,7 +110,77 @@ string is shorter and pushes back harder.
 - The same whole step on the top string: ring finger alone 0.86, with two helpers 0.29, hooked as well 0.18; the
   little finger alone 1.74 (it cannot), the index alone 0.63.
 
-## 4. Sources
+## 4. Who carries what (`Fretbuzz.Charts.Guitar.Hands.HandLoad`)
+
+Built once per chart with the fingering, from the chart's `StringForces` (the gear's string set, the tuning, the
+gear's scale length; without a gear the instrument's usual set) and the profile's hand size. Per bent or shaken note:
+the peak sideways force on its finger (strings under one finger summed), the force on the whole hand (strings bent
+together), the helpers it wants and got, the thumb's hook, and force and effort at any time of the song (from
+`GuitarNote.BendAt`/`VibratoAt`: a function of the time, no state). `tools/Fretbuzz.Takes --fingering <song> --load
+[--sum] [--strings <set>] [--scale <mm>]` lists it.
+
+What reads it:
+
+| Reader | Before | Now |
+|---|---|---|
+| Which finger bends (`FingeringPlanner.Costs.cs` `BendCost`) | A style's cost per finger per semitone, more past a whole step (`WideBend`), more for vibrato. | The style's preference for a finger, weighed by the force (against an ordinary bend's 7 N, at most 1.5 times), plus what the effort costs that finger (`HandStrength.Cost`). A whole step at the first fret (25 N) is the first two fingers' work or nobody's; a quarter tone is anybody's. |
+| Helpers (`HandIntent.Holds.cs`) | Up to two, for every bend. | As many free lower fingers as bring the effort down to easy: none for a quarter tone, one for a half step on the G, two for most whole steps. A long vibrato keeps at least one. A finger that stood behind the same string a moment ago isn't "busy". |
+| The thumb's grip (`HandIntent.Grips.cs`) | Over the neck for every bend and long vibrato under the rock style. | Over by as much as the force asks (`HandStrength.Hook`; `GripSpan.Degree`): a light bend leaves it behind the neck. A long vibrato is at least half over (the hand pivots on it). Classical: behind, as before. |
+| The brace (`HandIntent.Braces`, `HandPose.Brace`) | - | Each push that needs the thumb, by itself: the hand closes round the neck over 0.4 s ahead of the bend and opens over 0.25 s after it, whatever the grip between bends of a passage. |
+| The pose (`HandMotion`) | - | `FingerPose.Push`/`Load`/`Supports`, `HandPose.Push`/`Squeeze` (a barre's summed press against what the finger has). |
+
+**What the plan's figures did** (the blind sample of 18 songs, rock, real fret spacing): fingers 83.17 % before and
+after, a finger per fret 71.19 → 70.95 %, lint swaps 256 → 260, tucked 185 → 189, stretched 15 → 19, hops 6 → 5. The
+changes are bends near the nut (Voodoo Child, the vocal part of Wanted Dead or Alive charted at fret 1). Hurricane's
+lead: 95.8 % before and after; of its 70 bent or shaken notes 19 are played by one finger, 26 with one behind, 25
+with two, the thumb more than half over for 66, the hardest at 0.56 of what the hand has.
+
+## 5. The fretting hand under load (`HighwayView.Hands.cs`, `HighwayView.Hands.Placement.cs`)
+
+- **The bracing thumb is part of the palm's fit.** `FrettingFit` has a residual for the thumb's base being within the
+  thumb's length of its place over the neck's edge, weighted by `HandPose.Brace`. Before, a hooked thumb was posed
+  after the palm and on Hurricane's lead never reached the edge (its base 140 mm away, the thumb 99.5 mm long: 2332
+  frames); now 268 frames miss, by at most 0.58 of the back's half. `Shots --song --check` counts them.
+- **The wrist's share of a bend is the thumb's hook.** The forearm's turn about the neck's edge and the hand's shift
+  past its home come by as much as the thumb is over: a light bend is the fingers' alone, the hand stays as it is.
+- **A loaded fingertip leans into the pull** (from half an easy effort on; `LoadLean`), so a vibrato's light swings
+  don't rock the joint.
+- **A hard barre**: the thumb comes right behind the barring finger and the wrist drops with `HandPose.Squeeze`.
+
+Hurricane's lead, `Shots --song --check`, main → this branch: out of shape 0 → 0, off-fret 0 → 0, the palm never in
+the neck, jerks 887 → 974, starts and stops at a stroke 68 → 70, snaps 138 → 159, 0.99 → 0.91 ms a frame. The
+jerks and snaps that came are the hand closing for a brace and opening after it, and helpers arriving that used not
+to; none was looked at one by one.
+
+## 6. The picking hand (`Plucking`, `HighwayView.Ringing.cs`)
+
+- An attack's `Force` (against an ordinary stroke) also knows a ghost note (0.6), a tremolo's strokes (0.8), a slap
+  (1.5) and a pop (1.4) **[EST]**, beside the accent and the up strum it had. `Attack.Push` is what its strings push
+  back with in newtons, from the string set (`PluckForce`); **nothing drawn reads `Push` yet**, the view scales by
+  `Force`.
+- The string about to be struck is pushed aside by the pick or fingertip over 40 ms **[EST]** (the way the stroke
+  goes, further for a harder one) and let go at its attack (`StringPlucks`; a strum's strings one after the other,
+  `Plucking.StruckAt`). A slap and a pop don't cross the string.
+- A ringing string swings as wide as it was struck (the attack's force, 0.5 to 1.4 of the ordinary swing): the ghost
+  note's own factor in the ring is gone, one number.
+- A harder stroke follows through further; a plucking finger takes its string further.
+
+## 7. Not built, and what stayed
+
+- **The drawn bend's travel** is still `BendLift` per semitone (see section 2).
+- **No fulcrum in the fit.** The plan was a residual for the index's knuckle side against the neck's edge, with the
+  forearm's turn following from a torque. Built instead: the existing turn (`BendLever`, `BendFromWrist`,
+  `BendHolds`, `BendTurnMost`) scaled by the thumb's hook. Two mechanisms remain where one was planned.
+- **Kept in the planner beside the effort**: `FingeringStyle.Bend[]` (as a preference, weighed by force),
+  `BendTogether`, `BendBarre`. Per-finger bend limits are `HandStrength`'s now.
+- Supporters aren't drawn closed up against the bending finger; a loaded finger's end joint doesn't give.
+- Picking hand: the pick doesn't give against the string, a strum doesn't slow through the heavy strings, anchors
+  (heel, braced fingers, a bassist's thumb) show no load, the tapping hand's thumb doesn't brace, slap and pop are
+  as Fingering 2 left them. `Shots --check` has no picking-hand count.
+- The synth doesn't hear any of it (an accent sounds as before).
+- Nothing here was seen in play or by the user: stills, listings and numbers.
+
+## 8. Sources
 
 - D'Addario tension chart: web.archive.org/web/2020/https://www.daddario.com/globalassets/pdfs/accessories/tension_chart_13934.pdf
 - Grimes 2014: pmc.ncbi.nlm.nih.gov/articles/PMC4108333 · doi 10.1371/journal.pone.0102088

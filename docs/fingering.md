@@ -454,7 +454,7 @@ second round rebuilt from section 4b, and what is still as Hands 4 had it:
 
 | Technique | Now decided by the plan | State |
 |---|---|---|
-| Bends | Which way a string goes (`HandIntent.Bends.cs`, `FretHand.BendToward`: the top strings are pushed toward the low strings, the low ones pulled; strings under one finger go together; away from a string held still beside it); helpers for double-stop bends, long vibrato, slides into bends, at the first fret, past a busy finger. The view turns the forearm about the neck's edge at the index's knuckle (`BendLever` 55 mm, at most 0.45 rad [EST]) instead of sliding the palm. | Rebuilt. Per-finger bend limits (Bontempi) are not in the plan. |
+| Bends | Which way a string goes (`HandIntent.Bends.cs`, `FretHand.BendToward`: the top strings are pushed toward the low strings, the low ones pulled; strings under one finger go together; away from a string held still beside it); helpers for double-stop bends, long vibrato, slides into bends, at the first fret, past a busy finger. The view turns the forearm about the neck's edge at the index's knuckle (`BendLever` 55 mm, at most 0.45 rad [EST]) instead of sliding the palm. | Rebuilt. Since string forces (2026-12-01, [string-forces.md](string-forces.md)) helpers, the thumb's hook and the bending finger follow the force in newtons; per-finger limits are `HandStrength`'s. |
 | Pre-bends | One clock (`HandIntent.PreBendDown`/`PreBendAfter`); the view's string follows it. | Rebuilt. |
 | Vibrato | Backed by helpers when 0.3 s or longer; grip over the top when wide. | Partly: the classical vibrato along the string is not drawn; rate and depth are Hands 4's. |
 | Grips | A barre grip for three strings or more under any finger (a ring-finger barre too); the thumb stays hooked past the heel. The thumb behind the neck is opposite the first two fingers (was 22 mm to the nut's side of the index). | Rebuilt. No index roll or wrist drop is drawn for a barre, no hinge barre. |
@@ -709,3 +709,10 @@ per fret from the chart's position, the bass parts one-two-four), lint 256 swaps
 tucked, 15 stretched, 0 crossed, 6 hops in 79,578 notes; Hurricane's lead 0 out of shape, 0 outside its fret,
 1367 jerks, 128 starts or stops, 135 joints that snap; Voodoo Child's and Wake Me Up When September Ends' leads
 2 passages slightly out of shape each (not looked into).
+
+## 14. String forces (2026-12-01; stills, listings and numbers only)
+
+The strings' forces now decide the bending finger, its helpers, the thumb's grip and brace, and how hard the picking
+hand's strokes are: [string-forces.md](string-forces.md), [ADR 0022](adr/0022-string-forces.md). The "about 10 mm a
+half step" of section 4b was a first guess (14 mm on a .010 at the twelfth fret). After a change to the planner or
+the hands also run `tools/Fretbuzz.Takes --fingering <song> --load --sum`.

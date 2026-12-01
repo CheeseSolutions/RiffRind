@@ -99,6 +99,12 @@ internal static class Catalog
         RunWith(d with { PluckMarks = true }, "scale", "Pick strokes marked", 41.0, 41.25);
         RunWith(d with { PluckMarks = true }, "hybrid", "Hybrid picking (pick, middle, ring)", 56.0, 56.3, 56.34, 56.6);
         Run("tap", "Tapping with the middle finger (the hand holds a pick)", 37.0, 37.3);
+        // What the strings ask of the hands (docs/string-forces.md).
+        Run("lightbend", "A quarter tone on the G: the finger's own, the thumb behind the neck", 61.0, 62.0);
+        Run("heavybend", "A minor third on the top string: fingers behind it, the thumb hooked over", 64.8, 65.3, 66.2);
+        Run("doublebend", "Two strings bent together", 69.0, 70.2);
+        RunWith(d with { StringSet = "9-42" }, "heavybend", "The same on a 9-42 set", 66.2);
+        Run("accents", "A ghost note, an ordinary stroke, an accent: the string just before it is let go, and ringing", 72.985, 73.2, 73.485, 73.7, 73.985, 74.2);
         // The finger numbers without the hands: mid-fret, from the fingering plan.
         RunWith(d with { Hands = false }, "chord", "Finger numbers, no hands", 1.5);
         RunWith(d with { Hands = false }, "barre", "Finger numbers, no hands", 5.5);

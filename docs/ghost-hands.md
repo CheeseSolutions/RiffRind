@@ -691,3 +691,11 @@ Open: what ADR 0020 lists as deviations (no wrist angles in the posture, the tap
 with the low string at the bottom the hand still lies over the arriving notes, larger now that it is life-size;
 Wanted Dead or Alive and the library sample were not rerun; only the placement's time was measured, not the whole
 frame with hands.
+
+## String forces (2026-12-01)
+
+The hands answer to the strings' forces: helpers by effort, the thumb hooked by as much as a bend needs and part of
+the palm's fit while it braces, the wrist's turn only as far as the thumb is over, loaded fingertips leaning, a hard
+barre with the thumb behind it; the pick pushes its string aside before letting go and the ring follows the stroke's
+force. See [string-forces.md](string-forces.md). Stills: `tools/Fretbuzz.Shots --only hands` (light, heavy and
+double-stop bend, soft and hard strokes); `--song <file> --check` also counts the bracing thumb's misses.

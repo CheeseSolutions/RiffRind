@@ -7,7 +7,8 @@ namespace Fretbuzz.Charts.Guitar;
 
 /// <summary>
 /// A short song made in code that shows what the highway can draw, one technique after the other: a chord, a barre,
-/// a bend, a pre-bend, a slide, vibrato, harmonics, dead notes, hammer-ons, taps, a scale run, palm mutes. The look
+/// a bend, a pre-bend, a slide, vibrato, harmonics, dead notes, hammer-ons, taps, a scale run, palm mutes, bends that
+/// take little and much of the hand (docs/string-forces.md), soft and hard strokes. The look
 /// settings' preview loops it, and the catalog of stills (tools/Fretbuzz.Shots) is taken from it: no song of the
 /// player's is needed. It has no audio.
 /// </summary>
@@ -23,10 +24,12 @@ public static class DemoChart
         new("harmonic", "Harmonics", 25, 25.6), new("dead", "Dead notes", 29, 30.03), new("hammer", "Hammer-ons", 33, 33.62),
         new("tap", "Tapping", 37, 37.65), new("scale", "Scale run", 41, 42.6), new("palm", "Palm mutes", 46, 47.08),
         new("fingers", "Fingerstyle", 51, 52.0), new("hybrid", "Hybrid picking", 56, 56.6),
+        new("lightbend", "Light bend", 61, 62.0), new("heavybend", "Heavy bend", 65, 66.2), new("doublebend", "Double-stop bend", 69, 70.2),
+        new("accents", "Soft and hard strokes", 73, 74.5),
     ];
 
     /// <summary>How long the demo is; it can be looped.</summary>
-    public const double Length = 60;
+    public const double Length = 78;
 
     public static Scene SceneOf(string id) => Scenes.First(s => s.Id == id);
 
@@ -154,6 +157,23 @@ public static class DemoChart
             notes.Add(new GuitarNote(at, 4 + shift, 1) { Sustain = 0.25 });
             notes.Add(new GuitarNote(at, 5 + shift, 0) { Sustain = 0.25 });
         }
+
+        // What the strings ask of the hand: a quarter tone on the G (a finger's own, the thumb stays behind the neck),
+        // a minor third on the top string (fingers behind it, the thumb hooked over), two strings bent together.
+        t = At("lightbend");
+        track.HandPositions.Add(new HandPosition(t - 1, 10, 4));
+        Add(t, 3, 12, 2.6, bend: [new(t + 0.5, 0.5), new(t + 2.6, 0.5)]);
+        t = At("heavybend");
+        Add(t, 5, 12, 2.6, bend: [new(t + 0.7, 3), new(t + 2.6, 3)]);
+        t = At("doublebend");
+        Add(t, 3, 12, 2.6, bend: [new(t + 0.6, 2), new(t + 2.6, 2)]);
+        Add(t, 4, 12, 2.6, bend: [new(t + 0.6, 1), new(t + 2.6, 1)]);
+
+        // The same note soft, plain and hard, twice: a ghost note, an ordinary stroke, an accent.
+        t = At("accents");
+        track.HandPositions.Add(new HandPosition(t - 1, 5, 4));
+        for (var k = 0; k < 6; k++)
+            Add(t + 0.5 * k, 2, 7, 0.45, (k % 3) switch { 0 => Technique.Ghost, 2 => Technique.Accent, _ => Technique.None });
 
         notes.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));
         var info = new SongInfo { Title = "Fretbuzz demo", Artist = "Fretbuzz", Length = Length, Format = "demo" };
