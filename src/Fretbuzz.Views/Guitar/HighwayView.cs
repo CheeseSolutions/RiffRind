@@ -27,6 +27,8 @@ public sealed partial class HighwayView : IChartView
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
     private readonly BoxBatch _opaque, _translucent;
+    /// <summary>The strings once more, for over the picking hand where they are in front of it (<see cref="Draw"/>).</summary>
+    private readonly BoxBatch _stringsOver;
     /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
     private readonly BodyBatch _frettingHand, _pickingHand;
     /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
@@ -56,6 +58,7 @@ public sealed partial class HighwayView : IChartView
     {
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
+        _stringsOver = new BoxBatch(renderer);
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
         _handMarks = new CapsuleBatch(renderer, 96);
@@ -112,6 +115,7 @@ public sealed partial class HighwayView : IChartView
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();
+        _stringsOver.Clear();
         // What the strings do this frame, before anything is drawn on them: pulled by bends, ringing, pressed down by
         // the hands' fingers (or, without hands, where the chart's notes are fretted).
         if (_pulls.Length < chart.Strings) _pulls = new Vector2[chart.Strings];
@@ -144,7 +148,9 @@ public sealed partial class HighwayView : IChartView
         _pickShape.Draw(_viewProj);
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         // The picking hand, at the strings or on the neck to tap.
-        DrawHand(_pickingHand, _handPresence, height);
+        // It plays among the strings: a string in front of it is drawn over it again, so a plucking fingertip is seen
+        // to reach in behind its string (and from the other side the hand is seen to be behind the strings).
+        if (DrawHand(_pickingHand, _handPresence, height, leaveDepth: true)) _stringsOver.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
         DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
@@ -153,11 +159,13 @@ public sealed partial class HighwayView : IChartView
         target.End();
     }
 
-    /// <summary>A hand's body at <paramref name="presence"/> (0: not there, and not worth the pixels).</summary>
-    private void DrawHand(BodyBatch hand, float presence, int height)
+    /// <summary>A hand's body at <paramref name="presence"/> (0: not there, and not worth the pixels: false).
+    /// <paramref name="leaveDepth"/>: <see cref="BodyBatch.Draw"/>.</summary>
+    private bool DrawHand(BodyBatch hand, float presence, int height, bool leaveDepth = false)
     {
-        if (presence <= 0.004f) return;
-        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, within: HandWithin, trunk: HandTrunk);
+        if (presence <= 0.004f) return false;
+        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, within: HandWithin, trunk: HandTrunk, leaveDepth: leaveDepth);
+        return true;
     }
 
     // ---------------- camera ----------------
@@ -203,6 +211,7 @@ public sealed partial class HighwayView : IChartView
     {
         _opaque.Dispose();
         _translucent.Dispose();
+        _stringsOver.Dispose();
         _frettingHand.Dispose();
         _pickingHand.Dispose();
         _handMarks.Dispose();

@@ -734,7 +734,15 @@ The user played Dire Straits' Money for Nothing with the fingers and reported tw
   goes through the string and on, and with a rest stroke stops against the next string.
 
 `tools/Fretbuzz.Shots --song <file> --fingers` shoots a song played with the fingers. `--check` counts nothing of the
-picking hand yet (unchanged: Money for Nothing 0 out of shape / 1383 jerks / 249 snaps, Hurricane as before). The hand
-is drawn over the picture, so a string never hides a fingertip: how far in it reaches shows only in where it sits.
+picking hand yet (unchanged: Money for Nothing 0 out of shape / 1383 jerks / 249 snaps, Hurricane as before).
+
+**The picking hand among the strings** (asked for by the user after the first stills). A hand's body is drawn over the
+whole picture, so a string never hid a fingertip. Now the picking hand leaves its own surface in the depth buffer
+(`BodyBatch.Draw(leaveDepth:)`: nearest everywhere else) and the strings are drawn once more with a depth test
+(`HighwayView._stringsOver`): a string shows over the hand wherever it is in front of it. Facing away, the hand is
+behind the strings from the camera, so they cross it solid and only a fingertip that reaches in covers its string;
+facing toward, the hand covers the strings and a string covers the tip behind it. With a pick the same holds (the
+pick itself was among the strings before). The fretting hand is drawn as before, over everything. The strings' ring
+blur is not drawn over the hand.
 Money for Nothing's lead has one frame with a pressing fingertip outside its fret (491 s), from before this change.
 

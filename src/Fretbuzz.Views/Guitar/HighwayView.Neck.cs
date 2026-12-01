@@ -89,6 +89,7 @@ public sealed partial class HighwayView
             var thick = NeckGeometry.StringHalf(s, chart.Strings);
             var color = StringColor(s, chart.Strings);
             DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _opaque, 0.35f, how: Vibration.Now);
+            if (_handsLaid) DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _stringsOver, 0.35f, how: Vibration.Now);
             if (!Rings(s)) continue;
             var blur = color with { W = 0.3f };
             DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick * 0.8f, 0.0005f, blur, _translucent, 0.5f, front: 0.02f, how: Vibration.Above);

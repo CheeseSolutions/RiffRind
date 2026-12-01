@@ -247,9 +247,12 @@ public sealed class BodyBatch : IDisposable
     /// how far apart a group's surface and the trunk's start to melt together (a group's own parts: at
     /// <paramref name="within"/> of that, the trunk's: at <paramref name="trunk"/> of it); <paramref name="rim"/>: how much more opaque the outline is.
     /// <paramref name="height"/>: the picture's height in pixels, <paramref name="fov"/>: the camera's vertical field of view.
+    /// The body is drawn over the picture whatever is in front of it. <paramref name="leaveDepth"/>: afterwards the
+    /// depth buffer holds the body's surface alone (nearest everywhere else), so that what is drawn next with a depth
+    /// test shows only on the body, and only where it is in front of it (strings a fingertip reaches behind).
     /// </summary>
     public void Draw(Matrix4x4 viewProj, Vector3 eye, Vector3 light, Vector4 color, float blend, int height, float fov,
-        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f, float within = 1, float trunk = 1)
+        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f, float within = 1, float trunk = 1, bool leaveDepth = false)
     {
         if (_count == 0 || !Matrix4x4.Invert(viewProj, out var inverse)) return;
         Vector3 min = _min with { X = _stretchCentre + (_min.X - _stretchCentre) * _stretch }, max = _max with { X = _stretchCentre + (_max.X - _stretchCentre) * _stretch };
@@ -257,7 +260,13 @@ public sealed class BodyBatch : IDisposable
         var radius = (max - min).Length() / 2 + blend * MathF.Max(1, MathF.Max(within, trunk)) * MathF.Max(1, _stretch);
         _gl.Enable(EnableCap.DepthTest);
         _gl.DepthFunc(DepthFunction.Always);
-        _gl.DepthMask(false);
+        _gl.DepthMask(leaveDepth);
+        if (leaveDepth)
+        {
+            _gl.ClearDepth(0);
+            _gl.Clear(ClearBufferMask.DepthBufferBit);
+            _gl.ClearDepth(1);
+        }
         _gl.Enable(EnableCap.Blend);
         _gl.BlendFuncSeparate(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha, BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
         _gl.UseProgram(_program);
