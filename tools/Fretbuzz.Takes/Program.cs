@@ -151,26 +151,44 @@ if (args.Contains("--fingering"))
     HandReach ReachOf(GuitarPart t) => hand is { } h ? HandReach.RealHand(t.Instrument, h) : HandReach.Frets;
     var rest = args.SkipWhile(a => a != "--fingering").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double Arg(string name, double fallback) => Array.IndexOf(args, name) is var i and >= 0 ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
-    var song = OpenForFingering(rest[0]);
-    if (args.Contains("--score"))
+    // --score: every part planned blind (no chart fingers, hand positions or shapes), measured (Fretbuzz.Charts.Guitar.Hands.FingeringReport).
+    // --fingering --sample <list file> --score: the same over every song of a list (file names in the songs folder,
+    // one a line; tools/fingering-sample.txt), each part in a line and the sum at the end.
+    Fretbuzz.Charts.Guitar.Hands.FingeringReport Score(Song scored, bool lines)
     {
-        foreach (var t in song.GuitarParts())
+        var sum = new Fretbuzz.Charts.Guitar.Hands.FingeringReport();
+        foreach (var t in scored.GuitarParts())
         {
-            var c = new GuitarChart(song, t, hand);
+            var c = new GuitarChart(scored, t, hand);
             var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
                 arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t));
-            int fingered = 0, same = 0, placed = 0, near = 0;
-            for (var i = 0; i < c.Notes.Length; i++)
-            {
-                var n = c.Notes[i];
-                if (n.Fret <= 0 || n.Has(Fretbuzz.Songs.Guitar.Technique.Tap)) continue;
-                if (n.Finger >= 1) { fingered++; if (blind.Fingers[i] == n.Finger) same++; else if (args.Contains("--list")) Console.WriteLine($"    {n.Time,8:0.000} s{n.String} f{n.Fret}: chart {n.Finger}, planner {blind.Fingers[i]}"); }
-                if (c.HandAt(n.Time) is { } chartHand) { placed++; if (Math.Abs(blind.PositionAt(n.Time) - chartHand.Fret) <= 1) near++; }
-            }
-            Console.WriteLine($"{song.Info.Title} / {t.Name}: fingers {(fingered > 0 ? $"{100.0 * same / fingered:0.0} % of {fingered}" : "none in the chart")}, "
-                + $"hand within a fret of the chart's {(placed > 0 ? $"{100.0 * near / placed:0.0} % of {placed}" : "(no hand positions)")}");
+            if (args.Contains("--list"))
+                for (var i = 0; i < c.Notes.Length; i++)
+                    if (c.Notes[i] is { Fret: > 0, Finger: >= 1 } n && !n.Has(Fretbuzz.Songs.Guitar.Technique.Tap) && blind.Fingers[i] != n.Finger)
+                        Console.WriteLine($"    {n.Time,8:0.000} s{n.String} f{n.Fret}: chart {n.Finger}, planner {blind.Fingers[i]}");
+            var anchors = c.HandPositions;
+            var report = Fretbuzz.Charts.Guitar.Hands.FingeringReport.Of(c.Notes, blind, t.Instrument == Instrument.Bass ? HandReach.BassScale : HandReach.GuitarScale,
+                anchors.Length == 0 ? null : time => Chart.LowerBound(anchors, time + 1e-6, static h => h.Time) - 1 is >= 0 and var at ? anchors[at].Fret : null);
+            if (lines) Console.WriteLine($"{scored.Info.Title} / {t.Name}: {report.Describe()}");
+            else Console.WriteLine($"{scored.Info.Title} / {t.Name}: fingers {(report.Charted.Sum() > 0 ? $"{report.Agreement:0.0} % of {report.Charted.Sum()}" : "-")}, violations {report.Violations}");
+            sum = sum.Add(report);
         }
+        return sum;
+    }
+    if (Array.IndexOf(args, "--sample") is var si and >= 0)
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz", "Songs");
+        var whole = new Fretbuzz.Charts.Guitar.Hands.FingeringReport();
+        foreach (var name in File.ReadLines(args[si + 1]).Where(l => l.Trim().Length > 0))
+            whole = whole.Add(Score(formats.OpenAsPlayed(Path.Combine(folder, name.Trim())), lines: false));
+        Console.WriteLine($"the sample: {whole.Describe()}");
+        return;
+    }
+    var song = OpenForFingering(rest[0]);
+    if (args.Contains("--score"))
+    {
+        Score(song, lines: true);
         return;
     }
     if (args.Contains("--check"))

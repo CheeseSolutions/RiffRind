@@ -1,0 +1,180 @@
+# Fingering 2: how both hands are planned and played
+
+Asked for by the user (2026-12-01): treat finger placement as a greenfield project. Research how guitarists choose
+fingerings and how a real hand carries them out, for both hands (fingerstyle included), and rebuild the planners and
+the hands' motion on that, on top of the anatomical hand of [ADR 0020](adr/0020-anatomical-hand.md). Decisions:
+[ADR 0021](adr/0021-fingering-2.md). The plan, its order of work and what is built so far: the last section.
+
+Sources are marked: **[R]** read in the original, **[F]** read through a summarising fetch, **[S]** a search
+snippet only, **[EST]** no source, an estimate to tune by eye. Nothing marked [S] or [EST] is a fact.
+
+## 1. Before (the old planner, measured 2026-12-01)
+
+The sample is `tools/fingering-sample.txt` (15 songs of the Rocksmith library, every 60th, with Hurricane and Wanted
+Dead or Alive as PSARC and Guitar Pro): `tools/Fretbuzz.Takes --fingering --sample tools/fingering-sample.txt --score`
+plans every part blind (no chart fingers, hand positions or shapes) and measures it (`FingeringReport`).
+
+| Measure | Sample | Hurricane lead |
+|---|---|---|
+| Fingers as the chart's | 80.84 % of 38 884 | 98.56 % of 836 |
+| ... single notes | 61.7 % of 1 330 | none marked |
+| ... notes struck together | 81.8 % of 37 142 | 98.9 % of 815 |
+| ... bends | 84.9 % of 106 | 100 % of 15 |
+| ... hammer-ons and pull-offs | 49.7 % of 306 | 50 % of 6 |
+| A finger per fret from the chart's hand position (notes without a marked finger) | 70.15 % of 22 024 | 65.61 % of 506 |
+| Hand within a fret of the chart's | 94.68 % | 99.03 % |
+| Shifts per 100 notes | 7.0 | 14.0 |
+| ... with a guide finger | 68.0 % | 56.9 % |
+| ... over an open string or a pause | 18.6 % | 25.0 % |
+| Finger travel | 10.6 mm a note | 18.5 mm |
+| Hops (a finger to another string's other fret within 0.25 s) per 100 notes | 1.12 | 0.67 |
+| Repeated figures fingered alike | 82.8 % of 15 790 | 71.4 % of 213 |
+| Technique violations | 7 | 0 |
+| `--check` faults (sample) | 94 | |
+
+Hands on Hurricane's lead (`tools/Fretbuzz.Shots --song --check`, Hands 4's last state): 0 passages with a finger out
+of shape, 1231 frames where the hand jerks, 164 where a joint snaps, the palm never in the neck, free fingers 1.51
+units and 3.03 turns a second.
+
+**What the old figure hid.** Rocksmith charts mark fingers on chords and held shapes; single notes carry almost none
+(1 330 of 38 884 in the sample, none in Hurricane's lead). "98.6 % on Hurricane" was the agreement on its chords
+and double stops. For lines the only reference is the chart's hand position (the anchor): a finger per fret from
+there is Rocksmith's convention, and the old planner follows it for 70 % of such notes. That measure is a
+convention, not what a player was seen to do (a rock player's 1-3 box counts against it), so it is read beside the
+others, not maximised alone. Experts agree with each other on the finger about two times in three (Radicioni &
+Lombardo 2005 [R]): no agreement figure has 100 % as its ceiling.
+
+## 2. Choosing fingers: what is known
+
+**What makes a fingering hard.** Heijink & Meulenbroek 2002 [R] (six professional classical guitarists, 5 notes a
+second): moving the hand is the strongest complexity factor, the finger span second, the place on the neck weakest.
+Asked for the easiest fingering, players moved the hand in 2 of 31 cases, by one fret both times, and nearly all
+stayed inside four frets. Joints are kept mid-range.
+
+**Cost models that were published.**
+
+| Source | What it gives |
+|---|---|
+| Radicioni & Lombardo 2005 [R] | Chords as constraints: fingers ordered by fret; the most frets between a pair of fingers (1-2: 2, 1-3: 3, 1-4: 4, 2-4: 3, 3-4: 1; their 2-3: 0 was too strict, and spans should shrink with the fret's width); only the index barres. Their top choice was the expert's 66.6 % of the time; experts agreed with each other 67 % on fingers, 97 % on string and fret. |
+| Radisavljevic & Driessen 2004 [R] | A dynamic programme over hand states with a static cost per state and a cost per transition (frets a finger travels, a finger going from used to unused, frets between fingers, open strings); weights learned until the human's path is the best one. Styles need different weights. |
+| Hori et al. 2013, 2016 [R] | The hand's move costs less with more time (a Laplace distribution in the index finger's change of fret, as wide as the time between notes); string changes cost; finger weights 0.35 / 0.30 / 0.25 / 0.10 (index to little). Minimising the hardest single move as well as the sum avoids the pinky and string changes. |
+| Grozman & Norman 2013 [R] | Teachers' rules: a shift costs a fixed amount plus an amount per fret, less over an open string or with a guide finger; the same finger on consecutive notes of different strings is heavily penalised unless it is a barre; the next finger on the next string at one fret; middle to ring costs (the least independent pair); short notes make hard moves harder. Their main failure: looking one note back. |
+| Tahon 2017 [R] | Distances between fingers in centimetres, a comfortable and an absolute range (cost 5 and 100 outside them); pinky 0.25; a finger staying on its string is rewarded. |
+| Bontempi et al. 2024 [R] | What a technique needs: a hammer-on a lower finger (or an open string) on the string; a pull-off the lower finger already down; a slide one finger on one string; per-finger bend limits; the same finger on consecutive notes only at one fret (a barre) or on one string (a slide). Lead playing prefers frets 5 to 12. |
+
+**What teachers say.**
+
+- *The hand's frame*: a finger per fret; a fifth fret by stretching the index or the pinky. Three notes on a
+  string: half step then whole step 1-2-4, whole then half 1-3-4, two whole steps 1-2-4 stretched [S].
+- *Shifts*: cheap with a **guide finger** (the same finger stays on its string through the shift, at full, light or
+  no pressure: Niedt [F]), on an open string, a rest or a long note. Going up is easier than going down [F]. A finger
+  can be planted on a silent string before a shift to guide it.
+- *Chord changes*: a finger that stays on its string and fret is kept (a common finger); fingerings are chosen for
+  the next chord (G as 3-2-4 before C [S]); an A shape takes a ring-finger barre; power chords 1-3-4 or a 1-3 barre.
+- *Legato*: every finger of a pull-off group is down before the slur starts [F].
+- *Bends*: the ring finger, the middle (and index) behind it on the string; an index bend pulls toward the floor
+  [S]. Vibrato likewise.
+- *One fret, neighbouring strings*: rolled with one finger in a line, a small barre when both must ring [S].
+- *Runs of sixths or thirds along a pair of strings*: one finger stays on its string as the guide, the other note
+  takes the finger its fret asks for ("Fret all of the intervals with your second finger on the lower of the two
+  notes": Guitar World [F]). Wanted Dead or Alive's intro is this: "keep middle finger on G string the whole riff
+  through and alternate ring finger and index for the small E string" (tabs4acoustic [R]).
+- *Repeated figures* are fingered alike each time; one-note-back costs vary them arbitrarily (Grozman's failures).
+
+**Rock against classical.** Rock players put the ring finger where the pinky would go, most of all high on the
+neck ("you might find it easier to use your ring finger instead of your pinky finger on the higher frets", Guitar
+River [R]); bend; roll; hook the thumb over the neck and fret or mute the low string with it; play lead between
+frets 5 and 12. Classical players use the pinky fully, prefer low positions (17 of 31 in Heijink), never fret with
+the thumb, and are divided on holding a chord under an arpeggio (hold and let ring) or preparing each finger (Niedt).
+
+## 3. Carrying a fingering out: what is known
+
+- **When a finger lands**: 35 to 65 ms before its note (Heijink & Meulenbroek [R], read from the figure), longer
+  high on the neck and after a change of string. Harder passages start the left hand about 25 ms earlier.
+- **Where in the fret**: 4 to 16 mm behind the wire; the index furthest from it, the little finger closest,
+  closer high on the neck and with a small span [R].
+- **How long a finger stays**: fingers not needed for the next chord stay down while the others prepare it;
+  notes shared by two chords are held; a pull-off's lower fingers are down first (Niedt, Classical Guitar Corner
+  [F]). Released fingers keep touching the string rather than lift [S]. Hover about 13 mm, never more than 25 [S].
+- **Which lands first** in a chord: the bass note's finger, as it is heard first in a strum [S]; no measurement.
+  20 to 40 ms between fingers is **[EST]**.
+- **The thumb** (Niedt [F]): between fingers 1 and 2 or behind 2, passive; travels with the hand going up and may
+  leave the neck by a few millimetres going down; slides between the bass and the treble side rather than lift; low
+  behind the neck for barres; in high positions always touching something (the heel of the hand on the body). In
+  rock: hooked over the top as a fulcrum for bends and vibrato, behind the neck for barres, stretches and scale runs
+  [S].
+- **Wrist and arm**: near neutral, never at the end of its range (Bosi 2017 [R]); flat for the treble strings,
+  slightly arched for the bass strings; the elbow goes out or in to slant the fingers [F]. Across strings the arm
+  rocks; **[EST]** fingers reach from the knuckle for a string or two, the arm moves the hand for more.
+- **Bends and rock vibrato**: the wrist and forearm turn, the fingers keep their shape, supporters stay behind on
+  the string [F]. Classical vibrato rocks along the string. No measured rates or amplitudes for guitar were found.
+- **Barres**: the index rolled about 30° onto its bony side, tight to the wire, the thumb low, the wrist dropped
+  [S]; a hinge barre pivots at the index's middle joint [F]; small barres of two to four strings can guide a shift.
+- **Not found** (all **[EST]** in the code): landing order in a chord in ms, a shift's speed profile, grip angles,
+  lift heights of experts against novices, the mechanics of a flat finger sliding between harmonics.
+
+## 4. The picking hand: what is known
+
+**With a pick.**
+- The base is alternate picking on the rhythm grid: down on the grid's beats, up between, the hand's pendulum kept
+  going through rests, long notes and legato notes as strokes that miss the strings [S]. Hammer-ons, pull-offs, taps
+  and slide targets are not picked.
+- Overridden by, in this order: all downstrokes for palm-muted eighth riffs on the low strings (up to about 200 bpm:
+  Master of Puppets is given as 200, 212 and 220 [S]); gallops down-down-up; economy and sweep picking on string
+  changes (a stroke in the direction of travel, for runs of one note a string) [S]; rakes; tremolo (strict
+  alternation). Pinch harmonics are downstrokes. Hybrid picking (pick and the middle and ring fingers) for double
+  stops on strings that aren't neighbours and for wide skips [S].
+- The pick's path is slanted so that it escapes the strings on one side: the last note on a string decides which
+  (Grady, "The Four Fundamental Pickstrokes" [F]).
+- Strums: a down strum plays the whole shape, an up strum mostly its three or four highest strings, lighter [S].
+  The delay between strings was measured between 11 and 55 ms, a whole stroke between under 0.2 s and 1 s (Barbancho
+  et al., ISMIR 2014 [R]).
+- Execution: the pick lies on the side of the index under the thumb's pad, 3 to 13 mm showing (sources disagree
+  [S]); single notes come from the wrist with some forearm rotation, strums from the elbow with a loose wrist,
+  tremolo from the forearm or the wrist [S]; the heel rests on the bridge for palm mutes; low strings are plucked
+  further from the bridge than high ones (Traube & Smith 2001 [R]). No stroke amplitudes were found: **[EST]**.
+
+**Without a pick.**
+- Classical home position (Niedt [F]): the thumb (p) on the three bass strings, i, m, a on strings 3, 2, 1; the
+  whole set moves a string down for inner chords. Lines alternate i and m, never the same finger twice quickly;
+  crossings keep the fingers uncrossed (lower to higher string: i then m); a where i-m would cross awkwardly; the
+  little finger not at all [F]. Arpeggio patterns p-i-m-a, p-a-m-i, p-i-m-a-m-i. Free strokes by default, rest
+  strokes for melody (Shearer for, Carlevaro against [S]).
+- Travis picking: the thumb alternates two bass strings steadily, the fingers fill the treble; pinches of thumb and
+  a finger on the beat [S].
+- **Mark Knopfler** (Guitar Player 1984 [F]): "Thumb and first two fingers", anchored "with the back of my hand and
+  my other two fingers"; the flesh of the fingertips; thumb and second finger often together (a pinch). Lessons [F]:
+  the thumb on the lower string's notes, i and m on the two above; p-i-m rolls for fast runs; the thumb on every
+  other note in fast sixteenths; hammer-ons and pull-offs fill in. No finger-by-finger account of a solo was found.
+- Bass: i and m alternate, each coming to rest on the next lower string; going to a higher string the same finger
+  rakes; the thumb anchors on the pickup or moves along the strings; slap is the thumb's side, pop the index or
+  middle hooking under a higher string [S]. A pick in punk and metal.
+- Execution (Niedt [F]): the wrist flat or slightly arched; the thumb to the left of the index (toward the neck),
+  never behind it; strokes from the knuckle toward the palm, the thumb from its base; the flesh then the nail
+  touches the string before the stroke, less so at speed. Plucking has three phases, preparation, pressure and
+  release (Perez-Carrillo 2019 [F]); no durations or distances were found: **[EST]**.
+
+**Which of the two**, when the chart doesn't say: no published classifier. Heuristics **[EST]**: the instrument
+(nylon: fingers; electric: pick; bass: fingers), then the texture: strings that aren't neighbours struck together,
+a bass voice under a melody, ringing arpeggios with skips speak for fingers or hybrid; fast runs on one string,
+tremolo, palm-muted eighths, pinch harmonics and full strums for a pick. Chosen per section, not per bar.
+
+## 5. Could not be read
+
+Sayegh 1989 (paywalled); Radicioni, Anselma & Lombardo 2004; Tuohy & Potter; ElKoura & Singh 2003 (cost details);
+Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, Iznaola); Trajano de Lima et al. 2004
+(right-hand fingering, record only); Grady's paid material. No public data set of finger-marked tabs was found.
+
+## 6. The design and where it stands
+
+See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on top of `hands-4`):
+
+1. **Done**: the baseline above, `FingeringReport`, the sample list.
+2. **Done**: this document and ADR 0021.
+3. Reach in millimetres and `FingeringStyle`; the planner's passes (phrases, shapes, path, figures); the old planner
+   deleted; measured against section 1.
+4. The plan's intents (guides, kept and planted fingers, supporters, barres, grips) and the motion rewritten to
+   carry them out.
+5. The view: grips, bends from the wrist, fingertips' places in the fret.
+6. The picking hand: attacks for pick and fingers, the mode per section, its motion and its fit.
+7. The style setting, classical weights, the status.

@@ -1,0 +1,33 @@
+# ADR 0021: Fingering 2, both hands planned from what is known
+
+- Status: accepted (2026-12-01, planned with the user), being built on `fingering-2`. Research, sources and the
+  figures before: [fingering.md](../fingering.md). Replaces the planner and motion of
+  [ADR 0017](0017-ghost-hands.md); builds on the hand of [ADR 0020](0020-anatomical-hand.md).
+- Context: the fingering planner was a dynamic programme with some sixty hand-tuned costs that looked one note
+  back, measured spans in frets, knew a "habit" only for chords, and left the hand's motion to decide lingering,
+  bend helpers and shifts again by itself. The picking hand alternated on the grid without looking at the stroke
+  before, knew no fingers, and was a fixed posture. The user asked to throw out what was established and rebuild both
+  on research.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Greenfield | The old planner and motion are measured first (fingering.md, section 1) and then replaced outright; only the figures are kept. An exception to "new models go in beside the classic one" (code-quality §7), by the user's decision. |
+| Measures | `FingeringReport` (Charts): agreement with the chart's fingers by kind of note, agreement with a finger per fret from the chart's hand position (most single notes carry no finger), shifts and how they are made, finger travel, hops, repeated figures fingered alike, technique violations. A fixed sample (`tools/fingering-sample.txt`). |
+| One state | The fretting hand's state is which finger is down where, the index finger's fret and the grip. The plan is a path of states over the chart's events; costs are between states (which fingers move, how far in millimetres, in how much time), not between notes. |
+| Reach | In millimetres on a real neck for every pair of fingers, comfortable and most, from the profile's hand size. "Four frets anywhere" goes. |
+| Style | `FingeringStyle`: named weight sets, `Rock` (default) and `Classical`; a profile setting. |
+| Intents | The plan says what the hand does with it: guide fingers through shifts, fingers kept and planted, bend supporters, barres and their kind, the landing order in a chord, the grip. The motion carries intents out and decides nothing about fingering; the view draws. |
+| Grips | Thumb behind, over the top, barre, high position: weights the hand eases between, decided in the plan ahead of the passage. |
+| The picking hand | One model for a pick and for fingers: an attack (which strings, with what, how) and the hand's state around it (anchor, palm). The mode (pick, fingers, hybrid; bass: fingers, pick, slap) is the chart's, the profile's, or guessed per section. Fingers are assigned by a small path search like the fretting hand's. |
+| Data | `GuitarNote.Pluck` (p, i, m, a, c); Guitar Pro's right-hand fingers, brush durations and the track's instrument are imported, Rocksmith's down strokes too. The chart's own marks win. |
+| Sources | Every constant names its source or is marked an estimate. |
+
+## Consequences
+
+- Fingerings change everywhere a chart gives none (Guitar Pro, single notes of Rocksmith charts, lessons); the
+  figures of section 1 are the comparison, and the user reads listings and plays after the planner, the view and the
+  picking hand are each done.
+- `HandReach.Frets`, `FingeringPlanner*`, `Habits`, `HeldShapes`, `Picking`, `PickEvent`/`PickPose` go; their tests
+  are rewritten as tests of the rules in fingering.md.
