@@ -61,6 +61,23 @@ public class FingeringTests
         Assert.Single(f.Positions.ToArray());
     }
 
+    /// <summary>Two fingers side by side in a fret (two strings bent together), then the next string down at that
+    /// fret: the finger on the lower string goes over to it; the other one doesn't cross over it.</summary>
+    [Fact]
+    public void A_finger_does_not_cross_over_the_one_beside_it_in_a_fret()
+    {
+        GuitarNote Bent(double t, int s) => new(t, s, 14) { Chord = 0, Sustain = 0.18, MaxBend = 1, Bend = [new BendPoint(t + 0.1, 1)] };
+        // (Hurricane's solo at 173 s: the D string's 14th fret between the two-string bends.)
+        GuitarNote Off(double t, int st) => new(t, st, 12) { Chord = 1, Techniques = Technique.PullOff };
+        GuitarNote[] notes = [new(1.04, 3, 12), new(1.13, 2, 14), new(1.22, 2, 12), Bent(1.40, 3), Bent(1.40, 4), Bent(1.64, 3), Bent(1.64, 4),
+            Off(1.82, 3), Off(1.82, 4), new(1.88, 2, 14), Bent(2.12, 3), Bent(2.12, 4)];
+        var f = Plan(notes, [new HandPosition(1, 12, 4)], useChart: true);
+        var fingers = f.Fingers.ToArray();
+        Assert.Equal((2, 3), (fingers[3], fingers[4]));
+        Assert.Equal(2, fingers[9]);
+        Assert.Equal((2, 3), (fingers[10], fingers[11]));
+    }
+
     [Fact]
     public void A_pentatonic_box_is_a_finger_per_fret()
     {

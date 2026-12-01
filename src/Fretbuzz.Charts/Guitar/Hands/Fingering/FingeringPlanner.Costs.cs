@@ -33,6 +33,8 @@ public static partial class FingeringPlanner
     /// <summary>A plain note under the ring finger on the little finger's fret: at a full stretch (nothing where it reaches
     /// without one; around a bend there the fret keeps its finger: <see cref="Restruck"/>).</summary>
     private const float RingPast = 0.8f;
+    /// <summary>A single note under the finger before its own in the frame, reaching up a fret.</summary>
+    private const float ReachUp = 1.4f;
     /// <summary>A single note under a finger a fret below its own in the frame, per fret.</summary>
     private const float Tucked = 0.7f;
     /// <summary>A finger that has a fret in the hand's frame playing another fret, the hand staying: the fingers keep

@@ -666,3 +666,24 @@ asks for (four frets in the 120 ms between two picked notes going into the outro
 Open: free fingers and helpers are not yet decided with the frame (a helper can still wait beside a finger that
 plays); the palm's solve started cold has two answers in places (turned or not) and the average blends through
 them; the lint's swaps rose with the ring finger's free reach; a player's two-finger bend pair is one report.
+
+### A finger across two strings (same day, from the user's screenshots of the running game)
+
+The user's screenshots showed what the stills checked before had not been looked at for: a finger laid across two
+strings (the index over the B and high E string in a box, over G and B for the pull-offs between the two-string
+bends) reached two and three strings past them and held them with its middle bone. The palm's fit let any lying
+finger pass its last string by up to 1.3 of its last bone (Hands 4, third round, to keep the knuckle from being
+asked back) and asked a small barre for a straight finger. Neither is how it is done: across two or three strings
+the tip is on the last of them and the pad of the last bone holds the others, the end joint giving, the hand where
+it is. Now only a finger whose middle bone lies on the strings too (many strings: a full barre) passes them and
+asks the knuckle back (`mayPass` and the lying residual of `FrettingFit` count by `WholeFinger`).
+
+In the same lick the ring finger went from the B string over the middle finger on the G string to the D string
+and back. A finger doesn't go over the one beside it in a fret (`Crossed`, in the path); the finger already there
+may take the next string, reaching up from its place in the frame (`ReachUp`). The lick is a test
+(`A_finger_does_not_cross_over_the_one_beside_it_in_a_fret`).
+
+Hurricane's lead after it: 0 out of shape, 0 outside its fret, 1367 jerks, 128 starts or stops, 135 joints that
+snap. Open: in a plainer passage than the song's the plan still prefers the middle and the little finger for the
+pair over reaching up; whether a quick two-string bend is one finger after all (the sources' "most often") is the
+user's to say.

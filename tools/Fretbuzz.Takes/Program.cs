@@ -366,7 +366,7 @@ if (args.Contains("--fingering"))
             for (var t = from; t < Math.Min(to, song.Length); t += 1 / 60.0)
             {
                 chart.Hands.At(t, ref pose);
-                Console.WriteLine($"  {t,8:0.000}  at {pose.Position,5:0.00}  " + string.Join("  ", Enumerable.Range(0, 4).Select(f => $"{pose[f].Fret,5:0.00} s{pose[f].String,4:0.0} {pose[f].Placed:0.00}/{pose[f].Press:0.00}")));
+                Console.WriteLine($"  {t,8:0.000}  at {pose.Position,5:0.00}  " + string.Join("  ", Enumerable.Range(0, 4).Select(f => $"{pose[f].Fret,5:0.00} s{pose[f].String,4:0.0} {pose[f].Placed:0.00}/{pose[f].Press:0.00}{(pose[f].Barre > 0.01f ? $" x{pose[f].Barre:0.0}" : "")}")));
             }
             return;
         }

@@ -256,6 +256,10 @@ public static partial class FingeringPlanner
                         // (And within reach of each other, as if held together: the hand doesn't open and close note by note.)
                         else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 && recent ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
                         if (apart == 0 && Math.Sign(note.String - other.String) * Math.Sign(finger - g) < 0) cost += Order * weight;
+                        // (Nor does a finger go over another one beside it in the fret, to the string on its far side.)
+                        ref readonly var own = ref fingers[finger];
+                        if (apart == 0 && own.Fret == note.Fret && to.Time - own.Struck < InPassage
+                            && Math.Sign(note.String - other.String) * Math.Sign(own.String - other.String) < 0) cost += Crossed * weight;
                         // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
                         // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
                         // leaves its finger pushed aside.)

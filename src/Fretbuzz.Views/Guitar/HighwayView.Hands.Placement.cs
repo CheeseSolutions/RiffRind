@@ -101,7 +101,9 @@ public sealed partial class HighwayView
                 r[i++] = Claims[f] * (Comfort * MathF.Max(0, float.Lerp(Curled, BarreCurl, Whole) * length - distance) + MathF.Max(0, BarreCurl * length - distance));
                 var aside = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * length));
                 r[i++] = Claims[f] * own * MathF.Max(0, MathF.Abs(aside) - bones.Spread) * length;
-                r[i++] = Lying[f] > 0 ? Claims[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
+                // (Only a finger whose middle bone lies on the strings too: a small barre is the last bone's pad laid
+                // flat, its end joint giving, with the hand where it is.)
+                r[i++] = Lying[f] > 0 ? Claims[f] * WholeFinger[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
             }
             r[i++] = Barring >= 0 ? BarreHolds * Whole * (MiddleEnds[Barring].X - At(Hand.KnuckleAt(Barring)).X) / Scale : 0;
 

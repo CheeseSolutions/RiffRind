@@ -921,10 +921,11 @@ public sealed partial class HighwayView
             var flat = nears[f] - tips[f];
             lies[f] = flat.LengthSquared() <= 1e-6f ? 0 : Lying(flat);
             wholeFinger[f] = lies[f] > 0 ? WholeFinger(flat, bones, scale) : 0;
-            // (A finger lying across strings needn't lie on them with its last bone: it goes on past the last string and
-            // whatever part of it is over the strings holds them, like a full barre's, whose tip is beyond the neck's far
-            // edge. The hand stays close under the neck, where the other fingers come down on their strings curled.)
-            mayPass[f] = bones.Distal * BarrePast * lies[f];
+            // (A finger lying across many strings needn't lie on them with its last bone: it goes on past the last
+            // string and whatever part of it is over the strings holds them, like a full barre's, whose tip is beyond
+            // the neck's far edge. Across two or three its tip is on the last of them and the pad of its last bone
+            // holds the others: it doesn't reach past and press with its middle.)
+            mayPass[f] = bones.Distal * BarrePast * lies[f] * wholeFinger[f];
             lastEnds[f] = BarrePoint(landed[f], landed[4 + f], bones.Distal * scale);
             middleEnds[f] = BarrePoint(landed[f], landed[4 + f], (bones.Distal + bones.Middle) * scale);
         }

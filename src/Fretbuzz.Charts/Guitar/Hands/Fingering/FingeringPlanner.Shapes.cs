@@ -147,6 +147,9 @@ public static partial class FingeringPlanner
                 var finger = reach.FrameFinger(position, note.Fret);
                 if (finger < 1) continue;
                 Add(position, finger, 0);
+                // (The finger before it reaching up a fret, where it is there already: fingers side by side in one
+                // fret, the one on the lower string going to the next string down, not the other across it.)
+                if (finger is 3 or 4 && reach.Fits(position, 1, note.Fret, finger - 1)) Add(position, finger - 1, ReachUp);
                 // (A higher finger tucked in under its fret, as a chord's shape leaves it.)
                 for (var tucked = finger + 1; tucked <= FretHand.Frets; tucked++) Add(position, tucked, Tucked * (tucked - finger));
             }
