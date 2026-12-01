@@ -271,8 +271,8 @@ public sealed partial class HighwayView
             if (next.Fret <= 0 || bend <= 0) continue;
             var from = next.Time - PreBendLead;
             // (With the ghost hands, once its finger is down: the finger bends it.)
-            if (Options.Hands && coming[s] < chart.Hands.PreBendFrom.Length && !double.IsNaN(chart.Hands.PreBendFrom[coming[s]]))
-                from = Math.Max(from, Math.Min(chart.Hands.PreBendFrom[coming[s]], next.Time - 0.06));
+            if (Options.Hands && coming[s] < chart.Fingering.Intent.PreBendFrom.Length && !double.IsNaN(chart.Fingering.Intent.PreBendFrom[coming[s]]))
+                from = Math.Max(from, Math.Min(chart.Fingering.Intent.PreBendFrom[coming[s]], next.Time - 0.06));
             if (latest[s] >= 0)
             {
                 ref readonly var before = ref chart.Notes[latest[s]];

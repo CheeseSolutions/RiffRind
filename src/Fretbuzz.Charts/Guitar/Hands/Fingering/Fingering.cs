@@ -44,6 +44,8 @@ public sealed class Fingering
     /// well), and the school it fingers by.</summary>
     public HandReach Reach { get; init; } = HandReach.Guitar;
     public FingeringStyle Style { get; init; } = FingeringStyle.Rock;
+    /// <summary>What the hand does with the fingering: holds, guides, grips (<see cref="HandIntent"/>).</summary>
+    public HandIntent Intent { get; internal set; } = HandIntent.None;
 
     internal Fingering(sbyte[] fingers, bool[] tapped, bool[] fromChart, HandShift[] positions, double[] heldUntil, double[] heldFrom, sbyte[] liesFrom, sbyte[] liesTo)
     {

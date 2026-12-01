@@ -1,0 +1,27 @@
+namespace Fretbuzz.Charts.Guitar.Hands;
+
+/// <summary>The times both the plan's intents (<see cref="HandIntent"/>) and the motion that carries them out
+/// (<see cref="HandMotion"/>) count with. [EST] where no source is named (docs/fingering.md, section 3).</summary>
+internal static class HandTiming
+{
+    /// <summary>A finger comes down this long before its note (35 to 65 ms measured: Heijink and Meulenbroek);
+    /// a note is held at least this long.</summary>
+    public const double Strike = 0.035, Touch = 0.04;
+    /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
+    public const double Idle = 1.0, Approach = 0.5;
+
+    /// <summary>When the hand moves from one position to the <paramref name="next"/>: with time to spare it is there
+    /// before its fingers go to their places; else it arrives with the note.</summary>
+    public static (double From, double To) ShiftOver(in HandShift last, in HandShift next)
+    {
+        var gap = next.Time - last.Time;
+        var span = Math.Min(Math.Clamp(0.1 + 0.05 * Math.Abs(next.Fret - last.Fret), 0.15, 0.6), gap);
+        var early = Math.Clamp(gap - span - 0.3, 0, Approach + 0.1);
+        return (next.Time - early - span, next.Time - early);
+    }
+
+    /// <summary>How long a finger takes from one place to another: longer for further, as a hand moves.</summary>
+    // (To another string a finger lifts off and comes down again: that takes longer than moving along one.)
+    public static double Travel(float frets, float strings) =>
+        Math.Clamp(0.05 + 0.03 * Math.Abs(frets) + 0.015 * Math.Abs(strings) + 0.07 * Math.Min(1, Math.Abs(strings)), 0.05, 0.45);
+}

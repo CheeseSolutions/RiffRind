@@ -9,6 +9,9 @@ public static class RealNeck
 {
     /// <summary>Nut to bridge, millimetres.</summary>
     public const double ScaleLength = 648;
+    /// <summary>The fret where the neck meets the body's heel on most electric guitars (16th on a Les Paul, 17th on a
+    /// Stratocaster): from here on the thumb stays behind. [EST for the hand: a little before.]</summary>
+    public const int Heel = 15;
     /// <summary>How wide a fingertip pressing a string is, millimetres.</summary>
     public const double FingertipWidth = 10.5;
 

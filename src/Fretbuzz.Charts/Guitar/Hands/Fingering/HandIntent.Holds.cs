@@ -1,0 +1,210 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Charts.Guitar.Hands;
+
+using static HandTiming;
+
+/// <summary>The holds: which finger is down where, from when, until when.</summary>
+public sealed partial class HandIntent
+{
+    /// <summary>A pre-bent note: its finger is down this long before the note at the latest, and bends the string up
+    /// after it is down (the highway draws the string rising from <see cref="PreBendFrom"/>).</summary>
+    public const double PreBendDown = 0.42, PreBendAfter = 0.05;
+    /// <summary>A harmonic is touched this long and the finger leaves the string this long after (it would stop it);
+    /// harmonics at one fret closer than <see cref="HarmonicRun"/> are one finger lying across them.</summary>
+    private const double HarmonicTouch = 0.12, HarmonicLeave = 0.05, HarmonicRun = 1.5;
+    /// <summary>A note at the hold's fret this soon after it ends is tied on (the finger never lifted).</summary>
+    private const double TieGap = 0.02;
+    /// <summary>A note left ringing keeps its finger this long at least.</summary>
+    private const double LetRingMoment = 1.0;
+    /// <summary>A shift starts this long more than a finger's strike and travel; holds ended this long before the
+    /// fingers set off are not taken along.</summary>
+    private const double ShiftSettle = 0.06, LongGone = 2;
+
+    /// <summary>
+    /// Every finger's holds in time order, from the fingering: a hold per note, or one going on over several (a barre,
+    /// a tie, harmonics in a row); when each comes down, when it ends and what cuts it short (a lower note on its
+    /// string). Also the picking hand's taps, and per pre-bent note when its string may rise (<paramref name="preBendFrom"/>).
+    /// </summary>
+    private static (List<FingerHold>[] Holds, List<FingerHold> Taps) CollectHolds(GuitarNote[] notes, Fingering fingering, int[] nextOnString, double[] preBendFrom)
+    {
+        var taps = new List<FingerHold>();
+        // Whether the finger of note i plays, at that moment, a string the hold already lies on (at its fret).
+        bool Under(in FingerHold hold, int i)
+        {
+            var fingers = fingering.Fingers;
+            var tapped = fingering.Tapped;
+            for (var j = i; j < notes.Length && notes[j].Time - notes[i].Time < GuitarChart.Together; j++)
+                if (fingers[j] == fingers[i] && !tapped[j] && notes[j].Fret == hold.Fret
+                    && notes[j].String >= hold.String - 0.5f && notes[j].String <= hold.String + hold.Across + 0.5f) return true;
+            return false;
+        }
+        var holds = new List<FingerHold>[4];
+        // Per finger: until when the fingering keeps its current hold down (a held shape, a note left ringing).
+        Span<double> kept = stackalloc double[4];
+        for (var f = 0; f < 4; f++) (holds[f], kept[f]) = ([], double.MinValue);
+        for (var i = 0; i < notes.Length; i++)
+        {
+            ref readonly var note = ref notes[i];
+            if (fingering.Tapped[i])
+            {
+                // The picking hand's tap: its finger stays until the fretting hand's next note on the string (it pulls off to it).
+                var next = nextOnString[i];
+                var off = next >= 0 && !fingering.Tapped[next] ? notes[next].Time : double.MaxValue;
+                // (A dead note "tapped" is the pick's edge dragged along the string: a pick scrape.)
+                if (note.Fret > 0) taps.Add(new FingerHold(note.Time, note.Time + Math.Max(note.Sustain, Touch), off, note.String, note.Fret, note.SlideEnd(), i, Pick: note.Has(Technique.Mute) ? 1 : 0, PullsOff: off < double.MaxValue, Hammered: !note.Has(Technique.Mute)));
+                continue;
+            }
+            var finger = fingering.Fingers[i];
+            if (finger is < 1 or > 4) continue;
+            var list = holds[finger - 1];
+            // Held as long as it sounds, and as long as the fingering keeps it under the notes after it; a harmonic is only touched.
+            var harmonic = note.Has(Technique.Harmonic);
+            var end = harmonic ? note.Time + HarmonicTouch : Math.Max(note.Time + Math.Max(note.Sustain, Touch), fingering.HeldUntil[i]);
+            // A lower note on the string (by another finger, or the open string) wants this finger off it.
+            var cut = double.MaxValue;
+            var pullsOff = false;
+            for (var j = nextOnString[i]; j >= 0; j = nextOnString[j])
+            {
+                if (fingering.Tapped[j]) continue; // a tap further up the string: the finger stays under it
+                if (fingering.Fingers[j] == finger) break;
+                if (notes[j].Fret >= note.SlideEnd()) continue;
+                cut = notes[j].Time;
+                // (Pulled off to it: the finger plucks the string as it leaves.)
+                pullsOff = notes[j].Has(Technique.PullOff);
+                break;
+            }
+            // (A finger of a held shape lies across all its strings from the start, and is down before its note.)
+            float lies = fingering.LiesFrom[i], across = fingering.LiesTo[i] - lies;
+            var keeps = kept[finger - 1] >= note.Time - GuitarChart.Together;
+            kept[finger - 1] = Math.Max(keeps ? kept[finger - 1] : double.MinValue, fingering.HeldUntil[i]);
+            if (list.Count > 0 && note.Time - list[^1].Start < GuitarChart.Together)
+            {
+                // One finger on several notes struck together (a barre): the string furthest from the hand's edge.
+                var same = list[^1];
+                var far = Math.Min(same.String, note.String);
+                list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = Math.Max(same.String + same.Across, note.String) - far };
+                continue;
+            }
+            // Harmonics at one fret on neighbouring strings, one after the other: the finger lies across them and stays.
+            if (harmonic && list.Count > 0 && list[^1].Fret == note.Fret && list[^1].EndFret == note.Fret && notes[list[^1].Note].Has(Technique.Harmonic)
+                && note.Time - list[^1].End < HarmonicRun && Math.Abs(note.String - list[^1].String) <= 2 + list[^1].Across)
+            {
+                var same = list[^1];
+                var far = Math.Min(same.String, note.String);
+                list[^1] = same with { End = end, Cut = end + HarmonicLeave, String = far, Across = Math.Max(same.String + same.Across, note.String) - far };
+                continue;
+            }
+            // Tied to the note before it: the same hold goes on. So does a note at its fret under the barre it holds, and
+            // one beside the barre struck together with a string under it: the barre grows (a barre chord strummed in
+            // parts is one barre, laid once; a finger that goes over to the next string is not).
+            if (list.Count > 0 && list[^1].EndFret == note.Fret && note.Time <= list[^1].End + TieGap
+                && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret && (note.Has(Technique.Mute) ? 1f : 0f) == list[^1].Light
+                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && (keeps || Under(list[^1], i)))))
+            {
+                // (Also a note at its fret on another string while the fingering keeps the finger down: it can only lie
+                // across both. It lies down on that string for this note, not from the hold's start: until then the
+                // string may have played something lower.)
+                var same = list[^1];
+                var far = Math.Min(same.String, lies);
+                var reach = Math.Max(same.String + same.Across, lies + across) - far;
+                if (Math.Abs(same.String - note.String) >= 0.5f && !Under(same, i) && (far < same.String - 0.5f || reach > same.Across + 0.5f))
+                    list.Add(same with { Start = note.Time, End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = reach, Note = i, Leave = double.MinValue, Hammered = false });
+                else list[^1] = same with { End = Math.Max(same.End, end), Cut = Math.Min(same.Cut, cut), PullsOff = cut < same.Cut ? pullsOff : same.PullsOff, String = far, Across = reach };
+                continue;
+            }
+            // Down before its note, with the rest of its shape: as early as the finger is free of its note before.
+            var start = note.Time;
+            if (fingering.HeldFrom[i] < start && !harmonic)
+                start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+            // A pre-bent note: the finger is down first and bends the string up before it is struck (as early as it
+            // is free of its note before).
+            if (!harmonic && note.PreBent)
+            {
+                var down = note.Time - PreBendDown;
+                start = Math.Min(start, list.Count == 0 ? down
+                    : Math.Max(down, Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+                preBendFrom[i] = start + PreBendAfter;
+            }
+            // (A harmonic's finger leaves the string at once: it would stop it.)
+            list.Add(new FingerHold(start, end, harmonic ? Math.Min(cut, end + HarmonicLeave) : cut, lies, note.Fret, note.SlideEnd(), i, across, Wire: harmonic ? 1 : 0, Light: note.Has(Technique.Mute) ? 1 : 0, PullsOff: pullsOff && !harmonic, Hammered: note.Has(Technique.HammerOn) && !harmonic && start == note.Time));
+        }
+        return (holds, taps);
+    }
+
+
+    /// <summary>
+    /// A pull-off needs the finger it goes to down already (Bontempi 2024): that finger is planted with the note
+    /// pulled off from, as early as it is free.
+    /// </summary>
+    private static void PlantAhead(List<FingerHold>[] holds, GuitarNote[] notes, Fingering fingering, int[] nextOnString)
+    {
+        var before = new int[notes.Length];
+        Array.Fill(before, -1);
+        for (var i = 0; i < notes.Length; i++)
+            if (nextOnString[i] >= 0) before[nextOnString[i]] = i;
+        for (var f = 0; f < 4; f++)
+            for (var h = 0; h < holds[f].Count; h++)
+            {
+                var hold = holds[f][h];
+                if (hold.Note < 0 || !notes[hold.Note].Has(Technique.PullOff) || hold.Start < notes[hold.Note].Time) continue;
+                var from = before[hold.Note];
+                if (from < 0 || fingering.Tapped[from] || notes[from].Fret <= hold.Fret || fingering.Fingers[from] == f + 1) continue;
+                var free = h == 0 ? double.MinValue : Math.Min(holds[f][h - 1].End, holds[f][h - 1].Cut) + Strike + Travel(hold.Fret - holds[f][h - 1].EndFret, hold.String - holds[f][h - 1].String);
+                var down = Math.Max(notes[from].Time, free);
+                if (down < hold.Start) holds[f][h] = hold with { Start = down };
+            }
+    }
+
+    /// <summary>At most this many fingers help a bend, and they are free this long around it.</summary>
+    private const int Helpers = 2;
+    private const double HelperBefore = 0.25, HelperAfter = 0.15;
+
+    /// <summary>
+    /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, on the
+    /// same string, as players do (more strength, more control): right behind the bending finger in its own fret
+    /// where the fret has room for them (<see cref="RealNeck.Fingertips"/>: the fingers close together push best), else a fret
+    /// lower. Only fingers that have nothing else to do around the bend help (the next free one down, then the one
+    /// below it); they press and let go with the bending finger, and go with the string (the highway pushes every
+    /// finger on it).
+    /// </summary>
+    private static void AddHelpers(List<FingerHold>[] holds, GuitarNote[] notes)
+    {
+        bool Free(List<FingerHold> list, double from, double to)
+        {
+            foreach (var other in list)
+                if (other.Start - 0.1 < to && Math.Min(other.End, other.Cut) > from) return false;
+            return true;
+        }
+        for (var f = 1; f < 4; f++)
+        {
+            // (Over the holds as they were: helpers added below aren't helped in turn.)
+            var count = holds[f].Count;
+            for (var h = 0; h < count; h++)
+            {
+                var hold = holds[f][h];
+                if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0 || hold.EndFret != hold.Fret || hold.Across > 0.5f || notes[hold.Note].MaxBend <= 0) continue;
+                var end = Math.Min(hold.End, hold.Cut);
+                int helped = 0, fret = hold.Fret, there = 1;
+                for (var g = f - 1; g >= 0 && helped < Helpers; g--)
+                {
+                    if (there >= RealNeck.Fingertips(fret)) (fret, there) = (fret - 1, 0);
+                    there++;
+                    if (fret < 1 || !Free(holds[g], hold.Start - HelperBefore, end + HelperAfter)) break;
+                    var at = 0;
+                    while (at < holds[g].Count && holds[g][at].Start <= hold.Start) at++;
+                    holds[g].Insert(at, new FingerHold(hold.Start, hold.End, hold.Cut, hold.String, fret, fret, hold.Note, Supports: true));
+                    helped++;
+                }
+            }
+        }
+    }
+}
+
+file static class NoteSlides
+{
+    /// <summary>The fret a note ends on: where it slides to, else its own.</summary>
+    public static int SlideEnd(this in GuitarNote note) => note.SlideTarget > 0 ? note.SlideTarget : note.Fret;
+}

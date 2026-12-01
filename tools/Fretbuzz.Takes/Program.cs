@@ -311,6 +311,12 @@ if (args.Contains("--fingering"))
             before = pose;
         }
         Console.WriteLine($"{fast} jumps, {crossed} crossings");
+        // What the plan asked of the hand (HandIntent).
+        var intent = chart.Fingering.Intent;
+        var held = intent.Holds.SelectMany(h => h).ToArray();
+        Console.WriteLine($"{held.Length} holds: {held.Count(h => h.Guide)} guide a shift ({chart.Fingering.Positions.Length - 1} shifts), {held.Count(h => h.Supports)} stand behind a bend, "
+            + $"{held.Count(h => h.Early > 0)} land ahead of their chord, {held.Count(h => h.Note >= 0 && h.Start < chart.Notes[h.Note].Time - 1e-9)} are down before their note");
+        Console.WriteLine("grips: " + string.Join(", ", Enum.GetValues<Fretbuzz.Charts.Guitar.Hands.Grip>().Skip(1).Select(g => $"{g} {intent.Grips.Count(s => s.Grip == g)}x {intent.Grips.Where(s => s.Grip == g).Sum(s => s.To - s.From):0} s")));
         return;
     }
     var shift = 0;

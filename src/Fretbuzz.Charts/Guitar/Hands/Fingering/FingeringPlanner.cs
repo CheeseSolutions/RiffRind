@@ -17,6 +17,7 @@ namespace Fretbuzz.Charts.Guitar.Hands;
 /// where it last was, fingers crossing; what a technique needs is a rule (a slide keeps its finger, a hammer-on
 /// has a lower finger behind it).</item>
 /// <item><b>Figures</b>: what comes more than once is fingered the same way each time (a second run of the path).</item>
+/// <item><b>Intent</b>: what the hand does with it (<see cref="HandIntent"/>).</item>
 /// </list>
 /// The chart's own fingers are kept where a hand can hold them, and its hand positions pull the hand to them.
 /// </summary>
@@ -40,7 +41,9 @@ public static partial class FingeringPlanner
         planning.Shapes();
         var path = planning.Path(null);
         if (planning.Figures(path) is { } figures) path = planning.Path(figures);
-        return planning.Result(path);
+        var fingering = planning.Result(path);
+        fingering.Intent = HandIntent.Of(notes, fingering, nextOnString);
+        return fingering;
     }
 
     /// <summary>For the tools (<c>Takes --fingering --explain</c>): prints what every search from now on weighed for

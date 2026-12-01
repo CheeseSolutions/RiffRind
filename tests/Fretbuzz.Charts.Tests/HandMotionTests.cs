@@ -198,14 +198,20 @@ public class HandMotionTests
     [Fact]
     public void A_shifting_hand_lets_go_with_all_its_fingers_at_once()
     {
-        // Two notes left ringing, an open string, the same shape two frets lower: both fingers leave together.
+        // Two notes left ringing, an open string, the same shape two frets lower: both fingers let up together. The one
+        // that played last and plays first again stays on its string and glides there (the guide finger).
         GuitarNote Ring(double t, int s, int f) => new(t, s, f) { Techniques = Technique.LetRing, Sustain = 0.2 };
         var chart = Chart(Ring(1, 3, 12), Ring(1.2, 5, 12), Ring(1.4, 3, 12), Ring(1.6, 2, 0), Ring(1.8, 3, 10), Ring(2.0, 5, 10), Ring(2.2, 3, 10));
         int a = chart.Fingering.Fingers[0] - 1, b = chart.Fingering.Fingers[1] - 1;
         Assert.NotEqual(a, b);
         double Leaves(int finger)
         {
-            for (var t = 1.41; t < 1.8; t += 0.002) if (At(chart, t)[finger].Press < 0.5f) return t;
+            for (var t = 1.41; t < 1.8; t += 0.002)
+            {
+                var pose = At(chart, t)[finger];
+                if (finger == a) Assert.True(pose is { Press: 1, Lift: 0 });
+                if (pose.Press < 0.5f || pose.Light > 0.5f) return t;
+            }
             return double.NaN;
         }
         Assert.Equal(Leaves(a), Leaves(b), 2);
@@ -385,6 +391,47 @@ public class HandMotionTests
             Assert.True(MathF.Abs(pose.Fret - last.Fret) < 0.1f && MathF.Abs(pose.String - last.String) < 0.1f, $"{t}");
             last = pose;
         }
+    }
+
+    [Fact]
+    public void A_pull_off_has_its_lower_finger_down_before_the_note_it_comes_from()
+    {
+        var chart = Chart(new(1, 2, 9), new(1.3, 2, 7) { Techniques = Technique.PullOff });
+        var lower = chart.Fingering.Fingers[1] - 1;
+        Assert.Equal(1, At(chart, 1.1)[lower].Press);
+        Assert.Equal(7, At(chart, 1.1)[lower].Fret);
+    }
+
+    [Fact]
+    public void The_fingers_of_a_chord_land_one_after_the_other_from_the_lowest_string()
+    {
+        // (An open C: three fingers on three strings.)
+        var chart = Chart(new(1, 1, 3), new(1, 2, 2), new(1, 4, 1), new(3, 1, 3), new(3, 2, 2), new(3, 4, 1));
+        var holds = chart.Fingering.Intent.Holds;
+        double Early(int note) => holds[chart.Fingering.Fingers[note] - 1][0].Early;
+        Assert.True(Early(0) > Early(1) && Early(1) > Early(2));
+        Assert.Equal(0, Early(2));
+        int low = chart.Fingering.Fingers[0] - 1, high = chart.Fingering.Fingers[2] - 1;
+        Assert.True(At(chart, 0.97)[low].Press > At(chart, 0.97)[high].Press);
+        Assert.Equal(1, At(chart, 1)[high].Press, 2);
+    }
+
+    [Fact]
+    public void The_hand_takes_the_grip_a_passage_needs_ahead_of_it()
+    {
+        // A bend: the thumb comes over the top for it (rock), and is back behind the neck a while after.
+        var bend = Chart(new(1, 2, 5), new(3, 4, 7) { Sustain = 0.5, MaxBend = 2, Bend = [new BendPoint(0, 0), new BendPoint(0.3, 2)] }, new(6, 2, 5));
+        Assert.Equal(0, At(bend, 1).Over);
+        Assert.Equal(1, At(bend, 2.95).Over, 2);
+        Assert.Equal(1, At(bend, 3.4).Over, 2);
+        Assert.Equal(0, At(bend, 5).Over);
+        // A full barre chord.
+        var barre = Chart(new(1, 0, 3), new(1, 1, 5), new(1, 2, 5), new(1, 3, 4), new(1, 4, 3), new(1, 5, 3));
+        Assert.Equal(1, At(barre, 1.01).Barre, 2);
+        Assert.Equal(0, At(barre, 1.01).Over);
+        // Past the heel.
+        var high = Chart(new(1, 5, 19), new(1.3, 5, 21));
+        Assert.Equal(1, At(high, 1.1).High, 2);
     }
 }
 

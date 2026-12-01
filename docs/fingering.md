@@ -222,7 +222,29 @@ Tried and dropped: weighting the hardest move of the whole path (Hori 2016; no g
 little: it would have to be per phrase); leaning on how shapes struck together were most often fingered (the
 majority of a first path was as often the wrong way: 82.1 → 81.4 %).
 
-## 7. Order of work and where it stands
+## 7. The intents (built 2026-12-01)
+
+The plan's last pass, `HandIntent` (`Fingering.Intent`), says what the hand does with the fingering; `HandMotion`
+carries it out and decides nothing about fingers any more (its passes that did moved here unchanged: holds, barres
+that grow, harmonics under one lying finger, letting go behind other fingers and when done, the hand shifting as
+one). New with it:
+
+| Intent | Rule | Source |
+|---|---|---|
+| Guide finger | The finger that played last before a shift and plays first after it, on the same string, stays on the string, lets up and glides there with the hand (`FingerHold.Guide`, `GlideFrom`/`GlideTo`). | Niedt |
+| Planted for a pull-off | The finger a pull-off goes to is down with the note it comes from, as early as it is free. | Bontempi 2024 |
+| Supporters | The fingers behind a bending finger (was `HandMotion.AddHelpers`; `FingerHold.Supports`). | teaching |
+| Landing order | Fingers of a chord land 20 ms apart from the lowest string, over 60 ms at most (`FingerHold.Early`). | [EST] |
+| Grip | `Grip.Over` for bends, vibrato and thumb-fretted notes (rock only: `FingeringStyle.ThumbOver`), `Barre` for an index finger across three strings or more, `High` from the 15th fret; spans of one grip within 1.5 s are one. The motion eases them in 0.3 s, there 0.1 s ahead (`HandPose.Over`/`Barre`/`High`). | section 3; times [EST] |
+
+A first version let every finger whose next note was on its string guide: fingers that had played half a second
+earlier were dragged along twelve frets by another finger's slide (Hurricane: 10 passages out of shape).
+`Takes --fingering <song> --motion` counts the intents. Hurricane's lead: 932 holds, 56 guides in 195 shifts, 30
+supporters, 296 fingers landing ahead; thumb over for 22 s, past the heel for 22 s. `Shots --song --check` on it:
+0 passages out of shape, 1225 jerks, 142 joint snaps (Hands 4: 0, 1231, 164; with the new planner alone 0, 1218, 123:
+the landing order costs some snaps). The view draws nothing of the grips yet (step 5).
+
+## 8. Order of work and where it stands
 
 See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on top of `hands-4`):
 
@@ -230,8 +252,8 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
 2. **Done**: this document and ADR 0021.
 3. **Done** (section 6): reach in millimetres and `FingeringStyle`; the planner's passes; the old planner deleted;
    measured against section 1.
-4. The plan's intents (guides, kept and planted fingers, supporters, barres, grips) and the motion rewritten to
-   carry them out.
+4. **Done** (section 7): the plan's intents (guides, planted fingers, supporters, landing order, grips); the motion
+   carries them out.
 5. The view: grips, bends from the wrist, fingertips' places in the fret.
 6. The picking hand: attacks for pick and fingers, the mode per section, its motion and its fit.
 7. The style setting, classical weights, the status.

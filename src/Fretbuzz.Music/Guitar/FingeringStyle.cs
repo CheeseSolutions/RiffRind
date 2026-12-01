@@ -17,6 +17,8 @@ public sealed record FingeringStyle
     public required float[] Barre { get; init; }
     /// <summary>What share of a hop to another string a roll costs (one finger going to the next string at its fret).</summary>
     public required float Roll { get; init; }
+    /// <summary>The thumb comes over the top of the neck for bends and vibrato (and may fret the lowest string).</summary>
+    public required bool ThumbOver { get; init; }
 
     /// <summary>Electric and steel-string playing: the little finger spared, bends and rolls at home.</summary>
     public static FingeringStyle Rock { get; } = new()
@@ -26,6 +28,7 @@ public sealed record FingeringStyle
         Bend = [0, 0.8f, 0.3f, 0, 1.4f],
         Barre = [0, 0.15f, 0.65f, 0.50f, 1.8f],
         Roll = 0.4f,
+        ThumbOver = true,
     };
 
     /// <summary>The classical school: four equal fingers as far as a hand allows, bends rare, a finger per string.</summary>
@@ -36,6 +39,7 @@ public sealed record FingeringStyle
         Bend = [0, 0.6f, 0.3f, 0.2f, 1.2f],
         Barre = [0, 0.15f, 0.9f, 0.9f, 2.2f],
         Roll = 0.8f,
+        ThumbOver = false,
     };
 
     public static IReadOnlyList<FingeringStyle> All { get; } = [Rock, Classical];

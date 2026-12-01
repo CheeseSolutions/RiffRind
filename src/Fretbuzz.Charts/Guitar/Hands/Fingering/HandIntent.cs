@@ -1,0 +1,82 @@
+using Fretbuzz.Music.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Songs;
+
+namespace Fretbuzz.Charts.Guitar.Hands;
+
+using static HandTiming;
+
+/// <summary>
+/// A finger on the neck for a while: on <see cref="String"/> (and <see cref="Across"/> more strings toward the
+/// hand's side: a barre) at <see cref="Fret"/>, sliding to <see cref="EndFret"/>. Down at <see cref="Start"/>, wanted
+/// until <see cref="End"/> (its note sounds, or the plan keeps it), off the string by <see cref="Cut"/> at the latest
+/// (a lower note on its string, a place another finger takes that it can't stay behind, the hand leaving).
+/// </summary>
+/// <param name="Note">The chart note it is down for (its first).</param>
+/// <param name="Wire">1: over the fret wire, where a natural harmonic is touched.</param>
+/// <param name="Pick">The picking hand's taps: 1 the pick's edge (a scrape).</param>
+/// <param name="Leave">When the hand it belongs to leaves for a new position (the finger goes then, not before); none: <see cref="double.MinValue"/>.</param>
+/// <param name="Light">1: laid on the string, not pressed (a dead note).</param>
+/// <param name="PullsOff">It plucks the string as it lets go.</param>
+/// <param name="Hammered">It sounds its note by falling on it.</param>
+/// <param name="Guide">Through the shift after it the finger stays on its string and glides to its next note (a guide
+/// finger: Niedt), while the hand moves: from <paramref name="GlideFrom"/> to <paramref name="GlideTo"/>.</param>
+/// <param name="Early">It lands this long ahead of the others of its chord (the landing order).</param>
+/// <param name="Supports">It only stands behind another finger's bend.</param>
+public readonly record struct FingerHold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0,
+    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false);
+
+/// <summary>How the fretting hand holds the neck (docs/fingering.md, section 3, "The thumb and the grip").</summary>
+public enum Grip
+{
+    /// <summary>The thumb behind the neck, opposite the first two fingers.</summary>
+    Behind,
+    /// <summary>The thumb hooked over the top of the neck: the fulcrum of bends and of a rock vibrato.</summary>
+    Over,
+    /// <summary>The thumb low behind the neck and the wrist dropped, for a barre.</summary>
+    Barre,
+    /// <summary>Past the neck's heel: the thumb stays at the heel and the hand reaches on from there.</summary>
+    High,
+}
+
+/// <summary>The hand holds the neck by <see cref="Grip"/> from <see cref="From"/> to <see cref="To"/>
+/// (<see cref="Grip.Behind"/> wherever no span says otherwise).</summary>
+public readonly record struct GripSpan(double From, double To, Grip Grip);
+
+/// <summary>
+/// What the fretting hand does with a <see cref="Fingering"/>, decided once, here (the plan's last pass; the motion
+/// carries it out and the views draw it, neither decides again): every finger's holds in time order, with fingers
+/// kept down under later notes, planted ahead of a pull-off, standing behind a bend, lying across strings, letting
+/// go together when the hand shifts and gliding through the shift where they guide it, landing in order in a chord;
+/// and the grip the hand has on the neck.
+/// </summary>
+public sealed partial class HandIntent
+{
+    /// <summary>Per finger (0 index to 3 little finger): its holds in time order.</summary>
+    public FingerHold[][] Holds { get; }
+    /// <summary>The picking hand's taps on the neck, in time order.</summary>
+    public FingerHold[] Taps { get; }
+    /// <summary>The grips other than <see cref="Grip.Behind"/>, per kind in time order, none of a kind overlapping.</summary>
+    public GripSpan[] Grips { get; }
+    /// <summary>Per note: from when its string may rise for a pre-bend, its finger being down (NaN: not pre-bent).</summary>
+    public double[] PreBendFrom { get; }
+
+    public static HandIntent None { get; } = new([[], [], [], []], [], [], []);
+
+    private HandIntent(FingerHold[][] holds, FingerHold[] taps, GripSpan[] grips, double[] preBendFrom) =>
+        (Holds, Taps, Grips, PreBendFrom) = (holds, taps, grips, preBendFrom);
+
+    public static HandIntent Of(GuitarNote[] notes, Fingering fingering, int[] nextOnString)
+    {
+        var preBendFrom = new double[notes.Length];
+        Array.Fill(preBendFrom, double.NaN);
+        var (holds, taps) = CollectHolds(notes, fingering, nextOnString, preBendFrom);
+        PlantAhead(holds, notes, fingering, nextOnString);
+        AddHelpers(holds, notes);
+        LetGoBehindOthers(holds, fingering.Reach);
+        LetGoWhenDone(holds, notes);
+        ShiftTogether(holds, notes, fingering);
+        LandInOrder(holds);
+        return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], GripsOf(holds, notes, fingering), preBendFrom);
+    }
+}

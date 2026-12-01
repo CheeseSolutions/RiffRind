@@ -84,7 +84,7 @@ public sealed class GuitarChart : Chart
             reach: HandReach.Of(track.Instrument, hand), style: style);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         Picking = new Picking(Notes, Chords, Beats, NextOnString);
-        Hands = new HandMotion(Notes, Fingering, NextOnString, Picking);
+        Hands = new HandMotion(Notes, Fingering, Picking);
     }
 
     public int FirstChord(double time) => LowerBound(Chords, time - LongestSustain - 0.25, static c => c.Time);
