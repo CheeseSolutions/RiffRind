@@ -29,6 +29,9 @@ public sealed record GuitarSetup
     public GuitarProfile? Calibration { get; set; }
     /// <summary>How its neck looks on the highway.</summary>
     public NeckSettings Neck { get; set; } = new();
+    /// <summary>The string set it is strung with (<see cref="StringSet.Id"/>); empty, or one that doesn't fit its
+    /// strings: the instrument's usual set (<see cref="StringSet.Find"/>).</summary>
+    public string Strings { get; set; } = "";
 }
 
 /// <summary>
@@ -61,6 +64,7 @@ public sealed record Gear
     public Gear WithGain(float gainDb) => this with { Audio = Audio with { GainDb = gainDb } };
     public Gear WithCalibration(GuitarProfile? calibration) => this with { Guitar = Guitar with { Calibration = calibration } };
     public Gear WithNeck(NeckSettings neck) => this with { Guitar = Guitar with { Neck = neck } };
+    public Gear WithStrings(string set) => this with { Guitar = Guitar with { Strings = set } };
     /// <summary>Whether both are plugged into the same input.</summary>
     public bool SharesInputWith(Gear other) => Audio.Device == other.Audio.Device && Audio.Channel == other.Audio.Channel;
 

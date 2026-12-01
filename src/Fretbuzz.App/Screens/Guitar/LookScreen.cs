@@ -6,6 +6,7 @@ using Fretbuzz.Charts;
 using Fretbuzz.App.Panels;
 using Fretbuzz.AppCore;
 using Fretbuzz.Music;
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Render;
 using Fretbuzz.Ui;
 using Fretbuzz.Views;
@@ -175,6 +176,17 @@ internal sealed class LookScreen : IScreen
         if (ui.Slider(_shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) settings.Set(p with { View = p.View with { NoteSpeed = speed } });
     }
 
+    // The string sets that fit the gear, and their names with each set's pull in its tuning on its neck.
+    private StringSet[] _sets = [];
+    private string[] _setNames = [];
+    private (Tuning? Tuning, float Scale) _setsFor;
+
+    private StringSet[] SetsFor(Instrument instrument, int strings)
+    {
+        if (_sets.Length == 0 || _sets[0].Instrument != instrument || _sets[0].Count != strings) _sets = [.. StringSet.For(instrument, strings)];
+        return _sets;
+    }
+
     private void DrawNeck(Gui ui, SettingsStore settings, Gear gear)
     {
         var neck = gear.Guitar.Neck;
@@ -193,6 +205,21 @@ internal sealed class LookScreen : IScreen
         // far as they are, or toward the classic highway's wider ones.
         var scaleLength = neck.ScaleLengthMm;
         if (ui.Slider(_shell.T("look.neck.scale"), ref scaleLength, NeckSettings.MinScaleMm, NeckSettings.MaxScaleMm, 1f, "0", " mm")) Set(neck with { ScaleLengthMm = scaleLength });
+        // The string set: with the tuning and the scale length it says how hard the strings are to bend and press
+        // (the hands are planned and drawn for it). Each with the whole set's pull on this neck.
+        var tuning = settings.Machine.TuningOf(gear);
+        var sets = SetsFor(gear.Instrument, tuning.StringCount);
+        if (sets.Length > 1)
+        {
+            var set = Math.Max(0, Array.FindIndex(sets, s => s.Id == gear.Guitar.Strings));
+            if (_setNames.Length != sets.Length || _setsFor != (tuning, neck.ScaleLengthMm))
+            {
+                _setsFor = (tuning, neck.ScaleLengthMm);
+                _setNames = [.. sets.Select(s => _shell.T("look.neck.strings.set", ("set", s.Id),
+                    ("newtons", Math.Round(new StringForces(s, tuning.Strings, neck.ScaleLengthMm).TotalTension))))];
+            }
+            if (ui.Dropdown(_shell.T("look.neck.strings"), ref set, _setNames)) settings.Set(gear.WithStrings(sets[set].Id));
+        }
         var widening = neck.FretWidening * 100;
         if (ui.Slider(_shell.T("look.neck.frets.wide"), ref widening, 0, 100, 25, "0", "%")) Set(neck with { FretWidening = widening / 100 });
 

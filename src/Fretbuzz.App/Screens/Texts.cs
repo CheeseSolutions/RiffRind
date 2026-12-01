@@ -668,6 +668,8 @@ internal static class Texts
         ["look.neck.thickness"] = "Neck thickness",
         ["look.neck.frets.wide"] = "Frets drawn wider",
         ["look.neck.scale"] = "Scale length",
+        ["look.neck.strings"] = "Strings",
+        ["look.neck.strings.set"] = "{set} ({newtons} N)",
         ["gear.neck"] = "Neck on the highway",
         ["profiles.hands"] = "Ghost hands",
         ["look.reach"] = "Hand size",

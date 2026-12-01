@@ -45,26 +45,31 @@ public sealed class GuitarChart : Chart
     /// <summary>Nut to bridge, in millimetres, of the neck the fingering is planned for: the player's own, or the
     /// usual one of the part's instrument (<see cref="HandReach.UsualScale"/>).</summary>
     public double ScaleLength { get; }
+    /// <summary>What the strings ask of the hands, in newtons: the player's string set (or the instrument's usual
+    /// one) in the part's tuning on that neck.</summary>
+    public StringForces Forces { get; }
     /// <summary>The school the fingering follows (<see cref="FingeringStyle"/>; null: rock).</summary>
     public FingeringStyle? Style { get; }
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
     /// <param name="style">See <see cref="Style"/>.</param>
     /// <param name="scaleLength">The player's neck (<see cref="ScaleLength"/>); null: the instrument's usual.</param>
+    /// <param name="strings">The player's string set (<see cref="StringSet.Id"/>); null: the instrument's usual.</param>
     /// <param name="plucking">A pick or the fingers, where the chart doesn't mark plucking fingers (<see cref="Hands.Plucking"/>).</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick, double? scaleLength = null) : base(song, track, new GuitarTheory(song, track))
+    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick, double? scaleLength = null, string? strings = null) : base(song, track, new GuitarTheory(song, track))
     {
         Track = track;
         Hand = hand;
         Style = style;
         ScaleLength = scaleLength ?? HandReach.UsualScale(track.Instrument);
-        PlayedBy = new PlayedBy(hand, style, plucking, scaleLength);
+        PlayedBy = new PlayedBy(hand, style, plucking, scaleLength, strings);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
         Strings = Math.Max(1, track.StringCount);
         MaxFret = Notes.Length == 0 ? 0 : Notes.Max(n => Math.Max(n.Fret, Math.Max(n.SlideTo, n.UnpitchedSlideTo)));
         NextOnString = NextOnStringOf(Notes);
+        Forces = new StringForces(StringSet.Find(strings, track.Instrument, Strings), OpenPitches(track, Strings), ScaleLength);
         ChordFrames = new (int, int, int, int)[Chords.Length];
         ChordRepeats = new bool[Chords.Length];
         for (var c = 0; c < Chords.Length; c++)
@@ -96,6 +101,10 @@ public sealed class GuitarChart : Chart
             ReferenceEquals(Fingering.Style, FingeringStyle.Classical) ? PluckStyle.Classical : null);
         Hands = new HandMotion(Notes, Fingering, Plucking);
     }
+
+    // (A part without a tuning of its string count, as tests make them, is in the standard one.)
+    private static int[] OpenPitches(GuitarPart track, int strings) =>
+        track.Tuning.Length == strings ? track.Tuning : TuningPresets.StandardPitches(track.Instrument, strings);
 
     public int FirstChord(double time) => LowerBound(Chords, time - LongestSustain - 0.25, static c => c.Time);
 

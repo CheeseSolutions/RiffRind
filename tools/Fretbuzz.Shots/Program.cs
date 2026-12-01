@@ -97,7 +97,7 @@ if (only == "anatomy")
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };
-var charts = new Dictionary<(int Strings, bool Fingers, float Scale), GuitarChart>();
+var charts = new Dictionary<(int Strings, bool Fingers, float Scale, string? Set), GuitarChart>();
 
 if (Value("--song") is { } songPath)
 {
@@ -302,12 +302,12 @@ foreach (var group in groups)
     foreach (var shot in group.Shots)
     {
         var look = shot.Look;
-        if (!charts.TryGetValue((look.Strings, look.Fingers, look.Neck.ScaleLengthMm), out var chart))
+        if (!charts.TryGetValue((look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet), out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm)] = chart = new GuitarChart(song, song.GuitarParts()[0],
+            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet)] = chart = new GuitarChart(song, song.GuitarParts()[0],
                 plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
-                scaleLength: look.Neck.ScaleLengthMm);
+                scaleLength: look.Neck.ScaleLengthMm, strings: look.StringSet);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);
@@ -419,6 +419,8 @@ internal sealed record Look
     public NeckShape Neck { get; init; } = NeckShape.LesPaul;
     public int Frets { get; init; } = 22;
     public int Strings { get; init; } = 6;
+    /// <summary>The string set on the neck (Music.Guitar.StringSet's id); null: the instrument's usual.</summary>
+    public string? StringSet { get; init; }
 
     public void Apply(ViewOptions o)
     {
@@ -459,6 +461,7 @@ internal sealed record Look
         if (Neck != d.Neck) parts.Add(Neck.Name + (Neck.ArchScale != 4 ? $", curve x{Neck.ArchScale:0.#}" : ""));
         if (Frets != d.Frets) parts.Add($"{Frets} frets");
         if (Strings != d.Strings) parts.Add($"{Strings} strings");
+        if (StringSet is not null) parts.Add($"{StringSet} strings");
         return parts.Count == 0 ? "base settings" : string.Join(", ", parts);
     }
 }
