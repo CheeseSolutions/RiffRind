@@ -57,7 +57,11 @@ public static class EngineApi
         if (!IsBackendAvailable(kind)) return Fail($"{kind} is not available on this system.");
         if (config.InputCount is < 0 or > EngineAbi.MaxInputs) return Fail($"1..{EngineAbi.MaxInputs} inputs.");
         var backend = Backend(kind);
-        var error = backend.Start(config, EngineCore.Callback);
+        // A backend opens the captured inputs only; the kernel puts them back in their places among the generated ones.
+        Span<int> backendIndex = stackalloc int[Math.Clamp(config.InputCount, 0, EngineAbi.MaxInputs)];
+        var captured = config.CapturedOnly(backendIndex);
+        EngineCore.SetInputs(backendIndex);
+        var error = backend.Start(captured, EngineCore.Callback);
         _active = backend;
         if (error is not null) return Fail(error);
         _lastError = "";
@@ -87,7 +91,9 @@ public static class EngineApi
         status.CaptureLatencyFrames = backend.CaptureLatencyFrames;
         status.PlaybackLatencyFrames = backend.PlaybackLatencyFrames;
         status.OutputConnected = backend.OutputConnected ? 1 : 0;
-        for (var k = 0; k < EngineAbi.MaxInputs; k++) status.Inputs[k].Connected = (backend.InputsConnected >> k) & 1;
+        // (A generated input is always there: nothing has to be plugged in.)
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+            status.Inputs[k].Connected = k >= status.InputCount ? 0 : EngineCore.BackendInputOf(k) is >= 0 and var from ? (backend.InputsConnected >> from) & 1 : 1;
     }
 
     /// <summary>Why the last call that failed did (start, chain, or an exception the exports caught).</summary>
@@ -114,6 +120,11 @@ public static class EngineApi
     public static nint CreateFeed(int input, int frames) => EngineCore.CreateFeed(input, frames).Pointer;
 
     public static void DestroyFeed(nint feed) => EngineCore.DestroyFeed(new NativeFloatRing(feed));
+
+    /// <summary>Opens a note source on an input (<see cref="NativeNoteRing"/> layout); 0 if it has one already.</summary>
+    public static nint OpenNotes(int input, NoteVoice voice) => EngineCore.OpenNotes(input, voice).Pointer;
+
+    public static void CloseNotes(nint notes) => EngineCore.CloseNotes(new NativeNoteRing(notes));
 
     /// <summary>Installs an input's chain from <see cref="ChainSpec"/> JSON (UTF-8). Null on success, else the error (also in <see cref="LastError"/>).</summary>
     public static string? SetChain(int input, ReadOnlySpan<byte> json)

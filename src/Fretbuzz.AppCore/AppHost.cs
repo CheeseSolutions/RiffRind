@@ -41,7 +41,7 @@ public sealed class AppHost : IDisposable
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
         Audition = new PartAudition(Engine);
-        Notes = new NoteInputs(Settings);
+        Notes = new NoteInputs(Settings, engine);
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -224,6 +224,7 @@ public sealed class AppHost : IDisposable
 
     public void Dispose()
     {
+        Notes.Dispose();
         Recording.Dispose();
         Audition.Dispose();
         Session.Dispose();

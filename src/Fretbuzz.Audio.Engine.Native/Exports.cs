@@ -102,6 +102,19 @@ public static unsafe class Exports
         try { EngineApi.DestroyFeed(feed); } catch { /* nothing may cross the boundary */ }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "fb_notes_open")]
+    public static nint OpenNotes(int input, int voice)
+    {
+        try { return EngineApi.OpenNotes(input, (NoteVoice)voice); }
+        catch { return 0; }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "fb_notes_close")]
+    public static void CloseNotes(nint notes)
+    {
+        try { EngineApi.CloseNotes(notes); } catch { /* nothing may cross the boundary */ }
+    }
+
     /// <summary>Returns 0 on success; otherwise the reason is in fb_last_error (a block that can't be built keeps its place as a silent stand-in).</summary>
     [UnmanagedCallersOnly(EntryPoint = "fb_chain_set")]
     public static int SetChain(int input, byte* json, int length)

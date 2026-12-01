@@ -93,17 +93,36 @@ public sealed class NoteInput : INoteSink, INoteFeed
 /// (<see cref="KeysInput.Device"/>) has that device attached to its <see cref="NoteInput"/> for as long as it sits.
 /// The UI thread; <see cref="Update"/> every frame, before the screens.
 /// </summary>
-public sealed class NoteInputs
+public sealed class NoteInputs : IDisposable
 {
+    /// <summary>A seat's notes on their way into the engine's voice (from the device's thread, or the UI's when a device goes).</summary>
+    private sealed class EngineSound(EngineNotes notes, int input) : INoteSink, IDisposable
+    {
+        private readonly Lock _lock = new(); // never the audio thread: the ring has one writer at a time
+        public int Input => input;
+        public void Send(in NoteEvent e)
+        {
+            lock (_lock) notes.Send(e.Pitch, e.On ? Math.Max(1, e.Velocity) : 0, e.TimeNs);
+        }
+        public void Dispose()
+        {
+            lock (_lock) notes.Dispose();
+        }
+    }
+
+    private readonly IEngineNotes? _engine;
+    private readonly EngineSound?[] _sounds = new EngineSound?[EngineAbi.MaxInputs];
     private readonly SettingsStore _settings;
     private readonly List<INoteDevice> _devices = [];
     private readonly NoteInput[] _inputs = new NoteInput[EngineAbi.MaxInputs];
     private readonly INoteDevice?[] _attached = new INoteDevice?[EngineAbi.MaxInputs];
     private IReadOnlyList<Seat>? _seats;
 
-    public NoteInputs(SettingsStore settings)
+    /// <param name="engine">Where the notes sound (a note source per seat with a device, on the seat's input); null: nowhere.</param>
+    public NoteInputs(SettingsStore settings, IEngineNotes? engine = null)
     {
         _settings = settings;
+        _engine = engine;
         for (var k = 0; k < _inputs.Length; k++) _inputs[k] = new NoteInput();
         settings.SetNoteDevices([]); // none yet: a gear sits once its device is added
     }
@@ -151,17 +170,38 @@ public sealed class NoteInputs
                 var wanted = k < seats.Count && seats[k].Gear.Keys.Device is { Length: > 0 } id ? _devices.FirstOrDefault(d => d.Id == id) : null;
                 // (One device plays into one seat: the first that names it.)
                 if (wanted is not null && Array.IndexOf(_attached, wanted, 0, k) >= 0) wanted = null;
-                if (ReferenceEquals(wanted, _attached[k])) continue;
+                var input = wanted is null ? -1 : seats[k].Input;
+                if (ReferenceEquals(wanted, _attached[k]) && (_sounds[k]?.Input ?? input) == input) continue;
                 if (_attached[k] is { } old)
                 {
                     old.Stop();
                     _inputs[k].Release(Monotonic.NowNs());
                 }
+                _inputs[k].Sound = null;
+                _sounds[k]?.Dispose();
+                _sounds[k] = null;
                 _attached[k] = wanted;
                 _inputs[k].Connected = wanted is not null;
-                wanted?.Start(_inputs[k]);
+                if (wanted is null) continue;
+                // The sound first: the first key pressed is heard.
+                if (_engine?.OpenNotes(input) is { } notes) _inputs[k].Sound = _sounds[k] = new EngineSound(notes, input);
+                wanted.Start(_inputs[k]);
             }
         }
         foreach (var input in _inputs) input.Drain();
+    }
+
+    /// <summary>The devices stop and the engine's note sources are given back.</summary>
+    public void Dispose()
+    {
+        for (var k = 0; k < _inputs.Length; k++)
+        {
+            _attached[k]?.Stop();
+            _attached[k] = null;
+            _inputs[k].Release(Monotonic.NowNs());
+            _inputs[k].Sound = null;
+            _sounds[k]?.Dispose();
+            _sounds[k] = null;
+        }
     }
 }

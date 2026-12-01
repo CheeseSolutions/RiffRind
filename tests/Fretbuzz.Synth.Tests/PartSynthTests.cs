@@ -193,4 +193,23 @@ public sealed class PartSynthTechniqueTests
         var x = Render(new GuitarNote(0.1, 2, 5) { Sustain = 0.4 }, new GuitarNote(0.6, 2, 5) { Sustain = 0.4, Techniques = Technique.Accent });
         Assert.True(Rms(x, 0.6, 0.8) > 1.3 * Rms(x, 0.1, 0.3));
     }
+
+    [Fact]
+    public void A_keyboard_part_is_played_on_the_built_in_keys_note_for_note()
+    {
+        var part = new Fretbuzz.Songs.Keyboard.KeyboardPart { Name = "Keys" };
+        part.Notes.AddRange([new(0.5, 0.25, 60, 100), new(1.0, 0.25, 64, 40), new(3.0, 0.5, 67)]);
+        var sound = PartSynth.Render(part, 0, 2, Rate);
+        float Peak(double from, double to) => sound.AsSpan((int)(from * Rate), (int)((to - from) * Rate)).ToArray().Max(MathF.Abs);
+        Assert.Equal(0f, Peak(0, 0.499));
+        Assert.True(Peak(0.5, 0.75) > 0.05f, "the first note sounds from its time");
+        Assert.True(Peak(0.95, 0.999) < 0.2f * Peak(0.5, 0.75), "and is damped when its key is let go");
+        Assert.True(Peak(1.0, 1.25) < 0.5f * Peak(0.5, 0.75), "a soft stroke is quieter");
+        Assert.True(sound.Length >= 2 * Rate && sound.Length < 4 * Rate, "the stretch, and no more than the ring-out after it");
+        Assert.True(Peak(1.9, 2.0) < 0.001f, "the note after the stretch isn't played");
+        Assert.Equal(sound, PartSynth.Render(part, 0, 2, Rate));
+        // From the middle: sample 0 is the stretch's start.
+        var later = PartSynth.Render(part, 1.0, 2, Rate);
+        Assert.True(later.AsSpan(0, Rate / 4).ToArray().Max(MathF.Abs) > 0.005f);
+    }
 }

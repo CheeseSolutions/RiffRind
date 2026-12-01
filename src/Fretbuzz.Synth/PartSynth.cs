@@ -23,6 +23,7 @@ public static class PartSynth
     public static float[] Render(Part part, double from, double to, int sampleRate, int seed = 1) => part switch
     {
         GuitarPart guitar => GuitarSynth.Render(guitar, from, to, sampleRate, seed),
+        Songs.Keyboard.KeyboardPart keyboard => Keyboard.KeyboardSynth.Render(keyboard, from, to, sampleRate),
         _ => new float[Math.Max(0, (int)Math.Ceiling((to - from) * sampleRate))],
     };
 }

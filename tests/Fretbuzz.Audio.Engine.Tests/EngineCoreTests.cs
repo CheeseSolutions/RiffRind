@@ -508,4 +508,149 @@ public unsafe class EngineCoreTests
         }
         finally { EngineCore.DestroySongStream(song); }
     }
+
+    private float Peak() => _l.Max(MathF.Abs);
+
+    /// <summary>Runs until the let-go notes have died away (the kernel is shared by every test of this class).</summary>
+    private void RingOut()
+    {
+        Array.Clear(_in);
+        for (var k = 0; k < 4000; k++)
+        {
+            Run();
+            if (Peak() == 0f) return;
+        }
+        Assert.Fail("the notes never died away");
+    }
+
+    [Fact]
+    public void A_note_source_plays_into_its_input_from_the_next_block_and_its_notes_are_let_go_with_it()
+    {
+        Assert.True(EngineCore.OpenNotes(-1, NoteVoice.Keys).IsNull);
+        var notes = EngineCore.OpenNotes(0, NoteVoice.Keys);
+        try
+        {
+            Assert.False(notes.IsNull);
+            Assert.True(EngineCore.OpenNotes(0, NoteVoice.Keys).IsNull); // one per input
+            Run();
+            Assert.Equal(0f, Peak());
+            Assert.True(notes.Write(new NativeNote { Pitch = 60, Velocity = 100 }));
+            for (var k = 0; k < 20; k++) Run();
+            var ringing = Peak();
+            Assert.InRange(ringing, 0.02f, 0.5f);
+            Assert.Equal(_l, _r);
+            Assert.True(Status().Inputs[0].Peak > 0.02f, "the meter shows what is played");
+            Assert.True(notes.Write(new NativeNote { Pitch = 60, Velocity = 0 }));
+            for (var k = 0; k < 400; k++) Run();
+            Assert.True(Peak() < 0.001f, "the key was let go");
+
+            Assert.True(notes.Write(new NativeNote { Pitch = 64, Velocity = 100 }));
+            Run();
+            Assert.True(Peak() > 0.01f);
+        }
+        finally { EngineCore.CloseNotes(notes); }
+        for (var k = 0; k < 400; k++) Run();
+        Assert.True(Peak() < 0.001f, "nothing hangs when the source is closed with a key down");
+        RingOut();
+    }
+
+    [Fact]
+    public void A_note_source_goes_through_the_inputs_chain()
+    {
+        var notes = EngineCore.OpenNotes(0, NoteVoice.Keys);
+        try
+        {
+            notes.Write(new NativeNote { Pitch = 57, Velocity = 110 });
+            // (A block is a third of this note's period: the level is the loudest of a few blocks.)
+            float Level()
+            {
+                var loudest = 0f;
+                for (var k = 0; k < 16; k++) { Run(); loudest = MathF.Max(loudest, Peak()); }
+                return loudest;
+            }
+            var plain = Level();
+            Assert.Null(EngineCore.SetChain(0, Spec(("g", "volume", [("volume", -20f)]))));
+            for (var k = 0; k < 20; k++) Run(); // the chain's switch
+            Assert.InRange(Level(), plain * 0.05f, plain * 0.11f);
+        }
+        finally
+        {
+            EngineCore.CloseNotes(notes);
+            EngineCore.SetChain(0, new ChainSpec());
+            RingOut();
+        }
+    }
+
+    [Fact]
+    public void Generated_inputs_take_their_places_among_the_captured_ones()
+    {
+        // Input 0 is generated, input 1 is the backend's only (first) input.
+        var config = new EngineConfig { InputCount = 2 };
+        config.Inputs[0].Source = InputSource.Generated;
+        config.Inputs[1].Device = "cable";
+        Span<int> index = stackalloc int[2];
+        var captured = config.CapturedOnly(index);
+        Assert.Equal((1, "cable"), (captured.InputCount, captured.Inputs[0].Device));
+        Assert.Equal([-1, 0], index.ToArray());
+
+        EngineCore.SetInputs(index);
+        EngineCore.OnStart(1);
+        try
+        {
+            Assert.Equal((-1, 0, -1), (EngineCore.BackendInputOf(0), EngineCore.BackendInputOf(1), EngineCore.BackendInputOf(2)));
+            Assert.Equal(2, Status().InputCount);
+            Array.Fill(_in, 0.25f); // what the backend captured
+            EngineCore.SetParam(ParamId.InputGainDb, 0, -120); // the generated input's gain: nothing of the cable's
+            Run();
+            Run();
+            Assert.Equal(0.25f, _l[N - 1], 3);
+            var status = Status();
+            Assert.Equal(0f, status.Inputs[0].Peak);
+            Assert.Equal(0.25f, status.Inputs[1].Peak, 3);
+
+            // The cable is silenced by its own gain; a feed into the generated input is heard.
+            EngineCore.SetParam(ParamId.InputGainDb, 0, 0);
+            EngineCore.SetParam(ParamId.InputGainDb, 1, -120);
+            var feed = EngineCore.CreateFeed(0, 1024);
+            try
+            {
+                var tone = new float[N];
+                Array.Fill(tone, 0.5f);
+                Run();
+                feed.Write(tone);
+                Run();
+                Assert.Equal(0.5f, _l[N - 1], 3);
+            }
+            finally { EngineCore.DestroyFeed(feed); }
+        }
+        finally
+        {
+            EngineCore.SetParam(ParamId.InputGainDb, 1, 0);
+            EngineCore.OnStart(1);
+        }
+    }
+
+    [Fact]
+    public void Playing_notes_does_not_allocate()
+    {
+        var notes = EngineCore.OpenNotes(0, NoteVoice.Keys);
+        try
+        {
+            notes.Write(new NativeNote { Pitch = 60, Velocity = 100 });
+            for (var k = 0; k < 10; k++) Run();
+            EngineCore.RequestReset();
+            Run();
+            for (var k = 0; k < 500; k++)
+            {
+                notes.Write(new NativeNote { Pitch = 40 + k % 40, Velocity = k % 3 == 0 ? 0 : 90 });
+                Run();
+            }
+            Assert.Equal(0, Status().BytesAllocatedInCallback);
+        }
+        finally
+        {
+            EngineCore.CloseNotes(notes);
+            RingOut();
+        }
+    }
 }

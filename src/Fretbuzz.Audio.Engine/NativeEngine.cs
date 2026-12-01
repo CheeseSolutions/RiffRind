@@ -28,6 +28,8 @@ public sealed unsafe class NativeEngine : IEngine
     private readonly delegate* unmanaged<nint, void> _destroySong;
     private readonly delegate* unmanaged<int, int, nint> _createFeed;
     private readonly delegate* unmanaged<nint, void> _destroyFeed;
+    private readonly delegate* unmanaged<int, int, nint> _openNotes;
+    private readonly delegate* unmanaged<nint, void> _closeNotes;
     private readonly delegate* unmanaged<int, byte*, int, int> _setChain;
     private readonly delegate* unmanaged<int, int, int, float, void> _setBlockParam;
     private readonly delegate* unmanaged<int, int, int, void> _setBlockEnabled;
@@ -65,6 +67,8 @@ public sealed unsafe class NativeEngine : IEngine
         _destroySong = (delegate* unmanaged<nint, void>)F("fb_song_destroy");
         _createFeed = (delegate* unmanaged<int, int, nint>)F("fb_feed_create");
         _destroyFeed = (delegate* unmanaged<nint, void>)F("fb_feed_destroy");
+        _openNotes = (delegate* unmanaged<int, int, nint>)F("fb_notes_open");
+        _closeNotes = (delegate* unmanaged<nint, void>)F("fb_notes_close");
         _setChain = (delegate* unmanaged<int, byte*, int, int>)F("fb_chain_set");
         _setBlockParam = (delegate* unmanaged<int, int, int, float, void>)F("fb_block_param");
         _setBlockEnabled = (delegate* unmanaged<int, int, int, void>)F("fb_block_enable");
@@ -154,6 +158,8 @@ public sealed unsafe class NativeEngine : IEngine
     public void DestroySongStream(SongStream stream) => _destroySong(stream.Pointer);
     public NativeFloatRing CreateFeed(int input, int frames) => new(_createFeed(input, frames));
     public void DestroyFeed(NativeFloatRing feed) => _destroyFeed(feed.Pointer);
+    public NativeNoteRing OpenNoteRing(int input, NoteVoice voice) => new(_openNotes(input, (int)voice));
+    public void CloseNoteRing(NativeNoteRing notes) => _closeNotes(notes.Pointer);
 
     public string? SetChain(int input, ChainSpec chain)
     {

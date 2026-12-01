@@ -43,6 +43,15 @@ for (string? input; (input = Opt("--in")) is not null && config.InputCount < Eng
     config.Inputs[config.InputCount].Device = at < 0 ? input : input[..at];
     config.Inputs[config.InputCount].Channel = at < 0 ? 0 : int.Parse(input[(at + 1)..]);
 }
+// --keys: one more input, a generated one (nothing captured: ADR 0023). --notes [count]: plays notes into it through
+// a note source and measures from each event's enqueueing to the start of the block it first sounds in (spike S8).
+var keysInput = -1;
+if (Flag("--keys") && config.InputCount < EngineAbi.MaxInputs)
+{
+    keysInput = config.InputCount++;
+    config.Inputs[keysInput].Source = InputSource.Generated;
+}
+var measureNotes = a.Contains("--notes") ? int.Parse(Opt("--notes") ?? "50") : 0;
 var seconds = int.Parse(Opt("--seconds") ?? "10");
 var gainDb = float.Parse(Opt("--gain") ?? "0");
 for (var k = 0; k < EngineAbi.MaxInputs; k++) engine.SetParam(ParamId.InputGainDb, k, gainDb);
@@ -99,6 +108,60 @@ if (recording is not null && error is null)
     recTap = engine.OpenTap(plan.Tap);
     if (recTap is null) Console.Error.WriteLine("record: no free tap");
     else recorder = new Fretbuzz.Analysis.Recording.TakeRecorder(recTap.Ring, plan, files, status0.SampleRate);
+}
+
+if (measureNotes > 0 && keysInput >= 0 && error is null)
+{
+    using var notes = engine.OpenNotes(keysInput) ?? throw new InvalidOperationException("no note source");
+    using var tap = engine.OpenTap(TapSpec.Of(1 << 16, TapSource.ChainOutput)) ?? throw new InvalidOperationException("no tap");
+    var status = engine.GetStatus();
+    for (var wait = 0; status.SampleRate <= 0 && wait < 200; wait++) { Thread.Sleep(10); status = engine.GetStatus(); }
+    Thread.Sleep(700); // the graph settles
+    var ring = tap.Ring;
+    var buffer = new float[1 << 16];
+    var delays = new List<double>();
+    var random = new Random(1);
+    for (var n = 0; n < measureNotes; n++)
+    {
+        // Silence first: the note before has died away.
+        for (var quiet = 0; quiet < 40; quiet++)
+        {
+            Thread.Sleep(50);
+            var got = ring.Read(buffer);
+            if (got > 0 && buffer.AsSpan(0, got).IndexOfAnyExcept(0f) < 0 && quiet >= 2) break;
+        }
+        Thread.Sleep(random.Next(0, 20)); // anywhere in a block
+        ring.Read(buffer);
+        var sent = Monotonic.NowNs();
+        notes.Send(60 + n % 12, 100, sent);
+        var heard = 0L;
+        for (var tries = 0; tries < 200 && heard == 0; tries++)
+        {
+            Thread.Sleep(2);
+            var position = ring.ReadPosition;
+            var time = ring.ReadTime();
+            var got = ring.Read(buffer);
+            var first = buffer.AsSpan(0, got).IndexOfAnyExcept(0f);
+            if (first < 0) continue;
+            // The block the sample is in: blocks are status.Frames long from the timed block's start.
+            var index = position + first;
+            var frames = Math.Max(1, engine.GetStatus().Frames);
+            var block = Math.Floor((index - time.SampleIndex) / (double)frames);
+            heard = time.CycleNs + (long)(block * frames * 1e9 / time.Rate);
+        }
+        notes.Send(60 + n % 12, 0, Monotonic.NowNs());
+        if (heard != 0) delays.Add((heard - sent) / 1e6);
+    }
+    delays.Sort();
+    status = engine.GetStatus();
+    var blockMs = status.Frames * 1000.0 / Math.Max(1, status.SampleRate);
+    if (delays.Count > 0)
+        Console.WriteLine($"notes: {delays.Count} of {measureNotes} heard; event to the start of its block: min {delays[0]:F2} median {delays[delays.Count / 2]:F2} " +
+            $"p95 {delays[(int)(delays.Count * 0.95)]:F2} max {delays[^1]:F2} ms (a block is {blockMs:F2} ms at {status.Frames}@{status.SampleRate}); " +
+            $"playback latency {status.PlaybackLatencyFrames} frames = {status.PlaybackLatencyFrames * 1000.0 / Math.Max(1, status.SampleRate):F2} ms; " +
+            $"callback p99 {status.CallbackP99Us} us, late {status.LateCallbacks}, xruns {status.BackendXruns}, allocated {status.BytesAllocatedInCallback}");
+    else Console.WriteLine("notes: nothing was heard");
+    seconds = 0;
 }
 
 // --swap: rebuild the chain 20×/s, alternating two chains (stress test for preset switching).

@@ -155,4 +155,39 @@ public sealed class KeyboardGearTests
         var loaded = Assert.Single(new SettingsStore(_paths).Machine.Gears);
         Assert.Equal((Instrument.Keyboard, NoteDevices.PcKeyboard, 21, 88, 108), (loaded.Instrument, loaded.Keys.Device, loaded.Keyboard.Lowest, loaded.Keyboard.Count, loaded.Keyboard.Highest));
     }
+
+    [Fact]
+    public void A_seated_keyboard_plays_through_a_note_source_on_a_generated_input()
+    {
+        var store = new SettingsStore(_paths);
+        var engine = new FakeEngine();
+        using var notes = new NoteInputs(store, engine);
+        store.AddGear("cable", 0);
+        Keyboard(store, "port");
+        var device = new Device("port");
+        notes.Add(device);
+        notes.Update();
+        var seat = store.Seats.Single(s => s.Gear.ReportsNotes);
+
+        var config = store.Machine.ToEngineConfig(store.Seats);
+        Assert.Equal(2, config.InputCount);
+        Assert.Equal(Audio.Engine.InputSource.Generated, config.Inputs[seat.Input].Source);
+        Assert.Equal(Audio.Engine.InputSource.Device, config.Inputs[1 - seat.Input].Source);
+
+        var ring = engine.Notes[seat.Input];
+        device.Sink!.Send(NoteEvent.Down(60, 100, 5));
+        device.Sink!.Send(NoteEvent.Up(60, 9));
+        Assert.True(ring.Read(out var down));
+        Assert.True(ring.Read(out var up));
+        Assert.Equal((60, 100, 5L), (down.Pitch, down.Velocity, down.TimeNs));
+        Assert.Equal((60, 0), (up.Pitch, up.Velocity));
+
+        // The device goes with a key down: the engine is told to let it go, and the source is given back.
+        device.Sink!.Send(NoteEvent.Down(64, 100, 12));
+        notes.Update();
+        Assert.True(ring.Read(out _));
+        notes.Remove("port");
+        notes.Update();
+        Assert.Empty(engine.Notes);
+    }
 }

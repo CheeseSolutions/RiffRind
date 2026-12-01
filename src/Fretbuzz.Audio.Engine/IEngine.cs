@@ -5,7 +5,7 @@ namespace Fretbuzz.Audio.Engine;
 /// What the app sees: either the isolated NativeAOT engine or the in-process (development) engine. It is the sum of
 /// the roles below; a part of the app that needs one role takes that interface, not this one.
 /// </summary>
-public interface IEngine : IEngineControl, IEngineStreams, IEngineChains, IEnginePluginBridges, IEngineNativePlugins, IDisposable;
+public interface IEngine : IEngineControl, IEngineStreams, IEngineNotes, IEngineChains, IEnginePluginBridges, IEngineNativePlugins, IDisposable;
 
 /// <summary>Running the audio: backends, devices, levels, status.</summary>
 public interface IEngineControl
@@ -50,6 +50,18 @@ public interface IEngineStreams
     /// </summary>
     NativeFloatRing CreateFeed(int input, int frames);
     void DestroyFeed(NativeFloatRing feed);
+}
+
+/// <summary>Notes played into an input (ADR 0023). Prefer the owning <see cref="EngineExtensions.OpenNotes"/>.</summary>
+public interface IEngineNotes
+{
+    /// <summary>
+    /// A note source on input <paramref name="input"/> (ABI 12): the events written to the ring are played by the
+    /// engine's <paramref name="voice"/> into the input before its chain, from the block after they arrive. The taps
+    /// don't hear them. One thread writes at a time. A null ring if the input has a source already; close it when done.
+    /// </summary>
+    NativeNoteRing OpenNoteRing(int input, NoteVoice voice);
+    void CloseNoteRing(NativeNoteRing notes);
 }
 
 /// <summary>The inputs' effect chains.</summary>
@@ -131,6 +143,33 @@ public sealed class EngineFeed : IDisposable
     }
 }
 
+/// <summary>
+/// A note source: what is sent is played by the engine into its input. Disposing it lets the sounding notes go and
+/// removes the source. <see cref="Send"/> is for one thread at a time, and not while it is disposed.
+/// </summary>
+public sealed class EngineNotes : IDisposable
+{
+    private readonly IEngineNotes _engine;
+    private NativeNoteRing _ring;
+
+    internal EngineNotes(IEngineNotes engine, NativeNoteRing ring) => (_engine, _ring) = (engine, ring);
+
+    /// <summary>A key went down (<paramref name="velocity"/> 1–127) or up (0) at <paramref name="timeNs"/> (CLOCK_MONOTONIC).
+    /// Never blocks; false when it was dropped (the ring is full, or the source is disposed).</summary>
+    public bool Send(int pitch, int velocity, long timeNs)
+    {
+        var ring = _ring;
+        return !ring.IsNull && ring.Write(new NativeNote { Pitch = pitch, Velocity = velocity, TimeNs = timeNs });
+    }
+
+    public void Dispose()
+    {
+        var ring = _ring;
+        _ring = default;
+        if (!ring.IsNull) _engine.CloseNoteRing(ring);
+    }
+}
+
 /// <summary>The song stream: disposing it removes it from the engine. Stop whatever writes <see cref="Stream"/> first.</summary>
 public sealed class EngineSongStream : IDisposable
 {
@@ -165,6 +204,13 @@ public static class EngineExtensions
     {
         var ring = engine.CreateFeed(input, frames);
         return ring.IsNull ? null : new EngineFeed(engine, ring);
+    }
+
+    /// <summary>Opens a note source (see <see cref="IEngineNotes.OpenNoteRing"/>) that is removed when disposed; null when the input has one.</summary>
+    public static EngineNotes? OpenNotes(this IEngineNotes engine, int input, NoteVoice voice = NoteVoice.Keys)
+    {
+        var ring = engine.OpenNoteRing(input, voice);
+        return ring.IsNull ? null : new EngineNotes(engine, ring);
     }
 
     /// <summary>Creates the song stream (see <see cref="IEngine.CreateSongStream"/>), removed when disposed; null when it exists already.</summary>

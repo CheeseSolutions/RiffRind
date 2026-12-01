@@ -19,13 +19,14 @@ public class EngineAbiTests
     public void Layouts_are_pinned()
     {
         // The C ABI depends on these; changing one means bumping EngineAbi.Version.
-        Assert.Equal(11, EngineAbi.Version);
+        Assert.Equal(12, EngineAbi.Version);
         Assert.Equal(0x31534246, SongStream.Magic); // "FBS1": bump it (and the version) when the SongStream layout changes
         Assert.Equal(64, Unsafe.SizeOf<BridgeHeader>());   // PluginBridge's slot offset depends on it
         Assert.Equal(32, Unsafe.SizeOf<BridgeSlot>());
         Assert.Equal(8, Unsafe.SizeOf<BridgeSignal>());
         Assert.Equal(17, TapSource.ChainOutputRight);
         Assert.Equal(8 + EngineAbi.NameBytes, Unsafe.SizeOf<InputConfig>());
+        Assert.Equal(16, Unsafe.SizeOf<NativeNote>());
         Assert.Equal(16 + EngineAbi.MaxInputs * Unsafe.SizeOf<InputConfig>() + EngineAbi.NameBytes, Unsafe.SizeOf<EngineConfig>());
         Assert.Equal(24, Unsafe.SizeOf<InputStatus>());
         Assert.Equal(8 + 4 * EngineAbi.MaxTapChannels, Unsafe.SizeOf<TapSpec>());
@@ -86,6 +87,8 @@ public class EngineAbiTests
         public void DestroySongStream(SongStream stream) { }
         public NativeFloatRing CreateFeed(int input, int frames) => default;
         public void DestroyFeed(NativeFloatRing feed) { }
+        public NativeNoteRing OpenNoteRing(int input, NoteVoice voice) => default;
+        public void CloseNoteRing(NativeNoteRing notes) { }
         public string? SetChain(int input, ChainSpec chain) => null;
         public void SetBlockParam(int input, int block, int param, float value) { }
         public void SetBlockEnabled(int input, int block, bool enabled) { }

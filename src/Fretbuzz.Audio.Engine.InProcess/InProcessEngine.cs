@@ -43,6 +43,8 @@ public sealed class InProcessEngine : IEngine
     public void DestroySongStream(SongStream stream) => EngineApi.DestroySongStream(stream.Pointer);
     public NativeFloatRing CreateFeed(int input, int frames) => new(EngineApi.CreateFeed(input, frames));
     public void DestroyFeed(NativeFloatRing feed) => EngineApi.DestroyFeed(feed.Pointer);
+    public NativeNoteRing OpenNoteRing(int input, NoteVoice voice) => new(EngineApi.OpenNotes(input, voice));
+    public void CloseNoteRing(NativeNoteRing notes) => EngineApi.CloseNotes(notes.Pointer);
     public string? SetChain(int input, ChainSpec chain) => EngineApi.SetChain(input, chain);
     public void SetBlockParam(int input, int block, int param, float value) => EngineApi.SetBlockParam(input, block, param, value);
     public void SetBlockEnabled(int input, int block, bool enabled) => EngineApi.SetBlockEnabled(input, block, enabled);

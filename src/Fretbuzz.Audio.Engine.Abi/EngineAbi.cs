@@ -21,8 +21,11 @@ public static class EngineAbi
     ///     its chain (a synthesized part heard through a tone).
     /// 11: fb_chain_set's JSON is camelCase and carries plugin connections under "wiring"; a block the engine can't
     ///     build keeps its place (blocks are addressed by their index in the chain).
+    /// 12: generated inputs (<see cref="InputConfig.Source"/>: an input without a capture device) and note sources
+    ///     (fb_notes_open, fb_notes_close; <see cref="NativeNoteRing"/> layout): note events played by a built-in
+    ///     voice into an input before its chain (ADR 0023).
     /// </summary>
-    public const int Version = 11;
+    public const int Version = 12;
     public const int MaxInputs = 4;
     public const int MaxTapChannels = 8;
     /// <summary>Devices one <c>IEngine.ListDevices</c> call returns at most.</summary>
@@ -79,12 +82,30 @@ public static class TapSource
     public const int ChainOutputRight = 17;
 }
 
+/// <summary>Where an input's signal comes from.</summary>
+public enum InputSource
+{
+    /// <summary>A channel of a capture device (a guitar).</summary>
+    Device = 0,
+    /// <summary>Nothing is captured: the input starts silent, and what plays into it is made in the engine or fed by
+    /// the host (a note source, a feed). Its device and channel are ignored.</summary>
+    Generated = 1,
+}
+
+/// <summary>The voices a note source can play (<c>fb_notes_open</c>).</summary>
+public enum NoteVoice
+{
+    /// <summary>The built-in keys: an electric piano.</summary>
+    Keys = 0,
+}
+
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct InputConfig
 {
     /// <summary>Index into the device's channels.</summary>
     public int Channel;
-    private int _reserved;
+    /// <summary>ABI 12 (the field was reserved, 0, before).</summary>
+    public InputSource Source;
     private fixed byte _device[EngineAbi.NameBytes];
 
     public string Device
@@ -116,12 +137,35 @@ public unsafe struct EngineConfig
         set { fixed (byte* p = _outputDevice) EngineAbi.Write(p, EngineAbi.NameBytes, value); }
     }
 
-    /// <summary>The used inputs as (device, channel), clamped to <see cref="EngineAbi.MaxInputs"/>. Control thread.</summary>
+    /// <summary>The used inputs as (device, channel), clamped to <see cref="EngineAbi.MaxInputs"/>: what a backend
+    /// opens (the engine hands backends the captured inputs only, <see cref="CapturedOnly"/>). Control thread.</summary>
     public readonly List<(string Device, int Channel)> InputList()
     {
         var list = new List<(string, int)>();
         for (var k = 0; k < Math.Clamp(InputCount, 0, EngineAbi.MaxInputs); k++) list.Add((Inputs[k].Device, Inputs[k].Channel));
         return list;
+    }
+
+    /// <summary>
+    /// This configuration with its captured inputs only, in their order, for a backend; <paramref name="backendIndex"/>
+    /// says for each of this configuration's inputs which of the backend's it is (−1: generated). Control thread.
+    /// </summary>
+    public readonly EngineConfig CapturedOnly(Span<int> backendIndex)
+    {
+        var captured = this;
+        captured.InputCount = 0;
+        for (var k = 0; k < EngineAbi.MaxInputs; k++)
+        {
+            if (k < backendIndex.Length) backendIndex[k] = -1;
+            captured.Inputs[k] = default;
+        }
+        for (var k = 0; k < Math.Clamp(InputCount, 0, EngineAbi.MaxInputs); k++)
+        {
+            if (Inputs[k].Source == InputSource.Generated) continue;
+            if (k < backendIndex.Length) backendIndex[k] = captured.InputCount;
+            captured.Inputs[captured.InputCount++] = Inputs[k];
+        }
+        return captured;
     }
 
     /// <summary>Convenience for the common single-input setup.</summary>

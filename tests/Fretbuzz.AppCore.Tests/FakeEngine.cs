@@ -37,6 +37,19 @@ internal sealed class FakeEngine : IEngine
     /// <summary>The open tap's ring (tests write the input's audio into it), or a null ring.</summary>
     public NativeFloatRing Tap;
 
+    /// <summary>The note sources that are open, by input.</summary>
+    public readonly Dictionary<int, NativeNoteRing> Notes = [];
+    public NativeNoteRing OpenNoteRing(int input, NoteVoice voice)
+    {
+        if (Notes.ContainsKey(input)) return default;
+        return Notes[input] = NativeNoteRing.Allocate(64);
+    }
+    public void CloseNoteRing(NativeNoteRing notes)
+    {
+        foreach (var (input, ring) in Notes) if (ring.Pointer == notes.Pointer) { Notes.Remove(input); break; }
+        notes.Free();
+    }
+
     public NativeFloatRing CreateTap(in TapSpec spec) => Tap = NativeFloatRing.Allocate(spec.CapacityFrames);
 
     public void DestroyTap(NativeFloatRing tap)

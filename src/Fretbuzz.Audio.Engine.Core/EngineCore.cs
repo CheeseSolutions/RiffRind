@@ -2,6 +2,7 @@ using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
 using Fretbuzz.Audio.Devices;
 using Fretbuzz.Dsp;
+using Fretbuzz.Dsp.Instruments;
 using Fretbuzz.Dsp.Effects;
 
 namespace Fretbuzz.Audio.Engine.Core;
@@ -23,6 +24,7 @@ public static unsafe class EngineCore
     private sealed class Kernel : IAudioCallback
     {
         public void OnStart(int inputCount) => EngineCore.OnStart(inputCount);
+
 
         public void Process(float** inputs, int inputCount, float* outL, float* outR, int frames, int sampleRate,
             long cycleStartNs, long periodNs, long position, bool backendXrun) =>
@@ -85,6 +87,18 @@ public static unsafe class EngineCore
     // Input feeds: mono rings added to an input before its chain, published by pointer like the song.
     private static readonly nint[] Feeds = new nint[MaxInputs];
     private static readonly float* FeedBuffer = Alloc();
+    // Note sources (ADR 0023): a ring of note events per input, published by pointer like a feed, and the voice that
+    // plays them (made up front; only the audio thread touches a voice).
+    private static readonly nint[] NoteRings = new nint[MaxInputs];
+    private static readonly KeysVoice[] NoteVoices = [new(), new(), new(), new()];
+    /// <summary>
+    /// Which of the backend's inputs each of the engine's is (−1: a generated input, nothing is captured), and how
+    /// many inputs the engine has: set by <see cref="SetInputs"/> before a backend starts, taken by <see cref="OnStart"/>.
+    /// </summary>
+    private static readonly int[] BackendInput = [0, 1, 2, 3];
+    private static int[]? _pendingInputs;
+    /// <summary>How many inputs the engine has when they are mapped; −1: they are the backend's, as it passes them.</summary>
+    private static int _mappedInputs = -1;
 
     /// <summary>Odd while a callback is running; lets <see cref="DestroyTap"/> wait until no callback still uses a ring.</summary>
     private static long _callbackGeneration;
@@ -101,11 +115,25 @@ public static unsafe class EngineCore
 
     private static float TargetOutGain => Volatile.Read(ref _outputGain) * (Volatile.Read(ref _mute) != 0 ? 0f : 1f);
 
+    /// <summary>
+    /// The engine's inputs for the backend about to start: for each, which of the backend's inputs it is (−1: a
+    /// generated input). Without this call the engine's inputs are the backend's. Control thread.
+    /// </summary>
+    public static void SetInputs(ReadOnlySpan<int> backendIndex) => _pendingInputs = backendIndex[..Math.Min(backendIndex.Length, MaxInputs)].ToArray();
+
+    /// <summary>Which of the backend's inputs the engine's input <paramref name="input"/> is; −1: generated, or not an input.</summary>
+    public static int BackendInputOf(int input) => input >= 0 && input < Volatile.Read(ref _inputCount) ? BackendInput[input] : -1;
+
     /// <summary>Called by a backend before it starts its audio thread.</summary>
     public static void OnStart(int inputCount)
     {
         _lastPosition = -1;
         _warmupEndNs = 0;
+        var mapped = _pendingInputs;
+        _pendingInputs = null;
+        for (var k = 0; k < MaxInputs; k++) BackendInput[k] = mapped is null ? k : k < mapped.Length ? mapped[k] : -1;
+        if (mapped is not null) inputCount = mapped.Length;
+        Volatile.Write(ref _mappedInputs, mapped is null ? -1 : Math.Min(inputCount, MaxInputs));
         Volatile.Write(ref _inputCount, Math.Clamp(inputCount, 0, MaxInputs));
         for (var i = 0; i < MaxInputs; i++) CurrentInGains[i] = Volatile.Read(ref InputGains[i]);
         _currentOutGain = TargetOutGain;
@@ -229,6 +257,42 @@ public static unsafe class EngineCore
         }
     }
 
+    // ---------------- note sources ----------------
+
+    /// <summary>
+    /// A note source for input <paramref name="input"/> (ADR 0023): the events written to the ring are played by a
+    /// built-in voice into the input, after its gain and before its chain, from the block after they arrive. Null if
+    /// the input has one already or the voice is unknown. Control thread.
+    /// </summary>
+    public static NativeNoteRing OpenNotes(int input, NoteVoice voice)
+    {
+        if (input is < 0 or >= MaxInputs || voice != NoteVoice.Keys) return default;
+        lock (SongLock)
+        {
+            if (NoteRings[input] != 0) return default;
+            var ring = NativeNoteRing.Allocate(NoteRingEvents);
+            Volatile.Write(ref NoteRings[input], ring.Pointer);
+            return ring;
+        }
+    }
+
+    /// <summary>Events a note ring holds: far more than are played between two blocks.</summary>
+    private const int NoteRingEvents = 1024;
+
+    /// <summary>Stops reading a note source (its sounding notes are let go) and frees it once no callback can still be using it. Control thread.</summary>
+    public static void CloseNotes(NativeNoteRing notes)
+    {
+        if (notes.IsNull) return;
+        lock (SongLock)
+        {
+            var input = Array.IndexOf(NoteRings, notes.Pointer);
+            if (input < 0) return;
+            Volatile.Write(ref NoteRings[input], 0);
+            WaitForCallbackBoundary();
+            notes.Free();
+        }
+    }
+
     /// <summary>Returns once no callback that started before this call is still running (500 ms timeout).</summary>
     internal static void WaitForCallbackBoundary()
     {
@@ -310,7 +374,22 @@ public static unsafe class EngineCore
         Volatile.Write(ref _lastCallbackNs, entryNs);
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         frames = Math.Min(frames, MaxFrames);
-        inputCount = Math.Min(inputCount, MaxInputs);
+        // The engine's inputs from the backend's: a generated input has no buffer (it starts silent).
+        var capturedCount = Math.Min(inputCount, MaxInputs);
+        var engineInputs = Volatile.Read(ref _mappedInputs);
+        if (engineInputs >= 0)
+        {
+            var captured = inputs;
+            var mapped = stackalloc float*[MaxInputs];
+            for (var k = 0; k < MaxInputs; k++)
+            {
+                var from = k < engineInputs ? BackendInput[k] : -1;
+                mapped[k] = from >= 0 && from < capturedCount ? captured[from] : null;
+            }
+            inputs = mapped;
+            inputCount = engineInputs;
+        }
+        else inputCount = capturedCount;
 
         if (Volatile.Read(ref _resetRequested) != 0)
         {
@@ -369,6 +448,30 @@ public static unsafe class EngineCore
                 var fed = new Span<float>(FeedBuffer, frames);
                 fed = fed[..new NativeFloatRing(feed).Read(fed)];
                 TensorPrimitives.Add(chainL[..fed.Length], fed, chainL);
+            }
+            // A note source plays into the input: what was played since the last block starts or stops now. Its level
+            // is the input's on the meters (there is no guitar on a generated input).
+            var notes = Volatile.Read(ref NoteRings[k]);
+            var voice = NoteVoices[k];
+            if (notes != 0)
+            {
+                var ring = new NativeNoteRing(notes);
+                while (ring.Read(out var note))
+                {
+                    if (note.Velocity > 0) voice.NoteOn(note.Pitch, note.Velocity);
+                    else voice.NoteOff(note.Pitch);
+                }
+            }
+            else if (voice.Active) voice.AllOff(); // the source is gone: nothing hangs
+            if (voice.Active)
+            {
+                var played = new Span<float>(FeedBuffer, frames);
+                played.Clear();
+                voice.Render(played, rate);
+                TensorPrimitives.Add(chainL, played, chainL);
+                var loudest = TensorPrimitives.MaxMagnitude(played);
+                if (MathF.Abs(loudest) > peak) peak = MathF.Abs(loudest);
+                sumSq += TensorPrimitives.SumOfSquares(played);
             }
             CurrentInGains[k] = target;
             if (clipped) InClips[k]++;
