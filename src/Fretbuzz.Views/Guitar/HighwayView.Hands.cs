@@ -700,10 +700,15 @@ public sealed partial class HighwayView
     /// where across the back (0 the middle, 1 the edge away from the palm, −1 the palm's edge) it rests, hooks over
     /// for a bend, and lies at the nearest when it can't reach further.</summary>
     private const float ThumbBehind = 22f, ThumbRests = 0.3f, ThumbHooked = 0.97f, ThumbNearest = 0.75f;
-    /// <summary>A bend is pushed from the wrist, the fingers locked: the palm goes this share of the way the string
-    /// is pushed, held to it this firmly (against a fingertip a millimetre out of reach). [EST; held firmly (0.8)
-    /// a vibrato shook the whole hand: Hurricane's lead 1235 → 1386 jerks.]</summary>
-    private const float BendFromWrist = 0.8f, BendHolds = 0.25f;
+    /// <summary>A bend is pushed from the wrist, the fingers locked: the palm itself goes this share of the way the
+    /// string is pushed (the pivot gives a little), held to it this firmly (against a fingertip a millimetre out of
+    /// reach). [EST; held firmly (0.8) a vibrato shook the whole hand: Hurricane's lead 1235 → 1386 jerks.]</summary>
+    private const float BendFromWrist = 0.3f, BendHolds = 0.25f;
+    /// <summary>The rest of a bend is the forearm's turn about the neck's edge at the index's knuckle: the fingertips
+    /// are this far from that pivot (millimetres; a curled finger's knuckle to its tip), and the forearm turns at
+    /// most this far for one (radians). [EST: Guitar World, Premier Guitar and JustinGuitar describe the turn
+    /// (docs/fingering.md, section 4b); no angles are published.]</summary>
+    private const float BendLever = 55f, BendTurnMost = 0.45f;
     /// <summary>A string pushed this far (world units) is a bend the whole hand is in.</summary>
     private const float BendFelt = 0.08f;
     /// <summary>How much further down the camera looks with the hands (the look-at point drops by this, times the zoom), and
@@ -756,7 +761,20 @@ public sealed partial class HighwayView
         nears = squeezed[4..];
         if (there) last.X = centre + (last.X - centre) / stretch;
         var edge = new Vector3(0, Options.LowStringOnTop ? -1 : 1, 0); // from the strings past the hand's edge
-        float cos = MathF.Cos(PalmTilt), sin = MathF.Sin(PalmTilt);
+        // A bend's push, as the fingers have it: how far across the neck the pressing fingers' strings are pushed
+        // (millimetres of hand, toward past the edge).
+        float pushed = 0f, pushing = 0f;
+        for (var f = 0; f < 4; f++)
+        {
+            var on = Math.Clamp((int)MathF.Round(_handPose[f].String), 0, strings - 1);
+            var push = presses[f] * _pulls[on].Y * edge.Y / scale;
+            if (MathF.Abs(push) > MathF.Abs(pushed)) pushed = push;
+            pushing = MathF.Max(pushing, presses[f] * MathF.Min(1, MathF.Abs(_pulls[on].Y) / BendFelt));
+        }
+        // The forearm turns for it (as one turns a door knob), about where the index's knuckle lies against the
+        // neck's edge: the fingers keep their shape and go across with the string, the wrist goes the other way.
+        var tilt = PalmTilt + Math.Clamp(pushed / BendLever, -BendTurnMost, BendTurnMost);
+        float cos = MathF.Cos(tilt), sin = MathF.Sin(tilt);
         var forward = -edge * cos - Front * sin; // from the wrist to the fingers: along the strings' plane and away
         var volar = -edge * sin + Front * cos;   // where the palm faces: the player (and the neck beside it)
         var across = new Vector3(Mirror, 0, 0);          // index to pinky: toward the higher frets
@@ -820,16 +838,6 @@ public sealed partial class HighwayView
         var homeBase = new Vector3(centre + Mirror * ElbowBridgeward * scale, edgeY, LineZ(centre, edgeY)) + edge * (KnucklesPast * scale) + Front * (KnucklesNear * scale);
         var homeWrist = homeBase - (across * anatomy.Row.X + forward * anatomy.Row.Y + volar * anatomy.Row.Z) * scale;
         var elbowAt = homeWrist + Vector3.Normalize(-forward + volar * ForearmLift) * (ForearmLength * scale);
-        // A bend's push, as the fingers have it: how far across the neck the pressing fingers' strings are pushed
-        // (millimetres of hand, toward past the edge).
-        float pushed = 0f, pushing = 0f;
-        for (var f = 0; f < 4; f++)
-        {
-            var on = Math.Clamp((int)MathF.Round(_handPose[f].String), 0, strings - 1);
-            var push = presses[f] * _pulls[on].Y * edge.Y / scale;
-            if (MathF.Abs(push) > MathF.Abs(pushed)) pushed = push;
-            pushing = MathF.Max(pushing, presses[f] * MathF.Min(1, MathF.Abs(_pulls[on].Y) / BendFelt));
-        }
         var fit = new FrettingFit
         {
             PastHome = KnucklesPast + BendFromWrist * pushed, PastHolds = float.Lerp(HomePast, BendHolds, pushing),
