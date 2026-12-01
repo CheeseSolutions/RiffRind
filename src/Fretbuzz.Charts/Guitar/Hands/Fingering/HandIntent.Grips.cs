@@ -9,7 +9,8 @@ using static HandTiming;
 /// <summary>The grip: how the hand holds the neck, decided ahead of the passage that needs it.</summary>
 public sealed partial class HandIntent
 {
-    /// <summary>An index finger lying across this many strings or more is a barre the whole hand sets itself up for.</summary>
+    /// <summary>A finger lying across this many strings or more (the index, or the ring finger of an A shape) is a
+    /// barre the whole hand sets itself up for: thumb behind the neck, low (StringKick; section 4b, "Barres").</summary>
     private const float BarreAcross = 3;
     /// <summary>Spans of one grip closer than this are one: the hand doesn't change its grip and back in between.</summary>
     private const double GripKept = 1.5;
@@ -24,8 +25,10 @@ public sealed partial class HandIntent
                 if (end <= hold.Start) continue;
                 // Past the heel the thumb can't follow.
                 if (Math.Max(hold.Fret, hold.EndFret) - f >= RealNeck.Heel) spans.Add(new(hold.Start, end, Grip.High));
-                else if (f == 0 && hold.Across >= BarreAcross - 0.5f) spans.Add(new(hold.Start, end, Grip.Barre));
+                // (Not instead of the others: past the heel a barre is still a barre. Across counts the strings beyond the first.)
+                if (!hold.Supports && hold.Across >= BarreAcross - 1.5f) spans.Add(new(hold.Start, end, Grip.Barre));
                 // Bends and a wide vibrato turn about the thumb over the neck's edge, where the school has it there.
+                // (Past the heel too: the thumb stays at the heel but still hooks over as the pivot.)
                 else if (fingering.Style.ThumbOver && !hold.Supports && hold.Note >= 0 && hold.Wire == 0 && (notes[hold.Note].MaxBend > 0 || notes[hold.Note].Has(Technique.Vibrato)))
                     spans.Add(new(hold.Start, end, Grip.Over));
             }

@@ -205,8 +205,8 @@ public sealed class HandMotion
 
         // The grip: eased in ahead of the passage that needs it, the one more needed taking over.
         pose.High = Gripping(_grips[(int)Grip.High], time);
-        pose.Barre = Gripping(_grips[(int)Grip.Barre], time) * (1 - pose.High);
-        pose.Over = Gripping(_grips[(int)Grip.Over], time) * (1 - pose.High - pose.Barre);
+        pose.Barre = Gripping(_grips[(int)Grip.Barre], time);
+        pose.Over = Gripping(_grips[(int)Grip.Over], time) * (1 - pose.Barre);
 
         // There while something is played, or soon will be.
         pose.Presence = 0;
