@@ -22,6 +22,7 @@ public sealed class SettingsStore
     private List<string>? _noteDevices;                      // likewise, for gears that report their notes
     private IReadOnlyList<Seat> _seats = [];
     private List<string> _guestIds = []; // the session only: not saved
+    private readonly List<string> _order = []; // the players in the order they joined (the session only)
     private IReadOnlyList<Profile> _guests = [], _playing = [];
     private bool _machineDirty, _frozen;
     private double _saveAt = double.PositiveInfinity;
@@ -44,8 +45,9 @@ public sealed class SettingsStore
     /// <summary>The gears that are plugged in with the profiles playing them; seat k is engine input k. A new list whenever anything about them changes.</summary>
     public IReadOnlyList<Seat> Seats => _seats;
     /// <summary>
-    /// Profiles added to the session by hand that have no input (yet): they get a part and a view, nothing is heard
-    /// or judged. An instrument plugged in goes to the first of them. Not saved. A new list whenever it changes.
+    /// The players without an instrument (they joined without one, or put theirs down): they get a part and a view,
+    /// nothing is heard or judged. An instrument that appears goes to the first of them. Not saved. A new list
+    /// whenever it changes.
     /// </summary>
     public IReadOnlyList<Profile> Guests => _guests;
     /// <summary>
@@ -54,7 +56,7 @@ public sealed class SettingsStore
     /// A new list whenever it changes.
     /// </summary>
     public IReadOnlyList<Profile> Players => _playing;
-    /// <summary>Whether another player can join (<see cref="AddGuest"/>).</summary>
+    /// <summary>Whether another player can join (<see cref="AddPlayer"/>).</summary>
     public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && _profiles.Any(p => _playing.All(x => x.Id != p.Id));
     /// <summary>What playing a song reads every frame, for everyone.</summary>
     public ISessionSettings Session { get; }
@@ -78,31 +80,118 @@ public sealed class SettingsStore
     public NeckSettings NeckOf(int player) => (uint)player < (uint)_seats.Count ? _seats[player].Gear.Guitar.Neck : DefaultNeck;
     public static NeckSettings DefaultNeck { get; } = new();
 
-    /// <summary>Adds a profile that isn't playing to the session, without an input (<see cref="Guests"/>).</summary>
-    public void AddGuest(string profileId)
+    /// <summary>
+    /// A profile joins the session (docs/flows.md, "Who plays"). It takes the first instrument that is there and
+    /// that nobody plays; without one it watches along until it chooses one (<see cref="SetGear"/>).
+    /// </summary>
+    public void AddPlayer(string profileId)
     {
         if (_frozen || !CanAddPlayer || FindProfile(profileId) is null || _playing.Any(p => p.Id == profileId)) return;
         _guestIds = [.. _guestIds, profileId];
-        if (Reseat()) Touch(Machine);
+        var free = _seats.Count < EngineAbi.MaxInputs
+            ? Machine.Gears.FirstOrDefault(g => g.Standby && Available(g) && _seats.All(s => !s.Gear.SharesInputWith(g)))
+            : null;
+        var joined = Reseat();
+        if (free is not null) SetGear(profileId, free.Id);
+        else if (joined) Touch(Machine);
+    }
+
+    /// <summary>A player leaves the session. Their instrument stays there for someone else.</summary>
+    public void RemovePlayer(string profileId)
+    {
+        if (_frozen || _playing.All(p => p.Id != profileId)) return;
+        _guestIds = [.. _guestIds.Where(id => id != profileId)];
+        _order.Remove(profileId);
+        if (_seats.FirstOrDefault(s => s.Profile.Id == profileId) is { } seat) Set(seat.Gear with { Standby = true });
+        else if (Reseat()) Touch(Machine);
+    }
+
+    /// <summary>Two profiles trade their places in the session's order (one that isn't in it takes the other's).</summary>
+    private void Trade(string a, string b)
+    {
+        int at = _order.IndexOf(a), bt = _order.IndexOf(b);
+        if (at >= 0) _order[at] = b;
+        if (bt >= 0) _order[bt] = a;
+    }
+
+    /// <summary>Whether a gear can be played now: it has a way into the computer and that is there.</summary>
+    public bool Available(Gear gear) => gear.HasConnection && PluggedIn(gear);
+
+    /// <summary>Counts up whenever the devices that are there change (what <see cref="Available"/> answers from).</summary>
+    public int DevicesVersion { get; private set; }
+
+    /// <summary>
+    /// A player's instrument: <paramref name="gearId"/>, or none (null: they watch along). An instrument someone
+    /// else plays is swapped for the player's own; other gears on the chosen one's input are put down.
+    /// </summary>
+    public void SetGear(string profileId, string? gearId)
+    {
+        if (_frozen || _playing.All(p => p.Id != profileId)) return;
+        var mine = _seats.FirstOrDefault(s => s.Profile.Id == profileId)?.Gear;
+        var guests = _guestIds.Where(id => id != profileId).ToList();
+        if (gearId is null)
+        {
+            if (mine is null) return;
+            _guestIds = [.. guests, profileId];
+            Set(mine with { Standby = true });
+            return;
+        }
+        if (Machine.FindGear(gearId) is not { } chosen || !Available(chosen) || chosen.Id == mine?.Id) return;
+        // Whoever plays it takes the player's own, when that can be played beside the chosen one.
+        var other = _seats.FirstOrDefault(s => s.Gear.Id == chosen.Id)?.Profile.Id;
+        var swap = other is not null && mine is not null && !mine.SharesInputWith(chosen);
+        if (other is not null && !swap) guests.Add(other);
+        var gears = new List<Gear>(Machine.Gears.Count);
+        foreach (var g in Machine.Gears)
+        {
+            if (g.Id == chosen.Id) gears.Add(g with { Standby = false, Profile = profileId });
+            else if (g.Id == mine?.Id) gears.Add(swap ? g with { Standby = false, Profile = other! } : g with { Standby = true });
+            else if (!g.Standby && g.SharesInputWith(chosen))
+            {
+                // One gear per input: its player goes on without an instrument.
+                if (_seats.FirstOrDefault(x => x.Gear.Id == g.Id) is { } displaced) guests.Add(displaced.Profile.Id);
+                gears.Add(g with { Standby = true });
+            }
+            else gears.Add(g);
+        }
+        if (mine is null && _seats.Count >= EngineAbi.MaxInputs && other is null) return;
+        _guestIds = [.. guests.Distinct()];
+        Set(Machine with { Gears = gears });
     }
 
     /// <summary>
-    /// Puts another profile where a guest is: one that sits on a seat or is another guest swaps with it, one that
-    /// isn't playing takes its place.
+    /// Who plays a gear: a profile (it joins the session if it isn't in it), or nobody (null: the gear is put down
+    /// and its player goes on without an instrument).
+    /// </summary>
+    public void SetPlayer(Gear gear, string? profileId)
+    {
+        if (_frozen) return;
+        if (profileId is null)
+        {
+            if (_seats.FirstOrDefault(s => s.Gear.Id == gear.Id) is { } seat) SetGear(seat.Profile.Id, null);
+            else if (!gear.Standby) Set(gear with { Standby = true });
+            return;
+        }
+        if (FindProfile(profileId) is null) return;
+        if (_playing.All(p => p.Id != profileId))
+        {
+            if (_playing.Count >= EngineAbi.MaxInputs) return;
+            _guestIds = [.. _guestIds, profileId];
+            Reseat();
+        }
+        SetGear(profileId, gear.Id);
+    }
+
+    /// <summary>
+    /// Puts another profile where a player without an instrument is: one that plays an instrument or is another
+    /// such player swaps with it, one that isn't playing takes its place.
     /// </summary>
     public void SetGuest(string guestId, string profileId)
     {
         if (_frozen || guestId == profileId || !_guestIds.Contains(guestId) || FindProfile(profileId) is null) return;
         if (_seats.FirstOrDefault(s => s.Profile.Id == profileId) is { } seat) { Assign(seat.Index, guestId); return; }
         _guestIds = [.. _guestIds.Select(id => id == guestId ? profileId : id == profileId ? guestId : id)];
-        if (Reseat()) Touch(Machine);
-    }
-
-    /// <summary>Takes a guest out of the session.</summary>
-    public void RemoveGuest(string profileId)
-    {
-        if (_frozen || !_guestIds.Contains(profileId)) return;
-        _guestIds = [.. _guestIds.Where(id => id != profileId)];
+        Trade(guestId, profileId);
         if (Reseat()) Touch(Machine);
     }
 
@@ -195,13 +284,20 @@ public sealed class SettingsStore
         return true;
     }
 
-    /// <summary>A new gear on an input, in use there (the others on that input go on standby).</summary>
+    /// <summary>
+    /// A new gear on an input. It is played at once when nobody plays yet or a player waits for an instrument;
+    /// otherwise it is there for a player to choose (<see cref="SetGear"/>).
+    /// </summary>
     public Gear AddGear(string device, int channel, Music.Instrument? instrument = null, string? name = null)
     {
         var gear = NewGear(Machine.Gears, device, channel, instrument ?? Music.Instrument.Guitar, name, auto: false);
-        Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.SharesInputWith(gear) ? g with { Standby = true } : g), gear] });
+        gear = gear with { Standby = !Wanted(Machine.Gears) || _seats.Any(s => s.Gear.SharesInputWith(gear)) };
+        Set(Machine with { Gears = [.. Machine.Gears, gear] });
         return Machine.FindGear(gear.Id)!;
     }
+
+    /// <summary>Whether a gear that appears is played without being chosen: nobody plays an instrument yet, or a player has none.</summary>
+    private bool Wanted(IReadOnlyList<Gear> gears) => _guestIds.Count > 0 || !gears.Any(g => !g.Standby && Available(g));
 
     private static Gear NewGear(IReadOnlyList<Gear> gears, string device, int channel, Music.Instrument instrument, string? name, bool auto)
     {
@@ -214,16 +310,6 @@ public sealed class SettingsStore
     }
 
     public void RemoveGear(string id) => Set(Machine with { Gears = [.. Machine.Gears.Where(g => g.Id != id)] });
-
-    /// <summary>
-    /// Takes a gear out of use: it gives up its seat until it is used again (<see cref="Use"/>). The way out for a
-    /// gear that can't be unplugged (the computer's own keys).
-    /// </summary>
-    public void SetAside(Gear gear) => Set(gear with { Standby = true });
-
-    /// <summary>Makes a gear the one in use on its input.</summary>
-    public void Use(Gear gear) =>
-        Set(Machine with { Gears = [.. Machine.Gears.Select(g => g.Id == gear.Id ? g with { Standby = false } : g.SharesInputWith(gear) ? g with { Standby = true } : g)] });
 
     /// <summary>
     /// The tuner found a gear in a tuning (before a song): remembered, and the gear's tuning from now on. A tuning
@@ -258,6 +344,7 @@ public sealed class SettingsStore
         if (mine.Profile.Id == profileId) return;
         // A guest takes the seat; whoever sat there waits as a guest in their place.
         if (_guestIds.Contains(profileId)) _guestIds = [.. _guestIds.Select(id => id == profileId ? mine.Profile.Id : id)];
+        Trade(mine.Profile.Id, profileId);
         var gears = Machine.Gears.Select(g => g.Id == mine.Gear.Id ? g with { Profile = profileId } : g).ToList();
         foreach (var other in _seats)
             if (other.Index != seat && other.Profile.Id == profileId)
@@ -274,6 +361,7 @@ public sealed class SettingsStore
         var list = inputs.ToList();
         if (_inputs is not null && _inputs.SequenceEqual(list)) return;
         _inputs = list;
+        DevicesVersion++;
         if (Reseat()) Touch(Machine);
     }
 
@@ -283,6 +371,7 @@ public sealed class SettingsStore
         var list = ids.ToList();
         if (_noteDevices is not null && _noteDevices.SequenceEqual(list)) return;
         _noteDevices = list;
+        DevicesVersion++;
         if (Reseat()) Touch(Machine);
     }
 
@@ -303,7 +392,7 @@ public sealed class SettingsStore
             // A device made for this without a gear yet: here is its gear.
             foreach (var (id, description) in _inputs)
                 if (Gear.IsKnownDevice(id, description) && gears.All(g => g.Audio.Device != id))
-                    gears = [.. gears, NewGear(gears, id, 0, Music.Instrument.Guitar, null, auto: true)];
+                    gears = [.. gears, NewGear(gears, id, 0, Music.Instrument.Guitar, null, auto: true) with { Standby = !Wanted(gears) }];
         }
 
         // Who sits: frozen, the same gears as before; else every gear that is plugged in and in use on its input.
@@ -322,6 +411,10 @@ public sealed class SettingsStore
                 if (PluggedIn(g)) sitting.Add(g);
             }
         }
+
+        // In the order the players joined (a gear nobody of the session played yet comes last).
+        if (!_frozen && sitting.Count > 1)
+            sitting = [.. sitting.OrderBy(g => _order.IndexOf(g.Profile) is >= 0 and var at ? at : int.MaxValue)];
 
         // A profile each: the one the gear had, unless an earlier seat has it; else a guest waiting for an input; else
         // one nobody sits with; else a new one.
@@ -356,7 +449,10 @@ public sealed class SettingsStore
         var changed = created || !ReferenceEquals(gears, machine.Gears) || seats.Count != _seats.Count;
         for (var k = 0; !changed && k < seats.Count; k++)
             changed = !ReferenceEquals(seats[k].Gear, _seats[k].Gear) || !ReferenceEquals(seats[k].Profile, _seats[k].Profile);
-        if (changed || guestsChanged) _playing = [.. seats.Select(s => s.Profile), .. _guests];
+        if (changed || guestsChanged) _playing = [.. seats.Select(s => s.Profile), .. guestsChanged ? guests : _guests];
+        _order.RemoveAll(id => seats.All(x => x.Profile.Id != id) && !guestIds.Contains(id));
+        foreach (var seat in seats) if (!_order.Contains(seat.Profile.Id)) _order.Add(seat.Profile.Id);
+        foreach (var id in guestIds) if (!_order.Contains(id)) _order.Add(id);
         if (!changed) return guestsChanged;
         if (!ReferenceEquals(gears, machine.Gears))
         {

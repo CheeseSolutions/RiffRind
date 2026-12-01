@@ -51,10 +51,11 @@ public sealed class EngineSessionTests : IDisposable
         Assert.Equal(128, _engine.Starts[^1].Frames);
         Assert.Single(_stopping); // whoever reads a tap was told first
 
-        // A new gear without an input: nobody new sits, nothing restarts. With an input it gets a seat.
+        // A new gear adds nobody and restarts nothing, with an input or without. A player who joins takes it.
         var gear = _settings.AddGear("", 0);
-        Assert.Equal(2, _engine.Starts.Count);
         _settings.Set(gear.OnInput("mic", gear.Audio.Channel));
+        Assert.Equal(2, _engine.Starts.Count);
+        _settings.AddPlayer(_settings.AddProfile().Id);
         Assert.Equal(2, _engine.Starts[^1].InputCount);
         Assert.Equal(["Player 1", "Player 2"], _settings.Seats.Select(s => s.Profile.Name));
     }
@@ -88,6 +89,7 @@ public sealed class EngineSessionTests : IDisposable
     {
         _settings.Set(_settings.Seats[0].Gear.WithGain(3));
         _settings.Set(_settings.AddGear("mic", 0).WithGain(-3));
+        _settings.AddPlayer(_settings.AddProfile().Id);
         _settings.Set(_settings.Machine with { OutputVolumeDb = -6 });
         _engine.Params.Clear();
         _session.ApplyLevels();
@@ -95,7 +97,7 @@ public sealed class EngineSessionTests : IDisposable
     }
 
     [Fact]
-    public void Plugging_a_known_cable_in_seats_it_and_restarts_and_a_frozen_table_waits()
+    public void A_known_cable_plugged_in_is_there_for_the_next_player_and_a_frozen_table_waits()
     {
         _session.Start();
         _settings.SeatsFrozen = true; // a song is being played
@@ -103,6 +105,9 @@ public sealed class EngineSessionTests : IDisposable
         Assert.Single(_engine.Starts);
         Assert.Single(_settings.Seats);
         _settings.SeatsFrozen = false;
+        // Its gear is there; it is played once a player joins.
+        Assert.Single(_settings.Seats);
+        _settings.AddPlayer(_settings.AddProfile().Id);
         Assert.Equal(2, _engine.Starts[^1].InputCount);
         Assert.True(_settings.Seats[1].Gear.Auto);
 

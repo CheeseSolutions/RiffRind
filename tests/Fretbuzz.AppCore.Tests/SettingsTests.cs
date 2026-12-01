@@ -77,15 +77,19 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void A_gear_that_is_plugged_in_sits_with_a_profile_of_its_own()
+    public void Players_join_by_hand_and_take_the_instruments_that_are_there()
     {
         var store = new SettingsStore(_paths);
         store.AddGear("cable", 0);
         store.AddGear("interface", 0);
         store.AddGear("interface", 1, Instrument.Bass);
+        // The first instrument is played at once; the others are there to be chosen, and add nobody.
+        Assert.Equal(["Guitar"], store.Seats.Select(s => s.Gear.Name));
+        Assert.Single(store.Players);
+        store.AddPlayer(store.AddProfile().Id);
+        store.AddPlayer(store.AddProfile().Id);
         Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
         Assert.Equal(["Guitar", "Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
-        Assert.Equal(3, store.Profiles.Count);
         Assert.Equal(2, store.AudioJudge(2).Input);
 
         // Only what is there sits; the others keep their gear and their profile for when they are back.
@@ -94,10 +98,55 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(["Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
         Assert.Equal(-1, store.AudioJudge(2).Input);
         store.SetInputs([("interface", "Interface"), ("cable", "Cable")]);
-        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name).Order());
 
         var loaded = Reloaded(store);
         Assert.Equal(["Player 1", "Player 2", "Player 3"], loaded.Seats.Select(s => s.Profile.Name));
+    }
+
+    [Fact]
+    public void A_player_chooses_any_instrument_that_is_there_or_none_and_leaves_by_hand()
+    {
+        var store = new SettingsStore(_paths);
+        store.SetInputs([("cable", "Cable")]);
+        var guitar = store.AddGear("cable", 0);
+        var keys = store.AddGear("", 0, Instrument.Keyboard);
+        store.SetNoteDevices([keys.Keys.Device]);
+        var first = store.Players[0].Id;
+        Assert.Equal([guitar.Id], store.Seats.Select(s => s.Gear.Id)); // the keyboard added nobody
+        Assert.True(store.Available(store.Machine.FindGear(keys.Id)!));
+
+        // Player 1 changes to the keyboard: the guitar is put down, nobody else appears.
+        store.SetGear(first, keys.Id);
+        Assert.Equal([keys.Id], store.Seats.Select(s => s.Gear.Id));
+        Assert.Equal([first], store.Players.Select(p => p.Id));
+
+        // A second player takes what is free; choosing the other's instrument swaps the two.
+        var second = store.AddProfile("Anna").Id;
+        store.AddPlayer(second);
+        Assert.Equal([(first, keys.Id), (second, guitar.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        store.SetGear(second, keys.Id);
+        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+
+        // No instrument: still in the session, watching along; then an instrument again.
+        store.SetGear(first, null);
+        Assert.Equal([second, first], store.Players.Select(p => p.Id));
+        Assert.Equal([first], store.Guests.Select(p => p.Id));
+        store.SetGear(first, guitar.Id);
+        Assert.Equal(2, store.Seats.Count);
+
+        // Leaving: the instrument stays there for whoever wants it, and comes back with nobody after a restart.
+        store.RemovePlayer(second);
+        Assert.Equal([first], store.Players.Select(p => p.Id));
+        Assert.True(store.Available(store.Machine.FindGear(keys.Id)!));
+        Assert.Equal([guitar.Id], Reloaded(store).Seats.Select(s => s.Gear.Id));
+
+        // From the gear's side: who plays it.
+        store.SetPlayer(store.Machine.FindGear(keys.Id)!, second);
+        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        store.SetPlayer(store.Machine.FindGear(keys.Id)!, null);
+        Assert.Equal([guitar.Id], store.Seats.Select(s => s.Gear.Id));
+        Assert.Equal([second], store.Guests.Select(p => p.Id));
     }
 
     [Fact]
@@ -123,11 +172,18 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         var guitar = store.AddGear("cable", 0);
         var bass = store.AddGear("cable", 0, Instrument.Bass);
-        Assert.Equal("Bass", Assert.Single(store.Seats).Gear.Name); // the newest is the one in use
-        Assert.Equal("Player 1", store.Seats[0].Profile.Name);
-        store.Use(store.Machine.FindGear(guitar.Id)!);
-        Assert.Equal("Guitar", Assert.Single(store.Seats).Gear.Name);
-        Assert.True(store.Machine.FindGear(bass.Id)!.Standby);
+        Assert.Equal("Guitar", Assert.Single(store.Seats).Gear.Name); // the one being played stays
+        var player = store.Seats[0].Profile.Id;
+        store.SetGear(player, bass.Id);
+        Assert.Equal("Bass", Assert.Single(store.Seats).Gear.Name);
+        Assert.True(store.Machine.FindGear(guitar.Id)!.Standby);
+        // A second player can't play the other gear of the same cable beside it: the first goes on without.
+        var anna = store.AddProfile("Anna").Id;
+        store.AddPlayer(anna);
+        Assert.Single(store.Seats);
+        store.SetGear(anna, bass.Id);
+        Assert.Equal([(anna, bass.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        Assert.Equal([player], store.Guests.Select(p => p.Id));
     }
 
     [Fact]
@@ -136,6 +192,7 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         store.AddGear("a", 0);
         store.AddGear("b", 0);
+        store.AddPlayer(store.AddProfile().Id);
         var (first, second) = (store.Seats[0].Profile.Id, store.Seats[1].Profile.Id);
         store.Assign(0, second);
         Assert.Equal([second, first], store.Seats.Select(s => s.Profile.Id));
@@ -165,8 +222,8 @@ public sealed class SettingsTests : IDisposable
         var ben = store.AddProfile("Ben");
         Assert.True(store.CanAddPlayer);
 
-        store.AddGuest(anna.Id);
-        store.AddGuest(seated); // already playing: nothing happens
+        store.AddPlayer(anna.Id);
+        store.AddPlayer(seated); // already playing: nothing happens
         Assert.Equal([anna.Id], store.Guests.Select(p => p.Id));
         Assert.Equal([seated, anna.Id], store.Players.Select(p => p.Id));
         Assert.Equal(-1, store.AudioJudge(1).Input); // nothing heard, nothing judged
@@ -184,8 +241,8 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal([anna.Id, ben.Id], store.Seats.Select(s => s.Profile.Id));
         Assert.Empty(store.Guests);
 
-        store.AddGuest(seated);
-        store.RemoveGuest(seated);
+        store.AddPlayer(seated);
+        store.RemovePlayer(seated);
         Assert.Equal(2, store.Players.Count);
         Assert.Empty(Reloaded(store).Guests); // the session only
     }

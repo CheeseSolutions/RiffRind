@@ -21,8 +21,8 @@ Decisions: the sound is made in the engine ([ADR 0023](adr/0023-note-sources.md)
 
 To try it: Gear → Add a gear → Instrument: Keyboard. Then Songs → Keyboard demo → Play or Practice.
 
-A keyboard on the computer's keys can't be unplugged, so it leaves the session by a button: "Remove" under its
-seat on the main menu, or Gear → "In use" (which also brings it back; `SettingsStore.SetAside` / `Use`).
+A keyboard gear adds no player by itself: a player chooses it as their instrument on the main menu (or Gear →
+"Played by"), like any gear (docs/flows.md, "Who plays").
 
 The window asks for typed characters only while a text field is edited (`GameWindow.TextInput`). It used to ask
 always; an input method that listens can keep held letters to itself, which is the suspected cause of the user's

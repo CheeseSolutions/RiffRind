@@ -34,7 +34,7 @@ public sealed class KeyboardGearTests
     }
 
     [Fact]
-    public void A_keyboard_that_cannot_be_unplugged_is_set_aside_and_used_again()
+    public void A_keyboard_that_cannot_be_unplugged_is_put_down_and_taken_up_again()
     {
         var store = new SettingsStore(_paths);
         var notes = new NoteInputs(store);
@@ -42,12 +42,12 @@ public sealed class KeyboardGearTests
         notes.Add(device);
         Keyboard(store, NoteDevices.PcKeyboard);
         notes.Update();
-        Assert.Single(store.Seats);
-        store.SetAside(store.Seats[0].Gear);
+        var player = Assert.Single(store.Seats).Profile.Id;
+        store.SetGear(player, null);
         notes.Update();
         Assert.Empty(store.Seats);
         Assert.Null(device.Sink); // its keys are nobody's notes
-        store.Use(store.Machine.FindGear("keys")!);
+        store.SetGear(player, "keys");
         notes.Update();
         Assert.Single(store.Seats);
         Assert.NotNull(device.Sink);

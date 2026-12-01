@@ -37,7 +37,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     private IGearSection? _section;
     private InstrumentKind? _sectionOf;
     private string[] _inputIds = [], _inputNames = [], _channels = [], _states = [];
-    private bool _shares;
+    private string[] _players = [];
 
     private AppHost App => shell.App;
     private string T(string key) => shell.T(key);
@@ -146,26 +146,26 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
         _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
-        _shares = Shares(gear);
+        _players = [T("gear.playedby.nobody"), .. settings.Profiles.Select(p => p.Name)];
     }
 
-    private bool Shares(Gear gear) => gear.HasConnection && App.Settings.Machine.Gears.Any(g => g.Id != gear.Id && g.SharesInputWith(gear));
-
-    /// <summary>Whether the gear plays: one of several on an input, or one that can't be unplugged to leave.</summary>
-    private void DrawInUse(Gui ui, Gear gear)
+    /// <summary>Who plays the gear: nobody, or a profile (it joins the session with it; whoever had it goes on without).</summary>
+    private void DrawPlayedBy(Gui ui, Gear gear, Seat? seat)
     {
-        var inUse = !gear.Standby;
-        if (!ui.Toggle(T("gear.inuse"), ref inUse)) return;
-        if (inUse) App.Settings.Use(gear); else App.Settings.SetAside(gear);
+        var settings = App.Settings;
+        var profiles = settings.Profiles;
+        var who = 0;
+        for (var i = 0; seat is not null && i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) who = i + 1;
+        ui.BeginDisabled(settings.SeatsFrozen || !settings.Available(gear));
+        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
+        ui.EndDisabled();
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
     {
-        if (SeatOf(seats, gear) is { } seat) return $"{T("gear.state.in")} · {seat.Profile.Name}";
+        if (SeatOf(seats, gear) is { } seat) return shell.T("gear.state.played", ("player", seat.Profile.Name));
         if (!gear.HasConnection) return T("gear.state.noinput");
-        if (gear.Standby) return T(Shares(gear) ? "gear.state.standby" : "gear.state.aside");
-        var there = gear.ReportsNotes ? App.Notes.Devices.Any(d => d.Id == gear.Keys.Device) : devices.Any(d => d.Direction == DeviceDirection.Input && d.Id == gear.Audio.Device);
-        return T(there ? "gear.state.waiting" : "gear.state.out");
+        return T(App.Settings.Available(gear) ? "gear.state.free" : "gear.state.out");
     }
 
     private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
@@ -175,7 +175,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
 
         if (Instruments.Of(gear).ListenedTo) DrawAudioInput(ui, gear, seat);
-        else DrawInUse(ui, gear); // it can't be unplugged to leave
+        DrawPlayedBy(ui, gear, seat);
 
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
@@ -202,7 +202,6 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             var channel = Math.Clamp(gear.Audio.Channel, 0, _channels.Length - 1);
             if (ui.Choice(T("settings.channel"), ref channel, _channels)) settings.Set(gear.OnInput(gear.Audio.Device, channel));
         }
-        if (_shares) DrawInUse(ui, gear);
         if (seat is not null)
         {
             // The level as the engine sees it, -60 to 0 dBFS.

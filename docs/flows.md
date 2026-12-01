@@ -15,16 +15,23 @@ older builds are simply not read.
 - Several gears may share an input (a guitar and a bass on one cable); one of them is in use per input.
 - A gear is created by itself for a device that is obviously meant for this (a Real Tone Cable). Anything else
   (an audio interface, later a microphone) is added by hand in Gear.
-- A **seat** is a gear that is plugged in, with the profile playing it. Up to four. Seats are worked out from the
-  device list every couple of seconds; while a song is played they are frozen.
-- Profiles are exclusive: a seat has one profile, a profile sits on one seat. A gear remembers its profile. A
-  second gear gets "Player 2" created for it. Choosing a taken profile on a seat swaps the two.
-- A **guest** is a profile added to the session by hand ("Add player" on the main menu) without an input
-  (user's decision, 2026-11-25: seats stay automatic, but players can also be added explicitly, which a
-  microphone-based input will need later). A guest gets a part and a view; nothing is heard or judged. An
-  instrument plugged in goes to the first guest before a new profile is created. Guests last for the run of the
-  app. The **players** are the seats' profiles, then the guests, four at most; Songs and Play have one part and
-  one view per player.
+- **Players are added and removed by hand** (user's decision, 2026-12-01, replacing "seats are automatic": a
+  gear that appeared by itself, a keyboard on the computer's keys, added a player nobody could remove). "Add
+  player" picks a profile not playing (or makes a new one); "Remove player" takes one out; the last one stays.
+- **Each player chooses an instrument** from every gear that is there now, or none. One that another player has
+  is swapped for the player's own. Without an instrument a player watches along: a part and a view, nothing heard
+  or judged (the code calls them guests).
+- A gear that appears is played without being chosen only when nobody plays an instrument yet (the first cable)
+  or a player waits without one. Otherwise it is there to be chosen and adds nobody. A player who joins takes the
+  first free one.
+- A **seat** is a player with a gear that is there: seat k is engine input k. Up to four. The players are the
+  seats in the order they joined, then those without an instrument. While a song is played all of this is frozen.
+- Profiles are exclusive. Choosing a taken profile on a player's row swaps the two. A gear remembers who plays it
+  (`Gear.Profile`) and whether anyone does (`Gear.Standby`): that is what a restart brings back; players without
+  an instrument last for the run of the app. A gear pulled out takes its player out of the session until it is
+  back.
+- Code: `SettingsStore.AddPlayer` / `RemovePlayer` / `SetGear(profile, gear or null)` / `SetPlayer(gear, profile
+  or null)` / `Available(gear)`.
 - Tones are a library of named chains (Studio), independent of profiles. A gear's tone outside songs is the
   machine's default (clean) unless the gear names another one.
 - Latency is measured per output. The strum calibration measures the whole loop (cable in → speaker out); the
@@ -35,10 +42,10 @@ older builds are simply not read.
 Left: **Play · Studio · Tuner · Profiles · Gear · Settings · Quit**. (A "Continue" with the last song was removed
 at the user's request, 2026-11-25: picking a song or a practice stretch should be quick from Play itself.)
 
-Right, always: the seats, seen from the player: who plays (the profile; it swaps when taken), the instrument (the
-gears on that input; picking another puts the current one on standby), its tone and a level meter. The choices
-are dropdowns. Under them the guests (player dropdown, no instrument, Remove) and "Add player" (the profiles not
-playing). Strum to see which seat is yours. With no gear plugged in it says how to get one.
+Right, always: who plays. Per player: the profile (it swaps when taken), the instrument (every gear that is there,
+or "No instrument"; one that someone else plays says who, and choosing it swaps), with an instrument its tone and
+a level meter, and "Remove player". Under them "Add player". The choices are dropdowns. Strum to see which row is
+yours. Gear → a gear's page has the same choice from the other side ("Played by").
 
 Every seat's gear plays its tone, so a plugged-in guitar is heard at once.
 
