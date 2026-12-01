@@ -65,7 +65,7 @@ internal sealed class LookScreen : IScreen
 
         // The demo for the gear's instrument, going round; one passage alone when one is chosen.
         var strings = gear is null ? 6 : Math.Clamp(settings.Machine.TuningOf(gear).StringCount, 4, 8);
-        var played = Instruments.Of(Instrument.Guitar).PlayedBy(profile, settings.Machine);
+        var played = Instruments.Of(Instrument.Guitar).PlayedBy(profile, settings.Machine, gear);
         if (_chart is null || strings != _strings || played != _played)
         {
             var song = DemoChart.Build(_strings = strings);
@@ -117,10 +117,9 @@ internal sealed class LookScreen : IScreen
 
     // A preset's measures as settings, to read on the sliders: worked out once per neck.
     private NeckSettings? _measuredOf, _measured;
-    private NeckSettings Measured(Gear gear)
+    private NeckSettings Measured(NeckSettings neck)
     {
-        var neck = gear.Guitar.Neck;
-        if (!ReferenceEquals(neck, _measuredOf)) _measured = Necks.Measures(_measuredOf = neck, Necks.Shape(neck, gear));
+        if (!ReferenceEquals(neck, _measuredOf)) _measured = Necks.Measures(_measuredOf = neck, Necks.Shape(neck));
         return _measured!;
     }
 
@@ -184,21 +183,22 @@ internal sealed class LookScreen : IScreen
         var preset = Necks.PresetIndex(neck); // past the presets: custom
         if (ui.Dropdown(_shell.T("look.neck.shape"), ref preset, _necks))
         {
-            // A preset is used as it is; "custom" starts from the neck that was showing.
-            if (preset < presets.Count) Set(neck with { Preset = presets[preset].Id });
-            else Set(Measured(gear) with { Preset = NeckSettings.Custom });
+            // A preset is used as it is, and the gear takes its scale length; "custom" starts from the neck that was showing.
+            if (preset < presets.Count) settings.Set(gear.WithNeckPreset(presets[preset].Id, presets[preset].ScaleLengthMm));
+            else Set(Measured(neck) with { Preset = NeckSettings.Custom });
         }
         float frets = neck.Frets;
         if (ui.Slider(_shell.T("profiles.frets"), ref frets, NeckSettings.MinFrets, NeckSettings.MaxFrets, 1, "0")) Set(neck with { Frets = (int)MathF.Round(frets) });
-        // How far apart the frets are drawn: a real neck's (of its scale length, below) or toward the classic highway's wider ones.
+        // The neck from nut to bridge (the fingering is planned for it), and how far apart its frets are drawn: as
+        // far as they are, or toward the classic highway's wider ones.
+        var scaleLength = neck.ScaleLengthMm;
+        if (ui.Slider(_shell.T("look.neck.scale"), ref scaleLength, NeckSettings.MinScaleMm, NeckSettings.MaxScaleMm, 1f, "0", " mm")) Set(neck with { ScaleLengthMm = scaleLength });
         var widening = neck.FretWidening * 100;
         if (ui.Slider(_shell.T("look.neck.frets.wide"), ref widening, 0, 100, 25, "0", "%")) Set(neck with { FretWidening = widening / 100 });
 
         // The measures: a preset's own (to read), or the custom neck's (to change).
-        var shown = neck.IsCustom ? neck : Measured(gear);
+        var shown = neck.IsCustom ? neck : Measured(neck);
         ui.BeginDisabled(!neck.IsCustom);
-        var scaleLength = shown.ScaleLengthMm;
-        if (ui.Slider(_shell.T("look.neck.scale"), ref scaleLength, NeckSettings.MinScaleMm, NeckSettings.MaxScaleMm, 1f, "0", " mm")) Set(neck with { ScaleLengthMm = scaleLength });
         var flat = shown.NutRadiusMm <= 0 && shown.BridgeRadiusMm <= 0;
         if (ui.Toggle(_shell.T("look.neck.flat"), ref flat)) Set(neck with { NutRadiusMm = flat ? 0 : 12 * Inch, BridgeRadiusMm = flat ? 0 : 12 * Inch });
         ui.BeginDisabled(flat);

@@ -32,11 +32,14 @@ public sealed record NeckSettings
     public float CurveScale { get; set; } = 4f;
     /// <summary>The neck's frets (a chart that goes higher gets more).</summary>
     public int Frets { get; set; } = 22;
-    /// <summary>Nut to bridge in mm (a Les Paul's 24.75", a Stratocaster's 648, a bass's 864): how far apart a real
-    /// neck's frets are. A measure like the others: a preset has its own, this is the custom neck's.</summary>
+    /// <summary>
+    /// Nut to bridge in mm (a Les Paul's 24.75", a Stratocaster's 648, a bass's 864): how far apart the neck's frets
+    /// are. The gear's own whichever shape it names (choosing a preset sets it to that neck's): the highway spaces its
+    /// frets by it and the fingering is planned for it.
+    /// </summary>
     public float ScaleLengthMm { get; set; } = DefaultScaleMm;
-    /// <summary>The default preset's scale length (a Les Paul's 24.75").</summary>
-    public const float DefaultScaleMm = 628.65f;
+    /// <summary>The default preset's scale length (a Les Paul's).</summary>
+    public const float DefaultScaleMm = (float)Music.Guitar.HandReach.GibsonScale;
     /// <summary>How the frets are spaced on the highway: 0 as on the real neck (the default), 1 as on the classic
     /// highway (wider, narrowing less up the neck).</summary>
     public float FretWidening { get; set; }

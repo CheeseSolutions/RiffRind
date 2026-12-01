@@ -76,15 +76,15 @@ public sealed record Gear
         };
 
     /// <summary>
-    /// The scale length on this gear of a neck that measures <paramref name="guitarScaleMm"/> on a guitar: neck presets
-    /// are described as a guitar's, and a bass's neck of the same make is longer by as much as basses are (a Fender's
-    /// 25.5" becomes 34").
+    /// The gear with the neck shape <paramref name="preset"/>, which measures <paramref name="guitarScaleMm"/> from nut
+    /// to bridge on a guitar: neck presets are described as a guitar's, and a bass's neck of the same make is longer by
+    /// as much as basses are (a Fender's 25.5" becomes 34").
     /// </summary>
-    public float ScaleOf(float guitarScaleMm) => guitarScaleMm * StandardScale(Instrument) / StandardScale(Instrument.Guitar);
+    public Gear WithNeckPreset(string preset, float guitarScaleMm) =>
+        WithNeck(Guitar.Neck with { Preset = preset, ScaleLengthMm = guitarScaleMm * StandardScale(Instrument) / StandardScale(Instrument.Guitar) });
 
     /// <summary>The usual scale length of <paramref name="instrument"/> in mm.</summary>
-    public static float StandardScale(Instrument instrument) =>
-        (float)(instrument == Instrument.Bass ? Music.Guitar.HandReach.BassScale : Music.Guitar.HandReach.GuitarScale);
+    public static float StandardScale(Instrument instrument) => (float)Music.Guitar.HandReach.UsualScale(instrument);
 
     /// <summary>The gear in <paramref name="tuning"/>; a preset's instrument comes with it (a custom tuning keeps the gear's).</summary>
     public Gear WithTuning(Tuning tuning) =>

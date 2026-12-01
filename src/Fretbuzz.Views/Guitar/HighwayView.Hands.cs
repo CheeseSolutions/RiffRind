@@ -229,7 +229,7 @@ public sealed partial class HighwayView
                 if (g < f) before += w;
             }
             // (Alone in its fret: where that finger comes down, the index furthest behind the wire.)
-            var alone = Music.Guitar.FretHand.PlaceInFret(f + 1, RealNeck.FretWidth(MathF.Max(1, finger.Fret), Options.Neck.ScaleLengthMm));
+            var alone = Music.Guitar.FretHand.PlaceInFret(f + 1, Music.Guitar.HandReach.FretWidth(Options.Neck.ScaleLengthMm, MathF.Max(1, finger.Fret)));
             var share = float.Lerp(alone, float.Lerp(0.3f, 0.88f, same > 1 ? Math.Min(before / (same - 1), 1) : 0), Math.Clamp(same - 1, 0, 1));
             // Beside a full barre the hand is bound to the barre's fret: the barring finger lies right behind its wire,
             // the others come down nearer the middle of their frets, as far as they get from there.
@@ -815,7 +815,7 @@ public sealed partial class HighwayView
     /// the highway's frets as a hand reaches a real neck's (low on the neck about 1.6, at the 12th fret 1.9: the
     /// highway's frets narrow less than a real neck's).
     /// </summary>
-    private float Stretch(float fret) => _fretScale.Width(fret) / ((float)RealNeck.FretWidth(fret, Options.Neck.ScaleLengthMm) * FrettingScale);
+    private float Stretch(float fret) => _fretScale.Width(fret) / ((float)Music.Guitar.HandReach.FretWidth(Options.Neck.ScaleLengthMm, fret) * FrettingScale);
 
     /// <summary>How much of the stretch the fingers' width is spared (0: they widen with the whole hand, 1: they
     /// keep their width while the palm and the gaps between them widen).</summary>

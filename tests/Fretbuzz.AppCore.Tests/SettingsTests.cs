@@ -38,14 +38,14 @@ public sealed class SettingsTests : IDisposable
         var support = Instruments.Of(Instrument.Bass);
         var profile = store.Profiles[0];
         Assert.True(support.PickOrFingers);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, "song|Bass").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").GuitarPlucking);
         store.Set(store.Machine.WithFingerstyle("song|Lead", true).WithFingerstyle("song|Bass", true).WithFingerstyle("song|Bass", true));
         Assert.Equal(["song|Bass", "song|Lead"], store.Machine.Fingerstyle);
         var loaded = Reloaded(store);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, "song|Bass").GuitarPlucking);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, "song|Rhythm").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").GuitarPlucking);
         // No song's part (a lesson, the Look screen's demo): a pick.
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine).GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).GuitarPlucking);
         loaded.Set(loaded.Machine.WithFingerstyle("song|Bass", false));
         Assert.Equal(["song|Lead"], loaded.Machine.Fingerstyle);
     }
@@ -215,13 +215,19 @@ public sealed class SettingsTests : IDisposable
     {
         // The default: a real neck's spacing, a Les Paul's 24.75".
         Assert.Equal((0f, 24.75f * 25.4f), (new NeckSettings().FretWidening, new NeckSettings().ScaleLengthMm), new Cmp());
-        var guitar = new Gear { Instrument = Instrument.Guitar };
-        Assert.Equal(648f, guitar.ScaleOf(648), 3);
-        // A bass's neck of the same make is a bass's length: Fender's 25.5" is 34"; a custom neck's own length follows.
-        var bass = guitar.WithNeck(new NeckSettings { Preset = NeckSettings.Custom, ScaleLengthMm = 648 }).WithInstrument(Instrument.Bass);
-        Assert.Equal(864f, bass.ScaleOf(648), 3);
+        var support = Instruments.Of(Instrument.Guitar);
+        var guitar = support.NewGear(Instrument.Guitar).WithNeckPreset("strat", 648);
+        Assert.Equal(("strat", 648f), (guitar.Guitar.Neck.Preset, guitar.Guitar.Neck.ScaleLengthMm));
+        // A bass's neck of the same make is a bass's length: Fender's 25.5" is 34". A new bass has a bass's neck too.
+        var bass = guitar.WithInstrument(Instrument.Bass);
         Assert.Equal(864f, bass.Guitar.Neck.ScaleLengthMm, 3);
+        Assert.Equal(864f, bass.WithNeckPreset("strat", 648).Guitar.Neck.ScaleLengthMm, 3);
         Assert.Equal(648f, bass.WithInstrument(Instrument.Guitar).Guitar.Neck.ScaleLengthMm, 3);
+        Assert.True(support.NewGear(Instrument.Bass).Guitar.Neck.ScaleLengthMm > 800);
+        // The fingering is planned for the neck in the player's hands; without a gear, for the part's usual one.
+        var profile = new Profile();
+        Assert.Equal(864.0, support.PlayedBy(profile, new MachineSettings(), bass).GuitarScaleMm!.Value, 3);
+        Assert.Null(support.PlayedBy(profile, new MachineSettings(), null).GuitarScaleMm);
     }
 
     private sealed class Cmp : IEqualityComparer<(float, float)>

@@ -10,9 +10,11 @@ namespace Fretbuzz.Charts;
 /// <see cref="GuitarHand"/>, <see cref="GuitarStyle"/>: the hand a guitar chart's fingering is planned for and the
 /// school it fingers by (<see cref="GuitarChart.Hand"/>, <see cref="GuitarChart.Style"/>; null: a medium hand, rock);
 /// <see cref="GuitarPlucking"/>: a pick or the fingers, as chosen for the part (not the player's: it is here because
-/// charts that differ in it can't be shared either).
+/// charts that differ in it can't be shared either); <see cref="GuitarScaleMm"/>: the scale length of the neck the
+/// player holds (<see cref="GuitarChart.ScaleLength"/>; null: the usual one of the part's instrument).
 /// </summary>
-public sealed record PlayedBy(HandSize? GuitarHand = null, FingeringStyle? GuitarStyle = null, Guitar.Hands.PluckChoice GuitarPlucking = Guitar.Hands.PluckChoice.Pick)
+public sealed record PlayedBy(HandSize? GuitarHand = null, FingeringStyle? GuitarStyle = null, Guitar.Hands.PluckChoice GuitarPlucking = Guitar.Hands.PluckChoice.Pick,
+    double? GuitarScaleMm = null)
 {
     public static PlayedBy Anyone { get; } = new();
 }
@@ -22,7 +24,7 @@ public static class ChartFactory
 {
     public static Chart Make(Song song, Part part, PlayedBy? player = null) => part switch
     {
-        GuitarPart guitar => new GuitarChart(song, guitar, player?.GuitarHand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Pick),
+        GuitarPart guitar => new GuitarChart(song, guitar, player?.GuitarHand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Pick, player?.GuitarScaleMm),
         _ => new Chart(song, part) { PlayedBy = player ?? PlayedBy.Anyone },
     };
 }

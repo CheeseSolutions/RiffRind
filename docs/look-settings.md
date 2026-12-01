@@ -162,16 +162,26 @@ repaired).
 The frets are drawn as far apart as a real neck's (the user's decision after seeing Hurricane both ways): the
 default of "Frets drawn wider" is 0 %; 100 % is the classic highway (wider, narrowing less up the neck).
 
-How far apart a real neck's frets are is its scale length, a measure of the neck's shape like the radius: a preset
-has its own (`NeckShape.ScaleLengthMm`: Les Paul 24.75", classical 650 mm, the others Fender's 25.5"), a custom neck
-takes the "Scale length" slider (shown with the other measures, to read for a preset). Presets describe a guitar's
-neck; on a bass the same neck is longer by as much as basses are (`Gear.ScaleOf`: 25.5" becomes 34", a Les Paul's
-24.75" becomes 33"), and a custom neck's length follows when the gear changes instrument.
+How far apart a real neck's frets are is its scale length, and that is the gear's own
+(`NeckSettings.ScaleLengthMm`, the "Scale length" slider): the one number the highway spaces its frets by and the
+fingering is planned for. Choosing a neck shape sets it to that neck's (`NeckShape.ScaleLengthMm`: Les Paul 24.75",
+classical 650 mm, the others Fender's 25.5"; the figures are `HandReach`'s constants); the slider changes it for
+any shape (a baritone, a short scale). Presets describe a guitar's neck: on a bass the same neck is longer by as
+much as basses are (`Gear.WithNeckPreset`: 25.5" becomes 34", a Les Paul's 24.75" becomes 33"), a new bass gets
+such a neck, and the length follows when a gear changes instrument.
 
-Not changed: the fingering planner's reach still counts with 648 mm on a guitar and 864 mm on a bass
-(`HandReach`), whatever the gear's neck (3 % between a Les Paul and a Stratocaster). A `machine.json` written
-before this keeps its saved 100 % (nothing is migrated): set the slider to 0 on the Look screen.
+The planner reads it: `PlayedBy.GuitarScaleMm` (from the seat's gear, `GuitarSupport.PlayedBy`) →
+`GuitarChart.ScaleLength` → `HandReach`. It is the neck in the player's hands, whichever instrument the part was
+written for; without a gear (tools, tests, the sync screen) it is the usual one of the part's instrument
+(`HandReach.UsualScale`: 648 or 864 mm). Nothing in the plan assumes a fixed neck any more: fret widths and how
+many fingertips a fret holds are the reach's (`HandReach.FretWidth`/`Fingertips`; `RealNeck` keeps only the heel's
+fret), so a bass's bend helpers count with a bass's frets. Measured (`tools/Fretbuzz.Takes --fingering ... --score
+--scale <mm>`): the sample blind 83.18 % at 648 mm (83.17 before: the bass's frets), 83.21 % at 628.65;
+Hurricane's lead 95.81 % at both.
+
+A `machine.json` written before this keeps its saved 100 % and 648 mm (nothing is migrated): set the sliders on
+the Look screen.
 
 Stills: `tools/Fretbuzz.Shots --only frets`; a song either way with `--song <file> --at ... --widening 0..1`.
-Hurricane's lead with the default neck (`--check`): 0 out of shape, 0 off-fret, 892 jerks (1367 with the classic
-frets: shifts are shorter), 136 snaps.
+Stills of a song are fingered for the neck they draw. Hurricane's lead with the default neck (`--check`): 0 out of
+shape, 0 off-fret, 887 jerks (1367 with the classic frets: shifts are shorter), 138 snaps.

@@ -218,7 +218,7 @@ public sealed partial class HandIntent
     /// <summary>
     /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, on the
     /// same string, as players do (more strength, more control): right behind the bending finger in its own fret
-    /// where the fret has room for them (<see cref="RealNeck.Fingertips"/>: the fingers close together push best), else a fret
+    /// where the fret has room for them (<see cref="HandReach.Fingertips"/>: the fingers close together push best), else a fret
     /// lower. Only fingers that have nothing else to do around the bend help (the next free one down, then the one
     /// below it); they press and let go with the bending finger, and go with the string (the highway pushes every
     /// finger on it).
@@ -227,7 +227,7 @@ public sealed partial class HandIntent
     /// before joins a long bend when it is done there. A note that slides into its bend takes its helpers along; a
     /// long vibrato is backed like a bend.
     /// </summary>
-    private static void AddHelpers(List<FingerHold>[] holds, GuitarNote[] notes)
+    private static void AddHelpers(List<FingerHold>[] holds, GuitarNote[] notes, HandReach reach)
     {
         bool Free(List<FingerHold> list, double from, double to)
         {
@@ -258,7 +258,7 @@ public sealed partial class HandIntent
                 for (var g = f - 1; g >= 0 && helped < Helpers; g--)
                 {
                     // (At the first fret they crowd into it: there is no fret below.)
-                    if (there >= RealNeck.Fingertips(fret) && fret > 1) (fret, there) = (fret - 1, 0);
+                    if (there >= reach.Fingertips(fret) && fret > 1) (fret, there) = (fret - 1, 0);
                     there++;
                     var from = hold.Start;
                     if (!Free(holds[g], hold.Start - HelperBefore, end + HelperAfter))

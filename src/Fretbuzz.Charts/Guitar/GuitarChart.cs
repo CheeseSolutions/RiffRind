@@ -42,18 +42,23 @@ public sealed class GuitarChart : Chart
     /// <summary>The size of the hand the fingering is planned for, on the part's instrument (<see cref="HandReach"/>;
     /// null: a medium hand).</summary>
     public HandSize? Hand { get; }
+    /// <summary>Nut to bridge, in millimetres, of the neck the fingering is planned for: the player's own, or the
+    /// usual one of the part's instrument (<see cref="HandReach.UsualScale"/>).</summary>
+    public double ScaleLength { get; }
     /// <summary>The school the fingering follows (<see cref="FingeringStyle"/>; null: rock).</summary>
     public FingeringStyle? Style { get; }
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
     /// <param name="style">See <see cref="Style"/>.</param>
+    /// <param name="scaleLength">The player's neck (<see cref="ScaleLength"/>); null: the instrument's usual.</param>
     /// <param name="plucking">A pick or the fingers, where the chart doesn't mark plucking fingers (<see cref="Hands.Plucking"/>).</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick) : base(song, track, new GuitarTheory(song, track))
+    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick, double? scaleLength = null) : base(song, track, new GuitarTheory(song, track))
     {
         Track = track;
         Hand = hand;
         Style = style;
-        PlayedBy = new PlayedBy(hand, style, plucking);
+        ScaleLength = scaleLength ?? HandReach.UsualScale(track.Instrument);
+        PlayedBy = new PlayedBy(hand, style, plucking, scaleLength);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];
@@ -84,7 +89,7 @@ public sealed class GuitarChart : Chart
         // (Under a capo the strings are open at its fret: those notes take no finger, as the theory has them.)
         var fretted = track.Capo > 0 ? [.. Notes.Select(n => n.Fret <= track.Capo ? n with { Fret = 0 } : n)] : Notes;
         Fingering = FingeringPlanner.Plan(fretted, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
-            reach: HandReach.Of(track.Instrument, hand), style: style);
+            reach: HandReach.Of(ScaleLength, hand), style: style);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         // (The classical school plucks the classical way on any guitar; else the instrument decides.)
         Plucking = new Plucking(Notes, Chords, Beats, NextOnString, Strings, track.Instrument, track.Kind, plucking,

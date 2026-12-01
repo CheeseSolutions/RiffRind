@@ -11,8 +11,14 @@ public enum HandSize { Small, Medium, Large }
 /// </summary>
 public sealed record HandReach
 {
-    /// <summary>Scale lengths (nut to bridge, millimetres): a guitar's 25.5 inches, a bass's 34.</summary>
-    public const double GuitarScale = 648, BassScale = 864;
+    /// <summary>Scale lengths (nut to bridge, millimetres): a guitar's usual 25.5 inches (Fender's), a bass's 34;
+    /// Gibson's shorter 24.75 inches, a classical guitar's 650 mm.</summary>
+    public const double GuitarScale = 648, BassScale = 864, GibsonScale = 628.65, ClassicalScale = 650;
+    /// <summary>The usual scale length of <paramref name="instrument"/>: what a plan counts with when nobody says
+    /// which neck it is played on.</summary>
+    public static double UsualScale(Instrument instrument) => instrument == Instrument.Bass ? BassScale : GuitarScale;
+    /// <summary>How wide a fingertip pressing a string is, millimetres.</summary>
+    public const double FingertipWidth = 10.5;
 
     /// <summary>The string's length the frets are laid out on.</summary>
     public double ScaleLength { get; private init; } = GuitarScale;
@@ -21,7 +27,7 @@ public sealed record HandReach
     /// <summary>A medium hand on a guitar.</summary>
     public static HandReach Guitar { get; } = new();
 
-    public static HandReach Of(Instrument instrument, HandSize? size = null) => Of(instrument == Instrument.Bass ? BassScale : GuitarScale, size);
+    public static HandReach Of(Instrument instrument, HandSize? size = null) => Of(UsualScale(instrument), size);
     public static HandReach Of(double scaleLength, HandSize? size = null) => new() { ScaleLength = scaleLength, Size = size ?? HandSize.Medium };
 
     /// <summary>From the index fingertip to the little finger's at full stretch (millimetres): a medium hand spans
@@ -47,6 +53,14 @@ public sealed record HandReach
     /// <summary>How far a fret's wire is from the nut on a string of <paramref name="scale"/> (the same unit).</summary>
     public static double Wire(double scale, double fret) => scale * (1 - Math.Pow(2, -fret / 12));
     public double Wire(double fret) => Wire(ScaleLength, fret);
+
+    /// <summary>The width of fret <paramref name="fret"/>'s space (between its wire and the one before) on a string of <paramref name="scale"/>.</summary>
+    public static double FretWidth(double scale, double fret) => Wire(scale, fret) - Wire(scale, fret - 1);
+    public double FretWidth(double fret) => FretWidth(ScaleLength, fret);
+
+    /// <summary>How many fingertips fit side by side in fret <paramref name="fret"/>'s space (on a guitar: three up to
+    /// the 3rd fret, two up to the 10th).</summary>
+    public int Fingertips(int fret) => Math.Max(1, (int)(FretWidth(fret) / FingertipWidth));
 
     /// <summary>How far apart along the string fingertips on two frets are.</summary>
     public double Apart(int fretA, int fretB) => Math.Abs(Wire(fretB) - Wire(fretA));

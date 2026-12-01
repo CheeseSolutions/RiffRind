@@ -15,7 +15,8 @@ public sealed class GuitarSupport : InstrumentSupport
     public override InstrumentKind Kind => InstrumentKind.Guitar;
 
     public override Gear NewGear(Instrument instrument) =>
-        new() { Instrument = instrument, Guitar = new GuitarSetup { TuningId = Gear.StandardTuning(instrument).Id } };
+        new Gear { Instrument = instrument, Guitar = new GuitarSetup { TuningId = Gear.StandardTuning(instrument).Id } }
+            .WithNeckPreset(NeckSettings.DefaultPreset, NeckSettings.DefaultScaleMm); // (as long as that neck is on the instrument)
 
     public override bool PlaysAsSetUp(MachineSettings machine, Gear gear, PartSummary part) =>
         machine.PlaysAsTuned(gear, part.Instrument, part.Tuning);
@@ -29,9 +30,11 @@ public sealed class GuitarSupport : InstrumentSupport
         return roles.Count > 0 ? 0 : -1;
     }
 
-    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, string? partKey = null) =>
+    // (The fingering is planned for the neck the player holds, whichever instrument the part was written for.)
+    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) =>
         new(profile.Guitar.Hand, Music.Guitar.FingeringStyle.Find(profile.Guitar.Style),
-            partKey is not null && machine.PlaysFingerstyle(partKey) ? Charts.Guitar.Hands.PluckChoice.Fingers : Charts.Guitar.Hands.PluckChoice.Pick);
+            partKey is not null && machine.PlaysFingerstyle(partKey) ? Charts.Guitar.Hands.PluckChoice.Fingers : Charts.Guitar.Hands.PluckChoice.Pick,
+            gear?.Guitar.Neck.ScaleLengthMm);
 
     public override bool PickOrFingers => true;
 

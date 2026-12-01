@@ -97,7 +97,7 @@ if (only == "anatomy")
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };
-var charts = new Dictionary<(int Strings, bool Fingers), GuitarChart>();
+var charts = new Dictionary<(int Strings, bool Fingers, float Scale), GuitarChart>();
 
 if (Value("--song") is { } songPath)
 {
@@ -105,11 +105,12 @@ if (Value("--song") is { } songPath)
     var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
-    var played = new GuitarChart(song, track);
     var look = new Look() with { LowStringOnTop = !args.Contains("--low-bottom") };
     // --widening 0..1: how far the frets are drawn wider than the neck's own (1 the classic highway, 0 a real neck, the default).
     if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
     look.Apply(options);
+    // (Fingered for the neck that is drawn, as the game does for a gear's.)
+    var played = new GuitarChart(song, track, scaleLength: look.Neck.ScaleLengthMm);
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
     {
@@ -301,11 +302,12 @@ foreach (var group in groups)
     foreach (var shot in group.Shots)
     {
         var look = shot.Look;
-        if (!charts.TryGetValue((look.Strings, look.Fingers), out var chart))
+        if (!charts.TryGetValue((look.Strings, look.Fingers, look.Neck.ScaleLengthMm), out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[(look.Strings, look.Fingers)] = chart = new GuitarChart(song, song.GuitarParts()[0],
-                plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick);
+            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm)] = chart = new GuitarChart(song, song.GuitarParts()[0],
+                plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
+                scaleLength: look.Neck.ScaleLengthMm);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

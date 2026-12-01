@@ -33,7 +33,7 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
 
     /// <summary>Nut to bridge in millimetres, on a guitar (Fender's 25.5" unless the neck has its own; a bass's 34"
     /// is 864): how far apart the frets are.</summary>
-    public float ScaleLengthMm { get; init; } = 25.5f * Inch;
+    public float ScaleLengthMm { get; init; } = (float)Music.Guitar.HandReach.GuitarScale;
 
     /// <summary>How the frets are spaced along the highway (<see cref="FretScale.Of"/>): 0 as on the real neck, 1 as
     /// on the classic highway (wider, and narrowing less up the neck).</summary>
@@ -49,7 +49,7 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
 
     /// <summary>A Les Paul: 43 mm nut (about 35 mm from E to E), a Tune-o-matic's 10.4 mm at the bridge, 12" radius,
     /// Gibson's shorter 24.75" scale.</summary>
-    public static NeckShape LesPaul { get; } = new("Les Paul (12\")", 7.0f, 10.4f, 12 * Inch, 12 * Inch, 22f) { Id = "lespaul", ThickerAtTwelfthMm = 3f, ScaleLengthMm = 24.75f * Inch };
+    public static NeckShape LesPaul { get; } = new("Les Paul (12\")", 7.0f, 10.4f, 12 * Inch, 12 * Inch, 22f) { Id = "lespaul", ThickerAtTwelfthMm = 3f, ScaleLengthMm = (float)Music.Guitar.HandReach.GibsonScale };
 
     /// <summary>A Stratocaster: 42 mm nut, 10.5 mm saddles, the round 9.5" board, a slimmer neck.</summary>
     public static NeckShape Strat { get; } = new("Stratocaster (9.5\")", 7.0f, 10.5f, 9.5f * Inch, 9.5f * Inch, 21f) { Id = "strat" };
@@ -61,7 +61,7 @@ public sealed record NeckShape(string Name, float NutGapMm, float BridgeGapMm, f
     public static NeckShape Compound { get; } = new("Compound (10\"-16\")", 7.0f, 10.5f, 10 * Inch, 16 * Inch, 20f) { Id = "compound" };
 
     /// <summary>A classical guitar: a wide, flat board on a thick neck, a 650 mm scale.</summary>
-    public static NeckShape Classical { get; } = new("Classical (flat)", 8.6f, 11.6f, float.PositiveInfinity, float.PositiveInfinity, 24f) { Id = "classical", Profile = NeckProfile.D, ThickerAtTwelfthMm = 1f, ScaleLengthMm = 650f };
+    public static NeckShape Classical { get; } = new("Classical (flat)", 8.6f, 11.6f, float.PositiveInfinity, float.PositiveInfinity, 24f) { Id = "classical", Profile = NeckProfile.D, ThickerAtTwelfthMm = 1f, ScaleLengthMm = (float)Music.Guitar.HandReach.ClassicalScale };
 
     /// <summary>The highway before necks had a shape: parallel strings on a flat board.</summary>
     public static NeckShape Flat { get; } = new("Flat", 7.0f, 7.0f, float.PositiveInfinity, float.PositiveInfinity) { Id = "flat" };
