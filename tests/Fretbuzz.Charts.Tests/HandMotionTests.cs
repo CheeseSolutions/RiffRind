@@ -495,4 +495,47 @@ public class DemoChartTests
         Assert.Equal(3, pose[1].String, 3);
         Assert.Equal(1, pose[1].Press);
     }
+
+    /// <summary>A double-stop bend (two strings at one fret under the ring finger, both bent): the fingers behind
+    /// lie across the same two strings and push with it (docs/fingering.md, section 3).</summary>
+    [Fact]
+    public void A_bend_over_two_strings_is_helped_by_fingers_across_both()
+    {
+        GuitarNote Bent(int s) => new(1, s, 7) { Finger = 3, Chord = 0, Sustain = 1.5, MaxBend = 0.5f, Bend = [new BendPoint(1.3, 0.5f)] };
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [Bent(3), Bent(4)] };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        var pose = new HandPose();
+        chart.Hands.At(1.6, ref pose);
+        Assert.Equal(1, pose[2].Barre, 3);
+        for (var helper = 0; helper < 2; helper++)
+        {
+            Assert.Equal(1, pose[helper].Press);
+            Assert.Equal(pose[2].String, pose[helper].String, 3);
+            Assert.Equal(1, pose[helper].Barre, 3);
+            Assert.InRange(pose[helper].Fret, 5, 7);
+        }
+    }
+
+    /// <summary>A finger still on the note before a long bend comes behind the bending finger once it is done there.</summary>
+    [Fact]
+    public void A_busy_finger_joins_a_long_bend_when_it_is_free()
+    {
+        var track = new GuitarPart
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes =
+            [
+                new GuitarNote(0.8, 3, 5) { Finger = 1, Sustain = 0.2 },
+                new GuitarNote(1, 3, 7) { Finger = 3, Sustain = 1.5, MaxBend = 1, Bend = [new BendPoint(1.3, 1)] },
+            ],
+        };
+        var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        var helpers = chart.Fingering.Intent.Holds[0].Where(h => h.Supports).ToArray();
+        var helper = Assert.Single(helpers);
+        Assert.InRange(helper.Start, 1.0, 1.4);
+        var pose = new HandPose();
+        chart.Hands.At(2.0, ref pose);
+        Assert.Equal(1, pose[0].Press);
+        Assert.Equal(3, pose[0].String, 3);
+    }
 }

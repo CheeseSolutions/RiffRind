@@ -108,6 +108,15 @@ the thumb, and are divided on holding a chord under an arpeggio (hold and let ri
   rocks; **[EST]** fingers reach from the knuckle for a string or two, the arm moves the hand for more.
 - **Bends and rock vibrato**: the wrist and forearm turn, the fingers keep their shape, supporters stay behind on
   the string [F]. Classical vibrato rocks along the string. No measured rates or amplitudes for guitar were found.
+- **Bends over two strings** (added 2026-12-01 after the user's report on Hurricane's last bend; the first round
+  of research had nothing on them and the plan gave such a bend no supporters). A double-stop bend is most often one
+  finger, usually the ring finger, laid across both strings (Guitar Player, "String Bending: The One-Hour Workout"
+  [S]; a finger per string is the other way: Premier Guitar, "Twang 101: Bending Double Stops" [S]); the middle and
+  index line up behind it and push as for any bend [S]; both strings travel together and stay parallel [S]. A unison
+  bend holds the higher string with the index, which stays put, and bends the lower string with the ring finger
+  backed by the middle (MusicRadar, Guitar Player [S]); an oblique bend holds its still note with the ring or little
+  finger. Built: a bending finger across strings gets helpers across the same strings; a finger busy until the bend
+  starts joins a long bend when it is done. **[EST]**: when it joins (0.15 s after, if 0.4 s of bend remain).
 - **Barres**: the index rolled about 30° onto its bony side, tight to the wire, the thumb low, the wrist dropped
   [S]; a hinge barre pivots at the index's middle joint [F]; small barres of two to four strings can guide a shift.
 - **Not found** (all **[EST]** in the code): landing order in a chord in ms, a shift's speed profile, grip angles,
