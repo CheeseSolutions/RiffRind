@@ -162,9 +162,9 @@ public class PluckingTests
         Assert.Equal(1, pose[finger].Touch, 2);
         Assert.Equal(5, pose[finger].String, 2);
         Assert.Equal(0, pose[finger].Pull);
-        p.At(2.05, ref pose);
+        p.At(2.051, ref pose);
         Assert.Equal(1, pose[finger].Pull, 2);
-        Assert.Equal(0, pose[finger].Touch);
+        Assert.Equal(0, pose[finger].Touch, 2);
         p.At(2.6, ref pose);
         Assert.Equal(0, pose[finger].Pull, 2);
         // And the hand takes up its pick for a stretch that is picked, ahead of it.

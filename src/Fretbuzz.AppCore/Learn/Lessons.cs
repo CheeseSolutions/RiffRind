@@ -48,6 +48,7 @@ public static class Lessons
             {
                 ShowFretNumbersOnNotes = forced.FretNumbers ?? guitar.ShowFretNumbersOnNotes,
                 FingerNumbers = forced.FingerNumbers ?? guitar.FingerNumbers,
+                PluckMarks = forced.PluckMarks ?? guitar.PluckMarks,
                 GhostHands = forced.GhostHands ?? guitar.GhostHands,
                 ScalePositions = forced.ScalePositions ?? guitar.ScalePositions,
                 ScaleDegrees = forced.ScaleDegrees ?? guitar.ScaleDegrees,

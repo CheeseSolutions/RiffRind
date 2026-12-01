@@ -151,6 +151,8 @@ internal sealed class LookScreen : IScreen
         if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Guitar = p.Guitar with { Hand = reach == 0 ? null : (Music.Guitar.HandSize)(reach - 1) } });
         var fingers = view.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
+        var plucks = view.PluckMarks;
+        if (ui.Toggle(_shell.T("look.pluckmarks"), ref plucks)) Set(view with { PluckMarks = plucks });
         var press = view.StringPress;
         if (ui.Toggle(_shell.T("look.press"), ref press)) Set(view with { StringPress = press });
         var bends = view.StringBends;

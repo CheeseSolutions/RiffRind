@@ -103,6 +103,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         _options.Facing = view.Guitar.Facing == AppCore.NeckFacing.Toward ? Views.Guitar.NeckFacing.Toward : Views.Guitar.NeckFacing.Away;
         _options.Hands = view.Guitar.GhostHands;
         _options.FingerNumbers = view.Guitar.FingerNumbers;
+        _options.PluckMarks = view.Guitar.PluckMarks;
         _options.Ringing = view.Guitar.RingingStrings;
         _options.StringBends = view.Guitar.StringBends;
         _options.StringPress = view.Guitar.StringPress;

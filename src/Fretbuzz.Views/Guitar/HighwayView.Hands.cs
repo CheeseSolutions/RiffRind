@@ -381,6 +381,7 @@ public sealed partial class HighwayView
             DrawPluckingHand(n, bass, _pickPose, pickX - Mirror * PluckInside);
             _pickPlace = HandPlacement.Lerp(_pluckPlace, _pickPlace, (float)Easing.Smooth(_pickPose.Pick));
         }
+        if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
         // The heel pushes the strings in (drawn next frame: the strings are drawn before the hands).
         (_heelAlong, _heelPress) = (Mirror * heel.X, mute * _handPresence);
         if (mute > 0.01f)
@@ -491,10 +492,16 @@ public sealed partial class HighwayView
             var off = MathF.Max(1 - finger.Touch, 0) * (1 - finger.Pull * rests) * PluckHover;
             return new Vector3(atX, y, LineZ(atX, y)) + away * (radius + off);
         }
+        Vector3 On(in PluckFinger finger, float atX)
+        {
+            var y = RowHeight(Math.Clamp(finger.String, 0, strings - 1), strings, atX);
+            return new Vector3(atX, y, LineZ(atX, y));
+        }
         for (var f = 0; f < 3; f++)
         {
             var at = frame.At(_hand.KnuckleAt(f)).X;
             ref readonly var finger = ref f == 0 ? ref pose.Index : ref f == 1 ? ref pose.Middle : ref pose.Ring;
+            _pluckAt[f + 1] = On(finger, at);
             HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, Tip(finger, at, _hand.Bones(f).AtTip * scale, -1), out posture[f], Vector3.Normalize(volar - forward * 0.4f), finger.Touch);
         }
         // The little finger goes with the ring finger; braced, both lie out toward the top.
@@ -504,9 +511,39 @@ public sealed partial class HighwayView
         posture.Little = FingerAngles.Lerp(posture.Little, braced, pose.Braced);
         // The thumb: ahead of the fingers, on the bass strings.
         var thumbX = frame.At(_hand.KnuckleAt(0)).X - Mirror * (ThumbAhead * scale);
+        _pluckAt[0] = On(pose.Thumb, thumbX);
         HandSolver.Oppose(_hand, frame, Tip(pose.Thumb, thumbX, _hand[HandAnatomy.Thumb].AtTip * scale, 1), out posture.Thumb);
         var arm = Vector3.Normalize(-forward + away * 0.3f);
         _pluckPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default);
+    }
+
+    private static readonly string[] PluckLetters = ["p", "i", "m", "a"];
+    private readonly Vector3[] _pluckAt = new Vector3[4];
+
+    /// <summary>
+    /// How the picking hand sounds what it plays, on white discs like the fretting fingers' numbers: a plucking
+    /// finger's letter on its string while it is planted and as it plucks, a pick's stroke as an arrow at the pick
+    /// while it goes through its strings (down: toward the highest string).
+    /// </summary>
+    private void DrawPluckMarks(int strings, float pickX, float onNeck)
+    {
+        var fingers = 1 - (float)Easing.Smooth(_pickPose.Pick);
+        for (var f = 0; f < 4 && fingers > 0.01f; f++)
+        {
+            ref readonly var finger = ref _pickPose[f];
+            var shown = (float)Easing.Smooth(MathF.Max(finger.Touch, finger.Pull) * 1.5f) * fingers * _handPresence;
+            if (shown <= 0.01f) continue;
+            var on = Math.Clamp((int)MathF.Round(finger.String), 0, strings - 1);
+            FingerLabel(PluckLetters[f], _pluckAt[f], _pluckAt[f], LabelRadius(on, strings, _pluckAt[f].X), shown);
+        }
+        var stroke = (float)Easing.Smooth(_pickPose.Through * 1.5f) * (1 - fingers) * (1 - onNeck) * _handPresence;
+        if (stroke <= 0.01f || MathF.Abs(_pickPose.Swing) < 0.02f) return;
+        var row = Math.Clamp((int)MathF.Round(_pickPose.Row), 0, strings - 1);
+        // (Beside the pick, toward the neck: the pick itself stays in view.)
+        var x = pickX - Mirror * 0.45f;
+        var y = RowHeight(_pickPose.Row, strings, x);
+        var at = new Vector3(x, y, LineZ(x, y));
+        FingerLabel(_pickPose.Swing > 0 ? "↓" : "↑", at, at, LabelRadius(row, strings, x), stroke);
     }
 
     /// <summary>How much of a forearm is drawn before it has faded out (millimetres of hand).</summary>

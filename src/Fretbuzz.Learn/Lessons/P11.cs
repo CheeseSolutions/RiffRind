@@ -7,13 +7,13 @@ using static Fretbuzz.Learn.Lessons.Common;
 namespace Fretbuzz.Learn.Lessons;
 
 /// <summary>
-/// Technique unit 11: fingerstyle (docs/learn.md §4, P11). The ghost hands hold a pick and have no fingerstyle yet, so
-/// these lessons switch them off and say in words which finger takes which string; nothing checks the fingers, only the notes.
+/// Technique unit 11: fingerstyle (docs/learn.md §4, P11). The charts say which finger plucks each note, so the
+/// ghost hand plays with its fingers; nothing checks the player's fingers, only the notes.
 /// </summary>
 internal static class P11
 {
-    /// <summary>No ghost hands (they would hold a pick), fret numbers and the fretting fingers.</summary>
-    private static readonly LessonView Finger = new() { Theory = false, FretNumbers = true, GhostHands = false, FingerNumbers = true };
+    /// <summary>The ghost hands (the picking hand shows the fingers, each with its letter), fret numbers and the fretting fingers.</summary>
+    private static readonly LessonView Finger = new() { Theory = false, FretNumbers = true, GhostHands = true, FingerNumbers = true, PluckMarks = true };
 
     /// <summary>
     /// A chord laid out for the picking hand: the thumb's bass note and the note it alternates with, and the notes the
@@ -42,8 +42,15 @@ internal static class P11
         return new Voices(At(root), At(alt), [.. high.Select(At)]);
     }
 
-    private static void Pluck(GuitarChartBuilder chart, double beat, (int String, int Fret, int Finger) v, double beats) =>
+    /// <summary>A note of <paramref name="of"/>, plucked by the finger that has it: the thumb the bass and its
+    /// alternate, the fingers the high notes (the highest three a, m, i from the top; a bass's part isn't marked).</summary>
+    private static void Pluck(GuitarChartBuilder chart, double beat, Voices of, (int String, int Fret, int Finger) v, double beats)
+    {
         chart.Note(beat, v.String, v.Fret, beats, v.Finger, Stroke.Unknown, Technique.LetRing);
+        if (of.High.Length < 3 && v.Finger < 0) return;
+        var high = Array.IndexOf(of.High, v);
+        chart.Plucked(v == of.Bass || v == of.Alt || high < 0 ? Songs.Guitar.Pluck.Thumb : (Songs.Guitar.Pluck)((int)Songs.Guitar.Pluck.Ring - (of.High.Length - 1 - high)));
+    }
 
     /// <summary>p-i-m-a-m-i in 3/4, a bar per chord, every note ringing to the end of the bar.</summary>
     private static GuitarChartBuilder Pima(GuitarChartBuilder chart, GuitarContext c, string[] chords, double gap = 0)
@@ -53,11 +60,11 @@ internal static class P11
             var v = Lay(c, chords[bar]);
             int[] order = [0, 1, 2, 1, 0];
             var at = bar * 3.0;
-            Pluck(chart, at, v.Bass, 3);
+            Pluck(chart, at, v, v.Bass, 3);
             for (var k = 0; k < order.Length; k++)
             {
                 var high = v.High[Math.Min(order[k], v.High.Length - 1)];
-                Pluck(chart, at + 0.5 * (k + 1) + (k % 2 == 1 ? gap : 0), high, 3 - 0.5 * (k + 1));
+                Pluck(chart, at + 0.5 * (k + 1) + (k % 2 == 1 ? gap : 0), v, high, 3 - 0.5 * (k + 1));
             }
         }
         return chart;
@@ -89,7 +96,7 @@ internal static class P11
                 "guitar: p (thumb), i (index), m (middle), a (ring). The thumb plays the bass strings, the fingers the three highest " +
                 "strings, one each: i the lowest of them, a the highest.\n\n" +
                 "Rest the fingers lightly on their strings, the thumb out in front of them, and pull each string toward the palm " +
-                "with the fingertip (or nail). The ghost hands sit this unit out: they only know how to hold a pick.",
+                "with the fingertip (or nail). The ghost hand shows which finger takes which note.",
                 new NeckFigure(5, dots, Lit: [.. dots.Select(d => d.String)], Sound: b.Sound(bar))),
             .. OnBass(b, "bass", "On a bass",
                 "Bass players pluck with the fingers too, but differently: index and middle take turns on the same string. Here " +
@@ -119,8 +126,8 @@ internal static class P11
             var at = bar * 4.0;
             for (var k = 0; k < 4; k++)
             {
-                Pluck(chart, at + k + (k % 2 == 1 ? late : 0), k % 2 == 0 ? v.Bass : v.Alt, 1);
-                if (fingers && !c.IsBass) Pluck(chart, at + k + 0.5, k % 2 == 0 ? v.High[^1] : v.High[Math.Max(0, v.High.Length - 2)], 0.5);
+                Pluck(chart, at + k + (k % 2 == 1 ? late : 0), v, k % 2 == 0 ? v.Bass : v.Alt, 1);
+                if (fingers && !c.IsBass) Pluck(chart, at + k + 0.5, v, k % 2 == 0 ? v.High[^1] : v.High[Math.Max(0, v.High.Length - 2)], 0.5);
             }
         }
         return chart;
@@ -168,12 +175,12 @@ internal static class P11
         {
             var v = Lay(c, chords[bar]);
             var at = bar * 4.0;
-            Pluck(chart, at, v.Bass, 1);
-            Pluck(chart, at + flam, v.High[^1], 1);
-            Pluck(chart, at + 1, v.Alt, 1);
-            Pluck(chart, at + 2, v.Bass, 1);
-            foreach (var h in v.High) Pluck(chart, at + 2 + flam, h, 1);
-            Pluck(chart, at + 3, v.Alt, 1);
+            Pluck(chart, at, v, v.Bass, 1);
+            Pluck(chart, at + flam, v, v.High[^1], 1);
+            Pluck(chart, at + 1, v, v.Alt, 1);
+            Pluck(chart, at + 2, v, v.Bass, 1);
+            foreach (var h in v.High) Pluck(chart, at + 2 + flam, v, h, 1);
+            Pluck(chart, at + 3, v, v.Alt, 1);
         }
         return chart;
     }

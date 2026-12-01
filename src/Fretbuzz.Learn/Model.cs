@@ -74,6 +74,8 @@ public sealed record LessonView
 
     public bool? FretNumbers { get; init; }
     public bool? FingerNumbers { get; init; }
+    /// <summary>The picking hand's strokes and plucking fingers at the ghost hand.</summary>
+    public bool? PluckMarks { get; init; }
     public bool? GhostHands { get; init; }
     public bool? ScalePositions { get; init; }
     /// <summary>Chord names and keys (and with <see cref="Numerals"/> the degrees).</summary>
@@ -86,7 +88,7 @@ public sealed record LessonView
     /// <summary>The notes are hidden (transcribing by ear): the highway shows the neck and the beat only.</summary>
     public bool? HideNotes { get; init; }
 
-    public bool ForcesAnything => FretNumbers is not null || FingerNumbers is not null || GhostHands is not null
+    public bool ForcesAnything => FretNumbers is not null || FingerNumbers is not null || GhostHands is not null || PluckMarks is not null
         || ScalePositions is not null || Theory is not null || Numerals is not null || Tab is not null
         || ScaleDegrees is not null || HideNotes is not null;
 }

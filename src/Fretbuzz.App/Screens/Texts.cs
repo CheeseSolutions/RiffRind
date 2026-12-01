@@ -639,6 +639,7 @@ internal static class Texts
         ["look.facing.toward"] = "You (as in a mirror)",
         ["look.press"] = "Strings press down",
         ["look.fingernumbers"] = "Finger numbers",
+        ["look.pluckmarks"] = "Pick strokes and plucking fingers",
         ["look.scales"] = "Scale outlines",
         ["look.degrees"] = "Degrees on the scale outlines",
         ["look.bends"] = "Bends pull the strings",

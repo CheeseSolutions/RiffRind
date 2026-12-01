@@ -79,6 +79,9 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     /// <summary>Adds <paramref name="techniques"/> to the last note, which rings for its length.</summary>
     public GuitarChartBuilder With(Technique techniques) => Last(n => n with { Techniques = n.Techniques | techniques });
 
+    /// <summary>The last note is plucked with this finger of the picking hand (the ghost hand then plays with its fingers).</summary>
+    public GuitarChartBuilder Plucked(Pluck finger) => Last(n => n with { Pluck = finger });
+
     /// <summary>Notes one after the other from <paramref name="beat"/>, each <paramref name="beats"/> long; returns the beat after them.</summary>
     /// <param name="alternate">Picked down, up, down, up (else every note down).</param>
     public double Run(double beat, double beats, ReadOnlySpan<(int String, int Fret)> notes, bool alternate = false)

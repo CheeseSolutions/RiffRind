@@ -94,6 +94,8 @@ internal static class Catalog
         Run("prebend", "Pre-bend", 12.5, 12.6, 12.7, 12.8, 12.9, 13.0);
         Run("bend", "Bend with helper fingers", 9.0, 9.4, 9.8);
         Run("fingers", "Fingerstyle (thumb, index, middle)", 50.6, 50.95, 51.0, 51.04, 51.2, 51.25, 51.3, 51.5, 51.75);
+        RunWith(d with { PluckMarks = true }, "fingers", "Plucking fingers marked", 50.97, 51.02, 51.27, 51.45);
+        RunWith(d with { PluckMarks = true }, "scale", "Pick strokes marked", 41.0, 41.25);
         // The finger numbers without the hands: mid-fret, from the fingering plan.
         RunWith(d with { Hands = false }, "chord", "Finger numbers, no hands", 1.5);
         RunWith(d with { Hands = false }, "barre", "Finger numbers, no hands", 5.5);

@@ -148,7 +148,8 @@ public sealed partial class Plucking
             // (A brush goes over its strings first.)
             pose.String = float.Lerp(First(on), Last(on), on.Spread > 0 ? (float)Math.Clamp(u / on.Spread, 0, 1) : 1);
             var after = u - on.Spread;
-            pose.Touch = after < 0 ? 1 : 0;
+            // (The tip stays on the string until it has pulled through it.)
+            pose.Touch = after < 0 ? 1 : 1 - (float)Ease(after / PullThrough);
             pose.Pull = after < 0 ? 0 : after < PullThrough ? (float)Ease(after / PullThrough) : Style.RestStrokes ? 1 : 1 - (float)Ease((after - PullThrough) / PullBack);
         }
         if (!hasNext) return;

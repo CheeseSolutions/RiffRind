@@ -45,6 +45,8 @@ public sealed class ViewOptions
     /// <summary>Highway: the finger pressing each note as a number on a white disc: at the ghost hand's fingertip, or
     /// without the hands in the middle of the note's fret.</summary>
     public bool FingerNumbers { get; set; } = true;
+    /// <summary>Highway: at the picking hand, a pick's stroke as an arrow and the plucking finger as its letter (p, i, m, a).</summary>
+    public bool PluckMarks { get; set; }
     /// <summary>Highway: a string shimmers while its note sounds.</summary>
     public bool Ringing { get; set; } = true;
     /// <summary>Highway: bends and vibrato pull the string aside.</summary>

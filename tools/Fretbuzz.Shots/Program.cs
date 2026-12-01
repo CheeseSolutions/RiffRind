@@ -382,6 +382,7 @@ internal sealed record Look
     public bool LowStringOnTop { get; init; } = true;
     public bool Hands { get; init; } = true;
     public bool FingerNumbers { get; init; } = true;
+    public bool PluckMarks { get; init; }
     public bool Ringing { get; init; } = true;
     public bool Bends { get; init; } = true;
     public bool Press { get; init; } = true;
@@ -399,6 +400,7 @@ internal sealed record Look
         o.LowStringOnTop = LowStringOnTop;
         o.Hands = Hands;
         o.FingerNumbers = FingerNumbers;
+        o.PluckMarks = PluckMarks;
         o.Ringing = Ringing;
         o.StringBends = Bends;
         o.StringPress = Press;
@@ -419,6 +421,7 @@ internal sealed record Look
         if (!LowStringOnTop) parts.Add("low string at the bottom");
         if (!Hands) parts.Add("no hands");
         if (!FingerNumbers) parts.Add("no finger numbers");
+        if (PluckMarks) parts.Add("strokes and plucking fingers");
         if (!Ringing) parts.Add("no ringing");
         if (!Bends) parts.Add("no string bends");
         if (!Press) parts.Add("no pinch-in");
