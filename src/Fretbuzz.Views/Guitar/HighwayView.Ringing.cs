@@ -25,6 +25,56 @@ public sealed partial class HighwayView
     /// <summary>The longest piece of a ringing string: short enough that its swing and ripple look smooth.</summary>
     private const float RingPiece = 0.22f;
 
+    /// <summary>The softest and the hardest stroke's share of an ordinary one's swing.</summary>
+    private const float RingSoftest = 0.5f, RingHardest = 1.4f;
+    /// <summary>A pick or a fingertip pushes its string this far aside (world units, for an ordinary stroke: a real
+    /// string's 2 mm drawn as large as the action is) over this long before it lets go. [EST: Perez-Carrillo's
+    /// pressure phase has no published length.]</summary>
+    private const float PluckAside = 0.045f;
+    private const double PluckLoads = 0.04;
+    /// <summary>How far ahead of the time a strum's last string may be struck (half the widest strum).</summary>
+    private const double PluckAhead = 0.15;
+
+    /// <summary>Per string: how far the picking hand has it pushed aside now, where it sounds from (along the neck),
+    /// and where the hand plays (the hands', a frame late: the strings are drawn before them).</summary>
+    private float[] _plucks = new float[8], _pluckFrom = new float[8];
+    private float _pluckAlong;
+
+    /// <summary>
+    /// The strings about to be struck at <paramref name="time"/>: each is pushed aside the way the stroke goes (a
+    /// down stroke toward the higher strings, a finger toward the palm), further for a harder stroke, and let go at
+    /// its attack, from where it rings. A slap and a pop don't cross the string. Only with the hands that do it.
+    /// </summary>
+    private void StringPlucks(GuitarChart chart, double time)
+    {
+        if (_plucks.Length < chart.Strings) (_plucks, _pluckFrom) = (new float[chart.Strings], new float[chart.Strings]);
+        Array.Clear(_plucks);
+        if (!Options.Hands || _handPresence <= 0 || _pluckAlong <= 0) return;
+        var attacks = chart.Plucking.Attacks;
+        for (var i = chart.FirstNote(time); i < chart.Notes.Length; i++)
+        {
+            ref readonly var note = ref chart.Notes[i];
+            if (note.Time > time + PluckLoads + PluckAhead) break;
+            var by = chart.Plucking.AttackOf[i];
+            if (by < 0 || (uint)note.String >= (uint)chart.Strings || attacks[by].With is Charts.Guitar.Hands.PluckWith.Slap or Charts.Guitar.Hands.PluckWith.Pop) continue;
+            var u = 1 - (Charts.Guitar.Hands.Plucking.StruckAt(attacks[by], note.String) - time) / PluckLoads;
+            if (u <= 0 || u >= 1) continue;
+            var from = _fretScale.Wire(Math.Max(note.Fret, chart.Track.Capo));
+            if (_pluckAlong <= from + 0.2f) continue;
+            // (Down: toward the higher strings, whichever way they are drawn.)
+            var way = (attacks[by].Up ? -1 : 1) * (Options.LowStringOnTop ? -1 : 1);
+            (_plucks[note.String], _pluckFrom[note.String]) = (way * PluckAside * attacks[by].Force * (float)Easing.Smooth(u) * _handPresence, from);
+        }
+    }
+
+    /// <summary>How far string <paramref name="s"/> is pushed aside by the picking hand at <paramref name="along"/>:
+    /// straight from where it sounds to the pick and from the pick to the bridge.</summary>
+    private float Plucked(int s, float along)
+    {
+        if ((uint)s >= (uint)_plucks.Length || _plucks[s] == 0 || along <= _pluckFrom[s] || along >= _fretScale.Bridge) return 0;
+        return _plucks[s] * (along <= _pluckAlong ? (along - _pluckFrom[s]) / (_pluckAlong - _pluckFrom[s]) : (_fretScale.Bridge - along) / (_fretScale.Bridge - _pluckAlong));
+    }
+
     /// <summary>How a string rings this frame (along the neck from the nut).</summary>
     private struct StringRing
     {
@@ -52,6 +102,7 @@ public sealed partial class HighwayView
         if (!Options.Ringing) return;
         Span<int> latest = stackalloc int[chart.Strings];
         Span<double> attack = stackalloc double[chart.Strings];
+        Span<int> struck = stackalloc int[chart.Strings];
         latest.Fill(-1);
         for (var i = chart.FirstNote(time - RingLookBack); i < chart.Notes.Length; i++)
         {
@@ -60,7 +111,7 @@ public sealed partial class HighwayView
             if ((uint)note.String >= (uint)latest.Length) continue;
             // A tied note keeps ringing from the attack that started the chain.
             var tied = latest[note.String] >= 0 && chart.Notes[latest[note.String]].Has(Technique.LinkNext);
-            if (!tied) attack[note.String] = note.Time;
+            if (!tied) (attack[note.String], struck[note.String]) = (note.Time, i);
             latest[note.String] = i;
         }
         for (var s = 0; s < chart.Strings; s++)
@@ -70,7 +121,9 @@ public sealed partial class HighwayView
             var envelope = RingEnvelope(note, attack[s], time);
             if (envelope <= 0.03) continue;
             ref var ring = ref _rings[s];
-            ring.Swing = RingSwing * (float)envelope;
+            // (As wide as it was struck hard: the picking hand's force, Plucking.)
+            var by = chart.Plucking.AttackOf[struck[s]];
+            ring.Swing = RingSwing * (float)envelope * (by >= 0 ? Math.Clamp(chart.Plucking.Attacks[by].Force, RingSoftest, RingHardest) : 1);
             var capo = _fretScale.Wire(chart.Track.Capo);
             if (note.Has(Technique.Harmonic) && note.Fret > 0)
             {
@@ -90,7 +143,8 @@ public sealed partial class HighwayView
     /// sustain, dying away after it.</summary>
     private static double RingEnvelope(in GuitarNote note, double attack, double time)
     {
-        var strength = note.Has(Technique.Mute) ? 0.35 : note.Has(Technique.PalmMute) ? 0.55 : note.Has(Technique.Ghost) ? 0.6 : 1.0;
+        // (How hard it was struck is the attack's: a ghost note, an accent. This is what stops the string.)
+        var strength = note.Has(Technique.Mute) ? 0.35 : note.Has(Technique.PalmMute) ? 0.55 : 1.0;
         var decay = note.Has(Technique.Mute) ? DeadDecay : note.Has(Technique.PalmMute) ? MutedDecay
             : note.Has(Technique.LetRing) ? LetRingDecay : RingDecay;
         // A dead or muted note doesn't hold its sustain.

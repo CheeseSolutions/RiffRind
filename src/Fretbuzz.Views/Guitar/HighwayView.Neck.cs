@@ -112,7 +112,7 @@ public sealed partial class HighwayView
         StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
         var prev = 0f;
         var presses = PressesOf(s);
-        Span<float> corners = stackalloc float[1 + PressesPerString + HeelCorners.Length];
+        Span<float> corners = stackalloc float[2 + PressesPerString + HeelCorners.Length];
         for (var k = 1; k <= _frets + 1; k++)
         {
             var next = k <= _frets ? _fretScale.Wire(k) : _stringsEnd;
@@ -121,6 +121,8 @@ public sealed partial class HighwayView
             if (lift != 0 && finger > prev && finger < next) corners[count++] = finger;
             foreach (ref readonly var press in presses)
                 if (press.Along > prev && press.Along < next) corners[count++] = press.Along;
+            // (Where the pick or a fingertip has it pushed aside.)
+            if ((uint)s < (uint)_plucks.Length && _plucks[s] != 0 && _pluckAlong > prev && _pluckAlong < next) corners[count++] = _pluckAlong;
             // (And where a palm mute's heel bends it.)
             if (_heelPress > 0)
                 foreach (var c in HeelCorners)
@@ -170,8 +172,8 @@ public sealed partial class HighwayView
     private void StringPiece(int s, int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch,
         float glow, float front, Vibration how)
     {
-        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift) + Vibrated(s, along0, how),
-            y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift) + Vibrated(s, along1, how);
+        float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift) + Vibrated(s, along0, how) + Plucked(s, along0),
+            y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift) + Vibrated(s, along1, how) + Plucked(s, along1);
         var y = (y0 + y1) / 2;
         // Pressed down toward the board where a finger holds it (the board's side is the facing's).
         float d0 = PressDepth(s, along0), d1 = PressDepth(s, along1);

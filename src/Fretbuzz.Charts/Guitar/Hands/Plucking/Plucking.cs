@@ -27,10 +27,12 @@ public enum PluckChoice : byte { Pick, Fingers }
 /// One attack of the picking hand: the strings from <see cref="LowString"/> to <see cref="HighString"/> sounded at
 /// <see cref="Time"/> by <see cref="With"/>, going down (toward the highest string) or up, taking <see cref="Spread"/>
 /// from its first string to its last. <see cref="End"/>: until when a tremolo goes on (else <see cref="Time"/>).
-/// <see cref="Force"/>: how hard, against an ordinary stroke (an accent more, a strum coming back up less).
+/// <see cref="Force"/>: how hard, against an ordinary stroke (an accent, a slap or a pop more; a strum coming back
+/// up, a ghost note or a tremolo's strokes less). <see cref="Push"/>: what its strings push back with in all just
+/// before they are let go, newtons (their tension, where they are fretted and the force: docs/string-forces.md).
 /// <see cref="Pinch"/>: the thumb's side touches the string right after the pick (a pinch harmonic).
 /// </summary>
-public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0, float Force = 1, bool Pinch = false);
+public readonly record struct Attack(double Time, PluckWith With, bool Up, int LowString, int HighString, bool PalmMute, bool Tremolo, double End, bool FromChart, double Spread = 0, float Force = 1, bool Pinch = false, float Push = 0);
 
 /// <summary>The picking hand plays by <see cref="Mode"/> from <see cref="From"/> on.</summary>
 public readonly record struct ModeSpan(double From, PluckMode Mode);
@@ -60,14 +62,15 @@ public sealed partial class Plucking
     /// <summary>The way of the fingers the part is planned with.</summary>
     public PluckStyle Style { get; }
 
-    /// <summary>How hard an accented attack is, and a strum coming back up, against an ordinary stroke. [EST]</summary>
-    private const float Accented = 1.35f, UpStrum = 0.75f;
+    /// <summary>How hard an accented attack is, and a strum coming back up, against an ordinary stroke; a ghost
+    /// note, a tremolo's light strokes, a slap and a pop (struck and snapped, not plucked across). [EST]</summary>
+    private const float Accented = 1.35f, UpStrum = 0.75f, Ghosted = 0.6f, TremoloStroke = 0.8f, Slapped = 1.5f, Popped = 1.4f;
 
     /// <summary>Notes struck together, of which <see cref="Strings"/> are attacked (ascending; <see cref="Notes"/> the chart notes on them).</summary>
     private readonly record struct Struck(double Time, int[] Strings, int[] Notes, bool PalmMute, bool Tremolo, double End, Stroke Stroke, bool Pinch, bool Strummed, Technique Any, bool Accent = false);
 
     public Plucking(GuitarNote[] notes, Chord[] chords, Beat[] beats, int[] nextOnString, int strings = 6, Instrument? instrument = null,
-        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Pick, PluckStyle? style = null)
+        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Pick, PluckStyle? style = null, StringForces? forces = null)
     {
         var bass = instrument == Instrument.Bass;
         // (A bass has its own way whatever the school; else the player's school, else the instrument's.)
@@ -89,8 +92,17 @@ public sealed partial class Plucking
             {
                 for (var k = from; k <= to; k++) AttackOf[e.Notes[k]] = attacks.Count;
                 // (An up strum catches the strings lighter than a down strum: section 4, "Strums".)
-                var force = (e.Accent ? Accented : 1) * (with == PluckWith.Pick && up && to - from >= 2 ? UpStrum : 1);
-                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread, force, e.Pinch && with == PluckWith.Pick));
+                var force = (e.Accent ? Accented : 1) * (with == PluckWith.Pick && up && to - from >= 2 ? UpStrum : 1)
+                    * (e.Tremolo ? TremoloStroke : 1) * (with == PluckWith.Slap ? Slapped : with == PluckWith.Pop ? Popped : 1);
+                // (A ghost note is its own soft attack, whatever the others struck with it.)
+                var ghost = true;
+                for (var k = from; k <= to; k++) ghost &= notes[e.Notes[k]].Has(Technique.Ghost);
+                if (ghost) force *= Ghosted;
+                // What the strings push back with in all, just before they are let go (docs/string-forces.md).
+                var push = 0.0;
+                for (var k = from; k <= to && forces != null; k++)
+                    push += force * forces.PluckForce(e.Strings[k], notes[e.Notes[k]].Fret, StringForces.OrdinaryPluck);
+                attacks.Add(new Attack(e.Time, with, up, e.Strings[from], e.Strings[to], e.PalmMute, e.Tremolo, e.Tremolo ? e.End : e.Time, chart, spread, force, e.Pinch && with == PluckWith.Pick, (float)push));
             }
             // What is slapped or popped is, whatever else the hand does.
             if ((e.Any & (Technique.Slap | Technique.Pop)) != 0)

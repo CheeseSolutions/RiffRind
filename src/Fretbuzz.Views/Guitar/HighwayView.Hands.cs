@@ -480,6 +480,8 @@ public sealed partial class HighwayView
             _pickPlace = HandPlacement.Lerp(_pluckPlace, _pickPlace, (float)Easing.Smooth(_pickPose.Pick));
         }
         if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
+        // Where the hand plays its strings (for the strings it pushes aside, drawn next frame like the heel's).
+        _pluckAlong = onNeck > 0.5f ? 0 : Mirror * pickX;
         // The heel pushes the strings in (drawn next frame: the strings are drawn before the hands).
         (_heelAlong, _heelPress) = (Mirror * heel.X, mute * _handPresence);
         if (mute > 0.01f)
@@ -595,10 +597,11 @@ public sealed partial class HighwayView
         var posture = new HandPosture { Cup = HandAnatomy.RestCup };
         // A fingertip: at its string under its own knuckle; pulled through toward the palm and off the string.
         var rests = pose.RestStroke;
+        var hard = MathF.Max(0.3f, pose.Force);   // how hard the stroke is: the fingertip takes the string as far
         Vector3 Tip(in PluckFinger finger, float atX, float radius, float toward)
         {
             // (A slap and a pop don't go across the string: onto it from off it, and away from the board with it.)
-            var pulled = finger.String + toward * PluckPull * finger.Pull * float.Lerp(1, 1 / PluckPull, rests) * (1 - finger.Strike);
+            var pulled = finger.String + toward * PluckPull * hard * finger.Pull * float.Lerp(1, 1 / (PluckPull * hard), rests) * (1 - finger.Strike);
             var y = RowHeight(Math.Clamp(pulled, -0.6f, strings - 0.4f), strings, atX);
             // (Resting on the next string it is on the strings again; else it comes off them as it follows through.)
             var off = MathF.Max(1 - finger.Touch, 0) * (1 - finger.Pull * rests) * PluckHover
@@ -1334,7 +1337,7 @@ public sealed partial class HighwayView
             {
                 ref readonly var finger = ref f == 1 ? ref pose.Middle : ref pose.Ring;
                 var atX = frame.At(_hand.KnuckleAt(f)).X;
-                var pulled = finger.String - PluckPull * finger.Pull;
+                var pulled = finger.String - PluckPull * pose.Force * finger.Pull;
                 var y = RowHeight(Math.Clamp(pulled, -0.6f, _strings - 0.4f), _strings, atX);
                 _pluckAt[f + 1] = new Vector3(atX, RowHeight(Math.Clamp(finger.String, 0, _strings - 1), _strings, atX), 0);
                 _pluckAt[f + 1].Z = LineZ(atX, _pluckAt[f + 1].Y);

@@ -98,7 +98,7 @@ public sealed class GuitarChart : Chart
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         // (The classical school plucks the classical way on any guitar; else the instrument decides.)
         Plucking = new Plucking(Notes, Chords, Beats, NextOnString, Strings, track.Instrument, track.Kind, plucking,
-            ReferenceEquals(Fingering.Style, FingeringStyle.Classical) ? PluckStyle.Classical : null);
+            ReferenceEquals(Fingering.Style, FingeringStyle.Classical) ? PluckStyle.Classical : null, Forces);
         Hands = new HandMotion(Notes, Fingering, Plucking);
     }
 

@@ -325,4 +325,24 @@ public class PluckingTests
         p.At(3.6, ref pose);
         Assert.True(pose.Home <= high);
     }
+
+    [Fact]
+    public void A_stroke_s_force_is_the_strings_and_how_hard_it_is_played()
+    {
+        // An open low string, the same fretted high, a ghost note, a strum of three strings.
+        var p = Pluck([new GuitarNote(1, 0, 0), new GuitarNote(2, 0, 12), new GuitarNote(3, 0, 0) { Techniques = Technique.Ghost },
+            new GuitarNote(4, 0, 3), new GuitarNote(4, 1, 5), new GuitarNote(4, 2, 5)]);
+        Assert.InRange(p.Attacks[0].Push, 0.5f, 3f);                  // newtons: what was measured (docs/string-forces.md)
+        Assert.True(p.Attacks[1].Push > p.Attacks[0].Push);           // a shorter string pushes back harder
+        Assert.True(p.Attacks[2].Force < p.Attacks[0].Force && p.Attacks[2].Push < p.Attacks[0].Push);
+        Assert.True(p.Attacks[3].Push > 2 * p.Attacks[0].Push);       // three strings
+        // A bass's strings push back harder than a guitar's; a slap strikes harder than a pluck.
+        var bass = Pluck([new GuitarNote(1, 0, 0), new GuitarNote(2, 0, 0) { Techniques = Technique.Slap }], bass: true);
+        Assert.True(bass.Attacks[0].Push > p.Attacks[0].Push);
+        Assert.True(bass.Attacks[1].Force > bass.Attacks[0].Force);
+        // Strings of a strum are struck one after the other, around the attack's time.
+        var strum = p.Attacks[3];
+        Assert.True(Plucking.StruckAt(strum, strum.LowString) < strum.Time == !strum.Up);
+        Assert.Equal(strum.Time, (Plucking.StruckAt(strum, strum.LowString) + Plucking.StruckAt(strum, strum.HighString)) / 2, 6);
+    }
 }

@@ -253,6 +253,15 @@ public sealed partial class Plucking
     private static float From(in Attack e) => e.Up ? e.HighString + Beside : e.LowString - Beside;
     private static float To(in Attack e) => e.Up ? e.LowString - Beside : e.HighString + Beside;
     private static double Start(in Attack e) => e.Time - Length(e) / 2;
+    /// <summary>When <paramref name="string"/> is struck in the attack: a strum crosses its strings one after the
+    /// other, centred on the attack's time.</summary>
+    public static double StruckAt(in Attack e, int @string)
+    {
+        if (e.HighString == e.LowString) return e.Time;
+        var share = (float)(@string - e.LowString) / (e.HighString - e.LowString);
+        return e.Time + e.Spread * ((e.Up ? 1 - share : share) - 0.5);
+    }
+
     private static double Done(in Attack e) => Math.Max(Start(e) + Length(e), e.End);
     /// <summary>How much of a stroke the forearm makes: a strum across many strings, not a single string's flick of the wrist.</summary>
     private static float ArmOf(in Attack e) => Math.Clamp((e.HighString - e.LowString - 0.5f) / 3f, 0, 1);
@@ -272,7 +281,8 @@ public sealed partial class Plucking
     {
         ref readonly var e = ref _picks[k];
         var speed = (To(e) - From(e)) / (float)Length(e);
-        var over = e.PalmMute ? MutedOver : Over;
+        // (A harder stroke carries further past its strings.)
+        var over = (e.PalmMute ? MutedOver : Over) * e.Force;
         // (The speed comes up from nothing over the lead-in: the pick covers half of it at full speed.)
         var most = 2 * over / Math.Max(1e-3, Math.Abs(speed));
         var before = k > 0 ? Start(e) - Done(_picks[k - 1]) : double.MaxValue;

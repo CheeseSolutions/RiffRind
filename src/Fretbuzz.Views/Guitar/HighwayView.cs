@@ -115,6 +115,7 @@ public sealed partial class HighwayView : IChartView
         if (Options.StringBends) StringPulls(chart, time, _pulls.AsSpan(0, chart.Strings));
         else Array.Clear(_pulls);
         StringRings(chart, time);
+        StringPlucks(chart, time);
         ClearPresses(chart.Strings);
         var hidden = Options.HideNotes;
         if (!hidden) LayoutHands(chart, time);
