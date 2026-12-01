@@ -17,7 +17,9 @@ public static partial class FingeringPlanner
         {
             var struck = e.Struck;
             var anchor = Anchor(e.Time);
-            float Pull(int position) => anchor > 0 ? AnchorPull * Math.Abs(position - anchor) : 0;
+            // (Anywhere the chart's position has the index: a wide one leaves it room.)
+            var room = Math.Max(0, AnchorWidth(e.Time) - FretHand.Frets);
+            float Pull(int position) => anchor > 0 ? AnchorPull * Math.Max(0, Math.Max(anchor - position, position - anchor - room)) : 0;
 
             // The chart's own fingers, when every fretted note has one and a hand can hold them.
             if (ChartFingers(struck) is { } chart)
@@ -61,7 +63,7 @@ public static partial class FingeringPlanner
                 if (!(found.Count > 0 && e.Ring.Any(Pinned)))
                 {
                     var from = found.Count;
-                    Enumerate(struck, null, e, found);
+                    if (struck.Length == 1) InTheFrame(struck, e, found); else Enumerate(struck, null, e, found);
                     if (book != null)
                     {
                         var known = false;
@@ -116,6 +118,44 @@ public static partial class FingeringPlanner
         }
 
         /// <summary>
+        /// A single note is played from the hand's frame: with the index at a fret, the note's fret says the finger (a
+        /// finger per fret). So the ways to play it are the places for the hand, not the fingers: inside the chart's
+        /// position where the note lies in it (a wide one leaves the index room), else wherever one of the four fingers
+        /// has it (<see cref="HandReach.FrameFinger"/>: a real hand on a real neck). The named exceptions: a higher
+        /// finger tucked in under its fret (a chord's finger coming back to its note); the ring finger on the little
+        /// finger's fret (the rock hand's reach: for a bend or a shaken note, the fingers behind it helping, and
+        /// wherever it gets there without a stretch); the index reaching back a fret; the little finger a fret past
+        /// the frame.
+        /// </summary>
+        private void InTheFrame(int[] struck, Event e, List<Hold> found)
+        {
+            ref readonly var note = ref notes[struck[0]];
+            var anchor = Anchor(e.Time);
+            var last = anchor + Math.Max(0, AnchorWidth(e.Time) - FretHand.Frets);
+            var charted = anchor > 0 && note.Fret >= anchor && note.Fret <= last + FretHand.Frets - 1;
+            void Add(int position, int finger, float extra)
+            {
+                if (position < 1 || (charted && (position < anchor || position > last))) return;
+                var cost = Asks(struck, [(sbyte)finger], e);
+                if (!float.IsInfinity(cost)) found.Add(new Hold(position, struck, [(sbyte)finger], cost + extra));
+            }
+            for (var position = Math.Max(1, note.Fret - FretHand.Frets + 1); position <= note.Fret; position++)
+            {
+                var finger = reach.FrameFinger(position, note.Fret);
+                if (finger < 1) continue;
+                Add(position, finger, 0);
+                // (A higher finger tucked in under its fret, as a chord's shape leaves it.)
+                for (var tucked = finger + 1; tucked <= FretHand.Frets; tucked++) Add(position, tucked, Tucked * (tucked - finger));
+            }
+            // (The ring finger where the little finger would be: free while it reaches without a stretch, as it does
+            // high on the neck.)
+            if (note.Fret > 3 && reach.FrameFinger(note.Fret - 3, note.Fret) == 4)
+                Add(note.Fret - 3, 3, note.MaxBend > 0 || note.Has(Technique.Vibrato) ? 0 : style.RingReach + RingPast * (float)Math.Min(1, reach.Strain(note.Fret - 3, 1, note.Fret, 3)));
+            Add(note.Fret + 1, 1, IndexBack);
+            if (reach.Fits(Math.Max(1, note.Fret - 4), 1, note.Fret, 4)) Add(note.Fret - 4, 4, LittlePast);
+        }
+
+        /// <summary>
         /// Every assignment of fingers to <paramref name="set"/> a hand can make, with where the hand is for it and
         /// what it costs, into <paramref name="found"/>. <paramref name="pins"/>: per note the finger that has it
         /// already (0: any).
@@ -146,16 +186,13 @@ public static partial class FingeringPlanner
                     for (var position = Math.Max(1, fret - finger); position <= fret; position++)
                     {
                         // (Fingers held together sit as their shape has them, two on one fret and all: only how far
-                        // the idle index is from them counts. A single note is in the hand's frame, a finger per fret
-                        // from the index: a finger under its own fret is tucked in; one past it reaches, which the
-                        // ring and little finger do gladly and the middle finger where the hand is spread.)
-                        var idle = set.Length > 1 && position == fret ? TuckedShape : 0f;
+                        // the idle index is from them counts.)
+                        var idle = position == fret ? TuckedShape : 0f;
                         var fits = true;
                         for (var m = 0; m < set.Length && fits; m++)
                         {
                             fits = reach.Fits(position, 1, notes[set[m]].Fret, assigned[m]);
-                            var off = FretHand.Position(notes[set[m]].Fret, assigned[m]) - position;
-                            idle += set.Length > 1 ? Lean * Math.Abs(off) : off < 0 ? Tucked * -off : (assigned[m] == 2 ? MiddleReach : Lean) * off;
+                            idle += Lean * Math.Abs(FretHand.Position(notes[set[m]].Fret, assigned[m]) - position);
                         }
                         if (fits) found.Add(new Hold(position, set, copy, cost + idle));
                     }
@@ -184,7 +221,11 @@ public static partial class FingeringPlanner
             {
                 ref readonly var note = ref notes[set[k]];
                 var finger = fingers[k];
-                cost += style.Use[finger] + BendCost(note, finger);
+                // (Two strings bent together are pushed by two fingers side by side, the strongest two that are free:
+                // their own price, not a lone bend's.)
+                var together = false;
+                for (var m = 0; m < set.Length && note.MaxBend > 0; m++) together |= m != k && notes[set[m]].MaxBend > 0 && notes[set[m]].Fret == note.Fret;
+                cost += style.Use[finger] + (together ? BendTogether[finger] : BendCost(note, finger));
                 if (note.Has(Technique.Harmonic)) cost += HarmonicFinger(finger);
                 var lying = false;
                 for (var m = 0; m < k; m++)
@@ -209,6 +250,8 @@ public static partial class FingeringPlanner
                             + (finger != 1 && (set[m] < e.First) != (set[k] < e.First) ? LaidLater : 0)
                             // (A finger that bends one string doesn't hold another still.)
                             + ((other.MaxBend > 0) != (note.MaxBend > 0) ? BendBarre : 0);
+                        // (Nor does one finger bend two strings: each has a finger of its own under it.)
+                        if (other.MaxBend > 0 && note.MaxBend > 0) return float.PositiveInfinity;
                         lying = true;
                         continue;
                     }
@@ -257,6 +300,13 @@ public static partial class FingeringPlanner
                 for (var k = 0; k < hold.Length; k++)
                     if (hold[k] == 0) position = Math.Min(position, notes[struck[k]].Fret);
             return Math.Max(1, position == int.MaxValue ? 1 : position);
+        }
+
+        private int AnchorWidth(double time)
+        {
+            if (hands.Length == 0) return 0;
+            var i = GuitarChart.LowerBound(hands, time + 1e-6, static h => h.Time) - 1;
+            return hands[Math.Max(0, i)].Width;
         }
 
         private int Anchor(double time)

@@ -44,6 +44,23 @@ public class FingeringTests
         Assert.Equal(3, fingers[6]);
     }
 
+    /// <summary>Hurricane's outro lick in the box at the 12th fret: the ring finger bends the G string at 14 and stays
+    /// there; the B string's 15th fret is the little finger's, the 12th frets the index's. Nothing jumps.</summary>
+    [Fact]
+    public void Fingers_keep_their_frets_in_the_hands_frame()
+    {
+        GuitarNote Bend(double t) => new(t, 3, 14) { Bend = [new BendPoint(0, 0), new BendPoint(0.1, 2)], MaxBend = 2, Sustain = 0.18 };
+        var notes = new List<GuitarNote>();
+        for (var r = 0; r < 3; r++)
+        {
+            var t = 1 + r * 0.48;
+            notes.AddRange([Bend(t), new(t + 0.24, 5, 12), new(t + 0.36, 4, 15), new(t + 0.42, 4, 12) { Techniques = Technique.PullOff }]);
+        }
+        var f = Plan([.. notes], [new HandPosition(1, 12, 4)], useChart: true);
+        Assert.Equal([3, 1, 4, 1, 3, 1, 4, 1, 3, 1, 4, 1], f.Fingers.ToArray().Select(x => (int)x));
+        Assert.Single(f.Positions.ToArray());
+    }
+
     [Fact]
     public void A_pentatonic_box_is_a_finger_per_fret()
     {

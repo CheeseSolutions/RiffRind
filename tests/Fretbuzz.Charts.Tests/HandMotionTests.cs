@@ -574,23 +574,24 @@ public class DemoChartTests
         Assert.Equal(1, pose[1].Press);
     }
 
-    /// <summary>A double-stop bend (two strings at one fret under the ring finger, both bent): the fingers behind
-    /// lie across the same two strings and push with it (docs/fingering.md, section 3).</summary>
+    /// <summary>Two strings bent together at one fret: a finger under each, side by side, whatever one finger the
+    /// chart's shape writes for both; with time to get there, the index and the middle finger (docs/fingering.md,
+    /// section 12: seen played so).</summary>
     [Fact]
-    public void A_bend_over_two_strings_is_helped_by_fingers_across_both()
+    public void Two_strings_bent_together_have_a_finger_each()
     {
         GuitarNote Bent(int s) => new(1, s, 7) { Finger = 3, Chord = 0, Sustain = 1.5, MaxBend = 0.5f, Bend = [new BendPoint(1.3, 0.5f)] };
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [Bent(3), Bent(4)] };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal([1, 2], chart.Fingering.Fingers.ToArray().Select(f => (int)f));
         var pose = new HandPose();
         chart.Hands.At(1.6, ref pose);
-        Assert.Equal(1, pose[2].Barre, 3);
-        for (var helper = 0; helper < 2; helper++)
+        for (var f = 0; f < 2; f++)
         {
-            Assert.Equal(1, pose[helper].Press);
-            Assert.Equal(pose[2].String, pose[helper].String, 3);
-            Assert.Equal(1, pose[helper].Barre, 3);
-            Assert.InRange(pose[helper].Fret, 5, 7);
+            Assert.Equal(1, pose[f].Press);
+            Assert.Equal(3 + f, pose[f].String, 3);
+            Assert.Equal(7, pose[f].Fret, 3);
+            Assert.Equal(0, pose[f].Barre, 3);
         }
     }
 

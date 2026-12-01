@@ -63,6 +63,22 @@ public sealed record HandReach
         return Apart(fretA, fretB) <= Most(a, b) * slack + 1e-9;
     }
 
+    /// <summary>A finger a fret is too much for when it is stretched this far toward its most from the index.</summary>
+    private const double TooFar = 0.5;
+
+    /// <summary>
+    /// The hand's frame: with the index at <paramref name="position"/>, the finger that has <paramref name="fret"/>.
+    /// A finger per fret, as long as that finger gets there without much of a stretch; where the frets are longer than
+    /// the hand (a bass near the nut) the next finger has it: one, two, four. 0: none reaches.
+    /// </summary>
+    public int FrameFinger(int position, int fret)
+    {
+        if (fret <= position) return fret == position ? 1 : 0;
+        var finger = Math.Min(4, fret - position + 1);
+        while (finger < 4 && Strain(position, 1, fret, finger) > TooFar) finger++;
+        return Fits(position, 1, fret, finger) ? finger : 0;
+    }
+
     /// <summary>How hard the pair is stretched: 0 while held without effort, 1 at the most it reaches (more beyond).</summary>
     public double Strain(int fretA, int a, int fretB, int b)
     {

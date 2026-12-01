@@ -67,7 +67,8 @@ public static class FingeringLint
             }
             // Against a finger per fret from where the plan has the hand.
             if (!alone || fromChart[i] || notes[i].MaxBend > 0 || notes[i].Has(Technique.Vibrato | Technique.Harmonic) || Joined(i)) continue;
-            var natural = notes[i].Fret - plan.PositionAt(notes[i].Time) + 1;
+            // (The frame's finger, a real hand on a real neck: HandReach.FrameFinger, the planner's own.)
+            var natural = plan.Reach.FrameFinger(plan.PositionAt(notes[i].Time), notes[i].Fret);
             if (natural is < 1 or > 4 || natural == fingers[i]) continue;
             // (Its own finger is free: not on anything that sounds.)
             var free = true;

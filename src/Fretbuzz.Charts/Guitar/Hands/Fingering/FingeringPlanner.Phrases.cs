@@ -77,6 +77,10 @@ public static partial class FingeringPlanner
             for (var i = 0; i < notes.Length; i++)
             {
                 _own[i] = (sbyte)(useChart && notes[i].Finger is >= 0 and <= 4 ? notes[i].Finger : held?.Finger(notes, i) ?? -1);
+                // (A chart's one finger for two strings bent together is the shape's box, not how it is played.)
+                if (notes[i].MaxBend > 0)
+                    for (var j = i - 1; j >= 0 && notes[j].Time >= notes[i].Time - Chart.Together; j--)
+                        if (notes[j].MaxBend > 0 && notes[j].Fret == notes[i].Fret && _own[j] == _own[i]) _own[i] = _own[j] = -1;
                 if (nextOnString[i] >= 0) _before[nextOnString[i]] = i;
             }
             var ringing = new List<(int Note, double End)>();

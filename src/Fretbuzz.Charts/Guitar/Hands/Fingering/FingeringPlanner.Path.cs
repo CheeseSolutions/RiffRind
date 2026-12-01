@@ -234,6 +234,8 @@ public static partial class FingeringPlanner
                     // One finger for two frets of a string in a row, in a line with nothing between them: it has to slip
                     // along (heard as a slide, which the chart would say).
                     if (across == 0 && was.Fret != note.Fret && since < 2 * Hurry && was.Struck >= from.Time - Chart.Together && to.Count == 1 && !to.Free) cost += Slip;
+                    // The fingers keep their frets while the hand stays.
+                    if (was.Fret != note.Fret && was.Position == b.Position && to.Count == 1) cost += TwoFrets * (was.Struck >= from.Time - Chart.Together ? 1 : Earlier);
                     // The finger that has bent a string doesn't go over to the next one at the same fret.
                     // (Straight from the bend: once another finger has played, the string is back and so is the finger.)
                     if (beside && notes[was.Note].MaxBend > 0 && note.MaxBend <= 0 && was.Struck >= from.Time - Chart.Together) cost += BendHop;
@@ -258,9 +260,11 @@ public static partial class FingeringPlanner
                         // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
                         // leaves its finger pushed aside.)
                         // (On its own string the note is the finger's own: it comes back to it, as when it is struck again.)
-                        if (apart == 0 && b.Position == other.Position && (note.String != notes[other.Note].String || g != led)
-                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing) && notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)
-                            cost += (note.String != notes[other.Note].String ? SameFret : Restruck) * weight;
+                        var sameString = note.String == notes[other.Note].String;
+                        if (apart == 0 && b.Position == other.Position && (!sameString || g != led)
+                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing)
+                            && (sameString || (notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)))
+                            cost += (sameString ? Restruck : SameFret) * weight;
                     }
                     if (g != led) continue;
                     // A string keeps its finger when the hand moves along it in a quick change; the same note struck

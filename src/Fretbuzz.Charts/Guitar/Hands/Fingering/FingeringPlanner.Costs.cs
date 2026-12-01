@@ -25,12 +25,23 @@ public static partial class FingeringPlanner
     private const float OneFretOrder = 0.8f;
     /// <summary>The index reaching a fret back from where the hand is, without the hand moving.</summary>
     private const float IndexBack = 0.9f;
-    /// <summary>No index finger down: the hand is wherever the index would be within its reach of the others. The
-    /// hand's frame is a finger per fret from the index: per fret a finger plays under its own fret (tucked in: the
-    /// middle finger on the index's fret), per fret the middle finger reaches past its own (a whole step from the
-    /// index is the ring finger's), and per fret the ring or little finger does (the rock hand's extension). Fingers
-    /// held together with the index tucked in at their lowest fret: <see cref="TuckedShape"/>.</summary>
-    private const float Tucked = 0.7f, MiddleReach = 0.9f, Lean = 0.1f, TuckedShape = 0.3f;
+    /// <summary>Fingers held together: per fret the index is from a finger per fret under them, and with it tucked in
+    /// at their lowest fret.</summary>
+    private const float Lean = 0.1f, TuckedShape = 0.3f;
+    /// <summary>A single note under the little finger a fret past the hand's frame (a stretch instead of a shift).</summary>
+    private const float LittlePast = 0.8f;
+    /// <summary>A plain note under the ring finger on the little finger's fret: at a full stretch (nothing where it reaches
+    /// without one; around a bend there the fret keeps its finger: <see cref="Restruck"/>).</summary>
+    private const float RingPast = 0.8f;
+    /// <summary>A single note under a finger a fret below its own in the frame, per fret.</summary>
+    private const float Tucked = 0.7f;
+    /// <summary>A finger that has a fret in the hand's frame playing another fret, the hand staying: the fingers keep
+    /// their frets (the ring finger that bends the 14th fret doesn't go to the 15th and back; the little finger has it).</summary>
+    private const float TwoFrets = 0.5f;
+    /// <summary>Per finger (index 0 unused): one of two strings bent together at a fret. The index and middle finger
+    /// push hardest together. [EST: from one player filmed on Hurricane's solo (index and middle with time to get
+    /// there); the order of the other fingers is the hand's strength.]</summary>
+    private static readonly float[] BendTogether = [0, 0.1f, 0.1f, 0.5f, 1.2f];
     /// <summary>A hold wider than a hand (the planner's last resort): spread over the fingers.</summary>
     private const float WiderThanAHand = 4f;
     /// <summary>A chart's own fingers are trusted this much further than a hand stretches (a big hand's).</summary>
