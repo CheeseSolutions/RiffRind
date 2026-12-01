@@ -25,7 +25,7 @@ public sealed partial class HighwayView
     /// <see cref="WristRadial"/>).</item>
     /// <item><b>Home</b>: among the places that do all that, the one nearest where a relaxed hand holds a neck
     /// (<see cref="KnucklesPast"/>, <see cref="KnucklesNear"/>, unturned, under its fingers). Weak: it only decides
-    /// where nothing else does.</item>
+    /// where nothing else does. But in a bend, where the palm goes with the pushed string (<see cref="BendFromWrist"/>).</item>
     /// </list>
     /// </summary>
     private ref struct FrettingFit : IResiduals
@@ -35,6 +35,9 @@ public sealed partial class HighwayView
         public HandAnatomy Hand;
         public NeckGeometry Neck;
         public float Scale, Mirror, Whole, Cup;
+        /// <summary>Where past the neck's edge the knuckles are at home, and how firmly: with a bend the palm goes
+        /// with the string (the push comes from the wrist, the fingers keep their shape).</summary>
+        public float PastHome, PastHolds;
         public int Barring;
         /// <summary>The knuckles' row with every unknown at 0, and the unturned hand's directions.</summary>
         public Vector3 Base, Edge, Front, Forward, Across, Volar, Elbow;
@@ -116,7 +119,7 @@ public sealed partial class HighwayView
 
             // And where nothing else decides: at home.
             r[i++] = HomeAlong * x[0];
-            r[i++] = HomePast * (x[1] - KnucklesPast);
+            r[i++] = PastHolds * (x[1] - PastHome);
             r[i++] = HomeNear * (x[2] - KnucklesNear);
             r[i++] = HomeTurn * x[3];
         }

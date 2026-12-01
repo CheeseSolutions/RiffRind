@@ -244,7 +244,19 @@ supporters, 296 fingers landing ahead; thumb over for 22 s, past the heel for 22
 0 passages out of shape, 1225 jerks, 142 joint snaps (Hands 4: 0, 1231, 164; with the new planner alone 0, 1218, 123:
 the landing order costs some snaps). The view draws nothing of the grips yet (step 5).
 
-## 8. Order of work and where it stands
+## 8. The view (built 2026-12-01, stills and numbers only)
+
+- The thumb takes the plan's grip (`HandPose.Over`, `Barre`, `High`) instead of reacting to a pulled string with a
+  lag of its own: over the top ahead of a bend or vibrato, low for a barre, kept at the heel from the 15th fret.
+- A bend's push comes from the wrist: the palm's home past the neck's edge moves with the pushed string
+  (`FrettingFit.PastHome`). Weakly: held firmly, a vibrato shook the whole hand (Hurricane's lead: 1235 → 1386 jerks).
+- A fingertip alone in its fret comes down where that finger does (`FretHand.BehindWire`: index 13 mm behind the
+  wire, then 10, 8, 6; Heijink and Meulenbroek measured 4 to 16 mm and the order, the split is [EST]).
+- Not done: the index rolled onto its side in a barre; a classical vibrato along the string.
+
+Hurricane's lead after it: 0 passages out of shape, 1241 jerks, 150 joint snaps.
+
+## 9. Order of work and where it stands
 
 See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on top of `hands-4`):
 
@@ -254,6 +266,6 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
    measured against section 1.
 4. **Done** (section 7): the plan's intents (guides, planted fingers, supporters, landing order, grips); the motion
    carries them out.
-5. The view: grips, bends from the wrist, fingertips' places in the fret.
+5. **Done** (section 8): the view: grips, bends from the wrist, fingertips' places in the fret.
 6. The picking hand: attacks for pick and fingers, the mode per section, its motion and its fit.
 7. The style setting, classical weights, the status.

@@ -33,6 +33,17 @@ public static class FretHand
     /// </summary>
     public static bool Stops(int barre, int fret) => fret >= 0 && fret < barre;
 
+    /// <summary>
+    /// How far behind its fret wire <paramref name="finger"/>'s tip comes down, millimetres: the index finger furthest
+    /// back, the little finger nearest the wire (Heijink and Meulenbroek 2002 measured 4 to 16 mm and that order;
+    /// each finger's own figure is [EST] within it).
+    /// </summary>
+    public static float BehindWire(int finger) => finger switch { <= 1 => 13, 2 => 10, 3 => 8, _ => 6 };
+
+    /// <summary>Where in a fret <paramref name="fretWidth"/> millimetres wide the finger comes down, as the share of
+    /// the way from the wire before it to its own (never in the half nearer the wire before: the note would buzz).</summary>
+    public static float PlaceInFret(int finger, double fretWidth) => (float)Math.Clamp(1 - BehindWire(finger) / fretWidth, 0.5, 0.9);
+
     /// <summary>The index finger's fret when <paramref name="finger"/> is on <paramref name="fret"/> (a finger per fret).</summary>
     public static int Position(int fret, int finger) => fret - (finger - 1);
 
