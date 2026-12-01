@@ -40,8 +40,8 @@ public enum Stroke : byte { Unknown, Down, Up }
 /// <summary>The picking hand's finger that plucks a note, where the chart says (classical p, i, m, a, c).</summary>
 public enum Pluck : byte { Unknown, Thumb, Index, Middle, Ring, Little }
 
-/// <summary>What a guitar part is written for, where the source says: it decides how the picking hand plays it
-/// when nothing else does (nylon strings with the fingers, the rest with a pick).</summary>
+/// <summary>What a guitar part is written for, where the source says: the way the fingers pluck it when it is
+/// played with the fingers (nylon strings the classical way). Not whether it is: that is chosen per part.</summary>
 public enum GuitarKind : byte { Unknown, Electric, Steel, Nylon }
 
 /// <summary>One note on one string. <see cref="String"/> 0 is the lowest-pitched string.</summary>

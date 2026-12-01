@@ -43,12 +43,18 @@ internal static class P11
     }
 
     /// <summary>A note of <paramref name="of"/>, plucked by the finger that has it: the thumb the bass and its
-    /// alternate, the fingers the high notes (the highest three a, m, i from the top; a bass's part isn't marked).</summary>
+    /// alternate, the fingers the high notes (the highest three a, m, i from the top). A bass's part: the thumb the
+    /// root, index and middle the two notes above it, as its lessons say. (The marks are what makes the ghost hand
+    /// put its pick away: nothing else says a lesson is played with the fingers.)</summary>
     private static void Pluck(GuitarChartBuilder chart, double beat, Voices of, (int String, int Fret, int Finger) v, double beats)
     {
         chart.Note(beat, v.String, v.Fret, beats, v.Finger, Stroke.Unknown, Technique.LetRing);
-        if (of.High.Length < 3 && v.Finger < 0) return;
         var high = Array.IndexOf(of.High, v);
+        if (of.High.Length < 3 && v.Finger < 0)
+        {
+            chart.Plucked(v == of.Bass || high < 0 ? Songs.Guitar.Pluck.Thumb : (Songs.Guitar.Pluck)((int)Songs.Guitar.Pluck.Index + high));
+            return;
+        }
         chart.Plucked(v == of.Bass || v == of.Alt || high < 0 ? Songs.Guitar.Pluck.Thumb : (Songs.Guitar.Pluck)((int)Songs.Guitar.Pluck.Ring - (of.High.Length - 1 - high)));
     }
 

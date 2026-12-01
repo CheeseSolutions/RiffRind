@@ -97,7 +97,7 @@ if (only == "anatomy")
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };
-var charts = new Dictionary<int, GuitarChart>();
+var charts = new Dictionary<(int Strings, bool Fingers), GuitarChart>();
 
 if (Value("--song") is { } songPath)
 {
@@ -298,10 +298,11 @@ foreach (var group in groups)
     foreach (var shot in group.Shots)
     {
         var look = shot.Look;
-        if (!charts.TryGetValue(look.Strings, out var chart))
+        if (!charts.TryGetValue((look.Strings, look.Fingers), out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[look.Strings] = chart = new GuitarChart(song, song.GuitarParts()[0]);
+            charts[(look.Strings, look.Fingers)] = chart = new GuitarChart(song, song.GuitarParts()[0],
+                plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick);
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);
@@ -402,6 +403,8 @@ internal sealed record Look
     public bool Hands { get; init; } = true;
     public bool FingerNumbers { get; init; } = true;
     public bool PluckMarks { get; init; }
+    /// <summary>The part is played with the fingers (in the game: chosen per song part), not a pick.</summary>
+    public bool Fingers { get; init; }
     public bool Ringing { get; init; } = true;
     public bool Bends { get; init; } = true;
     public bool Press { get; init; } = true;
@@ -441,6 +444,7 @@ internal sealed record Look
         if (!Hands) parts.Add("no hands");
         if (!FingerNumbers) parts.Add("no finger numbers");
         if (PluckMarks) parts.Add("strokes and plucking fingers");
+        if (Fingers) parts.Add("played with the fingers");
         if (!Ringing) parts.Add("no ringing");
         if (!Bends) parts.Add("no string bends");
         if (!Press) parts.Add("no pinch-in");

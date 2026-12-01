@@ -9,9 +9,10 @@ namespace Fretbuzz.Charts;
 /// What of its player a chart is prepared for. Two players for whom this is equal can share a chart.
 /// <see cref="GuitarHand"/>, <see cref="GuitarStyle"/>: the hand a guitar chart's fingering is planned for and the
 /// school it fingers by (<see cref="GuitarChart.Hand"/>, <see cref="GuitarChart.Style"/>; null: a medium hand, rock);
-/// <see cref="GuitarPlucking"/>: pick or fingers, where the chart doesn't say.
+/// <see cref="GuitarPlucking"/>: a pick or the fingers, as chosen for the part (not the player's: it is here because
+/// charts that differ in it can't be shared either).
 /// </summary>
-public sealed record PlayedBy(HandSize? GuitarHand = null, FingeringStyle? GuitarStyle = null, Guitar.Hands.PluckChoice GuitarPlucking = Guitar.Hands.PluckChoice.Auto)
+public sealed record PlayedBy(HandSize? GuitarHand = null, FingeringStyle? GuitarStyle = null, Guitar.Hands.PluckChoice GuitarPlucking = Guitar.Hands.PluckChoice.Pick)
 {
     public static PlayedBy Anyone { get; } = new();
 }
@@ -21,7 +22,7 @@ public static class ChartFactory
 {
     public static Chart Make(Song song, Part part, PlayedBy? player = null) => part switch
     {
-        GuitarPart guitar => new GuitarChart(song, guitar, player?.GuitarHand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Auto),
+        GuitarPart guitar => new GuitarChart(song, guitar, player?.GuitarHand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Pick),
         _ => new Chart(song, part) { PlayedBy = player ?? PlayedBy.Anyone },
     };
 }

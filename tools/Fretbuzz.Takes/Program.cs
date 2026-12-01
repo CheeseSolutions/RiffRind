@@ -144,10 +144,12 @@ if (args.Contains("--theory"))
 // how often the planner agrees with the chart (the measure of the planner).
 // --reach small|medium|large: the hand the plan is made for (Music.Guitar.HandReach; default medium).
 // --style rock|classical: the school it fingers by (Music.Guitar.FingeringStyle; default rock).
+// --fingers: the parts are played with the fingers, as chosen per part in the game (default: a pick).
 if (args.Contains("--fingering"))
 {
     HandSize? hand = Array.IndexOf(args, "--reach") is var ri and >= 0 ? Enum.Parse<HandSize>(args[ri + 1], ignoreCase: true) : null;
     var style = FingeringStyle.Find(Array.IndexOf(args, "--style") is var sti and >= 0 ? args[sti + 1] : null);
+    var plucking = args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick;
     HandReach ReachOf(GuitarPart t) => HandReach.Of(t.Instrument, hand);
     // --explain <from> <to> [--ways]: what the planner weighed for the events between two times (the cheapest holds
     // of each; --ways: with the move from each of the cheapest holds before).
@@ -163,7 +165,7 @@ if (args.Contains("--fingering"))
         var sum = new Fretbuzz.Charts.Guitar.Hands.FingeringReport();
         foreach (var t in scored.GuitarParts())
         {
-            var c = new GuitarChart(scored, t, hand, style);
+            var c = new GuitarChart(scored, t, hand, style, plucking);
             var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
                 arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t), style: style);
@@ -188,7 +190,7 @@ if (args.Contains("--fingering"))
     {
         foreach (var t in played.GuitarParts())
         {
-            var c = new GuitarChart(played, t, hand, style);
+            var c = new GuitarChart(played, t, hand, style, plucking);
             var attacks = c.Plucking.Attacks;
             int pick = 0, fingers = 0, down = 0, up = 0, same = 0, thumb = 0;
             for (var i = 0; i < attacks.Length; i++)
@@ -215,7 +217,7 @@ if (args.Contains("--fingering"))
     {
         foreach (var t in played.GuitarParts())
         {
-            var c = new GuitarChart(played, t, hand, style);
+            var c = new GuitarChart(played, t, hand, style, plucking);
             var found = Fretbuzz.Charts.Guitar.Hands.FingeringLint.Find(c.Notes, c.Fingering, c.NextOnString);
             linted += c.Notes.Length;
             foreach (var f in found) odd[(int)f.Kind]++;
@@ -270,7 +272,7 @@ if (args.Contains("--fingering"))
         // fretted notes without a finger.
         foreach (var t in song.GuitarParts())
         {
-            var c = new GuitarChart(song, t, hand, style);
+            var c = new GuitarChart(song, t, hand, style, plucking);
             if (c.Notes.Length == 0) continue;
             var faults = new SortedDictionary<string, List<double>>();
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }
@@ -329,7 +331,7 @@ if (args.Contains("--fingering"))
         return;
     }
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
-    var chart = new GuitarChart(song, track, hand, style);
+    var chart = new GuitarChart(song, track, hand, style, plucking);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
     // --blind: the fingering worked out without the chart's own fingers and hand positions.

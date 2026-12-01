@@ -163,10 +163,9 @@ the thumb, and are divided on holding a chord under an arpeggio (hold and let ri
   touches the string before the stroke, less so at speed. Plucking has three phases, preparation, pressure and
   release (Perez-Carrillo 2019 [F]); no durations or distances were found: **[EST]**.
 
-**Which of the two**, when the chart doesn't say: no published classifier. Heuristics **[EST]**: the instrument
-(nylon: fingers; electric: pick; bass: fingers), then the texture: strings that aren't neighbours struck together,
-a bass voice under a melody, ringing arpeggios with skips speak for fingers or hybrid; fast runs on one string,
-tremolo, palm-muted eighths, pinch harmonics and full strums for a pick. Chosen per section, not per bar.
+**Which of the two**, when the chart doesn't say: no published classifier. The first rounds guessed (the
+instrument, then the texture of the notes); since 2026-12-01 nothing is guessed (user's decision): every part is
+played with a pick unless the fingers are chosen for it (section 10).
 
 ## 4b. Technique by technique: how it is played (second round, 2026-12-01)
 
@@ -426,7 +425,7 @@ strings sound, with what (`PluckWith`: pick, thumb, index, middle, ring, little,
 
 | Pass | File | What it decides |
 |---|---|---|
-| Mode | `Plucking.Mode.cs` | Pick, fingers or hybrid per stretch (stretches split at gaps of 1.5 s). The chart's plucking fingers win, then the profile's choice (Look → "Picking hand"), then the instrument (bass and nylon: fingers), then the texture: strings struck together that a pick can't strum (more than one silent string between) say fingers (an independent thumb voice is not looked for: a bass note ringing under an arpeggio is picked as often as plucked in rock); wide strums, tremolo, palm mutes and pinch harmonics say pick; a pick with a few such pinches plays hybrid. [EST: heuristics, no published classifier.] |
+| Mode | `Plucking.Mode.cs` | Pick, fingers or hybrid per stretch (stretches split at gaps of 1.5 s). The chart's plucking fingers win; else what is chosen for the song's part: a pick (the default for every part, a bass's and a nylon guitar's too) or the fingers (`PluckChoice`). Nothing is guessed from the instrument or the notes. With a pick, strings struck together that it can't strum (more than one silent string between) make the stretch hybrid. |
 | Strokes | `Plucking.Strokes.cs` | The pendulum on the run's grid, kept through rests and legato notes; single notes and power chords (up to three strings) all down when slow or palm-muted eighths; strums of four strings or more follow the beat's pendulum (down on the beat, up between, from the quickest step within 1.3 s), an up strum at 0.75 of the force, an accent at 1.35 [EST]; one note per string on neighbouring strings is swept on in the direction of travel; the chart's strokes win. Strums carry their strings and spread (`Songs.Guitar.Strumming`, which the synth uses too). |
 | Fingers | `Plucking.Fingers.cs` | A path search over the attacks like the fretting hand's: home strings, no finger twice quickly, crossings uncrossed, the thumb on the bass voice; weight sets `PluckStyle.Classical` (nylon), `ThumbAndTwo` (steel and electric: Travis, Knopfler; ring and little finger braced on the top) and `Bass` (i-m, rest strokes, rakes). |
 | Motion | `Plucking.Motion.cs` | `PluckPose` per frame: the pick's row and swing, or each finger's string, plant and pull; how much of a pick hand it is (eased over 0.4 s around a change of mode). |
@@ -445,6 +444,8 @@ sample: every guitar part is played with a pick (one two-second hybrid stretch i
 every bass part with the fingers; 83 quick strokes repeated in one direction among some 25,000 (pendulum strokes
 either side of a hammered note, and the charts' own up strokes). Dust in the Wind (not in the sample): the lead is
 guessed as fingers throughout, the thumb on 588 of 1201 attacks (Travis picking); the strummed rhythm part as a pick.
+(These figures are from the guessing rules, which are gone: now every part is picked, bass parts too, until the
+fingers are chosen for it; `--plucking --fingers` lists a part as chosen.)
 
 ### Second round (2026-12-01, after the user's review: "a complete makeover of anything skipped")
 
@@ -477,7 +478,7 @@ Hurricane's lead after the round (`Shots --song --check`): 0 passages out of sha
 it is stills and numbers: nothing was seen in play or heard.
 
 Not built from the plan, and open:
-- No Dire Straits song is in the library: the electric thumb-and-two guess is untested on the music it was made for.
+- No Dire Straits song is in the library: the electric thumb-and-two way is untested on the music it was made for.
 - The picking hand's place and posture (the table's last row).
 - Guitar Pro brush durations, rasgueado and Rocksmith's strum directions are not imported; the synth doesn't hear
   the planned strokes.
@@ -486,9 +487,14 @@ Not built from the plan, and open:
 
 ## 10. Settings and the classical style
 
-Look (Profiles → Highway look): "Hand size" (small, medium, large; the classic fret rule is gone), "Fingering style"
-and "Picking hand" (as the passage suggests, always a pick, always the fingers); all three in `Profile.Guitar`,
-handed to the chart as `PlayedBy`.
+Look (Profiles → Highway look): "Hand size" (small, medium, large; the classic fret rule is gone) and "Fingering
+style", both in `Profile.Guitar`, handed to the chart as `PlayedBy`.
+
+A pick or the fingers is chosen per part of a song (user's decision, 2026-12-01: a pick for everything by default,
+no guessing): Songs → "Played with" under the part's row, kept in `machine.json` (`MachineSettings.Fingerstyle`,
+the parts played with the fingers by `SongTones.Key`) and handed to the chart in `PlayedBy.GuitarPlucking`
+(`InstrumentSupport.PlayedBy`). Lessons and the Look screen's demo have no such choice: they are picked except
+where their charts mark plucking fingers (P11, the demo's fingerstyle passage).
 
 The sample planned blind in both styles:
 

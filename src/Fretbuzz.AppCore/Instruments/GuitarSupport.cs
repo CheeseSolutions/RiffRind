@@ -29,7 +29,11 @@ public sealed class GuitarSupport : InstrumentSupport
         return roles.Count > 0 ? 0 : -1;
     }
 
-    public override PlayedBy PlayedBy(Profile profile) => new(profile.Guitar.Hand, Music.Guitar.FingeringStyle.Find(profile.Guitar.Style), profile.Guitar.Plucking);
+    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, string? partKey = null) =>
+        new(profile.Guitar.Hand, Music.Guitar.FingeringStyle.Find(profile.Guitar.Style),
+            partKey is not null && machine.PlaysFingerstyle(partKey) ? Charts.Guitar.Hands.PluckChoice.Fingers : Charts.Guitar.Hands.PluckChoice.Pick);
+
+    public override bool PickOrFingers => true;
 
     /// <summary>The part's tuning, when the gear last passed the tuner in another one (or further off pitch than <see cref="AppCore.TuneUp.ToleranceCents"/>).</summary>
     public override TuneUp? TuneUp(Seat seat, Part part)

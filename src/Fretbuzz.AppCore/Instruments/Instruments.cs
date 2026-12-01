@@ -27,8 +27,13 @@ public abstract class InstrumentSupport
     /// <paramref name="roles"/>, −1 without parts.
     /// </summary>
     public abstract int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles);
-    /// <summary>What of <paramref name="profile"/> a chart is prepared for.</summary>
-    public abstract PlayedBy PlayedBy(Profile profile);
+    /// <summary>
+    /// What a chart is prepared for: <paramref name="profile"/>'s choices and, of a song's part
+    /// (<paramref name="partKey"/>, <see cref="SongTones.Key"/>; null: no song's), what <paramref name="machine"/> keeps for it.
+    /// </summary>
+    public abstract PlayedBy PlayedBy(Profile profile, MachineSettings machine, string? partKey = null);
+    /// <summary>Its parts are played with a pick or with the fingers, chosen per part (<see cref="MachineSettings.Fingerstyle"/>).</summary>
+    public abstract bool PickOrFingers { get; }
     /// <summary>What <paramref name="seat"/> has to do to its instrument before playing <paramref name="part"/>; null: nothing.</summary>
     public abstract TuneUp? TuneUp(Seat seat, Part part);
     /// <summary>What hears the instrument of seat <paramref name="seat"/> and judges it against a chart.</summary>

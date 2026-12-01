@@ -15,8 +15,8 @@ public class PluckingTests
         return new GuitarChart(song, track);
     }
 
-    /// <summary>A part of plain notes for a kind of guitar (a bass: four strings), as the player wants it plucked.</summary>
-    private static Plucking Pluck(GuitarNote[] notes, GuitarKind kind = GuitarKind.Unknown, bool bass = false, PluckChoice choice = PluckChoice.Auto, double beat = 0.5)
+    /// <summary>A part of plain notes for a kind of guitar (a bass: four strings), plucked as chosen.</summary>
+    private static Plucking Pluck(GuitarNote[] notes, GuitarKind kind = GuitarKind.Unknown, bool bass = false, PluckChoice choice = PluckChoice.Pick, double beat = 0.5)
     {
         var track = new GuitarPart
         {
@@ -79,26 +79,34 @@ public class PluckingTests
     }
 
     [Fact]
-    public void An_electric_part_is_picked_a_nylon_one_and_a_bass_plucked_and_the_player_can_say_otherwise()
+    public void A_part_is_picked_whatever_the_instrument_unless_the_fingers_are_chosen_or_marked()
     {
         var line = Line(0.25, (2, 5), (2, 7), (3, 5), (3, 7));
         Assert.Equal(PluckMode.Pick, Pluck(line, GuitarKind.Electric).Modes[0].Mode);
         Assert.Equal(PluckMode.Pick, Pluck(line).Modes[0].Mode);
-        Assert.Equal(PluckMode.Fingers, Pluck(line, GuitarKind.Nylon).Modes[0].Mode);
-        Assert.Equal(PluckMode.Fingers, Pluck(Line(0.25, (1, 5), (1, 7), (2, 5)), bass: true).Modes[0].Mode);
-        Assert.Equal(PluckMode.Pick, Pluck(Line(0.25, (1, 5), (1, 7), (2, 5)), bass: true, choice: PluckChoice.Pick).Modes[0].Mode);
+        Assert.Equal(PluckMode.Pick, Pluck(line, GuitarKind.Nylon).Modes[0].Mode);
+        Assert.Equal(PluckMode.Pick, Pluck(Line(0.25, (1, 5), (1, 7), (2, 5)), bass: true).Modes[0].Mode);
+        Assert.Equal(PluckMode.Fingers, Pluck(Line(0.25, (1, 5), (1, 7), (2, 5)), bass: true, choice: PluckChoice.Fingers).Modes[0].Mode);
         Assert.Equal(PluckMode.Fingers, Pluck(line, GuitarKind.Electric, choice: PluckChoice.Fingers).Modes[0].Mode);
         // The chart's plucking fingers say so too.
         Assert.Equal(PluckMode.Fingers, Pluck([new(1, 0, 3) { Pluck = Songs.Guitar.Pluck.Thumb }, new(1.25, 3, 0)]).Modes[0].Mode);
+        // A part without notes has the chosen mode.
+        Assert.Equal(PluckMode.Pick, Pluck([]).Modes[0].Mode);
+        Assert.Equal(PluckMode.Fingers, Pluck([], choice: PluckChoice.Fingers).Modes[0].Mode);
     }
 
     [Fact]
-    public void Strings_far_apart_together_take_fingers_beside_the_pick_or_the_fingers_alone()
+    public void Strings_far_apart_together_take_fingers_beside_the_pick_and_nothing_is_guessed()
     {
-        // A bass note and a melody note three strings up, over and over: no pick plays that; with the fingers.
+        // A bass note and a melody note three strings up, over and over: the pick stays in the hand (nothing guesses
+        // fingerstyle from the notes), the middle finger takes the high string.
         GuitarNote[] pinches = [.. Enumerable.Range(0, 6).SelectMany(k => new GuitarNote[] { new(1 + k * 0.4, 0, 3), new(1 + k * 0.4, 4, 3), new(1.2 + k * 0.4, 2, 0) })];
-        var travis = Pluck(pinches, GuitarKind.Steel);
-        Assert.Equal(PluckMode.Fingers, travis.Modes[0].Mode);
+        var picked = Pluck(pinches, GuitarKind.Steel);
+        Assert.Equal(PluckMode.Hybrid, Assert.Single(picked.Modes).Mode);
+        Assert.Equal("Pm", With(picked)[..2]);
+        // Chosen: with the fingers.
+        var travis = Pluck(pinches, GuitarKind.Steel, choice: PluckChoice.Fingers);
+        Assert.Equal(PluckMode.Fingers, Assert.Single(travis.Modes).Mode);
         Assert.Equal("pm", With(travis)[..2]);
         // Once among picked, palm-muted notes: the pick takes the low string, the middle finger the high one.
         GuitarNote[] riff = [.. Enumerable.Range(0, 8).Select(k => new GuitarNote(1 + k * 0.2, 0, 0) { Techniques = Technique.PalmMute }), new(2.6, 1, 5), new(2.6, 4, 5)];
@@ -115,18 +123,18 @@ public class PluckingTests
     public void Classical_fingers_have_their_strings_and_alternate_on_one()
     {
         // An arpeggio over the bass string and the three highest: p i m a, each at home.
-        Assert.Equal("pimapima", With(Pluck(Line(0.2, (0, 0), (3, 0), (4, 0), (5, 0), (1, 2), (3, 0), (4, 0), (5, 0)), GuitarKind.Nylon)));
+        Assert.Equal("pimapima", With(Pluck(Line(0.2, (0, 0), (3, 0), (4, 0), (5, 0), (1, 2), (3, 0), (4, 0), (5, 0)), GuitarKind.Nylon, choice: PluckChoice.Fingers)));
         // A quick line on one string: no finger twice in a row.
-        var line = With(Pluck(Line(0.15, (4, 0), (4, 1), (4, 3), (4, 1), (4, 0), (4, 1)), GuitarKind.Nylon));
+        var line = With(Pluck(Line(0.15, (4, 0), (4, 1), (4, 3), (4, 1), (4, 0), (4, 1)), GuitarKind.Nylon, choice: PluckChoice.Fingers));
         for (var k = 1; k < line.Length; k++) Assert.NotEqual(line[k - 1], line[k]);
         Assert.DoesNotContain('p', line);
         // Four strings at once: all four fingers, in the strings' order.
-        Assert.Equal("pima", With(Pluck([new(1, 1, 3), new(1, 3, 0), new(1, 4, 1), new(1, 5, 0)], GuitarKind.Nylon)));
+        Assert.Equal("pima", With(Pluck([new(1, 1, 3), new(1, 3, 0), new(1, 4, 1), new(1, 5, 0)], GuitarKind.Nylon, choice: PluckChoice.Fingers)));
         // Six at once are brushed with the thumb.
-        var brush = Pluck([.. Enumerable.Range(0, 6).Select(s => new GuitarNote(1, s, 0))], GuitarKind.Nylon);
+        var brush = Pluck([.. Enumerable.Range(0, 6).Select(s => new GuitarNote(1, s, 0))], GuitarKind.Nylon, choice: PluckChoice.Fingers);
         Assert.Equal((PluckWith.Thumb, 0, 5), (brush.Attacks[0].With, brush.Attacks[0].LowString, brush.Attacks[0].HighString));
         // The chart's own fingers are kept.
-        Assert.Equal("ai", With(Pluck([new(1, 4, 0) { Pluck = Songs.Guitar.Pluck.Ring }, new(1.2, 4, 1) { Pluck = Songs.Guitar.Pluck.Index }], GuitarKind.Nylon)));
+        Assert.Equal("ai", With(Pluck([new(1, 4, 0) { Pluck = Songs.Guitar.Pluck.Ring }, new(1.2, 4, 1) { Pluck = Songs.Guitar.Pluck.Index }], GuitarKind.Nylon, choice: PluckChoice.Fingers)));
     }
 
     [Fact]
@@ -141,20 +149,20 @@ public class PluckingTests
     [Fact]
     public void A_bass_alternates_index_and_middle_rakes_downward_and_slaps_and_pops_as_marked()
     {
-        var line = With(Pluck(Line(0.15, (1, 5), (1, 5), (1, 7), (1, 5)), bass: true));
+        var line = With(Pluck(Line(0.15, (1, 5), (1, 5), (1, 7), (1, 5)), bass: true, choice: PluckChoice.Fingers));
         Assert.Contains(line, new[] { "imim", "mimi" });
         // Going down to the next string the same finger rakes on.
-        var rake = With(Pluck(Line(0.15, (2, 5), (1, 5), (0, 5)), bass: true));
+        var rake = With(Pluck(Line(0.15, (2, 5), (1, 5), (0, 5)), bass: true, choice: PluckChoice.Fingers));
         Assert.Equal(rake[0], rake[1]);
         Assert.Equal(rake[1], rake[2]);
-        var slap = Pluck([new(1, 0, 0) { Techniques = Technique.Slap }, new(1.25, 2, 2) { Techniques = Technique.Pop }], bass: true);
+        var slap = Pluck([new(1, 0, 0) { Techniques = Technique.Slap }, new(1.25, 2, 2) { Techniques = Technique.Pop }], bass: true, choice: PluckChoice.Fingers);
         Assert.Equal("SO", With(slap));
     }
 
     [Fact]
     public void A_plucking_finger_is_planted_goes_through_its_string_and_comes_back()
     {
-        var p = Pluck(Line(1, (5, 0), (5, 1)), GuitarKind.Nylon);
+        var p = Pluck(Line(1, (5, 0), (5, 1)), GuitarKind.Nylon, choice: PluckChoice.Fingers);
         var finger = Plucking.FingerOf(p.Attacks[1].With);
         var pose = new PluckPose();
         p.At(1.95, ref pose);
@@ -297,7 +305,7 @@ public class PluckingTests
     [Fact]
     public void A_bass_thumb_rests_a_string_below_the_one_played()
     {
-        var p = Pluck(Line(0.5, (1, 3), (1, 5), (3, 2)), bass: true);
+        var p = Pluck(Line(0.5, (1, 3), (1, 5), (3, 2)), bass: true, choice: PluckChoice.Fingers);
         var pose = new PluckPose();
         p.At(1.25, ref pose);
         Assert.Equal(1, pose.Thumb.Anchor);

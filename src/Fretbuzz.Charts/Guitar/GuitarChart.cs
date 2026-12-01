@@ -47,8 +47,8 @@ public sealed class GuitarChart : Chart
 
     /// <param name="hand">See <see cref="Hand"/>.</param>
     /// <param name="style">See <see cref="Style"/>.</param>
-    /// <param name="plucking">How the player wants the picking hand to play where the chart doesn't say (<see cref="Hands.Plucking"/>).</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Auto) : base(song, track, new GuitarTheory(song, track))
+    /// <param name="plucking">A pick or the fingers, where the chart doesn't mark plucking fingers (<see cref="Hands.Plucking"/>).</param>
+    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick) : base(song, track, new GuitarTheory(song, track))
     {
         Track = track;
         Hand = hand;

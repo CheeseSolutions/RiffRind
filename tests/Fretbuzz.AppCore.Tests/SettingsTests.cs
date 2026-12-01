@@ -32,6 +32,25 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_part_is_played_with_a_pick_until_the_fingers_are_chosen_for_it()
+    {
+        var store = new SettingsStore(_paths);
+        var support = Instruments.Of(Instrument.Bass);
+        var profile = store.Profiles[0];
+        Assert.True(support.PickOrFingers);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, "song|Bass").GuitarPlucking);
+        store.Set(store.Machine.WithFingerstyle("song|Lead", true).WithFingerstyle("song|Bass", true).WithFingerstyle("song|Bass", true));
+        Assert.Equal(["song|Bass", "song|Lead"], store.Machine.Fingerstyle);
+        var loaded = Reloaded(store);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, "song|Bass").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, "song|Rhythm").GuitarPlucking);
+        // No song's part (a lesson, the Look screen's demo): a pick.
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine).GuitarPlucking);
+        loaded.Set(loaded.Machine.WithFingerstyle("song|Bass", false));
+        Assert.Equal(["song|Lead"], loaded.Machine.Fingerstyle);
+    }
+
+    [Fact]
     public void Machine_settings_and_gears_round_trip_through_json()
     {
         var store = new SettingsStore(_paths);

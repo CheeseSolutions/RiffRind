@@ -27,7 +27,7 @@ internal sealed class SongsScreen : IScreen
     private readonly SongPreview _preview;
     private readonly TextBuffer _filter = new(64);
     private readonly List<LibraryEntry> _shown = [];
-    private readonly string[] _sorts, _filters;
+    private readonly string[] _sorts, _filters, _pluckings;
     private int _songsVersion = -1, _selected, _sort, _tuningFilter;
     private (int Sort, int Filter) _orderSeen = (-1, -1);
     private IReadOnlyList<Seat>? _seatsSeen;
@@ -57,6 +57,7 @@ internal sealed class SongsScreen : IScreen
         _preview = new SongPreview(shell.App);
         _sorts = [shell.T("songs.sort.title"), shell.T("songs.sort.artist")];
         _filters = [shell.T("songs.filter.all"), shell.T("songs.filter.tuning")];
+        _pluckings = [shell.T("songs.plucking.pick"), shell.T("songs.plucking.fingers")];
     }
 
     private AppHost App => _shell.App;
@@ -160,6 +161,7 @@ internal sealed class SongsScreen : IScreen
                     _tonesOpen = -1;
                     _progressOf[k] = -1;
                 }
+                if (_parts[k] < song.Parts.Count) DrawPlucking(ui, song, k);
                 ui.PopId();
                 // How this profile has done on that part before.
                 if (k < players.Count && _parts[k] < song.Parts.Count)
@@ -207,6 +209,20 @@ internal sealed class SongsScreen : IScreen
         }
         if (ui.Button(T("songs.details"))) _shell.Screens.Push(new SongDetailsScreen(_shell, song, App.LoadSong(song)));
         ui.EndScroll();
+    }
+
+    /// <summary>
+    /// A pick or the fingers for the part of place <paramref name="k"/>, where its instrument has the choice; once
+    /// per part (not again under a second player on it).
+    /// </summary>
+    private void DrawPlucking(Gui ui, LibraryEntry song, int k)
+    {
+        var part = song.Parts[_parts[k]];
+        if (!Instruments.Of(part.Instrument).PickOrFingers) return;
+        for (var before = 0; before < k; before++) if (_parts[before] == _parts[k]) return;
+        var key = SongTones.Key(song, part.Name);
+        var with = App.Settings.Machine.PlaysFingerstyle(key) ? 1 : 0;
+        if (ui.Choice(T("songs.plucking"), ref with, _pluckings)) App.Settings.Set(App.Settings.Machine.WithFingerstyle(key, with == 1));
     }
 
     private void Open(LibraryEntry song, bool practice)

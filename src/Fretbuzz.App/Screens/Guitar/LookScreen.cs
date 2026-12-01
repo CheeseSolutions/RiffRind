@@ -31,7 +31,7 @@ internal sealed class LookScreen : IScreen
     private readonly string _profileId;
     private readonly string? _gearId;
     private readonly ChartViewsPanel _views;
-    private readonly string[] _facings, _passages, _necks, _hands, _styles, _pluckings;
+    private readonly string[] _facings, _passages, _necks, _hands, _styles;
     private GuitarChart? _chart;
     private PlayedBy? _played;
     private int _strings, _passage;
@@ -48,7 +48,6 @@ internal sealed class LookScreen : IScreen
         _facings = [shell.T("look.facing.away"), shell.T("look.facing.toward")];
         _hands = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
         _styles = [.. Music.Guitar.FingeringStyle.All.Select(s => shell.T("look.style." + s.Id))];
-        _pluckings = [shell.T("look.plucking.auto"), shell.T("look.plucking.pick"), shell.T("look.plucking.fingers")];
         _passages = [shell.T("look.passage.all"), .. DemoChart.Scenes.Select(s => shell.T("look.passage." + s.Id))];
         _necks = [.. NeckShape.Presets.Select(p => shell.T(p.Id == "flat" ? "look.neck.flatboard" : "look.neck." + p.Id)), shell.T("look.neck.custom")];
     }
@@ -66,7 +65,7 @@ internal sealed class LookScreen : IScreen
 
         // The demo for the gear's instrument, going round; one passage alone when one is chosen.
         var strings = gear is null ? 6 : Math.Clamp(settings.Machine.TuningOf(gear).StringCount, 4, 8);
-        var played = Instruments.Of(Instrument.Guitar).PlayedBy(profile);
+        var played = Instruments.Of(Instrument.Guitar).PlayedBy(profile, settings.Machine);
         if (_chart is null || strings != _strings || played != _played)
         {
             var song = DemoChart.Build(_strings = strings);
@@ -149,13 +148,11 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
-        // What the fingerings and the ghost hands are planned for: the hand's size, the school, the picking hand.
+        // What the fingerings and the ghost hands are planned for: the hand's size, the school.
         var reach = (int)(p.Guitar.Hand ?? Music.Guitar.HandSize.Medium);
         if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Guitar = p.Guitar with { Hand = (Music.Guitar.HandSize)reach } });
         var style = Math.Max(0, Music.Guitar.FingeringStyle.All.ToList().IndexOf(Music.Guitar.FingeringStyle.Find(p.Guitar.Style)));
         if (ui.Dropdown(_shell.T("look.style"), ref style, _styles)) settings.Set(p with { Guitar = p.Guitar with { Style = Music.Guitar.FingeringStyle.All[style].Id } });
-        var plucking = (int)p.Guitar.Plucking;
-        if (ui.Dropdown(_shell.T("look.plucking"), ref plucking, _pluckings)) settings.Set(p with { Guitar = p.Guitar with { Plucking = (Charts.Guitar.Hands.PluckChoice)plucking } });
         var fingers = view.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var plucks = view.PluckMarks;

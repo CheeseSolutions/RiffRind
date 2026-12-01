@@ -55,6 +55,11 @@ public sealed record MachineSettings
     /// else the gear's own tone.
     /// </summary>
     public Dictionary<string, Dictionary<string, string>> SongTones { get; set; } = new();
+    /// <summary>
+    /// The parts of songs played with the fingers (by song and track, <see cref="SongTones.Key"/>; kept sorted).
+    /// Every other part is played with a pick: nothing is guessed (see <see cref="PlaysFingerstyle"/>).
+    /// </summary>
+    public IReadOnlyList<string> Fingerstyle { get; set; } = [];
     /// <summary>Names the user gave amp models and IRs, by file path (see <see cref="ResourceNames"/>).</summary>
     public Dictionary<string, string> ResourceNames { get; set; } = new();
     /// <summary>Song backing audio level relative to the guitars (mixed in the engine before the master volume).</summary>
@@ -187,6 +192,13 @@ public sealed record MachineSettings
     // Records compare lists by reference; settings compare by content (the serialized form).
     public bool Equals(MachineSettings? other) => other is not null && ToJson() == other.ToJson();
     public override int GetHashCode() => ToJson().GetHashCode(StringComparison.Ordinal);
+    /// <summary>Whether the part with <paramref name="partKey"/> (<see cref="SongTones.Key"/>) is played with the fingers, not a pick.</summary>
+    public bool PlaysFingerstyle(string partKey) => Fingerstyle.Contains(partKey);
+
+    /// <summary>These settings with that part played with the fingers (or, by default, a pick).</summary>
+    public MachineSettings WithFingerstyle(string partKey, bool fingers) => PlaysFingerstyle(partKey) == fingers ? this
+        : this with { Fingerstyle = fingers ? [.. Fingerstyle.Append(partKey).Order(StringComparer.Ordinal)] : [.. Fingerstyle.Where(k => k != partKey)] };
+
     internal string ToJson() => JsonSerializer.Serialize(this, AppCoreJson.Default.MachineSettings);
 
     /// <summary>
@@ -201,6 +213,7 @@ public sealed record MachineSettings
             Gears = Version < defaults.Version ? [] : Gear.Normalized(Gears),
             DefaultTone = string.IsNullOrWhiteSpace(DefaultTone) ? defaults.DefaultTone : DefaultTone,
             SongTones = SongTones?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
+            Fingerstyle = Fingerstyle?.Where(k => !string.IsNullOrEmpty(k)).ToList() ?? [],
             LastSong = LastSong ?? "",
             ResourceNames = ResourceNames?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,

@@ -19,8 +19,9 @@ public enum PluckMode : byte
 /// <summary>What sounds a string.</summary>
 public enum PluckWith : byte { None, Pick, Thumb, Index, Middle, Ring, Little, Slap, Pop }
 
-/// <summary>How a player wants the picking hand to play, where the chart doesn't say.</summary>
-public enum PluckChoice : byte { Auto, Pick, Fingers }
+/// <summary>How the picking hand plays a part, where the chart doesn't mark plucking fingers: with a pick unless
+/// the fingers are chosen.</summary>
+public enum PluckChoice : byte { Pick, Fingers }
 
 /// <summary>
 /// One attack of the picking hand: the strings from <see cref="LowString"/> to <see cref="HighString"/> sounded at
@@ -40,8 +41,8 @@ public readonly record struct ModeSpan(double From, PluckMode Mode);
 /// strings sound, with what, which way. In passes:
 /// <list type="number">
 /// <item><b>Struck</b>: which notes are attacked at all (not hammer-ons, pull-offs, taps, what a tie runs into).</item>
-/// <item><b>Mode</b>: pick, fingers or both, per stretch of playing: the chart's marks, the player's choice, the
-/// instrument, then what the notes ask for.</item>
+/// <item><b>Mode</b>: pick, fingers or both, per stretch of playing: the chart's marks, else what was chosen for
+/// the part.</item>
 /// <item><b>Strokes</b> (a pick): the chart's own; else down with time, the hand's pendulum kept through rests and
 /// slurred notes in a run, sweeps in the direction of travel.</item>
 /// <item><b>Fingers</b>: a finger per string, as a cheapest path like the fretting hand's (home strings, no finger
@@ -66,13 +67,13 @@ public sealed partial class Plucking
     private readonly record struct Struck(double Time, int[] Strings, int[] Notes, bool PalmMute, bool Tremolo, double End, Stroke Stroke, bool Pinch, bool Strummed, Technique Any, bool Accent = false);
 
     public Plucking(GuitarNote[] notes, Chord[] chords, Beat[] beats, int[] nextOnString, int strings = 6, Instrument? instrument = null,
-        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Auto, PluckStyle? style = null)
+        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Pick, PluckStyle? style = null)
     {
         var bass = instrument == Instrument.Bass;
         // (A bass has its own way whatever the school; else the player's school, else the instrument's.)
         Style = bass ? PluckStyle.Bass : style ?? (kind == GuitarKind.Nylon ? PluckStyle.Classical : PluckStyle.ThumbAndTwo);
         var struck = Gather(notes, chords, nextOnString);
-        var modes = ModesOf(struck, notes, bass, kind, choice);
+        var modes = ModesOf(struck, notes, choice);
         var fingers = Fingers(struck, modes, notes, strings);
 
         var attacks = new List<Attack>();
@@ -126,7 +127,7 @@ public sealed partial class Plucking
         var spans = new List<ModeSpan>();
         for (var n = 0; n < struck.Length; n++)
             if (spans.Count == 0 || spans[^1].Mode != modes[n]) spans.Add(new ModeSpan(struck[n].Time, modes[n]));
-        if (spans.Count == 0) spans.Add(new ModeSpan(0, DefaultMode(bass, kind, choice)));
+        if (spans.Count == 0) spans.Add(new ModeSpan(0, ModeOf(choice)));
         Modes = [.. spans];
         Prepare(strings);
     }
