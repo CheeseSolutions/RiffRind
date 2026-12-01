@@ -49,6 +49,9 @@ public sealed record GuitarPlaying
     public Music.Guitar.HandSize? Hand { get; set; }
     /// <summary>The school fingerings follow (<see cref="Music.Guitar.FingeringStyle.Id"/>; unknown or missing: rock).</summary>
     public string Style { get; set; } = Music.Guitar.FingeringStyle.Rock.Id;
+    /// <summary>How the picking hand plays where the chart doesn't say: as the passage suggests, always with a pick,
+    /// or always with the fingers.</summary>
+    public Charts.Guitar.Hands.PluckChoice Plucking { get; set; }
     /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>
     public bool Navigation { get; set; } = true;
     /// <summary>String colours that stay apart for the common kinds of colour blindness.</summary>

@@ -589,6 +589,8 @@ list and shoot a lesson's exercise; `--score --no-arpeggios` measures without th
 
 ## How far the fingers reach (cleanup 3, follow-up 3)
 
+(History: Fingering 2 dropped the classic rule; the reach is always a real hand's, `docs/fingering.md` §10.)
+
 Asked for by the user: the classic rule (a finger per fret and one more, anywhere) stays the default, and a real hand
 on a real neck is a choice per profile (Profiles → Highway look → "Fingers reach"). `Music.HandReach` holds both;
 `FretHand.Fits`, the planner (`Enumerate`, `ChartFingers`) and `HandMotion`'s let-go pass ask it. A real hand of a

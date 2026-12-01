@@ -307,7 +307,7 @@ Ids: **T** = theory, **P** = playing technique. ~"Try" is the hands-on part; "Li
 | P10.3 | Sweep picking | One stroke across strings, muting each | Three-string sweeps | Sweeps (arpeggio + one-direction strokes) |
 | P10.4 | Whammy and dives | If the guitar has a bar | — | — (no chart flag) |
 
-**P11 Fingerstyle** (ghost hands have no fingerstyle yet: `docs/ghost-hands.md` open items)
+**P11 Fingerstyle** (since Fingering 2 the ghost hand plays with its fingers and marks p, i, m, a: `docs/fingering.md` §9)
 
 | Id | Lesson | Teaches | Try | Links |
 |---|---|---|---|---|

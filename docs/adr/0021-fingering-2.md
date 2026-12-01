@@ -31,3 +31,13 @@
   picking hand are each done.
 - `HandReach.Frets`, `FingeringPlanner*`, `Habits`, `HeldShapes`, `Picking`, `PickEvent`/`PickPose` go; their tests
   are rewritten as tests of the rules in fingering.md.
+
+## Deviations (as built, 2026-12-01)
+
+- The picking hand's place is a posture per mode (pick, fingers) the hand eases between, not a least-squares fit of
+  its own with anchor contacts; slap and pop are planned but drawn as plucks.
+- Guitar Pro's brush durations and rasgueado and Rocksmith's down strokes are not imported.
+- Stroke and plucking-finger marks are on the highway, not in the tab.
+- The style and the picking hand's choice are rows of the Look screen (with the hand's size), not of Profiles.
+- `capture.sh`/`compare.sh` of cleanup 4 were not rerun: fingerings changed by design, so its fingering listing and
+  stills no longer compare.

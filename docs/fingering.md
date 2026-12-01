@@ -256,7 +256,65 @@ the landing order costs some snaps). The view draws nothing of the grips yet (st
 
 Hurricane's lead after it: 0 passages out of shape, 1241 jerks, 150 joint snaps.
 
-## 9. Order of work and where it stands
+## 9. The picking hand (built 2026-12-01, stills and numbers only; nothing heard)
+
+`Charts/Guitar/Hands/Plucking/` replaces `Picking.cs`. One model for a pick and for fingers: an `Attack` says which
+strings sound, with what (`PluckWith`: pick, thumb, index, middle, ring, little, slap, pop), which way and how spread.
+
+| Pass | File | What it decides |
+|---|---|---|
+| Mode | `Plucking.Mode.cs` | Pick, fingers or hybrid per stretch (stretches split at gaps of 1.5 s). The chart's plucking fingers win, then the profile's choice (Look → "Picking hand"), then the instrument (bass and nylon: fingers), then the texture: strings struck together that a pick can't strum (more than one silent string between) and an independent thumb voice say fingers; wide strums, tremolo, palm mutes and pinch harmonics say pick; a pick with a few such pinches plays hybrid. [EST: heuristics, no published classifier.] |
+| Strokes | `Plucking.Strokes.cs` | The pendulum on the run's grid, kept through rests and legato notes; all down when slow or palm-muted eighths; one note per string on neighbouring strings is swept on in the direction of travel; the chart's strokes win. Strums carry their strings and spread (`Songs.Guitar.Strumming`, which the synth uses too). |
+| Fingers | `Plucking.Fingers.cs` | A path search over the attacks like the fretting hand's: home strings, no finger twice quickly, crossings uncrossed, the thumb on the bass voice; weight sets `PluckStyle.Classical` (nylon), `ThumbAndTwo` (steel and electric: Travis, Knopfler; ring and little finger braced on the top) and `Bass` (i-m, rest strokes, rakes). |
+| Motion | `Plucking.Motion.cs` | `PluckPose` per frame: the pick's row and swing, or each finger's string, plant and pull; how much of a pick hand it is (eased over 0.4 s around a change of mode). |
+
+The view draws a second posture for the hand (`HighwayView.DrawPluckingHand`: palm over the strings, fingers hanging
+onto their strings, the thumb ahead of the index toward the neck) and eases between it and the pick posture; the
+pick is drawn only while it is held. Look → "Pick strokes and plucking fingers" (off by default; on in the
+fingerstyle lessons) marks them on white discs at the hand: p, i, m, a, and an arrow for a pick's stroke.
+
+Data: `GuitarNote.Pluck`, `GuitarPart.Kind` (nylon, steel, electric), imported from Guitar Pro (right-hand fingers,
+the track's program). Lessons P11 mark their plucking fingers (`GuitarChartBuilder.Plucked`) and have their ghost
+hands back. The demo has a "Fingerstyle" scene.
+
+Measured (`tools/Fretbuzz.Takes --fingering <song> --plucking [--list]`, `--sample <list> --plucking`) over the
+sample: every guitar part is played with a pick (one two-second hybrid stretch in Wake Me Up When September Ends),
+every bass part with the fingers; 83 quick strokes repeated in one direction among some 25,000 (pendulum strokes
+either side of a hammered note, and the charts' own up strokes). Dust in the Wind (not in the sample): the lead is
+guessed as fingers throughout, the thumb on 588 of 1201 attacks (Travis picking); the strummed rhythm part as a pick.
+
+Not built from the plan, and open:
+- No Dire Straits song is in the library: the electric thumb-and-two guess is untested on the music it was made for.
+- The hand's place is a fixed posture per mode, not a fit of its own; no anchor contacts are solved, the braced
+  fingers are a pose. Slap and pop are planned as attacks but drawn as plucks.
+- Guitar Pro brush durations, rasgueado and Rocksmith's down strokes are not imported.
+- Stroke marks are on the highway only, not in the tab.
+- Every amplitude and time of the motion is an estimate by eye.
+
+## 10. Settings and the classical style
+
+Look (Profiles → Highway look): "Hand size" (small, medium, large; the classic fret rule is gone), "Fingering style"
+and "Picking hand" (as the passage suggests, always a pick, always the fingers); all three in `Profile.Guitar`,
+handed to the chart as `PlayedBy`.
+
+The sample planned blind in both styles:
+
+| | Rock | Classical |
+|---|---|---|
+| Fingers as charted | 82.59 % | 81.97 % |
+| Single notes | 61.4 % | 81.4 % |
+| Chord notes | 83.2 % | 81.9 % |
+| Bends | 89.6 % | 77.4 % |
+| Legato | 98.0 % | 100 % |
+| A finger per fret | 73.1 % | 69.0 % |
+| Shifts per 100 notes | 8.1 | 7.8 |
+| Figures alike | 92.4 % | 89.5 % |
+
+The charts are rock charts, so bends and chords agree better with the rock weights; the classical weights use the
+little finger where rock avoids it, which one riff of 1979 (147 of the 1330 charted single notes) happens to chart.
+No classical chart with fingers was at hand to measure the classical weights against their own school.
+
+## 11. Order of work and where it stands
 
 See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on top of `hands-4`):
 
@@ -267,5 +325,6 @@ See ADR 0021 for the decisions. Order of work, on the branch `fingering-2` (on t
 4. **Done** (section 7): the plan's intents (guides, planted fingers, supporters, landing order, grips); the motion
    carries them out.
 5. **Done** (section 8): the view: grips, bends from the wrist, fingertips' places in the fret.
-6. The picking hand: attacks for pick and fingers, the mode per section, its motion and its fit.
-7. The style setting, classical weights, the status.
+6. **Done** (section 9, with what is open): the picking hand: attacks for pick and fingers, the mode per stretch,
+   its motion, a posture for playing with the fingers.
+7. **Done** (section 10): the settings, the classical weights measured, the status.
