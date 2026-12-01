@@ -35,7 +35,7 @@ public sealed record HandStrength
     /// <summary>The sideways force (a medium hand's, newtons) up to which the thumb stays behind the neck, and from
     /// which it is hooked right over: a quarter tone on a plain G is under the first, a whole step on the top string
     /// or two strings bent together over the second. [EST]</summary>
-    private const double HookFrom = 3, HookFully = 9;
+    private const double HookFrom = 3, HookFully = 8;
 
     /// <summary>The most <paramref name="finger"/> presses a string down with.</summary>
     public double Press(int finger) => Most[Math.Clamp(finger, 1, 4)] * Sized;

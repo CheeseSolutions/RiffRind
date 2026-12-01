@@ -62,9 +62,12 @@ public static partial class FingeringPlanner
 
     // Techniques.
 
-    /// <summary>A bend wider than this (semitones) weighs <see cref="WideBendWeight"/> on a finger, a vibrato <see cref="VibratoWeight"/>.</summary>
-    private const double WideBend = 1.2;
-    private const float WideBendWeight = 1.5f, VibratoWeight = 0.4f;
+    /// <summary>The sideways force (newtons) at which the style's bending habit counts in full: a whole step on a
+    /// plain G of a 10-46 set at the twelfth fret. A heavier bend counts for more, up to <see cref="HeavyBend"/> times.</summary>
+    private const double OrdinaryBend = 7, HeavyBend = 1.5;
+    /// <summary>What an effort beyond an easy one costs (<see cref="Music.Guitar.HandStrength.Cost"/>): all a hand
+    /// has (an effort of 1) is as much as two shifts.</summary>
+    private const float Effort = 5f;
     /// <summary>A hammer-on or pull-off without what it needs (Bontempi 2024): a finger below it on the string for a
     /// hammer-on, the lower finger for a pull-off, the hand staying where it is.</summary>
     private const float BrokenLegato = 6f;

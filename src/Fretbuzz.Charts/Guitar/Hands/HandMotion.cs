@@ -36,6 +36,14 @@ public struct FingerPose
     /// <summary>Hammering on (or tapping): 0 on the string or simply over it, 1 cocked at the top, from where the
     /// finger falls onto its note from the knuckle.</summary>
     public float Raised;
+    /// <summary>The sideways force of the bent or shaken string under it, newtons (docs/string-forces.md); 0 for a
+    /// finger that only stands behind the bending one (<see cref="Supports"/>).</summary>
+    public float Push;
+    /// <summary>How hard holding that string is for the fingers on it: the force against what they have for it
+    /// together, the thumb's hook included (0 nothing, 1 all the hand has).</summary>
+    public float Load;
+    /// <summary>1: it stands behind another finger's bend, on that finger's string.</summary>
+    public float Supports;
 }
 
 /// <summary>The fretting hand at a moment: index to pinky, and how much of the hand there is (it fades out in rests).</summary>
@@ -49,6 +57,12 @@ public struct HandPose
     /// <summary>How the hand holds the neck: how much of each grip (the rest is <see cref="Grip.Behind"/>; they sum
     /// to at most 1 and ease into each other).</summary>
     public float Over, Barre, High;
+    /// <summary>The sideways force the hand holds against bent strings now, newtons: what the wrist turns against
+    /// the thumb for.</summary>
+    public float Push;
+    /// <summary>How hard the hardest-pressing finger presses, against what it has (a full barre near the nut is
+    /// most of an index finger): what the thumb behind the neck squeezes against.</summary>
+    public float Squeeze;
     /// <summary>The picking hand's tapping finger: <see cref="FingerPose.Placed"/> 0 while the hand is at the strings to pick,
     /// 1 while it is on the neck.</summary>
     public FingerPose Tap;
@@ -128,10 +142,12 @@ public sealed class HandMotion
     private readonly HandShift[] _positions;
     private readonly double[] _picks;
     private readonly GripSpan[][] _grips;
+    private readonly HandLoad _load;
 
     /// <summary>Carries out <paramref name="fingering"/>'s <see cref="Fingering.Intent"/>.</summary>
     public HandMotion(GuitarNote[] notes, Fingering fingering, Plucking plucking)
     {
+        _load = fingering.Load;
         _holds = fingering.Intent.Holds;
         _taps = fingering.Intent.Taps;
         _grips = [.. Enum.GetValues<Grip>().Select(g => fingering.Intent.Grips.Where(s => s.Grip == g).ToArray())];
@@ -192,7 +208,14 @@ public sealed class HandMotion
 
     public void At(double time, ref HandPose pose)
     {
-        for (var f = 0; f < 4; f++) Finger(_holds[f], time, ref pose[f]);
+        (pose.Push, pose.Squeeze) = (0, 0);
+        for (var f = 0; f < 4; f++)
+        {
+            Finger(_holds[f], time, ref pose[f], _load);
+            pose.Push += pose[f].Push;
+            if (pose[f].Press > 0 && pose[f].Light < 1)
+                pose.Squeeze = Math.Max(pose.Squeeze, pose[f].Press * (1 - pose[f].Light) * (float)_load.PressEffort(f + 1, pose[f].String, pose[f].Barre, pose[f].Fret));
+        }
         // One hand. A finger that doesn't press is where the hand is: over the frets the hand has under it, wherever
         // its last or next note lies (waiting for a note far along the neck it comes with the hand, and one that has
         // let go goes with it; the index was over the 19th fret with the hand at the 13th). And it keeps to its side
@@ -219,7 +242,7 @@ public sealed class HandMotion
         if (v < _visits.Length && time > _visits[v].Leave)
         {
             ref readonly var visit = ref _visits[v];
-            Finger(_taps, time, ref pose.Tap);
+            Finger(_taps, time, ref pose.Tap, null);
             ref readonly var first = ref _taps[visit.First];
             ref readonly var last = ref _taps[visit.Last];
             if (time < first.Start) pose.Tap = new FingerPose { Fret = first.Fret, String = first.String, Pick = first.Pick };
@@ -253,11 +276,11 @@ public sealed class HandMotion
         var i = GuitarChart.LowerBound(spans, time, static s => s.To);
         var most = 0.0;
         for (var k = Math.Max(0, i - 1); k <= i && k < spans.Length; k++)
-            most = Math.Max(most, Math.Min(Ease((time - (spans[k].From - GripAhead - GripChange)) / GripChange), 1 - Ease((time - spans[k].To - GripStays) / GripChange)));
+            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - GripAhead - GripChange)) / GripChange), 1 - Ease((time - spans[k].To - GripStays) / GripChange)));
         return (float)most;
     }
 
-    private static void Finger(FingerHold[] holds, double time, ref FingerPose pose)
+    private static void Finger(FingerHold[] holds, double time, ref FingerPose pose, HandLoad? load)
     {
         pose = default;
         if (holds.Length == 0) return;
@@ -288,6 +311,12 @@ public sealed class HandMotion
             if (time < release)
             {
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = Math.Max(on.Light, on.Fades ? slid : 0), Pick = on.Pick };
+                // (What its string pushes back with, bent: the bending finger has the force, all on the string the effort.)
+                if (load != null && on.Note >= 0 && on.Wire == 0 && load.Peak(on.Note) > 0)
+                {
+                    pose.Load = (float)load.EffortAt(on.Note, time);
+                    if (on.Supports) pose.Supports = 1; else pose.Push = (float)load.ForceAt(on.Note, time);
+                }
                 // (About to pull off: the tip loads the string, dragging it toward the floor.)
                 if (on.PullsOff && on.Cut <= release + 1e-6) (pose.Flick, pose.Drag) = (Flicking(time - release, release - on.Start), 1);
                 // (It rolls onto the strings its next note adds, or off the ones it leaves, just before that note.)

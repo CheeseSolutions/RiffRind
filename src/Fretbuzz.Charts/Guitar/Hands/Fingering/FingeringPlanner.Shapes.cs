@@ -231,7 +231,7 @@ public static partial class FingeringPlanner
                 // their own price, not a lone bend's.)
                 var together = false;
                 for (var m = 0; m < set.Length && note.MaxBend > 0; m++) together |= m != k && notes[set[m]].MaxBend > 0 && notes[set[m]].Fret == note.Fret;
-                cost += style.Use[finger] + (together ? BendTogether[finger] : BendCost(note, finger));
+                cost += style.Use[finger] + (together ? BendTogether[finger] : 0) + BendCost(note, finger, together);
                 if (note.Has(Technique.Harmonic)) cost += HarmonicFinger(finger);
                 var lying = false;
                 for (var m = 0; m < k; m++)
@@ -269,11 +269,21 @@ public static partial class FingeringPlanner
             return cost;
         }
 
-        /// <summary>What a bend or a vibrato costs on a finger (the style's: the ring finger bends best, with the fingers behind it helping).</summary>
-        private float BendCost(in GuitarNote note, int finger)
+        /// <summary>
+        /// What a bend or a vibrato costs on a finger, by the force its string pushes back with
+        /// (docs/string-forces.md). The school's habit (the ring finger bends) counts by how heavy the push is: a
+        /// vibrato or a quarter tone goes on any finger, a whole step on the top string wants the bending finger.
+        /// And the effort: the force against what the finger has for it with the fingers below it behind it and the
+        /// thumb hooked as far as the school hooks it (of two strings bent together each finger has its own string
+        /// and nobody behind it).
+        /// </summary>
+        private float BendCost(in GuitarNote note, int finger, bool together)
         {
-            var weight = note.MaxBend > 0 ? (note.MaxBend > WideBend ? WideBendWeight : 1f) : note.Has(Technique.Vibrato) ? VibratoWeight : 0f;
-            return weight * style.Bend[finger];
+            var force = HandLoad.Peak(forces, note);
+            if (force <= 0) return 0;
+            var habit = together ? 0 : style.Bend[finger] * (float)Math.Min(force / OrdinaryBend, HeavyBend);
+            var hooked = style.ThumbOver ? _strength.Hook(force * (together ? 2 : 1)) : 0;
+            return habit + Effort * (float)HandStrength.Cost(_strength.BendEffort(force, finger, together ? 0 : finger - 1, hooked));
         }
 
         /// <summary>What a harmonic costs on a finger: the index touches it best, then the ring finger. [EST]</summary>

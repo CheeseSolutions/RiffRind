@@ -93,7 +93,7 @@ public sealed class GuitarChart : Chart
 
         // (Under a capo the strings are open at its fret: those notes take no finger, as the theory has them.)
         var fretted = track.Capo > 0 ? [.. Notes.Select(n => n.Fret <= track.Capo ? n with { Fret = 0 } : n)] : Notes;
-        Fingering = FingeringPlanner.Plan(fretted, Strings, HandPositions, NextOnString, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
+        Fingering = FingeringPlanner.Plan(fretted, Strings, HandPositions, NextOnString, Forces, track.Shapes, track.ShapeSpans, arpeggios: Theory.Arpeggios,
             reach: HandReach.Of(ScaleLength, hand), style: style);
         _hands = HandPositions.Length > 0 ? HandPositions : [.. Fingering.PositionArray.Select(p => new HandPosition(p.Time, p.Fret, 4))];
         // (The classical school plucks the classical way on any guitar; else the instrument decides.)

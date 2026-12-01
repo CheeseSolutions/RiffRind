@@ -104,8 +104,8 @@ string is shorter and pushes back harder.
 - **Helpers**: a bending finger asked for more than an easy effort takes as many free lower fingers behind it as it
   needs. A quarter tone on the G under the ring finger (2.9 N, effort 0.21) takes none; its half step one; a whole
   step two.
-- **The thumb's hook** follows the force itself: behind the neck up to 3 N, right over it from 9 N **[EST]**. A
-  quarter tone leaves it behind; the G's whole step brings it two thirds over; the top string's whole step and any
+- **The thumb's hook** follows the force itself: behind the neck up to 3 N, right over it from 8 N **[EST]**. A
+  quarter tone leaves it behind; the G's whole step brings it four fifths over; the top string's whole step and any
   two strings bent together bring it all the way.
 - The same whole step on the top string: ring finger alone 0.86, with two helpers 0.29, hooked as well 0.18; the
   little finger alone 1.74 (it cannot), the index alone 0.63.

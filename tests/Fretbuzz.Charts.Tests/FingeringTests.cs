@@ -12,7 +12,7 @@ public class FingeringTests
     {
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes], HandPositions = [.. hands ?? []] };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
-        return useChart ? chart.Fingering : FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false);
+        return useChart ? chart.Fingering : FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, chart.Forces, useChart: false);
     }
 
     /// <summary>Notes a quarter of a second apart: (string, fret) pairs.</summary>

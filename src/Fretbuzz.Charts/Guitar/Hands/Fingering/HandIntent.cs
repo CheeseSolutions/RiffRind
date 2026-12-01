@@ -44,7 +44,8 @@ public enum Grip
 
 /// <summary>The hand holds the neck by <see cref="Grip"/> from <see cref="From"/> to <see cref="To"/>
 /// (<see cref="Grip.Behind"/> wherever no span says otherwise).</summary>
-public readonly record struct GripSpan(double From, double To, Grip Grip);
+/// <param name="Degree">How much of the grip: a thumb hooked over the neck comes as far over as the push needs it.</param>
+public readonly record struct GripSpan(double From, double To, Grip Grip, float Degree = 1);
 
 /// <summary>
 /// What the fretting hand does with a <see cref="Fingering"/>, decided once, here (the plan's last pass; the motion
@@ -76,7 +77,7 @@ public sealed partial class HandIntent
         var (holds, taps) = CollectHolds(notes, fingering, nextOnString, preBendFrom);
         PlantAhead(holds, notes, fingering, nextOnString);
         LieAcross(holds, notes);
-        AddHelpers(holds, notes, fingering.Reach);
+        AddHelpers(holds, notes, fingering.Reach, fingering.Load);
         LetGoBehindOthers(holds, fingering.Reach);
         LetGoWhenDone(holds, notes);
         ShiftTogether(holds, notes, fingering);

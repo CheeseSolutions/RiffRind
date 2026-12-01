@@ -3,6 +3,7 @@ using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
 using Fretbuzz.Songs;
+using Fretbuzz.Music.Guitar;
 
 namespace Fretbuzz.Charts.Tests;
 
@@ -511,6 +512,58 @@ public class HandMotionTests
         Assert.True(chart.Fingering.Fingers[0] < 1);
         Assert.InRange(chart.Fingering.Fingers[1], 1, 4);
     }
+
+    /// <summary>The strings' forces decide who holds a bend (docs/string-forces.md): a quarter tone on the G is the
+    /// ring finger's alone with the thumb behind the neck; a whole step on the top string has two fingers behind it
+    /// and the thumb hooked over; the pose says what the hand holds.</summary>
+    [Fact]
+    public void A_bend_s_force_decides_its_helpers_and_the_thumb_s_hook()
+    {
+        GuitarChart Bent(int @string, double semitones)
+        {
+            var track = new GuitarPart
+            {
+                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+                Notes = [new GuitarNote(1, @string, 12) { Finger = 3, Sustain = 1, MaxBend = semitones, Bend = [new BendPoint(1.3, semitones)] }],
+            };
+            return new GuitarChart(new Song { Parts = [track] }, track);
+        }
+        var light = Bent(3, 0.5);
+        Assert.Equal(0, light.Fingering.Load.Helpers(0));
+        Assert.DoesNotContain(light.Fingering.Intent.Holds.SelectMany(h => h), h => h.Supports);
+        Assert.Empty(light.Fingering.Intent.Grips);
+        var pose = new HandPose();
+        light.Hands.At(1.5, ref pose);
+        Assert.Equal(0, pose.Over);
+        Assert.InRange(pose.Push, 2, 4);
+
+        var heavy = Bent(5, 2);
+        Assert.Equal(2, heavy.Fingering.Load.Helpers(0));
+        heavy.Hands.At(1.5, ref pose);
+        Assert.Equal(1, pose.Over, 2);
+        Assert.InRange(pose.Push, 9, 14);
+        Assert.Equal(pose[2].Load, pose[1].Load, 3);        // the fingers on the string share the effort
+        Assert.Equal(1, pose[1].Supports);
+        Assert.Equal(0, pose[1].Push);
+        Assert.True(pose[2].Load < HandStrength.Easy, $"with help and the hook it is easy: {pose[2].Load}");
+        heavy.Hands.At(1.02, ref pose);
+        Assert.True(pose.Push < 1, $"not bent yet: {pose.Push}");
+
+        // A heavier set asks more of the same hand.
+        var track = heavy.Track;
+        var elevens = new GuitarChart(new Song { Parts = [track] }, track, strings: "11-49");
+        Assert.True(elevens.Fingering.Load.Peak(0) > heavy.Fingering.Load.Peak(0));
+    }
+
+    /// <summary>A full barre near the nut is most of what an index finger has; a single note is nothing.</summary>
+    [Fact]
+    public void A_barre_squeezes()
+    {
+        var barre = Chart(new(1, 0, 1), new(1, 1, 3), new(1, 2, 3), new(1, 3, 2), new(1, 4, 1), new(1, 5, 1));
+        Assert.InRange(At(barre, 1.2).Squeeze, 0.3f, 1f);
+        var note = Chart(new GuitarNote(1, 2, 5));
+        Assert.InRange(At(note, 1.05).Squeeze, 0.01f, 0.2f);
+    }
 }
 
 public class DemoChartTests
@@ -561,7 +614,7 @@ public class DemoChartTests
         var track = new GuitarPart
         {
             Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
-            Notes = [new GuitarNote(1, 3, fret) { Finger = 3, Sustain = 1, MaxBend = 1, Bend = [new BendPoint(1.3, 1)] }],
+            Notes = [new GuitarNote(1, 3, fret) { Finger = 3, Sustain = 1, MaxBend = 2, Bend = [new BendPoint(1.3, 2)] }],
         };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pose = new HandPose();
@@ -605,7 +658,7 @@ public class DemoChartTests
             Notes =
             [
                 new GuitarNote(0.8, 3, 5) { Finger = 1, Sustain = 0.2 },
-                new GuitarNote(1, 3, 7) { Finger = 3, Sustain = 1.5, MaxBend = 1, Bend = [new BendPoint(1.3, 1)] },
+                new GuitarNote(1, 3, 7) { Finger = 3, Sustain = 1.5, MaxBend = 2, Bend = [new BendPoint(1.3, 2)] },
             ],
         };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);

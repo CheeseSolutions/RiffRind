@@ -28,20 +28,22 @@ public static partial class FingeringPlanner
     /// fingers and follow its hand positions; false works everything out (to measure the planner against charts that
     /// have them). <paramref name="shapes"/>, <paramref name="spans"/>: the chart's chord shapes and when the hand
     /// holds them. <paramref name="arpeggios"/>: chords picked string by string that the chart doesn't mark
-    /// (<see cref="Arpeggios.Find"/>), held like the chart's shapes.
+    /// (<see cref="Arpeggios.Find"/>), held like the chart's shapes. <paramref name="forces"/>: what the strings ask
+    /// of the hand (which finger bends, how many stand behind it, how the thumb holds the neck).
     /// </summary>
-    public static Fingering Plan(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
+    public static Fingering Plan(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, StringForces forces, IReadOnlyList<ChordShape>? shapes = null, IReadOnlyList<ShapeSpan>? spans = null, bool useChart = true,
         IReadOnlyList<HeldChord>? arpeggios = null, HandReach? reach = null, FingeringStyle? style = null)
     {
         var found = arpeggios?.Where(a => !a.FromChart).ToArray() ?? [];
         var held = (useChart && shapes != null && spans != null) || found.Length > 0
             ? HeldShapes(notes, useChart ? shapes ?? [] : [], useChart ? spans ?? [] : [], found) : null;
-        var planning = new Planning(notes, strings, useChart ? hands : [], nextOnString, useChart, held, reach ?? HandReach.Guitar, style ?? FingeringStyle.Rock);
+        var planning = new Planning(notes, strings, useChart ? hands : [], nextOnString, useChart, held, reach ?? HandReach.Guitar, style ?? FingeringStyle.Rock, forces);
         planning.Phrases();
         planning.Shapes();
         var path = planning.Path(null);
         if (planning.Figures(path) is { } figures) path = planning.Path(figures);
         var fingering = planning.Result(path);
+        fingering.Load = new HandLoad(notes, fingering, forces);
         fingering.Intent = HandIntent.Of(notes, fingering, nextOnString, strings);
         return fingering;
     }
@@ -99,8 +101,9 @@ public static partial class FingeringPlanner
         public Finger[] Memory = [];
     }
 
-    private sealed partial class Planning(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Held? held, HandReach reach, FingeringStyle style)
+    private sealed partial class Planning(GuitarNote[] notes, int strings, HandPosition[] hands, int[] nextOnString, bool useChart, Held? held, HandReach reach, FingeringStyle style, StringForces forces)
     {
+        private readonly HandStrength _strength = HandStrength.Of(reach.Size);
         private readonly List<Event> _events = [];
         /// <summary>Per note: the chart's own finger (the note's, else its held shape's; −1 none), tapped by the
         /// picking hand, the note before it on its string (−1 none).</summary>

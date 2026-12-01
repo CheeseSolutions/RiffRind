@@ -50,6 +50,8 @@ public sealed class Fingering
     public FingeringStyle Style { get; init; } = FingeringStyle.Rock;
     /// <summary>What the hand does with the fingering: holds, guides, grips (<see cref="HandIntent"/>).</summary>
     public HandIntent Intent { get; internal set; } = HandIntent.None;
+    /// <summary>What the strings ask of the hand with this fingering, in newtons (<see cref="HandLoad"/>).</summary>
+    public HandLoad Load { get; internal set; } = null!;
     /// <summary>Per chart note: which way its string goes when the note is bent or shaken: 1 toward the higher
     /// strings, −1 toward the lower ones, 0 a note that is neither (<see cref="HandIntent.BendDirections"/>).</summary>
     public ReadOnlySpan<sbyte> BendToward => _bendToward;

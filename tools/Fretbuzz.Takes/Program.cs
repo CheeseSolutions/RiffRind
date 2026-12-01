@@ -144,6 +144,7 @@ if (args.Contains("--theory"))
 // how often the planner agrees with the chart (the measure of the planner).
 // --reach small|medium|large: the hand the plan is made for (Music.Guitar.HandReach; default medium).
 // --scale <mm>: the neck it is made for (default: 648 on a guitar, 864 on a bass).
+// --fingering <song file> [track] --load [--sum]: the forces on the fretting hand, bend by bend (see below).
 // --strings <set>: the string set on it (Music.Guitar.StringSet: 10-46, 9-42, 11-49, ...; default: the instrument's usual).
 // --style rock|classical: the school it fingers by (Music.Guitar.FingeringStyle; default rock).
 // --fingers: the parts are played with the fingers, as chosen per part in the game (default: a pick).
@@ -171,7 +172,7 @@ if (args.Contains("--fingering"))
         foreach (var t in scored.GuitarParts())
         {
             var c = new GuitarChart(scored, t, hand, style, plucking, scale, stringSet);
-            var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, useChart: false,
+            var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, c.Forces, useChart: false,
                 arpeggios: args.Contains("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t), style: style);
             if (args.Contains("--list"))
@@ -339,8 +340,31 @@ if (args.Contains("--fingering"))
     var chart = new GuitarChart(song, track, hand, style, plucking, scale, stringSet);
     Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
     double from = Arg("--from", 0), to = Arg("--to", from + 30);
+    // --load [--from --to]: what the strings ask of the fretting hand (docs/string-forces.md): the set and its
+    // tensions, then every bent or shaken note with the force of its string (newtons), the finger, the fingers behind
+    // it, how far the thumb hooks over and the effort left; at the end how often each happens in the part.
+    if (args.Contains("--load"))
+    {
+        var load = chart.Fingering.Load;
+        if (Array.IndexOf(args, "--to") < 0) to = song.Length;
+        Console.WriteLine($"strings {chart.Forces.Set.Id} on {chart.ScaleLength:0} mm: {string.Join(" ", Enumerable.Range(0, chart.Strings).Select(s => $"{chart.Forces.Tension(s):0}"))} N, {chart.Forces.TotalTension:0} N in all");
+        int bends = 0, hooked = 0, hard = 0; var helpers = new int[4]; double most = 0;
+        for (var i = 0; i < chart.Notes.Length; i++)
+        {
+            var n = chart.Notes[i];
+            if (load.Peak(i) <= 0 || n.Time < from || n.Time > to) continue;
+            var effort = load.Peak(i) / load.Strength.BendCapacity(Math.Max(1, (int)chart.Fingering.Fingers[i]), load.Helpers(i), load.Hook(i));
+            bends++; helpers[load.Helpers(i)]++; most = Math.Max(most, effort);
+            if (load.Hook(i) > 0.5) hooked++;
+            if (effort > HandStrength.Easy) hard++;
+            if (!args.Contains("--sum"))
+                Console.WriteLine($"{n.Time,8:0.00}  string {n.String} fret {n.Fret,2}  {(n.MaxBend > 0 ? $"+{n.MaxBend:0.##}" : "~"),-5} {load.Peak(i),5:0.0} N  finger {chart.Fingering.Fingers[i]}  behind it {load.Helpers(i)} (wants {load.HelpersWanted(i)})  hook {load.Hook(i):0.00}  effort {effort:0.00}");
+        }
+        Console.WriteLine($"{bends} bent or shaken notes: {string.Join(", ", helpers.Select((c, k) => $"{c} with {k} behind"))}; thumb more than half over for {hooked}; {hard} harder than easy, the hardest {most:0.00}");
+        return;
+    }
     // --blind: the fingering worked out without the chart's own fingers and hand positions.
-    var fg = args.Contains("--blind") ? Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, useChart: false,
+    var fg = args.Contains("--blind") ? Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(chart.Notes, chart.Strings, chart.HandPositions, chart.NextOnString, chart.Forces, useChart: false,
         arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords), reach: ReachOf(track)) : chart.Fingering;
     // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
     var heldAt = 0;
