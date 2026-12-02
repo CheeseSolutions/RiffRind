@@ -80,7 +80,6 @@ public sealed partial class HandIntent
         Array.Fill(preBendFrom, double.NaN);
         var (holds, taps) = CollectHolds(notes, fingering, nextOnString, preBendFrom);
         PlantAhead(holds, notes, fingering, nextOnString);
-        LieAcross(holds, notes);
         AddHelpers(holds, notes, fingering.Reach, fingering.Load);
         LetGoBehindOthers(holds, fingering.Reach);
         LetGoWhenDone(holds, notes);

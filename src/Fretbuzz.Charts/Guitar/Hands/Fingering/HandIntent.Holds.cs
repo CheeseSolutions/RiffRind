@@ -146,49 +146,6 @@ public sealed partial class HandIntent
     }
 
 
-    /// <summary>The index's notes at one fret on two neighbouring strings this close in time are one finger laid across both.</summary>
-    private const double LieGap = 0.5;
-
-    /// <summary>
-    /// The index finger going back and forth between two neighbouring strings at its fret doesn't walk: it lies across
-    /// both and stays (the small barre of a pentatonic box: 12th fret of the B and the high E string under one
-    /// fingertip's pad). Not where a string under it sounds lower meanwhile, nor for bent, slid or lightly touched notes.
-    /// </summary>
-    private static void LieAcross(List<FingerHold>[] holds, GuitarNote[] notes)
-    {
-        var index = holds[0];
-        static bool Plain(in FingerHold h, GuitarNote[] notes) =>
-            h.Note >= 0 && h.EndFret == h.Fret && h.Wire == 0 && h.Light == 0 && h.Across == 0 && !h.Supports && notes[h.Note].MaxBend <= 0;
-        for (var first = 0; first < index.Count;)
-        {
-            var last = first;
-            float low = index[first].String, high = low;
-            while (Plain(index[first], notes) && last + 1 < index.Count && Plain(index[last + 1], notes) && index[last + 1].Fret == index[first].Fret
-                && index[last + 1].Start - Math.Min(index[last].End, index[last].Cut) <= LieGap
-                && Math.Max(high, index[last + 1].String) - Math.Min(low, index[last + 1].String) <= 1)
-            {
-                last++;
-                (low, high) = (Math.Min(low, index[last].String), Math.Max(high, index[last].String));
-            }
-            // (Coming back to a string it left: passing over two strings once, it walks.)
-            var lies = high - low == 1 && last - first >= 2;
-            // (No string under it may sound lower while it lies there.)
-            double from = index[first].Start, to = index[last].End;
-            for (var i = GuitarChart.LowerBound(notes, from - LieGap, static n => n.Time); lies && i < notes.Length && notes[i].Time < to; i++)
-                lies = !(notes[i].String >= low && notes[i].String <= high && notes[i].Fret < index[first].Fret && notes[i].Time + notes[i].Sustain > from && !notes[i].Has(Technique.Tap));
-            // (Nor may another finger bend or shake one of them meanwhile: a string that moves isn't lain on. The run
-            // may still begin after that: tried again from its next hold.)
-            var moved = false;
-            for (var i = GuitarChart.LowerBound(notes, from - LieGap, static n => n.Time); lies && !moved && i < notes.Length && notes[i].Time < to; i++)
-                moved = notes[i].String >= low && notes[i].String <= high && notes[i].Fret != index[first].Fret && notes[i].Time + notes[i].Sustain > from
-                    && (notes[i].MaxBend > 0 || notes[i].Has(Technique.Vibrato));
-            if (moved) { first++; continue; }
-            if (lies)
-                for (var h = first; h <= last; h++) index[h] = index[h] with { String = low, Across = 1 };
-            first = last + 1;
-        }
-    }
-
     /// <summary>
     /// A pull-off needs the finger it goes to down already (Bontempi 2024): that finger is planted with the note
     /// pulled off from, as early as it is free.

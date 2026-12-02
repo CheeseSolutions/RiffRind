@@ -651,7 +651,7 @@ design, not a missing rule:
 |---|---|
 | The planner weighed every finger for every note against the notes before it. A quarter of the sample's single notes left the hand position the chart itself gives. | A single note's ways are places for the hand: with the index at a fret, the note's fret says the finger (`HandReach.FrameFinger`: a finger per fret where a real hand reaches it, one-two-four where the frets are longer than the hand, a bass near the nut). Inside the chart's position where the note lies in it. The exceptions have names (`FingeringPlanner.Shapes.cs`, `InTheFrame`): a chord's finger tucked under its fret, the ring finger on the little finger's fret (bends and shaken notes; where it reaches without a stretch, by the style: `FingeringStyle.RingReach`), the index back a fret, the little finger a fret past. While the hand stays, fingers keep their frets (`TwoFrets`). |
 | The chart's one finger for two strings bent together was followed. | They take a finger each, side by side: the index and the middle finger where there is time to bring the hand (the end of Hurricane's solo, as the user saw it played), the middle and the ring finger where the index is busy in the lick (`BendTogether`, [EST] from that report). The chart's hand position, which is its one finger's, doesn't bind them. |
-| The index walked between two strings at its fret. | Going back and forth it lies across both (`HandIntent.LieAcross`): the small barre of a pentatonic box. |
+| The index walked between two strings at its fret. | Going back and forth it lies across both (`HandIntent.LieAcross`): the small barre of a pentatonic box. **Removed 2026-12-02** (section 16, last paragraph): it walks again. |
 | The palm followed its fingers through filters that remembered the last frame (a lag, a carried turn, a warm start): a still was not the hand of the song played, and each rule that fixed a jerk moved it. | The palm's place is worked out by itself at moments 25 ms apart and is their average over 150 ms before and after now (`HighwayView.PalmAround`, `PalmSample`): a function of the song's time alone. It sets off before the fingers must be somewhere. It is still never further from where the fingers want it now than pressing fingers reach. The string free fingers hover at is the same average. What still remembers frames: free fingers' 80 ms drift and the picking hand's forearm. |
 | A finger pressed in the new position 35 ms ahead of its note while the hand was given until the note to get there. | In a shift with less time than the hand takes, the first fingers there land with their note (`HandIntent.LandWithAHurriedShift`). |
 
@@ -822,13 +822,21 @@ a strike and the landing spread before that note (`HandIntent.Holds`, beside the
 Nothing: 0 frames off the fret (was 1), 0 crossings (was 1); its jerks 1457 → 1475 and starts or stops 81 → 93
 (where the chart itself swaps two fingers on one fret, 147.7 s). Hurricane and the sample's agreement are unchanged.
 
-**The index laid on a string that is being bent** (2026-12-02, from the user's screenshot of Hurricane's solo, 42 s:
-the index drawn as a bar over the high E and the B string at the 12th fret while the ring finger bends the B string at
-the 15th). Not from this branch: `HandIntent.LieAcross` (section 13) took the index's two-second hold on the high E as
-the first of the run that walks down the strings after it, and laid the finger across both strings from the hold's
-start. It only asked that no string under it sounds lower. Now a string another finger bends or shakes meanwhile is
-not lain on; the run is tried again from its next hold, so the walk down still gets its small barre. Test
-`The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/Fretbuzz.Takes --fingering <song> --holds --from
---to` lists what the plan asks of each finger. Hurricane's lead still has 83 index holds across two strings (Money
-for Nothing 76): **not gone through one by one**. Hurricane `Shots --check` after it: 0 / 0 / 1021 jerks / 87 starts
-or stops / 136 snaps.
+**`LieAcross` removed** (2026-12-02, at the user's request, after looking into it). The user's screenshot of
+Hurricane's solo (42 s) showed the index as a bar over the high E and the B string at the 12th fret while the ring
+finger bends the B string at the 15th, and they had seen "quite a lot" of one finger on two strings lately. Not from
+this branch: the rule of section 13 that lays the index across two neighbouring strings when it goes back and forth
+between them. It joined any run of the index's notes at one fret within half a second of each other, so one note on
+the next string at its end laid the finger across both for the whole run:
+
+- Hurricane's intro riff (21.9 to 28.7 s, the 9th fret of the G string alone, 27 notes) was drawn with the index
+  across D and G because of one D-string note at 29.3 s;
+- the solo's two-second hold on the high E was laid on the B string that is bent under it.
+
+Of the index's two-string holds, 79 of 83 in Hurricane's lead and 61 of 76 in Money for Nothing's came from this
+rule; Wanted Dead or Alive (GP) had none. What is left are the chart's own shapes and notes struck together. Without
+the rule the index walks between the strings again where it did before section 13 (Hurricane: 20 more finger moves,
+`Shots --check` 0 / 0 / 1032 jerks / 92 starts or stops / 142 snaps; the sample's agreement and lint are unchanged,
+the rule was the motion's only). A narrower rule (two strings actually alternating, nothing else on them) wasn't
+tried. Test `The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/Fretbuzz.Takes --fingering <song>
+--holds --from --to` lists what the plan asks of each finger.

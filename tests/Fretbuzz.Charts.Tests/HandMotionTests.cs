@@ -134,7 +134,9 @@ public class HandMotionTests
     }
 
     /// <summary>The index on the top string under a bend on the string beside it, then walking down across the
-    /// strings at its fret: it isn't laid on the string that is being bent (Hurricane's solo, 41.4 s: found by the user).</summary>
+    /// strings at its fret: it isn't laid on the string that is being bent (Hurricane's solo, 41.4 s: found by the
+    /// user), and a riff on one string isn't a finger across two because a note on the next string follows it
+    /// (Hurricane's intro; the rule that did both, LieAcross, is gone).</summary>
     [Fact]
     public void The_index_does_not_lie_on_a_string_another_finger_bends()
     {
@@ -144,6 +146,9 @@ public class HandMotionTests
         // (Until the last bend is nearly over: from there it rolls onto the string for the notes that follow.)
         for (var t = 1.0; t < 2.05; t += 0.01)
             Assert.True(At(chart, t)[0].Barre < 0.01f, $"lies across at {t:0.00}");
+        var riff = Chart(new(1, 3, 9) { Finger = 1 }, new(1.2, 3, 9) { Finger = 1 }, new(1.4, 3, 9) { Finger = 1 }, new(1.6, 3, 9) { Finger = 1 }, new(1.8, 2, 9) { Finger = 1 });
+        for (var t = 1.0; t < 1.6; t += 0.01)
+            Assert.True(At(riff, t)[0].Barre < 0.01f, $"the riff's finger lies across at {t:0.00}");
     }
 
     [Fact]
