@@ -181,6 +181,10 @@ if (Value("--song") is { } songPath)
             return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
         }
         double from = Number("--from", 0), to = Number("--to", song.Length);
+        // The picking hand's fingers (a part played with them): tips that jump, and tips on a string that aren't at it.
+        const float TipJump = 0.3f; // (a stroke through a string is half that: 0.19 in the frame it lets go)
+        var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);
+        var wasPluckTips = new System.Numerics.Vector3[4];
         for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
         {
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -232,6 +236,23 @@ if (Value("--song") is { } songPath)
                 (wasTips[f], wasMoves[f]) = (tip, move);
                 steady[f]++;
             }
+            if (highway.PluckingWithFingers && t >= from)
+            {
+                pluckFrames++;
+                var (jumped, off) = (false, false);
+                for (var f = 0; f < 4; f++)
+                {
+                    var moved = System.Numerics.Vector3.Distance(highway.PluckTips[f], wasPluckTips[f]);
+                    if (wasPlucking) (tipFastest, jumped) = (MathF.Max(tipFastest, moved), jumped || moved > TipJump);
+                    (tipOffWorst, off) = (MathF.Max(tipOffWorst, highway.PluckOff[f]), off || highway.PluckOff[f] > 1);
+                }
+                if (args.Contains("--trace") && wasPlucking) Console.WriteLine($"  {t,7:0.000}  tips " + string.Join(" ", Enumerable.Range(0, 4).Select(f => $"{System.Numerics.Vector3.Distance(highway.PluckTips[f], wasPluckTips[f]),5:0.00}")));
+                if (jumped && args.Contains("--all")) Console.WriteLine($"  {t,7:0.000}  a plucking tip jumps");
+                if (jumped) tipJumps++;
+                if (off) tipOff++;
+            }
+            wasPlucking = highway.PluckingWithFingers && t >= from;
+            highway.PluckTips.CopyTo(wasPluckTips);
             if (!(there && wasThere)) wasMoving = false;
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
         }
@@ -239,6 +260,7 @@ if (Value("--song") is { } songPath)
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
+        if (pluckFrames > 0) Console.WriteLine($"plucking fingers ({pluckFrames} frames): {tipJumps} frames where a tip jumps (more than {TipJump} units; fastest {tipFastest:0.00}), {tipOff} with a tip on its string further than its radius from it (worst {tipOffWorst:0.00} radii)");
         Console.WriteLine($"{thumbShort} frames where the bracing thumb misses its place over the neck (worst {thumbWorst:0.00} of the back's half)");
         if (thereFrames > 0) Console.WriteLine($"palm in the neck: {inNeckFrames} of {thereFrames} frames deeper than 1 mm, worst {inNeckWorst:0.0} mm, on average {inNeckSum / thereFrames:0.0} mm (negative: clear)");
         string Joint(int j) => j >= 16 ? new[] { "the palm's turn", "the palm along the neck", "the palm past the edge", "the palm toward the player" }[j - 16]

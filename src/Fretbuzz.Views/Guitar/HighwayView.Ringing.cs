@@ -28,10 +28,10 @@ public sealed partial class HighwayView
     /// <summary>The softest and the hardest stroke's share of an ordinary one's swing.</summary>
     private const float RingSoftest = 0.5f, RingHardest = 1.4f;
     /// <summary>A pick or a fingertip pushes its string this far aside (world units, for an ordinary stroke: a real
-    /// string's 2 mm drawn as large as the action is) over this long before it lets go. [EST: Perez-Carrillo's
-    /// pressure phase has no published length.]</summary>
+    /// string's 2 mm drawn as large as the action is) while it presses on it (the plan's
+    /// <see cref="Charts.Guitar.Hands.Plucking.Loads"/>). [EST]</summary>
     private const float PluckAside = 0.045f;
-    private const double PluckLoads = 0.04;
+    private const double PluckLoads = Charts.Guitar.Hands.Plucking.Loads;
     /// <summary>How far ahead of the time a strum's last string may be struck (half the widest strum).</summary>
     private const double PluckAhead = 0.15;
 

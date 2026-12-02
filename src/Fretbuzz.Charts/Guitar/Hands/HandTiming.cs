@@ -41,6 +41,12 @@ internal static class HandTiming
         return (to - length, to);
     }
 
+    /// <summary>The same move made at once: what goes to where it will wait (a plucking finger to its next string,
+    /// where it hovers; a pick to its next stroke's start) leaves as soon as it is <paramref name="free"/>, and takes
+    /// as long as <see cref="Move"/> would.</summary>
+    public static (double From, double To) MoveAtOnce(double free, double due, double quickest) =>
+        (Math.Min(free, due), Math.Min(free, due) + Length(due - free, quickest));
+
     /// <summary>How long a move takes that has <paramref name="available"/> and could be made in
     /// <paramref name="quickest"/>: most of the time it has, a calm move's length (<see cref="Calm"/>) at most.</summary>
     public static double Length(double available, double quickest) =>

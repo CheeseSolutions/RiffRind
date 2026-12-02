@@ -74,6 +74,7 @@ internal static class Dump
             foreach (var e in chart.Plucking.Attacks) o.WriteLine($"pick {e}");
             var pose = new HandPose();
             var pick = new PluckPose();
+            var plucked = chart.Plucking.Attacks.Any(a => a.With != PluckWith.Pick);
             var line = new StringBuilder();
             var end = Math.Max(song.Length, chart.Notes.Length > 0 ? chart.Notes[^1].Time + 2 : 0);
             for (var n = 0; n * 0.01 < end; n++)
@@ -86,6 +87,12 @@ internal static class Dump
                 Finger(line, pose.Tap);
                 line.Append(" | ").Append(F(pick.Row)).Append(' ').Append(F(pick.Through)).Append(' ').Append(F(pick.Mute)).Append(' ')
                     .Append(F(pick.Swing)).Append(' ').Append(F(pick.Arm)).Append(' ').Append(F(pick.Rest));
+                // (The plucking fingers, where the part has any: their string, touch and pull.)
+                if (plucked)
+                {
+                    line.Append(" | ").Append(F(pick.Home));
+                    for (var f = 0; f < 4; f++) line.Append(' ').Append(F(pick[f].String)).Append(' ').Append(F(pick[f].Touch)).Append(' ').Append(F(pick[f].Pull));
+                }
                 o.WriteLine(line);
             }
         }

@@ -398,6 +398,14 @@ public sealed partial class HighwayView
     /// <summary>How far outside its fret's wires the worst pressing fingertip is drawn (frets; negative: inside). A
     /// finger drawn in another fret shows a wrong note.</summary>
     public float HandOffFret { get; private set; }
+    /// <summary>The plucking fingertips as drawn last (thumb, index, middle, ring), and for each one that is on its
+    /// string how far its middle is from the string, in tip radii (under 1: the string runs through the pad): for
+    /// tools/Fretbuzz.Shots --check. Only while the hand plays with its fingers (<see cref="PluckingWithFingers"/>).</summary>
+    public ReadOnlySpan<Vector3> PluckTips => _pluckTips;
+    public ReadOnlySpan<float> PluckOff => _pluckOff;
+    public bool PluckingWithFingers => _handsLaid && _pickPose.Pick < 0.01f;
+    private readonly Vector3[] _pluckTips = new Vector3[4];
+    private readonly float[] _pluckOff = new float[4];
     /// <summary>Where the fretting hand's knuckles were drawn last, and the direction from its index to its little
     /// finger: for tools/Fretbuzz.Shots --check, which looks for a hand that jumps or twitches.</summary>
     public Vector3 HandKnuckles { get; private set; }
@@ -566,9 +574,10 @@ public sealed partial class HighwayView
     /// <summary>The plucking hand (millimetres of hand unless said): how far over the strings its knuckles are; how
     /// far toward the bass strings from the index's home string the index's knuckle is; how far toward the neck from
     /// the index the thumb plays (Niedt: the thumb ahead of the fingers, never behind the index); how far further into
-    /// the picture than a pick the hand is (world units); how far off its string a waiting fingertip hovers and how
+    /// the picture than a pick the hand is (world units); how far off its string a waiting fingertip hovers (low: it is
+    /// about to play) and how
     /// far a finger pulls through a string (strings). [EST: by eye.]</summary>
-    private const float PluckKnuckles = 30f, PluckBack = 24f, ThumbAhead = 30f, PluckInside = 0.5f, PluckHover = 0.09f, PluckPull = 0.7f;
+    private const float PluckKnuckles = 30f, PluckBack = 24f, ThumbAhead = 30f, PluckInside = 0.5f, PluckHover = 0.05f, PluckPull = 0.7f;
     /// <summary>A slap comes from this far off the strings and a pop pulls its string this far from the board
     /// (world units); with its heel on the strings (a palm mute) the hand's knuckles are this share lower. [EST: by eye.]</summary>
     private const float SlapFrom = 0.3f, PopAway = 0.12f, MutedLower = 0.35f;
@@ -609,7 +618,9 @@ public sealed partial class HighwayView
             var at = frame.At(_hand.KnuckleAt(f)).X;
             ref readonly var finger = ref f == 0 ? ref pose.Index : ref f == 1 ? ref pose.Middle : ref pose.Ring;
             _pluckAt[f + 1] = On(finger, at);
-            HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, Tip(finger, at, _hand.Bones(f).AtTip * scale, -1), out posture[f], Vector3.Normalize(volar - forward * 0.4f), finger.Touch);
+            Seen(f + 1, finger, Tip(finger, at, _hand.Bones(f).AtTip * scale, -1), _hand.Bones(f).AtTip * scale);
+            // (Its last joints curl toward the palm as it pulls through.)
+            HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, Tip(finger, at, _hand.Bones(f).AtTip * scale, -1), out posture[f], Vector3.Normalize(volar - forward * (0.4f + PullCurl * finger.Pull)), finger.Touch);
         }
         // The little finger goes with the ring finger; braced, both lie out toward the top.
         posture.Little = posture.Ring;
@@ -620,37 +631,45 @@ public sealed partial class HighwayView
         // The thumb: ahead of the fingers, on the bass strings.
         var thumbX = frame.At(_hand.KnuckleAt(0)).X - Mirror * (ThumbAhead * scale);
         _pluckAt[0] = On(pose.Thumb, thumbX);
+        Seen(0, pose.Thumb, Tip(pose.Thumb, thumbX, _hand[HandAnatomy.Thumb].AtTip * scale, 1), _hand[HandAnatomy.Thumb].AtTip * scale);
+        // (For Shots --check: where each tip is, and how far from its string in tip radii while it is on it.)
+        void Seen(int k, in PluckFinger finger, Vector3 tip, float radius) =>
+            (_pluckTips[k], _pluckOff[k]) = (tip, finger.Touch >= 0.99f && finger.Strike == 0 && finger.Anchor == 0 ? Vector3.Distance(tip, _pluckAt[k]) / radius : 0);
         HandSolver.Oppose(_hand, frame, Tip(pose.Thumb, thumbX, _hand[HandAnatomy.Thumb].AtTip * scale, 1), out posture.Thumb);
         var arm = Vector3.Normalize(-forward + away * 0.3f);
         _pluckPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default);
     }
 
-    /// <summary>How far in among the strings a plucking fingertip reaches: the share of its radius that is past the
-    /// strings' plane, toward the board, while it is on its string. [EST: by eye.]</summary>
-    private const float PluckReach = 0.7f;
+    /// <summary>A plucking fingertip on its string hooks it: its middle is this share of its radius beside the string
+    /// (less than the whole: the pad lies around the string) and this share of it past the strings' plane, toward the
+    /// board (the string runs behind the tip, seen from the hand). Pulling through, its last joints curl this much
+    /// further toward the palm. [EST: by eye.]</summary>
+    private const float PluckBeside = 0.5f, PluckPast = 0.3f, PullCurl = 0.5f;
 
     /// <summary>
     /// Where the middle of a plucking fingertip of <paramref name="radius"/> is, <paramref name="atX"/> along the
     /// strings: beside its string, on the side it plucks from (<paramref name="toward"/>: -1 a finger, which pulls
-    /// toward the lower strings and the palm; +1 the thumb), reaching in among the strings so its pad lies against
-    /// the string; pulled through the string and on, as far as the stroke is hard (<paramref name="force"/>); with a
-    /// rest stroke (<paramref name="rests"/>) it stops against the next string, else it comes off the strings as it
-    /// follows through. A waiting finger hovers off the strings. A slap comes onto the string from off it and a pop
-    /// goes away from the board with it, neither across.
+    /// toward the lower strings and the palm; +1 the thumb), hooked in behind it (<see cref="PluckBeside"/>,
+    /// <see cref="PluckPast"/>); it goes with the string while it presses on it (<see cref="StringPlucks"/>: the
+    /// string's own push, not a second one), through the string's place still in among the strings and on, as far as
+    /// the stroke is hard (<paramref name="force"/>); with a rest stroke (<paramref name="rests"/>) it stops against
+    /// the next string, else it comes off the strings as it follows through. A waiting finger hovers low over the
+    /// strings. A slap comes onto the string from off it and a pop goes away from the board with it, neither across.
     /// </summary>
     private Vector3 PluckTip(in PluckFinger finger, float atX, float radius, float toward, float force, float rests, int strings)
     {
         var hard = MathF.Max(0.3f, force);
         var across = 1 - finger.Strike;
-        // (In strings: a radius to the side of its string at first; against the next string where it rests.)
-        var beside = radius / MathF.Max(1e-3f, GapAt(atX));
+        // (In strings: beside its string at first; against the next string where it rests.)
+        var beside = PluckBeside * radius / MathF.Max(1e-3f, GapAt(atX));
         var travel = float.Lerp(PluckPull * hard + beside, 1, rests);
         var row = finger.String + toward * across * (travel * finger.Pull - beside);
-        var y = RowHeight(Math.Clamp(row, -0.7f, strings - 0.3f), strings, atX);
         var touching = Math.Clamp(MathF.Max(finger.Touch, finger.Pull * rests), 0, 1);
+        var y = RowHeight(Math.Clamp(row, -0.7f, strings - 0.3f), strings, atX)
+            + Plucked(Math.Clamp((int)MathF.Round(finger.String), 0, strings - 1), Mirror * atX) * finger.Touch * across;
         var off = (1 - touching) * PluckHover
             + finger.Strike * (toward > 0 ? (1 - MathF.Max(finger.Touch, finger.Pull)) * SlapFrom + finger.Pull * (1 - finger.Touch) * SlapFrom : finger.Pull * PopAway);
-        return new Vector3(atX, y, LineZ(atX, y)) + -Front * (radius * (1 - PluckReach * touching * across) + off);
+        return new Vector3(atX, y, LineZ(atX, y)) + -Front * (radius * (1 - (1 + PluckPast) * touching * across) + off);
     }
 
     /// <summary>A finger laid out toward the guitar's top to brace the hand. [EST: by eye.]</summary>
