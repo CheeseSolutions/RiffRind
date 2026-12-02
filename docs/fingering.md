@@ -746,3 +746,71 @@ pick itself was among the strings before). The fretting hand is drawn as before,
 blur is not drawn over the hand.
 Money for Nothing's lead has one frame with a pressing fingertip outside its fret (491 s), from before this change.
 
+## 16. Unhurried hands (2026-12-02; numbers, tests and a few stills; not seen in play)
+
+From the user's play: both hands moved at the last moment and at full speed even with plenty of time (the fretting
+hand's shifts and finger changes, the plucking fingers), and a plucking finger didn't look as if it reached in behind
+its string. Both were mechanisms, not tuning.
+
+**One rule for a move's time** (`HandTiming.Move(free, due, quickest)`; before, about ten separate formulas, none of
+which let a move grow with the time it had). Something that may leave at `free` and has to be there at `due`:
+
+- takes three quarters of the time it has, at least its quickest and at most a calm move's length (2.2 times the
+  quickest, between 0.12 and 0.6 s; [EST]);
+- leaves as late as that allows and is there up to 100 ms before it is due (no dash at the last moment, no dash
+  and wait); with less than its quickest it takes what there is.
+- `MoveAtOnce` is the same length started at once, for what goes to where it waits (a plucking finger to its string).
+
+Who uses it:
+
+| Move | free | due |
+|---|---|---|
+| a fretting finger to its next note (`HandMotion.Finger`) | its note done: the written length, or 35 % of the time to its next note (`Rings`), never before a touch | the note less its lead |
+| the hand's shift (`HandTiming.ShiftOver`) | `HandShift.Free`: the notes fretted there done; a note still ringing is let go 1.25 quickest shifts before (`ShiftRoom`) | the first note there less a strike |
+| the fingers of a shifting hand | the shift's start (`FingerHold.Leave`) | the shift's end (`FingerHold.Land`); a change of string is the finger's own move, made before |
+| a plucking finger to its next string (at once) | through its last string | planted |
+| a plucking finger down onto its string | the same | planted: 120 ms before the note with time, 40 % of the gap without |
+| the plucking hand's set of fingers (at once) | its fingers through their last strings | planted |
+
+`ShiftSpan`, `ShiftLead`, `ShiftSettle`, `FingerMove`, `HomeFollows` and the copy of the gap formula in
+`LandWithAHurriedShift` are gone. Found on the way: the calm path of `HandMotion.Finger` could never run (and hid a
+jump in a barre's lift); a lifted finger's curl back toward the hand's edge was part of the place the palm was laid
+for, and with a finger hovering longer the fit flipped (it is taken back by `HandSolver.Lift` now); each free finger
+keeps to the frets it has under it in the hand (the index waited where the little finger plays).
+
+**The plucking finger's stroke** (`Plucking.Plucked`): through the string at the note, the tip staying in among the
+strings until it is past its string (the first half of the way through); back, and with that over to its next string,
+where it waits low over the strings; down onto the string calmly; pressing on it for `Plucking.Loads` (40 ms: the
+string's push in `HighwayView.StringPlucks` runs on the same constant). Fingers with nothing to play ride with the
+hand's set. In the view (`HighwayView.PluckTip`) a planted tip's middle is 0.3 of its radius past the strings' plane
+and half a radius beside its string (before: a whole radius beside and on the hand's side, so it never overlapped
+its string and arced over it), it goes with the string while the string is pushed, and its last joints curl toward
+the palm as it pulls.
+
+**Measured** (`tools/Fretbuzz.Takes --fingering <song> --motion [--list]`: moves with 0.3 s or more to make them
+that arrive within 60 ms of their note; `tools/Fretbuzz.Shots --song <file> [--fingers] --check`):
+
+| | before | after |
+|---|---|---|
+| Hurricane lead: finger moves at the note | 42 of 271 | 12 of 165 |
+| Hurricane lead: shifts at the note | 17 of 21 | 0 of 21 |
+| Wanted Dead or Alive (GP): fingers / shifts at the note | 13 / 31 | 3 / 0 |
+| Money for Nothing: fingers / shifts at the note | 52 / 52 | 40 / 0 |
+| Dust in the Wind: fingers / shifts at the note | 3 / 6 | 3 / 0 |
+| plucking finger comes onto its string over (median) | 28 ms | 120 ms |
+| plucking finger crosses to a string over (median) | 92 ms, at most 0.21 s before the note | 116 to 132 ms, right after its last note |
+| Hurricane `Shots --check`: out of shape / off-fret | 0 / 0 | 0 / 0 |
+| jerks / starts or stops at a stroke / joint snaps | 974 / 70 / 159 | 1013 / 84 / 133 |
+| bracing thumb misses | 268 | 240 |
+| sample agreement (fingers per fret) | 70.95 % | 71.00 % |
+
+The counts that rose are at the two double slides (32.5 and 37.5 s: ten frets in 0.12 s), where free fingers now
+stay behind the sliding finger instead of ahead of it. The counter's "hurried" figure (a move made in under half its
+time) is left out of the table: it flags one-fret moves made over 180 ms. Dust in the Wind with the fingers: 3
+frames in 11817 where a plucking tip moves more than 0.3 units, none with a planted tip off its string.
+
+**Not done:** the free fingers' 80 ms lag is as it was (the plan had it fade on arrival; a finger now arrives before
+it presses, and the snaps fell without it). Planting several fingers at once for an arpeggio, the plucking hand's
+place as a fit, the pick's timing, grips, braces and tap visits keep their own times. A finger's brush is still
+timed from the attack while the strings are struck around it (`StruckAt`). All constants are [EST].
+

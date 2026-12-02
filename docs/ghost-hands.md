@@ -161,12 +161,14 @@ which hand taps when the chart says (the importers drop it; G4).
 frame allocates nothing. Per finger a list of holds (start, end, string, fret, the fret a slide ends on); from them:
 
 - **A finger presses at its note** and comes down 35 ms before it.
-- **It prepares**: as soon as it is free it travels to its next note (50 ms plus 30 ms a fret and 15 ms a string,
-  280 ms at most then, 450 ms since for far shifts; less only when the chart leaves less) and waits over it, off the string.
-- **It stays planted** after its note: until it must leave for its next one (the same note again: it never
-  lifts), a lower note on its string wants it off (a pull-off), or, with nothing coming within a second, 0.6 s
-  have passed. (First version: it lifted 85 ms before every note, also the one it was already on; found by the
-  user on a repeated fret 9.)
+- **It leaves for its next note calmly** (since 2026-12-02, `HandTiming.Move`; docs/fingering.md, section 16):
+  it stays down until its own note is done (its written length, or a third of the time to its next note), then
+  goes over 2.2 times the quickest way where there is the time (the quickest: 50 ms plus 30 ms a fret and 15 ms a
+  string), to be over its place up to 100 ms before it comes down. With less time it is quicker, down to the
+  quickest. The same note again: it never lifts. A lower note on its string (a pull-off) takes it off; with
+  nothing coming within a second it lets go 0.6 s after its note and relaxes. (First version: it lifted 85 ms
+  before every note, also the one it was already on; found by the user on a repeated fret 9. Until 2026-12-02 it
+  stayed pressed until the last moment it could still dash from: found by the user in play.)
 - **It goes along with its slide**, eased as the highway draws the tail.
 - **With nothing to play for a second it relaxes** (hangs where a relaxed hand has it) and goes to its next note
   half a second before it.
