@@ -176,6 +176,13 @@ public sealed partial class HandIntent
             double from = index[first].Start, to = index[last].End;
             for (var i = GuitarChart.LowerBound(notes, from - LieGap, static n => n.Time); lies && i < notes.Length && notes[i].Time < to; i++)
                 lies = !(notes[i].String >= low && notes[i].String <= high && notes[i].Fret < index[first].Fret && notes[i].Time + notes[i].Sustain > from && !notes[i].Has(Technique.Tap));
+            // (Nor may another finger bend or shake one of them meanwhile: a string that moves isn't lain on. The run
+            // may still begin after that: tried again from its next hold.)
+            var moved = false;
+            for (var i = GuitarChart.LowerBound(notes, from - LieGap, static n => n.Time); lies && !moved && i < notes.Length && notes[i].Time < to; i++)
+                moved = notes[i].String >= low && notes[i].String <= high && notes[i].Fret != index[first].Fret && notes[i].Time + notes[i].Sustain > from
+                    && (notes[i].MaxBend > 0 || notes[i].Has(Technique.Vibrato));
+            if (moved) { first++; continue; }
             if (lies)
                 for (var h = first; h <= last; h++) index[h] = index[h] with { String = low, Across = 1 };
             first = last + 1;

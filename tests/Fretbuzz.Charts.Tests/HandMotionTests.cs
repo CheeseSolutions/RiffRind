@@ -133,6 +133,19 @@ public class HandMotionTests
         Assert.Equal(1, At(chart, 1.45)[0].Press);
     }
 
+    /// <summary>The index on the top string under a bend on the string beside it, then walking down across the
+    /// strings at its fret: it isn't laid on the string that is being bent (Hurricane's solo, 41.4 s: found by the user).</summary>
+    [Fact]
+    public void The_index_does_not_lie_on_a_string_another_finger_bends()
+    {
+        GuitarNote Bent(double t) => new(t, 4, 15) { Finger = 3, Sustain = 0.1, MaxBend = 2, Bend = [new BendPoint(t + 0.05, 2)] };
+        GuitarNote Top(double t) => new(t, 5, 12) { Finger = 1 };
+        var chart = Chart(Top(1), Bent(1.2), Top(1.4), Bent(1.6), Top(1.8), Bent(2.0), Top(2.2), new(2.4, 4, 12) { Finger = 1 }, Top(2.6), new(2.8, 4, 12) { Finger = 1 });
+        // (Until the last bend is nearly over: from there it rolls onto the string for the notes that follow.)
+        for (var t = 1.0; t < 2.05; t += 0.01)
+            Assert.True(At(chart, t)[0].Barre < 0.01f, $"lies across at {t:0.00}");
+    }
+
     [Fact]
     public void A_finger_stays_planted_then_relaxes()
     {

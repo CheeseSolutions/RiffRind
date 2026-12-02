@@ -822,3 +822,13 @@ a strike and the landing spread before that note (`HandIntent.Holds`, beside the
 Nothing: 0 frames off the fret (was 1), 0 crossings (was 1); its jerks 1457 → 1475 and starts or stops 81 → 93
 (where the chart itself swaps two fingers on one fret, 147.7 s). Hurricane and the sample's agreement are unchanged.
 
+**The index laid on a string that is being bent** (2026-12-02, from the user's screenshot of Hurricane's solo, 42 s:
+the index drawn as a bar over the high E and the B string at the 12th fret while the ring finger bends the B string at
+the 15th). Not from this branch: `HandIntent.LieAcross` (section 13) took the index's two-second hold on the high E as
+the first of the run that walks down the strings after it, and laid the finger across both strings from the hold's
+start. It only asked that no string under it sounds lower. Now a string another finger bends or shakes meanwhile is
+not lain on; the run is tried again from its next hold, so the walk down still gets its small barre. Test
+`The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/Fretbuzz.Takes --fingering <song> --holds --from
+--to` lists what the plan asks of each finger. Hurricane's lead still has 83 index holds across two strings (Money
+for Nothing 76): **not gone through one by one**. Hurricane `Shots --check` after it: 0 / 0 / 1021 jerks / 87 starts
+or stops / 136 snaps.
