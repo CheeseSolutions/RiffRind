@@ -70,14 +70,18 @@ public sealed partial class HandIntent
                 var gap = nextOnString[i] >= 0 ? notes[nextOnString[i]].Time - note.Time : double.MaxValue;
                 end = Math.Min(end, note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2));
             }
-            // A lower note on the string (by another finger, or the open string) wants this finger off it.
+            // A lower note on the string (by another finger, or the open string) wants this finger off it; so does
+            // another finger that takes over its fret.
             var cut = double.MaxValue;
             var pullsOff = false;
             for (var j = nextOnString[i]; j >= 0; j = nextOnString[j])
             {
                 if (fingering.Tapped[j]) continue; // a tap further up the string: the finger stays under it
                 if (fingering.Fingers[j] == finger) break;
-                if (notes[j].Fret >= note.SlideEnd()) continue;
+                if (notes[j].Fret > note.SlideEnd()) continue;
+                // (Its own fret taken over by another finger: it is gone before that one comes down, however early
+                // in its chord that is. Two fingertips don't stand in one place.)
+                if (notes[j].Fret == note.SlideEnd()) { cut = notes[j].Time - Strike - LandOver; break; }
                 cut = notes[j].Time;
                 // (Pulled off to it: the finger plucks the string as it leaves.)
                 pullsOff = notes[j].Has(Technique.PullOff);

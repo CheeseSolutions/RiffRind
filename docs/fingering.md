@@ -814,3 +814,11 @@ it presses, and the snaps fell without it). Planting several fingers at once for
 place as a fit, the pick's timing, grips, braces and tap visits keep their own times. A finger's brush is still
 timed from the attack while the strings are struck around it (`StruckAt`). All constants are [EST].
 
+**A fret taken over by another finger** (the same day, from the one frame Money for Nothing's lead had with a pressing
+fingertip outside its fret, 491.85 s): the little finger hammered the 7th fret, and the next chord took the same fret
+on the same string with the index, which lands early in its chord; both pressed one place for 50 ms and the little
+finger was drawn pushed into the next fret. A hold is now cut when another finger takes over its fret on its string,
+a strike and the landing spread before that note (`HandIntent.Holds`, beside the cut for a lower note). Money for
+Nothing: 0 frames off the fret (was 1), 0 crossings (was 1); its jerks 1457 → 1475 and starts or stops 81 → 93
+(where the chart itself swaps two fingers on one fret, 147.7 s). Hurricane and the sample's agreement are unchanged.
+
