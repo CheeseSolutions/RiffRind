@@ -423,6 +423,9 @@ if (args.Contains("--fingering"))
             before = pose;
         }
         Console.WriteLine($"{fast} jumps, {crossed} crossings");
+        // (Moves made late although there was time: Hurry.)
+        if (Array.IndexOf(args, "--to") < 0) to = song.Length;
+        Hurry.Report(chart, from, to, args.Contains("--list"));
         // What the plan asked of the hand (HandIntent).
         var intent = chart.Fingering.Intent;
         var held = intent.Holds.SelectMany(h => h).ToArray();
