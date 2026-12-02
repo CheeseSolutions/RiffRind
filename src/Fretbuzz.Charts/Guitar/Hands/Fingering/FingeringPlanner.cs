@@ -183,7 +183,7 @@ public static partial class FingeringPlanner
                     last = Math.Max(last, notes[i].Time);
                     rung = Math.Max(rung, Math.Max(notes[i].Time + notes[i].Sustain, heldUntil[i]));
                 }
-                shifts[p] = shifts[p] with { Free = Math.Max(last, Math.Min(rung, shifts[p].Time - HandTiming.ShiftSpan(shifts[p].Fret - shifts[p - 1].Fret))) };
+                shifts[p] = shifts[p] with { Free = Math.Max(last, Math.Min(rung, shifts[p].Time - HandTiming.ShiftRoom(shifts[p].Fret - shifts[p - 1].Fret))) };
             }
             return new Fingering(fingers, _picking, fromChart, shifts, heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach, Style = style };
         }

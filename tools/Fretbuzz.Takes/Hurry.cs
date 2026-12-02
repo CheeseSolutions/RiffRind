@@ -3,7 +3,7 @@ using Fretbuzz.Charts.Guitar.Hands;
 
 /// <summary>
 /// --motion's count of moves made late although there was time: a move is measured from the pose (the middle
-/// eighty percent of its way, scaled to the whole) and set against the time its finger had (from when what it
+/// eighty percent of its way, which an eased move covers in half its time) and set against the time its finger had (from when what it
 /// held was done to when it is needed again). Hurried: it took less than half of the time it had, of at most
 /// <see cref="Calm"/>. At the note: it still arrived within <see cref="AtNote"/> of its note with
 /// <see cref="Roomy"/> to spare.
@@ -27,13 +27,19 @@ internal static class Hurry
                 float df = b.Fret - a.EndFret, ds = b.String - a.String;
                 if (Math.Abs(df) < 0.5f && Math.Abs(ds) < 0.5f) continue;
                 var free = Math.Min(b.Start, Math.Max(a.Start + Touch, Math.Min(a.End, a.Cut)));
+                // (Not a finger that rode a slide there, nor one that hung relaxed between the two and is faded in over
+                // its next place: neither is a move of its own.)
+                if (a.EndFret != a.Fret) continue;
                 var finger = f;
+                var relaxed = false;
                 var (t10, t90) = Span(Math.Max(a.Start, b.Start - Look), b.Start, t =>
                 {
                     chart.Hands.At(t, ref pose);
+                    relaxed |= pose[finger].Placed < 0.5f;
                     return ((pose[finger].Fret - a.EndFret) * df + (pose[finger].String - a.String) * ds) / (df * df + ds * ds);
                 });
-                moves.Add(new(b.Start, $"finger {f + 1}: fret {a.EndFret} string {a.String:0} -> fret {b.Fret} string {b.String:0}", b.Start - free, (t90 - t10) / 0.8, b.Start - t90));
+                if (relaxed) continue;
+                moves.Add(new(b.Start, $"finger {f + 1}: fret {a.EndFret} string {a.String:0} -> fret {b.Fret} string {b.String:0}", b.Start - free, Whole(t10, t90), b.Start - Arrived(t10, t90)));
             }
         Summary("finger moves", moves, list);
 
@@ -49,7 +55,7 @@ internal static class Hurry
                 chart.Hands.At(t, ref pose);
                 return (pose.Position - a.Fret) / (b.Fret - a.Fret);
             });
-            moves.Add(new(b.Time, $"shift: fret {a.Fret} -> {b.Fret}", b.Time - free, (t90 - t10) / 0.8, b.Time - t90));
+            moves.Add(new(b.Time, $"shift: fret {a.Fret} -> {b.Fret}", b.Time - free, Whole(t10, t90), b.Time - Arrived(t10, t90)));
         }
         Summary("shifts", moves, list);
 
@@ -73,7 +79,7 @@ internal static class Hurry
                 if (Math.Abs(s1 - s0) >= 0.5f)
                 {
                     var (t10, t90) = Span(start, b.Time, t => { chart.Plucking.At(t, ref pluck); return (pluck[finger].String - s0) / (s1 - s0); });
-                    moves.Add(new(b.Time, $"{"pima"[f]}: string {s0:0} -> {s1:0}", b.Time - a.Time, (t90 - t10) / 0.8, b.Time - t90));
+                    moves.Add(new(b.Time, $"{"pima"[f]}: string {s0:0} -> {s1:0}", b.Time - a.Time, Whole(t10, t90), b.Time - Arrived(t10, t90)));
                 }
                 if (b.Time - a.Time < Roomy) continue;
                 // (From the touch's lowest point between the notes: the finger is still on the string just after its last.)
@@ -81,9 +87,9 @@ internal static class Hurry
                 for (var t = start; t < b.Time; t += Step) { chart.Plucking.At(t, ref pluck); if (pluck[finger].Touch < low) (low, lowAt) = (pluck[finger].Touch, t); }
                 if (low > 0.5f) continue;
                 var (u10, u90) = Span(lowAt, b.Time, t => { chart.Plucking.At(t, ref pluck); return (pluck[finger].Touch - low) / (1 - low); });
-                leads.Add(b.Time - u90);
-                rises.Add((u90 - u10) / 0.8);
-                if ((u90 - u10) / 0.8 < AtNote) snapped++;
+                leads.Add(b.Time - Arrived(u10, u90));
+                rises.Add(Whole(u10, u90));
+                if (Whole(u10, u90) < AtNote) snapped++;
             }
         }
         if (chart.Plucking.Attacks.Any(x => x.With != PluckWith.Pick))
@@ -107,6 +113,9 @@ internal static class Hurry
         }
         return (double.IsNaN(t10) ? t90 : t10, t90);
     }
+
+    private static double Whole(double t10, double t90) => (t90 - t10) * 2;
+    private static double Arrived(double t10, double t90) => t90 + (t90 - t10) / 2;
 
     private static void Summary(string what, List<Move> moves, bool list)
     {

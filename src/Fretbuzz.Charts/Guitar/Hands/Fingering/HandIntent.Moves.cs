@@ -9,8 +9,6 @@ using static HandTiming;
 /// <summary>The holds' ends and beginnings where the hand as a whole decides them.</summary>
 public sealed partial class HandIntent
 {
-    /// <summary>A hand that shifts lets go of what it holds this long before it has to be there, at the earliest.</summary>
-    private const double ShiftLead = 0.3;
     /// <summary>A guide finger glides for this long at least: with less time there is no gliding, the fingers go as they can.</summary>
     private const double GlideAtLeast = 0.05;
     /// <summary>The fingers of a chord land one after the other, this long apart, the lowest string's first, over
@@ -91,8 +89,9 @@ public sealed partial class HandIntent
             // doesn't keep the hand until the last moment.)
             var last = GuitarChart.LowerBound(notes, shift.Time - GuitarChart.Together, static n => n.Time) - 1;
             while (last >= 0 && (notes[last].Fret <= 0 || tapped[last])) last--;
-            var lead = Math.Max(ShiftLead, Strike + ShiftSettle + Travel(shift.Fret - positions[p - 1].Fret, 0));
-            var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, shift.Time - lead);
+            // (The fingers go when the hand does: one clock, HandTiming.ShiftOver.)
+            var over = ShiftOver(positions[p - 1], shift);
+            var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, over.From);
             if (depart >= shift.Time - Strike) continue; // no time: the fingers go as they can
             // (The first fretted note in the new position.)
             var after = GuitarChart.LowerBound(notes, shift.Time - GuitarChart.Together, static n => n.Time);
@@ -130,22 +129,20 @@ public sealed partial class HandIntent
                         && hold.Start < depart && hold.EndFret == hold.Fret && hold.Wire == 0 && holds[f][h + 1].Wire == 0
                         && hold.Across < 0.5f && holds[f][h + 1].Across < 0.5f && Math.Abs(holds[f][h + 1].String - hold.String) < 0.5f)
                     {
-                        var arrive = Math.Min(holds[f][h + 1].Start - Strike, Math.Max(ShiftOver(positions[p - 1], shift).To, depart + Travel(holds[f][h + 1].Fret - hold.EndFret, 0)));
+                        var arrive = Math.Min(holds[f][h + 1].Start - Strike, Math.Max(over.To, depart + Travel(holds[f][h + 1].Fret - hold.EndFret, 0)));
                         if (arrive - depart >= GlideAtLeast) hold = holds[f][h] = hold with { Guide = true, GlideFrom = depart, GlideTo = arrive };
                     }
                     // (One that has let go already waits where it is: it goes when the hand goes.)
                     // (At the first shift that takes it along: a later one doesn't keep it back.)
-                    if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = hold.Leave == double.MinValue ? depart : Math.Min(hold.Leave, depart) };
+                    if (hold.Start < depart && (hold.Leave == double.MinValue || depart < hold.Leave)) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = depart, Land = over.To };
+                    else if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart) };
                 }
         }
     }
 
 
-    /// <summary>In a shift it has too little time for, a finger is down this long before its note. [EST]</summary>
-    private const double Hurried = 0.01;
-
     /// <summary>
-    /// A shift with less time than the hand takes over it (<see cref="HandTiming.ShiftSpan"/>): the fingers that play
+    /// A shift with less time than the hand takes over it (<see cref="HandTiming.ShiftOver"/>): the fingers that play
     /// first there land with their note, not ahead of it. The hand has the whole gap to travel in then, and no finger
     /// presses in the new position while the hand is still on its way.
     /// </summary>
@@ -157,8 +154,8 @@ public sealed partial class HandIntent
             var shift = positions[p];
             var frets = shift.Fret - positions[p - 1].Fret;
             // (As much ahead as the gap leaves beside the hand's travel.)
-            var lead = Math.Max(Hurried, shift.Time - Math.Max(positions[p - 1].Time, shift.Free + Touch) - ShiftSpan(frets));
-            if (frets == 0 || lead >= Strike) continue;
+            var lead = shift.Time - ShiftOver(positions[p - 1], shift).To;
+            if (frets == 0 || lead >= Strike - 1e-9) continue;
             for (var f = 0; f < 4; f++)
                 for (var h = 0; h < holds[f].Count; h++)
                 {

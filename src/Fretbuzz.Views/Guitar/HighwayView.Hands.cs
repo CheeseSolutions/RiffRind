@@ -67,6 +67,7 @@ public sealed partial class HighwayView
     private readonly Vector3[] _fingerNear = new Vector3[4];
     private Vector3 _pick;
     private readonly int[] _fingerFirst = new int[4], _fingerLast = new int[4]; // the strings each finger presses
+    private readonly float[] _fingerBack = new float[4]; // how far each finger is curled back toward the hand's edge on its way to another string
     private HandPose _handPose;
     private PluckPose _pickPose;
     private float _handPresence, _tapping, _restString = 2.5f;
@@ -358,7 +359,8 @@ public sealed partial class HighwayView
             hover += HoverFront * LiftOff * finger.Lift;
             hover += HoverFront * FlickOff * finger.Flick * (1 - finger.Drag);
             hover += HoverFront * HammerOff * finger.Raised;
-            y += (Options.LowStringOnTop ? -1 : 1) * LiftBack * GapAt(x) * finger.Lift;
+            // (Not part of its place: the palm is laid for where the finger is over the strings, HandSolver.Lift takes it back.)
+            _fingerBack[f] = (Options.LowStringOnTop ? -1 : 1) * LiftBack * GapAt(x) * finger.Lift;
             _fingerPress[f] = press;
             _fingerFirst[f] = Math.Clamp(on, 0, n - 1);
             _fingerLast[f] = Math.Clamp((int)MathF.Round(finger.String + finger.Barre), 0, n - 1);
@@ -1071,6 +1073,7 @@ public sealed partial class HighwayView
             // knuckle: it has the shape it lands in already, and landing doesn't change it.)
             var off = new Vector3(0, 0, -_face * _fingerOff[f] * claims[f]);
             var tip = wanted[f] - off;
+            off.Y += _fingerBack[f];
             var lying = Lying(flat);
             var approach = arched;
             if (lying > 0)

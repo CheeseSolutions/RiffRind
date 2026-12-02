@@ -16,6 +16,7 @@ using static HandTiming;
 /// <param name="Wire">1: over the fret wire, where a natural harmonic is touched.</param>
 /// <param name="Pick">The picking hand's taps: 1 the pick's edge (a scrape).</param>
 /// <param name="Leave">When the hand it belongs to leaves for a new position (the finger goes then, not before); none: <see cref="double.MinValue"/>.</param>
+/// <param name="Land">With <paramref name="Leave"/>: when the hand is at its new position (the finger is over its next place by then, where it can be).</param>
 /// <param name="Light">1: laid on the string, not pressed (a dead note).</param>
 /// <param name="PullsOff">It plucks the string as it lets go.</param>
 /// <param name="Hammered">It sounds its note by falling on it.</param>
@@ -27,7 +28,7 @@ using static HandTiming;
 /// <param name="Fades">Its slide ends nowhere (an unpitched slide): it lets the string up along the way.</param>
 /// <param name="Stopped">It lets the string up at <paramref name="End"/> and keeps touching it (a staccato note).</param>
 public readonly record struct FingerHold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0,
-    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false, bool Fades = false);
+    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false, bool Fades = false, double Land = double.MinValue);
 
 /// <summary>How the fretting hand holds the neck (docs/fingering.md, section 3, "The thumb and the grip").</summary>
 public enum Grip

@@ -19,9 +19,8 @@ public sealed partial class HandIntent
     private const double TieGap = 0.02;
     /// <summary>A note left ringing keeps its finger this long at least.</summary>
     private const double LetRingMoment = 1.0;
-    /// <summary>A shift starts this long more than a finger's strike and travel; holds ended this long before the
-    /// fingers set off are not taken along.</summary>
-    private const double ShiftSettle = 0.06, LongGone = 2;
+    /// <summary>Holds ended this long before a shifting hand's fingers set off are not taken along.</summary>
+    private const double LongGone = 2;
 
     /// <summary>
     /// Every finger's holds in time order, from the fingering: a hold per note, or one going on over several (a barre,
