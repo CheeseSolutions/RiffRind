@@ -10,6 +10,11 @@ internal readonly record struct HandLook(float Palm, float Knuckles, float Tips,
     /// <summary>How many times as wide as deep the digits are drawn (a body stretched across them afterwards
     /// (<see cref="BodyBatch.Stretch"/>) asks for less, or its fingers come out as paddles).</summary>
     public float Broader { get; init; } = HandAnatomy.Broader;
+
+    /// <summary>How much more opaque the last bone of the index to the little finger (X to W) and of the thumb is: a
+    /// fingertip that holds something hides what is behind it.</summary>
+    public Vector4 Grips { get; init; }
+    public float ThumbGrips { get; init; }
 }
 
 /// <summary>
@@ -67,7 +72,8 @@ internal static class HandBody
                 group: group, side: Side(frame.Across, at[0], at[1]), broad: look.Broader, waist: Waist);
             body.Add(at[1], bones.AtMiddle * scale, at[2], bones.AtEnd * scale, middle, end, creaseA: true, creaseB: true,
                 group: group, side: Side(frame.Across, at[1], at[2]), broad: look.Broader, waist: Waist * 0.8f);
-            body.Add(at[2], bones.AtEnd * scale, at[3], bones.AtTip * scale, end, look.Tips, creaseA: true,
+            var grips = f == 0 ? look.Grips.X : f == 1 ? look.Grips.Y : f == 2 ? look.Grips.Z : look.Grips.W;
+            body.Add(at[2], bones.AtEnd * scale, at[3], bones.AtTip * scale, end + grips, look.Tips + grips, creaseA: true,
                 nail: look.Nails ? Side(-frame.Volar, at[2], at[3]) : default, group: group, side: Side(frame.Across, at[2], at[3]), broad: look.Broader);
         }
         // The webs between them: skin from between two knuckles a little way up the fingers.
@@ -88,7 +94,7 @@ internal static class HandBody
         var back = -thumbToward;
         body.Add(t[1], thumb.AtKnuckle * scale, t[2], thumb.AtMiddle * scale, look.Palm, float.Lerp(look.Knuckles, look.Tips, 0.65f), creaseB: true,
             group: ThumbGroup, side: Side(Vector3.Cross(back, t[2] - t[1]), t[1], t[2]), broad: look.Broader, waist: Waist);
-        body.Add(t[2], thumb.AtEnd * scale, t[3], thumb.AtTip * scale, look.Tips, look.Tips, creaseA: true,
+        body.Add(t[2], thumb.AtEnd * scale, t[3], thumb.AtTip * scale, look.Tips + look.ThumbGrips, look.Tips + look.ThumbGrips, creaseA: true,
             nail: look.Nails ? Side(back, t[2], t[3]) : default, group: ThumbGroup, side: Side(Vector3.Cross(back, t[3] - t[2]), t[2], t[3]), broad: look.Broader * 1.05f);
 
         // The forearm, broader than deep, fading out.

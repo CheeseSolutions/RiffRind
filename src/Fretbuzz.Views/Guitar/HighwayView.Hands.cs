@@ -637,14 +637,23 @@ public sealed partial class HighwayView
             (_pluckTips[k], _pluckOff[k]) = (tip, finger.Touch >= 0.99f && finger.Strike == 0 && finger.Anchor == 0 ? Vector3.Distance(tip, _pluckAt[k]) / radius : 0);
         HandSolver.Oppose(_hand, frame, Tip(pose.Thumb, thumbX, _hand[HandAnatomy.Thumb].AtTip * scale, 1), out posture.Thumb);
         var arm = Vector3.Normalize(-forward + away * 0.3f);
-        _pluckPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default);
+        // (A fingertip on its string is solid: the string it has hooked is hidden behind it, or drawn across it from
+        // the other side, and so it is seen to hold it. The braced fingers hold nothing.)
+        static float Holds(in PluckFinger finger) => (float)Easing.Smooth(MathF.Max(finger.Touch, finger.Pull)) * (1 - finger.Strike) * (1 - finger.Anchor);
+        _pluckPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), PalmOpacity * 0.8f, default, default)
+        {
+            Grips = new(Holds(pose.Index), Holds(pose.Middle), Holds(pose.Ring) * (1 - pose.RingBraced), 0), ThumbGrips = Holds(pose.Thumb),
+        };
     }
 
     /// <summary>A plucking fingertip on its string hooks it: its middle is this share of its radius beside the string
     /// (less than the whole: the pad lies around the string) and this share of it past the strings' plane, toward the
     /// board (the string runs behind the tip, seen from the hand). Pulling through, its last joints curl this much
     /// further toward the palm. [EST: by eye.]</summary>
-    private const float PluckBeside = 0.5f, PluckPast = 0.3f, PullCurl = 0.5f;
+    private const float PluckBeside = 0.4f, PluckPast = 0.5f, PullCurl = 0.5f;
+    /// <summary>How much more opaque a fingertip that holds a string is drawn than the rest of the see-through hand
+    /// (with <see cref="ViewColors.Hand"/>'s faintness: nearly solid). [EST: by eye.]</summary>
+    private const float GripOpacity = 1.9f;
 
     /// <summary>
     /// Where the middle of a plucking fingertip of <paramref name="radius"/> is, <paramref name="atX"/> along the
@@ -715,10 +724,16 @@ public sealed partial class HighwayView
     /// </summary>
     private readonly record struct HandPlacement(PalmFrame Frame, HandPosture Posture, Vector3 ArmEnd, float Knuckles, Vector3 IndexAt, Vector3 Pole)
     {
+        /// <summary>How firmly each fingertip (index to little finger) and the thumb's holds a string, 0 to 1: drawn
+        /// solid (<see cref="GripOpacity"/>).</summary>
+        public Vector4 Grips { get; init; }
+        public float ThumbGrips { get; init; }
+
         /// <summary>Between two: a hand changing what it does (its joints turn from the one posture into the other).</summary>
         public static HandPlacement Lerp(in HandPlacement a, in HandPlacement b, float t) =>
             new(PalmFrame.Lerp(a.Frame, b.Frame, t), HandPosture.Lerp(a.Posture, b.Posture, t), Vector3.Lerp(a.ArmEnd, b.ArmEnd, t),
-                float.Lerp(a.Knuckles, b.Knuckles, t), t >= 0.5f ? b.IndexAt : a.IndexAt, t >= 0.5f ? b.Pole : a.Pole);
+                float.Lerp(a.Knuckles, b.Knuckles, t), t >= 0.5f ? b.IndexAt : a.IndexAt, t >= 0.5f ? b.Pole : a.Pole)
+            { Grips = Vector4.Lerp(a.Grips, b.Grips, t), ThumbGrips = float.Lerp(a.ThumbGrips, b.ThumbGrips, t) };
     }
 
     /// <summary>Draws a placed hand into <paramref name="body"/>.</summary>
@@ -727,7 +742,7 @@ public sealed partial class HighwayView
         Span<Vector3> joints = _joints;
         _hand.Place(place.Frame, place.Posture, joints);
         if (place.IndexAt != default) HandSolver.Reach(joints[HandAnatomy.Knuckle(0)], place.IndexAt, place.Pole, _hand.Bones(0), place.Frame.Scale, joints.Slice(HandAnatomy.Knuckle(0), 4));
-        HandBody.Emit(body, _hand, place.Frame, joints, HandAnatomy.ThumbToward(place.Frame, place.Posture.Thumb), new(PalmOpacity, place.Knuckles, 1, true, place.ArmEnd));
+        HandBody.Emit(body, _hand, place.Frame, joints, HandAnatomy.ThumbToward(place.Frame, place.Posture.Thumb), new(PalmOpacity, place.Knuckles, 1, true, place.ArmEnd) { Grips = place.Grips * GripOpacity, ThumbGrips = place.ThumbGrips * GripOpacity });
     }
 
     private static readonly string[] FingerDigits = ["1", "2", "3", "4"];

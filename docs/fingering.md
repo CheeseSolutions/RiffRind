@@ -840,3 +840,18 @@ the rule the index walks between the strings again where it did before section 1
 the rule was the motion's only). A narrower rule (two strings actually alternating, nothing else on them) wasn't
 tried. Test `The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/Fretbuzz.Takes --fingering <song>
 --holds --from --to` lists what the plan asks of each finger.
+
+**A plucking fingertip is seen to hold its string** (2026-12-03, the user: the fingers look as if they were in front
+of the strings, almost touching, unlike the pick, which is seen to hit them). A matter of drawing, not of where the
+tip is: in the default facing the whole picking hand is beyond the strings, every string is drawn across it in full
+colour, and the hand is a third opaque, so a string that runs *behind* the hooked fingertip showed through it almost
+unchanged. The pick is opaque. Now the last bone of a finger (and of the thumb) that is on its string or pulling
+through it is drawn solid (`HandPlacement.Grips` → `HandLook.Grips`, `GripOpacity`; not braced fingers, not slaps):
+the string disappears behind the tip, or in the other facing is drawn across it. The tip also reaches a little
+further (`PluckBeside` 0.5 → 0.4, `PluckPast` 0.3 → 0.5 of its radius; 0.8 was tried and made the tips jump: 124
+and 246 frames in the sweeps below against 3 and 1). `tools/Fretbuzz.Shots --song <file> --fingers --check`: Dust in
+the Wind 4 frames where a tip jumps (3 before), 0 off its string; Money for Nothing 1 (1), 32 further than a radius
+from the string while on it (5; worst 1.16 radii, at hard strokes where the string is pushed). `--toward` shoots a
+song's stills in the other facing. Seen in stills of both facings, not in play. Left as it was: the hovering thumb's
+last bone still passes through the plane of the strings beside its own.
+
