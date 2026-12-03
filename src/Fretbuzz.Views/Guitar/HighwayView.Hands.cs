@@ -105,6 +105,8 @@ public sealed partial class HighwayView
         public float Press;
         /// <summary>Where along the highway the plan's hand position was then (the knuckles are averaged from it: <see cref="PalmPath.Riding"/>).</summary>
         public float Centre;
+        /// <summary>The fit's answer then (<see cref="FrettingFit"/>'s unknowns): where the next moment's fit starts (<see cref="PalmFit.Followed"/>).</summary>
+        public Vector4 Fit;
     }
     private readonly PalmSample[] _palms = new PalmSample[128];
     private GuitarChart? _palmsOf;
@@ -156,14 +158,32 @@ public sealed partial class HighwayView
             palm = new PalmSample { Known = true, Index = k };
             if (!Lay(chart, k * PalmStep, moment: true)) continue;
             (palm.Rest, palm.Say) = (_laidRest, _laidSay);
+            StartFrom(k - 1);
             NeckHand(_frettingHand, chart.Strings, _fingerTips, _fingerNear, _fingerPress, draw: false, out palm.Knuckles, out palm.Turn);
+            palm.Fit = _fitAt;
             palm.Centre = Mirror * _fretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
             for (var f = 0; f < 4; f++) palm.Press = MathF.Max(palm.Press, _fingerPress[f]);
             palm.There = true;
         }
+        StartFrom((long)Math.Floor(time / PalmStep));
         _handsLaid = Lay(chart, time, moment: false);
         if (!_handsLaid) _frettingThere = false;
     }
+
+    /// <summary>The next fit starts from moment <paramref name="index"/>'s answer, if there is one.</summary>
+    private void StartFrom(long index)
+    {
+        ref readonly var from = ref PalmOf(index);
+        _fitFollows = Options.PalmFit == PalmFit.Followed && from.Known && from.Index == index && from.There;
+        _fitFrom = from.Fit;
+    }
+    private bool _fitFollows;
+    private Vector4 _fitFrom, _fitAt;
+    /// <summary>A fit started from the moment before is kept unless one started from a relaxed hand leaves this much
+    /// less: between two answers about as good the hand stays with the one it has. [EST]</summary>
+    private const float FitKept = 0.85f;
+    /// <summary>And unless it leaves the fingers this much further from their strings (the reach terms' squares, millimetres).</summary>
+    private const float FitShort = 0.25f;
 
     private ref PalmSample PalmOf(long index) => ref _palms[(int)((index % _palms.Length + _palms.Length) % _palms.Length)];
 
@@ -259,7 +279,8 @@ public sealed partial class HighwayView
             {
                 var off = Vector3.Distance(new Vector3(x[i], y[i], z[i]), new Vector3(wanted[i].X, wanted[i].Y, wanted[i].Z));
                 if (press[i] <= 0 || off <= near) continue;
-                (weight[i], tight) = (weight[i] * float.Lerp(1, off / near * (off / near), press[i]) * 1.5f, false);
+                // (Growing from nothing at the edge of what the finger makes up for: the path is a smooth function of time.)
+                (weight[i], tight) = (weight[i] * (1 + press[i] * 1.5f * (off / near * (off / near) - 1)), false);
             }
             if (tight) break;
         }
@@ -1179,6 +1200,14 @@ public sealed partial class HighwayView
         // (Always from a relaxed hand's place: the answer is the moment's, not the last frame's carried on.)
         Span<float> placed = [0, KnucklesPast, KnucklesNear, 0];
         var left = LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, PlacementSteps);
+        if (_fitFollows)
+        {
+            Span<float> followed = [_fitFrom.X, _fitFrom.Y, _fitFrom.Z, _fitFrom.W];
+            var leftFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
+            // (Kept unless the cold one is clearly better, or gets the fingers to their strings where this one doesn't.)
+            if (left >= FitKept * leftFollowed && fit.Short(followed) <= fit.Short(placed) + FitShort) { followed.CopyTo(placed); left = leftFollowed; }
+        }
+        _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
         if (draw)
         {
             float dClaim = 0, dTip = 0;
@@ -1248,7 +1277,7 @@ public sealed partial class HighwayView
         {
             // (As far behind as they still reach, found between where it would be and its place.)
             float tooFar = along0, near = 1;
-            for (var i = 0; i < 5; i++)
+            for (var i = 0; i < 9; i++)
             {
                 var mid = (tooFar + near) / 2;
                 if (Behind(mid, wanted, presses, out frame, ref knuckles, ref turned) > allowed) tooFar = mid; else near = mid;

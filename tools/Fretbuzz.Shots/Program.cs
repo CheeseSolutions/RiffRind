@@ -45,7 +45,7 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening" or "--palm";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening" or "--palm" or "--fit";
 }
 
 if (only == "learn")
@@ -126,6 +126,7 @@ if (Value("--song") is { } songPath)
     // --palm planned: the fretting palm on the planned path (ViewOptions.PalmPath), to measure it against the averaged one.
     if (Value("--palm") == "planned") options.PalmPath = PalmPath.Planned;
     if (Value("--palm") == "riding") options.PalmPath = PalmPath.Riding;
+    if (Value("--fit") == "followed") options.PalmFit = PalmFit.Followed;
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
     var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
@@ -196,6 +197,11 @@ if (Value("--song") is { } songPath)
         var leapsAt = new List<(double T, float Move, float Claim, float Tip, float Whole, bool Two)>();
         var (kickWithFit, kickAlone, lastFitKick, wasSolvedVelocity) = (0, 0, double.MinValue, default(System.Numerics.Vector3));
         var alone = new List<double>();
+        const float Blip = 0.03f;
+        var (blips, blipsStill, blipsCaught, wasAccel) = (0, 0, 0, default(System.Numerics.Vector3));
+        var blipsAt = new List<(double T, float By)>();
+        var (wasPress, wasTipAt, kinds, lastSlide, lastShift, lastPressing) = (new float[4], new System.Numerics.Vector3[4], new int[4], double.MinValue, double.MinValue, double.MinValue);
+        List<double>[] kindsAt = [[], [], [], []];
         var (travel, fitTravel) = (0.0, 0.0);
         var (twoBetter, twoSame, twoWorse, leapTwo) = (0, 0, 0, 0);
         var (solveLeaps, solveBig, costSum, wasSolved) = (0, 0, 0.0, default(System.Numerics.Vector3));
@@ -221,6 +227,35 @@ if (Value("--song") is { } songPath)
                 if (highway.HandStrain > 0.03f) strained++;
                 strainSum += highway.HandStrain;
                 var solvedMove = (highway.HandSolved - wasSolved).Length();
+                {
+                    var (slides, presses2) = (false, false);
+                    for (var f = 0; f < 4; f++)
+                    {
+                        if (highway.HandPresses[f] > 0.9f && wasPress[f] > 0.9f && MathF.Abs(highway.HandTips[f].X - wasTipAt[f].X) > 0.04f) slides = true;
+                        if (MathF.Abs(highway.HandPresses[f] - wasPress[f]) > 0.15f) presses2 = true;
+                        (wasPress[f], wasTipAt[f]) = (highway.HandPresses[f], highway.HandTips[f]);
+                    }
+                    if (slides) lastSlide = t;
+                    if (presses2) lastPressing = t;
+                    if (MathF.Abs(highway.HandPosition - wasPosition) > 0.02f) lastShift = t;
+                    if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick)
+                    {
+                        var kind = t - lastSlide < 0.035 ? 0 : t - lastShift < 0.035 ? 1 : t - lastPressing < 0.035 ? 2 : 3;
+                        kinds[kind]++;
+                        kindsAt[kind].Add(t);
+                    }
+                }
+                {
+                    // A blip: the hand speeds up and slows down again within two frames (what the eye sees as a twitch).
+                    var accel = wasMoving ? highway.HandKnuckles - was - wasVelocity : default;
+                    if (wasMoving && accel.Length() > Blip && wasAccel.Length() > Blip && System.Numerics.Vector3.Dot(accel, wasAccel) < -0.5f * accel.Length() * wasAccel.Length())
+                    {
+                        blips++;
+                        if (highway.HandCaughtUp > 0.02f || wasCaught > 0.02f) blipsCaught++;
+                        if (t - lastSlide >= 0.035) { blipsStill++; blipsAt.Add((t - 1 / 60.0, MathF.Min(accel.Length(), wasAccel.Length()))); }
+                    }
+                    wasAccel = accel;
+                }
                 var solvedVelocity = highway.HandSolved - wasSolved;
                 if (wasMoving) { travel += (highway.HandKnuckles - was).Length(); fitTravel += solvedMove; }
                 var fitKicks = wasMoving && (solvedVelocity - wasSolvedVelocity).Length() > Kick;
@@ -244,7 +279,7 @@ if (Value("--song") is { } songPath)
                 var velocity = highway.HandKnuckles - was;
                 if (wasMoving && (velocity - wasVelocity).Length() > Kick) kicks.Add((t, (velocity - wasVelocity).Length()));
                 (wasVelocity, wasMoving) = (velocity, true);
-                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}");
+                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}  fit {highway.HandSolved.X,6:0.00} {highway.HandSolved.Y,6:0.00} {highway.HandSolved.Z,6:0.00} at {highway.HandKnuckles.X,6:0.00} {highway.HandKnuckles.Y,6:0.00} {highway.HandKnuckles.Z,6:0.00} up {highway.HandCaughtUp:0.00} press {string.Join(" ", Enumerable.Range(0, 4).Select(f => highway.HandPresses[f].ToString("0.0")))} pos {highway.HandPosition:0.00} cost {highway.HandSolvedCost:0.00} warm {highway.HandWarmCost:0.00} apart {highway.HandWarmApart:0.0}");
             }
             if (there && wasThere && t >= from)
             {
@@ -312,6 +347,9 @@ if (Value("--song") is { } songPath)
         if (args.Contains("--trace")) foreach (var l in leapsAt.OrderByDescending(l => l.Move).Take(40)) Console.WriteLine($"  leap {l.T:0.000} moved {l.Move:0.00} claim {l.Claim:0.00} tip {l.Tip:0.0} whole {l.Whole:0.00} two {l.Two}");
         Console.WriteLine($"of the starts and stops {kickWithFit} come as the moment's own fit starts or stops (the fingers' own motion), {kickAlone} without: {string.Join(' ', alone.Take(30).Select(a => a.ToString("0.00", CultureInfo.InvariantCulture)))}");
         Console.WriteLine($"the palm travels {travel:0} units in all, the moment's own fit {fitTravel:0}");
+        Console.WriteLine($"the starts and stops by what the plan does: {kinds[0]} in a slide, {kinds[1]} in a shift, {kinds[2]} as a finger presses or lets go, {kinds[3]} in none of these");
+        if (args.Contains("--trace")) for (var k = 0; k < 4; k++) Console.WriteLine($"  kind {k}: {string.Join(' ', kindsAt[k].Take(40).Select(a => a.ToString("0.00", CultureInfo.InvariantCulture)))}");
+        Console.WriteLine($"{blips} twitches (the hand speeds up and slows again within two frames, by more than {Blip}), {blipsStill} of them outside slides, {blipsCaught} as the palm is brought up: {string.Join(' ', blipsAt.OrderByDescending(b => b.By).Take(args.Contains("--trace") ? 60 : 12).Select(b => $"{b.T.ToString("0.00", CultureInfo.InvariantCulture)}({b.By.ToString("0.00", CultureInfo.InvariantCulture)})"))}");
         Console.WriteLine($"pressing fingers short of their strings: in {strained} frames by more than 3 % of the finger's length, {1000 * strainSum / Math.Max(1, framesSeen):0.00} thousandths on average");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (pluckFrames > 0) Console.WriteLine($"plucking fingers ({pluckFrames} frames): {tipJumps} frames where a tip jumps (more than {TipJump} units; fastest {tipFastest:0.00}), {tipOff} with a tip on its string further than its radius from it (worst {tipOffWorst:0.00} radii)");

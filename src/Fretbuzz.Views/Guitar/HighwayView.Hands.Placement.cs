@@ -137,6 +137,17 @@ public sealed partial class HighwayView
             r[i++] = HomeTurn * x[3];
         }
 
+        /// <summary>How far the fingers are from reaching their places with the hand at <paramref name="x"/>: the reach
+        /// terms alone, squared and summed.</summary>
+        public readonly float Short(scoped ReadOnlySpan<float> x)
+        {
+            Span<float> r = stackalloc float[Residuals];
+            Evaluate(x, r);
+            var sum = 0f;
+            for (var f = 0; f < 4; f++) sum += r[4 * f] * r[4 * f];
+            return sum;
+        }
+
         private readonly float InWood(Vector3 at, float radius) =>
             NeckHolds * MathF.Max(0, Neck.Within(at.Y, at.Z, Mirror * at.X) / Scale + radius + NeckClear);
     }
