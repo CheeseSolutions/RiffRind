@@ -889,3 +889,9 @@ second after the ring finger bent it there): keeping the ring finger was tried (
 another string) and dropped, it then took the G string's 15th fret too and the sample's lint got worse (tucked
 178 → 189).
 
+**The wrist's turn at a bend (asked by the user, 4:20 in Hurricane).** Not a fault: at 260.49 s the ring finger
+bends the B string a whole tone at the 15th fret with one finger behind it where the force wants two, so the
+thumb hooks fully and the forearm turns as far as it may (`BendTurnMost`), with the string's rise (about 0.1 s),
+and back in the 0.1 s before the index plays the 12th fret. It stands out because the bend 0.4 s before it (17th
+fret, past the heel: `Grip.High`) is made without the turn. The user: "makes perfect sense"; left as it is.
+
