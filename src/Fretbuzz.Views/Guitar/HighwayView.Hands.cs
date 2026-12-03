@@ -646,11 +646,14 @@ public sealed partial class HighwayView
         };
     }
 
-    /// <summary>A plucking fingertip on its string hooks it: its middle is this share of its radius beside the string
-    /// (less than the whole: the pad lies around the string) and this share of it past the strings' plane, toward the
-    /// board (the string runs behind the tip, seen from the hand). Pulling through, its last joints curl this much
-    /// further toward the palm. [EST: by eye.]</summary>
-    private const float PluckBeside = 0.4f, PluckPast = 0.5f, PullCurl = 0.5f;
+    /// <summary>A plucking fingertip on its string hooks it with its end: only a cap of it comes through between the
+    /// strings, at most this share of the tip's radius and this share of the gap between two strings wide (half its
+    /// width: a fingertip is broader than the gap, and what is past the strings' plane must not reach the next
+    /// string). Its string runs across the cap, this share of the cap's half-width from its middle. Pulling
+    /// through, the last joints curl this much further toward the palm. The thumb lies along the strings, so less of
+    /// its end comes through (<see cref="ThumbCap"/>), or its last bone would be in the strings beside its own.
+    /// [EST: by eye.]</summary>
+    private const float PluckCap = 1f, ThumbCap = 0.6f, PluckBetween = 0.7f, PluckBeside = 0.25f, PullCurl = 0.5f;
     /// <summary>How much more opaque a fingertip that holds a string is drawn than the rest of the see-through hand
     /// (with <see cref="ViewColors.Hand"/>'s faintness: nearly solid). [EST: by eye.]</summary>
     private const float GripOpacity = 1.9f;
@@ -658,8 +661,8 @@ public sealed partial class HighwayView
     /// <summary>
     /// Where the middle of a plucking fingertip of <paramref name="radius"/> is, <paramref name="atX"/> along the
     /// strings: beside its string, on the side it plucks from (<paramref name="toward"/>: -1 a finger, which pulls
-    /// toward the lower strings and the palm; +1 the thumb), hooked in behind it (<see cref="PluckBeside"/>,
-    /// <see cref="PluckPast"/>); it goes with the string while it presses on it (<see cref="StringPlucks"/>: the
+    /// toward the lower strings and the palm; +1 the thumb), hooked in behind it with its end (<see cref="PluckCap"/>,
+    /// <see cref="PluckBeside"/>); it goes with the string while it presses on it (<see cref="StringPlucks"/>: the
     /// string's own push, not a second one), through the string's place still in among the strings and on, as far as
     /// the stroke is hard (<paramref name="force"/>); with a rest stroke (<paramref name="rests"/>) it stops against
     /// the next string, else it comes off the strings as it follows through. A waiting finger hovers low over the
@@ -670,7 +673,12 @@ public sealed partial class HighwayView
         var hard = MathF.Max(0.3f, force);
         var across = 1 - finger.Strike;
         // (In strings: beside its string at first; against the next string where it rests.)
-        var beside = PluckBeside * radius / MathF.Max(1e-3f, GapAt(atX));
+        var gap = MathF.Max(1e-3f, GapAt(atX));
+        var cap = MathF.Min((toward > 0 ? ThumbCap : PluckCap) * radius, PluckBetween * gap);
+        var beside = PluckBeside * cap / gap;
+        // (How far the tip's middle stays on the hand's side for that cap to come through: past the string's far
+        // side, not its middle. A string is as thick as a fingertip's end is deep.)
+        var sunk = MathF.Sqrt(MathF.Max(0, radius * radius - cap * cap)) - NeckGeometry.StringHalf(Math.Clamp((int)MathF.Round(finger.String), 0, strings - 1), strings);
         var travel = float.Lerp(PluckPull * hard + beside, 1, rests);
         var row = finger.String + toward * across * (travel * finger.Pull - beside);
         var touching = Math.Clamp(MathF.Max(finger.Touch, finger.Pull * rests), 0, 1);
@@ -678,7 +686,7 @@ public sealed partial class HighwayView
             + Plucked(Math.Clamp((int)MathF.Round(finger.String), 0, strings - 1), Mirror * atX) * finger.Touch * across;
         var off = (1 - touching) * PluckHover
             + finger.Strike * (toward > 0 ? (1 - MathF.Max(finger.Touch, finger.Pull)) * SlapFrom + finger.Pull * (1 - finger.Touch) * SlapFrom : finger.Pull * PopAway);
-        return new Vector3(atX, y, LineZ(atX, y)) + -Front * (radius * (1 - (1 + PluckPast) * touching * across) + off);
+        return new Vector3(atX, y, LineZ(atX, y)) + -Front * (float.Lerp(radius, sunk, touching * across) + off);
     }
 
     /// <summary>A finger laid out toward the guitar's top to brace the hand. [EST: by eye.]</summary>

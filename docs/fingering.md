@@ -847,11 +847,16 @@ tip is: in the default facing the whole picking hand is beyond the strings, ever
 colour, and the hand is a third opaque, so a string that runs *behind* the hooked fingertip showed through it almost
 unchanged. The pick is opaque. Now the last bone of a finger (and of the thumb) that is on its string or pulling
 through it is drawn solid (`HandPlacement.Grips` → `HandLook.Grips`, `GripOpacity`; not braced fingers, not slaps):
-the string disappears behind the tip, or in the other facing is drawn across it. The tip also reaches a little
-further (`PluckBeside` 0.5 → 0.4, `PluckPast` 0.3 → 0.5 of its radius; 0.8 was tried and made the tips jump: 124
-and 246 frames in the sweeps below against 3 and 1). `tools/Fretbuzz.Shots --song <file> --fingers --check`: Dust in
-the Wind 4 frames where a tip jumps (3 before), 0 off its string; Money for Nothing 1 (1), 32 further than a radius
-from the string while on it (5; worst 1.16 radii, at hard strokes where the string is pushed). `--toward` shoots a
-song's stills in the other facing. Seen in stills of both facings, not in play. Left as it was: the hovering thumb's
-last bone still passes through the plane of the strings beside its own.
+the string disappears behind the tip, or in the other facing is drawn across it.
 
+How much of the tip comes through between the strings (second round, same day: reaching half a radius past the
+strings' plane looked like a grip but the solid tip stood so far out that it covered the strings beside its own):
+only the tip's end does, a cap sized from the tip and the gap between strings (`PluckCap`, `PluckBetween`), past
+its string's far side (the string's thickness counts: a fingertip here is half a gap in radius, a string up to a
+fifth of that), with the string across the cap (`PluckBeside`). The thumb lies along the strings, so less of it comes
+through (`ThumbCap`), or its last bone stood in the strings beside its own. `PluckPast` is gone.
+`tools/Fretbuzz.Shots --song <file> --fingers --check`: Dust in the Wind 3 frames where a tip jumps (3 before any of
+this), 0 off its string; Money for Nothing 0 (1), 42 where a tip's middle is further than its radius from its string
+(5; worst 1.14 radii: the thumb, whose middle is kept back on purpose, at hard strokes). `--toward` shoots a
+song's stills in the other facing. Seen in stills of both facings, not in play. In the
+"toward" facing the solid tips show their nails as white blocks: not looked into.
