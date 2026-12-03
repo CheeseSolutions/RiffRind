@@ -807,7 +807,7 @@ frames after a shift from the 19th fret (two knuckles snap), and the pull-off to
 Asked by the user: a check reliable enough that songs needn't be looked through by hand after every change.
 `tools/Fretbuzz.Shots --song <file> --flicks [count] [--steps count] [--from s --to s] [--page]` (`Flicks.cs`)
 walks a part at 60 frames a second and measures, per frame and per part of the fretting hand (the palm's place
-and turn; each finger's tip against the palm and its joints):
+and turn; each finger's tip, where it is on the screen, and its joints):
 
 - a **flick**: how far the posture is from where the frames around say it should be (a parabola through the
   frames 2-4 away on each side, so a move, however quick, lies on it and a hop out and back within three frames
@@ -833,4 +833,27 @@ changes. Which of those are faults is the user's to say from the films (`~/.cach
 the thresholds, and whether slides and charted shifts need to be told apart, follow from that. Not covered: the
 picking hand; other frame rates (the walk is at 60 from the song's start); whether a posture looks natural.
 About 20 s a song on this machine; needs a display like the rest of the tool.
+
+**First verdicts (2026-12-03).** The user looked through the first page: most of the listed slides were, slowed
+down, a slide to the right fret and then a sudden correction within the fret. Two things came of it.
+
+- *The measure.* Fingertips were measured against the palm, so every quick slide counted (the palm follows the
+  finger a few frames behind: out and back, relative to each other, and nothing the eye objects to). They are
+  measured where they are on the screen now; the slides fell out of the top of the list, and the same chord
+  landing came up many times instead (below). The films show the whole width of the picture (one was cut off).
+- *The correction after a slide.* A finger that doesn't press is kept beside the pressing ones (`HandMotion.At`),
+  which after a slide put the free fingers over the sliding finger's fret; the view made room for them in that
+  fret, moving the pressed fingertip back, and gave the room back when they left for their own notes. A finger
+  away from the frets of its own notes (the last and the next) is now marked as passing (`FingerPose.Kept`), and
+  a pressing fingertip makes no room for it (`HighwayView.MakesRoom`, the one place the three sharing rules ask).
+  Hurricane at 178.2 s: the fingertip arrives at its place and stays (a blip of 0.05 of a fret for one frame is
+  left). The counts didn't improve with it: the older sweep is slightly worse on three songs (Hurricane 36 → 41
+  starts and stops, 48 → 51 twitches; Wanted Dead or Alive 19 → 27 twitches; Money for Nothing 126 → 134), flicks
+  about the same. Out of shape and off-fret stay 0.
+
+Found by the measure and not fixed: the fingers of a chord come down a frame or two after each other, and with
+the first one down the others lose their say in where the fingertips meet (`Say`), so the first fingertip shifts
+in its fret and back (Hurricane's power chords: the index by about 0.1, flick 0.10-0.13, at every chord). Giving
+landing fingers their say early was tried and made Wanted Dead or Alive worse (a finger changing string within a
+fret lost its room for two frames); it needs the plan to say which fingers are about to press where.
 

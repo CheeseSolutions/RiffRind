@@ -13,7 +13,7 @@ namespace Fretbuzz.Shots;
 /// glitch the eye catches (docs/ghost-hands.md, "Flicks"). One measure for the palm and every finger, in the
 /// highway's units (a string gap is 0.2), so a song's moments come out as one list, the worst first.
 ///
-/// The measure, per frame at 60 a second and per part of the hand (the palm; each finger against the palm): the
+/// The measure, per frame at 60 a second and per part of the hand (the palm; each finger's tip and joints): the
 /// posture then against where the frames around it say it should be (a parabola through the three frames on each
 /// side that leaves out the frame's neighbours: a move, however quick, lies on it; a hop out and back doesn't).
 /// What a lasting change of posture explains of that (half of how far the part went over the seven frames) is
@@ -23,7 +23,7 @@ internal sealed class Flicks
 {
     /// <summary>The frames a second the song is walked at.</summary>
     public const double Rate = 60;
-    /// <summary>The palm (its knuckles and its turn), then the four fingers (the tip against the palm, the joints).</summary>
+    /// <summary>The palm (its knuckles and its turn), then the four fingers (the tip, where it is on the screen, and the joints).</summary>
     private const int Parts = 5, PalmWidth = 6, FingerWidth = 7, Width = PalmWidth + 4 * FingerWidth;
     /// <summary>What a turn of the palm moves (the hand's width in the highway's units) and what a radian of a
     /// finger's joint moves (about a finger bone), so that angles count like places. [EST]</summary>
@@ -52,7 +52,7 @@ internal sealed class Flicks
         (posture[3], posture[4], posture[5]) = (highway.HandAcross.X * AcrossArm, highway.HandAcross.Y * AcrossArm, highway.HandAcross.Z * AcrossArm);
         for (var f = 0; f < 4; f++)
         {
-            var (at, tip) = (PalmWidth + f * FingerWidth, highway.HandTips[f] - knuckles);
+            var (at, tip) = (PalmWidth + f * FingerWidth, highway.HandTips[f]);
             (posture[at], posture[at + 1], posture[at + 2]) = (tip.X, tip.Y, tip.Z);
             for (var j = 0; j < 4; j++) posture[at + 3 + j] = highway.HandBends[f * 4 + j] * JointArm;
         }
@@ -131,6 +131,14 @@ internal sealed class Flicks
         {
             highway.Draw(target, 320, 180, chart, frame / Rate);
             flicks.Add(frame, highway);
+            // (--trace: the palm and the fingertips along the neck, with the plan's fret and press per finger.)
+            if (args.Contains("--trace") && frame / Rate >= from)
+            {
+                var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
+                chart.Hands.At(frame / Rate, ref pose);
+                Console.WriteLine($"  {frame / Rate,8:0.000}  palm {highway.HandKnuckles.X,6:0.00} pos {pose.Position,5:0.00} | " + string.Join(" | ", Enumerable.Range(0, 4).Select(f =>
+                    $"x {highway.HandTips[f].X,6:0.00} f {pose[f].Fret,5:0.00} s {pose[f].String,3:0.0} p {pose[f].Press:0.0}")));
+            }
         }
         var moments = flicks.Moments(from, floor);
         var steps = flicks.Moments(from, 0.05f, steps: true);
@@ -152,7 +160,7 @@ internal sealed class Flicks
               body { background: #14141a; color: #e6e6ee; font: 14px system-ui; margin: 24px; }
               section { display: inline-block; margin: 0 16px 28px 0; vertical-align: top; }
               img { display: block; border-radius: 6px; background: #1d1d26; }
-              h3 { margin: 0 0 4px; font-size: 15px; } p { margin: 2px 0 6px; color: #a0a0b4; max-width: 640px; }
+              h3 { margin: 0 0 4px; font-size: 15px; } p { margin: 2px 0 6px; color: #a0a0b4; max-width: 960px; }
               button { background: #2a2a38; color: inherit; border: 0; border-radius: 4px; padding: 3px 9px; margin-right: 4px; }
               button.on { background: #5b6ee1; } .say { margin-left: 24px; } h2 { margin: 28px 0 12px; } textarea { background: #1d1d26; color: inherit; border: 0; }
             </style>
@@ -176,7 +184,7 @@ internal sealed class Flicks
                 }
                 var name = $"{(step ? "step" : "flick")} {m.Time:0.00} {(step ? "palm" : m.PartName)} {m.Size(step):0.000}";
                 page.Append($"<section data-name='{name}'><h3>{number}. {m.Time:0.00} s · {(step ? "palm" : m.PartName)} · {(step ? "step" : "flick")} {m.Size(step):0.000}</h3><p>{Playing(chart, m.Time)}</p>"
-                    + $"<img data-film='flick-{number:00}-' width=640><div><button data-ms=267>1/16</button><button data-ms=67>1/4</button><button data-ms=17>real</button><button data-ms=0>step</button> <span></span>"
+                    + $"<img data-film='flick-{number:00}-' width=960><div><button data-ms=267>1/16</button><button data-ms=67>1/4</button><button data-ms=17>real</button><button data-ms=0>step</button> <span></span>"
                     + "<span class=say><button data-say=glitch>glitch</button><button data-say=fine>fine</button><button data-say=unsure>unsure</button></span></div></section>\n");
             }
         }
@@ -210,7 +218,8 @@ internal sealed class Flicks
     /// <summary>The fretting hand's part of the picture.</summary>
     private static (byte[], int, int) Cut(byte[] rgb, int width, int height)
     {
-        int x0 = (int)(0.1f * width), y0 = (int)(0.4f * height), w = (int)(0.6f * width), h = (int)(0.6f * height);
+        // (The whole width: the hand is wherever on the neck the song has it.)
+        int x0 = 0, y0 = (int)(0.35f * height), w = width, h = height - y0;
         var cut = new byte[w * h * 3];
         for (var y = 0; y < h; y++) Buffer.BlockCopy(rgb, ((y0 + y) * width + x0) * 3, cut, y * w * 3, w * 3);
         return (cut, w, h);

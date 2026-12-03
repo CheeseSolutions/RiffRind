@@ -952,3 +952,13 @@ Pro) `Shots --check`: jerks 496 → 476, unreachable passages 1 → 0, lint swap
 twitches; its nine unreachable passages remain (the bend at 30 s still by 2.1 mm). Money for Nothing with fingers:
 1683 jerks (1681), 267 snaps (265), 126 twitches (125), unreachable passages 10 → 11. Dust in the Wind unchanged.
 Stills of Hurricane at 30.5 s only; not seen in play.
+
+**A note taken anew where the chart moves the hand (2026-12-03).** From the user's look at Hurricane's films
+(185.36 s: the 22nd fret on the high string under the ring finger, straight after that finger's bend on the
+string beside it; "the little finger should take that"): the chart says the same, its hand position is 19 for
+that note and 20 for the bend on it that follows. The plan preferred the little finger for the note by itself and
+lost it by 0.06 to the cost of changing fingers on a note struck again (`Restruck`, `Guide`). Where the chart
+itself moves its hand position between the two, neither is charged now: the chart says the note is taken anew.
+Hurricane: the little finger, then the ring finger for the bend. The sample with the charts' positions: lint swaps
+253 → 257, tucked 181 → 178, the rest unchanged; blind planning isn't touched.
+

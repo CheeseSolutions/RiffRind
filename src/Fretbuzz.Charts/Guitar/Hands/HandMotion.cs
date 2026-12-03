@@ -16,6 +16,10 @@ public struct FingerPose
     public float Press;
     /// <summary>0: nowhere to be (it hangs where a relaxed hand has it), 1: at <see cref="Fret"/> and <see cref="String"/>.</summary>
     public float Placed;
+    /// <summary>How far it is from the frets of its own notes (the last one's and the next one's): on its way between
+    /// them, or kept beside the hand's other fingers (0: at one of them; 1: a fret or more from both). Such a finger
+    /// is only passing: it claims no room in the fret it is over.</summary>
+    public float Kept;
     /// <summary>How many strings further toward the hand's side the finger lies across (a barre), 0: only its tip presses.</summary>
     public float Barre;
     /// <summary>0: behind the fret, as a note is pressed; 1: over the fret wire itself, where a natural harmonic is touched.</summary>
@@ -238,6 +242,7 @@ public sealed class HandMotion
                 var (low, high) = g > f ? (frets[g] - (g - f) - Stretched, frets[g]) : (frets[g], frets[g] + (f - g) + Stretched);
                 pose[f].Fret += (Math.Clamp(pose[f].Fret, low, high) - pose[f].Fret) * firm;
             }
+            pose[f].Kept = Math.Clamp(pose[f].Kept + MathF.Abs(pose[f].Fret - frets[f]), 0, 1);
         }
         // The picking hand on the neck: there for a whole visit, one smooth way there and one back.
         pose.Tap = default;
@@ -436,6 +441,7 @@ public sealed class HandMotion
                     String = on.String + (next.String - on.String) * u,
                     Press = 1 - lifted,
                     Placed = 1,
+                    Kept = Math.Clamp(Math.Abs(next.Fret - fret) * MathF.Min(along, 1 - along), 0, 1),
                     Barre = float.Lerp(on.Across * (1 - lifted), next.Across, u),
                     // (In quick playing a finger keeps close to the strings: the full arc needs a calm change.)
                     Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1) * (float)Math.Max(0.2, Calmness(next.Start - on.Start, QuickHop, CalmHop)),

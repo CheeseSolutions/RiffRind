@@ -346,7 +346,7 @@ public sealed partial class HighwayView
             for (var g = 0; g < 4; g++)
             {
                 ref readonly var other = ref _handPose[g];
-                var w = g == f ? 1 : (float)Easing.Smooth(other.Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - finger.Fret), 0, 1);
+                var w = g == f ? 1 : MakesRoom(f, g);
                 same += w;
                 if (g < f) before += w;
             }
@@ -387,7 +387,7 @@ public sealed partial class HighwayView
                 // (Fingers sharing a fret keep their order and their room.)
                 // (Softly: a finger arriving in the fret moves the others over as it comes.)
                 for (var g = 0; g < f; g++)
-                    met += MathF.Max(0, placed[g] + thick * (f - g) - met) * (float)Easing.Smooth(_handPose[g].Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(_handPose[g].Fret - finger.Fret), 0, 1);
+                    met += MathF.Max(0, placed[g] + thick * (f - g) - met) * MakesRoom(f, g);
                 // (But never out of its fret: a fingertip past the wire is the picture of another note. Where a fret
                 // hasn't the room, the fingers before it move back, and then they lie closer than fingertips are
                 // broad: they are on different strings, or stacked on one.)
@@ -401,7 +401,7 @@ public sealed partial class HighwayView
                 {
                     ref readonly var other = ref _handPose[g];
                     if (other.Placed <= 0 || other.Wire > 0) continue;
-                    var sharing = (float)Easing.Smooth(_handPose[f].Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - _handPose[f].Fret), 0, 1) * (1 - barred) * (1 - Math.Clamp(other.Barre, 0, 1));
+                    var sharing = MakesRoom(g, f) * (1 - barred) * (1 - Math.Clamp(other.Barre, 0, 1));
                     var back = MathF.Max(_fretScale.Wire(other.Fret - 1) + FirstInFret * _fretScale.Width(other.Fret), placed[f] - thick * (f - g));
                     placed[g] -= MathF.Max(0, placed[g] - back) * sharing;
                 }
@@ -561,6 +561,18 @@ public sealed partial class HighwayView
     private float InNeck(Vector3 at, float radius) => _shape.Within(at.Y, at.Z, Mirror * at.X) + radius;
     /// <summary>How much of the fretting hand is there (0: none).</summary>
     public float HandPresence => _handPresence;
+
+    /// <summary>How much finger <paramref name="f"/> makes room in its fret for finger <paramref name="g"/>: all of
+    /// it for one that is over the same fret, as far as that one is there. But a finger that presses makes room only
+    /// for one that is there for a note of its own, not for one only kept beside the hand (<see cref="FingerPose.Kept"/>):
+    /// a fingertip on its note isn't moved along its fret by fingers passing over it (the free fingers arriving
+    /// after a slide pushed the sliding finger back in its fret, and let it go again).</summary>
+    private float MakesRoom(int f, int g)
+    {
+        ref readonly var finger = ref _handPose[f];
+        ref readonly var other = ref _handPose[g];
+        return (float)Easing.Smooth(other.Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - finger.Fret), 0, 1) * (1 - finger.Press * other.Kept * (1 - other.Press));
+    }
 
     /// <summary>How much a finger says where the hand is: all of it pressing, a little on its way to its place, and
     /// that only while no finger presses (<paramref name="pressing"/>: the hand's firmest finger).</summary>

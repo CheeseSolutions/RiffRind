@@ -273,6 +273,10 @@ public static partial class FingeringPlanner
                     if (g != led) continue;
                     // A string keeps its finger when the hand moves along it in a quick change; the same note struck
                     // again is under the same finger; a shape left ringing moves along the neck as it is.
+                    // (Not where the chart itself moves the hand between the two: it says the note is taken anew, as the
+                    // little finger's note is by the ring finger that then bends it.)
+                    var regripped = shift != 0 && Anchor(from.Time) is var before && Anchor(to.Time) is var now && before > 0 && now > 0 && now != before;
+                    if (regripped) continue;
                     if (shift != 0 && !formed && dt < GuideTime && !legato) cost += Guide;
                     if (apart == 0 && notes[lead].SlideTarget <= 0) cost += Restruck * common;
                 }
