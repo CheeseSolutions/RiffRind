@@ -62,10 +62,10 @@ public class HandMotionTests
     }
 
     /// <summary>With the little finger playing the next string at the bend's fret, the fingers behind the bend
-    /// stand a fret back and stay there: a fret holds two fingertips, not three (Hurricane's intro pushed the
-    /// little finger into the next fret).</summary>
+    /// still keep to its fret as far as they fit there on its string (the user's wish, 2026-12-03; that no pressing
+    /// fingertip is drawn outside its fret is the view's to keep: <c>Shots --check</c>'s off-fret count).</summary>
     [Fact]
-    public void Bend_helpers_leave_the_fret_to_the_fingers_that_play_in_it()
+    public void Bend_helpers_keep_to_the_bends_fret_beside_a_finger_on_the_next_string()
     {
         var chart = Chart(
             new GuitarNote(1, 4, 10) { Finger = 3, Bend = [new BendPoint(0, 0), new BendPoint(0.3, 2)], MaxBend = 2, Sustain = 2 },
@@ -73,11 +73,12 @@ public class HandMotionTests
         var pose = At(chart, 2);
         Assert.Equal(10, pose[2].Fret, 2);
         Assert.Equal(10, pose[3].Fret, 2);
+        // (As many as fit behind the bending finger on its own string stay in its fret: the little finger on the
+        // next string takes none of that room. The 10th fret holds two fingertips in a row.)
+        Assert.Equal(10, pose[1].Fret, 2);
+        Assert.True(pose[0].Fret <= 9.01f, $"finger 1 at fret {pose[0].Fret:0.0}");
         for (var f = 0; f < 2; f++)
-        {
             Assert.True(pose[f].Press > 0.99f && pose[f].String == 4, $"finger {f + 1}: fret {pose[f].Fret:0.0} string {pose[f].String:0.0} press {pose[f].Press:0.00} placed {pose[f].Placed:0.00}");
-            Assert.True(pose[f].Fret <= 9.01f, $"finger {f + 1} at fret {pose[f].Fret:0.0}");
-        }
     }
 
     [Fact]
@@ -642,9 +643,10 @@ public class DemoChartTests
     }
 
     [Theory]
-    [InlineData(5, new[] { 5, 4 })]   // a wide fret: the middle finger right behind the ring finger, the index a fret lower
+    [InlineData(5, new[] { 5, 5 })]   // a wide fret: both right behind the ring finger, pressed together
     [InlineData(2, new[] { 2, 2 })]   // room for three
-    [InlineData(14, new[] { 13, 12 })] // high up: a fret lower per finger
+    [InlineData(10, new[] { 10, 9 })] // room for two: the index a fret lower
+    [InlineData(14, new[] { 13, 13 })] // high up the bending finger has its fret alone: the helpers share the one behind
     public void Helper_fingers_push_a_bend_from_its_own_fret_where_there_is_room(int fret, int[] helpers)
     {
         var track = new GuitarPart

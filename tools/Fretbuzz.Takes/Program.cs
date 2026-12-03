@@ -368,31 +368,6 @@ if (args.Contains("--fingering"))
         arpeggios: Arpeggios.Find(chart.Notes, track.Tuning, track.Shapes, [], useChart: false, look: track.Instrument != Instrument.Bass, chords: track.Chords), reach: ReachOf(track)) : chart.Fingering;
     // The arpeggios held (the chart's and those found), as the listing prints them between the notes.
     var heldAt = 0;
-    if (args.Contains("--grips"))
-    {
-        // --grips: what the fingers hold together at each change of the plan's holds, and what a hand's model misses
-        // of it (GripReach, millimetres); those above --over (default 1.5) are listed.
-        var asked = fg.Intent.Holds;
-        var model = new Fretbuzz.Charts.Guitar.Hands.GripReach(Fretbuzz.Music.Guitar.HandReach.Of(chart.ScaleLength), chart.Strings);
-        var over = Arg("--over", 1.5);
-        var (grips, missed, said) = (0, 0, new HashSet<string>());
-        foreach (var at in asked.SelectMany(h => h).Select(h => h.Start).Where(t => t >= from && t <= to).Distinct().Order())
-        {
-            var grip = new List<Fretbuzz.Charts.Guitar.Hands.GripTip>();
-            for (var f = 0; f < asked.Length; f++)
-                foreach (var h in asked[f])
-                    if (h.Start <= at + 0.02 && Math.Min(h.End, h.Cut) > at + 0.02 && h.Light == 0) { grip.Add(new(f, h.String, h.Fret)); break; }
-            if (grip.Count < 2) continue;
-            grips++;
-            var miss = model.Miss(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(grip), out var worst);
-            if (miss <= over) continue;
-            missed++;
-            var text = string.Join("  ", grip.Select(g => $"{g.Finger + 1}:s{g.String:0}f{g.Fret:0}"));
-            if (said.Add(text) || args.Contains("--list")) Console.WriteLine($"  {at,8:0.000}  {text}   finger {worst + 1} misses by {miss:0.0} mm");
-        }
-        Console.WriteLine($"{grips} grips of two fingers or more, {missed} a hand's model can't hold within {over} mm ({said.Count} different)");
-        return;
-    }
     if (args.Contains("--holds"))
     {
         // --holds: what the plan asks of each finger (HandIntent.Holds) between --from and --to.

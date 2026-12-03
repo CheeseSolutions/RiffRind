@@ -62,6 +62,9 @@ public sealed class AlphaTabTests : IDisposable
         var bend = lead.Notes[3];
         Assert.Equal((2.0, 2, 7), (Math.Round(bend.Time, 6), bend.String, bend.Fret));
         Assert.Equal(1.0, bend.Sustain, 6); // tied into the next beat
+        // (One long note: it links into nothing, so the next note on its string is struck and fingered as its own.)
+        Assert.False(bend.Has(Technique.LinkNext));
+        Assert.All(lead.PitchNotes(), n => Assert.Equal(-1, n.TiedFrom));
         Assert.Equal(2, bend.MaxBend);      // a full step
         Assert.Equal((0.0, 2.0), (bend.Bend![0].Semitones, bend.Bend[^1].Semitones));
         Assert.Equal(7, lead.Notes[4].SlideTo);

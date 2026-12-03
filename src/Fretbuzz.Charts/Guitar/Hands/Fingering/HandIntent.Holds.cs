@@ -184,7 +184,7 @@ public sealed partial class HandIntent
     /// <summary>
     /// Helper fingers: a bend by the middle, ring or little finger is pushed by the fingers below it as well, on the
     /// same string, as players do (more strength, more control): right behind the bending finger in its own fret
-    /// where the fret has room for them (<see cref="HandReach.Fingertips"/>: the fingers close together push best), else a fret
+    /// where the fret has room for them (<see cref="HandReach.Helpers"/>: the fingers close together push best), else a fret
     /// lower. As many help as the bend's force asks of the finger (<see cref="HandLoad.HelpersWanted"/>: none for a
     /// quarter tone it holds easily, all three behind the little finger); a long vibrato has one for control whatever
     /// its force. Only fingers that have nothing else to do around the bend help (the next free one down, then the
@@ -216,20 +216,20 @@ public sealed partial class HandIntent
                 var end = Math.Min(hold.End, hold.Cut);
                 // A bend, or a vibrato long enough to be one from the wrist (backed like a bend: section 4b).
                 if (notes[hold.Note].MaxBend <= 0 && !(notes[hold.Note].Has(Technique.Vibrato) && end - hold.Start >= VibratoBacked)) continue;
-                // (Fingers that play other strings at its fret meanwhile take their room in it too: with the little
-                // finger on the next string there, the helpers stand a fret behind, not three fingertips to a fret.)
+                // (They stay in the bend's own fret as long as they fit behind each other there on its string, pressed
+                // together: HandReach.Helpers. A finger on another string at that fret takes none of that room.)
                 int helped = 0, fret = hold.Fret, there = 1;
                 var wanted = Math.Max(load.HelpersWanted(hold.Note), notes[hold.Note].MaxBend <= 0 ? 1 : 0);
                 for (var g = 0; g < 4; g++)
                 {
                     if (g == f) continue;
                     foreach (var other in holds[g])
-                        if (!other.Supports && other.Fret == fret && other.Start < end && Math.Min(other.End, other.Cut) > hold.Start) { there++; break; }
+                        if (!other.Supports && other.Fret == fret && Math.Abs(other.String - hold.String) < 0.5f && other.Start < end && Math.Min(other.End, other.Cut) > hold.Start) { there++; break; }
                 }
                 for (var g = f - 1; g >= 0 && helped < wanted; g--)
                 {
                     // (At the first fret they crowd into it: there is no fret below.)
-                    if (there >= reach.Fingertips(fret) && fret > 1) (fret, there) = (fret - 1, 0);
+                    if (there >= reach.Helpers(fret) && fret > 1) (fret, there) = (fret - 1, 0);
                     there++;
                     var from = hold.Start;
                     if (!Free(holds[g], hold.Start - HelperBefore, end + HelperAfter, hold.String))

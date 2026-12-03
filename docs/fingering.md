@@ -927,6 +927,28 @@ fingers lying across strings. A second, smaller copy of that fit is a second tru
 
 **What follows.** The plan should ask the same fit the view draws with, which means moving `FrettingFit` and the
 neck's geometry (`NeckGeometry`, `NeckShape`) below Views, so that Charts can call them: a cleanup of its own, to
-be planned. Until then the two faults above are ordinary planner faults (how many helpers fit behind a bend in one
-fret; the same-fret order against a kept finger) and can be fixed as such. `GripReach` stays on the branch as the
-record of the attempt; it should not be merged as it is.
+be planned. `GripReach` and `Takes --grips` were removed again; the listing of unreachable passages in
+`Shots --check` stays.
+
+**The two faults, fixed as what they were.**
+
+- *The G chord was an importer fault.* The search chose the natural fingering (2-1-3-4) and then paid `BrokenSlide`
+  for it at the next chord, seven seconds later: Guitar Pro's tied notes are merged into one long note, and the
+  merged note kept its tie flag (`Technique.LinkNext`), so the next note on its string, whatever it was, counted
+  as its continuation. That flag is read in more places than the plan: the judged notes (`PartNote.TiedFrom`: no
+  attack was expected of the note after a tie), the synth and the picking hand (not struck), the ringing string.
+  `AlphaTabImporter` now clears it on a merged tie. Guitar Pro and MusicXML charts only; Rocksmith's links are
+  the chart's own.
+- *Helpers stay in the bend's fret* (the user's wish: there if they fit, a fret behind only when they don't). A
+  fret's room for helpers is counted on the bend's own string, fingertips pressed together
+  (`HandReach.Helpers`: 85 % of a fingertip's width each [EST]); a finger on another string at that fret takes
+  none of it. Hurricane at 30 s: the middle finger stands behind the ring finger in fret 10, the index alone in 9
+  (before: both in 9).
+
+Figures (before → after). The sample, blind: agreement 83.17 % (unchanged), a finger per fret 70.95 → 71.00 %,
+technique violations 5 → 0, lint swaps 260 → 253, tucked 189 → 181, hops 5 → 1. Wanted Dead or Alive (Guitar
+Pro) `Shots --check`: jerks 496 → 476, unreachable passages 1 → 0, lint swaps 43 → 36, tucked 40 → 32, hops
+4 → 0. Hurricane's lead: 0 out of shape / 0 off-fret / 1170 jerks / 36 starts and stops / 98 snaps (96) / 51
+twitches; its nine unreachable passages remain (the bend at 30 s still by 2.1 mm). Money for Nothing with fingers:
+1683 jerks (1681), 267 snaps (265), 126 twitches (125), unreachable passages 10 → 11. Dust in the Wind unchanged.
+Stills of Hurricane at 30.5 s only; not seen in play.
