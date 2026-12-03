@@ -14,8 +14,6 @@ public static class MidiImporter
 {
     /// <summary>General MIDI's percussion channel (the tenth).</summary>
     private const int Drums = 9;
-    /// <summary>General MIDI programs played on keys: pianos and electric pianos, harpsichord and clavinet (0–7), organs (16–20).</summary>
-    private static bool OnKeys(int program) => program is >= 0 and <= 7 or >= 16 and <= 20;
 
     private static readonly string[] Families =
     [
@@ -41,7 +39,7 @@ public static class MidiImporter
         var drums = voices.RemoveAll(v => v.Channel == Drums);
         if (drums > 0) warnings.Add("the drums are left out");
 
-        var keys = voices.Where(v => v.Named && OnKeys(v.Program)).ToList();
+        var keys = voices.Where(v => v.Named && GeneralMidi.OnKeys(v.Program)).ToList();
         if (keys.Count == 0)
         {
             // Nothing says "keyboard": a file without instruments is a piano piece by convention; one with other
@@ -68,6 +66,7 @@ public static class MidiImporter
             var part = new KeyboardPart { Name = Shared(right.Name, left.Name) };
             Add(part, right, clock, KeyHand.Right);
             Add(part, left, clock, KeyHand.Left);
+            part.Pedal = Pedal(midi, clock, lastTick, right.Channel, left.Channel);
             song.Parts.Add(part);
         }
         else
@@ -78,6 +77,7 @@ public static class MidiImporter
                 for (var n = 2; song.Parts.Any(p => p.Name == name); n++) name = $"{voice.Name} {n}";
                 var part = new KeyboardPart { Name = name };
                 Add(part, voice, clock, KeyHand.None);
+                part.Pedal = Pedal(midi, clock, lastTick, voice.Channel);
                 song.Parts.Add(part);
             }
         }
@@ -139,6 +139,25 @@ public static class MidiImporter
         while (n < a.Length && n < b.Length && char.ToLowerInvariant(a[n]) == char.ToLowerInvariant(b[n])) n++;
         var common = a[..n].Trim(' ', '-', '_', ':', '(', ',');
         return common.Length >= 3 ? common : "Piano";
+    }
+
+    /// <summary>When the sustain pedal of <paramref name="channels"/> is down (controller 64, on whatever track it
+    /// is written: a pedal is the instrument's, not a hand's).</summary>
+    private static List<PedalSpan> Pedal(MidiFile midi, MidiClock clock, long lastTick, params int[] channels)
+    {
+        var spans = new List<PedalSpan>();
+        long? down = null;
+        foreach (var c in midi.Tracks.SelectMany(t => t.Controls).Where(c => c.Controller == MidiControl.Sustain && channels.Contains(c.Channel)).OrderBy(c => c.Tick))
+        {
+            if (c.Value >= MidiControl.Down) down ??= c.Tick;
+            else if (down is { } from)
+            {
+                if (c.Tick > from) spans.Add(new PedalSpan(clock.Seconds(from), clock.Seconds(c.Tick)));
+                down = null;
+            }
+        }
+        if (down is { } held && lastTick > held) spans.Add(new PedalSpan(clock.Seconds(held), clock.Seconds(lastTick)));
+        return spans;
     }
 
     private static void Add(KeyboardPart part, Voice voice, MidiClock clock, KeyHand hand)

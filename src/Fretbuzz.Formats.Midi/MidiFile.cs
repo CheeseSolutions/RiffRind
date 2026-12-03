@@ -63,6 +63,7 @@ public sealed class MidiFile
                         if (kind == 0x90 && d2 > 0) track.Events.Add(new MidiNote(tick, true, channel, d1, d2));
                         else if (kind == 0x80 || kind == 0x90) track.Events.Add(new MidiNote(tick, false, channel, d1, d2));
                         else if (kind == 0xC0) track.Programs.Add(new MidiProgram(tick, channel, d1));
+                        else if (kind == 0xB0 && d1 == MidiControl.Sustain) track.Controls.Add(new MidiControl(tick, channel, d1, d2));
                         break;
                     }
                 }
@@ -107,6 +108,8 @@ public sealed class MidiTrack
     public List<MidiMeta> Meta { get; } = [];
     /// <summary>The instrument chosen per channel (General MIDI numbers from 0).</summary>
     public List<MidiProgram> Programs { get; } = [];
+    /// <summary>The controller changes that are kept: the sustain pedal's.</summary>
+    public List<MidiControl> Controls { get; } = [];
 
     /// <summary>
     /// The notes of the track as spans: every note on with the note off that ends it (per channel and key), in the
@@ -127,6 +130,12 @@ public sealed class MidiTrack
 }
 
 public readonly record struct MidiProgram(long Tick, int Channel, int Program);
+/// <summary>A controller set to a value (0–127).</summary>
+public readonly record struct MidiControl(long Tick, int Channel, int Controller, int Value)
+{
+    /// <summary>The sustain pedal's controller; down from this value up.</summary>
+    public const int Sustain = 64, Down = 64;
+}
 
 /// <summary>A note from its note on to its note off (ticks).</summary>
 public readonly record struct MidiSpan(long Start, long End, int Channel, int Key, int Velocity);

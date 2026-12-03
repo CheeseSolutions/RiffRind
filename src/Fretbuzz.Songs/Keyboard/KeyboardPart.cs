@@ -6,10 +6,23 @@ namespace Fretbuzz.Songs.Keyboard;
 /// <summary>Which hand a keyboard note is written for, where the source says.</summary>
 public enum KeyHand { None, Left, Right }
 
+/// <summary>A hand's fingers on a keyboard, numbered as in piano music: the thumb is 1 in either hand.</summary>
+public static class KeyFinger
+{
+    public const int None = 0, Thumb = 1, Index = 2, Middle = 3, Ring = 4, Little = 5;
+    public const int Count = 5;
+}
+
+/// <summary>The sustain pedal held down from <see cref="Down"/> to <see cref="Up"/> (seconds): notes struck or held
+/// meanwhile sound on after their keys are let go.</summary>
+public readonly record struct PedalSpan(double Down, double Up);
+
 /// <summary>A note of a keyboard part: a key held from <see cref="Time"/> for <see cref="Length"/> seconds.</summary>
 /// <param name="Pitch">The key (MIDI).</param>
 /// <param name="Velocity">How hard it is struck, 1–127.</param>
-public readonly record struct KeyboardNote(double Time, double Length, int Pitch, int Velocity = KeyboardNote.Usual, KeyHand Hand = KeyHand.None)
+/// <param name="Finger">The finger the source writes for it, as pianists count them: 1 the thumb to 5 the little
+/// finger of its hand (<see cref="KeyFinger"/>); 0: none written.</param>
+public readonly record struct KeyboardNote(double Time, double Length, int Pitch, int Velocity = KeyboardNote.Usual, KeyHand Hand = KeyHand.None, int Finger = KeyFinger.None)
 {
     /// <summary>The velocity of a note whose source gives none (mezzo-forte).</summary>
     public const int Usual = 80;
@@ -26,6 +39,9 @@ public sealed class KeyboardPart : Part
     public List<KeyboardNote> Notes { get; set; } = [];
     /// <summary>Names the source gives to notes struck together at a time ("" for none).</summary>
     public List<(double Time, string Name)> ChordNames { get; set; } = [];
+    /// <summary>When the sustain pedal is down, in order; empty where the source has no pedal. Read by the fingering
+    /// (a hand may leave a key that is pedalled on); not heard yet (docs/keyboard.md).</summary>
+    public List<PedalSpan> Pedal { get; set; } = [];
 
     public override int NoteCount => Notes.Count;
     public override IEnumerable<double> NoteTimes => Notes.Select(n => n.Time).Order();
@@ -62,5 +78,6 @@ public sealed class KeyboardPart : Part
     {
         Notes = [.. Notes.Select(n => n with { Time = to.Time(n.Time), Length = to.Time(n.End) - to.Time(n.Time) })],
         ChordNames = [.. ChordNames.Select(c => (to.Time(c.Time), c.Name))],
+        Pedal = [.. Pedal.Select(p => new PedalSpan(to.Time(p.Down), to.Time(p.Up)))],
     }, to);
 }

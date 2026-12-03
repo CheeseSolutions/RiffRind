@@ -9,6 +9,12 @@ public readonly struct KeyLayout
 {
     /// <summary>A black key's width in white keys (13.7 mm of 23.5 mm on a piano).</summary>
     public const double BlackWidth = 0.58;
+    /// <summary>A real keyboard in millimetres (docs/keyboard-hands.md, section 3): a white key's width (an octave is
+    /// 164.5), how far the white keys' fronts are ahead of the black keys' [EST], how high a black key stands over
+    /// the white ones [EST] and how far a key goes down. What the hands are planned and drawn on.</summary>
+    public const double WhiteMm = 23.5, WhiteFrontMm = 50, BlackRiseMm = 12, TravelMm = 10;
+    /// <summary>A semitone along the keys on average (an octave's twelfth), millimetres.</summary>
+    public const double SemitoneMm = 7 * WhiteMm / 12;
     /// <summary>The usual sizes: 25, 37, 49, 61, 76 and 88 keys, with the key each starts on (MIDI).</summary>
     public static readonly (int Keys, int Lowest)[] Sizes = [(25, 48), (37, 48), (49, 36), (61, 36), (76, 28), (88, 21)];
     /// <summary>A grand piano's range.</summary>
@@ -50,11 +56,13 @@ public readonly struct KeyLayout
     public bool Has(int pitch) => pitch >= Lowest && pitch <= Highest;
 
     /// <summary>A key's left edge.</summary>
-    public double Left(int pitch) => IsBlack(pitch)
-        ? Whites(pitch) - Whites(Lowest) + Lean[Mod(pitch)] - BlackWidth / 2
-        : Whites(pitch) - Whites(Lowest);
+    public double Left(int pitch) => Along(pitch) - WidthOf(pitch) / 2 - Whites(Lowest);
 
-    public double WidthOf(int pitch) => IsBlack(pitch) ? BlackWidth : 1;
+    /// <summary>The middle of a key along any keyboard, in white keys from where key 0's left edge would be: what
+    /// distances between keys are measured by (times <see cref="WhiteMm"/>: millimetres).</summary>
+    public static double Along(int pitch) => IsBlack(pitch) ? Whites(pitch) + Lean[Mod(pitch)] : Whites(pitch) + 0.5;
+
+    public static double WidthOf(int pitch) => IsBlack(pitch) ? BlackWidth : 1;
     public double Center(int pitch) => Left(pitch) + WidthOf(pitch) / 2;
 
     /// <summary>White keys below a pitch, counted from MIDI 0. For a black key: those below the white key above it.</summary>

@@ -105,6 +105,49 @@ public sealed class AlphaTabTests : IDisposable
     }
 
     [Fact]
+    public void A_piano_score_imports_as_a_keyboard_part_with_hands_fingers_and_pedal()
+    {
+        var path = Path.Combine(_dir, "piano.musicxml");
+        File.WriteAllText(path, """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="3.1">
+              <work><work-title>Two hands</work-title></work>
+              <part-list><score-part id="P1"><part-name>Piano</part-name><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>1</midi-program></midi-instrument></score-part></part-list>
+              <part id="P1">
+                <measure number="1">
+                  <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>
+                    <clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+                  <direction placement="below"><direction-type><pedal type="start" line="yes"/></direction-type><staff>2</staff></direction>
+                  <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><staff>1</staff><notations><technical><fingering>1</fingering></technical></notations></note>
+                  <note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><staff>1</staff><notations><technical><fingering>2</fingering></technical></notations></note>
+                  <note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><staff>1</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                  <note><pitch><step>F</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><staff>1</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <backup><duration>4</duration></backup>
+                  <note><pitch><step>C</step><octave>3</octave></pitch><duration>2</duration><voice>5</voice><type>half</type><staff>2</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>2</duration><voice>5</voice><type>half</type><staff>2</staff><notations><technical><fingering>1</fingering></technical></notations></note>
+                  <direction placement="below"><direction-type><pedal type="stop" line="yes"/></direction-type><staff>2</staff></direction>
+                  <note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>5</voice><type>half</type><staff>2</staff></note>
+                </measure>
+              </part>
+            </score-partwise>
+            """);
+        var warnings = new List<string>();
+        var song = AlphaTabImporter.Import(path, warnings);
+        Assert.Empty(warnings);
+        Assert.Empty(song.GuitarParts());
+        var part = Assert.IsType<Keyboard.KeyboardPart>(Assert.Single(song.Parts));
+        Assert.Equal(("Piano", PartRole.Keys), (part.Name, part.Role));
+        // 120 BPM by default: a quarter is half a second. The upper staff is the right hand's, the lower the left's;
+        // fingers are the score's, thumb 1 in either hand, 0 where none is written.
+        Assert.Equal(
+            [(0.0, 48, Keyboard.KeyHand.Left, 5), (0.0, 55, Keyboard.KeyHand.Left, 1), (0.0, 72, Keyboard.KeyHand.Right, 1), (0.5, 74, Keyboard.KeyHand.Right, 2),
+             (1.0, 52, Keyboard.KeyHand.Left, 0), (1.0, 76, Keyboard.KeyHand.Right, 3), (1.5, 78, Keyboard.KeyHand.Right, 5)],
+            part.Notes.Select(n => (n.Time, n.Pitch, n.Hand, n.Finger)));
+        Assert.Equal([1.0, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5], part.Notes.Select(n => Math.Round(n.Length, 6)));
+        Assert.Equal([(0.0, 1.0)], part.Pedal.Select(p => (p.Down, p.Up)));
+    }
+
+    [Fact]
     public void MusicXml_tablature_imports()
     {
         var path = Path.Combine(_dir, "song.musicxml");

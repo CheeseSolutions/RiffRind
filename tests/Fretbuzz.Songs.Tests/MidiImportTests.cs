@@ -61,6 +61,21 @@ public sealed class MidiImportTests
         Assert.Equal(3, chart.Groups.Length);
     }
 
+    private static (long, byte[]) Pedal(long tick, int channel, int value) => (tick, [(byte)(0xB0 | channel), 64, (byte)value]);
+
+    [Fact]
+    public void The_sustain_pedal_is_kept_as_spans_whichever_hands_track_writes_it()
+    {
+        // 120 BPM: a quarter is half a second. Down for the first bar, up, half down (still up), down again to the end.
+        var bytes = Rb3Tests.Midi(
+            ("Piano right", [Program(0, 0), Pedal(0, 0, 127), Pedal(4 * Q, 0, 0), Pedal(5 * Q, 0, 40), Pedal(6 * Q, 0, 64), .. Notes(0, (0, Q, 72, 80), (7 * Q, Q, 76, 80))]),
+            ("Piano left", [Program(1, 0), Pedal(2 * Q, 1, 0), Pedal(3 * Q, 1, 127), .. Notes(1, (0, Q, 48, 80))]));
+        var part = Assert.IsType<KeyboardPart>(Assert.Single(Import(bytes, out _).Parts));
+        Assert.Equal([(0.0, 1.0), (1.5, 2.0), (3.0, 4.0)], part.Pedal.Select(p => (p.Down, p.Up)));
+        // A file without a pedal has none, and no note carries a finger: MIDI has no fingering.
+        Assert.All(part.Notes, n => Assert.Equal(KeyFinger.None, n.Finger));
+    }
+
     [Fact]
     public void Two_channels_of_one_track_are_hands_too_the_higher_one_the_right()
     {

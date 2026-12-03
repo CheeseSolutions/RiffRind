@@ -15,7 +15,7 @@ namespace Fretbuzz.Formats.GuitarPro;
 /// are played out (alphaTab's MIDI generator gives the bar order), so the song is the linear performance.
 /// Every stringed staff becomes a track; drums and other non-fretted parts are skipped.
 /// </summary>
-public static class AlphaTabImporter
+public static partial class AlphaTabImporter
 {
     /// <summary>alphaTab's MIDI resolution (ticks per quarter note).</summary>
     private const double QuarterTicks = 960;
@@ -88,6 +88,7 @@ public static class AlphaTabImporter
         foreach (var track in score.Tracks)
         {
             if (track.IsPercussion) continue;
+            if (KeyboardOf(track, bars, clock, warnings) is { } keyboard) song.Parts.Add(keyboard);
             foreach (var staff in track.Staves)
             {
                 if (staff.IsPercussion || !staff.IsStringed || staff.Tuning.Count == 0) continue;
@@ -102,7 +103,7 @@ public static class AlphaTabImporter
                 song.Parts.Add(t);
             }
         }
-        if (song.Parts.Count == 0) warnings.Add("the file has no guitar or bass parts with tablature");
+        if (song.Parts.Count == 0) warnings.Add("the file has no guitar or bass parts with tablature and no keyboard parts");
         song.CoverStart();
         return song;
     }

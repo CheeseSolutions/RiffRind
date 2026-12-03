@@ -77,7 +77,7 @@ public sealed class KeyboardView : IChartView
     private double Ahead => Length / Speed;
     /// <summary>The middle of a key (and of its lane) across the picture.</summary>
     private float X(int pitch) => _left + (float)_keys.Center(pitch) * _unit;
-    private float HalfWidth(int pitch) => (float)_keys.WidthOf(pitch) * _unit / 2;
+    private float HalfWidth(int pitch) => (float)KeyLayout.WidthOf(pitch) * _unit / 2;
 
     public void Draw(RenderTarget target, int width, int height, Chart chart, double time)
     {
