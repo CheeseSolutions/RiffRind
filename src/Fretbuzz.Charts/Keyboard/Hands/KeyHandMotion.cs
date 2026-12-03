@@ -30,6 +30,9 @@ public struct KeyHandPose
     public float Presence;
     /// <summary>The middle finger's place along the keys with the hand in a five-finger position where it plays (millimetres).</summary>
     public float Home;
+    /// <summary>Where both hands play in one place they are stacked: 1 for the hand that is over the other, -1 for
+    /// the one under it, 0 with room of its own (and everything between as they come together).</summary>
+    public float Over;
 
     /// <summary>Digit 0 (the thumb) to 4.</summary>
     [System.Diagnostics.CodeAnalysis.UnscopedRef]
@@ -65,6 +68,15 @@ public sealed class KeyHandMotion
     /// <summary>The longest a finger keeps a note that has no length written (seconds). [EST]</summary>
     private const double Unwritten = 0.6;
     private const float Crowded = 6f * (float)KeyLayout.WhiteMm;
+    /// <summary>Two hands whose middle fingers are nearer than <see cref="Apart"/> are in each other's place (side by
+    /// side, thumb beside thumb, they are that far apart), wholly one over the other from <see cref="Stacked"/>
+    /// (millimetres). Stretches of it less than <see cref="StackGap"/> seconds apart are one, with one hand on top;
+    /// how far the hands travel is looked at <see cref="StackAround"/> seconds before and after. [EST]</summary>
+    private const float Apart = 4.5f * (float)KeyLayout.WhiteMm, Stacked = 3f * (float)KeyLayout.WhiteMm;
+    private const double StackGap = 2, StackAround = 3;
+    /// <summary>The hand on top plays this much further in on its keys, the one under it this much nearer their
+    /// front (millimetres). [EST]</summary>
+    private const float OverDeeper = 14, UnderNearer = 7;
     /// <summary>A finger whose key the hand has to leave is off it this long before the hand's next key is struck. [EST]</summary>
     private const double LetsGoBefore = 0.12;
     /// <summary>How far from its place in a five-finger position a finger plays without the hand moving, and how far
@@ -82,6 +94,8 @@ public sealed class KeyHandMotion
     private readonly float[][] _homes = new float[2][];
     /// <summary>Per hand and moment: in the pause after it the other hand plays where this one is, so it gets out of the way.</summary>
     private readonly bool[][] _yields = new bool[2][];
+    /// <summary>The stretches in which the hands share a place, and the hand that is over the other there.</summary>
+    private (double Start, double End, int Upper)[] _stacks = [];
 
     /// <summary>How long a finger or a hand takes over <paramref name="millimetres"/> at its quickest: an octave in a
     /// quarter of a second. [EST]</summary>
@@ -182,6 +196,45 @@ public sealed class KeyHandMotion
             _homes[Side(hand)] = homes;
         }
         FindYields(strikes);
+        FindStacks();
+    }
+
+    /// <summary>
+    /// Where both hands play in one place (<see cref="Apart"/>), one goes over the other, as a pianist's do: for the
+    /// whole stretch the hand that came from further away and goes back further (it is the one crossing into the
+    /// other's place); the right hand where neither did.
+    /// </summary>
+    private void FindStacks()
+    {
+        var stacks = new List<(double Start, double End, int Upper)>();
+        int l = 0, r = 0;
+        while (l < _times[0].Length || r < _times[1].Length)
+        {
+            var time = r >= _times[1].Length || (l < _times[0].Length && _times[0][l] <= _times[1][r]) ? _times[0][l++] : _times[1][r++];
+            if (Presence(0, time) <= 0 || Presence(1, time) <= 0 || Math.Abs(Home(0, time) - Home(1, time)) >= Apart) continue;
+            if (stacks.Count > 0 && time - stacks[^1].End < StackGap) stacks[^1] = stacks[^1] with { End = time };
+            else stacks.Add((time, time, 1));
+        }
+        for (var i = 0; i < stacks.Count; i++)
+        {
+            var (start, end, _) = stacks[i];
+            float Way(int side) => Math.Abs(Home(side, start) - Home(side, start - StackAround)) + Math.Abs(Home(side, end + StackAround) - Home(side, end));
+            stacks[i] = (start, end, Way(0) > Way(1) + (float)KeyLayout.WhiteMm ? 0 : 1);
+        }
+        _stacks = [.. stacks];
+    }
+
+    /// <summary>How much <paramref name="side"/>'s hand is over (1) or under (-1) the other at <paramref name="time"/>.</summary>
+    private float Over(int side, double time)
+    {
+        if (_stacks.Length == 0) return 0;
+        var close = 1 - (float)Easing.Smooth(Math.Clamp((Math.Abs(Home(0, time) - Home(1, time)) - Stacked) / (Apart - Stacked), 0, 1));
+        if (close <= 0) return 0;
+        close *= Presence(1 - side, time);
+        // (The stretch this is, or the nearest one.)
+        var nearest = 0;
+        for (var i = 1; i < _stacks.Length && _stacks[i].Start - time < time - _stacks[nearest].End; i++) nearest = i;
+        return _stacks[nearest].Upper == side ? close : -close;
     }
 
     /// <summary>The pauses in which a hand is in the other one's way: longer than <see cref="Yields"/>, the other
@@ -217,11 +270,25 @@ public sealed class KeyHandMotion
         var m = Last(times, time);
         var home = Home(side, time);
         pose.Home = home;
-        // How much of it is there: from a little before it plays to a little after; short pauses it waits out.
+        pose.Presence = Presence(side, time);
+        var over = pose.Over = Over(side, time);
+        var deeper = over > 0 ? over * OverDeeper : over * UnderNearer;
+        for (var f = 0; f < KeyFinger.Count; f++)
+        {
+            Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
+            pose[f].Depth += deeper;
+        }
+    }
+
+    /// <summary>How much of a hand is there: from a little before it plays to a little after; short pauses it waits out.</summary>
+    private float Presence(int side, double time)
+    {
+        var times = _times[side];
+        if (times.Length == 0) return 0;
+        var m = Last(times, time);
         var since = m < 0 ? double.PositiveInfinity : time - LastEnd(side, time);
         var until = m + 1 < times.Length ? times[m + 1] - time : double.PositiveInfinity;
-        pose.Presence = since + until < Stays && !(m >= 0 && _yields[side][m]) ? 1 : Math.Max((float)Easing.Smooth(1 - (since - Leaves / 2) / (Leaves / 2)), (float)Easing.Smooth(1 - (until - Appears / 2) / (Appears / 2)));
-        for (var f = 0; f < KeyFinger.Count; f++) Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
+        return since + until < Stays && !(m >= 0 && _yields[side][m]) ? 1 : Math.Clamp(Math.Max((float)Easing.Smooth(1 - (since - Leaves / 2) / (Leaves / 2)), (float)Easing.Smooth(1 - (until - Appears / 2) / (Appears / 2))), 0, 1);
     }
 
     /// <summary>Where the hand is at home: at its last moment's place, moving to the next one's when that comes.</summary>

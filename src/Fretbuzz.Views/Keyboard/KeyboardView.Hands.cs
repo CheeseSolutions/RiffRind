@@ -230,8 +230,9 @@ public sealed partial class KeyboardView : IHandProbe
     private KeyFit Fit(HandState state, in KeyHandPose pose, ReadOnlySpan<Vector3> tips, ReadOnlySpan<float> claims) => new()
     {
         Hand = _anatomy, Side = state.Side, Tips = tips, Claims = claims,
-        Base = new Vector3(pose.Home + state.Side * MiddleFromRow * _anatomy.Size, KnucklesHigh * _anatomy.Size, -KnucklesIn),
-        Elbow = new Vector3(pose.Home + state.Side * ElbowOut, ElbowHigh, -KnucklesIn + (_anatomy.PalmLength + Arm.ForearmLength) * ElbowBack),
+        // (One hand over the other: the upper one's palm is higher and further in, over the lower one's fingers.)
+        Base = new Vector3(pose.Home + state.Side * MiddleFromRow * _anatomy.Size, KnucklesHigh * _anatomy.Size + MathF.Max(0, pose.Over) * OverHigh, -KnucklesIn - (pose.Over > 0 ? OverIn : UnderOut) * pose.Over),
+        Elbow = new Vector3(pose.Home + state.Side * ElbowOut, ElbowHigh + MathF.Max(0, pose.Over) * OverHigh, -KnucklesIn + (_anatomy.PalmLength + Arm.ForearmLength) * ElbowBack),
     };
 
     /// <summary>The palm's place for a pose by itself: along the keys, in from their front edge, up from them
@@ -275,8 +276,11 @@ public sealed partial class KeyboardView : IHandProbe
 
     private void DrawHandBodies(int height)
     {
-        for (var h = 0; h < _hand2.Length; h++)
+        // (The hand under the other first.)
+        var first = _hand2[0].Pose.Over > _hand2[1].Pose.Over ? 1 : 0;
+        for (var i = 0; i < _hand2.Length; i++)
         {
+            var h = i == 0 ? first : 1 - first;
             var presence = _hand2[h].Presence;
             if (presence <= 0.004f) continue;
             _bodies[h].Draw(_lane.ViewProj, _lane.Eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, LaneCamera.Fov,

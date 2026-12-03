@@ -288,4 +288,28 @@ public sealed class KeyFingeringTests
         var plan = KeyFingering.Plan(Line(55, 62, 58, 57, 55, 58, 57, 55, 54, 57, 50, 62, 60, 58, 57, 55));
         Assert.Single(plan.Hands.Distinct());
     }
+
+    [Fact]
+    public void Hands_that_play_in_one_place_are_stacked_the_visiting_one_on_top()
+    {
+        // Für Elise's bar before the theme returns: the left hand comes up from the bass and both alternate on D#5 and E5.
+        var sounds = new List<PartNote>();
+        var hands = new List<KeyHand>();
+        void Add(double time, int key, KeyHand hand) { sounds.Add(new PartNote(time, 0.2) { Pitch = key, Attack = key }); hands.Add(hand); }
+        for (var i = 0; i < 4; i++) { Add(i * 0.5, 45 + i, KeyHand.Left); Add(i * 0.5 + 0.25, 76, KeyHand.Right); }
+        for (var i = 0; i < 4; i++) { Add(3 + i * 0.5, 75 + i % 2, KeyHand.Left); Add(3.25 + i * 0.5, 75 + i % 2, KeyHand.Right); }
+        for (var i = 0; i < 4; i++) { Add(6 + i * 0.5, 45 + i, KeyHand.Left); Add(6.25 + i * 0.5, 76, KeyHand.Right); }
+        var motion = new KeyHandMotion([.. sounds], KeyFingering.Plan([.. sounds], [.. hands]));
+        KeyHandPose left = default, right = default;
+        motion.At(0.6, KeyHand.Left, ref left);
+        motion.At(0.6, KeyHand.Right, ref right);
+        Assert.Equal(0, left.Over);
+        Assert.Equal(0, right.Over);
+        motion.At(4.1, KeyHand.Left, ref left);
+        motion.At(4.1, KeyHand.Right, ref right);
+        Assert.Equal(1, left.Over, 2);
+        Assert.Equal(-1, right.Over, 2);
+        // The upper hand plays further in on its keys than the lower one.
+        Assert.True(left.Index.Depth > right.Index.Depth);
+    }
 }

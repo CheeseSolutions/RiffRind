@@ -236,6 +236,19 @@ in `HandSplit` (the fugue: 4 changes of hand in 270 s; it still hands the line t
 octave's leap, because the rest of the piece lies higher). `Takes --keys <file> --fingering --motion t1,t2` lists
 the hands' poses at moments. Checked in the listing and in stills of 33.4 s and 35 s; not seen in play.
 
+### From the user's play (2026-12-03): Für Elise's hands in one place
+
+Where both hands alternate on D♯5 and E5 (32 s) they were drawn through each other. Now they are stacked. The plan
+decides (`KeyHandMotion.FindStacks`, `KeyHandPose.Over`): hands whose middle fingers are nearer than 4.5 white keys
+share a place (thumb beside thumb they are that far apart), wholly from 3; for a whole stretch of it one hand is on
+top, the one that came from further away (the left hand up from the bass here), the right where neither did. The
+upper hand plays 14 mm further in on its keys, the lower one 7 mm nearer their front. The view (`KeyFit`'s home):
+the upper palm 32 mm higher and 30 mm further in, over the lower hand's fingers, the lower one 12 mm toward the
+player; the lower hand is drawn first. All [EST]. Für Elise's `--check` after it: off-key frames unchanged (17
+left, 0 right), the left hand's jerks 649 → 696. Stills of 32.1, 32.5 and 33.5 s only. Open: both hands are the
+same translucent colour, so which is which is still not easy to read; the left hand rests on top for 2.5 s after
+its last note there instead of leaving for the bass at once.
+
 ## 7. Not built, and where it deviates from the plan
 
 - **PIG was not used** (section 1). The tool's reader (`Takes --keys --pig <folder>`) is written from the paper's

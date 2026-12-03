@@ -93,6 +93,9 @@ public sealed partial class KeyboardView
     /// front edge (negative: over the keys), the middle finger this far to the thumb's side of the row's middle
     /// (millimetres of a medium hand). [EST]</summary>
     private const float KnucklesHigh = 50f, KnucklesIn = -8f, MiddleFromRow = 9f;
+    /// <summary>The hand that is over the other (<see cref="KeyHandPose.Over"/>) is at home this much higher and
+    /// this much further in; the one under it this much nearer the player (millimetres). [EST]</summary>
+    private const float OverHigh = 32f, OverIn = 30f, UnderOut = 12f;
     /// <summary>The elbow: this far outward from the hand's place and this high over the keys (millimetres), and how
     /// much of the arm's length toward the player from the knuckles. [EST]</summary>
     private const float ElbowOut = 70f, ElbowHigh = 30f, ElbowBack = 0.97f;
