@@ -1,0 +1,277 @@
+# Cleanup 5: review after the hands, the fingering and the keyboard
+
+Branch `cleanup-5` (2026-12-03), asked for by the user: a global review of everything since cleanup 4 (base `7454e12`;
+204 source files changed, about 16,900 lines added). **This page is the review and the proposed packages. Nothing is
+changed yet**; the packages are filled in as they are done.
+
+How it was made: eight reviewers each read one area whole (guitar hand planning; drawing, Body and Render; the keyboard
+across all layers; AppCore and Play; App and Ui; the audio side; songs, theory, formats, synth, analysis and Learn;
+tools, tests, build and docs). Nothing was built or run. The findings listed under "Bugs" and the duplicated-rule
+counts in "Themes" were then checked against the code by the lead; the rest is as the reviewers reported it, with
+file and line.
+
+## 1. Does it hold up?
+
+**The structure between projects holds.**
+- The project graph generated from the project files matches ADR 0011's map: no forbidden edge, no unused reference,
+  every project in the solution, every package version used.
+- `Fretbuzz.Body` has no references and no instrument words.
+- The keyboard went in through the seams cleanup 4 made: `INoteJudge` (play, practice and wait mode run unchanged),
+  `Part.PitchNotes`, `IChartView`, the `InstrumentSupport` and `InstrumentUi` tables, the device seam
+  (`INoteDevice` → `NoteInput` → engine and `KeyState`). `PcKeyboard` is the only class that maps computer keys.
+- The audio thread's steady state is clean in the engine, the effects, `KeysVoice` and all four backends' callbacks.
+- No per-frame allocation was found in the views.
+- The planners' named cost files, `HandTiming.Move`, `HandReach`/`StringForces`/`HandStrength` in millimetres and
+  newtons, `FrettingFit`/`KeyFit` as residuals, `PalmPath` as a function of the song's time, `EffectCatalog`, the
+  note curves on `GuitarNote`, `Notes.Frequency`, chord spelling: each still has one home.
+
+**The problems are inside the layers again, and in what a second instrument exposes.** In order of what they will keep
+costing:
+
+1. **The guitar's views decide again.** Where each fretting fingertip stands and what every string does are worked out
+   in `HighwayView`; the keyboard, built later, gets fingertip millimetres from its plan. The rule "a fingertip is never
+   off its fret" is enforced and counted only inside a renderer.
+2. **The hold model took ten rounds of tweaks.** When a finger lets go is decided in three stages with competing
+   rules; `FingerHold` is 22 positional fields with floats used as kinds; the fretting hand's layout in the view is 310
+   lines of ordered passes over shared fields.
+3. **"Which instrument" has two answers** (the part's kind, the seat's kind) and each site picks one. `PlayedBy` is a
+   bag of `Guitar*` fields that is unpacked and repacked on its way, and two of three ways to open a song drop it.
+4. **Rules written once in cleanup 3 have copies again**: struck together (5 definitions), ties (6 derivations), fret
+   positions (3 formulas), a millimetre on the highway (2 conversions), travel time (3 models), strings bent together
+   (5 predicates), and more in §3.
+5. **Words.** About 145 places glue word fragments into a sentence; 15 use a whole-sentence template. `ChartTheory`
+   hands out display strings that Learn's index parses back.
+6. **Screens decide** (a dozen rules), and a song being played is orchestrated three times.
+7. **The engine grew by accretion** from ABI 9 to 12: four near-identical ways to publish memory to the kernel, and
+   `EngineCore` keeps per-input state in twelve parallel arrays.
+8. **The proof is not in the repo.** The capture and compare scripts live in `~/.cache`, the "must stay 0" counts live
+   in a windowed tool with inline thresholds, no test reads them, and the tools have no command-line parser.
+
+## 2. Bugs found on the way
+
+Fix these whatever is decided about the packages. "Read" means found by reading; none was reproduced by running.
+
+**Audio (the non-negotiables)**
+- **A plugin fault builds a string on the audio thread**: `Clap.cs:484`, `Vst3.cs:1037`, `Plugins/PluginInstance.cs:158-161`
+  (catch-all plus interpolation). Store a fault code, word it on the control thread.
+- **The engine's runtime allocates on every UI frame**: `EngineSession.cs:100` polls `GetStatus`;
+  `PipeWireBackend.cs:221-229` runs `DesiredLinks`, `ToList`, `ToHashSet` and closures each time. ADR 0001 wants that
+  runtime to effectively never collect.
+- **An ASIO driver reset drops generated inputs** (a keyboard seat): `AsioBackend.cs:246-250` restarts and calls
+  `OnStart` again, but `EngineCore.OnStart` consumed `_pendingInputs` the first time (`EngineCore.cs:132-136`).
+  Unverified on Windows, like the rest of ASIO.
+- **A C# plugin object can run on two threads when its mode flips**, and `PluginInstance.Run` takes `_pending` with a
+  read and then a second exchange (`:132-135`), which can lose an object. **Hot reload** keeps parameter arrays sized
+  for the old version (`PluginInstance.cs:15-16, 82-88`).
+- The native parameter queue drops silently when full (`NativePlugin.cs:95-96, 116`); teardown timeouts free memory
+  that may still be in use (`PluginHost.cs:211-216`, `EngineCore.cs:297-303`).
+- `Sdk/Effect.cs:52` calls the author's virtual `Info` on the processing thread at every knob move.
+
+**Songs and import**
+- **Guitar Pro ties**: `AlphaTabImporter.cs:219` still sets `LinkNext` on every tie origin; `:151` clears it only when
+  the destination is found. The flag survives exactly in the case the comment at `:148` calls wrong.
+- **Guitar Pro capo, likely**: the part's `Capo` is set and frets are taken as written (`:120`, `:221`), while
+  `GuitarPart.Capo` says frets are absolute. If alphaTab's frets are relative to the capo, such parts sound and are
+  judged a capo flat. No test has a capo; needs one file to confirm.
+
+**Play**
+- **A lesson's Try is planned for nobody**: `LessonRun.cs:201` opens the session without the player, Watch (`:48`)
+  plans with the player's hand and gear. Fingering can differ between the two steps of one exercise. The same on
+  resume after a count-in (`SongSession.cs:226-233`).
+- **The default part** is ruled twice: `SongSession.DefaultTrack` skips alternate parts, `GuitarSupport.DefaultPart`
+  doesn't.
+- A keyboard gear whose device is "not set" becomes a captured audio input while still judged by keys (`Gear.ReportsNotes`
+  by data vs `ListenedTo` by kind).
+
+**Seen**
+- **Pedal colours**: `Pedalboard.cs:207-224` lists the 14 M4 types; all 12 Effects 2 pedals are the default grey.
+- **Level meters** fall by a factor per frame (0.9 in one place, 0.92 in three), so they depend on the frame rate.
+- On a neck whose nut gap is not 7 mm (Modern, Classical, custom) **the hand and the neck are drawn at two scales**:
+  `HandScale = StringGap / 7f` (`HighwayView.Hands.cs:32`) vs `UnitsPerMm = nutGap / NutGapMm` (`NeckShape.cs:115`).
+- A still taken right after a seek has no pluck push (`_pluckAlong` is a frame late, `Ringing.cs:52`).
+
+**Tools**
+- **`tools/Fretbuzz.Shots` creates a folder from a flag's value**: `Program.cs:33` takes the first argument that is
+  not a known flag's value as the output folder and creates it (`:38`); `--from`, `--to`, `--flicks`, `--floor`,
+  `--steps` are not in the list. That made 30 empty folders in the repository root (`41.2`, `16`, `planned`, ...);
+  they are removed.
+- `Takes --synth`, `--keys` and the keys sample open songs unretimed (`formats.Import(...)[0]`), unlike every other
+  mode: the bug class fixed for takes on 2026-11-22.
+- `KeyStills.cs:125-126` shoots "piano" and "piano-wide" with identical arguments.
+
+## 3. Themes, with the evidence
+
+### 3.1 One source of truth
+
+| Rule | Copies |
+|---|---|
+| Struck together | `Chart.Together` 0.002 with `<` and with `<=`; `1e-4` in `ChartTheory.cs:160`, `SongKeys.cs:47`, `GuitarSynth` strum; exact `==` in `KeyboardPart`, `Rb3Importer`; `Math.Round(t, 3)` in `SongFacts.cs:96` |
+| Ties | `GuitarPart.PitchNotes` (the model's), re-derived in `GuitarSynth.cs:88`, `HighwayView.Ringing.cs:113`, `Plucking.cs:152`, `FingeringPlanner.Path.cs:200`, `FingeringReport.cs:119` |
+| Fret wire from the nut | `HandReach.Wire` (Music), `FretScale` (Views), `FretboardLayout.FretX` (Ui) |
+| A millimetre on the highway | `HandScale`, `NeckGeometry.UnitsPerMm` |
+| Fingertip width | `HandReach.FingertipWidth` 10.5 mm, the view's `AtTip * Broader * 2` |
+| String spacing | planner `StringGap` 10.5, the gear's neck, the view |
+| Travel time | `GuitarHandTiming.Travel` (per fret, whatever its width), planner `FingerSpeed` in mm, `KeyHandMotion.cs:102` (the same formula in mm) |
+| The finger-per-fret frame | `HandReach.FrameFinger` plus fret arithmetic in `HandMotion.cs:242`, `HandIntent.Moves.cs:125`, `HandIntent.Grips.cs:33`, `FingeringPlanner.Shapes.cs:158` |
+| Strings bent together | 5 predicates (`Shapes.cs:24`, `:233`, `Phrases.cs:80`, `HandLoad.cs:35`, `HandIntent.Bends.cs:37`) |
+| A note without a length | guitar: 35 % of the gap, in motion; keyboard: the same plus a 0.6 s cap, in the holds |
+| Reach and barre | `FretHand.Reach`/`Fits` in frets (the chord book only) vs `HandReach.Fits` in mm (the planner): lesson chords and song chords are fingered by different rules |
+| Legato on keys | planner `Bound` 0.08, lint `Bound` 0.12 |
+| The palm's catch-up | guitar 9 steps, relative threshold; keyboard 7 steps, 2 mm absolute; the keyboard's comment says "the guitar's" |
+| Fit weights | six constants declared in both `FrettingFit` and `KeyFit`; two more differ without a stated reason |
+| Hann window | 5 copies, two definitions (`/N`, `/(N-1)`) |
+| Attack window "46 ms or 10 periods" | `NoteVerifier` (named), `HoldWindow` and `OpenStringDetector.cs:64` (literals) |
+| ±50 cents bounds | 6 times in `HarmonicSpectrum`, plus `PluckAnalyzer`, `PitchDetector` |
+| dB to gain | `Sdk/Helpers.cs:47`, `SampleMath.cs:22`, `Effect.cs:283`, inline in `Dynamics.cs:120` |
+| Polyphase sinc read | `DriftCompensator.cs:194`, `StereoResampler.cs:78` |
+| SPSC ring / seqlock | 3 rings, 3 seqlocks |
+| MIDI's 128 keys | defined in Play, redeclared, and literal in four more places |
+| A tap on a seat | 8 hand-rolled, each handling a stopping engine differently |
+| Read JSON / write atomically | 4 stores, 2 debounced savers, one hand-written JSON |
+| Input level meter | 5 copies |
+| Chord assembly in importers | AlphaTab, Rb3, `GuitarChartBuilder`, `DemoChart` |
+| Pedal marks to spans | `MidiImporter`, `AlphaTabImporter.Keyboard` |
+| `Scale` | `PartScale` duplicates it; `T5.cs:19` retypes the blues scale; scale lists passed as `int[]` |
+| Section lookup | 3 with different tolerance and fallback |
+| Hand jump / crossing checks | twice inside Takes (`--check`, `--motion`) |
+| `lesson:<id>` argument | Takes, Shots, Dump |
+
+### 3.2 Layers
+
+**Views decide** (ADR 0011: they only draw).
+- `HighwayView.Hands.Lay` (`:236-435`): the place of each fingertip in its fret, crowding (`MakesRoom`, `Say`), order,
+  the wire clamp, the free fingers' home, the hover string. Unnamed numbers throughout.
+- `StringPulls` (`Neck.cs:242-302`), `StringPlucks` and `RingEnvelope` (`Ringing.cs`): what a string does. These are
+  chart facts the synth and the hands also need.
+- Thumb place by grip, when a plucking finger holds its string, a hands-off press envelope beside the plan's.
+- `ChartHud` and `ViewTexts` glue 15 fragments ("next:", "in", "s", "of").
+
+**Screens decide.** The song list's search and sort; unassigned song tones (twice); the play flow in `PlayScreen`
+(practice, speed, wait-mode resume, end of song, seek); "seek to the stretch's start" (three times); the seat rule
+(`Assign` vs `SetGuest`); a gear's tone (three times); song folders; device lists with "(missing)" (three times); guitar
+navigation run by the window (`AppWindow.cs:144-178`); theory assembled in `ReferenceScreen.cs:129-203`; value ranges as
+literals.
+
+**AppCore.** `SettingsStore` is persistence, a who-plays state machine, device presence and guitar tuning in one class;
+`SetGear` is 35 lines of swap cases and `Reseat` 80 lines of ordered passes. `AppHost` holds about 90 lines of play
+flow. `Seat.Input` always equals `Seat.Index`. A few English words are made below the screens (`Gear.DefaultName`,
+"Player N", plugin host errors).
+
+**Strings instead of structure.** `ChartTheory` exposes chord names, numerals and progressions as strings
+(`SongFacts.cs:120` runs `ChordSymbol.Parse` on them); the key lint returns a dictionary keyed by English sentences;
+song-tone choices are `""`, `"<chart>"` or a name; `SongInfo.Format` and the offset's "guitar"/"keyboard" are free
+strings; effect ids are literals outside the catalog.
+
+### 3.3 Instruments
+
+- **Played on.** Views, judge and `PlayedBy` follow the seat's gear; chart, synth and lesson chart follow the part. A
+  keyboard seat on a guitar part gets a `GuitarChart` that plans fingering, plucking and motion nobody draws, and its
+  audition is the guitar synth while live playing is `KeysVoice`.
+- **The plan beside the chart** in two schemes: `GuitarChart` owns its hands eagerly, `KeyHands.Of(chart)` is a lazy
+  side table; keyboard data is zipped back onto `Chart.Sounds` by index in three places.
+- **Common types that name the guitar**: `PlayedBy`, `ViewTexts`, `INoteJudge`'s take methods (the key judge stubs
+  them), `Gui.GuitarStrings`/`Theme.Strings`, `ViewOptions` (the twin is `KeyboardViewOptions`), Learn's `Model.cs`
+  and `Reference`, `SongFacts` (guitar only, keyboards get no facts).
+- **Common screens that name the guitar**: `PlayScreen.cs:216` (V does nothing for a keyboard), `ProfilesScreen`,
+  `LessonScreen`, `ReferenceScreen`, `SongSyncScreen` (a keyboard song can't be synced), `SongDetailsScreen`.
+- **Twins**: `LookScreen`/`KeyboardLookScreen`, `DemoChart`/`KeyboardDemo`, the two HUDs, the palm cache and probe
+  packing, the lint (`enum Oddity` vs strings), report and score.
+- **Names**: `Key*` (about keys) and `Keyboard*` (the instrument) are a fine pair; the outliers are `KeysVoice`,
+  `KeysInput`, `KeysFigure`, `PartRole.Keys`. One pipe is called note device, note input, note sink, note feed, note
+  source and note ring. `Gear.Keys` is a connection, `NoteInput.Keys` a state. "Track" survives the rename in members
+  and locals (`GuitarChart.Track`, `DefaultTrack`, `ToTrack`).
+- `Gear.Keyboard` (size) is set on the Gear screen and read only by the setup's picture.
+
+### 3.4 Hairy internals
+
+| Where | What |
+|---|---|
+| `HighwayView.Hands.cs` (1474 lines) | `NeckHand` 310 lines of ordered passes; inputs half parameters, half fields `Lay` left behind; `Lay` runs per palm moment and must run last for the frame to restore them |
+| `HandIntent` / `FingerHold` | 22 positional fields; `Wire`, `Light`, `Pick` are floats compared with 0; `double.MinValue` as "none"; `Early` overloaded by sign and written by three passes; `Min(End, Cut)` 12 times |
+| Release of a finger | planner `HeldUntil` → intent `End`/`Cut`/`Leave` → `HandMotion.Finger` recomputes it every frame (`:346-372`), against both types' stated contract |
+| `Fingering` | built through internal setters; `HandIntent.Of` writes back into `Fingering` and `HandLoad` |
+| `Planning.Move` | 148 lines of sibling exceptions on the same facts (`Path.cs:138-285`) |
+| `HandMotion.Finger`, `CollectHolds` | six early-returning pose builders, four clocks; four merge rules with copied arithmetic |
+| The picking hand | its visit to the neck lives in the fretting hand's motion; `Plucking` is plan and motion in one class |
+| `KeyHandMotion` constructor | five passes inline in 90 lines; `Rings()` applied twice by different conditions |
+| `PlayDetection` | timed and following modes interleaved; the group "was played" decided in the judge and again in `Followed`, with two cursors |
+| `EngineCore` | static, 611 lines, `Process` 183 lines, twelve parallel per-input arrays |
+| `Vst3.cs` (1259), `Clap.cs` (798) | shared hosting logic written in both |
+| `Takes/Program.cs` (1105) | an if-chain of about 20 modes; the option helper defined seven times |
+| `Shots/HandCheck.Run` | 215 lines, 60 locals, every threshold inline |
+| `BoxBatch.Add`, `BodyBatch.Draw` | five shear parameters by two naming schemes; 14 parameters |
+| `Thresholds` presets | eight positional doubles |
+
+Loose numbers are back mainly in `HandMotion.cs`, `Plucking.Motion.cs`, `HighwayView.Hands.cs`, `PlayDetection.cs`,
+`DetectionPlan.Build`, `LessonRun`/`LessonSession` and `ChordFingerings`.
+
+### 3.5 Words
+
+- `T(key, args)` 15 times; `T(...)` inside an interpolated string about 145 times (`SetupScreen` 13, `SongSyncScreen`
+  12, `Pedalboard` 12, `SongDetailsScreen` 10). Keys are word stubs (`songs.count = "songs"`).
+- Three placeholder mechanisms (`T(key, args)`, `string.Format`, `.Replace("{c}", ...)`).
+- English outside the table: key names in `Gui.Widgets.cs:476`, `PlayScreen.cs:86`, `Pedalboard.cs:24`, `FileManager.cs:22`.
+- `Texts.cs`: 5 dead keys of 723; ordered by date, not by screen (`songs.*` in six runs); 79 keys are reached only
+  through built names, which nothing guards.
+
+### 3.6 Proof, tools, tests, docs
+
+- The harness code-quality §8 relies on is four per-branch script copies in `~/.cache/fretbuzz`. `Takes --dump` covers
+  guitar parts only: there is no byte-identical proof for the keyboard's plan.
+- "Off-fret must stay 0" and every count quoted in the status notes are defined in `tools/Fretbuzz.Shots/HandCheck.cs`.
+  No test reads `IHandProbe`, `FingeringLint` or `KeyFingeringReport`. `Views.Tests` has nothing on hands.
+- Tools build charts with `new GuitarChart(...)` 13 times beside `ChartFactory.Make`: a new `PlayedBy` field reaches
+  the game but not the measurement. `Takes --wait` re-implements the game's wait loop.
+- An unknown tool flag is silently ignored. The same hand-size option is `--reach` for the guitar and `--hand` for keys.
+- The flaky allocation tests already count per thread; the weak part is the warm-up (first calls of some overloads
+  fall inside the measured window). The idiom is copied 15 times. The flaky Guitar Pro test: four test classes drive
+  alphaTab at once; **if alphaTab isn't thread-safe the app has the same exposure** (library scan and Learn index in
+  the background while a song opens).
+- The same guitar-chart fixture is written in seven test files; `[40, 45, 50, 55, 59, 64]` about 45 times.
+- Docs: `code-quality.md` §1 names `Game.Hands.RealNeck`, `ChartData.Together`, `Note.BendAt`; §7's example (the
+  classic fret rule as an option) contradicts Fingering 2. `PLAN.md` §9b still has the keyboard on branches.
+  `ghost-hands.md` reads `HandRig` and `Habits` as current. `keyboard.md`'s "Open" lists things that are built.
+  ADR 0011 `:86` points at `SongsPanel.Formats`. `M9-detection.md` gives a command for the retired Technique Tour.
+- `CLAUDE.md`'s status is 74 KB loaded into every session; it says "history" 12 times and "unmerged" 4 times for
+  branches that later lines call merged.
+- Leftovers: `imgui.ini` tracked in the root; the `"tone"` start-screen alias; 19 folders in `src`, `tests` and `tools`
+  that hold only `bin`/`obj` of renamed projects (untracked); `KeysFingering.Pig`, which never read a real file;
+  `Technique.HighDensity` and three `ChordStyle` flags written and never read; about a dozen members nobody reads
+  (`Gear.Auto`, `SettingsStore.NeckOf`/`Guests`/`CanAddPlayer`, `PlayDetection._followStart`, ...).
+
+## 4. Proposed packages
+
+One commit each, proven as in code-quality §8. Order matters: the proof first, then the models other packages build
+on. "Same output" means dump, fingering listings, effect hashes and stills unchanged.
+
+| # | Package | Contents | Proof / visible |
+|---|---|---|---|
+| 0 | **Bugs and leftovers** | Everything in §2; dead members and flags; `imgui.ini`; stale folders | Listed one by one as visible changes |
+| 1 | **The proof in the repo** | `scripts/prove.sh capture/compare`; keyboard hands in `--dump`; hand measures out of `HandCheck` into a library with named thresholds; tests for off-fret = 0 and the lints on demo and lesson charts; one command line for the tools (unknown flag is an error); tools build charts through `ChartFactory`; shared test fixtures and an allocation assert | Tools' output unchanged |
+| 2 | **One note model** | `Together` and a struck-together iterator in Songs; `TiedFrom` read by synth, views and plans; `ChordNote` computed; staccato end; `Part.Scale` is a `Scale`; `PedalSpan.FromMarks`; a `GuitarPartBuilder` for importers; "track" names | Same output |
+| 3 | **Played on, and a song opened one way** | The seat's kind decided once in AppCore and handed to chart, synth and views; `PlayedBy { Hand, Guitar }` passed whole; `SongSession.Open` with required part choices; `PlayRun` in AppCore used by `PlayScreen` and `LessonRun`; follow verdicts per attack; `ITakeSource` | Lesson tries follow the player; auditions follow the seat |
+| 4 | **Who plays, seats, storage** | `Roster` out of `SettingsStore`, one `SetProfile`; a gear's connection from its kind; `Seat.Input` gone or used everywhere; `EngineSession.OpenSeatTap` and scoped level overrides; `JsonFile` and a save timer; a `PartKey` and one per-song-part map; enums for sentinel strings | `machine.json` changes shape (not migrated) |
+| 5 | **The neck in millimetres, once** | `NeckShape`, presets and the heel to `Music.Guitar`; one fret formula; one `UnitsPerMm` for neck and hand; one fingertip width and string gap; `HandReach.FrameFret`; `HandTiming.Travel(mm)` for both instruments | Hand size on non-7 mm necks changes; motion timing may shift slightly: measured |
+| 6 | **The guitar's hold model** | `HoldKind`, `Shift`/`Glide` sub-records, one release pass in the intent (motion only interpolates), the unwritten-length rule shared with the keyboard; immutable `Fingering`/`HandLoad`/`HandIntent`; bend groups; `Planning.Move` and `HandMotion.Finger` as passes; `Plucking` split from its motion, visits moved to it; the chord book on `HandReach` | Same output where rules don't merge; each merged rule listed and measured (`--score`, `--lint`, `Shots --check`, flick films) |
+| 7 | **Views only draw the guitar's hands** | String states (bend, pull, pluck push) and finger places (mm) planned in Charts; off-fret becomes a Charts test; `HighwayView.Hands` split into layout, fretting, picking and labels with a `LaidHand` value; the picking hand laid out before the strings | Stills identical except the first frame after a seek |
+| 8 | **Keyboard plan and shared hand machinery** | `KeyMoments` built once; `KeyHandMotion` as passes; written data per sound on the chart; `KeyOddity` lint; `PalmCache`, one catch-up, shared fit terms and probe state in `Views/Body`; shared demo scenes and a Look page frame; `ChartHud.Draw`; names (`Keys*` outliers, the note pipe) | Keys stills and listings identical; the catch-up rule needs a choice |
+| 9 | **Theory as structure, words as sentences** | `ChartTheory` hands out symbols, keys and progression records; Learn's index reads them; spelling helpers in Music used by Reference; `ViewTexts` as templates; every glued sentence a `{placeholder}` template; one placeholder mechanism; `Texts` per screen; a test that built keys exist | Wording may change slightly where fragments become sentences |
+| 10 | **Screens draw** | The decisions of §3.2 into AppCore; `InstrumentUi` extended so common screens name no instrument; `Gui` master/detail, `LevelMeter`, standard hints, widget ids; start options in one table; pedal colours by category; a `HardwareLook` on `Theme` | Screenshots identical except pedals and meters |
+| 11 | **The engine's shape** (ABI 13) | `InputStrip`; one published-slot mechanism; feeds and notes as one "input source"; a lasting input mapping; ring header and seqlock once; `BlockInstances<T>` for both plugin hosts; shared CLAP/VST3 base; a backend stream helper | Effect hashes identical; muted probe on the cable; Wine smoke test |
+| 12 | **Analysis, Dsp, Sdk helpers** | Hann and peak pass once; `HarmonicSpectrum.Window`; `Notes.Ratio(cents)`; one dB formula; `SincTable.Read`; `Thresholds` with named arguments | Detection benchmark and effect hashes identical |
+| 13 | **Docs** | `code-quality.md` table and §7/§8; ADR 0011 amendment; `PLAN.md`; "superseded" lines in `ghost-hands.md`; `keyboard.md`; the status log moved out of `CLAUDE.md` if the user wants it | none |
+
+Packages 6 and 7 are the large ones and the ones that touch what the user has checked by eye most (Hurricane's hands).
+Package 7 is also the step ADR 0020 and `docs/fingering.md` §17 left open ("the plan asking the view's fit" needs the
+neck below Views, which package 5 does).
+
+## 5. For the user to decide
+
+1. **Scope**: all fourteen, or stop after a subset (0–5 are the foundations; 6–8 the hands; 9–10 the app; 11–12 audio).
+2. **The palm's catch-up**: the guitar's rule or the keyboard's becomes the shared one (package 8).
+3. **The 0.6 s cap on a note without a length**: asked for on the keyboard; the guitar never got it (package 6).
+4. **`Gear.Keyboard` (size)**: wire it into the play view or drop it until a MIDI device exists.
+5. **`Takes --keys --pig`**: remove, or keep marked as never run.
+6. **`CLAUDE.md`**: move the history to `docs/history.md` and keep rules, current names, the "after a change run" table
+   and the open list.
+7. **Whether alphaTab may be called from two threads**: decides between a lock in the importer and a test collection.
