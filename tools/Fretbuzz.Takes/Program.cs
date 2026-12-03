@@ -148,7 +148,7 @@ if (args.Contains("--theory"))
 // --strings <set>: the string set on it (Music.Guitar.StringSet: 10-46, 9-42, 11-49, ...; default: the instrument's usual).
 // --style rock|classical: the school it fingers by (Music.Guitar.FingeringStyle; default rock).
 // --fingers: the parts are played with the fingers, as chosen per part in the game (default: a pick).
-if (args.Contains("--fingering"))
+if (args.Contains("--fingering") && !args.Contains("--keys"))
 {
     HandSize? hand = Array.IndexOf(args, "--reach") is var ri and >= 0 ? Enum.Parse<HandSize>(args[ri + 1], ignoreCase: true) : null;
     var style = FingeringStyle.Find(Array.IndexOf(args, "--style") is var sti and >= 0 ? args[sti + 1] : null);
@@ -535,6 +535,19 @@ if (args.Contains("--compare"))
 
 // --keys <song file|demo> [part] [--wav <file> [--from s] [--to s]]: a song's keyboard parts as the game reads them
 // (docs/keyboard.md): notes, range, hands, groups to judge, sections; --wav plays the part on the built-in keys.
+// --keys --pig <folder> [--hand ...]: the plan against the PIG dataset's fingerings, for whoever has it under its
+// terms (docs/keyboard-hands.md, section 1; it is not downloaded by this project).
+if (args.Contains("--keys") && args.Contains("--pig"))
+{
+    KeysFingering.Pig(args, args[Array.IndexOf(args, "--pig") + 1]);
+    return;
+}
+// --keys --sample <list file> --fingering --score | --lint: the same over every file of a list (one path a line).
+if (args.Contains("--keys") && args.Contains("--sample"))
+{
+    KeysFingering.Sample(args, File.ReadAllLines(args[Array.IndexOf(args, "--sample") + 1]), formats);
+    return;
+}
 if (args.Contains("--keys"))
 {
     var rest = args.SkipWhile(a => a != "--keys").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
@@ -551,6 +564,15 @@ if (args.Contains("--keys"))
         int left = part.Notes.Count(n => n.Hand == Fretbuzz.Songs.Keyboard.KeyHand.Left), right = part.Notes.Count(n => n.Hand == Fretbuzz.Songs.Keyboard.KeyHand.Right);
         Console.WriteLine($"  {part.Name}: {part.Notes.Count} notes ({left} left, {right} right), {Fretbuzz.Music.Notes.Name(low)}-{Fretbuzz.Music.Notes.Name(high)}, " +
             $"{chart.Groups.Length} groups to judge, {part.PitchChords().Count()} chords, most keys at once {chart.Groups.Max(g => g.Midis.Length)}, key {chart.Theory.Key?.Name(signs: false) ?? "?"}");
+    }
+    // --fingering [--list [--from s] [--to s]] [--score] [--lint] [--hand small|medium|large]: the plan for the hands
+    // (docs/keyboard-hands.md): how many notes each hand and finger takes; --list the fingers moment by moment (a
+    // written finger the plan would choose otherwise is marked); --score the plan made blind against the written
+    // fingers; --lint what looks wrong in it.
+    if (args.Contains("--fingering"))
+    {
+        KeysFingering.Run(args, song, rest.Length > 1 ? rest[1] : null);
+        return;
     }
     foreach (var section in song.Sections.Take(12)) Console.WriteLine($"  section {section.Name}: {section.Start:0.00}-{section.End:0.00}");
     if (KeysOpt("--wav") is { } wav && parts.Count > 0)

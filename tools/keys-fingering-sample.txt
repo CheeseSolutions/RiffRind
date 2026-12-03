@@ -1,0 +1,10 @@
+# Fingered public-domain piano scores (github.com/musetrainer/library, not in the repo): the keyboard fingering plan is
+# measured against their written fingers: tools/Fretbuzz.Takes --keys --sample tools/keys-fingering-sample.txt --fingering
+~/Music/Fretbuzz/Songs/Keyboard/Chopin_-_Ballade_no._1_in_G_minor_Op._23.mxl
+~/Music/Fretbuzz/Songs/Keyboard/Fur_Elise_fingered.mxl
+~/Music/Fretbuzz/Songs/Keyboard/The_Entertainer_-_Scott_Joplin.mxl
+~/Music/Fretbuzz/Songs/Keyboard/Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl
+~/Music/Fretbuzz/Songs/Keyboard/Canon_in_D_easy.mxl
+~/Music/Fretbuzz/Songs/Keyboard/WA_Mozart_Marche_Turque_Turkish_March_fingered.mxl
+~/Music/Fretbuzz/Songs/Keyboard/Waltz_in_A_MinorChopin.mxl
+~/Music/Fretbuzz/Songs/Keyboard/Greensleeves_for_Piano_easy_and_beautiful.mxl
