@@ -22,7 +22,7 @@ internal static class HandSplit
     private const double Move = 1, InPlace = 4, Settle = 1;
     /// <summary>A hand coming in that hasn't played for <see cref="Away"/> seconds; a line changing hands; per
     /// semitone a hand reaches past where the other one is; per semitone from home.</summary>
-    private const double Enter = 6, Away = 2, Switch = 2, Cross = 3, Home = 0.05;
+    private const double Enter = 6, Away = 2, Switch = 14, Cross = 3, Home = 0.05;
 
     private struct Memory
     {

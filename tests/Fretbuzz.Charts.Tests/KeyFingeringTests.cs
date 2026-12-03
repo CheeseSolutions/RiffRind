@@ -258,4 +258,34 @@ public sealed class KeyFingeringTests
         var notes = ((KeyboardPart)song.Parts[0]).Sorted();
         for (var i = 0; i < notes.Length; i++) if (notes[i].Hand != KeyHand.None) Assert.Equal(notes[i].Hand, hands.Fingering.Hands[i]);
     }
+
+    [Fact]
+    public void A_note_with_no_length_is_let_go_soon_however_late_its_finger_plays_again()
+    {
+        // A guitar's line played on keys has notes without a length. The left hand plays, then only the right for a
+        // minute, on the same keys (reported with the Little Fugue: the left hand stayed down on its keys).
+        var sounds = new List<PartNote>();
+        int[] line = [55, 62, 58, 57, 55, 58, 57, 55];
+        for (var i = 0; i < 8; i++) sounds.Add(new PartNote(i * 0.5, 0) { Pitch = line[i], Attack = line[i] });
+        for (var i = 0; i < 120; i++) sounds.Add(new PartNote(4 + i * 0.5, 0) { Pitch = line[i % 8], Attack = line[i % 8] });
+        sounds.Add(new PartNote(70, 0) { Pitch = 55, Attack = 55 });
+        KeyHand[] hands = [.. sounds.Select((_, i) => i < 8 || i == sounds.Count - 1 ? KeyHand.Left : KeyHand.Right)];
+        var motion = new KeyHandMotion([.. sounds], KeyFingering.Plan([.. sounds], hands));
+        var pose = new KeyHandPose();
+        motion.At(5.0, KeyHand.Left, ref pose);
+        for (var d = 0; d < 5; d++) Assert.Equal(0, pose[d].Press);
+        // And it is out of the other hand's way.
+        motion.At(7.0, KeyHand.Left, ref pose);
+        Assert.Equal(0, pose.Presence);
+        motion.At(7.0, KeyHand.Right, ref pose);
+        Assert.Equal(1, pose.Presence);
+    }
+
+    [Fact]
+    public void A_line_in_one_register_does_not_change_hands_at_a_leap()
+    {
+        // The fugue's subject an octave under middle C, a leap of an octave in it.
+        var plan = KeyFingering.Plan(Line(55, 62, 58, 57, 55, 58, 57, 55, 54, 57, 50, 62, 60, 58, 57, 55));
+        Assert.Single(plan.Hands.Distinct());
+    }
 }

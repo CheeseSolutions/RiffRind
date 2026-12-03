@@ -59,6 +59,12 @@ public sealed class KeyHandMotion
     /// <summary>A hand appears this long before it plays and is gone this long after; a pause shorter than
     /// <see cref="Stays"/> it waits out where it is. [EST]</summary>
     private const double Appears = 1.2, Leaves = 1.5, Stays = 5;
+    /// <summary>A resting hand gets out of the other's way in a pause of this long or more (seconds), when the other
+    /// plays within this far of where it rests (millimetres: a hand's width and a bit). [EST]</summary>
+    private const double Yields = 1.5;
+    /// <summary>The longest a finger keeps a note that has no length written (seconds). [EST]</summary>
+    private const double Unwritten = 0.6;
+    private const float Crowded = 6f * (float)KeyLayout.WhiteMm;
     /// <summary>A finger whose key the hand has to leave is off it this long before the hand's next key is struck. [EST]</summary>
     private const double LetsGoBefore = 0.12;
     /// <summary>How far from its place in a five-finger position a finger plays without the hand moving, and how far
@@ -74,6 +80,8 @@ public sealed class KeyHandMotion
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
     private readonly double[][] _times = new double[2][];
     private readonly float[][] _homes = new float[2][];
+    /// <summary>Per hand and moment: in the pause after it the other hand plays where this one is, so it gets out of the way.</summary>
+    private readonly bool[][] _yields = new bool[2][];
 
     /// <summary>How long a finger or a hand takes over <paramref name="millimetres"/> at its quickest: an octave in a
     /// quarter of a second. [EST]</summary>
@@ -86,10 +94,12 @@ public sealed class KeyHandMotion
 
     public KeyHandMotion(PartNote[] sounds, KeyFingering fingering)
     {
+        var strikes = new List<(double Time, float Along)>[2];
         foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
         {
             var perFinger = new List<Hold>[KeyFinger.Count];
             for (var f = 0; f < perFinger.Length; f++) perFinger[f] = [];
+            strikes[Side(hand)] = [];
             // Per moment: the furthest the hand's home may be either way for its fingers to be at their keys.
             var moments = new List<(double Time, float Least, float Most, float Natural, int Count)>();
             for (var i = 0; i < sounds.Length; i++)
@@ -114,10 +124,19 @@ public sealed class KeyHandMotion
                     moments[^1] = (was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1);
                 }
                 else moments.Add((sounds[i].Time, least, most, home, 1));
+                strikes[Side(hand)].Add((sounds[i].Time, along));
+            }
+            // A note with no length written is kept for a share of the time to the hand's next note (not the
+            // finger's own next, which may be minutes away), and no longer than a note rings without the pedal.
+            double Rings(double start)
+            {
+                var next = moments.FindIndex(m => m.Time > start + Chart.Together);
+                return Math.Max(HandTiming.Touch, Math.Min(Unwritten, HandTiming.Rings * ((next < 0 ? double.PositiveInfinity : moments[next].Time) - start)));
             }
             for (var f = 0; f < perFinger.Length; f++)
             {
                 var holds = perFinger[f];
+                if (holds.Count > 0 && holds[^1].End - holds[^1].Start <= HandTiming.Touch + 1e-9) holds[^1] = holds[^1] with { End = holds[^1].Start + Rings(holds[^1].Start) };
                 // A finger lets go in time for its next key: for the way there, or to strike the same key again.
                 for (var h = 0; h + 1 < holds.Count; h++)
                 {
@@ -125,7 +144,7 @@ public sealed class KeyHandMotion
                     var room = next.Key == holds[h].Key ? Between + HandTiming.Strike : Travel(next.Along - holds[h].Along) + HandTiming.Strike + Fall;
                     var end = Math.Max(holds[h].Start + HandTiming.Touch, Math.Min(holds[h].End, next.Start - room));
                     // (A note with no length written rings on for a share of the time to the finger's next.)
-                    if (holds[h].End - holds[h].Start <= HandTiming.Touch + 1e-9) end = Math.Min(next.Start - room, holds[h].Start + Math.Max(HandTiming.Touch, HandTiming.Rings * (next.Start - holds[h].Start)));
+                    if (holds[h].End - holds[h].Start <= HandTiming.Touch + 1e-9) end = Math.Min(next.Start - room, holds[h].Start + Rings(holds[h].Start));
                     holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
                 }
             }
@@ -162,6 +181,28 @@ public sealed class KeyHandMotion
             }
             _homes[Side(hand)] = homes;
         }
+        FindYields(strikes);
+    }
+
+    /// <summary>The pauses in which a hand is in the other one's way: longer than <see cref="Yields"/>, the other
+    /// hand striking a key within <see cref="Crowded"/> of where this one rests.</summary>
+    private void FindYields(List<(double Time, float Along)>[] strikes)
+    {
+        for (var side = 0; side < 2; side++)
+        {
+            var (times, homes, others) = (_times[side], _homes[side], strikes[1 - side]);
+            var yields = _yields[side] = new bool[times.Length];
+            for (var m = 0; m < times.Length; m++)
+            {
+                var until = m + 1 < times.Length ? times[m + 1] : double.PositiveInfinity;
+                if (until - times[m] < Yields) continue;
+                foreach (var (time, along) in others)
+                {
+                    if (time >= until) break;
+                    if (time > times[m] && Math.Abs(along - homes[m]) < Crowded) { yields[m] = true; break; }
+                }
+            }
+        }
     }
 
     /// <summary>Whether <paramref name="hand"/> plays anything in the part.</summary>
@@ -179,7 +220,7 @@ public sealed class KeyHandMotion
         // How much of it is there: from a little before it plays to a little after; short pauses it waits out.
         var since = m < 0 ? double.PositiveInfinity : time - LastEnd(side, time);
         var until = m + 1 < times.Length ? times[m + 1] - time : double.PositiveInfinity;
-        pose.Presence = since + until < Stays ? 1 : Math.Max((float)Easing.Smooth(1 - (since - Leaves / 2) / (Leaves / 2)), (float)Easing.Smooth(1 - (until - Appears / 2) / (Appears / 2)));
+        pose.Presence = since + until < Stays && !(m >= 0 && _yields[side][m]) ? 1 : Math.Max((float)Easing.Smooth(1 - (since - Leaves / 2) / (Leaves / 2)), (float)Easing.Smooth(1 - (until - Appears / 2) / (Appears / 2)));
         for (var f = 0; f < KeyFinger.Count; f++) Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
     }
 

@@ -225,6 +225,17 @@ stills differ by the focus highlight of one button when all lessons are shot in 
 this work shows the same difference on this machine today, and a unit shot by itself is pixel-identical with
 either build (not the code; not found what).
 
+### From the user's play (2026-12-03): the Little Fugue's left hand stayed down
+
+A guitar part played on keys (Rocksmith's "Little" Fugue in G minor): when the right hand took the line over, the
+left stayed on its keys, fingers down. Its notes have no written length, and a finger kept such a note for 35 % of
+the time to *its own* next note, which was 76 s away. Now: a share of the time to the hand's next note, 0.6 s at
+most (`KeyHandMotion`, `Unwritten`). Two more things on the way: a hand that rests for 1.5 s or more while the other
+plays within six white keys of it fades out (`Yields`, `Crowded`), and a line changing hands costs 14 instead of 2
+in `HandSplit` (the fugue: 4 changes of hand in 270 s; it still hands the line to the right hand at 32 s, at an
+octave's leap, because the rest of the piece lies higher). `Takes --keys <file> --fingering --motion t1,t2` lists
+the hands' poses at moments. Checked in the listing and in stills of 33.4 s and 35 s; not seen in play.
+
 ## 7. Not built, and where it deviates from the plan
 
 - **PIG was not used** (section 1). The tool's reader (`Takes --keys --pig <folder>`) is written from the paper's

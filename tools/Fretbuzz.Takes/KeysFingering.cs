@@ -35,6 +35,23 @@ internal static class KeysFingering
             double from = double.Parse(Opt(args, "--from") ?? "0", CultureInfo.InvariantCulture), to = double.Parse(Opt(args, "--to") ?? "1e9", CultureInfo.InvariantCulture);
             foreach (var line in KeyFingeringReport.Listing(sounds, plan, blind, from, to)) Console.WriteLine(line);
         }
+        // --motion t1,t2,...: where the plan has each hand at those moments (presence, home, and per finger its key,
+        // how far down it has it, and the note's written end).
+        if (Opt(args, "--motion") is { } moments)
+        {
+            var motion = new KeyHandMotion(sounds, plan);
+            var pose = new KeyHandPose();
+            foreach (var time in moments.Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture)))
+                foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
+                {
+                    motion.At(time, hand, ref pose);
+                    var line = string.Create(CultureInfo.InvariantCulture, $"  {time,8:0.000} {hand,-5} presence {pose.Presence:0.00} home {pose.Home / Fretbuzz.Music.Keyboard.KeyLayout.WhiteMm:0.0}");
+                    for (var d = 0; d < 5; d++) line += string.Create(CultureInfo.InvariantCulture, $" | {d + 1}: {(pose[d].Key >= 0 ? Notes.Name(pose[d].Key) : "-")} press {pose[d].Press:0.0} lift {pose[d].Lift:0}");
+                    Console.WriteLine(line);
+                }
+            foreach (var i in Enumerable.Range(0, sounds.Length).Where(i => sounds[i].End > sounds[i].Time + 2).Take(8))
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  long: {sounds[i].Time:0.00} {sounds[i].Length:0.00} s"));
+        }
         if (args.Contains("--score")) Print(KeyFingeringReport.Score(sounds, hands, written, keyboard?.Pedal, Size(args)));
         if (args.Contains("--lint")) Print(KeyFingeringReport.Lint(sounds, plan), sounds.Length, args.Contains("--list"));
     }
