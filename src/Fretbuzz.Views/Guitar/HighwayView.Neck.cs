@@ -260,9 +260,19 @@ public sealed partial class HighwayView
             ref readonly var note = ref chart.Notes[latest[s]];
             if (note.Fret <= 0 || (note.MaxBend <= 0 && !note.Has(Technique.Vibrato))) continue;
             var end = note.Time + note.Sustain;
+            var t = Math.Min(time, end);
+            // A bend struck again (the next note on the string is at its fret, already bent, and comes while the
+            // string would still be on its way): the string is held up between the two, it doesn't settle and rise
+            // again; it goes from where this note left it to where the next one wants it.
+            if (time > end && coming[s] >= 0 && chart.Notes[coming[s]] is var again && again.Fret == note.Fret && again.PreBend > 0
+                && again.Time - end <= PreBendLead && Lift(note, end) is var left && left != 0)
+            {
+                var held = float.Lerp(left, (float)again.PreBend * BendLift, (float)Easing.Smooth((time - end) / Math.Max(1e-3, again.Time - end)));
+                pulls[s] = new Vector2(Mirror * TailX(note, FretX(note.Fret), t), held * BendSign(chart, latest[s]));
+                continue;
+            }
             var settle = time <= end ? 1 : 1 - Easing.Smooth((time - end) / StringRelease);
             if (settle <= 0) continue;
-            var t = Math.Min(time, end);
             pulls[s] = new Vector2(Mirror * TailX(note, FretX(note.Fret), t), Lift(note, t) * (float)settle * BendSign(chart, latest[s]));
         }
         // A pre-bent note: the string goes up before it is struck, once the note before it on the string has ended.

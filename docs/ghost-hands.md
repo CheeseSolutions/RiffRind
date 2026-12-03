@@ -786,3 +786,19 @@ After all of it (`Shots --check`, the figures to hold or better after a change t
 of shape / 0 off-fret / 1170 jerks / 36 starts and stops / 96 snaps / 51 twitches; Money for Nothing with fingers
 0 / 0 / 1681 / 51 / 265 / 125; Wanted Dead or Alive (GP) 0 / 0 / 496 / 0 / 88 / 16; Dust in the Wind with fingers
 0 / 0 / 105 / 1 / 43 / 12.
+
+### A bend struck again is held (2026-12-03; numbers and one still, not seen in play)
+
+From the user's play of Hurricane (the verse fill at 129-131 s, the solo at 42 s: the hand jerked for a frame or
+two, several times): a bent note picked again and again is charted as short notes that are already bent when
+struck. Between them the string settled (`StringRelease`) and rose again for the next one's pre-bend, four times
+a second, and the palm, which bends from the wrist, went down and up with it; at the bottom of each dip the
+planned path cut the corner and the catch-up brought the palm up within a frame. Nobody plays it so: the bend is
+held and the string picked. `HighwayView.StringPulls` now keeps the string up between a bent note and a pre-bent
+one at the same fret that comes while the string would still be on its way (within `PreBendLead`), going from
+where the first left it to where the second wants it. Hurricane's lead: 42.2-43.3 s 3 twitches → 0 and the palm
+still; the whole part 51 twitches → 48, the palm brought up in 260 frames → 252, 1170 jerks → 1169. The other
+three songs unchanged. Left as it was: the first of these bends (41.37 s), where the helpers land within two
+frames after a shift from the 19th fret (two knuckles snap), and the pull-off to the 12th fret inside the fill
+(131.1 s), a move of four frames.
+
