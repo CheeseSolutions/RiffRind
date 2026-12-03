@@ -74,4 +74,7 @@ public enum PalmPath
     /// <summary>A path laid through its places over the next and the last half second and more: as smooth as it can
     /// be while it is where pressing fingers need it, when they need it.</summary>
     Planned,
+    /// <summary>The averaged path, but along the neck the palm rides with the plan's hand position: what is averaged is
+    /// how far from it the fingers want the palm, so a slide or a shift takes the palm along at once.</summary>
+    Riding,
 }
