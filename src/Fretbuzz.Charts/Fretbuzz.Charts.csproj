@@ -3,6 +3,7 @@
        names, scales), its rhythm, what must be heard of it (DetectionPlan), and how hands play it (Hands). -->
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Charts.Tests" />
+    <ProjectReference Include="../Fretbuzz.Body/Fretbuzz.Body.csproj" />
     <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
   </ItemGroup>
 </Project>

@@ -191,6 +191,7 @@ if (Value("--song") is { } songPath)
         var (kickUnreached, lastUnreached) = (0, double.MinValue);
         var (kickWithFit, kickAlone, lastFitKick, wasSolvedVelocity) = (0, 0, double.MinValue, default(System.Numerics.Vector3));
         var alone = new List<double>();
+        var unreachedAt = new List<(double From, double To, float By)>();
         const float Blip = 0.03f;
         var (blips, blipsStill, blipsCaught, wasAccel) = (0, 0, 0, default(System.Numerics.Vector3));
         var blipsAt = new List<(double T, float By)>();
@@ -215,6 +216,7 @@ if (Value("--song") is { } songPath)
                 if (moved > 0.12f || turned > 2.5f) { jerkCaught += caught ? 1 : 0; jerkShift += !caught && shifting ? 1 : 0; }
                 if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick) { kickCaught += caught ? 1 : 0; kickShift += !caught && shifting ? 1 : 0; }
                 if (highway.HandUnreached > 1.5f) lastUnreached = t;
+                if (highway.HandUnreached > 1.5f) { if (unreachedAt.Count == 0 || t - unreachedAt[^1].To > 0.1) unreachedAt.Add((t, t, highway.HandUnreached)); else unreachedAt[^1] = (unreachedAt[^1].From, t, MathF.Max(unreachedAt[^1].By, highway.HandUnreached)); }
                 if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick && t - lastUnreached < 0.15) kickUnreached++;
                 for (var f = 0; f < 4; f++) if (highway.HandPresses[f] > 0.9f) { pressed++; break; }
                 if (highway.HandStrain > 0.03f) strained++;
@@ -330,6 +332,7 @@ if (Value("--song") is { } songPath)
         Console.WriteLine($"the starts and stops by what the plan does: {kinds[0]} in a slide, {kinds[1]} in a shift, {kinds[2]} as a finger presses or lets go, {kinds[3]} in none of these");
         if (args.Contains("--trace")) for (var k = 0; k < 4; k++) Console.WriteLine($"  kind {k}: {string.Join(' ', kindsAt[k].Take(40).Select(a => a.ToString("0.00", CultureInfo.InvariantCulture)))}");
         Console.WriteLine($"{blips} twitches (the hand speeds up and slows again within two frames, by more than {Blip}), {blipsStill} of them outside slides, {blipsCaught} as the palm is brought up: {string.Join(' ', blipsAt.OrderByDescending(b => b.By).Take(args.Contains("--trace") ? 60 : 12).Select(b => $"{b.T.ToString("0.00", CultureInfo.InvariantCulture)}({b.By.ToString("0.00", CultureInfo.InvariantCulture)})"))}");
+        Console.WriteLine($"{unreachedAt.Count} passages where a pressing finger can't reach its string with the palm at its place: {string.Join(' ', unreachedAt.OrderByDescending(u => u.By).Take(args.Contains("--trace") ? 200 : 15).Select(u => $"{u.From.ToString("0.00", CultureInfo.InvariantCulture)}-{u.To.ToString("0.00", CultureInfo.InvariantCulture)}({u.By.ToString("0.0", CultureInfo.InvariantCulture)})"))}");
         Console.WriteLine($"pressing fingers short of their strings: in {strained} frames by more than 3 % of the finger's length, {1000 * strainSum / Math.Max(1, framesSeen):0.00} thousandths on average");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (pluckFrames > 0) Console.WriteLine($"plucking fingers ({pluckFrames} frames): {tipJumps} frames where a tip jumps (more than {TipJump} units; fastest {tipFastest:0.00}), {tipOff} with a tip on its string further than its radius from it (worst {tipOffWorst:0.00} radii)");

@@ -897,3 +897,36 @@ jerks / 88 starts or stops / 130 snaps (1031 / 88 / 132); Money for Nothing with
 (1453 / 76 / 258); Wanted Dead or Alive 434 / 5 / 82 (435 / 5 / 82). `Shots --song <file> --check --trace` lists
 the knuckles' move per frame.
 
+
+## 17. Does the plan need the hand's model? (2026-12-03; an experiment on `plan-reach`, numbers only)
+
+Asked by the user once the hand's anatomy was a project of its own (`Fretbuzz.Body`): the plan decides fingers by
+distances along a string (`HandReach`), and doesn't know whether a hand can make the posture.
+
+**How much goes wrong today.** `tools/Fretbuzz.Shots --song <file> --check` lists the passages where a pressing
+finger can't reach its string even with the drawn palm at its fitted place. Hurricane's lead: 9 passages (166 of
+13,609 frames), none short by more than 2.6 mm; Money for Nothing with fingers: 10 (79 frames), at most 2.5 mm;
+Wanted Dead or Alive (Guitar Pro, no chart fingers): 1 (162 frames, 2.4 mm); Dust in the Wind: none. Two of them
+are the plan's doing:
+
+- Hurricane 29.85-32.2 s: a double-stop bend (ring and little finger at 10) with the index and the middle finger
+  both behind it at 9 on one string; the index doesn't get there.
+- Wanted Dead or Alive 196.6 s: a G chord fingered with the little finger on the low E, the middle finger on the
+  high e and the ring finger kept on the B string between them: the hand crossed over itself. A cost for this
+  exists (`Crossed`, "on one fret, the higher string under the lower finger") and loses to keeping the ring finger
+  down.
+
+**A model of its own for the plan: tried, not good enough.** `Charts/Guitar/Hands/Reach/GripReach` places the
+fingertips of a grip on a flat neck in millimetres, fits a palm to them (four unknowns, the reach terms and a
+relaxed hand's place) and says what the fingers still miss by (`tools/Fretbuzz.Takes --fingering <song> [--blind]
+--grips`). Against the drawn hand's fit it is wrong both ways: with every fingertip fixed in its fret it refuses an
+open A chord's three fingers in one fret; with the fingertips free along their frets it passes the crossed G chord
+(fingers go through each other in it) and refuses an open D chord (4.2 mm), which the drawn hand holds without
+trouble. The drawn hand's fit has what it lacks: the neck's wood, how curled a pressing finger may be, the wrist,
+fingers lying across strings. A second, smaller copy of that fit is a second truth, and a worse one.
+
+**What follows.** The plan should ask the same fit the view draws with, which means moving `FrettingFit` and the
+neck's geometry (`NeckGeometry`, `NeckShape`) below Views, so that Charts can call them: a cleanup of its own, to
+be planned. Until then the two faults above are ordinary planner faults (how many helpers fit behind a bend in one
+fret; the same-fret order against a kept finger) and can be fixed as such. `GripReach` stays on the branch as the
+record of the attempt; it should not be merged as it is.
