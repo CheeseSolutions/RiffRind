@@ -45,7 +45,7 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening" or "--palm" or "--fit";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening";
 }
 
 if (only == "learn")
@@ -123,10 +123,6 @@ if (Value("--song") is { } songPath)
     // --widening 0..1: how far the frets are drawn wider than the neck's own (1 the classic highway, 0 a real neck, the default).
     if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
     look.Apply(options);
-    // --palm planned: the fretting palm on the planned path (ViewOptions.PalmPath), to measure it against the averaged one.
-    if (Value("--palm") == "planned") options.PalmPath = PalmPath.Planned;
-    if (Value("--palm") == "riding") options.PalmPath = PalmPath.Riding;
-    if (Value("--fit") == "followed") options.PalmFit = PalmFit.Followed;
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
     var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
@@ -186,7 +182,6 @@ if (Value("--song") is { } songPath)
             return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
         }
         double from = Number("--from", 0), to = Number("--to", song.Length);
-        highway.HandDiagnosis = true;
         // The picking hand's fingers (a part played with them): tips that jump, and tips on a string that aren't at it.
         const float TipJump = 0.3f; // (a stroke through a string is half that: 0.19 in the frame it lets go)
         var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);
@@ -194,8 +189,6 @@ if (Value("--song") is { } songPath)
         var (jerkCaught, jerkShift, kickCaught, kickShift, framesSeen, framesCaught, framesUnreached, wasCaught, wasPosition) = (0, 0, 0, 0, 0, 0, 0, 0f, 0f);
         var (pressed, strained, strainSum) = (0, 0, 0.0);
         var (kickUnreached, lastUnreached) = (0, double.MinValue);
-        var (byBarre, byClaim, byTip, byTwo, byOther) = (0, 0, 0, 0, 0);
-        var leapsAt = new List<(double T, float Move, float Claim, float Tip, float Whole, bool Two)>();
         var (kickWithFit, kickAlone, lastFitKick, wasSolvedVelocity) = (0, 0, double.MinValue, default(System.Numerics.Vector3));
         var alone = new List<double>();
         const float Blip = 0.03f;
@@ -204,7 +197,6 @@ if (Value("--song") is { } songPath)
         var (wasPress, wasTipAt, kinds, lastSlide, lastShift, lastPressing) = (new float[4], new System.Numerics.Vector3[4], new int[4], double.MinValue, double.MinValue, double.MinValue);
         List<double>[] kindsAt = [[], [], [], []];
         var (travel, fitTravel) = (0.0, 0.0);
-        var (twoBetter, twoSame, twoWorse, leapTwo) = (0, 0, 0, 0);
         var (solveLeaps, solveBig, costSum, wasSolved) = (0, 0, 0.0, default(System.Numerics.Vector3));
         for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
         {
@@ -264,23 +256,12 @@ if (Value("--song") is { } songPath)
                 if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick) { if (t - lastFitKick < 0.035) kickWithFit++; else { kickAlone++; if (alone.Count < 60) alone.Add(t); } }
                 wasSolvedVelocity = solvedVelocity;
                 if (wasMoving) { if (solvedMove > 0.12f) solveLeaps++; if (solvedMove > 0.36f) solveBig++; costSum += highway.HandSolvedCost; }
-                if (wasMoving && solvedMove > 0.12f)
-                {
-                    var two = highway.HandWarmApart > 2;
-                    if (highway.HandWholeChange > 0.1f) byBarre++;
-                    else if (highway.HandClaimChange > 0.15f) byClaim++;
-                    else if (highway.HandTipMove > 3f) byTip++;
-                    else if (two) byTwo++;
-                    else byOther++;
-                    if (solvedMove > 0.36f && leapsAt.Count < 400) leapsAt.Add((t, solvedMove, highway.HandClaimChange, highway.HandTipMove, highway.HandWholeChange, two));
-                }
                 wasSolved = highway.HandSolved;
-                if (highway.HandWarmApart > 2) { twoBetter += highway.HandWarmCost < highway.HandSolvedCost * 0.98f ? 1 : 0; twoSame += Math.Abs(highway.HandWarmCost - highway.HandSolvedCost) <= highway.HandSolvedCost * 0.02f + 1e-3f ? 1 : 0; twoWorse += highway.HandWarmCost > highway.HandSolvedCost * 1.02f + 1e-3f ? 1 : 0; if (solvedMove > 0.12f) leapTwo++; }
                 (framesSeen, framesCaught, framesUnreached) = (framesSeen + 1, framesCaught + (highway.HandCaughtUp > 0.02f ? 1 : 0), framesUnreached + (highway.HandUnreached > 1.5f ? 1 : 0));
                 var velocity = highway.HandKnuckles - was;
                 if (wasMoving && (velocity - wasVelocity).Length() > Kick) kicks.Add((t, (velocity - wasVelocity).Length()));
                 (wasVelocity, wasMoving) = (velocity, true);
-                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}  fit {highway.HandSolved.X,6:0.00} {highway.HandSolved.Y,6:0.00} {highway.HandSolved.Z,6:0.00} at {highway.HandKnuckles.X,6:0.00} {highway.HandKnuckles.Y,6:0.00} {highway.HandKnuckles.Z,6:0.00} up {highway.HandCaughtUp:0.00} press {string.Join(" ", Enumerable.Range(0, 4).Select(f => highway.HandPresses[f].ToString("0.0")))} pos {highway.HandPosition:0.00} cost {highway.HandSolvedCost:0.00} warm {highway.HandWarmCost:0.00} apart {highway.HandWarmApart:0.0}");
+                if (args.Contains("--trace")) Console.WriteLine($"  {t,7:0.000}  {highway.HandKnuckles.X - was.X,6:0.00} {highway.HandKnuckles.Y - was.Y,6:0.00} {highway.HandKnuckles.Z - was.Z,6:0.00}  strain {highway.HandStrain:0.00}  fit {highway.HandSolved.X,6:0.00} {highway.HandSolved.Y,6:0.00} {highway.HandSolved.Z,6:0.00} at {highway.HandKnuckles.X,6:0.00} {highway.HandKnuckles.Y,6:0.00} {highway.HandKnuckles.Z,6:0.00} up {highway.HandCaughtUp:0.00} press {string.Join(" ", Enumerable.Range(0, 4).Select(f => highway.HandPresses[f].ToString("0.0")))} pos {highway.HandPosition:0.00} cost {highway.HandSolvedCost:0.00}");
             }
             if (there && wasThere && t >= from)
             {
@@ -344,9 +325,6 @@ if (Value("--song") is { } songPath)
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
         Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached} ({kickUnreached} of the starts and stops are within 0.15 s after such a frame)");
         Console.WriteLine($"the moment's own fit moves more than a jerk in {solveLeaps} frames, more than three in {solveBig}; it leaves {costSum / Math.Max(1, framesSeen):0.000} on average");
-        Console.WriteLine($"started from the last frame's answer the fit ends more than 2 mm elsewhere: better in {twoBetter} frames, as good in {twoSame}, worse in {twoWorse}; {leapTwo} of the fit's leaps are in such frames");
-        Console.WriteLine($"the fit's leaps go with: a barre coming or going {byBarre}, a finger's claim changing by more than 0.15 in the frame {byClaim}, a claimed fingertip moving more than 3 mm in the frame {byTip}, two answers {byTwo}, none of these {byOther}");
-        if (args.Contains("--trace")) foreach (var l in leapsAt.OrderByDescending(l => l.Move).Take(40)) Console.WriteLine($"  leap {l.T:0.000} moved {l.Move:0.00} claim {l.Claim:0.00} tip {l.Tip:0.0} whole {l.Whole:0.00} two {l.Two}");
         Console.WriteLine($"of the starts and stops {kickWithFit} come as the moment's own fit starts or stops (the fingers' own motion), {kickAlone} without: {string.Join(' ', alone.Take(30).Select(a => a.ToString("0.00", CultureInfo.InvariantCulture)))}");
         Console.WriteLine($"the palm travels {travel:0} units in all, the moment's own fit {fitTravel:0}");
         Console.WriteLine($"the starts and stops by what the plan does: {kinds[0]} in a slide, {kinds[1]} in a shift, {kinds[2]} as a finger presses or lets go, {kinds[3]} in none of these");

@@ -40,12 +40,6 @@ public sealed class ViewOptions
     public bool ScaleDegrees { get; set; }
     /// <summary>The notes are not drawn (nor the hands that would play them): transcribing by ear.</summary>
     public bool HideNotes { get; set; }
-    /// <summary>Highway: how the fretting hand's palm gets from one place to the next (an experiment beside the
-    /// averaged path, measured by tools/Fretbuzz.Shots --check --palm).</summary>
-    public PalmPath PalmPath { get; set; }
-    /// <summary>Highway: where the fit of the fretting palm's place starts (an experiment, measured by
-    /// tools/Fretbuzz.Shots --check --fit).</summary>
-    public PalmFit PalmFit { get; set; }
     /// <summary>Highway: translucent hands showing how the notes are played.</summary>
     public bool Hands { get; set; } = true;
     /// <summary>Highway: the finger pressing each note as a number on a white disc: at the ghost hand's fingertip, or
@@ -66,29 +60,4 @@ public sealed class ViewOptions
     public Func<int, int, Vector4> StringColor { get; set; } = static (_, _) => new Vector4(0.85f, 0.85f, 0.9f, 1);
     /// <summary>The words the views write into the picture (the app's string table).</summary>
     public ViewTexts Texts { get; set; } = ViewTexts.English;
-}
-
-/// <summary>How the ghost fretting hand's palm moves between the places its fingers want it at.</summary>
-public enum PalmPath
-{
-    /// <summary>The average of its places a little before and after now; brought up at once when a pressing finger
-    /// would be short of its string.</summary>
-    Averaged,
-    /// <summary>A path laid through its places over the next and the last half second and more: as smooth as it can
-    /// be while it is where pressing fingers need it, when they need it.</summary>
-    Planned,
-    /// <summary>The averaged path, but along the neck the palm rides with the plan's hand position: what is averaged is
-    /// how far from it the fingers want the palm, so a slide or a shift takes the palm along at once.</summary>
-    Riding,
-}
-
-/// <summary>Where the fit of the ghost fretting hand's palm starts at each moment.</summary>
-public enum PalmFit
-{
-    /// <summary>From a relaxed hand, every time: the answer is the moment's alone, but between two answers about as
-    /// good it can flip from one moment to the next.</summary>
-    Cold,
-    /// <summary>From the moment before's answer too, which is kept unless the cold one is clearly better: the hand
-    /// stays with the answer it has.</summary>
-    Followed,
 }

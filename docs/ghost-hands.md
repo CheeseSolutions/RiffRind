@@ -702,7 +702,7 @@ barre with the thumb behind it; the pick pushes its string aside before letting 
 force. See [string-forces.md](string-forces.md). Stills: `tools/Fretbuzz.Shots --only hands` (light, heavy and
 double-stop bend, soft and hard strokes); `--song <file> --check` also counts the bracing thumb's misses.
 
-## The palm's path, measured (2026-12-03, experiment)
+## The palm's path, planned (2026-12-03)
 
 Asked by the user after a one-frame jerk near Hurricane's first muted note: is the hand's movement planned, and
 would planning all of it help? What is planned: the fingering, and each finger's place as a function of the song's
@@ -713,16 +713,18 @@ The hand's anatomy and solvers are a project of their own now (`Fretbuzz.Body`: 
 `LeastSquares`; no references), so the plan can ask the same hand what it reaches. Views keeps the skin
 (`HandBody`) and the study. The plan doesn't use it yet.
 
-Two switches beside the defaults (`ViewOptions.PalmPath`, `ViewOptions.PalmFit`; defaults unchanged):
+Two changes, first built as switches beside the old way and measured against it, then kept as the only way at the
+user's decision after playing with them ("by far the best version"); the averaged path, the cold-only fit and the
+switches are gone (`PalmAround` is `HoverAround`: only the free fingers' string is still averaged):
 
-- `PalmPath.Planned`: the smoothest path (least bending) through the palm's places 0.75 s ahead and back, tightened
-  where a pressing finger would be left more than 3 mm of palm short. (`PalmPath.Riding`, the average taken from
-  the plan's hand position, was tried and is no better than either.)
-- `PalmFit.Followed`: each moment's fit also starts from the moment before's answer and keeps it unless the cold one
+- The planned path (`PalmPlanned`): the smoothest path (least bending) through the palm's places 0.75 s ahead and back, tightened
+  where a pressing finger would be left more than 3 mm of palm short. (An average taken from the plan's hand
+  position, "riding", was tried and is no better than either.)
+- The followed fit (`StartFrom`): each moment's fit also starts from the moment before's answer and keeps it unless the cold one
   leaves 15 % less or gets the fingers nearer their strings. In a bend with helpers the fit has two answers about as
   good and the cold one flips between them (Hurricane 41.6 s: 16° in a frame).
 
-`tools/Fretbuzz.Shots --song <file> --check [--palm planned|riding] [--fit followed]` measures them. The sweep
+`tools/Fretbuzz.Shots --song <file> --check` measures the hand. The sweep
 gained: **twitches** (the hand speeds up and slows again within two frames: what the eye sees as a one-frame jerk),
 the starts and stops sorted by what the plan does (slide, shift, press), those the palm's path adds (the moment's
 own fit doesn't start or stop there), what the fit's leaps go with, the palm's travel, and how far pressing fingers
@@ -735,7 +737,7 @@ are short of their strings. In the app: `FRETBUZZ_PALM=planned FRETBUZZ_FIT=foll
 | Wanted Dead or Alive (GP) | 61 → 22 | 5 → 4 | 82 → 90 | 433 → 505 | 0 → 0 |
 | Dust in the Wind, fingers | 36 → 13 | 9 → 1 | 32 → 39 | 60 → 104 | 0 → 0 |
 
-(Default → planned + followed. 0 passages out of shape and 0 off-fret frames in all. About 0.1 ms a frame more.)
+(The old way → the new, as first measured; the figures after the fixes below are at the end. 0 passages out of shape and 0 off-fret frames in all. About 0.1 ms a frame more.)
 
 What was learnt:
 
@@ -746,10 +748,10 @@ What was learnt:
 - The plan checking reach would not remove jerks: 2 of 88 starts and stops follow a frame where a pressing finger
   can't reach. It is a correctness item (180 such frames in Hurricane).
 - A catch-up that sets in gradually, and a path held closer than 3 mm, both made twitches worse.
-- With `Followed` the palm depends on the moments before it (0.75 s of them are worked out after a seek, so a still
+- With the followed fit the palm depends on the moments before it (0.75 s of them are worked out after a seek, so a still
   is nearly, not exactly, the frame of play).
 
-Open: the user's eye in play decides whether these become the defaults; the catch-up still goes with 51 of
+Open: the catch-up still goes with 51 of
 Hurricane's remaining 79 twitches; the snapping joints are the fingers' own (not looked at here).
 
 ### The index that flickered in a bend lick (2026-12-03)
@@ -779,3 +781,8 @@ frames). Past the heel the hand has the high grip, and `Brace = Bracing × (1 - 
 the bend, and the palm's fit went from its unbraced answer to its braced one. A lingering grip now lets go in time
 for the next push that needs the brace (`HandMotion.Gripping`, `braces`): the hand turns into the braced posture
 between 41.27 and 41.45, as it arrives, and holds it through the bends. In the plan, so in both variants.
+
+After all of it (`Shots --check`, the figures to hold or better after a change to the hands): Hurricane's lead 0 out
+of shape / 0 off-fret / 1170 jerks / 36 starts and stops / 96 snaps / 51 twitches; Money for Nothing with fingers
+0 / 0 / 1681 / 51 / 265 / 125; Wanted Dead or Alive (GP) 0 / 0 / 496 / 0 / 88 / 16; Dust in the Wind with fingers
+0 / 0 / 105 / 1 / 43 / 12.

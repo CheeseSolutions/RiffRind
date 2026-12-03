@@ -87,10 +87,11 @@ public sealed partial class HighwayView
     /// <summary>How long the forearm takes to follow the pick (seconds of the song).</summary>
     private const double WristLag = 0.2;
     /// <summary>
-    /// The palm has weight: it is where its fingers want it on average over this long before and after now (seconds of
-    /// the song; a raised cosine), its place worked out every <see cref="PalmStep"/> of the song's time
-    /// (<see cref="PalmSample"/>). So where the hand is depends on the moment alone, not on the frames drawn before:
-    /// a still is the hand of the song played, and it sets off for a place before the fingers must be there. [EST]
+    /// The palm has weight. Its place is worked out for every <see cref="PalmStep"/> of the song's time
+    /// (<see cref="PalmSample"/>: where its fingers want it at that moment), and the palm goes along a path planned
+    /// through those places (<see cref="PalmPlanned"/>): it sets off for a place before the fingers must be there.
+    /// <see cref="PalmWindow"/>: the string free fingers hover at is the hand's on average over this long before and
+    /// after now (a raised cosine). [EST]
     /// </summary>
     private const double PalmWindow = 0.15, PalmStep = 0.025;
     /// <summary>The palm's place at one moment of the song (<see cref="Index"/> × <see cref="PalmStep"/>), by itself:
@@ -103,9 +104,7 @@ public sealed partial class HighwayView
         public float Turn, Rest, Say;
         /// <summary>How firmly its firmest finger pressed then (0 to 1).</summary>
         public float Press;
-        /// <summary>Where along the highway the plan's hand position was then (the knuckles are averaged from it: <see cref="PalmPath.Riding"/>).</summary>
-        public float Centre;
-        /// <summary>The fit's answer then (<see cref="FrettingFit"/>'s unknowns): where the next moment's fit starts (<see cref="PalmFit.Followed"/>).</summary>
+        /// <summary>The fit's answer then (<see cref="FrettingFit"/>'s unknowns): where the next moment's fit starts (<see cref="StartFrom"/>).</summary>
         public Vector4 Fit;
     }
     private readonly PalmSample[] _palms = new PalmSample[128];
@@ -150,8 +149,7 @@ public sealed partial class HighwayView
         // The palm's place at the moments around now (kept while the song plays on).
         if (jumped) Array.Clear(_palms);
         _palmsOf = chart;
-        var around = Options.PalmPath == PalmPath.Planned ? PlanWindow : PalmWindow;
-        for (long k = (long)Math.Ceiling((time - around) / PalmStep), to = (long)Math.Floor((time + around) / PalmStep); k <= to; k++)
+        for (long k = (long)Math.Ceiling((time - PlanWindow) / PalmStep), to = (long)Math.Floor((time + PlanWindow) / PalmStep); k <= to; k++)
         {
             ref var palm = ref PalmOf(k);
             if (palm.Known && palm.Index == k) continue;
@@ -161,7 +159,6 @@ public sealed partial class HighwayView
             StartFrom(k - 1);
             NeckHand(_frettingHand, chart.Strings, _fingerTips, _fingerNear, _fingerPress, draw: false, out palm.Knuckles, out palm.Turn);
             palm.Fit = _fitAt;
-            palm.Centre = Mirror * _fretScale.Middle(MathF.Max(1, _handPose.Position) + 1.5f);
             for (var f = 0; f < 4; f++) palm.Press = MathF.Max(palm.Press, _fingerPress[f]);
             palm.There = true;
         }
@@ -174,7 +171,7 @@ public sealed partial class HighwayView
     private void StartFrom(long index)
     {
         ref readonly var from = ref PalmOf(index);
-        _fitFollows = Options.PalmFit == PalmFit.Followed && from.Known && from.Index == index && from.There;
+        _fitFollows = from.Known && from.Index == index && from.There;
         _fitFrom = from.Fit;
     }
     private bool _fitFollows;
@@ -191,28 +188,24 @@ public sealed partial class HighwayView
     private static float PalmWeight(long index, double time) =>
         Math.Abs(index * PalmStep - time) >= PalmWindow ? 0 : 0.5f * (1 + MathF.Cos(MathF.PI * (float)((index * PalmStep - time) / PalmWindow)));
 
-    /// <summary>The palm's place around <paramref name="time"/> (<see cref="PalmWindow"/>), and the string a free
-    /// finger hovers at there: where the hand's fingers were and will be, <paramref name="middle"/> with none anywhere near.</summary>
-    private (bool There, Vector3 Knuckles, float Turn, float Hover) PalmAround(double time, float middle) => PalmAround(time, middle, out _);
-    private (bool There, Vector3 Knuckles, float Turn, float Hover) PalmAround(double time, float middle, out float fromCentre)
+    /// <summary>The string a free finger hovers at around <paramref name="time"/> (<see cref="PalmWindow"/>): where the
+    /// hand's fingers were and will be, <paramref name="middle"/> with none anywhere near.</summary>
+    private float HoverAround(double time, float middle)
     {
-        var off = 0f;
-        var (all, sum, at, turn, rest, said) = (0f, 0f, Vector3.Zero, 0f, 0f, 0f);
+        var (all, rest, said) = (0f, 0f, 0f);
         for (long k = (long)Math.Ceiling((time - PalmWindow) / PalmStep), to = (long)Math.Floor((time + PalmWindow) / PalmStep); k <= to; k++)
         {
             ref readonly var palm = ref PalmOf(k);
             var w = PalmWeight(k, time);
             all += w;
             if (!palm.Known || palm.Index != k || !palm.There) continue;
-            (sum, at, turn) = (sum + w, at + w * palm.Knuckles, turn + w * palm.Turn);
-            off += w * (palm.Knuckles.X - palm.Centre);
             (rest, said) = (rest + w * palm.Say * palm.Rest, said + w * palm.Say);
         }
-        fromCentre = off / MathF.Max(sum, 1e-4f);
         var nowhere = RestNowhere * MathF.Max(all, 1e-3f);
-        return (sum > 1e-4f, at / MathF.Max(sum, 1e-4f), turn / MathF.Max(sum, 1e-4f), (rest + nowhere * middle) / (said + nowhere));
+        return (rest + nowhere * middle) / (said + nowhere);
     }
-    /// <summary>The planned path (<see cref="PalmPath.Planned"/>) looks this far ahead and back.</summary>
+
+    /// <summary>The palm's path (<see cref="PalmPlanned"/>) looks this far ahead and back.</summary>
     private const double PlanWindow = 0.75;
     /// <summary>How stiff the planned path is against being at the palm's place of each moment: while a finger presses
     /// (it follows what lasts longer than about a seventh of a second) and while none does (it glides). [EST: tuned on
@@ -429,7 +422,7 @@ public sealed partial class HighwayView
         }
         // The string a free finger hovers at: where the hand's fingers are, around now.
         (_laidRest, _laidSay) = weight > 0.01f ? (rest / weight, MathF.Min(1, weight)) : (0, 0);
-        _restString = moment ? float.Lerp((n - 1) / 2f, _laidRest, _laidSay) : PalmAround(time, (n - 1) / 2f).Hover;
+        _restString = moment ? float.Lerp((n - 1) / 2f, _laidRest, _laidSay) : HoverAround(time, (n - 1) / 2f);
         for (var f = 0; f < 4; f++)
         {
             // (Kept to its side of each placed finger, as firmly as that one is placed: nothing switches.)
@@ -544,19 +537,6 @@ public sealed partial class HighwayView
     /// <summary>For Shots --check: where the palm's fit of this very moment puts the knuckles, and what the fit leaves.</summary>
     public Vector3 HandSolved { get; private set; }
     public float HandSolvedCost { get; private set; }
-    public float HandClaimChange { get; private set; }
-    public float HandTipMove { get; private set; }
-    public float HandWholeChange { get; private set; }
-    private readonly float[] _wasClaims = new float[4];
-    private readonly Vector3[] _wasLanded = new Vector3[4];
-    private float _wasWhole;
-    private int _wasBarring;
-    /// <summary>For Shots --check: also work out what only the sweep reads (a second fit a frame).</summary>
-    public bool HandDiagnosis { get; set; }
-    private static readonly bool DumpFit = Environment.GetEnvironmentVariable("FB_DUMPFIT") != null;
-    public float HandWarmApart { get; private set; }
-    public float HandWarmCost { get; private set; }
-    private float _warm0, _warm1 = KnucklesPast, _warm2 = KnucklesNear, _warm3;
     /// <summary>For Shots --check: the plan's hand position (fret).</summary>
     public float HandPosition => _handPose.Position;
     public Vector3 HandAcross { get; private set; }
@@ -1200,7 +1180,7 @@ public sealed partial class HighwayView
             ThumbTip = ThumbAt(wantedSide), ThumbBraces = braces,
             Tips = landed[..4], Claims = claims, Lying = lies, WholeFinger = wholeFinger, MayPass = mayPass, LastEnds = lastEnds, MiddleEnds = middleEnds,
         };
-        // (Always from a relaxed hand's place: the answer is the moment's, not the last frame's carried on.)
+        // From a relaxed hand's place, and from the moment before's answer (StartFrom).
         Span<float> placed = [0, KnucklesPast, KnucklesNear, 0];
         var left = LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, PlacementSteps);
         if (_fitFollows)
@@ -1212,44 +1192,14 @@ public sealed partial class HighwayView
             if (left + FitReach * fit.Short(placed) >= FitKept * (leftFollowed + FitReach * fit.Short(followed))) { followed.CopyTo(placed); left = leftFollowed; }
         }
         _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
-        if (draw && HandDiagnosis && DumpFit)
-        {
-            Span<float> rr = stackalloc float[FrettingFit.Residuals];
-            fit.Evaluate(placed, rr);
-            var text = new System.Text.StringBuilder($"  fit {_handsTime:0.000} x {placed[0]:0.0} {placed[1]:0.0} {placed[2]:0.0} {placed[3]:0.0} left {left:0.0} braces {braces:0.00} pushed {pushed:0.0} pushing {pushing:0.00} over {_handPose.Over:0.00} claims {claims[0]:0.0} {claims[1]:0.0} {claims[2]:0.0} {claims[3]:0.0} |");
-            for (var q = 0; q < rr.Length; q++) if (MathF.Abs(rr[q]) > 0.5f) text.Append($" r{q}={rr[q]:0.0}");
-            Console.WriteLine(text);
-        }
-        if (draw)
-        {
-            float dClaim = 0, dTip = 0;
-            for (var f = 0; f < 4; f++)
-            {
-                dClaim = MathF.Max(dClaim, MathF.Abs(claims[f] - _wasClaims[f]));
-                dTip = MathF.Max(dTip, MathF.Min(claims[f], _wasClaims[f]) * Vector3.Distance(landed[f], _wasLanded[f]) / scale);
-                (_wasClaims[f], _wasLanded[f]) = (claims[f], landed[f]);
-            }
-            (HandClaimChange, HandTipMove, HandWholeChange) = (dClaim, dTip, MathF.Abs(whole - _wasWhole) + (barring != _wasBarring ? 1 : 0) * whole);
-            (_wasWhole, _wasBarring) = (whole, barring);
-            HandSolvedCost = left;
-            if (HandDiagnosis)
-            {
-                // (Diagnosis: the same fit started from the last frame's answer. Another answer about as good: two minima.)
-                Span<float> warm = [_warm0, _warm1, _warm2, _warm3];
-                var warmLeft = LeastSquares.Minimize(ref fit, warm, FrettingFit.Residuals, PlacementSteps);
-                var apart = 0f;
-                for (var j = 0; j < 4; j++) apart = MathF.Max(apart, MathF.Abs(warm[j] - placed[j]));
-                (HandWarmApart, HandWarmCost) = (apart, warmLeft);
-                (_warm0, _warm1, _warm2, _warm3) = (placed[0], placed[1], placed[2], placed[3]);
-            }
-        }
+        if (draw) HandSolvedCost = left;
         fit.Place(placed, out knuckles, out forward, out across);
         // A lies finger whose knuckle is still too near to lie straight goes on past its last string by that much.
         for (var f = 0; f < 4; f++)
             if (lies[f] > 0) over[f] = Math.Clamp(fit.Lain(f, Knuckle(f, knuckles), 0), 0, mayPass[f] * scale);
         var elbow = fit.Elbow;
-        // The palm is where its fingers want it around now (PalmAround: it has weight; a barre letting go would else
-        // swing the hand back within a frame). But never further from where they want it now than its pressing
+        // The palm is on its path through where its fingers want it (PalmPlanned: it has weight; a barre letting go
+        // would else swing the hand back within a frame). But never further from where they want it now than its pressing
         // fingers reach from: in a slide the hand goes with the finger, it isn't left behind with the finger
         // stretched after its note.
         var posture = new HandPosture { Cup = HandAnatomy.RestCup };
@@ -1262,13 +1212,7 @@ public sealed partial class HighwayView
         (palmAt, palmTurn) = (knuckles with { X = centre + (knuckles.X - centre) * stretch }, solvedTurn);
         if (!draw) return;
         HandSolved = palmAt;
-        (bool There, Vector3 Knuckles, float Turn) around;
-        if (Options.PalmPath == PalmPath.Planned) around = PalmPlanned(_handsTime);
-        else
-        {
-            var averaged = PalmAround(_handsTime, 0, out var rides);
-            around = (averaged.There, Options.PalmPath == PalmPath.Riding ? averaged.Knuckles with { X = centre + rides } : averaged.Knuckles, averaged.Turn);
-        }
+        var around = PalmPlanned(_handsTime);
         var (was, wasAt, wasTurn) = (around.There, around.Knuckles with { X = centre + (around.Knuckles.X - centre) / stretch }, around.Turn);
         float Behind(float way, ReadOnlySpan<Vector3> wanted, ReadOnlySpan<float> presses, out PalmFrame frame, ref Vector3 knuckles, ref float turned)
         {
