@@ -45,7 +45,7 @@ string? Value(string name)
 bool IsValueOf(string a)
 {
     var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening";
+    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening" or "--palm";
 }
 
 if (only == "learn")
@@ -123,6 +123,8 @@ if (Value("--song") is { } songPath)
     // --widening 0..1: how far the frets are drawn wider than the neck's own (1 the classic highway, 0 a real neck, the default).
     if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
     look.Apply(options);
+    // --palm planned: the fretting palm on the planned path (ViewOptions.PalmPath), to measure it against the averaged one.
+    if (Value("--palm") == "planned") options.PalmPath = PalmPath.Planned;
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
     var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
@@ -187,6 +189,8 @@ if (Value("--song") is { } songPath)
         var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);
         var wasPluckTips = new System.Numerics.Vector3[4];
         var (jerkCaught, jerkShift, kickCaught, kickShift, framesSeen, framesCaught, framesUnreached, wasCaught, wasPosition) = (0, 0, 0, 0, 0, 0, 0, 0f, 0f);
+        var (pressed, strained, strainSum) = (0, 0, 0.0);
+        var (kickUnreached, lastUnreached) = (0, double.MinValue);
         for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
         {
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -203,6 +207,11 @@ if (Value("--song") is { } songPath)
                 var caught = MathF.Abs(highway.HandCaughtUp - wasCaught) > 0.1f;
                 if (moved > 0.12f || turned > 2.5f) { jerkCaught += caught ? 1 : 0; jerkShift += !caught && shifting ? 1 : 0; }
                 if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick) { kickCaught += caught ? 1 : 0; kickShift += !caught && shifting ? 1 : 0; }
+                if (highway.HandUnreached > 1.5f) lastUnreached = t;
+                if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick && t - lastUnreached < 0.15) kickUnreached++;
+                for (var f = 0; f < 4; f++) if (highway.HandPresses[f] > 0.9f) { pressed++; break; }
+                if (highway.HandStrain > 0.03f) strained++;
+                strainSum += highway.HandStrain;
                 (framesSeen, framesCaught, framesUnreached) = (framesSeen + 1, framesCaught + (highway.HandCaughtUp > 0.02f ? 1 : 0), framesUnreached + (highway.HandUnreached > 1.5f ? 1 : 0));
                 var velocity = highway.HandKnuckles - was;
                 if (wasMoving && (velocity - wasVelocity).Length() > Kick) kicks.Add((t, (velocity - wasVelocity).Length()));
@@ -268,7 +277,8 @@ if (Value("--song") is { } songPath)
         Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its fret" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
-        Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached}");
+        Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached} ({kickUnreached} of the starts and stops are within 0.15 s after such a frame)");
+        Console.WriteLine($"pressing fingers short of their strings: in {strained} frames by more than 3 % of the finger's length, {1000 * strainSum / Math.Max(1, framesSeen):0.00} thousandths on average");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (pluckFrames > 0) Console.WriteLine($"plucking fingers ({pluckFrames} frames): {tipJumps} frames where a tip jumps (more than {TipJump} units; fastest {tipFastest:0.00}), {tipOff} with a tip on its string further than its radius from it (worst {tipOffWorst:0.00} radii)");
         Console.WriteLine($"{thumbShort} frames where the bracing thumb misses its place over the neck (worst {thumbWorst:0.00} of the back's half)");

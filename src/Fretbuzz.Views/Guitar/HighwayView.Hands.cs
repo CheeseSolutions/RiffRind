@@ -101,8 +101,10 @@ public sealed partial class HighwayView
         public long Index;
         public Vector3 Knuckles;
         public float Turn, Rest, Say;
+        /// <summary>How firmly its firmest finger pressed then (0 to 1).</summary>
+        public float Press;
     }
-    private readonly PalmSample[] _palms = new PalmSample[32];
+    private readonly PalmSample[] _palms = new PalmSample[128];
     private GuitarChart? _palmsOf;
     /// <summary>The string pushes the hand being laid out goes by: the frame's, or a moment's of its own.</summary>
     private Vector2[] _handPulls = [], _momentPulls = [];
@@ -144,7 +146,8 @@ public sealed partial class HighwayView
         // The palm's place at the moments around now (kept while the song plays on).
         if (jumped) Array.Clear(_palms);
         _palmsOf = chart;
-        for (long k = (long)Math.Ceiling((time - PalmWindow) / PalmStep), to = (long)Math.Floor((time + PalmWindow) / PalmStep); k <= to; k++)
+        var around = Options.PalmPath == PalmPath.Planned ? PlanWindow : PalmWindow;
+        for (long k = (long)Math.Ceiling((time - around) / PalmStep), to = (long)Math.Floor((time + around) / PalmStep); k <= to; k++)
         {
             ref var palm = ref PalmOf(k);
             if (palm.Known && palm.Index == k) continue;
@@ -152,6 +155,7 @@ public sealed partial class HighwayView
             if (!Lay(chart, k * PalmStep, moment: true)) continue;
             (palm.Rest, palm.Say) = (_laidRest, _laidSay);
             NeckHand(_frettingHand, chart.Strings, _fingerTips, _fingerNear, _fingerPress, draw: false, out palm.Knuckles, out palm.Turn);
+            for (var f = 0; f < 4; f++) palm.Press = MathF.Max(palm.Press, _fingerPress[f]);
             palm.There = true;
         }
         _handsLaid = Lay(chart, time, moment: false);
@@ -181,6 +185,101 @@ public sealed partial class HighwayView
         var nowhere = RestNowhere * MathF.Max(all, 1e-3f);
         return (sum > 1e-4f, at / MathF.Max(sum, 1e-4f), turn / MathF.Max(sum, 1e-4f), (rest + nowhere * middle) / (said + nowhere));
     }
+    /// <summary>The planned path (<see cref="PalmPath.Planned"/>) looks this far ahead and back.</summary>
+    private const double PlanWindow = 0.75;
+    /// <summary>How stiff the planned path is against being at the palm's place of each moment: while a finger presses
+    /// (it follows what lasts longer than about a seventh of a second) and while none does (it glides). [EST: tuned on
+    /// Shots --check.]</summary>
+    private const float PlanFirm = 2f, PlanLoose = 150f;
+    /// <summary>Where a finger presses, the planned path is at most this far from the palm's place of that moment
+    /// (millimetres of hand: what a finger makes up for by reaching), tightened over at most this many rounds. [EST]</summary>
+    private const float PlanNear = 3f;
+    private const int PlanRounds = 6;
+
+    /// <summary>
+    /// The palm's place at <paramref name="time"/> on a path planned through its places of the moments around
+    /// (<see cref="PlanWindow"/>): the smoothest one (least bending) that is near each moment's place, nearer where a
+    /// finger presses then. One least-squares problem over the window; a function of the song's time alone.
+    /// </summary>
+    private (bool There, Vector3 Knuckles, float Turn) PalmPlanned(double time)
+    {
+        long k0 = (long)Math.Ceiling((time - PlanWindow) / PalmStep), k1 = (long)Math.Floor((time + PlanWindow) / PalmStep);
+        var n = (int)(k1 - k0 + 1);
+        if (n < 4) return default;
+        Span<float> a = stackalloc float[n * n], weight = stackalloc float[n], press = stackalloc float[n];
+        Span<float> x = stackalloc float[n], y = stackalloc float[n], z = stackalloc float[n], turn = stackalloc float[n];
+        Span<Vector4> wanted = stackalloc Vector4[n];
+        var any = false;
+        var last = default(PalmSample);
+        for (var i = 0; i < n; i++)
+        {
+            ref readonly var palm = ref PalmOf(k0 + i);
+            var there = palm.Known && palm.Index == k0 + i && palm.There;
+            if (there) (last, any) = (palm, true);
+            // (A moment without a hand asks nothing: the path runs on through it.)
+            (weight[i], press[i]) = (there ? 1 / float.Lerp(PlanLoose, PlanFirm, palm.Press) : 0, there ? palm.Press : 0);
+            wanted[i] = new Vector4(last.Knuckles, last.Turn);
+        }
+        if (!any) return default;
+        ReadOnlySpan<float> bend = [1, -2, 1];
+        var near = PlanNear * FrettingScale;
+        for (var round = 0; ; round++)
+        {
+            a.Clear();
+            for (var i = 0; i < n; i++)
+            {
+                (x[i], y[i], z[i], turn[i]) = (wanted[i].X * weight[i], wanted[i].Y * weight[i], wanted[i].Z * weight[i], wanted[i].W * weight[i]);
+                a[i * n + i] = weight[i] + 1e-6f;
+            }
+            // (The bending between three moments in a row, squared: the second difference.)
+            for (var i = 0; i + 2 < n; i++)
+                for (var p = 0; p < 3; p++)
+                    for (var q = 0; q < 3; q++) a[(i + p) * n + i + q] += bend[p] * bend[q];
+            // Cholesky, in place (the lower triangle; the matrix has two bands beside its diagonal), then the four right-hand sides.
+            for (var c = 0; c < n; c++)
+                for (var i = c; i < Math.Min(n, c + 3); i++)
+                {
+                    var sum = a[i * n + c];
+                    for (var k = Math.Max(0, i - 2); k < c; k++) sum -= a[i * n + k] * a[c * n + k];
+                    a[i * n + c] = i == c ? MathF.Sqrt(MathF.Max(sum, 1e-12f)) : sum / a[c * n + c];
+                }
+            Solve(x, a, n); Solve(y, a, n); Solve(z, a, n); Solve(turn, a, n);
+            if (round == PlanRounds) break;
+            // Where a finger presses and the path is further from the palm's place than the finger makes up for, that
+            // moment weighs more the next time round: the path bends toward it, before and after, instead of leaping.
+            var tight = true;
+            for (var i = 0; i < n; i++)
+            {
+                var off = Vector3.Distance(new Vector3(x[i], y[i], z[i]), new Vector3(wanted[i].X, wanted[i].Y, wanted[i].Z));
+                if (press[i] <= 0 || off <= near) continue;
+                (weight[i], tight) = (weight[i] * float.Lerp(1, off / near * (off / near), press[i]) * 1.5f, false);
+            }
+            if (tight) break;
+        }
+        static void Solve(Span<float> b, ReadOnlySpan<float> l, int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                var sum = b[i];
+                for (var k = Math.Max(0, i - 2); k < i; k++) sum -= l[i * n + k] * b[k];
+                b[i] = sum / l[i * n + i];
+            }
+            for (var i = n - 1; i >= 0; i--)
+            {
+                var sum = b[i];
+                for (var k = i + 1; k < Math.Min(n, i + 3); k++) sum -= l[k * n + i] * b[k];
+                b[i] = sum / l[i * n + i];
+            }
+        }
+        // Between two moments: a curve through four (Catmull-Rom), so the speed doesn't change at a moment.
+        var at = time / PalmStep - k0;
+        var i1 = Math.Clamp((int)Math.Floor(at), 1, n - 3);
+        var u = (float)(at - i1);
+        float At(ReadOnlySpan<float> v) =>
+            0.5f * (2 * v[i1] + (v[i1 + 1] - v[i1 - 1]) * u + (2 * v[i1 - 1] - 5 * v[i1] + 4 * v[i1 + 1] - v[i1 + 2]) * u * u + (3 * v[i1] - v[i1 - 1] - 3 * v[i1 + 1] + v[i1 + 2]) * u * u * u);
+        return (true, new Vector3(At(x), At(y), At(z)), At(turn));
+    }
+
     /// <summary>How little say the middle strings have in where free fingers hover (against a finger with a place). [EST]</summary>
     private const float RestNowhere = 0.02f;
 
@@ -1078,7 +1177,7 @@ public sealed partial class HighwayView
         // How far the pressing fingers are from their strings with the palm this much of the way to its place.
         (palmAt, palmTurn) = (knuckles with { X = centre + (knuckles.X - centre) * stretch }, solvedTurn);
         if (!draw) return;
-        var around = PalmAround(_handsTime, 0);
+        var around = Options.PalmPath == PalmPath.Planned ? PalmPlanned(_handsTime) : PalmAround(_handsTime, 0) is var averaged ? (averaged.There, averaged.Knuckles, averaged.Turn) : default;
         var (was, wasAt, wasTurn) = (around.There, around.Knuckles with { X = centre + (around.Knuckles.X - centre) / stretch }, around.Turn);
         float Behind(float way, ReadOnlySpan<Vector3> wanted, ReadOnlySpan<float> presses, out PalmFrame frame, ref Vector3 knuckles, ref float turned)
         {
