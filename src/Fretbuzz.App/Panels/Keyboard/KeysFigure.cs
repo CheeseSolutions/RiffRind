@@ -31,7 +31,7 @@ internal static class KeysFigure
             {
                 var black = KeyLayout.IsBlack(pitch);
                 if (black != (pass == 1)) continue;
-                var key = new RectF(area.X + (float)layout.Left(pitch) * white, area.Y, (float)layout.WidthOf(pitch) * white, black ? area.H * BlackLength : area.H);
+                var key = new RectF(area.X + (float)layout.Left(pitch) * white, area.Y, (float)KeyLayout.WidthOf(pitch) * white, black ? area.H * BlackLength : area.H);
                 var px = ui.Px(key);
                 px = new RectF(px.X + gap / 2, px.Y, px.W - gap, px.H - (black ? 0 : gap));
                 var color = lit(pitch) ?? (black ? palette.Black : palette.White);
