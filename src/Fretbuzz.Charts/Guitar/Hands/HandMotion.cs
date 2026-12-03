@@ -256,7 +256,7 @@ public sealed class HandMotion
 
 
         // The grip: eased in ahead of the passage that needs it, the one more needed taking over.
-        pose.High = Gripping(_grips[(int)Grip.High], time);
+        pose.High = Gripping(_grips[(int)Grip.High], time, _braces);
         pose.Barre = Gripping(_grips[(int)Grip.Barre], time);
         pose.Over = Gripping(_grips[(int)Grip.Over], time) * (1 - pose.Barre);
         pose.Brace = Bracing(_braces, time) * (1 - pose.Barre) * (1 - pose.High);
@@ -273,16 +273,31 @@ public sealed class HandMotion
     }
 
     /// <summary>How much the hand has a grip at <paramref name="time"/>, from its <paramref name="spans"/> in time order.</summary>
-    private static float Gripping(GripSpan[] spans, double time)
+    /// <remarks>A grip that lingers lets go in time for a push that needs the thumb's brace (<paramref name="braces"/>):
+    /// the hand is closed round the neck when the push starts, not still on its way back from the heel.</remarks>
+    private static float Gripping(GripSpan[] spans, double time, GripSpan[]? braces = null)
     {
         if (spans.Length == 0) return 0;
         // (The span that ends next, and the one before it: only they can be near.)
         var i = GuitarChart.LowerBound(spans, time, static s => s.To);
         var most = 0.0;
         for (var k = Math.Max(0, i - 1); k <= i && k < spans.Length; k++)
-            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - GripAhead - GripChange)) / GripChange), 1 - Ease((time - spans[k].To - GripStays) / GripChange)));
+        {
+            double lets = spans[k].To + GripStays, gone = lets + GripChange;
+            if (braces is { Length: > 0 })
+            {
+                var next = GuitarChart.LowerBound(braces, spans[k].To, static s => s.From);
+                // (Not for a push the grip itself reaches: past the heel the thumb stays where it is.)
+                if (next < braces.Length && braces[next].From < gone && (k + 1 >= spans.Length || spans[k + 1].From - GripAhead - GripChange > braces[next].From))
+                    (lets, gone) = (Math.Max(spans[k].To, Math.Min(lets, braces[next].From - GripChange)), Math.Max(braces[next].From, spans[k].To + QuickLet));
+            }
+            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - GripAhead - GripChange)) / GripChange), 1 - Ease((time - lets) / (gone - lets))));
+        }
         return (float)most;
     }
+
+    /// <summary>A grip lets go over at least this long.</summary>
+    private const double QuickLet = 0.08;
 
     /// <summary>The hand closes round the neck for a push over this long, done as the push starts, and opens again
     /// over this long once it ends: the next thing it plays finds it free. [EST]</summary>

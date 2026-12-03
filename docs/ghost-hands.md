@@ -769,3 +769,13 @@ songs (default → planned + followed): Hurricane twitches 274 → 54, starts/st
 Nothing 491 → 125, 66 → 51, 244 → 265; Wanted Dead or Alive 67 → 16, 2 → 0, 80 → 88; Dust in the Wind 39 → 12,
 12 → 1, 36 → 43. 0 out of shape and 0 off-fret in all.
 
+
+### The hand that twisted in the first bend (2026-12-03)
+
+From the user's play, the same passage (41.5 s, where the bends on 12 and 15 start right after a slide down from
+fret 22): the palm twisted from one side to the other in the middle of the first bend (-17° to +29° within four
+frames). Past the heel the hand has the high grip, and `Brace = Bracing × (1 - High)`: the high grip lingered for
+0.3 s and let go over 0.3 s more, so the thumb's brace for the bend at 41.49 came on from 41.55 to 41.8, during
+the bend, and the palm's fit went from its unbraced answer to its braced one. A lingering grip now lets go in time
+for the next push that needs the brace (`HandMotion.Gripping`, `braces`): the hand turns into the braced posture
+between 41.27 and 41.45, as it arrives, and holds it through the bends. In the plan, so in both variants.
