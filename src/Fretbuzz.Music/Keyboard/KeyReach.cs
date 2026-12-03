@@ -28,7 +28,7 @@ public sealed record KeyReach
         new(1, 1, 1, 2, 2, 4), new(1, 1, 3, 4, 5, 7),
         new(1, 1, 1, 2, 3, 5),
     ];
-    private static readonly int[] First = [0, 0, 4, 7, 9];
+    private static readonly int[] First = [0, 4, 7, 9];
 
     public HandSize Size { get; private init; } = HandSize.Medium;
     private readonly Span[] _spans = Medium;
