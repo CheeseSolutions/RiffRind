@@ -79,7 +79,13 @@ internal static class AppWindow
         {
             screens.Push(new ProfilesScreen(shell));
             var seated = app.Settings.Seats.Count > 0 ? app.Settings.Seats[0] : null;
-            screens.Push(new LookScreen(shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, seated?.Gear.Id ?? app.Settings.Machine.Gears.FirstOrDefault()?.Id));
+            var lookGear = seated?.Gear ?? app.Settings.Machine.Gears.FirstOrDefault();
+            screens.Push(Panels.InstrumentUi.LookScreen(lookGear?.Instrument.Kind ?? Music.InstrumentKind.Guitar, shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, lookGear?.Id));
+        }
+        if (startScreen == "keyslook")
+        {
+            screens.Push(new ProfilesScreen(shell));
+            screens.Push(Panels.InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, app.Settings.Profiles[0].Id, null));
         }
         if (startScreen is "latency" or "guitar" or "folders")
             screens.Push(new SetupScreen(shell, startScreen switch { "latency" => SetupScreen.Step.Latency, "guitar" => SetupScreen.Step.Instrument, _ => SetupScreen.Step.Songs }));

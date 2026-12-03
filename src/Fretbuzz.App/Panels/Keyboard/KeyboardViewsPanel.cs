@@ -28,6 +28,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
     private ViewSettings? _settingsOf;
     private Gear? _gearOf;
     private int _baseOf = -1;
+    private Music.HandSize? _handOf;
 
     public KeyboardViewsPanel(ShellContext shell)
     {
@@ -50,14 +51,14 @@ internal sealed class KeyboardViewsPanel : IPartViews
 
     public void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear)
     {
-        Apply(profile.View, gear);
+        Apply(profile.View, profile.Hand, gear);
         if (pixels.H < 16) return;
         _view.Draw(_target, (int)pixels.W, (int)pixels.H, chart, time);
         ui.Draw.Image(_target.Texture, pixels, Vector4.One);
     }
 
     /// <summary>The player's settings and their gear in the view's terms, when they changed (records are replaced on a change).</summary>
-    private void Apply(ViewSettings view, Gear? gear)
+    private void Apply(ViewSettings view, Music.HandSize? hand, Gear? gear)
     {
         var pc = _shell.PcKeys;
         // Whose keys are shown held: the seat's that plays this gear.
@@ -68,8 +69,11 @@ internal sealed class KeyboardViewsPanel : IPartViews
         _options.Pressed = seat >= 0 ? _shell.App.Notes.Of(seat).Keys : null;
         var onPc = gear is { Keys.Device: NoteDevices.PcKeyboard };
         var rows = onPc ? pc.Base : -1;
-        if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(gear, _gearOf) && rows == _baseOf) return;
-        (_settingsOf, _gearOf, _baseOf) = (view, gear, rows);
+        if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(gear, _gearOf) && rows == _baseOf && hand == _handOf) return;
+        (_settingsOf, _gearOf, _baseOf, _handOf) = (view, gear, rows, hand);
+        _options.Hands = view.Keyboard.GhostHands;
+        _options.FingerNumbers = view.Keyboard.FingerNumbers;
+        _options.HandSize = (float)Music.HandSizes.Scale(hand ?? Music.HandSize.Medium);
         _options.NoteSpeed = view.NoteSpeed;
         _options.Theory = view.Theory != TheoryLabels.Off;
         _options.HideNotes = view.HideNotes;

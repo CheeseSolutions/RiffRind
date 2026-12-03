@@ -20,7 +20,7 @@ internal sealed class ShellContext
     private IReadOnlyList<string?>? _loadingParts;
     private bool _loadingPractice;
 
-    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys, Keyboard.PcKeyboard pcKeys)
+    public ShellContext(AppHost app, Gui ui, ScreenStack screens, GameWindow window, Font font, KeyTimes keys, App.Keyboard.PcKeyboard pcKeys)
     {
         Keys = keys;
         PcKeys = pcKeys;
@@ -42,7 +42,7 @@ internal sealed class ShellContext
     /// <summary>Key presses with the time they happened (latency tests tap with a key).</summary>
     public KeyTimes Keys { get; }
     /// <summary>The computer's keyboard as a note device.</summary>
-    public Keyboard.PcKeyboard PcKeys { get; }
+    public App.Keyboard.PcKeyboard PcKeys { get; }
     /// <summary>Set by a screen to close the app.</summary>
     public bool Quit { get; set; }
     /// <summary>--seek: where the next opened song starts (seconds).</summary>

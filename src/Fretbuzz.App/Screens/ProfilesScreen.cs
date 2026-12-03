@@ -104,6 +104,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
                 if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
             shell.Screens.Push(new LookScreen(shell, p.Id, gear));
         }
+        // The keyboard's: ghost hands, finger numbers, what is written on the keys.
+        if (ui.Button(shell.T("profiles.keyslook"))) shell.Screens.Push(Panels.InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, p.Id, null));
         var colorBlind = p.Guitar.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { Guitar = p.Guitar with { ColorBlindStrings = colorBlind } });
 

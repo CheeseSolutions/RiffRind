@@ -50,6 +50,10 @@ public sealed record KeyboardViewSettings
     public bool OctaveNames { get; set; } = true;
     /// <summary>Played on the computer's keys: each key's letter on the key it plays.</summary>
     public bool KeyLetters { get; set; } = true;
+    /// <summary>Translucent hands that play the chart with the fingering planned for it (docs/keyboard-hands.md).</summary>
+    public bool GhostHands { get; set; } = true;
+    /// <summary>Every note's finger (1 the thumb to 5) on its bar and over the ghost fingertips.</summary>
+    public bool FingerNumbers { get; set; } = true;
 }
 
 /// <summary>

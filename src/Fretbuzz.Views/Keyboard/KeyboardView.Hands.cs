@@ -175,7 +175,7 @@ public sealed partial class KeyboardView : IHandProbe
         var bends = state.Bends;
         (bends[0], bends[1], bends[2], bends[3]) = (posture.Thumb.Radial, posture.Thumb.Palmar, posture.Thumb.Knuckle, posture.Thumb.End);
         for (var f = 0; f < 4; f++) (bends[4 + 4 * f], bends[5 + 4 * f], bends[6 + 4 * f], bends[7 + 4 * f]) = (posture[f].Spread, posture[f].Knuckle, posture[f].Middle, posture[f].End);
-        (bends[20], bends[21], bends[22], bends[23]) = (place.W / TurnArm, place.X / TurnArm, place.Y / TurnArm, place.Z / TurnArm);
+        (bends[20], bends[21], bends[22], bends[23]) = (place.W / TurnArm, place.X / TurnArm, place.Z / TurnArm, place.Y / TurnArm);
     }
 
     /// <summary>Where the digits' tips are for a pose, and how much each has to be there.</summary>

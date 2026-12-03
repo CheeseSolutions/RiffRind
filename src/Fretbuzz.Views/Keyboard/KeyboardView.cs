@@ -35,7 +35,7 @@ public sealed partial class KeyboardView : IChartView
     private const float WhiteLength = 4.0f, WhiteHeight = 0.6f, BlackLength = WhiteLength - (float)(KeyLayout.WhiteFrontMm / KeyLayout.WhiteMm),
         BlackRise = (float)(KeyLayout.BlackRiseMm / KeyLayout.WhiteMm), Travel = (float)(KeyLayout.TravelMm / KeyLayout.WhiteMm);
     /// <summary>How much further down the camera looks with the hands shown (in white key widths): the wrists are in the picture.</summary>
-    private const float HandRoom = 1.4f;
+    private const float HandRoom = 2.2f;
     /// <summary>A bar's height, and the least length a short note is drawn with (world units).</summary>
     private const float BarHeight = 0.045f, MinBar = 0.16f;
     private float Bar => BarHeight * _far;

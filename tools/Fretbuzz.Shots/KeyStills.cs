@@ -38,6 +38,23 @@ internal static class KeyStills
         }
     }
 
+    /// <summary>A part's ghost hands measured over the whole song, the left hand then the right (<see cref="Fretbuzz.Shots.HandCheck"/>).</summary>
+    public static void Check(string[] args, Renderer renderer, Font font, RenderTarget target, Fretbuzz.Songs.Song song, string? partName)
+    {
+        using var view = new KeyboardView(renderer, font) { Options = Options() };
+        var part = song.Parts.FirstOrDefault(p => p.Name == partName) ?? song.Parts[0];
+        var chart = ChartFactory.Make(song, part);
+        var length = Math.Max(song.Length, chart.Sounds.Length > 0 ? chart.Sounds[^1].End + 2 : 0);
+        foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
+        {
+            if (!KeyHands.Of(chart).Motion.Plays(hand)) continue;
+            view.ProbeHand = hand;
+            var name = hand == KeyHand.Left ? "left" : "right";
+            Console.WriteLine($"== the {name} hand ==");
+            Fretbuzz.Shots.HandCheck.Run(args, view, null, t => view.Draw(target, 320, 180, chart, t), $"{song.Info.Title} / {part.Name}", length, Fretbuzz.Shots.HandCheck.Words.Keyboard(name));
+        }
+    }
+
     public static void Write(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height)
     {
         using var view = new KeyboardView(renderer, font);

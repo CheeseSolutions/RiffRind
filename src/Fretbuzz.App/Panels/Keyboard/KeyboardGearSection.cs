@@ -49,6 +49,9 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
         var size = Math.Max(0, Array.FindIndex(KeyLayout.Sizes, s => s.Keys == gear.Keyboard.Count));
         if (ui.Choice(T("keys.size.label"), ref size, _sizes))
             settings.Set(gear with { Keyboard = gear.Keyboard with { Count = KeyLayout.Sizes[size].Keys, Lowest = KeyLayout.Sizes[size].Lowest } });
+        // How the keys look to whoever plays this keyboard: ghost hands, finger numbers.
+        if (ui.Button(T("keys.look")))
+            shell.Screens.Push(InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));
         if (gear.Keys.Device != NoteDevices.PcKeyboard) return;
 
         // The computer's rows: which key plays what (named as on a US layout; the keys count by their place).

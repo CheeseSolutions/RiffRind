@@ -57,6 +57,14 @@ internal static class InstrumentUi
         _ => throw new NotSupportedException($"No views for instruments of kind {kind}."),
     };
 
+    /// <summary>The page where a player sets how an instrument's chart looks, with a preview: the profile's view
+    /// and, for a guitar, the gear's neck.</summary>
+    public static IScreen LookScreen(InstrumentKind kind, ShellContext shell, string profileId, string? gearId) => kind switch
+    {
+        InstrumentKind.Keyboard => new Screens.Keyboard.KeyboardLookScreen(shell, profileId, gearId),
+        _ => new Screens.Guitar.LookScreen(shell, profileId, gearId),
+    };
+
     public static IGearSection GearSection(InstrumentKind kind, ShellContext shell) => kind switch
     {
         InstrumentKind.Guitar => new GuitarGearSection(shell),

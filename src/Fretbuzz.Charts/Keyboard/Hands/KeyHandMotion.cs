@@ -59,6 +59,9 @@ public sealed class KeyHandMotion
     /// <summary>A hand appears this long before it plays and is gone this long after; a pause shorter than
     /// <see cref="Stays"/> it waits out where it is. [EST]</summary>
     private const double Appears = 1.2, Leaves = 1.5, Stays = 5;
+    /// <summary>How far from its place in a five-finger position a finger plays without the hand moving, and how far
+    /// under the hand the thumb does (millimetres). [EST]</summary>
+    private const float FingerGives = 0.5f * (float)KeyLayout.WhiteMm, ThumbUnder = 3f * (float)KeyLayout.WhiteMm;
 
     private readonly Hold[][][] _holds = [new Hold[KeyFinger.Count][], new Hold[KeyFinger.Count][]];
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
@@ -80,7 +83,8 @@ public sealed class KeyHandMotion
         {
             var perFinger = new List<Hold>[KeyFinger.Count];
             for (var f = 0; f < perFinger.Length; f++) perFinger[f] = [];
-            var moments = new List<(double Time, float Home, int Count)>();
+            // Per moment: the furthest the hand's home may be either way for its fingers to be at their keys.
+            var moments = new List<(double Time, float Least, float Most, float Natural, int Count)>();
             for (var i = 0; i < sounds.Length; i++)
             {
                 if (fingering.Hands[i] != hand || fingering.Fingers[i] == 0 || HandSplit.KeyOf(sounds[i]) is not { } key) continue;
@@ -91,10 +95,18 @@ public sealed class KeyHandMotion
                 var black = KeyLayout.IsBlack(key);
                 var along = (float)(KeyLayout.Along(key) * KeyLayout.WhiteMm);
                 perFinger[finger - 1].Add(new Hold(sounds[i].Time, Math.Max(end, sounds[i].Time + HandTiming.Touch), key, along, (float)KeyTouch.Depth(black, finger), black ? (float)KeyLayout.BlackRiseMm : 0));
+                // Where the hand is for this finger to be on its key: about its place in a five-finger position; the
+                // thumb also from under the hand (it passes under before the hand follows, and the hand goes over it).
                 var home = along - Offset(hand, finger);
+                var out_ = hand == KeyHand.Right ? 1 : -1;
+                var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * FingerGives) : (home - FingerGives, home + FingerGives);
+                var (least, most) = (Math.Min(a, b), Math.Max(a, b));
                 if (moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together)
-                    moments[^1] = (moments[^1].Time, (moments[^1].Home * moments[^1].Count + home) / (moments[^1].Count + 1), moments[^1].Count + 1);
-                else moments.Add((sounds[i].Time, home, 1));
+                {
+                    var was = moments[^1];
+                    moments[^1] = (was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1);
+                }
+                else moments.Add((sounds[i].Time, least, most, home, 1));
             }
             for (var f = 0; f < perFinger.Length; f++)
             {
@@ -112,7 +124,14 @@ public sealed class KeyHandMotion
                 _holds[Side(hand)][f] = [.. holds];
             }
             _times[Side(hand)] = [.. moments.Select(m => m.Time)];
-            _homes[Side(hand)] = [.. moments.Select(m => m.Home)];
+            // The hand stays where it is as long as its fingers get to their keys from there.
+            var homes = new float[moments.Count];
+            for (var m = 0; m < homes.Length; m++)
+            {
+                var (_, least, most, natural, _) = moments[m];
+                homes[m] = m == 0 || least > most ? natural : Math.Clamp(homes[m - 1], least, most);
+            }
+            _homes[Side(hand)] = homes;
         }
     }
 
@@ -125,23 +144,25 @@ public sealed class KeyHandMotion
         var side = Side(hand);
         var times = _times[side];
         if (times.Length == 0) { pose = default; return; }
-        // Where the hand is at home: at its last moment's place, moving to the next one's when that comes.
         var m = Last(times, time);
-        var homes = _homes[side];
-        float home;
-        if (m < 0) home = homes[0];
-        else if (m + 1 >= times.Length) home = homes[m];
-        else
-        {
-            var (from, to) = HandTiming.Move(times[m] + HandTiming.Touch, times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
-            home = float.Lerp(homes[m], homes[m + 1], Ease(time, from, to));
-        }
+        var home = Home(side, time);
         pose.Home = home;
         // How much of it is there: from a little before it plays to a little after; short pauses it waits out.
         var since = m < 0 ? double.PositiveInfinity : time - LastEnd(side, time);
         var until = m + 1 < times.Length ? times[m + 1] - time : double.PositiveInfinity;
         pose.Presence = since + until < Stays ? 1 : Math.Max((float)Easing.Smooth(1 - (since - Leaves / 2) / (Leaves / 2)), (float)Easing.Smooth(1 - (until - Appears / 2) / (Appears / 2)));
-        for (var f = 0; f < KeyFinger.Count; f++) Finger(_holds[side][f], time, home + Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
+        for (var f = 0; f < KeyFinger.Count; f++) Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
+    }
+
+    /// <summary>Where the hand is at home: at its last moment's place, moving to the next one's when that comes.</summary>
+    private float Home(int side, double time)
+    {
+        var (times, homes) = (_times[side], _homes[side]);
+        var m = Last(times, time);
+        if (m < 0) return homes[0];
+        if (m + 1 >= times.Length) return homes[m];
+        var (from, to) = HandTiming.Move(times[m] + HandTiming.Touch, times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
+        return float.Lerp(homes[m], homes[m + 1], Ease(time, from, to));
     }
 
     /// <summary>When the hand's fingers were all up last before <paramref name="time"/> (the time itself while one is down).</summary>
@@ -158,10 +179,15 @@ public sealed class KeyHandMotion
         return last;
     }
 
-    /// <summary>One finger: on its key, on its way between two, or with the hand at <paramref name="homeAlong"/>.</summary>
-    private static void Finger(Hold[] holds, double time, float homeAlong, float homeDepth, ref KeyFingerPose pose)
+    /// <summary>
+    /// One finger: on its key, on its way between two, or with the hand (<paramref name="offset"/> from its
+    /// <paramref name="home"/>). A finger on its key stays on the key wherever the hand goes; off it, it goes with
+    /// the hand, and its way from one key to the next is a way within the hand (from where it was in the hand as it
+    /// let go to where it is in the hand as it strikes): a finger doesn't set off for a key the hand hasn't gone to.
+    /// </summary>
+    private void Finger(int side, Hold[] holds, double time, float home, float offset, float homeDepth, ref KeyFingerPose pose)
     {
-        pose = new KeyFingerPose { Along = homeAlong, Depth = homeDepth, Lift = Hover, Key = -1 };
+        pose = new KeyFingerPose { Along = home + offset, Depth = homeDepth, Lift = Hover, Key = -1 };
         if (holds.Length == 0) return;
         var h = Last(holds, time + HandTiming.Strike + Fall);
         var was = h >= 0 ? holds[h] : default;
@@ -189,8 +215,9 @@ public sealed class KeyHandMotion
         var due = hasTo ? to.Start - HandTiming.Strike - Fall : double.PositiveInfinity;
         // With long to wait it goes back to the hand, and to its key in time.
         var idle = due - free > HandTiming.Idle + HandTiming.Approach;
-        float fromAlong = hasFrom ? from.Along : homeAlong, fromDepth = hasFrom ? from.Depth : homeDepth, fromRise = hasFrom ? from.Rise : 0;
-        float toAlong = hasTo ? to.Along : homeAlong, toDepth = hasTo ? to.Depth : homeDepth, toRise = hasTo ? to.Rise : 0;
+        // (Places within the hand.)
+        float fromAlong = hasFrom ? from.Along - Home(side, free) : offset, fromDepth = hasFrom ? from.Depth : homeDepth, fromRise = hasFrom ? from.Rise : 0;
+        float toAlong = hasTo ? to.Along - Home(side, to.Start) : offset, toDepth = hasTo ? to.Depth : homeDepth, toRise = hasTo ? to.Rise : 0;
         float way, placed;
         if (!hasTo) (way, placed) = (Ease(time, free, free + HandTiming.Approach), 1 - Ease(time, free, free + HandTiming.Approach));
         else if (!hasFrom || idle)
@@ -198,17 +225,17 @@ public sealed class KeyHandMotion
             // Home in between: away from the key it left, then to the one it goes to.
             var leaving = hasFrom ? Ease(time, free, free + HandTiming.Approach) : 1;
             var arriving = Ease(time, due - HandTiming.Approach, due);
-            (fromAlong, fromDepth, fromRise) = (float.Lerp(fromAlong, homeAlong, leaving), float.Lerp(fromDepth, homeDepth, leaving), float.Lerp(fromRise, 0, leaving));
+            (fromAlong, fromDepth, fromRise) = (float.Lerp(fromAlong, offset, leaving), float.Lerp(fromDepth, homeDepth, leaving), float.Lerp(fromRise, 0, leaving));
             (way, placed) = (arriving, Math.Max(1 - leaving, arriving));
         }
         else
         {
-            var (start, end) = HandTiming.Move(free, due, Travel(to.Along - from.Along));
+            var (start, end) = HandTiming.Move(free, due, Travel(toAlong - fromAlong));
             (way, placed) = (Ease(time, start, end), 1);
         }
         pose = new KeyFingerPose
         {
-            Along = float.Lerp(fromAlong, toAlong, way), Depth = float.Lerp(fromDepth, toDepth, way), Rise = float.Lerp(fromRise, toRise, way),
+            Along = home + float.Lerp(fromAlong, toAlong, way), Depth = float.Lerp(fromDepth, toDepth, way), Rise = float.Lerp(fromRise, toRise, way),
             // (Over the keys in an arc, higher the further it goes.)
             Lift = Hover + Arc * MathF.Min(1, MathF.Abs(toAlong - fromAlong) / (2 * (float)KeyLayout.WhiteMm)) * MathF.Sin(MathF.PI * way),
             Placed = placed, Key = hasTo && way > 0.5f ? to.Key : hasFrom && way <= 0.5f && !idle ? from.Key : -1,
