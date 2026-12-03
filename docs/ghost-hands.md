@@ -857,3 +857,35 @@ in its fret and back (Hurricane's power chords: the index by about 0.1, flick 0.
 landing fingers their say early was tried and made Wanted Dead or Alive worse (a finger changing string within a
 fret lost its room for two frames); it needs the plan to say which fingers are about to press where.
 
+**Second verdicts (2026-12-03).** Two moments the user called real glitches, and what each was:
+
+- *191.53 s (flick 0.096, the index): a pressed fingertip shifts in its fret for two frames.* The little finger
+  lifts, the ring finger isn't down yet, and for those frames the index is the only finger pressing: the others
+  lost their say in where the fingertips meet (`Say` counted only pressing fingers while one presses), so the
+  index went to where it would stand alone, and back. The same thing as a chord's fingers landing one after the
+  other (the open item above). `Say` now counts every finger that is where its own notes have it, pressing or
+  not; one only kept beside the hand (`FingerPose.Kept`: moved from its own fret by `HandMotion.At`) keeps the
+  old little say. A finger on its way between two frets is `FingerPose.Passing`: it claims no room
+  (`MakesRoom`) but keeps its say, so the meeting place moves over smoothly with it. 191.53 s: 0.096 → 0.061;
+  the power chord at 140.15 s: 0.133 → 0.088.
+- *252.30 s (palm step 0.52): the hand turns back at the 9th fret, then leaps to the 12th.* The thumb's brace for
+  the bend at the 14th fret set over the 0.4 s before it, where the hand still was; the turn and the leap were
+  two moves. The brace now sets as the hand leaves for the bend's position, not before
+  (`HandMotion.Bracing`): the palm is still until the leap. The leap itself stays (the chart gives it 0.12 s).
+
+The four songs with both (before this round → after; out of shape and off-fret 0 throughout):
+
+| | Jerks | Starts and stops | Snaps | Twitches | Flicks ≥ 0.12 | Palm brought up, frames |
+|---|---|---|---|---|---|---|
+| Hurricane, lead | 1169 → 1123 | 36 → 42 | 97 → 93 | 48 → 40 | 11 → 10 | 252 → 221 |
+| Money for Nothing, fingers | 1683 → 1760 | 51 → 31 | 267 → 244 | 126 → 136 | 34 → 24 | 282 → 242 |
+| Wanted Dead or Alive (GP) | 476 → 462 | 0 → 0 | 90 → 85 | 19 → 24 | 0 → 0 | 17 → 20 |
+| Dust in the Wind, fingers | 105 → 59 | 1 → 0 | 43 → 34 | 12 → 2 | 1 → 0 | 24 → 9 |
+
+Not better everywhere: Hurricane has more starts and stops, Money for Nothing more jerks and twitches, Wanted
+Dead or Alive more twitches. The user also saw hops that look like wrong fingerings; which ones wasn't said. The
+lint's one candidate among the films is 261.05 s (the 15th fret on the B string under the little finger half a
+second after the ring finger bent it there): keeping the ring finger was tried (`Restruck` across one note on
+another string) and dropped, it then took the G string's 15th fret too and the sample's lint got worse (tucked
+178 → 189).
+

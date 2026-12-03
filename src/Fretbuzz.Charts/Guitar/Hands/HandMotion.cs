@@ -16,10 +16,13 @@ public struct FingerPose
     public float Press;
     /// <summary>0: nowhere to be (it hangs where a relaxed hand has it), 1: at <see cref="Fret"/> and <see cref="String"/>.</summary>
     public float Placed;
-    /// <summary>How far it is from the frets of its own notes (the last one's and the next one's): on its way between
-    /// them, or kept beside the hand's other fingers (0: at one of them; 1: a fret or more from both). Such a finger
-    /// is only passing: it claims no room in the fret it is over.</summary>
+    /// <summary>How far it is kept from where its own notes have it, beside the hand's other fingers instead (0: where
+    /// its notes have it, on one, on its way to one or waiting over it; 1: a fret or more from there). Such a finger
+    /// has no place of its own: it says nothing about where the hand's fingertips are.</summary>
     public float Kept;
+    /// <summary>On its way between two notes: how far it is from the frets of both (0: at one of them; 1: a fret or
+    /// more from either). Like a kept finger it claims no room in the fret it is over.</summary>
+    public float Passing;
     /// <summary>How many strings further toward the hand's side the finger lies across (a barre), 0: only its tip presses.</summary>
     public float Barre;
     /// <summary>0: behind the fret, as a note is pressed; 1: over the fret wire itself, where a natural harmonic is touched.</summary>
@@ -242,7 +245,7 @@ public sealed class HandMotion
                 var (low, high) = g > f ? (frets[g] - (g - f) - Stretched, frets[g]) : (frets[g], frets[g] + (f - g) + Stretched);
                 pose[f].Fret += (Math.Clamp(pose[f].Fret, low, high) - pose[f].Fret) * firm;
             }
-            pose[f].Kept = Math.Clamp(pose[f].Kept + MathF.Abs(pose[f].Fret - frets[f]), 0, 1);
+            pose[f].Kept = Math.Clamp(MathF.Abs(pose[f].Fret - frets[f]), 0, 1);
         }
         // The picking hand on the neck: there for a whole visit, one smooth way there and one back.
         pose.Tap = default;
@@ -308,14 +311,21 @@ public sealed class HandMotion
     /// over this long once it ends: the next thing it plays finds it free. [EST]</summary>
     private const double BraceSets = 0.4, BraceLets = 0.25;
 
-    /// <summary>How much the thumb braces a push at <paramref name="time"/>, from the pushes in time order.</summary>
-    private static float Bracing(GripSpan[] spans, double time)
+    /// <summary>How much the thumb braces a push at <paramref name="time"/>, from the pushes in time order. The hand
+    /// closes round the neck where it pushes: with a shift to there on the way, it closes as it goes, not before it
+    /// leaves (it turned for the bend at the 9th fret and then leapt to the 12th).</summary>
+    private float Bracing(GripSpan[] spans, double time)
     {
         if (spans.Length == 0) return 0;
         var i = GuitarChart.LowerBound(spans, time, static s => s.To);
         var most = 0.0;
         for (var k = Math.Max(0, i - 1); k <= i && k < spans.Length; k++)
-            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - (spans[k].From - BraceSets)) / BraceSets), 1 - Ease((time - spans[k].To) / BraceLets)));
+        {
+            var sets = spans[k].From - BraceSets;
+            var p = GuitarChart.LowerBound(_positions, spans[k].From + 1e-6, static x => x.Time) - 1;
+            if (p >= 1 && _positions[p].Time > sets) sets = Math.Max(sets, Math.Min(ShiftOver(_positions[p - 1], _positions[p]).From, spans[k].From - 0.02));
+            most = Math.Max(most, spans[k].Degree * Math.Min(Ease((time - sets) / (spans[k].From - sets)), 1 - Ease((time - spans[k].To) / BraceLets)));
+        }
         return (float)most;
     }
 
@@ -441,7 +451,7 @@ public sealed class HandMotion
                     String = on.String + (next.String - on.String) * u,
                     Press = 1 - lifted,
                     Placed = 1,
-                    Kept = Math.Clamp(Math.Abs(next.Fret - fret) * MathF.Min(along, 1 - along), 0, 1),
+                    Passing = Math.Clamp(Math.Abs(next.Fret - fret) * MathF.Min(along, 1 - along), 0, 1),
                     Barre = float.Lerp(on.Across * (1 - lifted), next.Across, u),
                     // (In quick playing a finger keeps close to the strings: the full arc needs a calm change.)
                     Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1) * (float)Math.Max(0.2, Calmness(next.Start - on.Start, QuickHop, CalmHop)),

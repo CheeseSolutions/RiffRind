@@ -564,19 +564,23 @@ public sealed partial class HighwayView
 
     /// <summary>How much finger <paramref name="f"/> makes room in its fret for finger <paramref name="g"/>: all of
     /// it for one that is over the same fret, as far as that one is there. But a finger that presses makes room only
-    /// for one that is there for a note of its own, not for one only kept beside the hand (<see cref="FingerPose.Kept"/>):
+    /// for one that is there for a note of its own, not for one only kept beside the hand or on its way through
+    /// (<see cref="FingerPose.Kept"/>, <see cref="FingerPose.Passing"/>):
     /// a fingertip on its note isn't moved along its fret by fingers passing over it (the free fingers arriving
     /// after a slide pushed the sliding finger back in its fret, and let it go again).</summary>
     private float MakesRoom(int f, int g)
     {
         ref readonly var finger = ref _handPose[f];
         ref readonly var other = ref _handPose[g];
-        return (float)Easing.Smooth(other.Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - finger.Fret), 0, 1) * (1 - finger.Press * other.Kept * (1 - other.Press));
+        return (float)Easing.Smooth(other.Placed) * Math.Clamp(1.5f - 2 * MathF.Abs(other.Fret - finger.Fret), 0, 1) * (1 - finger.Press * Math.Clamp(other.Kept + other.Passing, 0, 1) * (1 - other.Press));
     }
 
-    /// <summary>How much a finger says where the hand is: all of it pressing, a little on its way to its place, and
-    /// that only while no finger presses (<paramref name="pressing"/>: the hand's firmest finger).</summary>
-    private static float Say(in FingerPose finger, float pressing) => finger.Placed * (finger.Press + 0.15f * (1 - finger.Press) * (1 - pressing));
+    /// <summary>How much a finger says where the hand is: all of it where its own notes have it, pressing or not (the
+    /// fingers of a chord come down one after the other, and a finger lifts for a moment between two notes: the
+    /// hand's fingertips don't shift for that); one only kept beside the hand (<see cref="FingerPose.Kept"/>) a
+    /// little, and that only while no finger presses (<paramref name="pressing"/>: the hand's firmest finger).</summary>
+    private static float Say(in FingerPose finger, float pressing) =>
+        finger.Placed * (finger.Press + (1 - finger.Press) * float.Lerp(1, 0.15f * (1 - pressing), finger.Kept));
 
     private void DrawHands(GuitarChart chart)
     {
