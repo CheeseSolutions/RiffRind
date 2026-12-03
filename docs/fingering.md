@@ -884,3 +884,16 @@ Hurricane's lead `Shots --check`: 0 out of shape / 0 off-fret / 1031 jerks / 88 
 (71.00 % per fret: the plan's fingers are the same). Test `A_finger_rolls_to_the_string_beside_it_at_its_fret`.
 Stills of the run only (`Shots --song <Hurricane> --at 43.54,43.58,43.60,43.62,43.66`), not seen in play.
 
+**A one-frame kick of the hand at Hurricane's first muted note** (2026-12-03, seen by the user in play; 29.83 s,
+just after the dead note at 29.65 s, where the index comes behind the ring finger's bend). The palm is an average
+over ±150 ms, but it is brought nearer its place at once when a pressing finger would be more than `PalmShort`
+short of its string. Here the index, a bend's helper squeezed into the fret behind another helper, doesn't get
+to its place even with the palm at its own place: the moment it pressed (within one frame), the palm leapt all the
+way there (0.16 units toward the camera), which helped nothing, and came back over the next frames. The catch-up now
+counts from how far short the fingers are with the palm at its place: it only moves the palm as far as that brings
+a finger nearer. The frame's move is 0.08 now, among 0.03 before and 0.01 after: **halved, not gone** (the finger's
+press still comes on within a frame, and the catch-up answers it). Hurricane's lead `Shots --check`: 0 / 0 / 1017
+jerks / 88 starts or stops / 130 snaps (1031 / 88 / 132); Money for Nothing with the fingers 1429 / 67 / 252
+(1453 / 76 / 258); Wanted Dead or Alive 434 / 5 / 82 (435 / 5 / 82). `Shots --song <file> --check --trace` lists
+the knuckles' move per frame.
+

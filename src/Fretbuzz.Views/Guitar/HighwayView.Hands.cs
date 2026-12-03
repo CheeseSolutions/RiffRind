@@ -1088,14 +1088,17 @@ public sealed partial class HighwayView
         }
         var turned = 0f;
         var along0 = was ? 0f : 1f;
-        if (along0 < 1 && Behind(along0, wanted, presses, out frame, ref knuckles, ref turned) > PalmShort * scale)
+        // (Counted from how far they are with the palm at its place: a finger that doesn't get to its string even
+        // then isn't helped by the palm leaping there, and the leap is a jerk.)
+        var allowed = along0 < 1 ? Behind(1, wanted, presses, out frame, ref knuckles, ref turned) + PalmShort * scale : 0;
+        if (along0 < 1 && Behind(along0, wanted, presses, out frame, ref knuckles, ref turned) > allowed)
         {
             // (As far behind as they still reach, found between where it would be and its place.)
             float tooFar = along0, near = 1;
             for (var i = 0; i < 5; i++)
             {
                 var mid = (tooFar + near) / 2;
-                if (Behind(mid, wanted, presses, out frame, ref knuckles, ref turned) > PalmShort * scale) tooFar = mid; else near = mid;
+                if (Behind(mid, wanted, presses, out frame, ref knuckles, ref turned) > allowed) tooFar = mid; else near = mid;
             }
             along0 = near;
         }
