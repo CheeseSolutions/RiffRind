@@ -114,7 +114,7 @@ public sealed class HandMotion
     private const double PullLoad = 0.07, PullSnap = 0.035, PullBack = 0.2;
     private const float PullLoaded = 0.4f;
     /// <summary>From one note of a finger to its next on another string: this soon it hardly lifts, this late it arcs fully.</summary>
-    private const double QuickHop = 0.2, CalmHop = 0.5;
+    private const double QuickHop = 0.2;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
     private const double Approach = HandTiming.Approach;
     /// <summary>A free finger is at most a fret per finger and this much from a pressing one, and this far behind the
@@ -322,7 +322,7 @@ public sealed class HandMotion
                 // (The same place again, or the same fret with more or fewer strings under the finger: it stays down.)
                 again = next.Fret == on.EndFret && next.Wire == on.Wire && next.Light == on.Light
                     && next.String <= on.String + on.Across + 0.5f && on.String <= next.String + next.Across + 0.5f;
-                (due, quickest) = (next.Start - Lead(next), Travel(next.Fret - on.EndFret, next.String - on.String));
+                (due, quickest) = (next.Start - Lead(next), Way(on, next));
                 // (Rushed to its next note, it is off this one sooner: half a touch.)
                 rushed = due - (on.Start + Touch) < quickest;
                 if (again) release = Math.Min(release, next.Start);
@@ -398,6 +398,7 @@ public sealed class HandMotion
             }
             if (engaged && time < Math.Min(go, across))
             {
+                if (Rolls(on, holds[n])) lifted = 0;
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1, Barre = on.Across * (1 - lifted), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick };
                 return;
             }
@@ -406,6 +407,14 @@ public sealed class HandMotion
                 // On its way to the next note, then waiting over it: it prepares.
                 ref readonly var next = ref holds[n];
                 float along = (float)Ease((time - go) / (there - go)), u = (float)Ease((time - across) / (over - across));
+                // (To the string beside it at its fret it rolls: the tip goes over pressed, it never leaves the strings.
+                // Drawn as one fingertip, not as a finger laid across both: for the moment it is on both, a bar
+                // across two strings would read as a barre.)
+                if (Rolls(on, next))
+                {
+                    pose = new FingerPose { Fret = fret, String = on.String + (next.String - on.String) * u, Press = 1, Placed = 1, Pick = on.Pick + (next.Pick - on.Pick) * u };
+                    return;
+                }
                 pose = new FingerPose
                 {
                     Fret = fret + (next.Fret - fret) * along,

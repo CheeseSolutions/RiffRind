@@ -151,6 +151,24 @@ public class HandMotionTests
             Assert.True(At(riff, t)[0].Barre < 0.01f, $"the riff's finger lies across at {t:0.00}");
     }
 
+    /// <summary>To the string beside it at the same fret a finger rolls: it stays on the strings all the way, as one
+    /// fingertip (no bar across both). To another fret, or two strings away, it lifts.</summary>
+    [Fact]
+    public void A_finger_rolls_to_the_string_beside_it_at_its_fret()
+    {
+        var roll = Chart(new(1, 4, 12) { Finger = 1 }, new(1.3, 3, 12) { Finger = 1 });
+        var hop = Chart(new(1, 4, 12) { Finger = 1 }, new(1.3, 2, 12) { Finger = 1 });
+        var lifted = 1f;
+        for (var t = 1.0; t <= 1.3; t += 0.005)
+        {
+            var pose = At(roll, t)[0];
+            Assert.True(pose.Press > 0.99f && pose.Lift < 0.01f && pose.Barre < 0.01f, $"off the strings or laid across at {t:0.000}");
+            Assert.InRange(pose.String, 2.99f, 4.01f);
+            lifted = MathF.Min(lifted, At(hop, t)[0].Press);
+        }
+        Assert.True(lifted < 0.1f, "two strings away is no roll");
+    }
+
     [Fact]
     public void A_finger_stays_planted_then_relaxes()
     {

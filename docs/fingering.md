@@ -867,3 +867,20 @@ highlight, on a fingertip drawn solid a white block. It has a nail's shape now f
 shader: narrower than the finger, its base curved) and is a plate a little lighter than the skin (50 % toward the
 nail's colour). Seen in stills of the picking hand in both facings and of the fretting hand, not in play.
 
+**The index walking between two strings at one fret** (2026-12-03, looked into after `LieAcross` went). In the
+pull-off run after Hurricane's solo lick (43.4 to 44.4 s: 15 to 12 on each string down the box) the index lifted off,
+arced over and came down on each next string, pressing only at the pulled-off note itself: `PlantAhead` could not
+have it down earlier because a change of string counted as a lift and a landing (135 ms). A hand rolls the fingertip
+over there (section 4b, "Barres"). Now a change to the string beside it at the same fret, between notes closer
+together than a calm change of string (`HandTiming.CalmHop`, 0.5 s), is a roll (`HandTiming.Rolls`, `RollOver`
+60 ms, `Way`): the finger stays pressed and its tip goes over. It is drawn as one fingertip all the way, not as a
+finger laid across both strings: the first version did that for the moment in between, and the bar across two
+strings flashed up as the barre the user had asked to be rid of (and joints snapped: 230 frames). Not a roll:
+barres, harmonics, dead notes, slides, a bend's helper, a hammered arrival, a finger that pulls off, a string a
+lower note wants; with more time the finger is lifted and placed anew as before. The index is planted 29 ms before
+each pull-off of that run now (not at the first note of the pair: it is on the string before until then).
+Hurricane's lead `Shots --check`: 0 out of shape / 0 off-fret / 1031 jerks / 88 starts or stops / 132 snaps (before:
+1032 / 92 / 142); `Takes --motion` unchanged (62 hurried, 13 at the note); the sample's agreement unchanged
+(71.00 % per fret: the plan's fingers are the same). Test `A_finger_rolls_to_the_string_beside_it_at_its_fret`.
+Stills of the run only (`Shots --song <Hurricane> --at 43.54,43.58,43.60,43.62,43.66`), not seen in play.
+

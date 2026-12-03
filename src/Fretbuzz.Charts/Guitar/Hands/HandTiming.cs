@@ -77,6 +77,29 @@ internal static class HandTiming
     public static double ShiftRoom(int frets) => Strike + Touch + ShiftGive * Travel(frets, 0);
     private const double ShiftGive = 1.25;
 
+    /// <summary>A fingertip rolls from a string to the one beside it at the same fret in this long, without leaving
+    /// the strings (docs/fingering.md, section 4b, "Barres"). [EST]</summary>
+    public const double RollOver = 0.06;
+    /// <summary>Notes this far apart or more leave a finger the time to change string calmly: it lifts off in a full
+    /// arc and is placed again (closer together the arc is lower, and to the string beside it at its fret it rolls). [EST]</summary>
+    public const double CalmHop = 0.5;
+
+    /// <summary>
+    /// Whether a finger gets from <paramref name="on"/> to <paramref name="next"/> by rolling: one fret, the string
+    /// beside it, standing on its tip on each (no barre, harmonic, dead note, slide or bend's helper, nor a hammered
+    /// arrival), nothing lower wanting the string it leaves before it is on the other, and the two notes closer
+    /// together than a calm change of string takes (<see cref="CalmHop"/>: with the time, it is placed anew).
+    /// </summary>
+    public static bool Rolls(in FingerHold on, in FingerHold next) =>
+        next.Fret == on.EndFret && on.EndFret == on.Fret && next.EndFret == next.Fret
+        && MathF.Abs(next.String - on.String) is > 0.5f and < 1.5f
+        && on.Across == 0 && next.Across == 0 && on.Wire == 0 && next.Wire == 0 && on.Light == 0 && next.Light == 0
+        && !on.Supports && !next.Supports && !on.PullsOff && !next.Hammered && !on.Stopped && on.Cut >= on.End && next.Start - on.Start < CalmHop;
+
+    /// <summary>How long a finger takes from one hold to its next at its quickest: a roll, or its travel.</summary>
+    public static double Way(in FingerHold on, in FingerHold next) =>
+        Rolls(on, next) ? RollOver : Travel(next.Fret - on.EndFret, next.String - on.String);
+
     /// <summary>How long a finger takes from one place to another: longer for further, as a hand moves.</summary>
     // (To another string a finger lifts off and comes down again: that takes longer than moving along one.)
     public static double Travel(float frets, float strings) =>

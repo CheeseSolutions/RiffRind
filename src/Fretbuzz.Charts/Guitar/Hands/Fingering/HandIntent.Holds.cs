@@ -167,7 +167,7 @@ public sealed partial class HandIntent
                 // A run of pull-offs down the string (4, 2, 1): every finger it goes to is down from its first note.
                 while (notes[from].Has(Technique.PullOff) && before[from] >= 0 && notes[before[from]].Fret > notes[from].Fret
                     && (fingering.Tapped[before[from]] || fingering.Fingers[before[from]] != f + 1)) from = before[from];
-                var free = h == 0 ? double.MinValue : Math.Min(holds[f][h - 1].End, holds[f][h - 1].Cut) + Strike + Travel(hold.Fret - holds[f][h - 1].EndFret, hold.String - holds[f][h - 1].String);
+                var free = h == 0 ? double.MinValue : Math.Min(holds[f][h - 1].End, holds[f][h - 1].Cut) + Strike + Way(holds[f][h - 1], hold);
                 var down = Math.Max(notes[from].Time, free);
                 if (down < hold.Start) holds[f][h] = hold with { Start = down };
             }
