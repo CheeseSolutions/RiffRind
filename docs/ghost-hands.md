@@ -802,3 +802,35 @@ three songs unchanged. Left as it was: the first of these bends (41.37 s), where
 frames after a shift from the 19th fret (two knuckles snap), and the pull-off to the 12th fret inside the fill
 (131.1 s), a move of four frames.
 
+### Flicks: one measure for a hand that glitches (2026-12-03; being calibrated with the user)
+
+Asked by the user: a check reliable enough that songs needn't be looked through by hand after every change.
+`tools/Fretbuzz.Shots --song <file> --flicks [count] [--steps count] [--from s --to s] [--page]` (`Flicks.cs`)
+walks a part at 60 frames a second and measures, per frame and per part of the fretting hand (the palm's place
+and turn; each finger's tip against the palm and its joints):
+
+- a **flick**: how far the posture is from where the frames around say it should be (a parabola through the
+  frames 2-4 away on each side, so a move, however quick, lies on it and a hop out and back within three frames
+  doesn't), less what a lasting change explains;
+- a **step** of the palm: the same, where the change stays (the palm has weight; a finger's step is a landing).
+
+Highway units (a string gap is 0.2), moments closer than 0.15 s counted once, worst first, with what the chart
+plays there. `--page` writes `flicks.html` into the folder: each listed moment as a film of the 19 frames around
+it, slowed, with glitch / fine / unsure buttons whose verdicts collect at the bottom.
+
+Against the three faults the user reported, each before and after its fix (Hurricane's lead):
+
+| Fault | Measure | Before | After |
+|---|---|---|---|
+| A bend struck again dips (42.1-43.1 s, five times) | flick, ring finger | 0.07-0.09 each | none over 0.02 |
+| The same in the verse fill (129.58 s) | flick, ring finger | 0.16 | none over 0.02 |
+| The palm twists at the first bend (41.67 s) | palm step | 0.39 | 0.11 |
+| The index flickers in the bend lick (29.5-37.6 s) | flick, index | 0.05-0.08, three | 0.03, 0.03 |
+
+So it sees all three, the index flicker only just. What isn't known yet is what else it sees: the part as it is
+has 233 flicks of 0.05 or more and 28 palm steps of 0.2 or more, most of them in slides and quick position
+changes. Which of those are faults is the user's to say from the films (`~/.cache/fretbuzz/flicks/hurricane`);
+the thresholds, and whether slides and charted shifts need to be told apart, follow from that. Not covered: the
+picking hand; other frame rates (the walk is at 60 from the song's start); whether a posture looks natural.
+About 20 s a song on this machine; needs a display like the rest of the tool.
+

@@ -133,6 +133,14 @@ if (Value("--song") is { } songPath)
         if (run.Length == 3) for (var t = run[0]; t <= run[1] + 1e-6; t += run[2]) moments.Add(t);
         else moments.Add(run[0]);
     }
+    // --flicks [count] [--steps count] [--page]: where the fretting hand leaves its path and is back within a few frames,
+    // the worst first, with films of them to look at (Flicks).
+    if (args.Contains("--flicks"))
+    {
+        Fretbuzz.Shots.Flicks.Run(args, folder, highway, target, played, $"{song.Info.Title} / {track.Name}", song.Length, width, height);
+        highway.Dispose();
+        return;
+    }
     if (args.Contains("--check"))
     {
         // --check: the whole part drawn at 30 frames a second (small, nothing written), listing where a pressing
