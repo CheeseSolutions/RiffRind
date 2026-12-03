@@ -1,3 +1,4 @@
+using Fretbuzz.Charts.Hands;
 using Fretbuzz.Music.Guitar;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Music;
@@ -5,7 +6,8 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Guitar.Hands;
 
-using static HandTiming;
+using static Fretbuzz.Charts.Hands.HandTiming;
+using static GuitarHandTiming;
 
 /// <summary>Where one fretting finger is at a moment (<see cref="HandMotion.At"/>).</summary>
 public struct FingerPose

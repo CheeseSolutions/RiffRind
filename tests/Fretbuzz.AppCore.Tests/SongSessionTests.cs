@@ -37,15 +37,15 @@ public sealed class SongSessionTests : IDisposable
     [Fact]
     public void Players_on_one_part_share_its_chart_only_with_the_same_hand()
     {
-        _session.Open(_entry, _song, [0, 0, 0], [null, new PlayedBy(Music.Guitar.HandSize.Small), null]);
+        _session.Open(_entry, _song, [0, 0, 0], [null, new PlayedBy(Music.HandSize.Small), null]);
         var parts = _session.Parts;
         Assert.Same(parts[0].Chart, parts[2].Chart);
         Assert.NotSame(parts[0].Chart, parts[1].Chart);
         var (anyone, small) = ((GuitarChart)parts[0].Chart, (GuitarChart)parts[1].Chart);
         Assert.Null(anyone.Hand);
-        Assert.Equal(Music.Guitar.HandSize.Small, small.Hand);
-        Assert.Equal(Music.Guitar.HandSize.Small, small.Fingering.Reach.Size);
-        Assert.Equal(Music.Guitar.HandSize.Medium, anyone.Fingering.Reach.Size);
+        Assert.Equal(Music.HandSize.Small, small.Hand);
+        Assert.Equal(Music.HandSize.Small, small.Fingering.Reach.Size);
+        Assert.Equal(Music.HandSize.Medium, anyone.Fingering.Reach.Size);
     }
 
     [Fact]

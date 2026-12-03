@@ -4,7 +4,8 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Guitar.Hands;
 
-using static HandTiming;
+using static Fretbuzz.Charts.Hands.HandTiming;
+using static GuitarHandTiming;
 
 /// <summary>The grip: how the hand holds the neck, decided ahead of the passage that needs it.</summary>
 public sealed partial class HandIntent

@@ -18,6 +18,9 @@ public sealed record Profile
     public string Name { get; set; } = "";
 
     public ViewSettings View { get; set; } = new();
+    /// <summary>The size of their hands: what fingerings are planned for and ghost hands are drawn as, on any
+    /// instrument (null: medium).</summary>
+    public HandSize? Hand { get; set; }
     /// <summary>What they chose as a guitar or bass player.</summary>
     public GuitarPlaying Guitar { get; set; } = new();
     /// <summary>Verify what's played against the chart (M9).</summary>
@@ -44,9 +47,6 @@ public sealed record Profile
 /// <summary>A profile's choices that only mean something on a guitar or a bass.</summary>
 public sealed record GuitarPlaying
 {
-    /// <summary>The size of the hand fingerings are planned for and the ghost hand is drawn as
-    /// (<see cref="Music.Guitar.HandReach"/>; null: medium).</summary>
-    public Music.Guitar.HandSize? Hand { get; set; }
     /// <summary>The school fingerings follow (<see cref="Music.Guitar.FingeringStyle.Id"/>; unknown or missing: rock).</summary>
     public string Style { get; set; } = Music.Guitar.FingeringStyle.Rock.Id;
     /// <summary>Plucking open strings moves through the menus (ADR 0013).</summary>

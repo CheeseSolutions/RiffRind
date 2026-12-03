@@ -150,8 +150,8 @@ internal sealed class LookScreen : IScreen
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
         // What the fingerings and the ghost hands are planned for: the hand's size, the school.
-        var reach = (int)(p.Guitar.Hand ?? Music.Guitar.HandSize.Medium);
-        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Guitar = p.Guitar with { Hand = (Music.Guitar.HandSize)reach } });
+        var reach = (int)(p.Hand ?? Music.HandSize.Medium);
+        if (ui.Dropdown(_shell.T("look.reach"), ref reach, _hands)) settings.Set(p with { Hand = (Music.HandSize)reach });
         var style = Math.Max(0, Music.Guitar.FingeringStyle.All.ToList().IndexOf(Music.Guitar.FingeringStyle.Find(p.Guitar.Style)));
         if (ui.Dropdown(_shell.T("look.style"), ref style, _styles)) settings.Set(p with { Guitar = p.Guitar with { Style = Music.Guitar.FingeringStyle.All[style].Id } });
         var fingers = view.FingerNumbers;

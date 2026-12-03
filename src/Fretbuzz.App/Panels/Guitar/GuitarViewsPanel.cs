@@ -57,7 +57,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));
         // (The ghost hand is the player's own size, where they said it; else a medium one.)
-        _options.HandSize = profile.Guitar.Hand is { } hand ? (float)(HandReach.Stretch(hand) / HandReach.Stretch(HandSize.Medium)) : 1f;
+        _options.HandSize = (float)Music.HandSizes.Scale(profile.Hand ?? Music.HandSize.Medium);
         var tabHeight = view.Guitar.Mode switch
         {
             ViewMode.Highway => 0,

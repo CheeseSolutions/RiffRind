@@ -71,9 +71,9 @@ public sealed class SettingsTests : IDisposable
     {
         var store = new SettingsStore(_paths);
         var profile = store.Profiles[0];
-        Assert.Null(profile.Guitar.Hand);                                      // the classic rule unless chosen
-        store.Set(profile with { Guitar = profile.Guitar with { Hand = Music.Guitar.HandSize.Large } });
-        Assert.Equal(Music.Guitar.HandSize.Large, Reloaded(store).Profiles[0].Guitar.Hand);
+        Assert.Null(profile.Hand);                                      // the classic rule unless chosen
+        store.Set(profile with { Hand = Music.HandSize.Large });
+        Assert.Equal(Music.HandSize.Large, Reloaded(store).Profiles[0].Hand);
     }
 
     [Fact]

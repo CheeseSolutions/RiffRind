@@ -4,7 +4,8 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Guitar.Hands;
 
-using static HandTiming;
+using static Fretbuzz.Charts.Hands.HandTiming;
+using static GuitarHandTiming;
 
 /// <summary>The holds' ends and beginnings where the hand as a whole decides them.</summary>
 public sealed partial class HandIntent
@@ -89,7 +90,7 @@ public sealed partial class HandIntent
             // doesn't keep the hand until the last moment.)
             var last = GuitarChart.LowerBound(notes, shift.Time - GuitarChart.Together, static n => n.Time) - 1;
             while (last >= 0 && (notes[last].Fret <= 0 || tapped[last])) last--;
-            // (The fingers go when the hand does: one clock, HandTiming.ShiftOver.)
+            // (The fingers go when the hand does: one clock, GuitarHandTiming.ShiftOver.)
             var over = ShiftOver(positions[p - 1], shift);
             var depart = Math.Max(last >= 0 ? notes[last].Time + Touch : double.MinValue, over.From);
             if (depart >= shift.Time - Strike) continue; // no time: the fingers go as they can
@@ -142,7 +143,7 @@ public sealed partial class HandIntent
 
 
     /// <summary>
-    /// A shift with less time than the hand takes over it (<see cref="HandTiming.ShiftOver"/>): the fingers that play
+    /// A shift with less time than the hand takes over it (<see cref="GuitarHandTiming.ShiftOver"/>): the fingers that play
     /// first there land with their note, not ahead of it. The hand has the whole gap to travel in then, and no finger
     /// presses in the new position while the hand is still on its way.
     /// </summary>

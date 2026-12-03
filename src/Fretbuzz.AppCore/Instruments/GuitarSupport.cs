@@ -33,7 +33,7 @@ public sealed class GuitarSupport : InstrumentSupport
 
     // (The fingering is planned for the neck the player holds, whichever instrument the part was written for.)
     public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) =>
-        new(profile.Guitar.Hand, Music.Guitar.FingeringStyle.Find(profile.Guitar.Style),
+        new(profile.Hand, Music.Guitar.FingeringStyle.Find(profile.Guitar.Style),
             partKey is not null && machine.PlaysFingerstyle(partKey) ? Charts.Guitar.Hands.PluckChoice.Fingers : Charts.Guitar.Hands.PluckChoice.Pick,
             gear?.Guitar.Neck.ScaleLengthMm, gear is { Guitar.Strings.Length: > 0 } ? gear.Guitar.Strings : null);
 

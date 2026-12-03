@@ -407,18 +407,18 @@ public class FingeringTests
     {
         // Struck together on the three lowest strings. (A shape no fingering fits is spread over the hand anyway, the
         // lowest note the index, the highest the little finger: the middle note then lands on the index too.)
-        sbyte[] Fingers(Music.Guitar.HandSize? hand, params int[] frets)
+        sbyte[] Fingers(Music.HandSize? hand, params int[] frets)
         {
             var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. frets.Select((f, s) => new GuitarNote(1, s, f) { Sustain = 0.5 })] };
             return new GuitarChart(new Song { Parts = [track] }, track, hand).Fingering.Fingers.ToArray();
         }
         // At the nut: five frets index to little finger is a large hand's stretch, not a medium or a small one's.
         Assert.Equal([1, 1, 4], Fingers(null, 1, 2, 5));
-        Assert.Equal([1, 2, 4], Fingers(Music.Guitar.HandSize.Large, 1, 2, 5));
-        Assert.Equal([1, 1, 4], Fingers(Music.Guitar.HandSize.Small, 1, 2, 5));
+        Assert.Equal([1, 2, 4], Fingers(Music.HandSize.Large, 1, 2, 5));
+        Assert.Equal([1, 1, 4], Fingers(Music.HandSize.Small, 1, 2, 5));
         // High up, where the frets are narrow, six frets fit any hand.
         Assert.Equal([1, 2, 4], Fingers(null, 12, 13, 17));
-        Assert.Equal([1, 2, 4], Fingers(Music.Guitar.HandSize.Small, 12, 13, 17));
+        Assert.Equal([1, 2, 4], Fingers(Music.HandSize.Small, 12, 13, 17));
     }
 
     private static int[] Fingers(Fingering f) => [.. f.Fingers.ToArray().Select(x => (int)x)];

@@ -14,7 +14,7 @@ namespace Fretbuzz.Views.Guitar;
 /// The parts: this file (the frame and the camera), the neck and what lies on it (HighwayView.Neck.cs), chords and
 /// notes (HighwayView.Notes.cs), the ghost hands (HighwayView.Hands.cs), the words over the picture (HighwayView.Hud.cs).
 /// </summary>
-public sealed partial class HighwayView : IChartView
+public sealed partial class HighwayView : IChartView, Body.IHandProbe
 {
     private const float StringGap = 0.2f, BaseY = 0.14f, Length = 42f;
     /// <summary>The camera's vertical field of view, how much room is left past the nut at the picture's edge (the bar

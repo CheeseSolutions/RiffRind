@@ -1,8 +1,5 @@
 namespace Fretbuzz.Music.Guitar;
 
-/// <summary>How big the player's fretting hand is.</summary>
-public enum HandSize { Small, Medium, Large }
-
 /// <summary>
 /// How far apart a hand's fingers reach along a string, in millimetres on a real neck (docs/fingering.md, section 2):
 /// for every pair of fingers a distance they hold without effort and the most they stretch to. Frets get narrower up
@@ -30,11 +27,6 @@ public sealed record HandReach
     public static HandReach Of(Instrument instrument, HandSize? size = null) => Of(UsualScale(instrument), size);
     public static HandReach Of(double scaleLength, HandSize? size = null) => new() { ScaleLength = scaleLength, Size = size ?? HandSize.Medium };
 
-    /// <summary>From the index fingertip to the little finger's at full stretch (millimetres): a medium hand spans
-    /// frets 3 to 7 of a guitar. [EST] from Radicioni and Lombardo's four frets for that pair and what players say of
-    /// small and large hands; no measurement was found.</summary>
-    public static double Stretch(HandSize size) => size switch { HandSize.Small => 100, HandSize.Large => 126, _ => 112 };
-
     // Per pair of fingers (12, 13, 14, 23, 24, 34), a medium hand, millimetres between the fingertips along the
     // string. The most: Radicioni and Lombardo 2005's frets per pair (2, 3, 4, their 0 for 2-3 taken as 2, 3, 1 taken
     // as 2 from the ninth fret up), laid out from a guitar's third fret (index to little finger: frets 3 to 7, the stretch of
@@ -44,7 +36,7 @@ public sealed record HandReach
     private const double Crowded = 14;
 
     private static int Pair(int a, int b) => (Math.Min(a, b), Math.Max(a, b)) switch { (1, 2) => 0, (1, 3) => 1, (1, 4) => 2, (2, 3) => 3, (2, 4) => 4, _ => 5 };
-    private double Sized => Stretch(Size) / Stretch(HandSize.Medium);
+    private double Sized => Size.Scale();
 
     /// <summary>How far apart fingers <paramref name="a"/> and <paramref name="b"/> are held without effort, and at most.</summary>
     public double Comfortable(int a, int b) => a == b ? 0 : Easy[Pair(a, b)] * Sized;

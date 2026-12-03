@@ -4,7 +4,8 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Guitar.Hands;
 
-using static HandTiming;
+using static Fretbuzz.Charts.Hands.HandTiming;
+using static GuitarHandTiming;
 
 /// <summary>The holds: which finger is down where, from when, until when.</summary>
 public sealed partial class HandIntent

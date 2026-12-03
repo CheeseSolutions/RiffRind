@@ -4,7 +4,8 @@ using Fretbuzz.Songs;
 
 namespace Fretbuzz.Charts.Guitar.Hands;
 
-using static HandTiming;
+using static Fretbuzz.Charts.Hands.HandTiming;
+using static GuitarHandTiming;
 
 /// <summary>
 /// A finger on the neck for a while: on <see cref="String"/> (and <see cref="Across"/> more strings toward the

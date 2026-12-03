@@ -4,14 +4,16 @@ using System.Text;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Render;
 using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Views.Body;
 using Fretbuzz.Views.Guitar;
 
 namespace Fretbuzz.Shots;
 
 /// <summary>
-/// Flicks of the fretting hand: where its posture leaves its own path and is back within a frame or three, the
-/// glitch the eye catches (docs/ghost-hands.md, "Flicks"). One measure for the palm and every finger, in the
-/// highway's units (a string gap is 0.2), so a song's moments come out as one list, the worst first.
+/// Flicks of a ghost hand (<see cref="IHandProbe"/>: a guitar's fretting hand, a keyboard's either hand): where its
+/// posture leaves its own path and is back within a frame or three, the glitch the eye catches (docs/ghost-hands.md,
+/// "Flicks"). One measure for the palm and every finger, in the view's units (on the highway a string gap is 0.2),
+/// so a song's moments come out as one list, the worst first.
 ///
 /// The measure, per frame at 60 a second and per part of the hand (the palm; each finger's tip and joints): the
 /// posture then against where the frames around it say it should be (a parabola through the three frames on each
@@ -19,12 +21,14 @@ namespace Fretbuzz.Shots;
 /// What a lasting change of posture explains of that (half of how far the part went over the seven frames) is
 /// taken off: a finger that lands and stays is a step, listed apart, not a flick.
 /// </summary>
-internal sealed class Flicks
+internal sealed class Flicks(int digits)
 {
     /// <summary>The frames a second the song is walked at.</summary>
     public const double Rate = 60;
-    /// <summary>The palm (its knuckles and its turn), then the four fingers (the tip, where it is on the screen, and the joints).</summary>
-    private const int Parts = 5, PalmWidth = 6, FingerWidth = 7, Width = PalmWidth + 4 * FingerWidth;
+    /// <summary>The palm (its knuckles and its turn), then the digits that play (the tip, where it is on the screen, and the joints).</summary>
+    private const int PalmWidth = 6, FingerWidth = 7;
+    private int Parts => 1 + digits;
+    private int Width => PalmWidth + digits * FingerWidth;
     /// <summary>What a turn of the palm moves (the hand's width in the highway's units) and what a radian of a
     /// finger's joint moves (about a finger bone), so that angles count like places. [EST]</summary>
     private const float AcrossArm = 2f, JointArm = 0.5f;
@@ -34,23 +38,23 @@ internal sealed class Flicks
     /// <summary>Flicks nearer than this are one moment.</summary>
     private const double Apart = 0.15;
 
-    private static readonly string[] PartNames = ["palm", "index", "middle", "ring", "little"];
+    private static readonly string[] FourNames = ["palm", "index", "middle", "ring", "little"], FiveNames = ["palm", "thumb", "index", "middle", "ring", "little"];
 
     private readonly List<(long Frame, bool There, float[] Posture)> _frames = [];
 
-    public readonly record struct Moment(double Time, float Flick, float Step, int Part)
+    public readonly record struct Moment(double Time, float Flick, float Step, int Part, int Digits)
     {
-        public string PartName => PartNames[Part];
+        public string PartName => (Digits == 5 ? FiveNames : FourNames)[Part];
         public float Size(bool step) => step ? Step : Flick;
     }
 
-    public void Add(long frame, HighwayView highway)
+    public void Add(long frame, IHandProbe highway)
     {
         var posture = new float[Width];
         var knuckles = highway.HandKnuckles;
         (posture[0], posture[1], posture[2]) = (knuckles.X, knuckles.Y, knuckles.Z);
         (posture[3], posture[4], posture[5]) = (highway.HandAcross.X * AcrossArm, highway.HandAcross.Y * AcrossArm, highway.HandAcross.Z * AcrossArm);
-        for (var f = 0; f < 4; f++)
+        for (var f = 0; f < digits; f++)
         {
             var (at, tip) = (PalmWidth + f * FingerWidth, highway.HandTips[f]);
             (posture[at], posture[at + 1], posture[at + 2]) = (tip.X, tip.Y, tip.Z);
@@ -85,7 +89,7 @@ internal sealed class Flicks
         var moments = new List<Moment>();
         for (var i = 0; i < _frames.Count; i++)
         {
-            var worst = new Moment(_frames[i].Frame / Rate, 0, 0, 0);
+            var worst = new Moment(_frames[i].Frame / Rate, 0, 0, 0, digits);
             for (var part = 0; part < (steps ? 1 : Parts); part++)
             {
                 var (flick, step) = At(i, part);
@@ -99,57 +103,36 @@ internal sealed class Flicks
         return moments;
     }
 
-    /// <summary>What the chart plays around a moment: the notes within a tenth of a second, for the listing.</summary>
-    private static string Playing(GuitarChart chart, double time)
-    {
-        var text = new StringBuilder();
-        foreach (var note in chart.Notes)
-        {
-            if (note.Time > time + 0.1) break;
-            if (note.Time < time - 0.1 && note.Time + note.Sustain < time) continue;
-            if (note.Time < time - 0.1 && note.MaxBend <= 0 && note.SlideTo < 0 && !note.Has(Technique.Vibrato)) continue;
-            var marks = note.Techniques & ~(Technique.ChordNote | Technique.LetRing | Technique.Accent);
-            text.Append($" s{note.String}f{note.Fret}{(note.Time < time - 0.1 ? "~" : "")}{(note.MaxBend > 0 ? " bend" : "")}{(note.SlideTo >= 0 ? " slide" : "")}{(marks != 0 ? " " + marks : "")};");
-        }
-        return text.Length == 0 ? " nothing struck" : text.ToString().TrimEnd(';');
-    }
-
     /// <summary>
     /// <c>--flicks [count] [--steps count]</c>: walks the part (<c>--from</c>/<c>--to</c>), lists its worst flicks and how many there are
     /// above each of a few sizes, and with <c>--page</c> writes <c>flicks.html</c> in the folder: every listed moment
     /// as a short film of the frames around it (slowed; the fretting hand's part of the picture), to say by eye
     /// which of them are faults.
     /// </summary>
-    public static void Run(string[] args, string folder, HighwayView highway, RenderTarget target, GuitarChart chart, string title, double length, int width, int height)
+    public static void Run(string[] args, string folder, IHandProbe highway, Action<int, int, double> draw, RenderTarget target, Func<double, string> playing, Action<double>? trace, string title, double length, int width, int height, HandCheck.Words words)
     {
         double Number(string name, double otherwise) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length && double.TryParse(args[i + 1], CultureInfo.InvariantCulture, out var v) ? v : otherwise;
         double from = Number("--from", 0), to = Number("--to", length);
         var count = (int)Number("--flicks", 20);
         var floor = (float)Number("--floor", 0.01);
-        var flicks = new Flicks();
+        var flicks = new Flicks(highway.HandDigits);
         for (var frame = (long)(Math.Max(0, from - 1) * Rate); frame / Rate < to; frame++)
         {
-            highway.Draw(target, 320, 180, chart, frame / Rate);
+            draw(320, 180, frame / Rate);
             flicks.Add(frame, highway);
-            // (--trace: the palm and the fingertips along the neck, with the plan's fret and press per finger.)
-            if (args.Contains("--trace") && frame / Rate >= from)
-            {
-                var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
-                chart.Hands.At(frame / Rate, ref pose);
-                Console.WriteLine($"  {frame / Rate,8:0.000}  palm {highway.HandKnuckles.X,6:0.00} pos {pose.Position,5:0.00} | " + string.Join(" | ", Enumerable.Range(0, 4).Select(f =>
-                    $"x {highway.HandTips[f].X,6:0.00} f {pose[f].Fret,5:0.00} s {pose[f].String,3:0.0} p {pose[f].Press:0.0}")));
-            }
+            // (--trace: the palm and the fingertips, with what the plan asks of each finger.)
+            if (args.Contains("--trace") && frame / Rate >= from) trace?.Invoke(frame / Rate);
         }
         var moments = flicks.Moments(from, floor);
         var steps = flicks.Moments(from, 0.05f, steps: true);
         var stepCount = (int)Number("--steps", count / 2);
         float[] sizes = [0.02f, 0.03f, 0.05f, 0.08f, 0.12f], stepSizes = [0.1f, 0.15f, 0.2f, 0.3f, 0.4f];
-        Console.WriteLine($"{title}: flicks of the fretting hand (it leaves its path and is back within three frames; highway units, a string gap is 0.2)");
+        Console.WriteLine($"{title}: flicks of {words.Hand} (it leaves its path and is back within three frames; {words.Units})");
         Console.WriteLine("  " + string.Join(", ", sizes.Select(size => $"{moments.Count(m => m.Flick >= size)} of {size:0.00} or more")));
-        foreach (var m in moments.Take(count)) Console.WriteLine($"  {m.Time,8:0.000}  flick {m.Flick:0.000}  {m.PartName,-6} {Playing(chart, m.Time)}");
+        foreach (var m in moments.Take(count)) Console.WriteLine($"  {m.Time,8:0.000}  flick {m.Flick:0.000}  {m.PartName,-6} {playing(m.Time)}");
         Console.WriteLine("steps of the palm (its place or turn changes within a frame or two and stays):");
         Console.WriteLine("  " + string.Join(", ", stepSizes.Select(size => $"{steps.Count(m => m.Step >= size)} of {size:0.00} or more")));
-        foreach (var m in steps.Take(stepCount)) Console.WriteLine($"  {m.Time,8:0.000}  step {m.Step:0.000} {Playing(chart, m.Time)}");
+        foreach (var m in steps.Take(stepCount)) Console.WriteLine($"  {m.Time,8:0.000}  step {m.Step:0.000} {playing(m.Time)}");
         if (!args.Contains("--page")) return;
 
         // The films: the frames around each moment, as the game draws them on the way there.
@@ -175,15 +158,15 @@ internal sealed class Flicks
             {
                 number++;
                 var middle = (long)Math.Round(m.Time * Rate);
-                for (var frame = middle - Before - (long)(1.5 * Rate); frame < middle - Before; frame++) highway.Draw(target, 320, 180, chart, Math.Max(0, frame / Rate));
+                for (var frame = middle - Before - (long)(1.5 * Rate); frame < middle - Before; frame++) draw(320, 180, Math.Max(0, frame / Rate));
                 for (var k = -Before; k <= After; k++)
                 {
-                    highway.Draw(target, width, height, chart, (middle + k) / Rate);
+                    draw(width, height, (middle + k) / Rate);
                     var (pixels, w, h) = Cut(target.ReadPixels(), width, height);
                     Png.Write(Path.Combine(folder, $"flick-{number:00}-{k + Before:00}.png"), pixels, w, h);
                 }
                 var name = $"{(step ? "step" : "flick")} {m.Time:0.00} {(step ? "palm" : m.PartName)} {m.Size(step):0.000}";
-                page.Append($"<section data-name='{name}'><h3>{number}. {m.Time:0.00} s · {(step ? "palm" : m.PartName)} · {(step ? "step" : "flick")} {m.Size(step):0.000}</h3><p>{Playing(chart, m.Time)}</p>"
+                page.Append($"<section data-name='{name}'><h3>{number}. {m.Time:0.00} s · {(step ? "palm" : m.PartName)} · {(step ? "step" : "flick")} {m.Size(step):0.000}</h3><p>{playing(m.Time)}</p>"
                     + $"<img data-film='flick-{number:00}-' width=960><div><button data-ms=267>1/16</button><button data-ms=67>1/4</button><button data-ms=17>real</button><button data-ms=0>step</button> <span></span>"
                     + "<span class=say><button data-say=glitch>glitch</button><button data-say=fine>fine</button><button data-say=unsure>unsure</button></span></div></section>\n");
             }
@@ -215,7 +198,7 @@ internal sealed class Flicks
         Console.WriteLine($"films in {Path.Combine(folder, "flicks.html")}");
     }
 
-    /// <summary>The fretting hand's part of the picture.</summary>
+    /// <summary>The hands' part of the picture.</summary>
     private static (byte[], int, int) Cut(byte[] rgb, int width, int height)
     {
         // (The whole width: the hand is wherever on the neck the song has it.)
@@ -224,4 +207,32 @@ internal sealed class Flicks
         for (var y = 0; y < h; y++) Buffer.BlockCopy(rgb, ((y0 + y) * width + x0) * 3, cut, y * w * 3, w * 3);
         return (cut, w, h);
     }
+}
+
+/// <summary>What the flick listing says of a guitar chart.</summary>
+internal static class GuitarFlicks
+{
+    /// <summary>What the chart plays around a moment: the notes within a tenth of a second, for the listing.</summary>
+    public static string Playing(this GuitarChart chart, double time)
+    {
+        var text = new StringBuilder();
+        foreach (var note in chart.Notes)
+        {
+            if (note.Time > time + 0.1) break;
+            if (note.Time < time - 0.1 && note.Time + note.Sustain < time) continue;
+            if (note.Time < time - 0.1 && note.MaxBend <= 0 && note.SlideTo < 0 && !note.Has(Technique.Vibrato)) continue;
+            var marks = note.Techniques & ~(Technique.ChordNote | Technique.LetRing | Technique.Accent);
+            text.Append($" s{note.String}f{note.Fret}{(note.Time < time - 0.1 ? "~" : "")}{(note.MaxBend > 0 ? " bend" : "")}{(note.SlideTo >= 0 ? " slide" : "")}{(marks != 0 ? " " + marks : "")};");
+        }
+        return text.Length == 0 ? " nothing struck" : text.ToString().TrimEnd(';');
+    }
+
+    /// <summary>A line per frame for <c>--trace</c>: the palm and the fingertips along the neck, with the plan's fret and press per finger.</summary>
+    public static Action<double> Trace(this GuitarChart chart, HighwayView highway) => time =>
+    {
+        var pose = new Fretbuzz.Charts.Guitar.Hands.HandPose();
+        chart.Hands.At(time, ref pose);
+        Console.WriteLine($"  {time,8:0.000}  palm {highway.HandKnuckles.X,6:0.00} pos {pose.Position,5:0.00} | " + string.Join(" | ", Enumerable.Range(0, 4).Select(f =>
+            $"x {highway.HandTips[f].X,6:0.00} f {pose[f].Fret,5:0.00} s {pose[f].String,3:0.0} p {pose[f].Press:0.0}")));
+    };
 }

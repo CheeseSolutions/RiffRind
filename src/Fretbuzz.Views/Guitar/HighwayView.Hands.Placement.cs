@@ -22,8 +22,7 @@ public sealed partial class HighwayView
     /// <item><b>The neck</b>: the knuckles, the middle of the palm and the wrist stay out of the wood
     /// (<see cref="NeckGeometry.Within"/>), as thick as they are and <see cref="NeckClear"/> more.</item>
     /// <item><b>The wrist</b>: the forearm comes from the elbow; the wrist bends and leans only as far as a wrist
-    /// does (<see cref="WristFlexed"/>, <see cref="WristExtended"/>, <see cref="WristUlnar"/>,
-    /// <see cref="WristRadial"/>).</item>
+    /// does (<see cref="Arm"/>).</item>
     /// <item><b>Home</b>: among the places that do all that, the one nearest where a relaxed hand holds a neck
     /// (<see cref="KnucklesPast"/>, <see cref="KnucklesNear"/>, unturned, under its fingers). Weak: it only decides
     /// where nothing else does. But in a bend, where the palm goes with the pushed string (<see cref="BendFromWrist"/>).</item>
@@ -120,11 +119,9 @@ public sealed partial class HighwayView
             r[i++] = InWood(wrist, Hand.PalmHalf);
 
             // The wrist, from where the forearm comes.
-            var arm = Vector3.Normalize(wrist - Elbow);
-            var flexed = MathF.Atan2(-Vector3.Dot(arm, Volar), Vector3.Dot(arm, forward));
-            var ulnar = -MathF.Asin(Math.Clamp(Vector3.Dot(arm, across), -1, 1));
-            r[i++] = WristHolds * MathF.Max(MathF.Max(0, flexed - WristFlexed), -WristExtended - flexed) * TurnArm;
-            r[i++] = WristHolds * MathF.Max(MathF.Max(0, ulnar - WristUlnar), -WristRadial - ulnar) * TurnArm;
+            var (flexed, ulnar) = Arm.Wrist(wrist, Elbow, forward, across, Volar);
+            r[i++] = WristHolds * Arm.PastBend(flexed) * TurnArm;
+            r[i++] = WristHolds * Arm.PastLean(ulnar) * TurnArm;
 
             // The thumb that the wrist turns against: its place over the neck within the thumb's reach.
             ref readonly var thumb = ref Hand[HandAnatomy.Thumb];
@@ -169,13 +166,10 @@ public sealed partial class HighwayView
     private const float Slant = 14f;
     /// <summary>How much the palm clears the neck's wood by (millimetres).</summary>
     private const float NeckClear = 1f;
-    /// <summary>A wrist's range (radians): bent toward the palm and away from it, leaning toward the little finger
-    /// and toward the thumb (docs/hand-anatomy.md).</summary>
-    private const float WristFlexed = 1.22f, WristExtended = 1.13f, WristUlnar = 0.61f, WristRadial = 0.35f;
     /// <summary>How the terms weigh against a fingertip a millimetre out of reach: a barre's fret, the neck's wood, the
     /// wrist's range; and the pull home along the neck, past its edge, toward the player and of the turn.</summary>
     private const float BarreHolds = 2f, NeckHolds = 1.5f, WristHolds = 0.8f, HomeAlong = 0.12f, HomePast = 0.2f, HomeNear = 0.3f, HomeTurn = 0.2f;
-    /// <summary>The fretting arm: the forearm's length (millimetres), how much it leans from the palm's line toward
-    /// the palm's side at rest (the wrist a little bent), and how far toward the bridge from the hand the elbow is.</summary>
-    private const float ForearmLength = 255f, ForearmLift = 0.2f, ElbowBridgeward = 30f;
+    /// <summary>The fretting arm: how much the forearm leans from the palm's line toward the palm's side at rest (the
+    /// wrist a little bent), and how far toward the bridge from the hand the elbow is.</summary>
+    private const float ForearmLift = 0.2f, ElbowBridgeward = 30f;
 }
