@@ -409,6 +409,12 @@ public sealed partial class HighwayView
     /// <summary>Where the fretting hand's knuckles were drawn last, and the direction from its index to its little
     /// finger: for tools/Fretbuzz.Shots --check, which looks for a hand that jumps or twitches.</summary>
     public Vector3 HandKnuckles { get; private set; }
+    /// <summary>For Shots --check: how far the palm was brought from its averaged place toward its place of the moment
+    /// (0 to 1), and how far short of its string (millimetres of hand) a pressing finger is even with the palm there.</summary>
+    public float HandCaughtUp { get; private set; }
+    public float HandUnreached { get; private set; }
+    /// <summary>For Shots --check: the plan's hand position (fret).</summary>
+    public float HandPosition => _handPose.Position;
     public Vector3 HandAcross { get; private set; }
     /// <summary>Where the fretting hand's fingertips were drawn last (index to little finger) and how much each
     /// pressed: for tools/Fretbuzz.Shots --check, which measures how restless the free fingers are.</summary>
@@ -1103,6 +1109,7 @@ public sealed partial class HighwayView
             along0 = near;
         }
         Behind(along0, wanted, presses, out frame, ref knuckles, ref turned);
+        (HandCaughtUp, HandUnreached) = (was ? along0 : 0, was ? (allowed - PalmShort * scale) / scale : 0);
         (forward, across) = (frame.Forward, frame.Across);
         _frettingThere = true;
         (HandKnuckles, HandAcross) = (knuckles with { X = centre + (knuckles.X - centre) * stretch }, Vector3.Normalize(across with { X = across.X * stretch }));

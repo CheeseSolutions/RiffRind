@@ -186,6 +186,7 @@ if (Value("--song") is { } songPath)
         const float TipJump = 0.3f; // (a stroke through a string is half that: 0.19 in the frame it lets go)
         var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);
         var wasPluckTips = new System.Numerics.Vector3[4];
+        var (jerkCaught, jerkShift, kickCaught, kickShift, framesSeen, framesCaught, framesUnreached, wasCaught, wasPosition) = (0, 0, 0, 0, 0, 0, 0, 0f, 0f);
         for (var t = Math.Max(0, from - 1); t < to; t += 1 / 60.0)
         {
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -197,6 +198,12 @@ if (Value("--song") is { } songPath)
                 var moved = System.Numerics.Vector3.Distance(highway.HandKnuckles, was);
                 var turned = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(highway.HandAcross, wasAcross), -1, 1)) * 180 / MathF.PI;
                 if (moved > 0.12f || turned > 2.5f) jerks.Add((t, moved, turned));
+                // (What the frame's move goes with: the palm brought up at once, a finger that can't reach, the plan's own shift.)
+                var shifting = MathF.Abs(highway.HandPosition - wasPosition) > 0.02f;
+                var caught = MathF.Abs(highway.HandCaughtUp - wasCaught) > 0.1f;
+                if (moved > 0.12f || turned > 2.5f) { jerkCaught += caught ? 1 : 0; jerkShift += !caught && shifting ? 1 : 0; }
+                if (wasMoving && (highway.HandKnuckles - was - wasVelocity).Length() > Kick) { kickCaught += caught ? 1 : 0; kickShift += !caught && shifting ? 1 : 0; }
+                (framesSeen, framesCaught, framesUnreached) = (framesSeen + 1, framesCaught + (highway.HandCaughtUp > 0.02f ? 1 : 0), framesUnreached + (highway.HandUnreached > 1.5f ? 1 : 0));
                 var velocity = highway.HandKnuckles - was;
                 if (wasMoving && (velocity - wasVelocity).Length() > Kick) kicks.Add((t, (velocity - wasVelocity).Length()));
                 (wasVelocity, wasMoving) = (velocity, true);
@@ -256,10 +263,12 @@ if (Value("--song") is { } songPath)
             highway.PluckTips.CopyTo(wasPluckTips);
             if (!(there && wasThere)) wasMoving = false;
             (was, wasAcross, wasThere) = (highway.HandKnuckles, highway.HandAcross, there);
+            (wasCaught, wasPosition) = (highway.HandCaughtUp, highway.HandPosition);
         }
         Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its fret" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
+        Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached}");
         Console.WriteLine($"{kicks.Count} frames where the hand starts or stops at a stroke" + (kicks.Count > 0 ? ": " + string.Join(" ", kicks.OrderByDescending(k => k.By).Take(40).Select(k => $"{k.At:0.00}({k.By:0.00})")) : ""));
         if (pluckFrames > 0) Console.WriteLine($"plucking fingers ({pluckFrames} frames): {tipJumps} frames where a tip jumps (more than {TipJump} units; fastest {tipFastest:0.00}), {tipOff} with a tip on its string further than its radius from it (worst {tipOffWorst:0.00} radii)");
         Console.WriteLine($"{thumbShort} frames where the bracing thumb misses its place over the neck (worst {thumbWorst:0.00} of the back's half)");
