@@ -50,6 +50,9 @@ internal sealed class GuitarViewsPanel : IPartViews
         set => _highway.Results = _tab.Results = value;
     }
 
+    private static readonly PalmPath ExperimentPalm = Enum.TryParse<PalmPath>(Environment.GetEnvironmentVariable("FRETBUZZ_PALM"), ignoreCase: true, out var palm) ? palm : PalmPath.Averaged;
+    private static readonly PalmFit ExperimentFit = Enum.TryParse<PalmFit>(Environment.GetEnvironmentVariable("FRETBUZZ_FIT"), ignoreCase: true, out var fit) ? fit : PalmFit.Cold;
+
     public void Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
     {
         var chart = (GuitarChart)part;
@@ -58,6 +61,8 @@ internal sealed class GuitarViewsPanel : IPartViews
         Apply(view, neck, ShellContext.PaletteOf(profile));
         // (The ghost hand is the player's own size, where they said it; else a medium one.)
         _options.HandSize = profile.Guitar.Hand is { } hand ? (float)(HandReach.Stretch(hand) / HandReach.Stretch(HandSize.Medium)) : 1f;
+        // (An experiment to look at in play: FRETBUZZ_PALM=planned, FRETBUZZ_FIT=followed; docs/ghost-hands.md.)
+        (_options.PalmPath, _options.PalmFit) = (ExperimentPalm, ExperimentFit);
         var tabHeight = view.Guitar.Mode switch
         {
             ViewMode.Highway => 0,

@@ -701,3 +701,54 @@ the palm's fit while it braces, the wrist's turn only as far as the thumb is ove
 barre with the thumb behind it; the pick pushes its string aside before letting go and the ring follows the stroke's
 force. See [string-forces.md](string-forces.md). Stills: `tools/Fretbuzz.Shots --only hands` (light, heavy and
 double-stop bend, soft and hard strokes); `--song <file> --check` also counts the bracing thumb's misses.
+
+## The palm's path, measured (2026-12-03, experiment)
+
+Asked by the user after a one-frame jerk near Hurricane's first muted note: is the hand's movement planned, and
+would planning all of it help? What is planned: the fingering, and each finger's place as a function of the song's
+time (`HandMotion`). What is not: the palm, which the view fits per moment (`FrettingFit`), averages over ±150 ms
+(`PalmAround`) and brings up at once when a pressing finger would be short of its string.
+
+The hand's anatomy and solvers are a project of their own now (`Fretbuzz.Body`: `HandAnatomy`, `HandSolver`,
+`LeastSquares`; no references), so the plan can ask the same hand what it reaches. Views keeps the skin
+(`HandBody`) and the study. The plan doesn't use it yet.
+
+Two switches beside the defaults (`ViewOptions.PalmPath`, `ViewOptions.PalmFit`; defaults unchanged):
+
+- `PalmPath.Planned`: the smoothest path (least bending) through the palm's places 0.75 s ahead and back, tightened
+  where a pressing finger would be left more than 3 mm of palm short. (`PalmPath.Riding`, the average taken from
+  the plan's hand position, was tried and is no better than either.)
+- `PalmFit.Followed`: each moment's fit also starts from the moment before's answer and keeps it unless the cold one
+  leaves 15 % less or gets the fingers nearer their strings. In a bend with helpers the fit has two answers about as
+  good and the cold one flips between them (Hurricane 41.6 s: 16° in a frame).
+
+`tools/Fretbuzz.Shots --song <file> --check [--palm planned|riding] [--fit followed]` measures them. The sweep
+gained: **twitches** (the hand speeds up and slows again within two frames: what the eye sees as a one-frame jerk),
+the starts and stops sorted by what the plan does (slide, shift, press), those the palm's path adds (the moment's
+own fit doesn't start or stop there), what the fit's leaps go with, the palm's travel, and how far pressing fingers
+are short of their strings. In the app: `FRETBUZZ_PALM=planned FRETBUZZ_FIT=followed`.
+
+| | twitches | starts/stops | snaps | fast frames | frames with a finger short |
+|---|---|---|---|---|---|
+| Hurricane lead | 302 → 79 | 90 → 39 | 129 → 112 | 1013 → 1170 | 72 → 50 |
+| Money for Nothing, fingers | 493 → 130 | 63 → 52 | 254 → 272 | 1423 → 1694 | 14 → 5 |
+| Wanted Dead or Alive (GP) | 61 → 22 | 5 → 4 | 82 → 90 | 433 → 505 | 0 → 0 |
+| Dust in the Wind, fingers | 36 → 13 | 9 → 1 | 32 → 39 | 60 → 104 | 0 → 0 |
+
+(Default → planned + followed. 0 passages out of shape and 0 off-fret frames in all. About 0.1 ms a frame more.)
+
+What was learnt:
+
+- Most starts and stops are the music's: of Hurricane's 88, 57 are in charted slides (already eased, C2) and 28 in
+  shifts. The palm's path added 22; planned + followed adds none.
+- The fast-frame count rises with the planned path because the palm follows its fingers more closely (it travels
+  454 of the fit's 478 units, the averaged one 411 of 525). It is not a measure of quality by itself.
+- The plan checking reach would not remove jerks: 2 of 88 starts and stops follow a frame where a pressing finger
+  can't reach. It is a correctness item (180 such frames in Hurricane).
+- A catch-up that sets in gradually, and a path held closer than 3 mm, both made twitches worse.
+- With `Followed` the palm depends on the moments before it (0.75 s of them are worked out after a seek, so a still
+  is nearly, not exactly, the frame of play).
+
+Open: the user's eye in play decides whether these become the defaults; the catch-up still goes with 51 of
+Hurricane's remaining 79 twitches; the snapping joints are the fingers' own (not looked at here).
+

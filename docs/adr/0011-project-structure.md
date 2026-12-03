@@ -61,7 +61,8 @@
 | `AppCore` | The application without a screen (ADR 0012): `Settings/`, `Play/`, `Learn/`, `Tones/`, `Setup/`, `Navigation/`, `Instruments/` (the instrument table, ADR 0019), `AppHost`, `EngineSession` | Audio.Engine, Plugins, Songs, Charts, Play, Synth, Learn, Songs.Alignment, Analysis, Formats.Wav |
 | `Render` | SDL3 window and input events, OpenGL behind `Renderer`, batches, `DrawList` (ADR 0012). The only project that sees SDL and Silk.NET | SDL3, Silk.NET.OpenGL, StbTrueTypeSharp |
 | `Ui` | The app's own UI layer (ADR 0012): immediate-mode widgets, focus navigation, theme, string table; `Guitar/`: string palette, guitar buttons, fretboard and chord box widgets | Render |
-| `Views` | Views of a chart (`IChartView`; geometry only, the colours they are handed), `LyricLines`; `Guitar/`: highway, tab, neck, hand rig | Render, Charts, Play |
+| `Body` | A hand without an instrument or a screen: bones, joint ranges, solvers (`HandAnatomy`, `HandSolver`, `LeastSquares`) | - |
+| `Views` | Views of a chart (`IChartView`; geometry only, the colours they are handed), `LyricLines`; `Guitar/`: highway, tab, neck, the hand's skin | Body, Render, Charts, Play |
 | `App` | Composition root: `Screens/` (one `IScreen` per file) and `Panels/` (what several screens draw), each with a `Guitar/` folder; `InstrumentUi`; `AppWindow`; which formats are offered | everything above it |
 
 Tests mirror the projects (`Music.Tests`, `Audio.Engine.Tests`, `Charts.Tests`, `Play.Tests`, `Views.Tests`, ...). Format tests stay in `Songs.Tests` and `Dsp.Tests`, next to the domain they produce.

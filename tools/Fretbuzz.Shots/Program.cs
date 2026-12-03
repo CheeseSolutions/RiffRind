@@ -186,6 +186,7 @@ if (Value("--song") is { } songPath)
             return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
         }
         double from = Number("--from", 0), to = Number("--to", song.Length);
+        highway.HandDiagnosis = true;
         // The picking hand's fingers (a part played with them): tips that jump, and tips on a string that aren't at it.
         const float TipJump = 0.3f; // (a stroke through a string is half that: 0.19 in the frame it lets go)
         var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);

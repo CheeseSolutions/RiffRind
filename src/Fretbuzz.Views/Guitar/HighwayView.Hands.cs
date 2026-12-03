@@ -551,6 +551,8 @@ public sealed partial class HighwayView
     private readonly Vector3[] _wasLanded = new Vector3[4];
     private float _wasWhole;
     private int _wasBarring;
+    /// <summary>For Shots --check: also work out what only the sweep reads (a second fit a frame).</summary>
+    public bool HandDiagnosis { get; set; }
     public float HandWarmApart { get; private set; }
     public float HandWarmCost { get; private set; }
     private float _warm0, _warm1 = KnucklesPast, _warm2 = KnucklesNear, _warm3;
@@ -1220,13 +1222,16 @@ public sealed partial class HighwayView
             (HandClaimChange, HandTipMove, HandWholeChange) = (dClaim, dTip, MathF.Abs(whole - _wasWhole) + (barring != _wasBarring ? 1 : 0) * whole);
             (_wasWhole, _wasBarring) = (whole, barring);
             HandSolvedCost = left;
-            // (Diagnosis: the same fit started from the last frame's answer. Another answer about as good: two minima.)
-            Span<float> warm = [_warm0, _warm1, _warm2, _warm3];
-            var warmLeft = LeastSquares.Minimize(ref fit, warm, FrettingFit.Residuals, PlacementSteps);
-            var apart = 0f;
-            for (var j = 0; j < 4; j++) apart = MathF.Max(apart, MathF.Abs(warm[j] - placed[j]));
-            (HandWarmApart, HandWarmCost) = (apart, warmLeft);
-            (_warm0, _warm1, _warm2, _warm3) = (placed[0], placed[1], placed[2], placed[3]);
+            if (HandDiagnosis)
+            {
+                // (Diagnosis: the same fit started from the last frame's answer. Another answer about as good: two minima.)
+                Span<float> warm = [_warm0, _warm1, _warm2, _warm3];
+                var warmLeft = LeastSquares.Minimize(ref fit, warm, FrettingFit.Residuals, PlacementSteps);
+                var apart = 0f;
+                for (var j = 0; j < 4; j++) apart = MathF.Max(apart, MathF.Abs(warm[j] - placed[j]));
+                (HandWarmApart, HandWarmCost) = (apart, warmLeft);
+                (_warm0, _warm1, _warm2, _warm3) = (placed[0], placed[1], placed[2], placed[3]);
+            }
         }
         fit.Place(placed, out knuckles, out forward, out across);
         // A lies finger whose knuckle is still too near to lie straight goes on past its last string by that much.
