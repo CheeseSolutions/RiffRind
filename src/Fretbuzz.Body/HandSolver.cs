@@ -23,12 +23,16 @@ public static class HandSolver
         // Sideways first: the plane the finger bends in. (A tip beside or behind the knuckle asks for no more spread
         // than one a quarter finger ahead.) A bent knuckle spreads less: once more with the bend the first pass found.
         var wanted = MathF.Atan2(Vector3.Dot(to, axes.Across), MathF.Max(Vector3.Dot(to, axes.Forward), 0.25f * (l1 + l2 + l3)));
+        var ahead = Math.Clamp(Vector3.Dot(to, axes.Forward) / (0.25f * (l1 + l2 + l3)), 0, 1);
+        var useful = ahead * ahead * (3 - 2 * ahead);
         float spread = 0, bend = 0, knuckle = 0;
         (u, v, along, toward) = (0, 0, default, default);
         for (var pass = 0; pass < 5; pass++)
         {
             var most = hand.SpreadAt(f, knuckle);
-            spread = Math.Clamp(wanted, -most, most);
+            // (A fingertip under or behind its knuckle isn't moved sideways by spreading: curled that far the finger
+            // doesn't spread for it, or a hair of the palm's motion would throw it from one side to the other.)
+            spread = Math.Clamp(wanted, -most, most) * useful;
             (along, toward) = HandAnatomy.Plane(axes, spread);
             (u, v) = (Vector3.Dot(to, along), Vector3.Dot(to, toward));
             // A finger doesn't bend straight toward the palm's side (bent fingers converge): what the tip is still

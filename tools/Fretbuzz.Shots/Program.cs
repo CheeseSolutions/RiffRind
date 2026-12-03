@@ -288,6 +288,7 @@ if (Value("--song") is { } songPath)
                 for (var j = 0; j < 20; j++)
                     if (MathF.Abs(highway.HandBends[j] - wasBends[j]) > worst) (worst, joint) = (MathF.Abs(highway.HandBends[j] - wasBends[j]), j);
                 if (worst > 0.25f) snaps.Add((t, joint, worst));
+                if (args.Contains("--joints")) Console.WriteLine($"  j {t,7:0.000}  index {highway.HandBends[0],5:0.00} {highway.HandBends[1],5:0.00} {highway.HandBends[2],5:0.00} {highway.HandBends[3],5:0.00}  middle {highway.HandBends[5],5:0.00} {highway.HandBends[6],5:0.00}  ring {highway.HandBends[9],5:0.00} {highway.HandBends[10],5:0.00}  palm {highway.HandBends[16],5:0.00} {highway.HandBends[17],5:0.00} {highway.HandBends[18],5:0.00} {highway.HandBends[19],5:0.00}  up {highway.HandCaughtUp:0.00} tip {highway.HandTips[0].X,6:0.00} {highway.HandTips[0].Y,6:0.00} {highway.HandTips[0].Z,6:0.00}");
             }
             if (there && t >= from && highway.HandOffFret > 0.02f) offFret.Add((t, highway.HandOffFret));
             highway.HandBends.CopyTo(wasBends);

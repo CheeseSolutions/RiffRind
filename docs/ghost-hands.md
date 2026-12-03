@@ -752,3 +752,20 @@ What was learnt:
 Open: the user's eye in play decides whether these become the defaults; the catch-up still goes with 51 of
 Hurricane's remaining 79 twitches; the snapping joints are the fingers' own (not looked at here).
 
+### The index that flickered in a bend lick (2026-12-03)
+
+From the user's play with both switches on (Hurricane's intro solo, 41-43 s: the ring finger bends the G string at
+15 four times a second while the index holds 12 on the string below): the index flicked sideways several times a
+second. Its spread went from one end of its range to the other within a frame (-0.11 to +0.11 rad). The finger was
+curled so far that its tip was behind its knuckle, where spreading doesn't move the tip sideways; the solver still
+asked for all the spread a tip two millimetres beside the finger's plane wants, and the palm rocking with each bend
+(by design, `BendFromWrist`) took the tip from one side to the other. `HandSolver.Unloaded` now spreads a finger
+only as far as its tip is ahead of its knuckle (none under or behind it, all of it a quarter finger ahead). This
+is in both variants, the default too. Also: the followed fit decides between two answers by one number (what the
+fit leaves plus the reach terms four times over); the first rule had two conditions that took turns.
+
+The passage after it (planned + followed): 17 twitches → 4, the palm brought up in 69 of 138 frames → 8. The four
+songs (default → planned + followed): Hurricane twitches 274 → 54, starts/stops 94 → 38, snaps 124 → 98; Money for
+Nothing 491 → 125, 66 → 51, 244 → 265; Wanted Dead or Alive 67 → 16, 2 → 0, 80 → 88; Dust in the Wind 39 → 12,
+12 → 1, 36 → 43. 0 out of shape and 0 off-fret in all.
+

@@ -182,8 +182,8 @@ public sealed partial class HighwayView
     /// <summary>A fit started from the moment before is kept unless one started from a relaxed hand leaves this much
     /// less: between two answers about as good the hand stays with the one it has. [EST]</summary>
     private const float FitKept = 0.85f;
-    /// <summary>And unless it leaves the fingers this much further from their strings (the reach terms' squares, millimetres).</summary>
-    private const float FitShort = 0.25f;
+    /// <summary>In that comparison the fingers' reach (the reach terms' squares) counts this many times more.</summary>
+    private const float FitReach = 4f;
 
     private ref PalmSample PalmOf(long index) => ref _palms[(int)((index % _palms.Length + _palms.Length) % _palms.Length)];
 
@@ -553,6 +553,7 @@ public sealed partial class HighwayView
     private int _wasBarring;
     /// <summary>For Shots --check: also work out what only the sweep reads (a second fit a frame).</summary>
     public bool HandDiagnosis { get; set; }
+    private static readonly bool DumpFit = Environment.GetEnvironmentVariable("FB_DUMPFIT") != null;
     public float HandWarmApart { get; private set; }
     public float HandWarmCost { get; private set; }
     private float _warm0, _warm1 = KnucklesPast, _warm2 = KnucklesNear, _warm3;
@@ -1206,10 +1207,19 @@ public sealed partial class HighwayView
         {
             Span<float> followed = [_fitFrom.X, _fitFrom.Y, _fitFrom.Z, _fitFrom.W];
             var leftFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
-            // (Kept unless the cold one is clearly better, or gets the fingers to their strings where this one doesn't.)
-            if (left >= FitKept * leftFollowed && fit.Short(followed) <= fit.Short(placed) + FitShort) { followed.CopyTo(placed); left = leftFollowed; }
+            // (Kept unless the cold one is clearly better, the fingers' reach counted over again: one number decides,
+            // so that two answers about as good don't take turns.)
+            if (left + FitReach * fit.Short(placed) >= FitKept * (leftFollowed + FitReach * fit.Short(followed))) { followed.CopyTo(placed); left = leftFollowed; }
         }
         _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
+        if (draw && HandDiagnosis && DumpFit)
+        {
+            Span<float> rr = stackalloc float[FrettingFit.Residuals];
+            fit.Evaluate(placed, rr);
+            var text = new System.Text.StringBuilder($"  fit {_handsTime:0.000} x {placed[0]:0.0} {placed[1]:0.0} {placed[2]:0.0} {placed[3]:0.0} left {left:0.0} braces {braces:0.00} pushed {pushed:0.0} pushing {pushing:0.00} over {_handPose.Over:0.00} claims {claims[0]:0.0} {claims[1]:0.0} {claims[2]:0.0} {claims[3]:0.0} |");
+            for (var q = 0; q < rr.Length; q++) if (MathF.Abs(rr[q]) > 0.5f) text.Append($" r{q}={rr[q]:0.0}");
+            Console.WriteLine(text);
+        }
         if (draw)
         {
             float dClaim = 0, dTip = 0;
