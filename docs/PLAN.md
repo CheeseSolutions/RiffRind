@@ -240,7 +240,9 @@ fretbuzz/
   the computer's keys as a stand-in for the device. Still needed:
   - **A MIDI device** (an `INoteDevice`; keyboard.md says what it must do), and then the key-to-sound latency end to end.
   - **In the engine**: events placed inside their block, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), pedal and controllers.
-  - **The keyboard itself**: hands and fingering, its lessons, a default tone, event takes, a Look page.
+  - **The keyboard itself**: its lessons, a default tone, event takes. Hands, fingering and a Look page are built
+    (2026-12-03, branch `keyboard-hands`, seen in stills only: [keyboard-hands.md](keyboard-hands.md); open there:
+    the taught scale fingerings, the drawn hand's stretch, Für Elise's left hand off its keys in 17 frames).
   - **Importers** reading what they drop today: piano staves (Guitar Pro, MusicXML), RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
   - **A vocal part** (lyrics with pitch).
   - What "still assumes a guitar" is listed in [cleanup-4.md](cleanup-4.md).

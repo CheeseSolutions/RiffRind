@@ -59,9 +59,16 @@ public sealed class KeyHandMotion
     /// <summary>A hand appears this long before it plays and is gone this long after; a pause shorter than
     /// <see cref="Stays"/> it waits out where it is. [EST]</summary>
     private const double Appears = 1.2, Leaves = 1.5, Stays = 5;
+    /// <summary>A finger whose key the hand has to leave is off it this long before the hand's next key is struck. [EST]</summary>
+    private const double LetsGoBefore = 0.12;
     /// <summary>How far from its place in a five-finger position a finger plays without the hand moving, and how far
     /// under the hand the thumb does (millimetres). [EST]</summary>
     private const float FingerGives = 0.5f * (float)KeyLayout.WhiteMm, ThumbUnder = 3f * (float)KeyLayout.WhiteMm;
+    /// <summary>How far away from the hand the thumb stretches without the hand moving (millimetres): the hand opens
+    /// (thumb and index take a sixth). [EST]</summary>
+    private const float ThumbOut = 3.5f * (float)KeyLayout.WhiteMm;
+    /// <summary>How high over its key a finger waits (<see cref="KeyFingerPose.Lift"/> then): lower, it is coming down.</summary>
+    public const float Waits = Hover;
 
     private readonly Hold[][][] _holds = [new Hold[KeyFinger.Count][], new Hold[KeyFinger.Count][]];
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
@@ -99,7 +106,7 @@ public sealed class KeyHandMotion
                 // thumb also from under the hand (it passes under before the hand follows, and the hand goes over it).
                 var home = along - Offset(hand, finger);
                 var out_ = hand == KeyHand.Right ? 1 : -1;
-                var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * FingerGives) : (home - FingerGives, home + FingerGives);
+                var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * ThumbOut) : (home - FingerGives, home + FingerGives);
                 var (least, most) = (Math.Min(a, b), Math.Max(a, b));
                 if (moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together)
                 {
@@ -119,6 +126,28 @@ public sealed class KeyHandMotion
                     var end = Math.Max(holds[h].Start + HandTiming.Touch, Math.Min(holds[h].End, next.Start - room));
                     // (A note with no length written rings on for a share of the time to the finger's next.)
                     if (holds[h].End - holds[h].Start <= HandTiming.Touch + 1e-9) end = Math.Min(next.Start - room, holds[h].Start + Math.Max(HandTiming.Touch, HandTiming.Rings * (next.Start - holds[h].Start)));
+                    holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
+                }
+            }
+            // A finger lets go, too, when another has to play a key the hand doesn't span from the one it holds: the
+            // hand leaves (the pedal, or nothing, keeps the note).
+            for (var f = 0; f < perFinger.Length; f++)
+            {
+                var holds = perFinger[f];
+                for (var h = 0; h < holds.Count; h++)
+                {
+                    var end = holds[h].End;
+                    for (var g = 0; g < perFinger.Length; g++)
+                    {
+                        if (g == f) continue;
+                        var span = fingering.Reach.Between(f + 1, g + 1);
+                        foreach (var other in perFinger[g])
+                        {
+                            if (other.Start >= end) break;
+                            if (other.Start <= holds[h].Start + Chart.Together) continue;
+                            if (!span.Practical(KeyReach.Outward(holds[h].Key, other.Key, hand == KeyHand.Right))) { end = other.Start - LetsGoBefore; break; }
+                        }
+                    }
                     holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
                 }
                 _holds[Side(hand)][f] = [.. holds];

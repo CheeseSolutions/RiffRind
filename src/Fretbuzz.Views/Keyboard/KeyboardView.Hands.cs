@@ -37,7 +37,7 @@ public sealed partial class KeyboardView : IHandProbe
         public readonly Vector3[] Tips = new Vector3[KeyFinger.Count];
         public readonly float[] Presses = new float[KeyFinger.Count], Bends = new float[4 * KeyFinger.Count + 4];
         public Vector3 Knuckles, Across, Solved;
-        public float Strain, OffPlace, Unreached, SolvedCost;
+        public float Strain, OffPlace, Unreached, SolvedCost, CaughtUp;
 
         public void Forget() => Array.Fill(Index, long.MinValue);
     }
@@ -115,6 +115,19 @@ public sealed partial class KeyboardView : IHandProbe
         var moments = new PalmMoments(this, state, motion);
         var place = PalmPath.Planned(ref moments, time, PalmPath.Near) ?? own;
         var fit = Fit(state, pose, tips, claims);
+        // A path that smooth is behind where the hand leaps: as far toward this moment's own place as brings the
+        // pressing fingers onto their keys (the guitar's catch-up).
+        state.CaughtUp = 0;
+        if (Short(fit, place, pose, tips) > MustBeOn)
+        {
+            float can = 1, cannot = 0;
+            for (var i = 0; i < 7; i++)
+            {
+                var mid = (can + cannot) / 2;
+                if (Short(fit, Vector4.Lerp(place, own, mid), pose, tips) > MustBeOn) cannot = mid; else can = mid;
+            }
+            (place, state.CaughtUp) = (Vector4.Lerp(place, own, can), can);
+        }
         fit.Frame(place, out var frame);
         fit.Frame(own, out var ownFrame);
         state.Solved = ToWorld(ownFrame.At(_anatomy.Row));
@@ -150,10 +163,16 @@ public sealed partial class KeyboardView : IHandProbe
             {
                 state.Unreached = MathF.Max(state.Unreached, miss);
                 // A pressing fingertip is on its key whatever the hand had to do for it.
-                if (miss > MustBeOn && d > 0)
+                if (miss > MustBeOn)
                 {
-                    HandSolver.Reach(joints[HandAnatomy.Knuckle(d - 1)], wanted, -frame.Volar, _anatomy.Bones(d - 1), scale, joints.Slice(HandAnatomy.Knuckle(d - 1), 4));
-                    state.Strain = MathF.Max(state.Strain, miss / _anatomy.Bones(d - 1).Length);
+                    if (d > 0) HandSolver.Reach(joints[HandAnatomy.Knuckle(d - 1)], wanted, -frame.Volar, _anatomy.Bones(d - 1), scale, joints.Slice(HandAnatomy.Knuckle(d - 1), 4));
+                    else
+                    {
+                        // (The thumb's three bones from its base, as a finger's from its knuckle.)
+                        ref readonly var thumb = ref _anatomy[HandAnatomy.Thumb];
+                        HandSolver.Reach(joints[HandAnatomy.ThumbBase], wanted, -frame.Volar, thumb with { Proximal = thumb.Metacarpal, Middle = thumb.Proximal }, scale, joints.Slice(HandAnatomy.ThumbBase, 4));
+                    }
+                    state.Strain = MathF.Max(state.Strain, miss / _anatomy[d].Length);
                 }
                 if (digit.Key >= 0 && _keys.Has(digit.Key))
                     state.OffPlace = MathF.Max(state.OffPlace, (MathF.Abs(joints[tipJoint].X - X(digit.Key)) - HalfWidth(digit.Key)) / _unit);
@@ -178,11 +197,34 @@ public sealed partial class KeyboardView : IHandProbe
         (bends[20], bends[21], bends[22], bends[23]) = (place.W / TurnArm, place.X / TurnArm, place.Z / TurnArm, place.Y / TurnArm);
     }
 
+    /// <summary>How far the worst pressing digit is from its key with the palm at <paramref name="place"/> (millimetres).</summary>
+    private float Short(scoped in KeyFit fit, Vector4 place, in KeyHandPose pose, ReadOnlySpan<Vector3> tips)
+    {
+        fit.Frame(place, out var frame);
+        var at = pose;
+        var worst = 0f;
+        Span<Vector3> thumb = stackalloc Vector3[4];
+        for (var d = 0; d < KeyFinger.Count; d++)
+        {
+            if (at[d].Press <= 0.3f) continue;
+            if (d > 0) worst = MathF.Max(worst, HandSolver.Miss(_anatomy, d - 1, _anatomy.Axes(frame, d - 1, HandAnatomy.RestCup), 1, tips[d]));
+            else
+            {
+                HandSolver.Oppose(_anatomy, frame, tips[0], out var angles);
+                _anatomy.PlaceThumb(frame, angles, thumb);
+                worst = MathF.Max(worst, Vector3.Distance(thumb[3], tips[0]));
+            }
+        }
+        return worst;
+    }
+
     /// <summary>Where the digits' tips are for a pose, and how much each has to be there.</summary>
     private void Tips(in KeyHandPose pose, Span<Vector3> tips, Span<float> claims)
     {
         var at = pose;
-        for (var d = 0; d < KeyFinger.Count; d++) (tips[d], claims[d]) = (TipOf(at[d], d), float.Lerp(FreeClaim, 1, at[d].Placed));
+        // (A finger that presses or is coming down has to be at its key; one only on its way goes where the hand lets it.)
+        for (var d = 0; d < KeyFinger.Count; d++)
+            (tips[d], claims[d]) = (TipOf(at[d], d), float.Lerp(FreeClaim, 1, at[d].Placed * Math.Clamp(MathF.Max(at[d].Press, 1 - at[d].Lift / KeyHandMotion.Waits), 0, 1)));
     }
 
     private KeyFit Fit(HandState state, in KeyHandPose pose, ReadOnlySpan<Vector3> tips, ReadOnlySpan<float> claims) => new()
@@ -270,7 +312,7 @@ public sealed partial class KeyboardView : IHandProbe
     float IHandProbe.HandStrain => Probed.Strain;
     float IHandProbe.HandOffPlace => Probed.OffPlace;
     float IHandProbe.HandUnreached => MathF.Max(0, Probed.Unreached - MustBeOn);
-    float IHandProbe.HandCaughtUp => 0;
+    float IHandProbe.HandCaughtUp => Probed.CaughtUp;
     Vector3 IHandProbe.HandSolved => Probed.Solved;
     float IHandProbe.HandSolvedCost => Probed.SolvedCost;
     float IHandProbe.HandPosition => Probed.Pose.Home * PerMm;

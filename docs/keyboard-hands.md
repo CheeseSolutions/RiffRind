@@ -110,18 +110,141 @@ An octave spans 164 to 165 mm, a white key is about 23.5 mm wide at its front an
 calls the measure "height"); a black key stands about 12 mm above the white ones **[EST]**. `Music.Keyboard.KeyLayout`
 holds them; the plan and the view both read it.
 
-## 4. The plan
+## 4. The plan (`Fretbuzz.Charts/Keyboard`)
 
-(Written as it is built: the hand split, the planner's passes and costs, what the tests assert.)
+The plan reads a chart's pitches (`Chart.Sounds`), so any part a keyboard seat plays has hands, a guitar's too.
+`KeyHands.Of(chart)` builds it once per chart, for the hand size of the chart's player (`PlayedBy.Hand`), and hangs
+it beside the chart; there is no chart type of the keyboard's own (the plan preferred one; nothing needed it).
 
-## 5. The hands in the view
+1. **`HandSplit`**: notes without a written hand are divided between left and right. A dynamic programme over the
+   moments (notes struck together): at each, the keys from the lowest up to some point are the left hand's. Costs
+   (all **[EST]**): a hand's notes further apart than thumb to little finger reach, more notes than fingers, a hand
+   moving (free within four semitones, less after a second's rest), a hand coming in after two seconds away, a line
+   changing hands, hands crossing, and a weak pull toward each hand's side of middle C. Written hands win.
+2. **`KeyFingeringPlanner`**, per hand: every moment has its candidate fingerings (fingers in the keys' order, so no
+   crossed fingers inside a chord; only those the written fingers allow), and the cheapest path through them is the
+   fingering. A step looks two moments back (a change of position shows over three notes) and at what every finger
+   still holds. Costs (`KeyFingeringPlanner.Costs.cs`): the paper's twelve rules in its points, and what it leaves
+   out, all **[EST]**: two fingers down at once past their span (15 + 3 a semitone), a legato step no two fingers
+   span (16 + 0.5), the same finger on two keys in a row (14 in a line: the paper forbids it), a key struck again
+   (the same finger when slower than 0.18 s, a change when quicker), leaving a held key (6; 0.5 with the pedal down),
+   2 points on top of the paper's for any pass of the thumb, the little finger's weakness halved. Difficulty between
+   two moments fades with the time from letting go to striking (all of it up to 0.08 s, 30 % from 0.7 s; with the
+   pedal down the hand may let go at once), and counts half where one of them is a chord and 3 % between two chords
+   (a chord is fingered by its own shape). Then figures that come again (four single notes with the same steps on
+   the same colours of keys) take the fingering they had most often, and the path is found once more.
+3. **`KeyHandMotion`**: where every finger is at a time, in millimetres on a real keyboard. A finger is over its
+   key before its note, falls and takes the key down with the stroke, holds it as long as the note is written, and
+   lets go earlier for its own next key or when another finger has to play a key the hand doesn't span from it.
+   Off a key a finger goes with the hand: its way to its next key is a way within the hand, on the shared
+   `HandTiming.Move`. The hand's place (`Home`) stays where it is as long as its fingers get to their keys from
+   there: half a white key either way for a finger, three white keys under the hand and three and a half away from
+   it for the thumb. So in a scale the thumb passes under first and the hand follows; a finger going over the
+   thumb takes the hand with it. A hand with nothing to play for five seconds fades out.
 
-(Written as it is built.)
+Not built as separate passes: `KeyHandIntent` (the motion reads the fingering directly) and a lint class of its own
+(`KeyFingeringReport.Lint`).
 
-## 6. Measured
+Tests (`KeyFingeringTests`): the right hand's C, D, E, G, A major over two octaves up (1-2-3-1-2-3-4-1-2-3-1-2-3-4-5)
+and C major down, F major (the thumb off the B flat), a B flat major scale (no thumb on a black key, not starting on
+the thumb), five-finger positions in both hands, triads and their inversions in both hands (1-3-5, 1-2-5, 1-3-5),
+octaves, a broken chord over two octaves, a held note fingered around, written fingers kept, ties, the hand split
+(a bass under a melody, a line in one hand, a wide chord in both, a tenth for a small hand), and that no finger
+plays two keys in a row in any major or harmonic minor scale of either hand. The motion: a pressing finger on its
+own key all through its note, no leaps, never two fingers down on one key, the thumb at its key before it plays,
+nothing allocated.
 
-(Written as it is built.)
+## 5. The hands in the view (`Fretbuzz.Views/Keyboard`)
 
-## 7. Not built
+`KeyboardView.Hands.cs` and `.Hands.Placement.cs`. The keys are drawn in a real keyboard's proportions now
+(`KeyLayout`'s millimetres: the black keys' fronts 50 mm behind the white keys', 12 mm up, 10 mm of travel; the
+white keys are drawn 94 mm long), so the hand of `Fretbuzz.Body` fits them at 23.5 mm to a white key.
 
-(Written as it is built.)
+- The plan's fingertips are the targets. **`KeyFit`** places the palm for them (`LeastSquares`, as the guitar's
+  `FrettingFit`): every finger's tip where its joints get it (`HandSolver.Miss`), the thumb's within its length of
+  its base, curved fingers, a wrist in its range against an elbow in front of the keyboard, home (level, the
+  knuckles 50 mm over the white keys' front). A finger that presses or is coming down counts fully, one only on
+  its way 15 %.
+- The palm goes along the shared `PalmPath` through its places 0.75 s around, and is brought from there toward the
+  moment's own place as far as it takes for the pressing fingers to reach (the guitar's catch-up, written again
+  here: it is not lifted).
+- Fingers are bent onto their keys by `HandSolver.Touch`, free ones go along (`Follow`), the thumb by `Oppose`. A
+  pressing fingertip the joints leave more than 2 mm off its key is put there whatever the knuckle has to do
+  (`HandSolver.Reach`, the thumb too) and counted as out of shape.
+- The key under a pressing ghost finger goes down with it. The skin is `HandBody`, a `BodyBatch` per hand, the
+  forearm fading out toward the player; the camera looks a little further down with hands shown.
+- Finger numbers: on every bar where it is struck, and over the pressing fingertips. Notes take their hand's colour
+  from the plan (parts without written hands are coloured too).
+- `KeyboardView` is an `IHandProbe` (`ProbeHand` chooses the hand), so `tools/Fretbuzz.Shots --only keys --check`
+  measures it like the guitar's hand.
+- Options: `Hands`, `HandSize`, `FingerNumbers`; settings `KeyboardViewSettings.GhostHands` / `FingerNumbers` (on
+  by default); the hand size is the profile's (`Profile.Hand`, shared with the guitar). The page:
+  `KeyboardLookScreen` (Profiles → Keyboard look, a keyboard's Gear page, `--screen keyslook`; `--screen look`
+  opens it when the first gear is a keyboard), with the demo as its preview.
+
+## 6. Measured (2026-12-03)
+
+Nothing here was heard or played; the hands were looked at in stills only.
+
+**The plan against written fingers.** Eight fingered public-domain scores (github.com/musetrainer/library, "Public
+domain MusicXML files"; in `~/Music/Fretbuzz/Songs/Keyboard`, not in the repo; listed in
+`tools/keys-fingering-sample.txt`), planned without their fingers:
+
+| | Notes with a written finger | The plan gives the same |
+|---|---|---|
+| All | 1645 | 51.2 % |
+| Left hand | 372 | 50.5 % |
+| Right hand | 1273 | 51.5 % |
+
+Per piece from 41 % (Chopin's Nocturne op. 9/2) to 71 % (The Entertainer's second part). These are not PIG's
+figures (section 1): an editor writes a finger where the choice is not obvious, so the written notes are the hard
+ones, and there is one fingering per piece. The lint over the same 13 841 notes, planned blind: 112 legato steps
+with one finger on two keys, 105 legato steps no two fingers span, 111 thumbs onto a black key from a white one,
+165 notes without a finger (more keys at once than a hand has fingers), no crossed fingers.
+
+**The hands** (`Shots --only keys --check`, each hand by itself, 30 frames a second):
+
+| | Out of shape (passages) | Fingertip off its key (frames) | Jerks | Twitches | Snaps | ms a frame |
+|---|---|---|---|---|---|---|
+| Demo, left | 0 | 0 | 8 | 2 | 19 | 0.75 |
+| Demo, right | 1 | 0 | 20 | 9 | 82 | 0.74 |
+| Für Elise, left | 73 | **17** | 649 | 276 | 694 | 1.19 |
+| Für Elise, right | 56 | 0 | 402 | 268 | 893 | 1.18 |
+| Canon in D (easy), left | 29 | 0 | 168 | 109 | 392 | 1.10 |
+| Canon in D (easy), right | 16 | 0 | 121 | 40 | 356 | 1.10 |
+
+The plan's rule was "a pressing fingertip on a key other than its note's: must be 0". It holds on the demo and on
+Canon in D and **does not hold on Für Elise's left hand** (17 frames, at 79 s, 82 s, 103 s, 132 s, 169 s: chords
+struck right after a leap). The many passages out of shape on real pieces are mostly the thumb stretched away from
+the hand (a sixth between thumb and index, which the paper's table calls comfortable): the drawn hand does not
+open that far, so the thumb is put on its key out of shape.
+
+**The guitar is unchanged**: `~/.cache/fretbuzz/keyboard-hands/compare.sh after`: song dump, effect hashes, synth
+WAV, fingering score and check, theory listing the same; the 240 guitar stills pixel-identical. The 301 lesson
+stills differ by the focus highlight of one button when all lessons are shot in one run; the build from before
+this work shows the same difference on this machine today, and a unit shot by itself is pixel-identical with
+either build (not the code; not found what).
+
+## 7. Not built, and where it deviates from the plan
+
+- **PIG was not used** (section 1). The tool's reader (`Takes --keys --pig <folder>`) is written from the paper's
+  description of the format and **has never read a real file**.
+- **The taught scale fingerings are not a habit of the plan.** The left hand goes up C major 4-3-2-1-3-2-1-4-3-2-1...
+  with the thumb on F and B where methods teach 5-4-3-2-1-3-2-1 (thumb on G and C); harmonic minor scales start
+  2-3-1 in places. Each pass is clean (the tests assert that), but a teacher would mark it.
+- **The drawn hand opens less than the plan's spans allow** (above). Either the fit should ask the thumb's own
+  joints (tried: the palm then compromises and both fingertips leave their keys, so it was taken out again), or the
+  reach table should be the drawn hand's.
+- A thumb that plays on its side edge: the thumb is brought to its key with `HandSolver.Oppose`, as it is brought
+  to a guitar's neck. No new solver in `Fretbuzz.Body`.
+- Not lifted from the guitar: the palm's catch-up and the palm samples' ring (both written again in
+  `KeyboardView`), `HandPlacement.Emit` (the keyboard forces more than the index and calls `HandBody.Emit`).
+- No `KeyboardChart`, no `KeyHandIntent`, no separate lint class (section 4).
+- The demo has no new scenes (an arpeggio, a part without written hands); its seven show the plan.
+- `Shots --flicks` is not wired for the keyboard (the measure takes the probe; the films' driver is the guitar's).
+- The pedal is read (MIDI controller 64, MusicXML/Guitar Pro pedal marks) and used by the plan; it is not heard and
+  not drawn.
+- Unmeasured: the hand split against written hands, small and large hands, the classical repertoire beyond the
+  eight scores, whole-frame time at full size.
+- The Look page's passage chooser showed "Scale" on the first frame of a screenshot where "Everything in turn" was
+  expected; not looked into.

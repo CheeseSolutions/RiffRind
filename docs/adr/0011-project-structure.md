@@ -214,3 +214,14 @@ and folders next to the guitar's (`Music.Keyboard`, `Songs.Keyboard`, `Charts.Ke
 (ADR 0023). The window's physical keys stay in Render (`Scan`); the class that turns them into notes
 (`PcKeyboard`) is the App's, because only the App sees both the window and AppCore's note devices.
 
+
+## Amendment (2026-12-03): hands for a second instrument
+
+Keyboard hands ([keyboard-hands.md](../keyboard-hands.md), [ADR 0024](0024-keyboard-hands.md)). What a hand is on
+any instrument has a home without an instrument's name: `Music.HandSize`, `Charts/Hands` (`HandTiming`: the one rule
+for a move's time), `Fretbuzz.Body` (`Arm`: the wrist against an elbow, beside the anatomy and the solvers),
+`Views/Body` (`HandPlacement`, `PalmPath`, `IHandProbe`, `HandBody`). The keyboard's own: `Music.Keyboard`
+(`KeyLayout` in millimetres, `KeyReach`, `KeyTouch`), `Songs.Keyboard` (fingers and the pedal on the part,
+`GeneralMidi`), `Charts.Keyboard` (`KeyHands`; `Hands/`: `HandSplit`, `KeyFingeringPlanner`, `KeyHandMotion`,
+`KeyFingeringReport`), `Views.Keyboard` (`KeyboardView.Hands*.cs`), `App/Screens/Keyboard` (`KeyboardLookScreen`).
+`InstrumentUi.LookScreen` is where the App asks which Look page an instrument has.
