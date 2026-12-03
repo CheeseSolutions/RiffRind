@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Fretbuzz.Charts;
+using Fretbuzz.Charts.Keyboard;
 using Fretbuzz.Music;
 using Fretbuzz.Music.Keyboard;
 using Fretbuzz.Play;
@@ -19,7 +20,7 @@ namespace Fretbuzz.Views.Keyboard;
 /// (<see cref="Chart.Sounds"/>): a keyboard's part with its hands' colours, a guitar's part as the keys that sound it.
 /// Nothing allocates per frame.
 /// </summary>
-public sealed class KeyboardView : IChartView
+public sealed partial class KeyboardView : IChartView
 {
     /// <summary>How far the lanes reach (world units) from the usual distance, as the highway's; from further away
     /// (<see cref="UsualZoom"/> and up: a long keyboard) they reach as much further, and the notes travel as much faster.</summary>
@@ -29,8 +30,12 @@ public sealed class KeyboardView : IChartView
     /// <summary>A white key's width at most (world units), the widest a keyboard is drawn, and room beside it.</summary>
     private const float MaxKey = 0.42f, Margin = 0.3f;
     private const float MinZoom = 0.6f, MaxZoom = 3.2f;
-    /// <summary>A white key's length and height and a black key's, in white key widths; how far a held key goes down.</summary>
-    private const float WhiteLength = 3.3f, WhiteHeight = 0.5f, BlackLength = 2.05f, BlackRise = 0.32f, Travel = 0.22f;
+    /// <summary>A white key's length (as much of it as is drawn) and height and a black key's, in white key widths;
+    /// how far a held key goes down. A real keyboard's proportions (<see cref="KeyLayout"/>): the hands are a real hand's.</summary>
+    private const float WhiteLength = 4.0f, WhiteHeight = 0.6f, BlackLength = WhiteLength - (float)(KeyLayout.WhiteFrontMm / KeyLayout.WhiteMm),
+        BlackRise = (float)(KeyLayout.BlackRiseMm / KeyLayout.WhiteMm), Travel = (float)(KeyLayout.TravelMm / KeyLayout.WhiteMm);
+    /// <summary>How much further down the camera looks with the hands shown (in white key widths): the wrists are in the picture.</summary>
+    private const float HandRoom = 1.4f;
     /// <summary>A bar's height, and the least length a short note is drawn with (world units).</summary>
     private const float BarHeight = 0.045f, MinBar = 0.16f;
     private float Bar => BarHeight * _far;
@@ -70,6 +75,8 @@ public sealed class KeyboardView : IChartView
         _translucent = new BoxBatch(renderer, 8192);
         _text = new TextBatch(renderer, font);
         _hud = new ChartHud(_text);
+        _bodies = [new BodyBatch(renderer), new BodyBatch(renderer)];
+        foreach (var state in _hand2) state.Forget();
     }
 
     private float Speed => Math.Max(2f, Options.NoteSpeed) * _far;
@@ -95,11 +102,14 @@ public sealed class KeyboardView : IChartView
         Array.Clear(_wrong);
         DrawLanes();
         DrawBeats(chart, time);
+        LayoutHands(chart, time);
         DrawNotes(chart, time);
         DrawKeys();
         _opaque.Draw(_lane.ViewProj, Light, Length * 0.55f, Length, Background);
         _translucent.Draw(_lane.ViewProj, Light, Length * 0.55f, Length, Background, translucent: true);
+        DrawHandBodies(height);
         DrawKeyNames();
+        DrawFingertipNumbers();
         DrawHud(chart, time);
         _text.Flush(width, height);
         target.End();
@@ -120,7 +130,7 @@ public sealed class KeyboardView : IChartView
             for (var i = 0; i < 6; i++)
             {
                 zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
-                _lane.Look(0, zoom, aspect, LookDown * WhiteLength * _unit);
+                _lane.Look(0, zoom, aspect, LookDown * (WhiteLength + (Options.Hands ? HandRoom : 0)) * _unit);
                 // Where the keyboard's near corner lands, in half pictures from the middle: 1 is the picture's edge.
                 var corner = Vector4.Transform(new Vector4(half + Margin * 0.5f, 0, WhiteLength * _unit, 1), _lane.ViewProj);
                 var at = corner.W > 0.05f ? corner.X / corner.W : 2;
@@ -142,8 +152,11 @@ public sealed class KeyboardView : IChartView
     /// <summary>Which keys to show, and each note's hand and force: once per chart.</summary>
     private void Prepare(Chart chart)
     {
-        if (ReferenceEquals(chart, _chart) && _include == Options.Include) return;
+        var planned = Options.Hands || Options.FingerNumbers;
+        if (ReferenceEquals(chart, _chart) && _include == Options.Include && planned == (_hands is not null)) return;
         (_chart, _include) = (chart, Options.Include);
+        _hands = planned ? KeyHands.Of(chart) : null;
+        foreach (var state in _hand2) state.Forget();
         var sounds = chart.Sounds;
         _hand = new byte[sounds.Length];
         _velocity = new byte[sounds.Length];
@@ -154,6 +167,9 @@ public sealed class KeyboardView : IChartView
             for (var i = 0; i < notes.Length && i < sounds.Length; i++)
                 (_hand[i], _velocity[i]) = ((byte)notes[i].Hand, (byte)Math.Clamp(notes[i].Velocity, 1, NoteEvent.Full));
         }
+        // (With a plan, every note has a hand: the part's own where it writes one.)
+        if (_hands is { } hands)
+            for (var i = 0; i < sounds.Length; i++) _hand[i] = (byte)hands.Fingering.Hands[i];
         var (low, high) = (int.MaxValue, int.MinValue);
         foreach (var sound in sounds)
             if (PitchOf(sound) is { } pitch) (low, high) = (Math.Min(low, pitch), Math.Max(high, pitch));
@@ -162,6 +178,7 @@ public sealed class KeyboardView : IChartView
         _keys = KeyLayout.Octaves(Math.Clamp(low, 0, KeyState.Keys - 1), Math.Clamp(high, 0, KeyState.Keys - 1) - 1);
         // (Octaves ends on the C above: a part that ends on a B doesn't need that C's octave.)
         if (_keys.Highest < high) _keys = new KeyLayout(_keys.Lowest, Math.Min(KeyState.Keys - 1, _keys.Highest + 12));
+        _alongZero = (float)(KeyLayout.Along(_keys.Lowest) - _keys.Center(_keys.Lowest));
         _octaves = new string[KeyState.Keys];
         for (var pitch = 0; pitch < _octaves.Length; pitch++) _octaves[pitch] = pitch % 12 == 0 ? Notes.Name(pitch) : "";
     }
@@ -263,6 +280,10 @@ public sealed class KeyboardView : IChartView
             // A bright edge where it is struck: the attack reads apart from the bar's length.
             if (age < 0 || look.Expected)
                 _opaque.Add(new Vector3(x, y + 0.006f, near - 0.035f * _far), new Vector3(half + 0.006f, Bar + 0.006f, 0.035f * _far), Vector4.Lerp(color, Vector4.One, 0.45f), glow: 0.3f);
+            // Its finger, where it is struck: readable before it arrives.
+            if (Options.FingerNumbers && _hands is { } plan && plan.Fingering.Fingers[i] is > 0 and var finger && (age < 0 || look.Expected) && note.TiedFrom < 0
+                && _lane.Project(new Vector3(x, y + Bar + 0.01f, near - 0.16f * _far), _width, _height, out var at, out var size))
+                _text.AddCentered(FingerDigits[finger], at.X, at.Y, Math.Clamp(_unit * 40 * size, 8, 24) * _textScale, ViewColors.FingerDigit, face: 1);
         }
     }
 
@@ -314,6 +335,8 @@ public sealed class KeyboardView : IChartView
                 glow = 0.3f;
                 _translucent.Add(new Vector3(x, top + 0.004f, -Length / 4), new Vector3(half, 0.003f, Length / 4), Options.NoteColor(_soundingHand[pitch]) with { W = 0.16f }, glow: 0.3f);
             }
+            // Under a ghost finger it goes down with the finger (the player's own key, below, is the player's).
+            if (down <= 0 && _ghostDown[pitch] > 0) top -= Travel * _unit * _ghostDown[pitch];
             if (down > 0)
             {
                 // Held by the player: down, and lit the more the harder it was struck.
@@ -374,6 +397,7 @@ public sealed class KeyboardView : IChartView
     {
         _opaque.Dispose();
         _translucent.Dispose();
+        foreach (var body in _bodies) body.Dispose();
         _text.Dispose();
     }
 }

@@ -23,6 +23,12 @@ public sealed class KeyboardViewOptions
     public Func<int, string?>? KeyLabel { get; set; }
     /// <summary>The octave's number on every C.</summary>
     public bool OctaveNames { get; set; } = true;
+    /// <summary>Translucent hands that play the chart with the fingering planned for it.</summary>
+    public bool Hands { get; set; } = true;
+    /// <summary>The hands' size against an average hand's (<see cref="Fretbuzz.Body.HandAnatomy"/>).</summary>
+    public float HandSize { get; set; } = 1f;
+    /// <summary>Every note's finger (1 the thumb to 5) on its bar and over the ghost fingertips.</summary>
+    public bool FingerNumbers { get; set; } = true;
     /// <summary>A note's colour by its hand (0: none in particular, 1: left, 2: right).</summary>
     public Func<int, Vector4> NoteColor { get; set; } = static _ => new Vector4(0.36f, 0.80f, 0.62f, 1);
     public Vector4 White { get; set; } = new(0.92f, 0.91f, 0.87f, 1);
