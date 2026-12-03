@@ -860,3 +860,10 @@ this), 0 off its string; Money for Nothing 0 (1), 42 where a tip's middle is fur
 (5; worst 1.14 radii: the thumb, whose middle is kept back on purpose, at hard strokes). `--toward` shoots a
 song's stills in the other facing. Seen in stills of both facings, not in play. In the
 "toward" facing the solid tips show their nails as white blocks: not looked into.
+
+**Nails** (2026-12-03, the white blocks on solid fingertips in the "toward" facing). The nail was a patch over the
+far half of the last bone, a third of the way round it, mixed 80 % toward white: on a see-through hand a soft
+highlight, on a fingertip drawn solid a white block. It has a nail's shape now for every hand (`BodyBatch`'s
+shader: narrower than the finger, its base curved) and is a plate a little lighter than the skin (50 % toward the
+nail's colour). Seen in stills of the picking hand in both facings and of the fretting hand, not in play.
+

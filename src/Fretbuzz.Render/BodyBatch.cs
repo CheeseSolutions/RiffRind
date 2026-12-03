@@ -162,15 +162,19 @@ public sealed class BodyBatch : IDisposable
                 float crease = uAlpha[owner].z * (1.0 - smoothstep(0.03, 0.09, abs(fromA - 0.08))) + uAlpha[owner].z * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromA - 0.3)))
                     + uAlpha[owner].w * (1.0 - smoothstep(0.03, 0.09, abs(fromB - 0.08))) + uAlpha[owner].w * 0.6 * (1.0 - smoothstep(0.03, 0.08, abs(fromB - 0.3)));
                 crease = clamp(crease, 0.0, 1.0);
-                float nail = uNail[owner].w * smoothstep(0.5, 0.62, dot(n, uNail[owner].xyz)) * smoothstep(0.5, 0.58, at);
+                // (A nail's shape: narrower than the finger, its base curved, further back in the middle than at the
+                // sides. Drawn as a plate a little lighter than the skin: on a fingertip drawn solid it is still a nail.)
+                float onBack = dot(n, uNail[owner].xyz);
+                float nailBase = 0.5 + 0.22 * (1.0 - smoothstep(0.72, 1.0, onBack));
+                float nail = uNail[owner].w * smoothstep(0.72, 0.8, onBack) * smoothstep(nailBase, nailBase + 0.06, at);
                 float facing = max(dot(n, -ray), 0.0);
                 float rim = pow(1.0 - facing, uRim.y);
                 float l = Diffuse(n, 0.5, 0.5);
                 float fog = Fog(-p.z);
                 float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim + 0.9 * crease + 1.3 * nail), 0.0, 1.0) * cover * Faded(fog);
                 if (a < 0.003) discard;
-                vec3 skin = mix(uColor.rgb * (1.0 - 0.55 * crease), vec3(1.0, 0.93, 0.9), nail * 0.8);
-                color = vec4(mix(skin * l + rim * 0.2 + nail * 0.12, uFogColor, fog), a);
+                vec3 skin = mix(uColor.rgb * (1.0 - 0.55 * crease), vec3(1.0, 0.93, 0.9), nail * 0.5);
+                color = vec4(mix(skin * l + rim * 0.2 + nail * 0.05, uFogColor, fog), a);
                 vec4 clip = uViewProj * vec4(p, 1.0);
                 gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
             }
