@@ -786,3 +786,112 @@ After all of it (`Shots --check`, the figures to hold or better after a change t
 of shape / 0 off-fret / 1170 jerks / 36 starts and stops / 96 snaps / 51 twitches; Money for Nothing with fingers
 0 / 0 / 1681 / 51 / 265 / 125; Wanted Dead or Alive (GP) 0 / 0 / 496 / 0 / 88 / 16; Dust in the Wind with fingers
 0 / 0 / 105 / 1 / 43 / 12.
+
+### A bend struck again is held (2026-12-03; numbers and one still, not seen in play)
+
+From the user's play of Hurricane (the verse fill at 129-131 s, the solo at 42 s: the hand jerked for a frame or
+two, several times): a bent note picked again and again is charted as short notes that are already bent when
+struck. Between them the string settled (`StringRelease`) and rose again for the next one's pre-bend, four times
+a second, and the palm, which bends from the wrist, went down and up with it; at the bottom of each dip the
+planned path cut the corner and the catch-up brought the palm up within a frame. Nobody plays it so: the bend is
+held and the string picked. `HighwayView.StringPulls` now keeps the string up between a bent note and a pre-bent
+one at the same fret that comes while the string would still be on its way (within `PreBendLead`), going from
+where the first left it to where the second wants it. Hurricane's lead: 42.2-43.3 s 3 twitches → 0 and the palm
+still; the whole part 51 twitches → 48, the palm brought up in 260 frames → 252, 1170 jerks → 1169. The other
+three songs unchanged. Left as it was: the first of these bends (41.37 s), where the helpers land within two
+frames after a shift from the 19th fret (two knuckles snap), and the pull-off to the 12th fret inside the fill
+(131.1 s), a move of four frames.
+
+### Flicks: one measure for a hand that glitches (2026-12-03; being calibrated with the user)
+
+Asked by the user: a check reliable enough that songs needn't be looked through by hand after every change.
+`tools/Fretbuzz.Shots --song <file> --flicks [count] [--steps count] [--from s --to s] [--page]` (`Flicks.cs`)
+walks a part at 60 frames a second and measures, per frame and per part of the fretting hand (the palm's place
+and turn; each finger's tip, where it is on the screen, and its joints):
+
+- a **flick**: how far the posture is from where the frames around say it should be (a parabola through the
+  frames 2-4 away on each side, so a move, however quick, lies on it and a hop out and back within three frames
+  doesn't), less what a lasting change explains;
+- a **step** of the palm: the same, where the change stays (the palm has weight; a finger's step is a landing).
+
+Highway units (a string gap is 0.2), moments closer than 0.15 s counted once, worst first, with what the chart
+plays there. `--page` writes `flicks.html` into the folder: each listed moment as a film of the 19 frames around
+it, slowed, with glitch / fine / unsure buttons whose verdicts collect at the bottom.
+
+Against the three faults the user reported, each before and after its fix (Hurricane's lead):
+
+| Fault | Measure | Before | After |
+|---|---|---|---|
+| A bend struck again dips (42.1-43.1 s, five times) | flick, ring finger | 0.07-0.09 each | none over 0.02 |
+| The same in the verse fill (129.58 s) | flick, ring finger | 0.16 | none over 0.02 |
+| The palm twists at the first bend (41.67 s) | palm step | 0.39 | 0.11 |
+| The index flickers in the bend lick (29.5-37.6 s) | flick, index | 0.05-0.08, three | 0.03, 0.03 |
+
+So it sees all three, the index flicker only just. What isn't known yet is what else it sees: the part as it is
+has 233 flicks of 0.05 or more and 28 palm steps of 0.2 or more, most of them in slides and quick position
+changes. Which of those are faults is the user's to say from the films (`~/.cache/fretbuzz/flicks/hurricane`);
+the thresholds, and whether slides and charted shifts need to be told apart, follow from that. Not covered: the
+picking hand; other frame rates (the walk is at 60 from the song's start); whether a posture looks natural.
+About 20 s a song on this machine; needs a display like the rest of the tool.
+
+**First verdicts (2026-12-03).** The user looked through the first page: most of the listed slides were, slowed
+down, a slide to the right fret and then a sudden correction within the fret. Two things came of it.
+
+- *The measure.* Fingertips were measured against the palm, so every quick slide counted (the palm follows the
+  finger a few frames behind: out and back, relative to each other, and nothing the eye objects to). They are
+  measured where they are on the screen now; the slides fell out of the top of the list, and the same chord
+  landing came up many times instead (below). The films show the whole width of the picture (one was cut off).
+- *The correction after a slide.* A finger that doesn't press is kept beside the pressing ones (`HandMotion.At`),
+  which after a slide put the free fingers over the sliding finger's fret; the view made room for them in that
+  fret, moving the pressed fingertip back, and gave the room back when they left for their own notes. A finger
+  away from the frets of its own notes (the last and the next) is now marked as passing (`FingerPose.Kept`), and
+  a pressing fingertip makes no room for it (`HighwayView.MakesRoom`, the one place the three sharing rules ask).
+  Hurricane at 178.2 s: the fingertip arrives at its place and stays (a blip of 0.05 of a fret for one frame is
+  left). The counts didn't improve with it: the older sweep is slightly worse on three songs (Hurricane 36 → 41
+  starts and stops, 48 → 51 twitches; Wanted Dead or Alive 19 → 27 twitches; Money for Nothing 126 → 134), flicks
+  about the same. Out of shape and off-fret stay 0.
+
+Found by the measure and not fixed: the fingers of a chord come down a frame or two after each other, and with
+the first one down the others lose their say in where the fingertips meet (`Say`), so the first fingertip shifts
+in its fret and back (Hurricane's power chords: the index by about 0.1, flick 0.10-0.13, at every chord). Giving
+landing fingers their say early was tried and made Wanted Dead or Alive worse (a finger changing string within a
+fret lost its room for two frames); it needs the plan to say which fingers are about to press where.
+
+**Second verdicts (2026-12-03).** Two moments the user called real glitches, and what each was:
+
+- *191.53 s (flick 0.096, the index): a pressed fingertip shifts in its fret for two frames.* The little finger
+  lifts, the ring finger isn't down yet, and for those frames the index is the only finger pressing: the others
+  lost their say in where the fingertips meet (`Say` counted only pressing fingers while one presses), so the
+  index went to where it would stand alone, and back. The same thing as a chord's fingers landing one after the
+  other (the open item above). `Say` now counts every finger that is where its own notes have it, pressing or
+  not; one only kept beside the hand (`FingerPose.Kept`: moved from its own fret by `HandMotion.At`) keeps the
+  old little say. A finger on its way between two frets is `FingerPose.Passing`: it claims no room
+  (`MakesRoom`) but keeps its say, so the meeting place moves over smoothly with it. 191.53 s: 0.096 → 0.061;
+  the power chord at 140.15 s: 0.133 → 0.088.
+- *252.30 s (palm step 0.52): the hand turns back at the 9th fret, then leaps to the 12th.* The thumb's brace for
+  the bend at the 14th fret set over the 0.4 s before it, where the hand still was; the turn and the leap were
+  two moves. The brace now sets as the hand leaves for the bend's position, not before
+  (`HandMotion.Bracing`): the palm is still until the leap. The leap itself stays (the chart gives it 0.12 s).
+
+The four songs with both (before this round → after; out of shape and off-fret 0 throughout):
+
+| | Jerks | Starts and stops | Snaps | Twitches | Flicks ≥ 0.12 | Palm brought up, frames |
+|---|---|---|---|---|---|---|
+| Hurricane, lead | 1169 → 1123 | 36 → 42 | 97 → 93 | 48 → 40 | 11 → 10 | 252 → 221 |
+| Money for Nothing, fingers | 1683 → 1760 | 51 → 31 | 267 → 244 | 126 → 136 | 34 → 24 | 282 → 242 |
+| Wanted Dead or Alive (GP) | 476 → 462 | 0 → 0 | 90 → 85 | 19 → 24 | 0 → 0 | 17 → 20 |
+| Dust in the Wind, fingers | 105 → 59 | 1 → 0 | 43 → 34 | 12 → 2 | 1 → 0 | 24 → 9 |
+
+Not better everywhere: Hurricane has more starts and stops, Money for Nothing more jerks and twitches, Wanted
+Dead or Alive more twitches. The user also saw hops that look like wrong fingerings; which ones wasn't said. The
+lint's one candidate among the films is 261.05 s (the 15th fret on the B string under the little finger half a
+second after the ring finger bent it there): keeping the ring finger was tried (`Restruck` across one note on
+another string) and dropped, it then took the G string's 15th fret too and the sample's lint got worse (tucked
+178 → 189).
+
+**The wrist's turn at a bend (asked by the user, 4:20 in Hurricane).** Not a fault: at 260.49 s the ring finger
+bends the B string a whole tone at the 15th fret with one finger behind it where the force wants two, so the
+thumb hooks fully and the forearm turns as far as it may (`BendTurnMost`), with the string's rise (about 0.1 s),
+and back in the 0.1 s before the index plays the 12th fret. It stands out because the bend 0.4 s before it (17th
+fret, past the heel: `Grip.High`) is made without the turn. The user: "makes perfect sense"; left as it is.
+

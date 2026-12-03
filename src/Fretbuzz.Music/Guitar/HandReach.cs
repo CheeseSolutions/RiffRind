@@ -62,6 +62,11 @@ public sealed record HandReach
     /// the 3rd fret, two up to the 10th).</summary>
     public int Fingertips(int fret) => Math.Max(1, (int)(FretWidth(fret) / FingertipWidth));
 
+    /// <summary>How many fingertips stand behind each other in fret <paramref name="fret"/> on one string, pressed
+    /// together as the fingers behind a bend are (each takes <see cref="Bunched"/> of its width then). [EST]</summary>
+    public int Helpers(int fret) => Math.Max(1, (int)(FretWidth(fret) / (FingertipWidth * Bunched)));
+    private const double Bunched = 0.85;
+
     /// <summary>How far apart along the string fingertips on two frets are.</summary>
     public double Apart(int fretA, int fretB) => Math.Abs(Wire(fretB) - Wire(fretA));
 

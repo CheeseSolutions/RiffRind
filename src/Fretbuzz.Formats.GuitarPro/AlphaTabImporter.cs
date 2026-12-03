@@ -144,9 +144,10 @@ public static class AlphaTabImporter
                     if (!n.IsStringed || n.String < 1 || n.String > strings) continue;
                     if (n.IsTieDestination && n.TieOrigin is { } origin && Find(placed, occurrenceOfBar, origin) is { } tiedTo)
                     {
-                        // A tie extends the note it continues.
+                        // A tie extends the note it continues: one long note, which links into nothing (else the
+                        // next note on its string, whatever and whenever it is, would count as its continuation).
                         var tied = notes[tiedTo];
-                        notes[tiedTo] = tied with { Sustain = start + length - tied.Time };
+                        notes[tiedTo] = tied with { Sustain = start + length - tied.Time, Techniques = tied.Techniques & ~Technique.LinkNext };
                         placed[(o, n)] = tiedTo;
                         continue;
                     }
