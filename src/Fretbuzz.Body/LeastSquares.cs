@@ -1,7 +1,7 @@
-namespace Fretbuzz.Views.Body;
+namespace Fretbuzz.Body;
 
 /// <summary>What a placement has to get right, as numbers that are all 0 when it does (<see cref="LeastSquares"/>).</summary>
-internal interface IResiduals
+public interface IResiduals
 {
     /// <summary>How far <paramref name="x"/> is from right, term by term (a term that is satisfied: 0).</summary>
     void Evaluate(scoped ReadOnlySpan<float> x, scoped Span<float> residuals);
@@ -13,7 +13,7 @@ internal interface IResiduals
 /// allocated. For a hand's place: where the palm is so that every finger reaches, nothing is inside the instrument and
 /// the wrist is within its range, instead of corrections applied one after the other.
 /// </summary>
-internal static class LeastSquares
+public static class LeastSquares
 {
     /// <summary>The damping at which steps are too short to matter.</summary>
     private const float Stuck = 1e4f;

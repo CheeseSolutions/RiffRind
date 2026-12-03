@@ -26,6 +26,7 @@
     <Project Path="src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
   </Folder>
   <Folder Name="/Music/">
+    <Project Path="src/Fretbuzz.Body/Fretbuzz.Body.csproj" />
     <Project Path="src/Fretbuzz.Charts/Fretbuzz.Charts.csproj" />
     <Project Path="src/Fretbuzz.Learn/Fretbuzz.Learn.csproj" />
     <Project Path="src/Fretbuzz.Music/Fretbuzz.Music.csproj" />
@@ -78,6 +79,7 @@
     <Project Path="tests/Fretbuzz.Sdk.Tests/Fretbuzz.Sdk.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Music/">
+    <Project Path="tests/Fretbuzz.Body.Tests/Fretbuzz.Body.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Charts.Tests/Fretbuzz.Charts.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Learn.Tests/Fretbuzz.Learn.Tests.csproj" />
     <Project Path="tests/Fretbuzz.Music.Tests/Fretbuzz.Music.Tests.csproj" />

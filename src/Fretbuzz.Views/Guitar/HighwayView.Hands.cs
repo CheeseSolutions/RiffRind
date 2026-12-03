@@ -4,6 +4,7 @@ using Fretbuzz.Charts;
 using Fretbuzz.Songs;
 using System.Numerics;
 using Fretbuzz.Render;
+using Fretbuzz.Body;
 using Fretbuzz.Views.Body;
 
 namespace Fretbuzz.Views.Guitar;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Fretbuzz.Render;
+using Fretbuzz.Body;
 
 namespace Fretbuzz.Views.Body;
 

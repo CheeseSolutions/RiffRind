@@ -3,6 +3,7 @@
        No Ui: the app hands the views their options (ViewOptions), the theme's string colours included. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Views.Tests" />
+    <ProjectReference Include="../Fretbuzz.Body/Fretbuzz.Body.csproj" />
     <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
     <ProjectReference Include="../Fretbuzz.Charts/Fretbuzz.Charts.csproj" />
     <ProjectReference Include="../Fretbuzz.Play/Fretbuzz.Play.csproj" />

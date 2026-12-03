@@ -1,13 +1,13 @@
 using System.Numerics;
 
-namespace Fretbuzz.Views.Body;
+namespace Fretbuzz.Body;
 
 /// <summary>
 /// What a digit can be asked to do, each answered in joint angles a hand can take (<see cref="HandAnatomy"/>'s
 /// ranges): put its tip somewhere (<see cref="Touch"/>), go along with its neighbours (<see cref="Follow"/>), or, a
 /// thumb, put its tip against something (<see cref="Oppose"/>). Pure geometry; nothing here knows an instrument.
 /// </summary>
-internal static class HandSolver
+public static class HandSolver
 {
     /// <summary>
     /// A finger with nothing on its tip bent toward <paramref name="tip"/> as nearly as its joints get it there (its

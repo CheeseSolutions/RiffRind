@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Fretbuzz.Views.Body;
+namespace Fretbuzz.Body;
 
 /// <summary>
 /// A digit's bones in millimetres, joint to joint: the metacarpal inside the palm, then the three free bones (a
@@ -10,7 +10,7 @@ namespace Fretbuzz.Views.Body;
 /// <see cref="HandAnatomy.Broader"/> times as wide. <see cref="Spread"/>: how far it goes sideways at the knuckle with
 /// the knuckle straight (radians, either way).
 /// </summary>
-internal readonly record struct DigitBones(float Metacarpal, float Proximal, float Middle, float Distal,
+public readonly record struct DigitBones(float Metacarpal, float Proximal, float Middle, float Distal,
     float AtKnuckle, float AtMiddle, float AtEnd, float AtTip, float Spread)
 {
     /// <summary>From the knuckle to the tip, straight.</summary>
@@ -19,7 +19,7 @@ internal readonly record struct DigitBones(float Metacarpal, float Proximal, flo
 
 /// <summary>A finger's joint angles (radians): sideways at the knuckle (toward the little finger's side: positive),
 /// then bending toward the palm at the knuckle, the middle joint and the end joint.</summary>
-internal struct FingerAngles
+public struct FingerAngles
 {
     public float Spread, Knuckle, Middle, End;
 
@@ -33,7 +33,7 @@ internal struct FingerAngles
 /// <summary>A thumb's joint angles (radians). Its metacarpal turns at the wrist two ways: <see cref="Radial"/>, away
 /// from the index in the palm's plane (0: alongside it), and <see cref="Palmar"/>, out of that plane toward the palm's
 /// side. Its two free bones bend at the <see cref="Knuckle"/> and the <see cref="End"/> joint, toward the fingers.</summary>
-internal struct ThumbAngles
+public struct ThumbAngles
 {
     public float Radial, Palmar, Knuckle, End;
 
@@ -46,7 +46,7 @@ internal struct ThumbAngles
 
 /// <summary>A whole hand's joint angles: what a hand is doing, whatever it is doing it on. <see cref="Cup"/>: how far
 /// the palm is cupped (0 flat, 1 as far as the ring and little fingers' metacarpals fold toward the palm).</summary>
-internal struct HandPosture
+public struct HandPosture
 {
     public FingerAngles Index, Middle, Ring, Little;
     public ThumbAngles Thumb;
@@ -69,7 +69,7 @@ internal struct HandPosture
 /// (which makes it a left or a right hand) and where the palm faces (unit vectors at right angles), and how large it
 /// is drawn (units per millimetre).
 /// </summary>
-internal readonly record struct PalmFrame(Vector3 Wrist, Vector3 Forward, Vector3 Across, Vector3 Volar, float Scale)
+public readonly record struct PalmFrame(Vector3 Wrist, Vector3 Forward, Vector3 Across, Vector3 Volar, float Scale)
 {
     /// <summary>A place in the hand (millimetres: across, forward, toward the palm's side) in the picture.</summary>
     public Vector3 At(Vector3 local) => Wrist + Direction(local) * Scale;
@@ -90,7 +90,7 @@ internal readonly record struct PalmFrame(Vector3 Wrist, Vector3 Forward, Vector
 /// <summary>The directions a finger moves in at its knuckle: it leaves the <see cref="Knuckle"/> along
 /// <see cref="Forward"/>, spreads toward <see cref="Across"/> and bends toward <see cref="Toward"/> (not quite the
 /// palm's side: bent fingers point at the base of the thumb).</summary>
-internal readonly record struct FingerAxes(Vector3 Knuckle, Vector3 Forward, Vector3 Across, Vector3 Toward);
+public readonly record struct FingerAxes(Vector3 Knuckle, Vector3 Forward, Vector3 Across, Vector3 Toward);
 
 /// <summary>
 /// The skeleton of a hand, for whatever a hand does on whatever instrument: bone lengths, where the joints are in
@@ -100,7 +100,7 @@ internal readonly record struct FingerAxes(Vector3 Knuckle, Vector3 Forward, Vec
 /// larger hand. Lengths in millimetres, angles in radians. One table serves both hands: a <see cref="PalmFrame"/>'s
 /// directions say which.
 /// </summary>
-internal sealed class HandAnatomy
+public sealed class HandAnatomy
 {
     public const int Thumb = 0, Index = 1, Little = 4;
     /// <summary>The joints of <see cref="Place"/>, in OpenXR's order (XR_EXT_hand_tracking): the palm, the wrist, the

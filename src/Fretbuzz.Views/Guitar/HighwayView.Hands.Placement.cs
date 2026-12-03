@@ -1,4 +1,5 @@
 using System.Numerics;
+using Fretbuzz.Body;
 using Fretbuzz.Views.Body;
 
 namespace Fretbuzz.Views.Guitar;

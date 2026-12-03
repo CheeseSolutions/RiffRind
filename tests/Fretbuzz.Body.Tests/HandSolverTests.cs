@@ -1,7 +1,7 @@
 using System.Numerics;
-using Fretbuzz.Views.Body;
+using Fretbuzz.Body;
 
-namespace Fretbuzz.Views.Tests;
+namespace Fretbuzz.Body.Tests;
 
 public sealed class HandSolverTests
 {

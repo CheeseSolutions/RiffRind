@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A hand without an instrument or a screen: its bones and joint ranges (HandAnatomy), joints from angles, and the
+       solvers that bring fingertips to places (HandSolver, LeastSquares). Geometry only: the plan asks it what a hand
+       reaches, the views draw what it says. No references. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fretbuzz.Body.Tests" />
+  </ItemGroup>
+</Project>
