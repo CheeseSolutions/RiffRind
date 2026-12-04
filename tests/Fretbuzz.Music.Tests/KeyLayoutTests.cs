@@ -95,8 +95,14 @@ public sealed class KeyReachTests
         Assert.Equal(7, KeyLayout.Along(72) - KeyLayout.Along(60), 9);
         Assert.Equal(1, KeyLayout.Along(62) - KeyLayout.Along(60), 9);
         Assert.Equal(new KeyLayout(48, 72).Center(61), KeyLayout.Along(61) - KeyLayout.Along(48) + 0.5, 9);
-        Assert.True(KeyTouch.Depth(black: true, 3) > KeyLayout.WhiteFrontMm);
-        Assert.True(KeyTouch.Depth(black: false, 3) < KeyLayout.WhiteFrontMm);
-        Assert.True(KeyTouch.Depth(black: false, 1) < KeyTouch.Depth(black: false, 3));
+        // A black key is played behind its front end, a white key alone on its front half, a long finger further in.
+        Assert.True(KeyTouch.Depth(KeyTouch.Front, black: true, 3) > KeyLayout.WhiteFrontMm);
+        Assert.True(KeyTouch.Depth(KeyTouch.Front, black: false, 3) < KeyLayout.WhiteFrontMm);
+        Assert.True(KeyTouch.Depth(KeyTouch.Front, black: false, 1) < KeyTouch.Depth(KeyTouch.Front, black: false, 3));
+        // A long finger reaches a black key from the front; with the thumb on one the whole hand is in, and the
+        // other fingers play their white keys from there.
+        Assert.Equal(KeyTouch.Front, KeyTouch.Line(black: true, 3).Least);
+        Assert.True(KeyTouch.Line(black: true, 1).Least > KeyLayout.WhiteFrontMm);
+        Assert.True(KeyTouch.Line(black: false, 3).Most >= KeyTouch.Line(black: true, 1).Least);
     }
 }

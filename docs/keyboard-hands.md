@@ -96,7 +96,12 @@ textbook fingerings in the tests, and fingered public-domain scores through the 
 - Fingers are curved; 2 to 5 play on their tips' pads, the thumb on the side of its end bone near the nail, lying
   nearly along the key.
 - White keys are played in the front half; a black key further in. With a short finger (1 or 5) on a black key the
-  whole hand moves in, which is why the paper's rules 10 and 11 charge for it **[R]**.
+  whole hand moves in, which is why the paper's rules 10 and 11 charge for it **[R]**. The hand has one line across
+  the keys (`KeyTouch`): its short fingers play on it, the long ones 12 mm further in, and a long finger reaches a
+  black key from the front. The line is planned through the whole part (`KeyHandMotion.Lines`): as near the front
+  as each moment's keys allow, moving in and out as slowly as that lets it (it comes back to the front in about
+  2 s). So a hand with its thumb on a black key in a passage stays in for the passage and plays its white keys
+  between the black ones.
 - The thumb passes under the palm while the finger before it still holds; the hand travels on over it. A finger
   passes over the thumb the other way. Past the practical spans the hand lifts and shifts.
 - A key goes down about 10 mm **[S]**; a finger arrives over its key before the note and falls with the stroke.
@@ -247,6 +252,32 @@ player; the lower hand is drawn first. All [EST]. Für Elise's `--check` after i
 left, 0 right), the left hand's jerks 649 → 696. Stills of 32.1, 32.5 and 33.5 s only. Open: both hands are the
 same translucent colour, so which is which is still not easy to read; the left hand rests on top for 2.5 s after
 its last note there instead of leaving for the bass at once.
+
+### From the user's play (2026-12-04): Canon in D's left hand jumps (at 14 s)
+
+The left hand plays F♯2 A2 C♯3 F♯3 with 5 4 2 1, then G2 with 5 while the thumb still holds F♯3. Each key had its
+own depth by its colour and finger alone: the little finger and the thumb on their black keys 62 mm in, the ring
+finger on A 32 mm in, then the little finger on G 20 mm in. The palm went in and out by up to 19 mm with every
+note, and at 14.37 s the thumb (in, on F♯3) and the little finger (at the front, on G2) asked for a hand that
+doesn't exist: the fit had two answers and went from one to the other in a frame (10 mm along, 9 mm in), a
+pressing finger 42 mm short of its key. Section 2 already said "the whole hand moves in"; only the one finger did.
+
+Now the hand has a line (section 2). Measured with `Shots --only keys --song <file> --check`, before → after:
+
+| | Canon left | Canon right | all eight pieces, both hands |
+|---|---|---|---|
+| frames where the hand jerks | 52 → 12 | 108 → 102 | 20850 → 17431 |
+| twitches | 53 → 26 | 13 → 21 | 3292 → 2297 |
+| starts or stops at a stroke | 15 → 0 | 4 → 3 | 1090 → 466 |
+| joint snaps | 287 → 241 | 351 → 302 | 27730 → 24292 |
+| a pressing finger can't reach (passages) | 31 → 31 | 15 → 15 | 1839 → 1592 |
+| pressing finger drawn off its key (frames) | 0 | 0 | 558 → 468 (the Ballade's) |
+
+At 13.1 to 14.6 s the left palm's largest step in a frame is 0.03 of a key in or out (was 0.50). A first version,
+in which a long finger on a black key also brought the hand in, put the thumb and little finger of an octave with
+a black key between them (the Turkish March at 101.25 s: B2, G♯3, B3) further in than a spread hand has them, and
+drew a finger off its key in two frames: a long finger reaches its black key from the front, as before.
+Music with white keys only is unchanged. **Seen in two stills (13.9 and 14.35 s), not in play.**
 
 ## 7. Not built, and where it deviates from the plan
 
