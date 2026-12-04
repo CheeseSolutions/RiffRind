@@ -93,7 +93,7 @@ public sealed class LatencyCalibration : IDisposable
         _onsets.Clear();
         var machine = _settings.Machine;
         // The guitar must not be heard: the player would line up its sound with the click instead of the strum.
-        for (var k = 0; k < _settings.Roster.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Roster.Seats[k].Index, -150);
+        _engine.SilenceInputs(this, true);
         if (WithGuitar)
         {
             _tap = _engine.Engine.OpenTap(TapSpec.Listening(Seat));
@@ -121,8 +121,7 @@ public sealed class LatencyCalibration : IDisposable
     public void Stop()
     {
         var machine = _settings.Machine;
-        if (Test != LatencyTest.None || _tap is not null || _clicks is not null)
-            for (var k = 0; k < _settings.Roster.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Roster.Seats[k].Index, _settings.Roster.Seats[k].Gear.Audio.GainDb);
+        _engine.SilenceInputs(this, false);
         _tap?.Dispose();
         _tap = null;
         _detector = null;

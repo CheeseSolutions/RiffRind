@@ -84,10 +84,11 @@ public sealed record Gear
     /// <summary>The keyboard's own setup.</summary>
     public KeyboardSetup Keyboard { get; set; } = new();
 
-    /// <summary>It reports its notes (through <see cref="Keys"/>) instead of being listened to.</summary>
-    [JsonIgnore] public bool ReportsNotes => Keys.Device.Length > 0;
-    /// <summary>It has a way into the computer chosen: an audio input or a note device.</summary>
-    [JsonIgnore] public bool HasConnection => ReportsNotes || Audio.Device.Length > 0;
+    /// <summary>It reports its notes (through <see cref="Keys"/>) instead of being listened to: what kind of
+    /// instrument it is says so (<see cref="InstrumentSupport.ListenedTo"/>), not whether a device was chosen yet.</summary>
+    [JsonIgnore] public bool ReportsNotes => !Instruments.Of(this).ListenedTo;
+    /// <summary>It has a way into the computer chosen: its note device, or its audio input.</summary>
+    [JsonIgnore] public bool HasConnection => (ReportsNotes ? Keys.Device : Audio.Device).Length > 0;
     public Gear OnDevice(string noteDevice) => this with { Keys = Keys with { Device = noteDevice } };
 
     /// <summary>The gear on another input (its gain stays).</summary>
@@ -97,8 +98,8 @@ public sealed record Gear
     public Gear WithNeck(NeckSettings neck) => this with { Guitar = Guitar with { Neck = neck } };
     public Gear WithStrings(string set) => this with { Guitar = Guitar with { Strings = set } };
     /// <summary>Whether both are plugged into the same input (or are the same note device).</summary>
-    public bool SharesInputWith(Gear other) => ReportsNotes || other.ReportsNotes
-        ? Keys.Device == other.Keys.Device
+    public bool SharesInputWith(Gear other) => ReportsNotes != other.ReportsNotes ? false
+        : ReportsNotes ? Keys.Device == other.Keys.Device
         : Audio.Device == other.Audio.Device && Audio.Channel == other.Audio.Channel;
 
     /// <summary>

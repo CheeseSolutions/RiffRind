@@ -139,6 +139,18 @@ public sealed class KeyboardGearTests
     }
 
     [Fact]
+    public void A_keyboard_without_a_device_yet_is_still_a_keyboard()
+    {
+        var keys = Instruments.Of(Instrument.Keyboard).NewGear(Instrument.Keyboard) with { Id = "k", Keys = new() };
+        var guitar = Instruments.Of(Instrument.Guitar).NewGear(Instrument.Guitar) with { Id = "g" };
+        Assert.True(keys.ReportsNotes);      // by what it is, not by whether a device was chosen
+        Assert.False(keys.HasConnection);
+        Assert.False(guitar.ReportsNotes);
+        Assert.False(keys.SharesInputWith(guitar)); // (both had "" for a device: they counted as on one input)
+        Assert.True(keys.OnDevice("pc").HasConnection);
+    }
+
+    [Fact]
     public void A_keyboard_starts_on_the_keys_part()
     {
         var support = Instruments.Of(Instrument.Keyboard);

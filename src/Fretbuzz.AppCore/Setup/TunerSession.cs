@@ -93,8 +93,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
     }
 
     /// <summary>The output's mute as it should be now: the player's mute, or the tuner's while it listens.</summary>
-    public void ApplyMute() =>
-        engine.Engine.SetParam(ParamId.Mute, 0, (_active && settings.Machine.TunerMutesOutput) || settings.Machine.Mute ? 1 : 0);
+    public void ApplyMute() => engine.MuteOutput(this, _active && settings.Machine.TunerMutesOutput);
 
     private void Listen()
     {

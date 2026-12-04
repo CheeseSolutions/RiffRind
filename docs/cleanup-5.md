@@ -390,3 +390,27 @@ screens were opened once each on a copy of the settings. **Nothing was played or
 - The pause menu offers "record a take" only where the instrument is listened to (for a keyboard it did nothing).
 
 Not done: "follow verdicts per attack" (the note was too thin to act on without a second look at `PlayDetection`).
+
+### Package 4: who plays, seats, storage (2026-12-04)
+
+Text outputs identical to `before` (the pictures don't draw any of this); all tests pass; the main menu, Gear and
+Songs screens were opened on a copy of the settings. **Nothing was played; who-plays was exercised by its tests only.**
+
+- `Roster` (`SettingsStore.Roster`): seats, guests, players, adding and removing players, a player's gear, devices
+  coming and going. `SettingsStore` keeps the settings, the profiles and their files. Callers say
+  `Settings.Roster.Seats` and so on.
+- `Roster.SetProfile(player, profile)` is the one way to say whose place it is (the seats panel chose between two).
+- `Seat(Index, Gear, Profile)`: a seat's index is its engine input; the field that always equalled it is gone.
+- `MachineSettings.SongParts` (by `PartKey`): `SongPartSettings { Tones, Fingerstyle }` with `ToneChoice(Kind, Name)`
+  replaces `SongTones` (`""` / `"<chart>"` / a name) and the `Fingerstyle` list. `PartKey.Of` replaces
+  `SongTones.Key` (progress and fingerstyle used a key named after tones).
+- `AvOffsets.MeasuredBy` is an enum (`OffsetSource`), not a free string.
+- `Songs.SafeFile.Write` (six copies of temp file + rename), `SaveTimer` (settings and tones), `TapSpec.Listening`
+  (seven copies of the same tap).
+- `EngineSession.SilenceInputs(owner, on)` / `MuteOutput(owner, on)`: the tuner and the latency test no longer write
+  engine levels themselves and put them back; a restart keeps an override, and two tuners don't unmute each other.
+- A gear reports its notes by its kind, not by whether a device was chosen (`Gear.ReportsNotes`): a keyboard gear
+  without a device was treated as an audio gear on input "" (test added).
+
+**`machine.json` changes shape, nothing migrated** (the version stays 5, so gears are kept): the choices under
+`songTones` and `fingerstyle` of an existing file are dropped at the next save, and `avOffsets[].input`.
