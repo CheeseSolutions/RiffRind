@@ -5,6 +5,7 @@ using Fretbuzz.Charts;
 using System.Globalization;
 using System.Text;
 using Fretbuzz.Songs;
+using Fretbuzz.Songs.Library;
 
 // --dump <song or list file> ...: everything the game works out per part, written out in full so that two builds can
 // be compared byte for byte (a refactoring that should change nothing). Per part: the theory labels (chord names and
@@ -14,6 +15,13 @@ using Fretbuzz.Songs;
 internal static class Dump
 {
     private static readonly CultureInfo C = CultureInfo.InvariantCulture;
+
+    public static readonly Mode Mode = new("--dump", """
+        --dump <song | list file (.txt, a path a line) | lessons> ...
+            Everything the game works out per guitar part, written out in full so that two builds can be compared byte
+            for byte (scripts/prove.sh): theory labels, the fingering, the hand's pose and the pick's every 10 ms.
+            lessons stands for the exercise of every Watch and Try step of every lesson.
+        """, [new("--dump")], (command, formats) => Run(command.Positionals, f => formats.OpenAsPlayed(f), Console.Out));
 
     public static void Run(IEnumerable<string> what, Func<string, Song> open, TextWriter output)
     {

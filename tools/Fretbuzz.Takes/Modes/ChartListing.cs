@@ -1,0 +1,31 @@
+using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Songs.Guitar;
+using Fretbuzz.Songs.Library;
+
+internal static class ChartMode
+{
+    public static readonly Mode Mode = new("--chart", """
+        --chart <song> [part] [--from <s>] [--to <s>]
+            The part's note groups as the detection sees them (time, notes per string and fret, techniques, the
+            pitches judged) and its sections, to see what a passage asks for. Default: 30 s from --from.
+        """, [new("--chart"), new("--from", 1), new("--to", 1)], Run);
+
+    private static void Run(CommandLine command, ISongFormat[] formats)
+    {
+        var rest = command.Positionals;
+        var song = SongArgument.Open(formats, rest[0]);
+        var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
+        var chart = new GuitarChart(song, track);
+        Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
+        double from = command.Number("--from", 0), to = command.Number("--to", from + 30);
+        foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");
+        for (var gi = 0; gi < chart.Groups.Length; gi++)
+        {
+            var g = chart.Groups[gi];
+            if (g.Time < from || g.Time > to) continue;
+            var notes = string.Join(" ", Enumerable.Range(g.First, g.Count).Where(i => chart.GroupOfNote[i] == gi).Select(i => chart.Notes[i])
+                .Select(n => $"s{n.String}f{n.Fret}{(n.Techniques != 0 ? "(" + n.Techniques + ")" : "")}{(n.Sustain > 0 ? $"~{n.Sustain:0.00}" : "")}{(n.SlideTo >= 0 ? $" slide>{n.SlideTo}" : "")}{(n.UnpitchedSlideTo >= 0 ? $" slide~>{n.UnpitchedSlideTo}" : "")}{(n.Bend is { Length: > 0 } b ? " bend[" + string.Join(" ", b.Select(p => $"{p.Time - n.Time:0.00}:{p.Semitones:0.#}")) + "]" : "")}"));
+            Console.WriteLine($"  #{gi,-4} {g.Time,8:0.000}  {notes,-40} {(g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => Fretbuzz.Music.Notes.Name(m))))}");
+        }
+    }
+}

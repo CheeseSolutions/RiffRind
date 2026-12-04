@@ -1,12 +1,4 @@
-// Measures the automatic sync of a chart to a recording (AudioAligner).
-// usage: dotnet run -c Release --project tools/Fretbuzz.Sync -- <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]
-//   Without an audio file the chart's own audio is used, and the chart's times are the truth to measure against.
-//   --flatten: first put the chart on a constant tempo (what a Guitar Pro tab of the song would be): the aligner has
-//              to find the recording's real beats again.
-//   --shift / --stretch: move and stretch the chart first (the recording starts later, plays faster).
-//   --seek-check <audio file>: decodes the file straight through and after seeks, and compares.
-//   --export-xml <folder>: writes the chart (after --flatten, --shift, --stretch) as Rocksmith XML files without
-//              audio and stops: a song to try "Add music" on in the app.
+// Measures the automatic sync of a chart to a recording (AudioAligner). Development tool; the usage is below.
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Play.Playback;
 using Fretbuzz.Songs.Alignment;
@@ -19,18 +11,40 @@ using Fretbuzz.Songs.Library;
 using Fretbuzz.Songs.Sync;
 using Fretbuzz.Audio.Files;
 
-var files = args.Where((a, i) => !a.StartsWith("--") && (i == 0 || args[i - 1] is not ("--shift" or "--stretch" or "--export-xml"))).ToArray();
-if (files.Length == 0) { Console.WriteLine("usage: Fretbuzz.Sync <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]"); return; }
-double Number(string name, double fallback)
+const string Usage = """
+    usage: dotnet run -c Release --project tools/Fretbuzz.Sync -- <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]
+        Syncs the chart to the recording and measures it. Without an audio file the chart's own audio is used, and
+        the chart's times are the truth to measure against.
+        --flatten              first puts the chart on a constant tempo (what a Guitar Pro tab of the song would be):
+                               the aligner has to find the recording's real beats again
+        --shift <s>, --stretch <factor>
+                               move and stretch the chart first (the recording starts later, plays faster)
+        --points               lists the sync points found
+        --export-xml <folder>  writes the chart (after --flatten, --shift, --stretch) as Rocksmith XML files without
+                               audio and stops: a song to try "Add music" on in the app
+    usage: ... -- --seek-check <audio file>
+        Decodes the file straight through and after seeks, and compares.
+    """;
+CommandLine command;
+double shift, stretch;
+try
 {
-    var i = Array.IndexOf(args, name);
-    return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], CultureInfo.InvariantCulture) : fallback;
+    command = CommandLine.Parse(args, [new("--flatten"), new("--shift", 1), new("--stretch", 1), new("--points"), new("--export-xml", 1), new("--seek-check")]);
+    (shift, stretch) = (command.Number("--shift", 0), command.Number("--stretch", 1));
 }
+catch (CommandLineException e)
+{
+    Console.Error.WriteLine(Usage);
+    Console.Error.WriteLine($"\n{e.Message}");
+    return 2;
+}
+var files = command.Positionals;
+if (files.Length == 0) { Console.WriteLine(Usage); return 0; }
 
-if (args.Contains("--seek-check"))
+if (command.Has("--seek-check"))
 {
     SeekCheck(files[0]);
-    return;
+    return 0;
 }
 
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
@@ -46,21 +60,20 @@ Console.WriteLine($"audio: {mono.Length / (double)rate:0.0} s at {rate} Hz, deco
 // The chart as the aligner gets it, and the map back to the truth (the chart's own times) when there is one.
 var truth = files.Length == 1;
 var changes = new List<SyncPoint>(); // true time → the time given to the aligner
-if (args.Contains("--flatten"))
+if (command.Has("--flatten"))
 {
     var beat = (song.Beats[^1].Time - song.Beats[0].Time) / (song.Beats.Count - 1);
     changes = [.. song.Beats.Select((b, i) => new SyncPoint(b.Time, song.Beats[0].Time + i * beat))];
     Console.WriteLine($"flattened to {60 / beat:0.0} BPM (the recording's beats run {60 / song.Beats.Zip(song.Beats.Skip(1), (a, b) => b.Time - a.Time).Max():0.0}–{60 / song.Beats.Zip(song.Beats.Skip(1), (a, b) => b.Time - a.Time).Min():0.0})");
 }
-double shift = Number("--shift", 0), stretch = Number("--stretch", 1);
 if (changes.Count == 0) changes = [new SyncPoint(0, 0), new SyncPoint(100, 100)];
 var distort = new SyncMap(changes.Select(p => new SyncPoint(p.Chart, p.Audio * stretch + shift)));
 var given = SongRetimer.Retime(song, distort);
 
-if (Array.IndexOf(args, "--export-xml") is >= 0 and var export && export + 1 < args.Length)
+if (command.Value("--export-xml") is { } export)
 {
-    ExportXml(given, args[export + 1]);
-    return;
+    ExportXml(given, export);
+    return 0;
 }
 
 watch.Restart();
@@ -69,7 +82,7 @@ var featureTime = watch.Elapsed.TotalSeconds;
 watch.Restart();
 var result = AudioAligner.Align(given, features);
 Console.WriteLine($"features {featureTime:0.0} s, aligned in {watch.Elapsed.TotalSeconds:0.0} s: {result.Map.Points.Count} sync points, fit {result.Fit:0.00}, contrast {result.Contrast:0.00}{(result.Found ? "" : " (not sure)")}, recording {result.Semitones:+0;-0;0} semitones");
-if (args.Contains("--points"))
+if (command.Has("--points"))
     foreach (var p in result.Map.Points) Console.WriteLine($"  chart {p.Chart,8:0.000} → audio {p.Audio,8:0.000}  ({p.Audio - p.Chart:+0.000;-0.000})");
 
 if (truth)
@@ -91,6 +104,7 @@ if (truth)
     }
     Console.WriteLine($"median error per 30 s (ms): {line}");
 }
+return 0;
 
 // The notes and beats only (chord notes as single notes): enough to play and to sync.
 static void ExportXml(Song song, string folder)
