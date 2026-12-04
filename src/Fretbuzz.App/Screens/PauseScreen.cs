@@ -117,7 +117,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         if (ui.Button(shell.T("pause.restart")))
         {
             if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Play.SongSession.LoopLeadIn);
-            else clock?.Seek(0);
+            else session.ToStart();
             foreach (var p in players) p.Detection.ResetScore();
             resume = true;
         }

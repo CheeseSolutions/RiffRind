@@ -123,6 +123,9 @@ public sealed class SongSession : IDisposable
     /// <summary>Jumps to a chart time.</summary>
     public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(-LeadIn, chartTime + (Song?.Audio?.Offset ?? 0)));
 
+    /// <summary>Back to where the song begins: its top, or its <see cref="LeadIn"/> before that.</summary>
+    public void ToStart() => Clock?.Seek(-LeadIn);
+
     /// <summary>How long before its start a song without audio begins (seconds; the time is negative until then):
     /// what is missing of <see cref="LoopLeadIn"/> before its first note. 0 with audio.</summary>
     public double LeadIn { get; private set; }

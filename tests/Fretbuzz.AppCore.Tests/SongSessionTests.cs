@@ -62,6 +62,9 @@ public sealed class SongSessionTests : IDisposable
         Assert.Equal(-SongSession.LoopLeadIn, _session.ChartTime, 3);
         _session.Seek(-10);
         Assert.Equal(-SongSession.LoopLeadIn, _session.ChartTime, 3);
+        _session.Seek(30);
+        _session.ToStart(); // how the screens start and restart a song
+        Assert.Equal(-SongSession.LoopLeadIn, _session.ChartTime, 3);
         _session.Open(_entry, With(0.5), [new(0)]);
         Assert.Equal(-1.5, _session.ChartTime, 3);
         _session.Open(_entry, With(5), [new(0)]); // room enough in the file itself

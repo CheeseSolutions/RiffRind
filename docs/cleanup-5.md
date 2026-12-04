@@ -651,3 +651,8 @@ playing only if something plays the holds (nothing does).
 next comes down (4.77 s: 0.55 units in a frame; 5.35 s: 0.66), and the palm follows. The solve has two answers
 there. With the thumb's stretch (0.5 to 0.8 of a finger at 4.6 to 4.8 s, F♯3 held while the little finger goes to
 G2) these are the 22 passages left. Compare against `~/.cache/fretbuzz/prove/after-leave` from here on.
+
+**The lead-in did not show (the user, same day):** the screens sought to 0 right after opening a song
+(`ShellContext`) and on "restart" (`PauseScreen`), which threw the lead-in away; my test had only opened the
+session. Both go through `SongSession.ToStart()` now, and the test does too. Not seen in the app: scripting the
+Songs screen's keys to reach Play did not work.

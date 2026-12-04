@@ -156,7 +156,7 @@ internal sealed class ShellContext
         }
         App.OpenSong(entry, song, _loadingParts);
         // A song that is opened starts at its top, whatever was played before it (--seek: from there).
-        App.Session.Clock?.Seek(Seek ?? 0);
+        if (Seek is { } asked) App.Session.Clock?.Seek(asked); else App.Session.ToStart();
         Seek = null;
         var practice = _loadingPractice;
         void Play() => Screens.Push(new PlayScreen(this, practice));
