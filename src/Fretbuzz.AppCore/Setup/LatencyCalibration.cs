@@ -96,7 +96,7 @@ public sealed class LatencyCalibration : IDisposable
         for (var k = 0; k < _settings.Roster.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Roster.Seats[k].Index, -150);
         if (WithGuitar)
         {
-            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Seat)));
+            _tap = _engine.Engine.OpenTap(TapSpec.Listening(Seat));
             // One strum, one onset: pulses are 0.6 s apart, so a long refractory costs nothing.
             _detector = new OnsetDetector((int)_engine.Status.SampleRate) { Refractory = 0.3 };
         }

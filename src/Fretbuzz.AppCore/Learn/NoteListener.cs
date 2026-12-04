@@ -37,7 +37,7 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
         if (!can) { Close(); return; }
         if (_tap is null)
         {
-            _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(seat)));
+            _tap = engine.Engine.OpenTap(TapSpec.Listening(seat));
             if (_tap is null) return;
             _analyzer.Start(_tap.Ring, () => _rate);
             engine.Stopping += OnStopping;

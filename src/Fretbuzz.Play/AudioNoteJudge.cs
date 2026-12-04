@@ -56,7 +56,7 @@ public sealed class AudioNoteJudge(IEngineStreams engine, Func<EngineStatus> sta
         var now = status();
         var input = settings.Input;
         if (input < 0) return false;
-        _tap = engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input)));
+        _tap = engine.OpenTap(TapSpec.Listening(input));
         if (_tap is null) return false;
         _tapInput = input;
         _rate = (int)now.SampleRate;

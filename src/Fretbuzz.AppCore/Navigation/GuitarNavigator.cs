@@ -54,7 +54,7 @@ public sealed class GuitarNavigator : IDisposable
             Close();
             var now = Environment.TickCount64 / 1000.0;
             if (now < _retryAt) return;
-            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input)));
+            _tap = _engine.Engine.OpenTap(TapSpec.Listening(input));
             if (_tap is null) { _retryAt = now + 1; return; } // every tap is in use: try again in a moment
             _input = input;
             _rate = rate;

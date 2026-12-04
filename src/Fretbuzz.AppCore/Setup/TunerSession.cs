@@ -107,7 +107,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
         String = null;
         if (!_active || !engine.IsRunning || seat >= settings.Roster.Seats.Count) return;
         _tapInput = seat;
-        _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
+        _tap = engine.Engine.OpenTap(TapSpec.Listening(_tapInput));
         if (_tap is not null) _analyzer.Start(_tap.Ring, () => _sampleRate);
     }
 

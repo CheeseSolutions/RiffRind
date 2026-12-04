@@ -12,13 +12,12 @@ namespace Fretbuzz.AppCore;
 /// </summary>
 public sealed class SettingsStore
 {
-    private const double SaveDelaySeconds = 0.5, RetryDelaySeconds = 10;
     private readonly AppPaths _paths;
     private readonly List<Profile> _profiles;
     private readonly HashSet<string> _dirtyProfiles = [], _deletedProfiles = [];
     private readonly PlayerSettings[] _players = new PlayerSettings[EngineAbi.MaxInputs];
     private bool _machineDirty;
-    private double _saveAt = double.PositiveInfinity;
+    private SaveTimer _save = new();
 
     /// <summary>Loads the settings, or the defaults for what is missing or unreadable (see <see cref="LoadMessage"/>).</summary>
     public SettingsStore(AppPaths paths)
@@ -176,29 +175,27 @@ public sealed class SettingsStore
 
     internal void Touch(MachineSettings previous)
     {
-        _saveAt = Now + SaveDelaySeconds;
+        _save.Changed();
         Changed?.Invoke(previous);
     }
-
-    private static double Now => Environment.TickCount64 / 1000.0;
 
     /// <summary>Call regularly (every frame): writes changes once they have settled for half a second.</summary>
     public void SaveIfDue()
     {
-        if (Now >= _saveAt) Flush();
+        if (_save.Due) Flush();
     }
 
     /// <summary>Writes pending changes now (on exit). Failures are kept in <see cref="SaveError"/> and retried later.</summary>
     public void Flush()
     {
-        _saveAt = double.PositiveInfinity;
+        _save.Done();
         try
         {
-            if (_machineDirty) Write(_paths.MachineFile, Machine.ToJson());
+            if (_machineDirty) Songs.SafeFile.Write(_paths.MachineFile, Machine.ToJson());
             _machineDirty = false;
             foreach (var id in _dirtyProfiles.ToArray())
             {
-                if (FindProfile(id) is { } profile) Write(_paths.ProfileFile(id), profile.ToJson());
+                if (FindProfile(id) is { } profile) Songs.SafeFile.Write(_paths.ProfileFile(id), profile.ToJson());
                 _dirtyProfiles.Remove(id);
             }
             foreach (var id in _deletedProfiles.ToArray())
@@ -211,17 +208,8 @@ public sealed class SettingsStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             SaveProblem = new Problem(ProblemKind.SettingsNotSaved, e.Message);
-            _saveAt = Now + RetryDelaySeconds;
+            _save.Retry();
         }
-    }
-
-    /// <summary>Writes atomically (temp file + rename) so a crash can't leave a half-written file.</summary>
-    private static void Write(string path, string json)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, json);
-        File.Move(temp, path, overwrite: true);
     }
 
     /// <summary>Every profile file; a first profile when there is none.</summary>
@@ -236,7 +224,7 @@ public sealed class SettingsStore
         {
             list.Add(new Profile { Id = "p1", Name = "Player 1" }.Normalized());
             _dirtyProfiles.Add("p1");
-            _saveAt = 0;
+            _save.AtOnce();
         }
         return list;
     }

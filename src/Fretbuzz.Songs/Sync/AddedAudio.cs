@@ -72,9 +72,7 @@ public static class AddedAudioFile
         try
         {
             if (contents.Songs.Count == 0) { System.IO.File.Delete(path); return; }
-            var temp = path + ".tmp";
-            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(contents, AddedAudioJson.Default.Contents));
-            System.IO.File.Move(temp, path, overwrite: true);
+            SafeFile.Write(path, JsonSerializer.Serialize(contents, AddedAudioJson.Default.Contents));
         }
         catch (UnauthorizedAccessException e) { throw new IOException(e.Message, e); }
     }

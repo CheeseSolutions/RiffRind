@@ -40,7 +40,7 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
         if (_tap is null || rate != _rate)
         {
             Close();
-            _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(seat)));
+            _tap = engine.Engine.OpenTap(TapSpec.Listening(seat));
             _rate = rate;
             if (_tap is null) return;
         }

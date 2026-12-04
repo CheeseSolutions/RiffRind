@@ -80,9 +80,7 @@ public sealed class LearnIndex
         {
             File file;
             lock (_lock) file = new File { Version = Version, Songs = new Dictionary<string, Cached>(_songs) };
-            var temp = _path + ".tmp";
-            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(file, LearnIndexJson.Default.File));
-            System.IO.File.Move(temp, _path, true);
+            Songs.SafeFile.Write(_path, JsonSerializer.Serialize(file, LearnIndexJson.Default.File));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }

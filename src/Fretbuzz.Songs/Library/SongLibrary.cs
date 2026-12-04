@@ -283,10 +283,7 @@ public sealed class SongLibrary
         {
             Dictionary<string, CachedFile> copy;
             lock (_lock) copy = new(_files);
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_cachePath)!);
-            var temp = _cachePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(new CacheFile { Version = CacheVersion, Files = copy }, LibraryJson.Default.CacheFile));
-            File.Move(temp, _cachePath, overwrite: true);
+            SafeFile.Write(_cachePath, JsonSerializer.Serialize(new CacheFile { Version = CacheVersion, Files = copy }, LibraryJson.Default.CacheFile));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* next start scans again */ }
     }
