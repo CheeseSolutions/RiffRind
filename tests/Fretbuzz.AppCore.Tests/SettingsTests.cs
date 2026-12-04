@@ -40,14 +40,14 @@ public sealed class SettingsTests : IDisposable
         Assert.True(support.PickOrFingers);
         Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").Guitar.Plucking);
         store.Set(store.Machine.WithFingerstyle("song|Lead", true).WithFingerstyle("song|Bass", true).WithFingerstyle("song|Bass", true));
-        Assert.Equal(["song|Bass", "song|Lead"], store.Machine.Fingerstyle);
+        Assert.Equal(["song|Bass", "song|Lead"], store.Machine.SongParts.Keys.Order());
         var loaded = Reloaded(store);
         Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").Guitar.Plucking);
         Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").Guitar.Plucking);
         // No song's part (a lesson, the Look screen's demo): a pick.
         Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).Guitar.Plucking);
         loaded.Set(loaded.Machine.WithFingerstyle("song|Bass", false));
-        Assert.Equal(["song|Lead"], loaded.Machine.Fingerstyle);
+        Assert.Equal(["song|Lead"], loaded.Machine.SongParts.Keys); // a part that says nothing any more has no entry
     }
 
     [Fact]

@@ -188,7 +188,7 @@ public sealed class LearnIndex
             {
                 if (context.Fit(part) is not { } fit) continue;
                 var (tuned, close) = (fit.AsSetUp, fit.Nearly);
-                var partPlayed = songPlayed || (played.TryGetValue(SongTones.Key(entry, part.Name), out var progress) && progress.Plays > 0);
+                var partPlayed = songPlayed || (played.TryGetValue(PartKey.Of(entry, part.Name), out var progress) && progress.Plays > 0);
                 foreach (var section in part.Sections)
                     foreach (var query in queries)
                     {

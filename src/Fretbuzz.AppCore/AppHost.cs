@@ -129,7 +129,7 @@ public sealed class AppHost : IDisposable
             var name = parts is not null && k < parts.Count ? parts[k] : null;
             var index = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
             if (index < 0) index = DefaultPart(entry, summaries, k);
-            choices.Add(new PartChoice(index, Instruments.PlayedBy(Settings, k, song.Parts[index], SongTones.Key(entry, song.Parts[index]))));
+            choices.Add(new PartChoice(index, Instruments.PlayedBy(Settings, k, song.Parts[index], PartKey.Of(entry, song.Parts[index]))));
         }
         Session.Open(entry, song, choices);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
@@ -194,7 +194,7 @@ public sealed class AppHost : IDisposable
     {
         if (Session is { Song: { } song, Entry: { } entry })
             for (var k = 0; k < results.Count && k < Settings.Roster.Players.Count && k < Session.Parts.Count; k++)
-                if (results[k] is { } r) Progress.Record(Settings.Roster.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Part), song, r, DateTime.Now);
+                if (results[k] is { } r) Progress.Record(Settings.Roster.Players[k].Id, PartKey.Of(entry, Session.Parts[k].Part), song, r, DateTime.Now);
         Session.Clock?.Pause();
         SongTones.Release(); // back to the gears' own tones in the menus
         Session.Speed = 1;

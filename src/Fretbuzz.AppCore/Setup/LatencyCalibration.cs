@@ -190,10 +190,10 @@ public sealed class LatencyCalibration : IDisposable
         var machine = _settings.Machine;
         var av = machine.CurrentAv;
         var ms = (float)(a.Offset * 1000);
-        var input = WithGuitar ? "guitar" : "keyboard";
+        var by = WithGuitar ? OffsetSource.Guitar : OffsetSource.KeyPress;
         var test = Test;
         var result = new LatencyResult(test, ms, a.Spread * 1000);
-        _settings.Set(machine.WithAv(test == LatencyTest.Audio ? av with { AudioMs = ms, Input = input } : av with { VideoMs = ms, Input = input }));
+        _settings.Set(machine.WithAv(test == LatencyTest.Audio ? av with { AudioMs = ms, MeasuredBy = by } : av with { VideoMs = ms, MeasuredBy = by }));
         Stop();
         Result = result;
     }

@@ -34,7 +34,7 @@ internal sealed class SongTonesScreen : IScreen
     /// <param name="Chart">The chain the chart describes for it, or null.</param>
     /// <param name="Choices">What it can play (<see cref="SongTones.Choices"/>), and <paramref name="Labels"/> for the dropdown.</param>
     private sealed record Entry(string Key, string Tone, string Where, double From, double To, Part Track, int Seat,
-        Fretbuzz.Audio.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<SongTones.Choice> Choices, string[] Labels);
+        Fretbuzz.Audio.Engine.ChainSpec? Chart, string ChartEffects, IReadOnlyList<ToneChoice> Choices, string[] Labels);
 
     /// <summary>The tones of the parts being played.</summary>
     public SongTonesScreen(ShellContext shell)
@@ -52,13 +52,13 @@ internal sealed class SongTonesScreen : IScreen
             {
                 var track = tracks[seat];
                 if (tracks.Take(seat).Contains(track)) continue; // two seats on one part: listed once
-                var key = SongTones.Key(entry, track);
+                var key = PartKey.Of(entry, track);
                 foreach (var tone in track.ToneNames)
                 {
                     var use = ToneUse.Of(song, track, tone);
                     var chart = app.SongTones.ChartChain(track, tone);
                     var choices = app.SongTones.Choices(track, tone);
-                    string[] labels = [.. choices.Select(c => c.Kind switch { SongTones.ChoiceKind.Own => shell.T("tones.own"), SongTones.ChoiceKind.Chart => shell.T("tones.chart"), _ => c.Name })];
+                    string[] labels = [.. choices.Select(c => c.Kind switch { ToneChoiceKind.Own => shell.T("tones.own"), ToneChoiceKind.Chart => shell.T("tones.chart"), _ => c.Name })];
                     var effects = chart is null ? "" : string.Join(", ", chart.Blocks.Select(b => Fretbuzz.Dsp.Effects.EffectCatalog.Find(b.Type)?.Name ?? b.Type));
                     _tones.Add(new Entry(key, tone, Where(track, use), use.ListenFrom, use.ListenTo, track, seat, chart, effects, choices, labels));
                 }
@@ -144,8 +144,8 @@ internal sealed class SongTonesScreen : IScreen
     {
         var tone = _tones[i];
         var choice = tone.Choices[_choice[i]];
-        if (choice.Kind == SongTones.ChoiceKind.Chart) _shell.App.Tones.Audition(tone.Tone, tone.Chart);
-        else _shell.App.Tones.Audition(choice.Kind == SongTones.ChoiceKind.Library ? choice.Name : OwnTone(i));
+        if (choice.Kind == ToneChoiceKind.Chart) _shell.App.Tones.Audition(tone.Tone, tone.Chart);
+        else _shell.App.Tones.Audition(choice.Kind == ToneChoiceKind.Library ? choice.Name : OwnTone(i));
     }
 
     /// <summary>The tone the seat's gear plays by itself.</summary>

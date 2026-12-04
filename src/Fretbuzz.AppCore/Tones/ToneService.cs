@@ -148,7 +148,10 @@ public sealed class ToneService : IDisposable
         {
             DefaultTone = Is(machine.DefaultTone) && !factory ? to : machine.DefaultTone,
             Gears = [.. machine.Gears.Select(g => Is(g.Tone) ? g with { Tone = to } : g)],
-            SongTones = machine.SongTones.ToDictionary(e => e.Key, e => e.Value.ToDictionary(t => t.Key, t => Is(t.Value) ? to : t.Value)),
+            SongParts = machine.SongParts.ToDictionary(e => e.Key, e => e.Value with
+            {
+                Tones = e.Value.Tones.ToDictionary(t => t.Key, t => t.Value.Kind == ToneChoiceKind.Library && Is(t.Value.Name) ? t.Value with { Name = to } : t.Value),
+            }),
         });
         Refresh();
         return true;

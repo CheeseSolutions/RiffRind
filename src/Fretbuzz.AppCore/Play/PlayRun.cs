@@ -35,7 +35,7 @@ public sealed class PlayRun : IDisposable
         if (!practice || session.Song is not { } song) return;
         var players = app.Settings.Roster.Players;
         var progress = session.Entry is { } entry && players.Count > 0 && session.Parts.Count > 0
-            ? app.Progress.Of(players[0].Id, SongTones.Key(entry, session.Parts[0].Part)) : null;
+            ? app.Progress.Of(players[0].Id, PartKey.Of(entry, session.Parts[0].Part)) : null;
         Practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Part : null, progress);
         if (start is null) return;
         if (start.Section < Practice.Sections.Count) Practice.From = Practice.To = start.Section;

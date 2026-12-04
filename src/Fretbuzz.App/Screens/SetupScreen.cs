@@ -225,7 +225,7 @@ internal sealed class SetupScreen : IScreen
             float audio = av.AudioMs, video = av.VideoMs;
             var edited = ui.Slider(_shell.T("setup.latency.sound.ms"), ref audio, -100, 400, 1, "0", " ms");
             edited |= ui.Slider(_shell.T("setup.latency.picture.ms"), ref video, -100, 300, 1, "0", " ms");
-            if (edited) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets { AudioMs = audio, VideoMs = video, Input = "manual" }));
+            if (edited) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets { AudioMs = audio, VideoMs = video, MeasuredBy = OffsetSource.ByHand }));
             ui.BeginDisabled(av.AudioMs == 0 && av.VideoMs == 0);
             if (ui.Button(_shell.T("setup.latency.reset"))) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets()));
             ui.EndDisabled();

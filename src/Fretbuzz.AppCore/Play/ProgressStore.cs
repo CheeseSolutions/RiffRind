@@ -35,7 +35,7 @@ public sealed record LessonProgress
     public DateTime LastDone { get; set; }
 }
 
-/// <summary>Everything a profile has played: song and part (<see cref="SongTones.Key(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
+/// <summary>Everything a profile has played: song and part (<see cref="PartKey.Of(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
 public sealed record ProfileProgress
 {
     public Dictionary<string, PartProgress> Parts { get; set; } = new();

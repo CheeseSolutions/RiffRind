@@ -7,6 +7,9 @@ using Fretbuzz.Music;
 
 namespace Fretbuzz.AppCore;
 
+/// <summary>How A/V offsets were found: not at all yet, by strumming the guitar, by pressing a key in time, or set by hand.</summary>
+public enum OffsetSource { NotMeasured, Guitar, KeyPress, ByHand }
+
 /// <summary>
 /// Measured A/V offsets for one output. <see cref="AudioMs"/>: how much later the song is heard than the backend
 /// reports (added to its output latency). <see cref="VideoMs"/>: how much later a frame is seen than drawn (views
@@ -16,8 +19,7 @@ public sealed record AvOffsets
 {
     public float AudioMs { get; set; }
     public float VideoMs { get; set; }
-    /// <summary>How they were measured ("guitar", "keyboard", "manual").</summary>
-    public string Input { get; set; } = "";
+    public OffsetSource MeasuredBy { get; set; }
 }
 
 /// <summary>
@@ -50,16 +52,10 @@ public sealed record MachineSettings
     /// <summary>The tone (<see cref="ToneLibrary"/>) a gear plays outside songs unless it names its own.</summary>
     public string DefaultTone { get; set; } = "Clean";
     /// <summary>
-    /// Which tone plays for each tone a song names (ADR 0014): by song and track (<see cref="SongTones.Key"/>), then
-    /// by the chart's tone name. A tone without an entry plays the library tone of the same name if there is one,
-    /// else the gear's own tone.
+    /// What was chosen for parts of songs, by <see cref="PartKey"/>: the tones that play for the tones the chart
+    /// names (ADR 0014) and whether it is played with the fingers. A part nothing was chosen for has no entry.
     /// </summary>
-    public Dictionary<string, Dictionary<string, string>> SongTones { get; set; } = new();
-    /// <summary>
-    /// The parts of songs played with the fingers (by song and track, <see cref="SongTones.Key"/>; kept sorted).
-    /// Every other part is played with a pick: nothing is guessed (see <see cref="PlaysFingerstyle"/>).
-    /// </summary>
-    public IReadOnlyList<string> Fingerstyle { get; set; } = [];
+    public Dictionary<string, SongPartSettings> SongParts { get; set; } = new();
     /// <summary>Names the user gave amp models and IRs, by file path (see <see cref="ResourceNames"/>).</summary>
     public Dictionary<string, string> ResourceNames { get; set; } = new();
     /// <summary>Song backing audio level relative to the guitars (mixed in the engine before the master volume).</summary>
@@ -194,12 +190,23 @@ public sealed record MachineSettings
     // Records compare lists by reference; settings compare by content (the serialized form).
     public bool Equals(MachineSettings? other) => other is not null && ToJson() == other.ToJson();
     public override int GetHashCode() => ToJson().GetHashCode(StringComparison.Ordinal);
-    /// <summary>Whether the part with <paramref name="partKey"/> (<see cref="SongTones.Key"/>) is played with the fingers, not a pick.</summary>
-    public bool PlaysFingerstyle(string partKey) => Fingerstyle.Contains(partKey);
+    /// <summary>What was chosen for the part with <paramref name="partKey"/> (<see cref="PartKey"/>); the defaults when nothing was.</summary>
+    public SongPartSettings SongPart(string partKey) => SongParts.TryGetValue(partKey, out var part) ? part : SongPartSettings.Default;
+
+    /// <summary>These settings with <paramref name="part"/> for that part (an entry that says nothing is dropped).</summary>
+    public MachineSettings WithSongPart(string partKey, SongPartSettings part)
+    {
+        var all = new Dictionary<string, SongPartSettings>(SongParts);
+        if (part.SaysNothing) all.Remove(partKey); else all[partKey] = part;
+        return this with { SongParts = all };
+    }
+
+    /// <summary>Whether that part is played with the fingers, not a pick. Every other part is played with a pick: nothing is guessed.</summary>
+    public bool PlaysFingerstyle(string partKey) => SongPart(partKey).Fingerstyle;
 
     /// <summary>These settings with that part played with the fingers (or, by default, a pick).</summary>
-    public MachineSettings WithFingerstyle(string partKey, bool fingers) => PlaysFingerstyle(partKey) == fingers ? this
-        : this with { Fingerstyle = fingers ? [.. Fingerstyle.Append(partKey).Order(StringComparer.Ordinal)] : [.. Fingerstyle.Where(k => k != partKey)] };
+    public MachineSettings WithFingerstyle(string partKey, bool fingers) =>
+        PlaysFingerstyle(partKey) == fingers ? this : WithSongPart(partKey, SongPart(partKey) with { Fingerstyle = fingers });
 
     internal string ToJson() => JsonSerializer.Serialize(this, AppCoreJson.Default.MachineSettings);
 
@@ -214,8 +221,7 @@ public sealed record MachineSettings
             Version = defaults.Version,
             Gears = Version < defaults.Version ? [] : Gear.Normalized(Gears),
             DefaultTone = string.IsNullOrWhiteSpace(DefaultTone) ? defaults.DefaultTone : DefaultTone,
-            SongTones = SongTones?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
-            Fingerstyle = Fingerstyle?.Where(k => !string.IsNullOrEmpty(k)).ToList() ?? [],
+            SongParts = SongParts?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value.Normalized()) ?? new(),
             LastSong = LastSong ?? "",
             ResourceNames = ResourceNames?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,

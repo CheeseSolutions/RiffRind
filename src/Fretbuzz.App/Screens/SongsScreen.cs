@@ -169,7 +169,7 @@ internal sealed class SongsScreen : IScreen
                     if (_progressOf[k] != _parts[k])
                     {
                         _progressOf[k] = _parts[k];
-                        var done = App.Progress.Of(players[k].Id, SongTones.Key(song, song.Parts[_parts[k]].Name));
+                        var done = App.Progress.Of(players[k].Id, PartKey.Of(song, song.Parts[_parts[k]].Name));
                         _progress[k] = done is not { Plays: > 0 } ? ""
                             : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
                     }
@@ -220,7 +220,7 @@ internal sealed class SongsScreen : IScreen
         var part = song.Parts[_parts[k]];
         if (!Instruments.Of(part.Instrument).PickOrFingers) return;
         for (var before = 0; before < k; before++) if (_parts[before] == _parts[k]) return;
-        var key = SongTones.Key(song, part.Name);
+        var key = PartKey.Of(song, part.Name);
         var with = App.Settings.Machine.PlaysFingerstyle(key) ? 1 : 0;
         if (ui.Choice(T("songs.plucking"), ref with, _pluckings)) App.Settings.Set(App.Settings.Machine.WithFingerstyle(key, with == 1));
     }
@@ -254,7 +254,7 @@ internal sealed class SongsScreen : IScreen
         foreach (var track in Tracks(song, seats))
         {
             named += track.ToneNames.Count;
-            _tonesOpen += App.SongTones.Unassigned(SongTones.Key(entry, track), track);
+            _tonesOpen += App.SongTones.Unassigned(PartKey.Of(entry, track), track);
         }
         if (named == 0) _tonesOpen = -1;
         _tonesLabel = $"{_tonesOpen} {T("songs.tones.open")}";

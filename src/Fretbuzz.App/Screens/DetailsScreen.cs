@@ -145,7 +145,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         }
         else lines.Add(("Software round trip: waiting for the backend to report its latency...", Tone.Dim));
         var av = app.Settings.Machine.CurrentAv;
-        lines.Add(($"Song: output latency {app.Session.ReportedLatency * 1000:0.0} ms as reported, {av.AudioMs:+0;-0;0} ms measured on top; picture {av.VideoMs:0} ms ({(av.Input.Length > 0 ? av.Input : "not measured")})", Tone.Text));
+        lines.Add(($"Song: output latency {app.Session.ReportedLatency * 1000:0.0} ms as reported, {av.AudioMs:+0;-0;0} ms measured on top; picture {av.VideoMs:0} ms ({av.MeasuredBy switch { AppCore.OffsetSource.Guitar => "guitar", AppCore.OffsetSource.KeyPress => "keyboard", AppCore.OffsetSource.ByHand => "manual", _ => "not measured" }})", Tone.Text));
         if (app.Session.Underruns > 0) lines.Add(($"{app.Session.Underruns} frames of song audio arrived late", Tone.Warn));
 
         lines.Add(($"Callback: p99 {s.CallbackP99Us} µs, max {s.CallbackMaxUs} µs; worst finish {s.EndOffsetMaxUs} µs into a {s.Frames * 1e6 / rate:F0} µs cycle", Tone.Text));
