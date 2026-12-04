@@ -9,11 +9,7 @@ namespace Fretbuzz.Charts.Tests;
 
 public class HandMotionTests
 {
-    private static GuitarChart Chart(params GuitarNote[] notes)
-    {
-        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new GuitarChart(new Song { Parts = [track] }, track);
-    }
+    private static GuitarChart Chart(params GuitarNote[] notes) => Fixtures.Chart(notes);
 
     private static HandPose At(GuitarChart chart, double time)
     {

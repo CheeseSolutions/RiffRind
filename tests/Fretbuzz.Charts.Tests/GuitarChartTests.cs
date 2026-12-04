@@ -132,11 +132,7 @@ public class RhythmTests
 
 public class DetectionPlanTests
 {
-    private static GuitarChart Chart(params GuitarNote[] notes)
-    {
-        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new GuitarChart(new Song { Parts = [track] }, track);
-    }
+    private static GuitarChart Chart(params GuitarNote[] notes) => Fixtures.Chart(notes);
 
     [Fact]
     public void Harmonics_sound_at_their_node_and_dead_notes_only_need_an_attack()
