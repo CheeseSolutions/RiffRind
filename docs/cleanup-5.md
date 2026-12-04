@@ -485,3 +485,19 @@ Effect hashes and text outputs identical; the detection benchmark's baseline unc
 effect hashes for no audible reason, and nothing can be heard here to check. The Sdk's `ToGain` is the plugin
 contract's own (the Sdk references nothing). `SincTable.Read` for the two polyphase readers and named arguments for
 `Thresholds` are open.
+
+### Package 8, in part: shared hand machinery (2026-12-04)
+
+Dump, listings and hand checks identical; stills identical but for the two things below.
+
+- `Views/Body/HandFit`: the six fit weights `FrettingFit` and `KeyFit` both declared (`TurnArm`, `MustReach`,
+  `Comfort`, `WristHolds`, `HomeTurn`, `ThumbReach`). What differs per instrument stays with each fit.
+- **The stills flake is found and fixed**: the "one button's focus highlight" that differed between runs
+  (keyboard hands' notes) was the real mouse pointer resting over the window and lighting up the quiz button under
+  it. While pictures are taken (`FRETBUZZ_STILLS`, `FRETBUZZ_SCREENSHOT`) the window ignores the pointer. The
+  `before` capture has the highlight in 55 lesson stills (about 1,200 pixels each); captures from here on don't, so
+  compare against `after-p8` (`~/.cache/fretbuzz/prove/after-p8`), not `before`.
+
+**Not done:** the palm's catch-up (waits for decision 2; sharing only the search would need a generic callback over
+ref locals for eight lines), `KeyMoments`, `KeyHandMotion` as passes, `KeyOddity`, the palm cache and probe state,
+shared demo scenes and Look page frame, `ChartHud.Draw`, the `Keys*` names.

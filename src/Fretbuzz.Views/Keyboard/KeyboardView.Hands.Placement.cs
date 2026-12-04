@@ -3,6 +3,8 @@ using Fretbuzz.Body;
 
 namespace Fretbuzz.Views.Keyboard;
 
+using static Fretbuzz.Views.Body.HandFit;
+
 public sealed partial class KeyboardView
 {
     /// <summary>
@@ -82,8 +84,6 @@ public sealed partial class KeyboardView
         }
     }
 
-    /// <summary>The hand's turn is solved as the way a point this far from its middle moves (millimetres).</summary>
-    private const float TurnArm = 50f;
     private const int PlacementSteps = 14;
     /// <summary>How much the palm rises from the wrist to the knuckles (radians): the hand's arch. [EST]</summary>
     private const float PalmRise = 0.16f;
@@ -101,9 +101,10 @@ public sealed partial class KeyboardView
     private const float ElbowOut = 70f, ElbowHigh = 30f, ElbowBack = 0.97f;
     /// <summary>How far from its knuckle a fingertip is at most, at least, and where a pianist's curved finger has it
     /// (in finger lengths); the thumb's from its base at most and at least (in thumb lengths). [EST]</summary>
-    private const float Straight = 0.93f, Curled = 0.55f, Curved = 0.8f, ThumbReach = 0.97f, ThumbNear = 0.55f;
+    private const float Straight = 0.93f, Curled = 0.55f, Curved = 0.8f, ThumbNear = 0.55f;
     /// <summary>How the terms weigh against a playing fingertip a millimetre out of reach; a finger with nothing to
     /// play counts <see cref="FreeClaim"/> of one that plays. [EST]</summary>
-    private const float MustReach = 2f, Comfort = 0.4f, Curve = 0.08f, WristHolds = 0.8f, WristStraight = 0.12f,
-        HomeAlong = 0.1f, HomeIn = 0.12f, HomeHigh = 0.5f, HomeTurn = 0.2f, FreeClaim = 0.15f;
+    /// <remarks>The weights every hand shares are <see cref="HandFit"/>'s.</remarks>
+    private const float Curve = 0.08f, WristStraight = 0.12f,
+        HomeAlong = 0.1f, HomeIn = 0.12f, HomeHigh = 0.5f, FreeClaim = 0.15f;
 }

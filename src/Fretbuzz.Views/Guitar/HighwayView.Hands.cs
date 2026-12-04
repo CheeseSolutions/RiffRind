@@ -1252,7 +1252,7 @@ public sealed partial class HighwayView
         }
         for (var f = 0; f < 4; f++)
             (_handBends[4 * f], _handBends[4 * f + 1], _handBends[4 * f + 2], _handBends[4 * f + 3]) = (posture[f].Spread, posture[f].Knuckle, posture[f].Middle, posture[f].End);
-        (_handBends[16], _handBends[17], _handBends[18], _handBends[19]) = (turned, Vector3.Dot(knuckles - fit.Base, straightAcross) / (scale * TurnArm), Vector3.Dot(knuckles - fit.Base, edge) / (scale * TurnArm), Vector3.Dot(knuckles - fit.Base, Front) / (scale * TurnArm));
+        (_handBends[16], _handBends[17], _handBends[18], _handBends[19]) = (turned, Vector3.Dot(knuckles - fit.Base, straightAcross) / (scale * HandFit.TurnArm), Vector3.Dot(knuckles - fit.Base, edge) / (scale * HandFit.TurnArm), Vector3.Dot(knuckles - fit.Base, Front) / (scale * HandFit.TurnArm));
         // How deep the palm is in the neck's wood (its knuckles, its middle and its wrist, as thick as they are).
         var inNeck = float.MinValue;
         for (var f = 0; f < 4; f++) inNeck = MathF.Max(inNeck, InNeck(joints[HandAnatomy.Knuckle(f)], anatomy.Bones(f).AtKnuckle * scale));

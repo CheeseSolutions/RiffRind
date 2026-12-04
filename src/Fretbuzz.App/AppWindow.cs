@@ -22,11 +22,15 @@ internal static class AppWindow
         public bool ToggleFullscreen;
         /// <summary>When an event happened (<see cref="KeyTimes.TimeOf"/>).</summary>
         public KeyTimes? Times;
+        /// <summary>The mouse is nobody's: while pictures are taken for comparison (FRETBUZZ_STILLS,
+        /// FRETBUZZ_SCREENSHOT), a pointer that happens to rest over the window must not light a button up.</summary>
+        public bool IgnorePointer;
 
         public void Handle(in InputEvent e)
         {
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
             // While notes are played on the computer's keys, the rows' keys are notes and nobody else's.
+            if (IgnorePointer && e.Kind is InputKind.PointerMove or InputKind.PointerDown or InputKind.PointerUp or InputKind.PointerLeave) return;
             if (Times is not null && notes.Handle(e, Times.TimeOf(e))) return;
             screens.Handle(e);
         }
@@ -47,7 +51,10 @@ internal static class AppWindow
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
         var pcKeys = new Keyboard.PcKeyboard();
-        var events = new Events(ui.Input, pcKeys);
+        var events = new Events(ui.Input, pcKeys)
+        {
+            IgnorePointer = Environment.GetEnvironmentVariable("FRETBUZZ_STILLS") is { Length: > 0 } || Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 },
+        };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
         var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = seek };
         app.Notes.Add(pcKeys);
