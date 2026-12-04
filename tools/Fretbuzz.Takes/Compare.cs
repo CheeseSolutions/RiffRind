@@ -155,7 +155,7 @@ static class Compare
         double re = 0, im = 0, w = 2 * Math.PI * hz / rate;
         for (var i = 0; i < n; i++)
         {
-            var win = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n);
+            var win = Window.Hann(i, n);
             re += x[start + i] * win * Math.Cos(w * i);
             im += x[start + i] * win * Math.Sin(w * i);
         }
@@ -342,7 +342,7 @@ static class Compare
         const int n = 2048;
         var re = new double[n];
         var im = new double[n];
-        for (var i = 0; i < n; i++) re[i] = x[start + i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n));
+        for (var i = 0; i < n; i++) re[i] = x[start + i] * Window.Hann(i, n);
         BandFft.Forward(re, im);
         var bands = new double[BandCount];
         for (var k = 1; k < n / 2; k++)

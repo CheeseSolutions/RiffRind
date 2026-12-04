@@ -471,3 +471,17 @@ Dump, listings, hand checks and all 552 stills identical to package 5's; all tes
 - `Plucking` split from its motion, the picking hand's visits moved to it; `CollectHolds`' merge rules: open.
 - The chord book on `HandReach` (lesson chords fingered by the planner's rule in millimetres): it would change
   the chord boxes of the lessons, which the user and a second user have gone through. **For the user to decide.**
+
+### Package 12, the rest (2026-12-04)
+
+Effect hashes and text outputs identical; the detection benchmark's baseline unchanged.
+
+- `Dsp.Spectral.Window.Hann` / `HannSymmetric`: the nine copies (six in `src`, three in Takes) say which of the two
+  forms they use; nothing changes form.
+- The compressor's gain uses the effects' `DbToGain`.
+
+**Not done, and why:** one dB formula for all of Dsp. `Effect.DbToGain` (`db * 0.05f`, no floor) and
+`SampleMath.DbToGain` (`db / 20f`, silent under -90 dB) differ in the last bit and at the floor: merging them changes
+effect hashes for no audible reason, and nothing can be heard here to check. The Sdk's `ToGain` is the plugin
+contract's own (the Sdk references nothing). `SincTable.Read` for the two polyphase readers and named arguments for
+`Thresholds` are open.

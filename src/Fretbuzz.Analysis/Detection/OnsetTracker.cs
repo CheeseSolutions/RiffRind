@@ -35,7 +35,7 @@ public sealed class OnsetTracker
         _im = new double[_fftSize];
         _previous = new double[_fftSize / 2];
         _window = new double[_frame];
-        for (var i = 0; i < _frame; i++) _window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (_frame - 1));
+        for (var i = 0; i < _frame; i++) _window[i] = Window.HannSymmetric(i, _frame);
         _pending = new float[_frame];
         _firstBin = Math.Max(1, (int)Math.Round(86.0 / sampleRate * _fftSize));
         _decay = Math.Pow(0.5, _hop / (double)sampleRate / 20.0); // the running max halves in 20 s

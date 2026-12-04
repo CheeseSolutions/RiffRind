@@ -1,3 +1,4 @@
+using Fretbuzz.Dsp.Spectral;
 namespace Fretbuzz.Analysis.Guitar;
 
 /// <summary>What a played note should show, for <see cref="TechniqueMeter"/>.</summary>
@@ -274,7 +275,7 @@ public static class TechniqueMeter
         double s1 = 0, s2 = 0;
         for (var i = 0; i < x.Length; i++)
         {
-            var v = x[i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / x.Length));
+            var v = x[i] * Window.Hann(i, x.Length);
             var s0 = v + c * s1 - s2;
             (s2, s1) = (s1, s0);
         }

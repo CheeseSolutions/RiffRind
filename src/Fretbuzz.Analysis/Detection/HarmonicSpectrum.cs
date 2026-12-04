@@ -31,7 +31,7 @@ public sealed class HarmonicSpectrum
         var length = Math.Min(samples.Length, Padded);
         Array.Clear(_re);
         Array.Clear(_im);
-        for (var i = 0; i < length; i++) _re[i] = samples[i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (length - 1)));
+        for (var i = 0; i < length; i++) _re[i] = samples[i] * Window.HannSymmetric(i, length);
         _fft.Forward(_re, _im);
         for (var k = 0; k < Padded / 2; k++) magnitudes[k] = Math.Sqrt(_re[k] * _re[k] + _im[k] * _im[k]);
     }
