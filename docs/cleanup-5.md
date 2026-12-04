@@ -661,3 +661,24 @@ Songs screen's keys to reach Play did not work.
 example. It looks like there's obviously a more fluent path there." That is the repeat of 4.77 s and 5.35 s (14.37 s
 and 14.95 s: the moment's own fit leaping, the palm following). Noted, not worked on: the user wants the rest of the
 refactoring first.
+
+### More of packages 7, 8, 9 and 12 (2026-12-04, after the user's play-through)
+
+All 552 stills, the dump, the listings and the hand checks identical (`after-leave` → `after-split`); the keyboard
+hands of Canon in D and Für Elise measured identical; all tests pass.
+
+- **Package 7, in part.** `HighwayView.Hands.cs` (1473 lines) is four files: the layout and the palm's path
+  (`Hands.cs`, 601), the fretting hand (`Hands.Fretting.cs`), the picking hand (`Hands.Picking.cs`) and the finger
+  numbers (`Hands.Labels.cs`). `NeckHand` (316 lines) is the palm's placement (217 lines) and four passes over a
+  `LaidHand` value: `BendFingers`, `OpposeThumb`, `PutOnStrings`, `Probe`. An orphaned doc comment is gone.
+  **Not done:** string states and finger places planned in Charts (off-fret as a Charts test), `Lay`'s fields
+  becoming the `LaidHand`'s, the picking hand laid out before the strings. These change what is computed where and
+  are the place to take up the two noted hand faults (Hurricane 43.4 s, the catch-up against the path).
+- **Package 8, in part.** `KeyHandMotion`'s constructor is five named passes (`Collect`, `LetGoForItsNext`,
+  `LetGoForTheHand`, `Homes`, `FreeToLeave`) over a `Moment` record instead of 110 lines inline with a five-tuple.
+- **Package 12.** `Thresholds`' nine presets name their eight arguments.
+- **Package 9.** `scripts/prove.sh` lists every text key a screen asks for by name that no string table has
+  (`texts-missing.txt`, must stay empty; it is). Keys glued from a prefix (`"role." + ...`, nine prefixes) are not
+  checked: they are the remaining "structure, not strings" item there.
+
+**Not started:** package 11 (the engine's shape, ABI 13): it needs the cable for the muted probe.

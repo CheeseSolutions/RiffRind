@@ -13,7 +13,7 @@ set -u
 ROOT=~/.cache/fretbuzz/prove
 SONGS=${FRETBUZZ_SONGS:-~/Music/Fretbuzz/Songs}
 HURRICANE="$SONGS/Scorpions_Rock-You-Like-A-Hurricane_v1_p.psarc"
-TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt index.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
+TEXTS="texts-missing.txt dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt index.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
 
 capture() {
   local out=$ROOT/$1
@@ -37,6 +37,10 @@ capture() {
   $takes --keys demo --fingering --list > "$out/keys-demo.txt" 2>&1
   $takes --keys --sample tools/keys-fingering-sample.txt --fingering > "$out/keys-sample.txt" 2>&1
   dotnet run -c Release --no-build --project tools/Fretbuzz.Bench -- render > "$out/render.txt" 2>&1
+  # (Every text key a screen asks for by name is in a string table: this must stay empty.)
+  comm -23 <(grep -rhoE '\bT\("[A-Za-z0-9._-]+"' src/Fretbuzz.App | sed -E 's/T\("//; s/"$//' | grep -v '\.$' | sort -u) \
+    <(grep -hoE '^\s*\["[A-Za-z0-9._-]+"\]' src/Fretbuzz.App/Screens/Texts.cs src/Fretbuzz.Ui/Strings.cs | sed -E 's/.*\["//; s/"\]//' | sort -u) > "$out/texts-missing.txt"
+  [ -s "$out/texts-missing.txt" ] && echo "TEXT KEYS MISSING: $(tr '\n' ' ' < "$out/texts-missing.txt")"
   if [ -n "${QUICK:-}" ]; then echo "captured $out without pictures (QUICK)"; return; fi
   $shots "$out/shots" > "$out/shots.log" 2>&1
   $shots "$out/shots" --only learn > "$out/shots-learn.log" 2>&1
