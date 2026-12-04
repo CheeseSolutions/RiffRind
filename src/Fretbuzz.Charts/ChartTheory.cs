@@ -157,7 +157,7 @@ public class ChartTheory
         {
             // Notes struck together.
             var j = i;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < 1e-4) j++;
+            while (j < notes.Length && Part.StruckTogether(notes[i].Time, notes[j].Time)) j++;
             var time = notes[i].Time;
             var chord = j - i > 2;
             for (var k = i; k < j && !chord; k++) chord = notes[k].Is(NoteTraits.InChord) && j - i > 1;
@@ -191,7 +191,7 @@ public class ChartTheory
         }
         var key = KeyAt(notes[run[0]].Time);
         // A part that says its scale (a lesson) is named by it.
-        var given = part.Scale is { } ps ? (Root: ps.Root, Scale: new Scale(ps.Name, ps.Intervals)) : ((int Root, Scale Scale)?)null;
+        var given = part.Scale is { } ps ? (ps.Root, ps.Scale) : ((int Root, Scale Scale)?)null;
         if ((given ?? ScaleFinder.Best(weights, key)) is not { } found) return null;
         var flats = key?.PrefersFlats ?? false;
         var name = $"{(key is { } k ? Harmony.Spell(k, found.Root) : Notes.PitchClass(found.Root, signs: true))} {found.Scale.Name}";

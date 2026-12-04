@@ -44,7 +44,7 @@ public static class SongKeys
                 var note = notes[i];
                 // How long the note is heard: its sustain, or up to the next attack, at most 1.5 s.
                 var next = i + 1;
-                while (next < notes.Length && notes[next].Time <= note.Time + 1e-4) next++;
+                while (next < notes.Length && Part.StruckTogether(note.Time, notes[next].Time)) next++;
                 var gap = next < notes.Length ? notes[next].Time - note.Time : note.Length;
                 var weight = Math.Clamp(Math.Max(note.Length, gap), 0.05, 1.5);
                 var pitch = note.Pitch!.Value;
@@ -52,8 +52,9 @@ public static class SongKeys
                 total[pc] += weight;
                 var s = SectionOf(marks, note.Time);
                 if (s >= 0) { sections[s][pc] += weight; amounts[s] += weight; }
-                if (note.Time < first.Time - 1e-4 || (Math.Abs(note.Time - first.Time) <= 1e-4 && pitch < first.Pitch)) first = (note.Time, pitch);
-                if (note.Time > last.Time + 1e-4 || (Math.Abs(note.Time - last.Time) <= 1e-4 && pitch < last.Pitch)) last = (note.Time, pitch);
+                var (withFirst, withLast) = (Part.StruckTogether(first.Time, note.Time), Part.StruckTogether(last.Time, note.Time));
+                if ((note.Time < first.Time && !withFirst) || (withFirst && pitch < first.Pitch)) first = (note.Time, pitch);
+                if ((note.Time > last.Time && !withLast) || (withLast && pitch < last.Pitch)) last = (note.Time, pitch);
             }
         }
 

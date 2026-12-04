@@ -4,6 +4,7 @@
 #   scripts/prove.sh capture <name>            builds Release and writes ~/.cache/fretbuzz/prove/<name>
 #   scripts/prove.sh compare <name> [against]  against another capture (default: before)
 #
+# QUICK=1 leaves the pictures and the drawn hands out (capture: a minute instead of six; compare: says they are missing).
 # Run from the repository root. The songs are the user's own (tools/prove-songs.txt, names in FRETBUZZ_SONGS,
 # default ~/Music/Fretbuzz/Songs); the stills need a display. A refactor passes when everything is "same" and no
 # still changed; pictures count as changed only when a pixel moves by more than 1 % (some differ by sub-level noise
@@ -30,6 +31,7 @@ capture() {
   $takes --keys demo --fingering --list > "$out/keys-demo.txt" 2>&1
   $takes --keys --sample tools/keys-fingering-sample.txt --fingering > "$out/keys-sample.txt" 2>&1
   dotnet run -c Release --no-build --project tools/Fretbuzz.Bench -- render > "$out/render.txt" 2>&1
+  if [ -n "${QUICK:-}" ]; then echo "captured $out without pictures (QUICK)"; return; fi
   $shots "$out/shots" > "$out/shots.log" 2>&1
   $shots "$out/shots" --only learn > "$out/shots-learn.log" 2>&1
   $shots "$out/shots" --only keys > "$out/shots-keys.log" 2>&1
@@ -43,7 +45,11 @@ capture() {
 
 compare_to() {
   local a=$ROOT/$1 b=$ROOT/${2:-before} n=0 t=0 d
-  for f in $TEXTS; do cmp -s "$b/$f" "$a/$f" && echo "same $f" || echo "DIFF $f"; done
+  for f in $TEXTS; do
+    if [ ! -f "$a/$f" ]; then echo "not captured $f"; continue; fi
+    cmp -s "$b/$f" "$a/$f" && echo "same $f" || echo "DIFF $f"
+  done
+  if [ ! -d "$a/shots" ]; then echo "stills: not captured"; return; fi
   for f in $(cd "$b" && find shots -name '*.png' | sort); do
     t=$((t+1))
     if [ ! -f "$a/$f" ]; then echo "missing $f"; n=$((n+1)); continue; fi

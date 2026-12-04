@@ -123,7 +123,7 @@ public sealed class AnyInstrumentTests
     public void It_keeps_its_notes_when_the_song_is_retimed_and_has_no_voice_yet()
     {
         var part = Part();
-        part.Scale = new PartScale(0, [0, 2, 4, 5, 7, 9, 11], "major");
+        part.Scale = new PartScale(0, Fretbuzz.Music.Scale.Major);
         // Twice as slow: every second of the chart is two of the music.
         var map = new SyncMap([new SyncPoint(0, 0), new SyncPoint(10, 20)]);
         var slow = Assert.IsType<TonePart>(part.Retimed(new Retiming(map)));

@@ -34,17 +34,33 @@ public sealed class GuitarPart : Part
     /// prepared from the part indexes (and <see cref="PitchNotes"/> follows).</summary>
     public GuitarNote[] Sorted() => [.. Notes.OrderBy(n => n.Time).ThenBy(n => n.String)];
 
+    /// <summary>
+    /// Per note of <paramref name="notes"/> (in play order, <see cref="Sorted"/> or a stretch of it): the note it is
+    /// tied from, or −1. A note is tied when the one before it on its string links into it
+    /// (<see cref="Technique.LinkNext"/>): it has no attack of its own. The one place that works ties out: what is
+    /// heard (<see cref="PartNote.TiedFrom"/>), synthesized, drawn ringing and plucked all read this.
+    /// </summary>
+    public static int[] TiedFrom(GuitarNote[] notes)
+    {
+        var tiedFrom = new int[notes.Length];
+        var lastOnString = new Dictionary<int, int>();
+        for (var i = 0; i < notes.Length; i++)
+        {
+            tiedFrom[i] = lastOnString.TryGetValue(notes[i].String, out var p) && notes[p].Has(Technique.LinkNext) ? p : -1;
+            lastOnString[notes[i].String] = i;
+        }
+        return tiedFrom;
+    }
+
     public override PartNote[] PitchNotes()
     {
         var notes = Sorted();
         var heard = new PartNote[notes.Length];
-        // A note is tied when the one before it on its string links into it: it has no attack of its own.
-        var lastOnString = new Dictionary<int, int>();
+        var ties = TiedFrom(notes);
         for (var i = 0; i < notes.Length; i++)
         {
             ref readonly var n = ref notes[i];
-            var tiedFrom = lastOnString.TryGetValue(n.String, out var p) && notes[p].Has(Technique.LinkNext) ? p : -1;
-            lastOnString[n.String] = i;
+            var tiedFrom = ties[i];
             var onNeck = n.String >= 0 && n.String < Tuning.Length;
             var traits = NoteTraits.None;
             if (n.Has(Technique.Ignore) || !onNeck) traits |= NoteTraits.Ignored;

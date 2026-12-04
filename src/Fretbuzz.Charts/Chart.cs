@@ -60,8 +60,8 @@ public class Chart
         return -1;
     }
 
-    /// <summary>Notes this close (one's start to another's) are struck together: one chord, one event.</summary>
-    public const double Together = 0.002;
+    /// <inheritdoc cref="Part.Together"/>
+    public const double Together = Part.Together;
 
     public static int LowerBound<T>(T[] items, double time, Func<T, double> key)
     {

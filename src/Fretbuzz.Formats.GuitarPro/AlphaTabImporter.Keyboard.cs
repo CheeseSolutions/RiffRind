@@ -74,17 +74,7 @@ public static partial class AlphaTabImporter
         // (Ties are resolved by index above: sorted only now. Stable: notes struck together keep their staves' order.)
         part.Notes = [.. part.Notes.OrderBy(n => n.Time).ThenBy(n => n.Pitch)];
         part.ChordNames.Sort((a, b) => a.Time.CompareTo(b.Time));
-        double? down = null;
-        foreach (var (time, isDown) in pedals.OrderBy(p => p.Time))
-        {
-            if (isDown) down ??= time;
-            else if (down is { } from)
-            {
-                if (time > from) part.Pedal.Add(new PedalSpan(from, time));
-                down = null;
-            }
-        }
-        if (down is { } held && part.End > held) part.Pedal.Add(new PedalSpan(held, part.End));
+        part.Pedal = PedalSpan.FromMarks(pedals, part.End);
         return part;
     }
 }

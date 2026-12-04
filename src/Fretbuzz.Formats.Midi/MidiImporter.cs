@@ -145,19 +145,9 @@ public static class MidiImporter
     /// is written: a pedal is the instrument's, not a hand's).</summary>
     private static List<PedalSpan> Pedal(MidiFile midi, MidiClock clock, long lastTick, params int[] channels)
     {
-        var spans = new List<PedalSpan>();
-        long? down = null;
-        foreach (var c in midi.Tracks.SelectMany(t => t.Controls).Where(c => c.Controller == MidiControl.Sustain && channels.Contains(c.Channel)).OrderBy(c => c.Tick))
-        {
-            if (c.Value >= MidiControl.Down) down ??= c.Tick;
-            else if (down is { } from)
-            {
-                if (c.Tick > from) spans.Add(new PedalSpan(clock.Seconds(from), clock.Seconds(c.Tick)));
-                down = null;
-            }
-        }
-        if (down is { } held && lastTick > held) spans.Add(new PedalSpan(clock.Seconds(held), clock.Seconds(lastTick)));
-        return spans;
+        var marks = midi.Tracks.SelectMany(t => t.Controls).Where(c => c.Controller == MidiControl.Sustain && channels.Contains(c.Channel))
+            .OrderBy(c => c.Tick).Select(c => (clock.Seconds(c.Tick), c.Value >= MidiControl.Down));
+        return PedalSpan.FromMarks(marks, clock.Seconds(lastTick));
     }
 
     private static void Add(KeyboardPart part, Voice voice, MidiClock clock, KeyHand hand)

@@ -5,8 +5,8 @@ namespace Fretbuzz.Songs;
 
 public enum PartRole { Lead, Rhythm, Bass, Combo, Other, Keys }
 
-/// <summary>A scale given with a part: its root (pitch class, 0 = C), its notes as half steps above the root, its name ("dorian").</summary>
-public sealed record PartScale(int Root, int[] Intervals, string Name);
+/// <summary>A scale given with a part: its root (pitch class, 0 = C) and the scale.</summary>
+public sealed record PartScale(int Root, Scale Scale);
 
 /// <summary>
 /// One playable part of a song, whatever plays it: what it is called, its instrument, its tones, its sections and
@@ -14,6 +14,13 @@ public sealed record PartScale(int Root, int[] Intervals, string Name);
 /// </summary>
 public abstract class Part
 {
+    /// <summary>Notes this close (one's start to another's) are struck together: one chord, one event. The one
+    /// window for everything that groups notes by when they start (charts, hands, judging, the synth).</summary>
+    public const double Together = 0.002;
+
+    /// <summary>Whether a note starting at <paramref name="other"/> is struck with one starting at <paramref name="first"/>.</summary>
+    public static bool StruckTogether(double first, double other) => Math.Abs(other - first) <= Together;
+
     public string Name { get; set; } = "";
     public PartRole Role { get; set; }
     public Instrument Instrument { get; set; } = Instrument.Guitar;

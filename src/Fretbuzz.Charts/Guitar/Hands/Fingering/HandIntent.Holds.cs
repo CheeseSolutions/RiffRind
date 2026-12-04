@@ -69,7 +69,7 @@ public sealed partial class HandIntent
             if (stopped)
             {
                 var gap = nextOnString[i] >= 0 ? notes[nextOnString[i]].Time - note.Time : double.MaxValue;
-                end = Math.Min(end, note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2));
+                end = Math.Min(end, note.StaccatoEnd(gap));
             }
             // A lower note on the string (by another finger, or the open string) wants this finger off it; so does
             // another finger that takes over its fret.

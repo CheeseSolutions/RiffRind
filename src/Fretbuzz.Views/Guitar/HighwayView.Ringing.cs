@@ -110,7 +110,7 @@ public sealed partial class HighwayView
             if (note.Time > time) break;
             if ((uint)note.String >= (uint)latest.Length) continue;
             // A tied note keeps ringing from the attack that started the chain.
-            var tied = latest[note.String] >= 0 && chart.Notes[latest[note.String]].Has(Technique.LinkNext);
+            var tied = latest[note.String] >= 0 && chart.Sounds[i].TiedFrom >= 0;
             if (!tied) (attack[note.String], struck[note.String]) = (note.Time, i);
             latest[note.String] = i;
         }

@@ -51,6 +51,10 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
     /// if that comes sooner). [EST: by ear.]</summary>
     public const double StaccatoHold = 0.12;
 
+    /// <summary>When a staccato note is stopped, with <paramref name="untilNext"/> seconds to the next note on its
+    /// string: what the fretting hand does and the synth plays.</summary>
+    public double StaccatoEnd(double untilNext) => Time + Math.Min(StaccatoHold, untilNext / 2);
+
     public double Sustain { get; init; }
     public Technique Techniques { get; init; }
     /// <summary>Fret a pitched slide ends on (-1: no slide).</summary>

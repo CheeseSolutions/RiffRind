@@ -160,7 +160,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     /// <summary>The part is written in <paramref name="scale"/> from <paramref name="root"/> (a pitch class): the highway's scale outlines show it.</summary>
     public override GuitarChartBuilder Scale(int root, Music.Scale scale)
     {
-        _scale = new PartScale(((root % 12) + 12) % 12, scale.Intervals, scale.Name);
+        _scale = new PartScale(((root % 12) + 12) % 12, scale);
         return this;
     }
 

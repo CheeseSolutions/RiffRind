@@ -121,7 +121,7 @@ public sealed class GuitarChart : Chart
     public static int StruckWith(GuitarNote[] notes, int first)
     {
         var end = first + 1;
-        while (end < notes.Length && notes[end].Time - notes[first].Time <= Together) end++;
+        while (end < notes.Length && Part.StruckTogether(notes[first].Time, notes[end].Time)) end++;
         return end;
     }
 
