@@ -276,6 +276,8 @@ internal static class Texts
         ["settings.songvolume"] = "Song volume",
         ["settings.level"] = "Input level",
         ["settings.notset"] = "Not set",
+        ["songs.part.named"] = "{name} · {kind}",
+        ["songs.part.numbered"] = "{kind} {n}",
         ["settings.missing"] = "{name} (missing)",
         ["settings.status.running"] = "Running",
         ["settings.status.stopped"] = "Stopped",

@@ -584,3 +584,11 @@ held), and it costs its span in millimetres (four frets weigh less up the neck),
 **Not done:** the profile's hand size and the gear's scale length don't reach the lessons' and the tuner's chord
 boxes yet (they are for a medium hand on the instrument's usual neck). **Seen in two stills only.**
 Compare against `~/.cache/fretbuzz/prove/after-chords` from here on.
+
+### From the user's first look at the branch (2026-12-04): two songs without a title
+
+Not from the cleanup: two MusicXML files in `Songs/Keyboard` (The Entertainer, Chopin's Waltz in A minor) have no
+title in their header, and the list showed them as empty rows. A song whose file gives no title is called after its
+file (`ISongFormat.ImportNamed`, the one way a song is imported; `TitleFromFile`), and a part the file doesn't name is
+shown as what it is played on ("Keyboard 1", "Keyboard 2"). The library cache is version 3, so **the library scans
+once again at the next start**. Open: two unnamed parts of one song share a `PartKey` (their progress and choices).

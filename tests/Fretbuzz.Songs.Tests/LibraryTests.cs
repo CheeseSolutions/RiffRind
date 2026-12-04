@@ -32,6 +32,20 @@ public sealed class LibraryTests : IDisposable
         [new RocksmithPsarcFormat(() => _available), new RocksmithXmlFormat(), new GuitarProFormat(), new Rb3Format()]);
 
     [Fact]
+    public void A_song_without_a_title_is_called_after_its_file()
+    {
+        // (Scores exported without their header: two of them stood nameless at the top of the list.)
+        File.WriteAllText(Path.Combine(_songs, "The_Entertainer_-_Scott_Joplin.atex"), "\\track \"Gtr\" \\staff {tabs} :4 0.6 1.6 2.6 3.6");
+        var library = Library();
+        library.Rescan();
+        library.Wait();
+        var entry = Assert.Single(library.Songs, e => e.Path.EndsWith("Joplin.atex", StringComparison.Ordinal));
+        Assert.Equal("The Entertainer - Scott Joplin", entry.Title);
+        Assert.Equal("The Entertainer - Scott Joplin", library.Open(entry).Info.Title);
+        Assert.DoesNotContain(library.Songs, e => e.Title.Length == 0);
+    }
+
+    [Fact]
     public void Scan_lists_every_format_and_explains_failures()
     {
         var library = Library();

@@ -70,7 +70,7 @@ public sealed class SongLibrary
     private int _done, _total;
 
     /// <summary>What the cache file holds; a file of another version is scanned again. 2: parts (were tracks), instruments by id.</summary>
-    private const int CacheVersion = 2;
+    private const int CacheVersion = 3; // 3: songs without a title are called after their file
     internal sealed class CacheFile
     {
         public int Version { get; set; }
@@ -206,7 +206,7 @@ public sealed class SongLibrary
         var warnings = new List<string>();
         try
         {
-            var songs = format.Import(path, warnings);
+            var songs = format.ImportNamed(path, warnings);
             for (var i = 0; i < songs.Count; i++) songs[i] = AddedAudioFile.Apply(songs[i], path, AddedAudioFile.Load(path, i), warnings);
             if (songs.Count == 0) return new CachedFile(size, written, [], warnings.Count > 0 ? string.Join("; ", warnings) : "no playable parts", false);
             return new CachedFile(size, written, [.. songs.Select((s, i) => Summarize(path, i, s, warnings))], null, false);

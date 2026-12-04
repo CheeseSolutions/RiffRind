@@ -328,7 +328,15 @@ internal sealed class SongsScreen : IScreen
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
         // (A guitar's part with its tuning; another instrument's with what it is.)
-        _partNames = [.. entry.Parts.Select(t => t.Tuning.Length > 0 ? $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}" : $"{t.Name} · {_shell.Name(t.Instrument)}")];
+        // (A part the file doesn't name is called by what it is played on, numbered where there are several.)
+        var unnamed = entry.Parts.Count(t => t.Name.Length == 0);
+        string PartName(PartSummary t, int index)
+        {
+            var kind = t.Tuning.Length > 0 ? TuningPresets.NameOf(t.Instrument, t.Tuning) : _shell.Name(t.Instrument);
+            return t.Name.Length > 0 ? _shell.T("songs.part.named", ("name", t.Name), ("kind", kind))
+                : unnamed > 1 ? _shell.T("songs.part.numbered", ("kind", kind), ("n", index + 1)) : kind;
+        }
+        _partNames = [.. entry.Parts.Select(PartName)];
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
         _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Parts.Count} {T("songs.parts")}";
