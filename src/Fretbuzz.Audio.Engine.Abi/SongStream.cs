@@ -94,13 +94,12 @@ public readonly unsafe struct SongStream
         ref var seq = ref *(long*)(_p + SeqOffset);
         while (true)
         {
-            var s1 = Volatile.Read(ref seq);
-            if ((s1 & 1) != 0) { Thread.SpinWait(4); continue; }
+            var stamp = SeqLock.Begin(ref seq);
             var clock = new SongClock(
                 Volatile.Read(ref *(long*)(_p + CycleOffset)), Volatile.Read(ref *(long*)(_p + BeforeOffset)),
                 Volatile.Read(ref *(int*)(_p + BlockOffset)), Volatile.Read(ref *(int*)(_p + RateOffset)),
                 Volatile.Read(ref *(int*)(_p + ActiveOffset)) != 0, Volatile.Read(ref *(long*)(_p + UnderrunOffset)));
-            if (Volatile.Read(ref seq) == s1) return clock;
+            if (SeqLock.Same(ref seq, stamp)) return clock;
         }
     }
 
@@ -109,13 +108,13 @@ public readonly unsafe struct SongStream
     private void Publish(long cycleNs, long before, int block, int rate, bool active)
     {
         ref var seq = ref *(long*)(_p + SeqOffset);
-        Volatile.Write(ref seq, seq + 1); // odd: writing
+        SeqLock.Turn(ref seq);
         *(long*)(_p + CycleOffset) = cycleNs;
         *(long*)(_p + BeforeOffset) = before;
         *(int*)(_p + BlockOffset) = block;
         *(int*)(_p + RateOffset) = rate;
         *(int*)(_p + ActiveOffset) = active ? 1 : 0;
-        Volatile.Write(ref seq, seq + 1);
+        SeqLock.Turn(ref seq);
     }
 
     /// <summary>

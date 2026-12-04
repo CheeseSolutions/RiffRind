@@ -682,3 +682,25 @@ hands of Canon in D and Für Elise measured identical; all tests pass.
   checked: they are the remaining "structure, not strings" item there.
 
 **Not started:** package 11 (the engine's shape, ABI 13): it needs the cable for the muted probe.
+
+### Package 11, in part: the engine's inputs as strips (2026-12-04, the cable plugged in)
+
+The ABI stays 12. All tests pass; the quick proof (dump, listings, effect hashes, the rendered file) is identical.
+The muted probe on the Real Tone Cable (`Fretbuzz.Probe --native --frames 128 --mute run`, the native engine
+republished each time), before and after, two 15 s runs each: running, 0 late, 0 skipped, 0 xruns, callback p99
+5 µs (max 51 to 71 µs both ways), 6.67 ms, 0 bytes allocated, no collection. **Not heard**: the probe is muted and
+has no chain; the chain switch, the feed and the note source are covered by the engine's tests only.
+
+- `InputStrip`: an input's gain, chain and pending chain, switch fade, feed, note source and voice, backend input
+  and meters are one object per input (made up front) instead of twelve parallel arrays in `EngineCore`, and the
+  per-input block of `Process` is `InputStrip.Process` (moved as it was). `EngineCore` is 512 lines (614).
+- `EngineCore.Unpublish`: the one way a pointer published to the audio thread is taken back (clear the slot, wait
+  for the callback's boundary, then free), for taps, the song, feeds and note sources (four copies).
+- `SeqLock` (`Audio.Engine.Abi`): the sequence lock of `NativeFloatRing`'s block time, `SongStream`'s clock and
+  the drift compensator's fill stamp (three copies).
+
+**Not done, and why:** feeds and notes as one "input source" and a lasting input mapping change the C ABI and the
+engine's interface for tidiness only, with nothing to hear the difference by; `BlockInstances<T>` and a shared
+CLAP/VST3 base touch the plugin hosts, whose real plugins are not installed here to run; a backend stream helper
+would want the Wine smoke test and real Windows. The ring headers (`NativeFloatRing`, `NativeNoteRing`) still each
+lay out their own.
