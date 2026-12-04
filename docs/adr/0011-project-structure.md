@@ -83,7 +83,7 @@ Tests mirror the projects (`Music.Tests`, `Audio.Engine.Tests`, `Charts.Tests`, 
   - `ChainBuilder` loads files and calls `Amp.Prepare(NamModel)` → `Amp.Model` / `Cab.Prepare(samples, rate, sampleRate)` → `Cab.Ir`;
   - the block takes the result through `Effect.SetResource`, which rejects a resource prepared for another effect. Its swap behaviour is unchanged: a dip on a live swap, and no allocation on the audio thread.
 - Backends call an `IAudioCallback` instead of the static `EngineCore`. A test can drive a backend with its own callback.
-- A new song format is a new project with one `ISongFormat`, added to the list in `SongsPanel.Formats`. Nothing else changes.
+- A new song format is a new project with one `ISongFormat`, added to the list in `Formats.All.StandardFormats`. Nothing else changes.
 - Library errors carry a generic `Blocked` ("can be imported once the user does something": keys today) instead of `NeedsKeys`.
 - Judgment calls, open to change:
   - `TakeRecorder` stays in `Analysis`: it is a tap consumer, like the tuner.

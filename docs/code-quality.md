@@ -96,7 +96,7 @@ The wait mode took four rounds of patches before its redesign fixed it. Rebuildi
 
 ## 7. New models beside the old ones
 
-When a more realistic model is added, it goes in as an option next to the classic one, and the default output stays unchanged. Examples are the real-hand reach next to the classic finger-per-fret rule, and detection presets.
+When a more realistic model is added, it goes in as an option next to the classic one, and the default output stays unchanged. Examples are the detection presets, the fingering styles (`FingeringStyle.Rock` default, `Classical`) and the fret spacing (a real neck's by default since the user chose it, the classic wide highway as "Frets drawn wider"). The classic finger-per-fret reach was an exception: Fingering 2 replaced it at the user's request, with both measured first.
 
 Measure both, write down the numbers, and let the user choose.
 

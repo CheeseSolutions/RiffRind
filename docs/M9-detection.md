@@ -11,7 +11,7 @@ The Play tab now listens. Each charted note, chord and technique is checked agai
   - the score line: hits, streak, accuracy, techniques;
   - **record take** writes the DI and an alignment file to `<recordings>/Takes` for tuning (below).
 - **Feedback:** a hit flares white and green and lights the string; a miss flashes red and leaves a dark-red gem. The tab colours numbers green/red. Holds tint the tail. Early/late is shown under the streak.
-- **Technique tour:** `dotnet run -c Release --project tools/Fretbuzz.TechniqueTour` writes "Fretbuzz Technique Tour" into `~/Music/Fretbuzz/Songs`: 17 lessons at 70 bpm, each "get ready" (2 bars), "listen" (2 bars, played for you, not scored), "your turn next" (1 bar), "your turn" (2 bars), plus a README on the notation. `--take` adds a perfect synthetic take.
+- **Technique tour (retired in cleanup 3: Learn's P lessons replace it, the tool is gone; kept as the record of how M9 was verified):** `dotnet run -c Release --project tools/Fretbuzz.TechniqueTour` writes "Fretbuzz Technique Tour" into `~/Music/Fretbuzz/Songs`: 17 lessons at 70 bpm, each "get ready" (2 bars), "listen" (2 bars, played for you, not scored), "your turn next" (1 bar), "your turn" (2 bars), plus a README on the notation. `--take` adds a perfect synthetic take.
 
 ## How it works
 
