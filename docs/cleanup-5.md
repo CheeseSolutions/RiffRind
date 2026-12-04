@@ -593,7 +593,7 @@ file (`ISongFormat.ImportNamed`, the one way a song is imported; `TitleFromFile`
 shown as what it is played on ("Keyboard 1", "Keyboard 2"). The library cache is version 3, so **the library scans
 once again at the next start**. Open: two unnamed parts of one song share a `PartKey` (their progress and choices).
 
-### Reported by the user (2026-12-04), open: a one-frame jitter in Hurricane's intro solo at 43.4 s
+### Reported by the user (2026-12-04): a one-frame jitter in Hurricane's intro solo at 43.4 s (fixed on `hurricane-jerk`, see the end of this section)
 
 The little finger takes fret 17 of the high E with the index at 12, 80 ms after the held 12/15 figure ends. Traced
 with `Shots --song <Hurricane> --check --from 43.2 --to 43.8 --trace --joints`: the palm is brought up at once for
@@ -617,6 +617,38 @@ More on it (same day), nothing changed in the code:
   joint snaps 93 → 102.
 - What is left to look at: why the planner prefers the hop to a stretch from 12 (the lint counts 122 such
   "wobbles" in the sample), and the catch-up pulling toward a fit that moves against the path.
+
+**Found and fixed (2026-12-04, branch `hurricane-jerk`).** Two causes, one in the plan and one in the view:
+- *The plan's hop.* A single note's hand positions were a four-fret frame plus one fret for the little finger, by
+  fret count. Index at 12 with the little finger on 17 (81 mm on this neck, comfortable; the chart's own anchor
+  says so) was never offered, so the plan went 12 → 13 → 12. `FingeringPlanner.Shapes.InTheFrame` now offers
+  the little finger past the frame as far as `HandReach.Fits` says the hand reaches on this neck (one fret low on
+  the neck, two where the frets are short), each further fret costing `LittlePast` again. The hand stays at 12.
+  The sample's score is about neutral (shifts 188 → 186 and 186 → 184, hops 13 → 15 and 18 → 20, finger per fret
+  from the chart's position 80.24 → 79.84 % and 80.65 → 80.27 %, repeated figures 83.6 → 83.1 % and
+  84.3 → 83.9 %), the lint is identical.
+- *The turn in one frame.* Not the little finger at all: the bend before it is braced by the thumb, and as the
+  plan lets the brace go (`HandPose.Brace` 0.93 → 0 over 0.1 s) the palm's fit has two answers about as good, the
+  braced hand (turned 28°) and the open one (−7°). Solved with the brace held at 1 or at 0 the fit doesn't move
+  at all through these frames; with the brace fading it went from one to the other between 43.400 and 43.417
+  (21.6° → 5.6° → −2.1°), the path smoothed that, the fingers came up short and the catch-up fired. Now, while
+  the brace is between none and all, `NeckHand` solves both hands, turns the hand between them by the brace and
+  solves the palm's place for that turn (`FrettingFit.TurnHeld`). (Lerping all four unknowns left fingers up to
+  a tenth of their length short mid-way: 2 passages out of shape. The turn alone, with the place solved for it,
+  has none.) At 43.4 s: no catch-up from 43.400 on, 3.7° a frame at most (was 4.3°, 7.9°, 3.7°).
+- Hurricane's lead, whole song, before → after: jerks 1123 → 1104, twitches 40 → 37 (outside slides 14 → 11),
+  starts and stops at a stroke 42 → 42, joint snaps 93 → 93, out of shape 0, off-fret 0, frames where a pressing
+  finger can't reach 152 → 157; frames where the bracing thumb misses its place 289 → 314, worst unchanged at
+  0.36 (the hand is between two grips for longer). 1.31 → 1.35 ms a frame (three solves instead of one while a
+  brace comes or goes).
+- Tried and dropped: the waiting finger's frame in `HandMotion.At` by millimetres of reach instead of fret counts
+  (the little finger then waits at 17 instead of 16 before its note). Right in itself, but it didn't touch this
+  moment's cause and on the whole song it measured worse (twitches 40 → 48, joint snaps 93 → 114, starts and
+  stops 42 → 46). Left as it was.
+- Proof against `main` (`prove.sh compare brace2 line2`): 42 of 552 stills changed, all of bends with the brace
+  partly on (the bending hand a little differently turned; same fingers on the same frets; `facing-15` and
+  `strings-05` looked at side by side); the keyboard, the synth and the lint identical; all tests pass.
+- Not seen in play on Claude's side: stills at 43.30, 43.40 and 43.45 and the numbers only.
 
 ### From the user's play-through (2026-12-04): Hurricane, Wanted Dead or Alive and Für Elise fine; Canon in D's left hand jumpy; no room before a piano piece's first note
 

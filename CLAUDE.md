@@ -34,7 +34,7 @@ NativeAOT library, PipeWire + JACK, WASAPI/ASIO unverified on real Windows), eff
 VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell and all player screens, detection
 and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,
 string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
-**Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). **In progress:** Hurricane's jerk at 43.4 s on branch `hurricane-jerk` (`docs/cleanup-5.md` has the trace).
+**Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). **Waiting for the user's look:** Hurricane's jerk at 43.4 s, fixed on branch `hurricane-jerk` (`docs/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
 `NeckShape`, `StringForces`), `Songs` (`Song`, `Part`, `GuitarPart`/`GuitarNote`, `KeyboardPart`), `Charts`

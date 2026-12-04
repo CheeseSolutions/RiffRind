@@ -158,7 +158,10 @@ public static partial class FingeringPlanner
             if (note.Fret > 3 && reach.FrameFinger(note.Fret - 3, note.Fret) == 4)
                 Add(note.Fret - 3, 3, note.MaxBend > 0 || note.Has(Technique.Vibrato) ? 0 : style.RingReach + RingPast * (float)Math.Min(1, reach.Strain(note.Fret - 3, 1, note.Fret, 3)));
             Add(note.Fret + 1, 1, IndexBack);
-            if (reach.Fits(Math.Max(1, note.Fret - 4), 1, note.Fret, 4)) Add(note.Fret - 4, 4, LittlePast);
+            // (The little finger past the frame, as far as this hand reaches on this neck: a fret low on the neck,
+            // two where the frets are short.)
+            for (var position = note.Fret - FretHand.Frets; position >= 1 && reach.Fits(position, 1, note.Fret, 4); position--)
+                Add(position, 4, LittlePast * (note.Fret - FretHand.Frets + 1 - position));
         }
 
         /// <summary>

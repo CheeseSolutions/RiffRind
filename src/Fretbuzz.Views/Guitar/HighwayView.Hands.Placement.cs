@@ -49,6 +49,9 @@ public sealed partial class HighwayView
         /// lies where it gets to).</summary>
         public Vector3 ThumbTip;
         public float ThumbBraces;
+        /// <summary>The hand's turn (the fourth unknown) when it is given, and only its place is asked (between two
+        /// grips: <see cref="NeckHand"/>).</summary>
+        public float? TurnHeld;
         public ReadOnlySpan<Vector3> Tips;
         /// <summary>How much each finger has to be where its tip is asked: pressing, or over its place about to.</summary>
         public ReadOnlySpan<float> Claims;
@@ -133,7 +136,7 @@ public sealed partial class HighwayView
             r[i++] = HomeAlong * x[0];
             r[i++] = PastHolds * (x[1] - PastHome);
             r[i++] = HomeNear * (x[2] - KnucklesNear);
-            r[i++] = HomeTurn * x[3];
+            r[i++] = TurnHeld is { } held ? TurnKept * (x[3] - held) : HomeTurn * x[3];
         }
 
         /// <summary>How far the fingers are from reaching their places with the hand at <paramref name="x"/>: the reach
@@ -156,6 +159,9 @@ public sealed partial class HighwayView
     /// <summary>The thumb bracing a bend weighs this much against a fingertip a millimetre out of reach: the hand
     /// comes in to hook it, as far as the fingers let it. [EST] (The weights every hand shares are <see cref="HandFit"/>'s.)</summary>
     private const float ThumbHolds = 0.6f;
+    /// <summary>A turn that is given (<see cref="FrettingFit.TurnHeld"/>) weighs this much against a fingertip a
+    /// millimetre out of reach: it is kept.</summary>
+    private const float TurnKept = 20f;
     /// <summary>How far along the neck a finger lying across strings may slant from its knuckle to the strings
     /// (millimetres): a small barre is laid on as the hand has it, it doesn't square the hand up.</summary>
     private const float Slant = 14f;

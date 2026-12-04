@@ -212,16 +212,38 @@ public sealed partial class HighwayView
             ThumbTip = ThumbAt(wantedSide), ThumbBraces = braces,
             Tips = landed[..4], Claims = claims, Lying = lies, WholeFinger = wholeFinger, MayPass = mayPass, LastEnds = lastEnds, MiddleEnds = middleEnds,
         };
-        // From a relaxed hand's place, and from the moment before's answer (StartFrom).
-        Span<float> placed = [0, KnucklesPast, KnucklesNear, 0];
-        var left = LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, PlacementSteps);
-        if (_fitFollows)
+        // Between two grips the hand is between the two hands, as far along as the grip is: with the thumb's brace
+        // half asked for, the fit has two answers about as good (the braced hand and the open one), and went from
+        // one to the other in a frame. So the open hand and the braced hand are both found, and the hand is turned
+        // between them by the brace.
+        var between2 = braces is > 0 and < 1;
+        Span<float> placed = stackalloc float[FrettingFit.Unknowns], braced = stackalloc float[FrettingFit.Unknowns], followed = stackalloc float[FrettingFit.Unknowns];
+        var left = 0f;
+        for (var grip = 0; grip < (between2 ? 2 : 1); grip++)
         {
-            Span<float> followed = [_fitFrom.X, _fitFrom.Y, _fitFrom.Z, _fitFrom.W];
-            var leftFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
-            // (Kept unless the cold one is clearly better, the fingers' reach counted over again: one number decides,
-            // so that two answers about as good don't take turns.)
-            if (left + FitReach * fit.Short(placed) >= FitKept * (leftFollowed + FitReach * fit.Short(followed))) { followed.CopyTo(placed); left = leftFollowed; }
+            var into = grip == 0 ? placed : braced;
+            if (between2) fit.ThumbBraces = grip;
+            // From a relaxed hand's place, and from the moment before's answer (StartFrom).
+            (into[0], into[1], into[2], into[3]) = (0, KnucklesPast, KnucklesNear, 0);
+            var cost = LeastSquares.Minimize(ref fit, into, FrettingFit.Residuals, PlacementSteps);
+            if (_fitFollows)
+            {
+                (followed[0], followed[1], followed[2], followed[3]) = (_fitFrom.X, _fitFrom.Y, _fitFrom.Z, _fitFrom.W);
+                var costFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
+                // (Kept unless the cold one is clearly better, the fingers' reach counted over again: one number decides,
+                // so that two answers about as good don't take turns.)
+                if (cost + FitReach * fit.Short(into) >= FitKept * (costFollowed + FitReach * fit.Short(followed))) { followed.CopyTo(into); cost = costFollowed; }
+            }
+            left = grip == 0 ? cost : float.Lerp(left, cost, braces);
+        }
+        if (between2)
+        {
+            // (Its turn is what the two differ by; its place is the one its fingers reach from with that turn.)
+            fit.ThumbBraces = braces;
+            for (var k = 0; k < placed.Length; k++) placed[k] = float.Lerp(placed[k], braced[k], braces);
+            fit.TurnHeld = placed[3];
+            left = LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, PlacementSteps);
+            fit.TurnHeld = null;
         }
         _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
         if (draw) HandSolvedCost = left;
