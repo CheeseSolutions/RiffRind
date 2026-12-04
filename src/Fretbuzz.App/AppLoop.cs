@@ -5,11 +5,9 @@ using Fretbuzz.Render;
 namespace Fretbuzz.App;
 
 /// <summary>
-/// The frame loop: events, one frame, present, until the window closes. Environment switches for development:
-/// FRETBUZZ_VSYNC=0 turns vsync off (frames are then paced by sleeping to the display's rate),
-/// FRETBUZZ_FRAME_STATS=1 prints draw and frame times every 120 frames, FRETBUZZ_SCREENSHOT=file.ppm saves one frame
-/// after 2.5 s (or once the scripted keys are through) and quits, FRETBUZZ_KEYS=down,down,enter presses those keys (names of <see cref="Key"/>) one every
-/// 100 ms from 0.5 s on, to bring a screen into a state for a screenshot.
+/// The frame loop: events, one frame, present, until the window closes. The switches for development are
+/// <see cref="StartOptions"/>'s: scripted keys are pressed one every 100 ms from 0.5 s on, to bring a screen into a
+/// state for a screenshot.
 /// </summary>
 internal static class AppLoop
 {
@@ -18,13 +16,12 @@ internal static class AppLoop
     /// <param name="frame">Draws one frame; the argument is the time since the last one, in seconds.</param>
     /// <param name="quit">Asked after every frame: true ends the loop (the window's close button does too).</param>
     /// <param name="capture">Asked after every frame: a file to save this frame to (PPM), or null.</param>
-    public static void Run(GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
+    public static void Run(StartOptions options, GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
     {
-        var frameStats = Environment.GetEnvironmentVariable("FRETBUZZ_FRAME_STATS") == "1";
-        var screenshot = Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 } shot ? shot : null;
+        var frameStats = options.FrameStats;
+        var screenshot = options.Screenshot;
         // (hold:<Scan> presses a key by its place and keeps it down: a note key held for a screenshot.)
-        (Key Key, Scan Scan, bool Hold)[] keys = [.. (Environment.GetEnvironmentVariable("FRETBUZZ_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(name => name.StartsWith("hold:", StringComparison.OrdinalIgnoreCase)
+        (Key Key, Scan Scan, bool Hold)[] keys = [.. options.Keys.Select(name => name.StartsWith("hold:", StringComparison.OrdinalIgnoreCase)
                 ? (Enum.TryParse<Key>(name[5..], true, out var k) ? k : default, Enum.Parse<Scan>(name[5..], ignoreCase: true), true)
                 : (Enum.Parse<Key>(name, ignoreCase: true), Scan.None, false))];
         var pressed = 0;

@@ -36,12 +36,11 @@ internal static class AppWindow
         }
     }
 
-    /// <param name="startScreen">--screen: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
-    /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
-    public static void Run(AppHost app, string? startScreen, double? seek)
+    /// <summary>The window with the screens. <see cref="StartOptions.Screen"/> is one of: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</summary>
+    public static void Run(AppHost app, StartOptions options)
     {
-        var vsync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0";
-        using var window = new GameWindow("Fretbuzz", 1280, 720, vsync);
+        var startScreen = options.Screen;
+        using var window = new GameWindow("Fretbuzz", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
@@ -53,10 +52,10 @@ internal static class AppWindow
         var pcKeys = new Keyboard.PcKeyboard();
         var events = new Events(ui.Input, pcKeys)
         {
-            IgnorePointer = Environment.GetEnvironmentVariable("FRETBUZZ_STILLS") is { Length: > 0 } || Environment.GetEnvironmentVariable("FRETBUZZ_SCREENSHOT") is { Length: > 0 },
+            IgnorePointer = options.TakesPictures,
         };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = seek };
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
@@ -108,7 +107,7 @@ internal static class AppWindow
         var notices = new Notices(app, ui);
         // FRETBUZZ_STILLS=<folder>[;<lesson id prefix>]: every lesson step with a figure, one still each, then quit
         // (tools/Fretbuzz.Shots --only learn).
-        var stills = Environment.GetEnvironmentVariable("FRETBUZZ_STILLS") is { Length: > 0 } stillsOf ? new LessonStills(shell, stillsOf) : null;
+        var stills = options.Stills is { } stillsOf ? new LessonStills(shell, stillsOf) : null;
         // Every seat's guitar presses buttons.
         var guitars = new GuitarNavigator[EngineAbi.MaxInputs];
         for (var k = 0; k < guitars.Length; k++) guitars[k] = new GuitarNavigator(app.Engine, app.Settings, k);
@@ -118,7 +117,7 @@ internal static class AppWindow
         IReadOnlyList<int>? namedStrings = null; // the open strings the hint bar's names are for
         string[]? stringNames = null;
         var background = ui.Theme.Background;
-        AppLoop.Run(window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
+        AppLoop.Run(options, window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
         {
             app.Update();
             shell.Update(dt);

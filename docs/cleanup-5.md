@@ -707,3 +707,30 @@ lay out their own.
 
 **Heard by the user (2026-12-04):** "played around, sounds good": the guitar through the app with a tone on and
 tones switched, on the engine with the input strips.
+
+### The rest without package 7 (2026-12-04, the user: "leave package 7 open now then and do the rest")
+
+All tests pass; dump, listings, effect hashes and all 552 stills identical (`rest2` against `after-split`). The
+Settings screen was opened once on a scratch configuration with a scripted key. **Nothing here was played.**
+
+- Package 10: `SongList.Shown` (AppCore) decides which songs the list shows and in what order (search in title,
+  artist and album, "playable as set up", by title or by artist); `SongsScreen` draws it. `StartOptions` reads the
+  command line and the `FRETBUZZ_*` switches once (they were read in `Program`, `AppWindow`, `AppLoop` and
+  `UiGallery`, the vsync switch three times).
+- Package 9: `Strings.Fill` is the one way a screen fills a sentence's places, formats included
+  (`{cents:+0;-0}`); the setup feedback's `string.Format` with numbered places and the take feedback's
+  `.Replace` chains use it.
+- Package 6: the picking hand's visits to the neck are their own part of the motion (`HandMotion.Taps.cs`).
+- Package 8: `ChartHud.Draw` is the one order of the words over a chart's picture; the guitar's view hands it the
+  name of a chord picked note by note, each view the place of the verdict's word.
+
+**Looked at and left:** `SincTable.Read` for the two polyphase readers. One is mono over pointers on the input
+device's thread (the drift compensator), the other stereo over arrays (song audio); what they share is six lines of
+arithmetic, and a shared reader would put a call or a generic into the loop that the latency depends on.
+
+**Still open after this** (each needs nothing from the user, none changes what is seen or heard): the about 145
+`T(...)` inside interpolated strings, `Texts` ordered per screen; song folders, guitar navigation run by the
+window, theory assembled in `ReferenceScreen`, `Gui` master/detail, `LevelMeter`, standard hints, pedal colours by
+category; `KeyMoments`, `KeyHandMotion` as passes, `KeyOddity`, the `Keys*` names, shared demo scenes; keys and
+progressions as records; `Plucking` split from its motion; `CollectHolds`' merge rules. **Open on purpose:** package 7's
+remainder (finger places planned in Charts) and the ABI-changing half of package 11.

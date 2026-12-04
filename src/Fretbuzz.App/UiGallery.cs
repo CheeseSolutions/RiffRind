@@ -38,14 +38,14 @@ internal sealed class UiGallery
 
     private UiGallery(Gui ui) => _ui = ui;
 
-    public static void Run()
+    public static void Run(StartOptions options)
     {
-        using var window = new GameWindow("Fretbuzz widget gallery", 1280, 720, vsync: Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0");
+        using var window = new GameWindow("Fretbuzz widget gallery", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
         var gallery = new UiGallery(ui);
-        AppLoop.Run(window, ui.Input, new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
+        AppLoop.Run(options, window, ui.Input, new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
         {
             var (w, h) = window.FramebufferSize;
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));

@@ -378,19 +378,8 @@ public sealed partial class KeyboardView : IChartView
 
     private void DrawHud(Chart chart, double time)
     {
-        var s = _textScale;
-        var texts = Options.Texts;
-        var section = _hud.Section(chart, time, _width, s, Options.Theory);
-        var nextY = ChartHud.FirstLine * s;
-        if (Options.Theory && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
-            nextY = _hud.Passage(chart.Theory.Phrases[p].Name, _hud.PhraseDetail(chart, p, texts), _width, nextY, s);
-        _hud.NextSection(chart, section, time, _width, nextY, s, texts);
-        if (Results is { } results && ReferenceEquals(results.Chart, chart))
-        {
-            _hud.Score(results, s, texts);
-            if (ChartHud.HasVerdict(results, time) && _lane.Project(new Vector3(0, 0.7f, 0), _width, _height, out var at, out _)) _hud.Verdict(results, time, at, s, texts);
-        }
-        _hud.FirstNote(chart, time, _width, _height, s, texts);
+        Vector2? verdictAt = _lane.Project(new Vector3(0, 0.7f, 0), _width, _height, out var at, out _) ? at : null;
+        _hud.Draw(chart, time, _width, _height, _textScale, Options.Texts, Options.Theory, named: default, necks: null, Results, verdictAt);
     }
 
     public void Dispose()
