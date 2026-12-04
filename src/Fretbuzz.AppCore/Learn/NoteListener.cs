@@ -33,11 +33,11 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
     {
         var rate = engine.Status.SampleRate;
         if (rate > 0) _rate = rate;
-        var can = engine.IsRunning && seat < settings.Seats.Count;
+        var can = engine.IsRunning && seat < settings.Roster.Seats.Count;
         if (!can) { Close(); return; }
         if (_tap is null)
         {
-            _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(seat)));
+            _tap = engine.Engine.OpenTap(TapSpec.Listening(seat));
             if (_tap is null) return;
             _analyzer.Start(_tap.Ring, () => _rate);
             engine.Stopping += OnStopping;

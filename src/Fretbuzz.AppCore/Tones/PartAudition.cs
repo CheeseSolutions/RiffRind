@@ -6,7 +6,7 @@ using Fretbuzz.Songs;
 namespace Fretbuzz.AppCore;
 
 /// <summary>
-/// A stretch of a part played by a synthesized guitar (<see cref="PartSynth"/>) into a seat's input (an engine feed),
+/// A stretch of a part played by a synthesized instrument, the seat's (<see cref="PartSynth"/>), into a seat's input (an engine feed),
 /// so it sounds through whatever tone that input plays: listening to a song's tone without the song and without
 /// playing. The whole stretch is rendered and handed to the engine at once; the engine drains it in real time.
 /// </summary>
@@ -17,8 +17,12 @@ public sealed class PartAudition : IDisposable
     private Task<float[]>? _render;
     private int _rate, _length, _seat;
 
-    public PartAudition(EngineSession engine)
+    private readonly Func<int, Music.InstrumentKind?> _playedOn;
+
+    /// <param name="playedOn">The kind of instrument at a seat (null: nobody's): the part sounds as on that.</param>
+    public PartAudition(EngineSession engine, Func<int, Music.InstrumentKind?> playedOn)
     {
+        _playedOn = playedOn;
         _engine = engine;
         engine.Stopping += _ => Stop();
     }
@@ -52,9 +56,10 @@ public sealed class PartAudition : IDisposable
         var rate = _rate;
         _seat = seat;
         From = from;
+        var on = _playedOn(seat);
         _render = Task.Run(() =>
         {
-            var samples = PartSynth.Render(track, from, to, rate);
+            var samples = PartSynth.Render(track, from, to, rate, on: on);
             mix?.Invoke(samples, rate);
             return samples;
         });

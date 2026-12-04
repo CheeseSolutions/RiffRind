@@ -45,7 +45,7 @@ internal sealed class TunerPanel : IDisposable
     /// <summary>Every string was heard in tune.</summary>
     public bool Passed => _tuner.Passed;
 
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Dispose()
     {
@@ -82,7 +82,7 @@ internal sealed class TunerPanel : IDisposable
         if (_chords.Chord != _chordSeen)
         {
             _chordSeen = _chords.Chord;
-            if (_chordSeen.Length > 0) _chordLine = $"{T("tuner.chord")}  {_chordSeen}";
+            if (_chordSeen.Length > 0) _chordLine = T("tuner.chord", ("chord", _chordSeen));
             else if (_chordShown is null) _chordLine = T("tuner.chord.none");
         }
         // How it is fingered in this tuning. The last chord stays to be looked at after it has rung out.
@@ -102,7 +102,7 @@ internal sealed class TunerPanel : IDisposable
         }
         var row = ui.Reserve(DiagramHeight);
         var width = Math.Min(DiagramWidth, row.W / _fingerings.Count);
-        var mirrored = _shell.App.Settings.ProfileOf(Seat).View.Guitar.LeftHanded;
+        var mirrored = _shell.App.Settings.Roster.ProfileOf(Seat).View.Guitar.LeftHanded;
         ui.BeginDisabled(!sounding);
         for (var i = 0; i < _fingerings.Count; i++)
             ui.ChordDiagram(new RectF(row.X + i * width, row.Y, width, row.H).Inset(6, 0), default, _fingerings[i].Frets, _fingerings[i].Fingers, mirrored);
@@ -183,7 +183,7 @@ internal sealed class TunerPanel : IDisposable
     {
         var theme = ui.Theme;
         var n = tuning.StringCount;
-        var view = _shell.App.Settings.ProfileOf(Seat).View;
+        var view = _shell.App.Settings.Roster.ProfileOf(Seat).View;
         var chromatic = _tuner.Chromatic;
         var live = _tuner.Live;
         var height = Gui.FretboardHeight(n);

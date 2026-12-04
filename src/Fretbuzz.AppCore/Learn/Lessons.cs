@@ -11,14 +11,14 @@ public static class Lessons
     /// its kind sets a lesson up (<see cref="InstrumentSupport.LessonContext"/>). Someone without a gear gets a guitar in standard tuning.
     /// </summary>
     public static LessonContext ContextOf(SettingsStore settings, int player) =>
-        Instruments.Of(settings.Seats, player).LessonContext(settings, player);
+        Instruments.Of(settings.Roster.Seats, player).LessonContext(settings, player);
 
     /// <summary>A guitar's or bass's lesson context: the gear's tuning (standard without a gear), the profile's hand.</summary>
     internal static GuitarContext GuitarContextOf(SettingsStore settings, int player)
     {
-        var left = settings.ProfileOf(player).View.Guitar.LeftHanded;
-        if (player >= settings.Seats.Count) return GuitarContext.Standard with { LeftHanded = left };
-        var gear = settings.Seats[player].Gear;
+        var left = settings.Roster.ProfileOf(player).View.Guitar.LeftHanded;
+        if (player >= settings.Roster.Seats.Count) return GuitarContext.Standard with { LeftHanded = left };
+        var gear = settings.Roster.Seats[player].Gear;
         return new GuitarContext(gear.Instrument, [.. settings.Machine.TuningOf(gear).Strings], left);
     }
 

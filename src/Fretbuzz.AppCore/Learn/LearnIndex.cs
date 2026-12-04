@@ -80,9 +80,7 @@ public sealed class LearnIndex
         {
             File file;
             lock (_lock) file = new File { Version = Version, Songs = new Dictionary<string, Cached>(_songs) };
-            var temp = _path + ".tmp";
-            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(file, LearnIndexJson.Default.File));
-            System.IO.File.Move(temp, _path, true);
+            Songs.SafeFile.Write(_path, JsonSerializer.Serialize(file, LearnIndexJson.Default.File));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -188,7 +186,7 @@ public sealed class LearnIndex
             {
                 if (context.Fit(part) is not { } fit) continue;
                 var (tuned, close) = (fit.AsSetUp, fit.Nearly);
-                var partPlayed = songPlayed || (played.TryGetValue(SongTones.Key(entry, part.Name), out var progress) && progress.Plays > 0);
+                var partPlayed = songPlayed || (played.TryGetValue(PartKey.Of(entry, part.Name), out var progress) && progress.Plays > 0);
                 foreach (var section in part.Sections)
                     foreach (var query in queries)
                     {

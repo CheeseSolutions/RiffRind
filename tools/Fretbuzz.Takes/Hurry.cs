@@ -26,7 +26,7 @@ internal static class Hurry
                 if (b.Start < from || b.Start > to || a.Guide) continue;
                 float df = b.Fret - a.EndFret, ds = b.String - a.String;
                 if (Math.Abs(df) < 0.5f && Math.Abs(ds) < 0.5f) continue;
-                var free = Math.Min(b.Start, Math.Max(a.Start + Touch, Math.Min(a.End, a.Cut)));
+                var free = Math.Min(b.Start, Math.Max(a.Start + Touch, a.Until));
                 // (Not a finger that rode a slide there, nor one that hung relaxed between the two and is faded in over
                 // its next place: neither is a move of its own.)
                 if (a.EndFret != a.Fret) continue;

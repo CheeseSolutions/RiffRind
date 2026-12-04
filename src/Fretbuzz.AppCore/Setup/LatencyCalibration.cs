@@ -69,7 +69,7 @@ public sealed class LatencyCalibration : IDisposable
     /// <summary>Seconds since the last tap (for a light that shows a tap was heard).</summary>
     public double LastTapAgo => (Monotonic.NowNs() - _lastTapNs) / 1e9;
     /// <summary>Taps come from the guitar (the active player's choice), not from a key.</summary>
-    public bool WithGuitar => _settings.Machine.CalibrateWithGuitar && Seat < _settings.Seats.Count;
+    public bool WithGuitar => _settings.Machine.CalibrateWithGuitar && Seat < _settings.Roster.Seats.Count;
     /// <summary>The seat whose guitar is strummed.</summary>
     public int Seat { get; set; }
 
@@ -93,10 +93,10 @@ public sealed class LatencyCalibration : IDisposable
         _onsets.Clear();
         var machine = _settings.Machine;
         // The guitar must not be heard: the player would line up its sound with the click instead of the strum.
-        for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, -150);
+        _engine.SilenceInputs(this, true);
         if (WithGuitar)
         {
-            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Seat)));
+            _tap = _engine.Engine.OpenTap(TapSpec.Listening(Seat));
             // One strum, one onset: pulses are 0.6 s apart, so a long refractory costs nothing.
             _detector = new OnsetDetector((int)_engine.Status.SampleRate) { Refractory = 0.3 };
         }
@@ -121,8 +121,7 @@ public sealed class LatencyCalibration : IDisposable
     public void Stop()
     {
         var machine = _settings.Machine;
-        if (Test != LatencyTest.None || _tap is not null || _clicks is not null)
-            for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, _settings.Seats[k].Gear.Audio.GainDb);
+        _engine.SilenceInputs(this, false);
         _tap?.Dispose();
         _tap = null;
         _detector = null;
@@ -190,10 +189,10 @@ public sealed class LatencyCalibration : IDisposable
         var machine = _settings.Machine;
         var av = machine.CurrentAv;
         var ms = (float)(a.Offset * 1000);
-        var input = WithGuitar ? "guitar" : "keyboard";
+        var by = WithGuitar ? OffsetSource.Guitar : OffsetSource.KeyPress;
         var test = Test;
         var result = new LatencyResult(test, ms, a.Spread * 1000);
-        _settings.Set(machine.WithAv(test == LatencyTest.Audio ? av with { AudioMs = ms, Input = input } : av with { VideoMs = ms, Input = input }));
+        _settings.Set(machine.WithAv(test == LatencyTest.Audio ? av with { AudioMs = ms, MeasuredBy = by } : av with { VideoMs = ms, MeasuredBy = by }));
         Stop();
         Result = result;
     }

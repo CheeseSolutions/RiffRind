@@ -7,6 +7,30 @@ namespace Fretbuzz.App.Panels;
 internal static class Pickers
 {
     /// <summary>
+    /// What a device dropdown offers: "Not set" (id ""), the devices that are <paramref name="present"/>, and the
+    /// <paramref name="selected"/> one marked as missing when it isn't among them (unplugged: it stays chosen).
+    /// </summary>
+    public static (string[] Ids, string[] Names) Devices(ShellContext shell, IEnumerable<(string Id, string Name)> present, string selected)
+    {
+        List<string> ids = [""], names = [shell.T("settings.notset")];
+        foreach (var (id, name) in present)
+        {
+            ids.Add(id);
+            names.Add(name);
+        }
+        if (selected.Length > 0 && !ids.Contains(selected))
+        {
+            ids.Add(selected);
+            names.Add(shell.T("settings.missing", ("name", selected)));
+        }
+        return ([.. ids], [.. names]);
+    }
+
+    /// <summary>The audio devices of a direction, as <see cref="Devices"/> takes them.</summary>
+    public static IEnumerable<(string Id, string Name)> Audio(IReadOnlyList<Fretbuzz.Audio.Engine.DeviceInfo> devices, Fretbuzz.Audio.Engine.DeviceDirection direction) =>
+        devices.Where(d => d.Direction == direction).Select(d => (d.Id, d.Description));
+
+    /// <summary>
     /// Picks the tuning of gear <paramref name="gearId"/> (<see cref="Gear.WithTuning"/>: a preset brings its
     /// instrument). <paramref name="sameInstrument"/>: only the gear's own instrument's tunings (where the instrument
     /// is chosen next to it). <paramref name="picked"/> runs after a tuning was chosen.

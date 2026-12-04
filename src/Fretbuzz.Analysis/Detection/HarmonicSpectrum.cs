@@ -31,7 +31,7 @@ public sealed class HarmonicSpectrum
         var length = Math.Min(samples.Length, Padded);
         Array.Clear(_re);
         Array.Clear(_im);
-        for (var i = 0; i < length; i++) _re[i] = samples[i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (length - 1)));
+        for (var i = 0; i < length; i++) _re[i] = samples[i] * Window.HannSymmetric(i, length);
         _fft.Forward(_re, _im);
         for (var k = 0; k < Padded / 2; k++) magnitudes[k] = Math.Sqrt(_re[k] * _re[k] + _im[k] * _im[k]);
     }
@@ -57,7 +57,7 @@ public sealed class HarmonicSpectrum
             if (o == (int)Math.Round(midi)) continue;
             var fo = Notes.Frequency(o + cents / 100);
             for (var k = 1; k <= maxHarmonics; k++)
-                if (Math.Abs(1200 * Math.Log2(f / (k * fo))) < 45) return true;
+                if (Math.Abs(Notes.Cents(f, k * fo)) < SharedCents) return true;
         }
         return false;
     }
@@ -85,17 +85,7 @@ public sealed class HarmonicSpectrum
             var f = h * f0 * Math.Sqrt(1 + 0.0001 * h * h);
             if (f > MaxPartialHz) break;
             if (skipShared && shared[h]) continue;
-            var lo = (int)Math.Floor(f * Math.Pow(2, -50 / 1200.0) / BinHz) - 1;
-            var hi = (int)Math.Ceiling(f * Math.Pow(2, 50 / 1200.0) / BinHz) + 1;
-            double peak = 0;
-            for (var k = Math.Max(2, lo); k <= hi && k < m.Length - 1; k++)
-            {
-                if (m[k] <= m[k - 1] || m[k] < m[k + 1] || m[k] <= peak) continue;
-                double a0 = Math.Log(m[k - 1] + 1e-12), a1 = Math.Log(m[k] + 1e-12), a2 = Math.Log(m[k + 1] + 1e-12);
-                var denom = a0 - 2 * a1 + a2;
-                var offset = Math.Abs(denom) > 1e-12 ? 0.5 * (a0 - a2) / denom : 0;
-                if (Math.Abs(1200 * Math.Log2((k + offset) * BinHz / f)) <= 50) peak = m[k];
-            }
+            var peak = PeakAt(m, f);
             var w = 1 / Math.Sqrt(h);
             sum += w * Math.Log(1 + peak / floor);
             weights += w;
@@ -103,11 +93,22 @@ public sealed class HarmonicSpectrum
         return weights > 0 ? sum / weights : 0;
     }
 
+    /// <summary>Partials of two notes closer than this (cents) can't be told apart: the partial is shared.</summary>
+    public const double SharedCents = 45;
+
+    /// <summary>How far (cents) a peak may lie from where a partial is expected and still be that partial's.</summary>
+    public const double PeakCents = 50;
+
+    /// <summary>A window on a pitch is this many of its periods (so that semitones can be told apart), at most
+    /// <see cref="LongestWindowSeconds"/>: the rule note detection and the open-string detector share.</summary>
+    public const double WindowPeriods = 10;
+    public const double LongestWindowSeconds = 0.12;
+
     /// <summary>The strongest true peak within ±50 cents of <paramref name="f"/> (0: none), as <see cref="Salience"/> finds it.</summary>
     public double PeakAt(ReadOnlySpan<double> m, double f)
     {
-        var lo = (int)Math.Floor(f * Math.Pow(2, -50 / 1200.0) / BinHz) - 1;
-        var hi = (int)Math.Ceiling(f * Math.Pow(2, 50 / 1200.0) / BinHz) + 1;
+        var lo = (int)Math.Floor(f * Notes.Ratio(-PeakCents) / BinHz) - 1;
+        var hi = (int)Math.Ceiling(f * Notes.Ratio(PeakCents) / BinHz) + 1;
         double peak = 0;
         for (var k = Math.Max(2, lo); k <= hi && k < m.Length - 1; k++)
         {
@@ -115,7 +116,7 @@ public sealed class HarmonicSpectrum
             double a0 = Math.Log(m[k - 1] + 1e-12), a1 = Math.Log(m[k] + 1e-12), a2 = Math.Log(m[k + 1] + 1e-12);
             var denom = a0 - 2 * a1 + a2;
             var offset = Math.Abs(denom) > 1e-12 ? 0.5 * (a0 - a2) / denom : 0;
-            if (Math.Abs(1200 * Math.Log2((k + offset) * BinHz / f)) <= 50) peak = m[k];
+            if (Math.Abs(Notes.Cents((k + offset) * BinHz, f)) <= PeakCents) peak = m[k];
         }
         return peak;
     }
@@ -202,8 +203,8 @@ public sealed class HarmonicSpectrum
             if (f > MaxPartialHz) break;
             if (Shared(midi, h, others, maxHarmonics, cents)) continue;
             var c = f / BinHz;
-            var lo = (int)Math.Min(c - 1, f * Math.Pow(2, -50 / 1200.0) / BinHz);
-            var hi = (int)Math.Max(c + 1, f * Math.Pow(2, 50 / 1200.0) / BinHz);
+            var lo = (int)Math.Min(c - 1, f * Notes.Ratio(-PeakCents) / BinHz);
+            var hi = (int)Math.Max(c + 1, f * Notes.Ratio(PeakCents) / BinHz);
             double peak = 0;
             for (var k = Math.Max(1, lo); k <= hi && k < m.Length; k++) peak = Math.Max(peak, m[k]);
             sum += Math.Log(1 + peak / floor) / Math.Sqrt(h);

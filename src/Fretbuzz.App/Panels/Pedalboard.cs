@@ -66,7 +66,7 @@ internal sealed class Pedalboard
     }
 
     private AppHost App => _shell.App;
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     /// <summary>Draws the board into the rest of the current column (it scrolls when the pedals don't fit).</summary>
     public void Draw(Gui ui)
@@ -121,7 +121,7 @@ internal sealed class Pedalboard
             p.File = info is { Resource: not ResourceKind.None }
                 ? $"{(block.Resource is null ? T(info.Resource == ResourceKind.NamModel ? "tone.model.pick" : "tone.ir.pick") : App.Resources.Name(block.Resource))}  ▾##file"
                 : "";
-            p.Color = ColorOf(block.Type);
+            p.Color = ColorOf(block.Type, info?.Category);
             if (info is null)
             {
                 p.Knobs = p.Selectors = [];
@@ -204,7 +204,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>The enclosure's colour: a pedal of each kind looks like one.</summary>
-    private static Vector4 ColorOf(string type) => type switch
+    private static Vector4 ColorOf(string type, string? category) => type switch
     {
         "gate" => new(0.26f, 0.28f, 0.31f, 1),
         "compressor" => new(0.17f, 0.36f, 0.62f, 1),
@@ -219,7 +219,31 @@ internal sealed class Pedalboard
         "delay" => new(0.12f, 0.44f, 0.44f, 1),
         "reverb" => new(0.20f, 0.24f, 0.50f, 1),
         "volume" => new(0.20f, 0.20f, 0.22f, 1),
-        "amp" or "cab" => new(0.11f, 0.11f, 0.12f, 1),
+        "amp" or "cab" or "ampsim" or "cabsim" => new(0.11f, 0.11f, 0.12f, 1),
+        "boost" => new(0.74f, 0.66f, 0.22f, 1),
+        "rotary" => new(0.42f, 0.27f, 0.16f, 1),
+        "tremolo" => new(0.24f, 0.44f, 0.34f, 1),
+        "vibe" => new(0.36f, 0.30f, 0.52f, 1),
+        "tape" => new(0.50f, 0.42f, 0.30f, 1),
+        "spring" => new(0.30f, 0.36f, 0.42f, 1),
+        "pitch" => new(0.62f, 0.20f, 0.42f, 1),
+        "graphiceq" => new(0.30f, 0.33f, 0.40f, 1),
+        "lofi" => new(0.46f, 0.44f, 0.36f, 1),
+        "acoustic" => new(0.60f, 0.46f, 0.28f, 1),
+        _ => OfCategory(category),
+    };
+
+    /// <summary>An effect without a colour of its own (a new one) takes its family's, so it is never the grey of
+    /// a pedal whose effect is missing.</summary>
+    private static Vector4 OfCategory(string? category) => category switch
+    {
+        "Drive" => new(0.16f, 0.48f, 0.28f, 1),
+        "Modulation" => new(0.20f, 0.52f, 0.66f, 1),
+        "Time" => new(0.12f, 0.44f, 0.44f, 1),
+        "Filter" => new(0.38f, 0.40f, 0.45f, 1),
+        "Dynamics" => new(0.17f, 0.36f, 0.62f, 1),
+        "Pitch" => new(0.62f, 0.20f, 0.42f, 1),
+        "Amp" => new(0.11f, 0.11f, 0.12f, 1),
         _ => new(0.28f, 0.29f, 0.33f, 1),
     };
 
@@ -579,7 +603,7 @@ internal sealed class Pedalboard
         PickItem[] items =
         [
             .. effects.Select(e => new PickItem(e.Name, e.Category)),
-            .. plugins.Select(p => new PickItem(p.Info.Name, $"{T("tone.add.plugin")} · {p.Assembly}")),
+            .. plugins.Select(p => new PickItem(p.Info.Name, T("tone.add.plugin", ("assembly", p.Assembly)))),
             .. natives.Select(p => new PickItem(p.Name, $"{p.Format.ToUpperInvariant()} · {p.Vendor}")),
         ];
         _shell.Screens.Push(new PickerScreen(_shell, T("tone.add"), items, (i, _) =>
@@ -595,7 +619,7 @@ internal sealed class Pedalboard
     private string Describe(ResourceDetail d)
     {
         var kind = d.Kind == CaptureKind.Unknown ? "" : T("resource." + d.Kind.ToString().ToLowerInvariant());
-        var by = d.Author.Length > 0 ? $"{T("resource.by")} {d.Author}" : "";
+        var by = d.Author.Length > 0 ? T("resource.by", ("author", d.Author)) : "";
         var parts = new[] { d.Gear, kind, by }.Where(p => p.Length > 0).ToArray();
         return parts.Length > 0 ? string.Join(" · ", parts) : d.Folder;
     }
@@ -607,7 +631,7 @@ internal sealed class Pedalboard
         string[] extension = [ToneEditor.Extension(kind).TrimStart('.')];
         PickItem[] items =
         [
-            new(T("tone.none"), files.Count == 0 ? $"{T("tone.files.none")} {folder}" : ""),
+            new(T("tone.none"), files.Count == 0 ? T("tone.files.none", ("folder", folder)) : ""),
             .. files.Select(f => new PickItem(App.Resources.Name(f), Describe(App.Resources.Detail(f, folder)))),
         ];
         var block = _edit.Chain.Blocks[index].Id;

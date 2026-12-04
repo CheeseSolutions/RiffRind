@@ -66,7 +66,7 @@ internal sealed class LessonScreen : IScreen
 
     private string Say(Text text) => text.Fill(_shell.T(text.Key));
 
-    private Profile Profile => _shell.App.Settings.ProfileOf(_session.Player);
+    private Profile Profile => _shell.App.Settings.Roster.ProfileOf(_session.Player);
 
     private int Step => _session.Index;
 
@@ -263,7 +263,7 @@ internal sealed class LessonScreen : IScreen
             _shown = profile with { View = Lessons.Apply(profile.View, exercise.View) };
         }
         _views.Results = run.Results;
-        _views.Draw(ui, ui.Px(views), run.Chart, run.ViewTime, _shown, _shell.App.Settings.GearOf(_session.Player));
+        _views.Draw(ui, ui.Px(views), run.Chart, run.ViewTime, _shown, _shell.App.Settings.Roster.GearOf(_session.Player));
         if (exercise.View.ForcesAnything)
         {
             var chip = new RectF(views.Right - 132, views.Y + 8, 124, 24);
@@ -315,7 +315,7 @@ internal sealed class LessonScreen : IScreen
         if (!ReferenceEquals(take, _feedbackOf))
         {
             _feedbackOf = take;
-            _feedback = take?.Report is { Any: true } report ? [.. TakeFeedback.Lines(report, _shell.T)] : [];
+            _feedback = take?.Report is { Any: true } report ? [.. TakeFeedback.Lines(report, _shell)] : [];
         }
         var width = Math.Min(560, views.W - 32);
         var lineHeight = 22f;

@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Views.Guitar;
 
 namespace Fretbuzz.Views.Tests;
@@ -124,5 +125,17 @@ public sealed class NeckShapeTests
         Assert.True(Shoulder(NeckProfile.V) < Shoulder(NeckProfile.C));
         Assert.True(Shoulder(NeckProfile.C) < Shoulder(NeckProfile.D));
         Assert.True(Shoulder(NeckProfile.D) < Shoulder(NeckProfile.U));
+    }
+
+    [Fact]
+    public void A_real_necks_frets_are_where_the_fingering_is_planned_for()
+    {
+        // The view's frets (floats, with the classic highway's widening as an option) and the plan's
+        // (HandReach.Wire, millimetres) are one rule: without widening they agree to a hundredth of a millimetre.
+        const float scale = 648, unitsPerMm = 0.2f / 7f;
+        var frets = FretScale.Of(scale, unitsPerMm, widening: 0);
+        for (var fret = 0f; fret <= 24; fret += 0.5f)
+            Assert.Equal(Fretbuzz.Music.Guitar.HandReach.Wire(scale, fret), frets.Wire(fret) / unitsPerMm, 2);
+        Assert.Equal(scale, frets.Bridge / unitsPerMm, 1);
     }
 }

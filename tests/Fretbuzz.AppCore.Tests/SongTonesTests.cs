@@ -37,7 +37,7 @@ public sealed class SongTonesTests : IDisposable
         _plugins = new PluginLibrary(_paths.PluginsDirectory);
         _tones = new ToneService(_engine, _settings, _plugins, new NativePluginCatalog(_paths.NativePluginCache));
         _tones.Library.Set(new Tone("Mine", Own));
-        _settings.Set(_settings.Seats[0].Gear with { Tone = "Mine" });
+        _settings.Set(_settings.Roster.Seats[0].Gear with { Tone = "Mine" });
         _tones.Library.Set(new Tone("Rhythm tone", Rhythm)); // same name as the chart's tone: used without asking
         _tones.Library.Set(new Tone("Lead boost", Solo));
         var session = new EngineSession(_engine, _settings);
@@ -70,7 +70,7 @@ public sealed class SongTonesTests : IDisposable
         _songTones.Update();
         Assert.Equal("mine", Playing);
 
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _songTones.Update();
         Assert.Equal("mine", Playing); // not playing yet
         _session.Clock!.Play();
@@ -82,18 +82,18 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("mine", Playing); // "Solo tone" has no preset of that name and no choice: the player's own tone
         Assert.Null(_songTones.Playing());
 
-        var key = SongTones.Key(_entry, _song.GuitarParts()[0]);
-        _songTones.Choose(key, "Solo tone", "Lead boost");
+        var key = PartKey.Of(_entry, _song.GuitarParts()[0]);
+        _songTones.Choose(key, "Solo tone", new(ToneChoiceKind.Library, "Lead boost"));
         _songTones.Update();
         Assert.Equal("s", Playing);
-        Assert.Equal("Lead boost", _songTones.ChoiceFor(key, "Solo tone"));
+        Assert.Equal(new ToneChoice(ToneChoiceKind.Library, "Lead boost"), _songTones.ChoiceFor(key, "Solo tone"));
 
         At(10 - SongTones.Lead / 2);   // just before the change: already switched
         Assert.Equal("s", Playing);
         At(21);
         Assert.Equal("r", Playing);
 
-        _songTones.Choose(key, "Rhythm tone", ""); // "my own tone" on purpose, although a preset has the name
+        _songTones.Choose(key, "Rhythm tone", new(ToneChoiceKind.Own)); // "my own tone" on purpose, although a preset has the name
         _songTones.Update();
         Assert.Equal("mine", Playing);
 
@@ -101,7 +101,7 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("s", Playing);
         _songTones.Release();           // the player leaves the song
         Assert.Equal("mine", Playing);
-        Assert.Equal("Mine", _settings.Seats[0].Gear.Tone); // its tone was never touched
+        Assert.Equal("Mine", _settings.Roster.Seats[0].Gear.Tone); // its tone was never touched
         Assert.False(_tones.HasSongTone(0));
     }
 
@@ -111,10 +111,10 @@ public sealed class SongTonesTests : IDisposable
         var track = _song.GuitarParts()[0];
         var block = new SongToneBlock("rotary", new Dictionary<string, float> { ["rate"] = 6 }, "Pedal_BakedRotatoe");
         track.ToneDefinitions = [new SongTone("Solo tone", [block]), new SongTone("Rhythm tone", [block with { Type = "tremolo", Params = new Dictionary<string, float>() }])];
-        var key = SongTones.Key(_entry, track);
+        var key = PartKey.Of(_entry, track);
         Assert.Equal(0, _songTones.Unassigned(key, track));
 
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Clock!.Play();
         At(12);
         var chain = _engine.Chains[0];
@@ -126,18 +126,18 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("r", Playing);                          // a library tone of the name comes first
         Assert.False(_songTones.PlayingChart());
 
-        _songTones.Choose(key, "Rhythm tone", SongTones.FromChart); // unless the chart's is asked for
+        _songTones.Choose(key, "Rhythm tone", new(ToneChoiceKind.Chart)); // unless the chart's is asked for
         _songTones.Update();
         Assert.Equal("tremolo", _engine.Chains[0].Blocks.Single().Type);
 
-        _songTones.Choose(key, "Solo tone", "Lead boost");   // a choice wins over the chart
+        _songTones.Choose(key, "Solo tone", new(ToneChoiceKind.Library, "Lead boost"));   // a choice wins over the chart
         At(12);
         Assert.Equal("s", Playing);
-        _songTones.Choose(key, "Solo tone", "");             // and so does "my own tone"
+        _songTones.Choose(key, "Solo tone", new(ToneChoiceKind.Own));             // and so does "my own tone"
         _songTones.Update();
         Assert.Equal("mine", Playing);
 
-        _songTones.Choose(key, "Solo tone", SongTones.FromChart);
+        _songTones.Choose(key, "Solo tone", new(ToneChoiceKind.Chart));
         _songTones.Update();
         Assert.Equal("rotary", _engine.Chains[0].Blocks.Single().Type);
         _songTones.Release();
@@ -147,7 +147,7 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void A_paused_song_keeps_its_tone_and_closing_it_restores_the_players()
     {
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Clock!.Play();
         At(1);
         Assert.Equal("r", Playing);
@@ -163,31 +163,31 @@ public sealed class SongTonesTests : IDisposable
     public void The_choices_list_the_own_tone_the_charts_and_the_library_and_say_which_plays()
     {
         var track = _song.GuitarParts()[0];
-        var key = SongTones.Key(_entry, track);
+        var key = PartKey.Of(_entry, track);
         var plain = _songTones.Choices(track, "Solo tone");
-        Assert.Equal(SongTones.ChoiceKind.Own, plain[0].Kind);
-        Assert.DoesNotContain(plain, c => c.Kind == SongTones.ChoiceKind.Chart); // the chart describes no tone yet
+        Assert.Equal(ToneChoiceKind.Own, plain[0].Kind);
+        Assert.DoesNotContain(plain, c => c.Kind == ToneChoiceKind.Chart); // the chart describes no tone yet
         track.ToneDefinitions = [new SongTone("Solo tone", [new SongToneBlock("rotary", new Dictionary<string, float>(), "Pedal")])];
         var choices = _songTones.Choices(track, "Solo tone");
-        Assert.Equal(SongTones.ChoiceKind.Chart, choices[1].Kind);
+        Assert.Equal(ToneChoiceKind.Chart, choices[1].Kind);
         Assert.Equal(1, _songTones.Chosen(choices, key, track, "Solo tone")); // nothing chosen, no library tone of the name: the chart's
 
         var boost = choices.ToList().FindIndex(c => c.Name == "Lead boost");
         _songTones.Choose(key, "Solo tone", choices[boost]);
         Assert.Equal(boost, _songTones.Chosen(choices, key, track, "Solo tone"));
         _songTones.Choose(key, "Solo tone", choices[0]);
-        Assert.Equal("", _songTones.ChoiceFor(key, "Solo tone"));
+        Assert.Equal(new ToneChoice(ToneChoiceKind.Own), _songTones.ChoiceFor(key, "Solo tone"));
         Assert.Equal(0, _songTones.Chosen(choices, key, track, "Solo tone"));
     }
 
     [Fact]
     public void The_choices_are_stored_with_the_machine()
     {
-        var key = SongTones.Key(_entry, _song.GuitarParts()[0]);
-        _songTones.Choose(key, "Solo tone", "Lead boost");
+        var key = PartKey.Of(_entry, _song.GuitarParts()[0]);
+        _songTones.Choose(key, "Solo tone", new(ToneChoiceKind.Library, "Lead boost"));
         _settings.Flush();
         var reloaded = new SettingsStore(_paths);
-        Assert.Equal("Lead boost", reloaded.Machine.SongTones[key]["Solo tone"]);
+        Assert.Equal(new ToneChoice(ToneChoiceKind.Library, "Lead boost"), reloaded.Machine.SongPart(key).Tones["Solo tone"]);
     }
 
     public void Dispose()

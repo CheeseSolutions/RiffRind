@@ -17,10 +17,29 @@ public static class KeyboardSynth
     /// The notes of <paramref name="part"/> that start in [<paramref name="from"/>, <paramref name="to"/>), mono at
     /// <paramref name="sampleRate"/>, from <paramref name="from"/> on, plus their ring-out.
     /// </summary>
-    public static float[] Render(KeyboardPart part, double from, double to, int sampleRate)
+    public static float[] Render(KeyboardPart part, double from, double to, int sampleRate) =>
+        Render(part.Notes.Select(n => (n.Time, n.End, n.Pitch, n.Velocity)), from, to, sampleRate);
+
+    /// <summary>
+    /// Any part's notes on the keys (<paramref name="notes"/>: <see cref="Songs.Part.PitchNotes"/>): every note with
+    /// an attack and a pitch is a key, held through the notes tied to it.
+    /// </summary>
+    public static float[] Render(Songs.PartNote[] notes, double from, double to, int sampleRate)
+    {
+        var ends = new double[notes.Length];
+        for (var i = 0; i < notes.Length; i++)
+        {
+            ends[i] = notes[i].Time + notes[i].Length;
+            for (var origin = notes[i].TiedFrom; origin >= 0; origin = notes[origin].TiedFrom) ends[origin] = Math.Max(ends[origin], ends[i]);
+        }
+        return Render(Enumerable.Range(0, notes.Length).Where(i => notes[i].TiedFrom < 0 && (notes[i].Attack ?? notes[i].Pitch) is not null)
+            .Select(i => (notes[i].Time, ends[i], (notes[i].Attack ?? notes[i].Pitch)!.Value, KeyboardNote.Usual)), from, to, sampleRate);
+    }
+
+    private static float[] Render(IEnumerable<(double Time, double End, int Pitch, int Velocity)> notes, double from, double to, int sampleRate)
     {
         var events = new List<(long Sample, int Pitch, int Velocity)>();
-        foreach (var note in part.Notes)
+        foreach (var note in notes)
         {
             if (note.Time < from || note.Time >= to) continue;
             var down = (long)Math.Round((note.Time - from) * sampleRate);

@@ -4,7 +4,7 @@ namespace Fretbuzz.Songs.Guitar;
 public sealed record ChordShape(string Name, int[] Frets, int[] Fingers, bool IsArpeggio = false);
 
 [Flags]
-public enum ChordStyle { None = 0, StrumUp = 1, StrumDown = 2, Arpeggio = 4, HighDensity = 8, PalmMute = 16, Mute = 32, Accent = 64, LinkNext = 128, Ignore = 256 }
+public enum ChordStyle { None = 0, StrumUp = 1, StrumDown = 2, HighDensity = 8, PalmMute = 16, Mute = 32, Accent = 64 }
 
 /// <summary>Notes struck together as <see cref="Shape"/> (index into <see cref="GuitarPart.Shapes"/>).</summary>
 public readonly record struct Chord(double Time, int Shape, ChordStyle Style, double Sustain);

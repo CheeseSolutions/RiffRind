@@ -67,7 +67,7 @@ public static class RocksmithImporter
             }
 
             var info = ArrangementInfo(attributes, arrangement, stem);
-            var track = RocksmithConvert.ToTrack(sng, info);
+            var track = RocksmithConvert.ToPart(sng, info);
             track.Sections = RocksmithConvert.Sections(sng); // each arrangement has its own; see below
             track.ToneDefinitions = RocksmithTones.Read(attributes);
             var songKey = (string?)attributes?["SongKey"] ?? stem[..Math.Max(0, stem.LastIndexOf('_'))];

@@ -140,7 +140,7 @@ public sealed class NoteVerifier
     /// chord notes accepted 64 % → 97 %, wrong ±1 rejected 93 % → 99 %; GuitarSet players 03–05 (streaming): every
     /// preset equal or better, normal chord ±1 rejects 85.7 → 92.4 %. 0 keeps 46 ms.
     /// </summary>
-    public double MinPeriods { get; set; } = 10;
+    public double MinPeriods { get; set; } = HarmonicSpectrum.WindowPeriods;
     /// <summary>
     /// How far (seconds) from the expected time to look for the player's attack; the analysis then anchors on it.
     /// 0 judges at the expected time (S4's evaluation).
@@ -288,7 +288,7 @@ public sealed class NoteVerifier
         if (MinPeriods <= 0 || g.Midis.Length == 0 || g.Kind != GroupKind.Pitch) return _window;
         var lowest = double.MaxValue;
         foreach (var m in g.Midis) lowest = Math.Min(lowest, m);
-        return (int)Math.Clamp(MinPeriods / Notes.Frequency(lowest + g.Cents / 100) * _rate, _window, 0.12 * _rate);
+        return (int)Math.Clamp(MinPeriods / Notes.Frequency(lowest + g.Cents / 100) * _rate, _window, HarmonicSpectrum.LongestWindowSeconds * _rate);
     }
 
     private void Remember(long groupId, long shift)
@@ -310,7 +310,7 @@ public sealed class NoteVerifier
     /// A hold's analysis window: about ten periods of its pitch (46–120 ms). A held pitch is stable, and a decayed
     /// low note has few partials left, so it needs the finer resolution to tell semitones apart.
     /// </summary>
-    private int HoldWindow(double midi) => (int)(Math.Clamp(10 / Notes.Frequency(midi), WindowSeconds, 0.12) * _rate);
+    private int HoldWindow(double midi) => (int)(Math.Clamp(HarmonicSpectrum.WindowPeriods / Notes.Frequency(midi), WindowSeconds, HarmonicSpectrum.LongestWindowSeconds) * _rate);
 
     private void JudgeHolds(List<Verdict> verdicts)
     {

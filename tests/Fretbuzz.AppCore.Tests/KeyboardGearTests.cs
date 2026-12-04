@@ -42,14 +42,14 @@ public sealed class KeyboardGearTests
         notes.Add(device);
         Keyboard(store, NoteDevices.PcKeyboard);
         notes.Update();
-        var player = Assert.Single(store.Seats).Profile.Id;
-        store.SetGear(player, null);
+        var player = Assert.Single(store.Roster.Seats).Profile.Id;
+        store.Roster.SetGear(player, null);
         notes.Update();
-        Assert.Empty(store.Seats);
+        Assert.Empty(store.Roster.Seats);
         Assert.Null(device.Sink); // its keys are nobody's notes
-        store.SetGear(player, "keys");
+        store.Roster.SetGear(player, "keys");
         notes.Update();
-        Assert.Single(store.Seats);
+        Assert.Single(store.Roster.Seats);
         Assert.NotNull(device.Sink);
     }
 
@@ -59,10 +59,10 @@ public sealed class KeyboardGearTests
         var store = new SettingsStore(_paths);
         var notes = new NoteInputs(store);
         Keyboard(store, "port");
-        Assert.Empty(store.Seats); // the device isn't there
+        Assert.Empty(store.Roster.Seats); // the device isn't there
         var device = new Device("port");
         notes.Add(device);
-        var seat = Assert.Single(store.Seats);
+        var seat = Assert.Single(store.Roster.Seats);
         Assert.Equal(InstrumentKind.Keyboard, seat.Gear.Instrument.Kind);
         Assert.True(seat.Gear.ReportsNotes);
         Assert.False(Instruments.Of(seat.Gear).ListenedTo);
@@ -71,7 +71,7 @@ public sealed class KeyboardGearTests
         Assert.True(notes.Of(0).Connected);
         Assert.Equal(0, notes.SeatOf("port"));
         notes.Remove("port");
-        Assert.Empty(store.Seats);
+        Assert.Empty(store.Roster.Seats);
         notes.Update();
         Assert.Null(device.Sink);
         Assert.False(notes.Of(0).Connected);
@@ -124,7 +124,6 @@ public sealed class KeyboardGearTests
         Assert.Equal((guitar.Id, "Mine", "Crunch", guitar.Profile), (keys.Id, keys.Name, keys.Tone, keys.Profile));
         Assert.True(keys.ReportsNotes);
         Assert.Equal(NoteDevices.PcKeyboard, keys.Keys.Device);
-        Assert.Equal(61, keys.Keyboard.Count);
         var back = keys.WithInstrument(Instrument.Bass);
         Assert.False(back.ReportsNotes);
         Assert.Equal(Instrument.Bass, back.Instrument);
@@ -139,12 +138,24 @@ public sealed class KeyboardGearTests
     }
 
     [Fact]
+    public void A_keyboard_without_a_device_yet_is_still_a_keyboard()
+    {
+        var keys = Instruments.Of(Instrument.Keyboard).NewGear(Instrument.Keyboard) with { Id = "k", Keys = new() };
+        var guitar = Instruments.Of(Instrument.Guitar).NewGear(Instrument.Guitar) with { Id = "g" };
+        Assert.True(keys.ReportsNotes);      // by what it is, not by whether a device was chosen
+        Assert.False(keys.HasConnection);
+        Assert.False(guitar.ReportsNotes);
+        Assert.False(keys.SharesInputWith(guitar)); // (both had "" for a device: they counted as on one input)
+        Assert.True(keys.OnDevice("pc").HasConnection);
+    }
+
+    [Fact]
     public void A_keyboard_starts_on_the_keys_part()
     {
         var support = Instruments.Of(Instrument.Keyboard);
         var gear = support.NewGear(Instrument.Keyboard);
-        Assert.Equal(2, support.DefaultPart(gear, [PartRole.Lead, PartRole.Bass, PartRole.Keys]));
-        Assert.Equal(0, support.DefaultPart(gear, [PartRole.Lead, PartRole.Bass]));
+        Assert.Equal(2, support.DefaultPart(gear, Parts(PartRole.Lead, PartRole.Bass, PartRole.Keys)));
+        Assert.Equal(0, support.DefaultPart(gear, Parts(PartRole.Lead, PartRole.Bass)));
         // (The song list's "playable as set up" filter: the songs written for keys.)
         Assert.True(support.PlaysAsSetUp(new MachineSettings(), gear, new PartSummary("Keys", PartRole.Keys, Instrument.Keyboard, [], 10, false)));
         Assert.False(support.PlaysAsSetUp(new MachineSettings(), gear, new PartSummary("Lead", PartRole.Lead, Instrument.Guitar, [40, 45, 50, 55, 59, 64], 10, false)));
@@ -170,10 +181,10 @@ public sealed class KeyboardGearTests
     {
         var store = new SettingsStore(_paths);
         var gear = Keyboard(store, NoteDevices.PcKeyboard);
-        store.Set(store.Machine with { Gears = [gear with { Keyboard = gear.Keyboard with { Lowest = 21, Count = 88 } }] });
+        store.Set(store.Machine with { Gears = [gear] });
         store.Flush();
         var loaded = Assert.Single(new SettingsStore(_paths).Machine.Gears);
-        Assert.Equal((Instrument.Keyboard, NoteDevices.PcKeyboard, 21, 88, 108), (loaded.Instrument, loaded.Keys.Device, loaded.Keyboard.Lowest, loaded.Keyboard.Count, loaded.Keyboard.Highest));
+        Assert.Equal((Instrument.Keyboard, NoteDevices.PcKeyboard), (loaded.Instrument, loaded.Keys.Device));
     }
 
     [Fact]
@@ -187,14 +198,14 @@ public sealed class KeyboardGearTests
         var device = new Device("port");
         notes.Add(device);
         notes.Update();
-        var seat = store.Seats.Single(s => s.Gear.ReportsNotes);
+        var seat = store.Roster.Seats.Single(s => s.Gear.ReportsNotes);
 
-        var config = store.Machine.ToEngineConfig(store.Seats);
+        var config = store.Machine.ToEngineConfig(store.Roster.Seats);
         Assert.Equal(2, config.InputCount);
-        Assert.Equal(Audio.Engine.InputSource.Generated, config.Inputs[seat.Input].Source);
-        Assert.Equal(Audio.Engine.InputSource.Device, config.Inputs[1 - seat.Input].Source);
+        Assert.Equal(Audio.Engine.InputSource.Generated, config.Inputs[seat.Index].Source);
+        Assert.Equal(Audio.Engine.InputSource.Device, config.Inputs[1 - seat.Index].Source);
 
-        var ring = engine.Notes[seat.Input];
+        var ring = engine.Notes[seat.Index];
         device.Sink!.Send(NoteEvent.Down(60, 100, 5));
         device.Sink!.Send(NoteEvent.Up(60, 9));
         Assert.True(ring.Read(out var down));
@@ -210,4 +221,7 @@ public sealed class KeyboardGearTests
         notes.Update();
         Assert.Empty(engine.Notes);
     }
+
+    private static Songs.Library.PartSummary[] Parts(params PartRole[] roles) =>
+        [.. roles.Select(r => new Songs.Library.PartSummary(r.ToString(), r, Instrument.Guitar, [], 1, false))];
 }

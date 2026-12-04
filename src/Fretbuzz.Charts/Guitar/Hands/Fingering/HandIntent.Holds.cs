@@ -69,7 +69,7 @@ public sealed partial class HandIntent
             if (stopped)
             {
                 var gap = nextOnString[i] >= 0 ? notes[nextOnString[i]].Time - note.Time : double.MaxValue;
-                end = Math.Min(end, note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2));
+                end = Math.Min(end, note.StaccatoEnd(gap));
             }
             // A lower note on the string (by another finger, or the open string) wants this finger off it; so does
             // another finger that takes over its fret.
@@ -114,7 +114,7 @@ public sealed partial class HandIntent
             // parts is one barre, laid once; a finger that goes over to the next string is not).
             if (list.Count > 0 && list[^1].EndFret == note.Fret && note.Time <= list[^1].End + TieGap
                 && note.SlideTarget <= 0 && list[^1].EndFret == list[^1].Fret && (note.Has(Technique.Mute) ? 1f : 0f) == list[^1].Light
-                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && list[^1].Wire == 0 && (keeps || Under(list[^1], i)))))
+                && (Math.Abs(list[^1].String - note.String) < 0.5f || (!harmonic && !list[^1].OnWire && (keeps || Under(list[^1], i)))))
             {
                 // (Also a note at its fret on another string while the fingering keeps the finger down: it can only lie
                 // across both. It lies down on that string for this note, not from the hold's start: until then the
@@ -130,14 +130,14 @@ public sealed partial class HandIntent
             // Down before its note, with the rest of its shape: as early as the finger is free of its note before.
             var start = note.Time;
             if (fingering.HeldFrom[i] < start && !harmonic)
-                start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+                start = list.Count == 0 ? fingering.HeldFrom[i] : Math.Min(start, Math.Max(fingering.HeldFrom[i], list[^1].Until + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
             // A pre-bent note: the finger is down first and bends the string up before it is struck (as early as it
             // is free of its note before).
             if (!harmonic && note.PreBent)
             {
                 var down = note.Time - PreBendDown;
                 start = Math.Min(start, list.Count == 0 ? down
-                    : Math.Max(down, Math.Min(list[^1].End, list[^1].Cut) + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
+                    : Math.Max(down, list[^1].Until + Strike + Travel(note.Fret - list[^1].EndFret, note.String - list[^1].String)));
                 preBendFrom[i] = start + PreBendAfter;
             }
             // (A harmonic's finger leaves the string at once: it would stop it.)
@@ -168,7 +168,7 @@ public sealed partial class HandIntent
                 // A run of pull-offs down the string (4, 2, 1): every finger it goes to is down from its first note.
                 while (notes[from].Has(Technique.PullOff) && before[from] >= 0 && notes[before[from]].Fret > notes[from].Fret
                     && (fingering.Tapped[before[from]] || fingering.Fingers[before[from]] != f + 1)) from = before[from];
-                var free = h == 0 ? double.MinValue : Math.Min(holds[f][h - 1].End, holds[f][h - 1].Cut) + Strike + Way(holds[f][h - 1], hold);
+                var free = h == 0 ? double.MinValue : holds[f][h - 1].Until + Strike + Way(holds[f][h - 1], hold);
                 var down = Math.Max(notes[from].Time, free);
                 if (down < hold.Start) holds[f][h] = hold with { Start = down };
             }
@@ -203,7 +203,7 @@ public sealed partial class HandIntent
         bool Free(List<FingerHold> list, double from, double to, float on)
         {
             foreach (var other in list)
-                if (other.Start - 0.1 < to && Math.Min(other.End, other.Cut) > from && !(other.Supports && other.String == on)) return false;
+                if (other.Start - 0.1 < to && other.Until > from && !(other.Supports && other.String == on)) return false;
             return true;
         }
         for (var f = 1; f < 4; f++)
@@ -213,8 +213,8 @@ public sealed partial class HandIntent
             for (var h = 0; h < count; h++)
             {
                 var hold = holds[f][h];
-                if (hold.Note < 0 || hold.Wire > 0 || hold.Light > 0) continue;
-                var end = Math.Min(hold.End, hold.Cut);
+                if (hold.Note < 0 || hold.OnWire || hold.Laid) continue;
+                var end = hold.Until;
                 // A bend, or a vibrato long enough to be one from the wrist (backed like a bend: section 4b).
                 if (notes[hold.Note].MaxBend <= 0 && !(notes[hold.Note].Has(Technique.Vibrato) && end - hold.Start >= VibratoBacked)) continue;
                 // (They stay in the bend's own fret as long as they fit behind each other there on its string, pressed
@@ -225,7 +225,7 @@ public sealed partial class HandIntent
                 {
                     if (g == f) continue;
                     foreach (var other in holds[g])
-                        if (!other.Supports && other.Fret == fret && Math.Abs(other.String - hold.String) < 0.5f && other.Start < end && Math.Min(other.End, other.Cut) > hold.Start) { there++; break; }
+                        if (!other.Supports && other.Fret == fret && Math.Abs(other.String - hold.String) < 0.5f && other.Start < end && other.Until > hold.Start) { there++; break; }
                 }
                 for (var g = f - 1; g >= 0 && helped < wanted; g--)
                 {
@@ -238,7 +238,7 @@ public sealed partial class HandIntent
                         // Busy until just before or into the bend: it comes behind when it is done, if that is worth it.
                         var done = double.MinValue;
                         foreach (var other in holds[g])
-                            if (other.Start <= hold.Start && !(other.Supports && other.String == hold.String)) done = Math.Max(done, Math.Min(other.End, other.Cut));
+                            if (other.Start <= hold.Start && !(other.Supports && other.String == hold.String)) done = Math.Max(done, other.Until);
                         from = Math.Max(hold.Start, done + HelperJoins);
                         // (Else the next finger down may be free.)
                         if (end - from < HelperWorth || !Free(holds[g], from, end + HelperAfter, hold.String)) continue;

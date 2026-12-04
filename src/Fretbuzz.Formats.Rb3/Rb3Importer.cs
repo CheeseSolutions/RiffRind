@@ -144,7 +144,7 @@ public static class Rb3Importer
             if (shape < 0) { shape = result.Shapes.Count; result.Shapes.Add(new ChordShape("", frets, Enumerable.Repeat(-1, strings).ToArray())); }
             var chord = result.Chords.Count;
             result.Chords.Add(new Chord(group.Key, shape, ChordStyle.None, group.Max(x => x.n.Sustain)));
-            foreach (var (n, i) in group) notes[i] = n with { Chord = chord, Techniques = n.Techniques | Technique.ChordNote };
+            foreach (var (n, i) in group) notes[i] = n with { Chord = chord };
         }
         result.Notes = notes;
         result.HandPositions = [.. spans.Where(s => s.Key == HandPositionMarker).OrderBy(s => s.Start)

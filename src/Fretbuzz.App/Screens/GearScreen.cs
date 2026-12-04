@@ -46,7 +46,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var gears = settings.Machine.Gears;
-        var seats = settings.Seats;
+        var seats = settings.Roster.Seats;
         _selected = Math.Clamp(_selected, 0, Math.Max(0, gears.Count - 1));
         var gear = gears.Count > 0 ? gears[_selected] : null;
         if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || !ReferenceEquals(seats, _seatsSeen)
@@ -129,23 +129,11 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             _peak = 0;
         }
         _state = State(gear, seats, devices);
-        List<string> ids = [""], names = [T("settings.notset")];
-        foreach (var d in devices)
-        {
-            if (d.Direction != DeviceDirection.Input) continue;
-            ids.Add(d.Id);
-            names.Add(d.Description);
-        }
-        if (gear.Audio.Device.Length > 0 && !ids.Contains(gear.Audio.Device))
-        {
-            ids.Add(gear.Audio.Device);
-            names.Add($"{gear.Audio.Device} {T("settings.missing")}");
-        }
-        (_inputIds, _inputNames) = ([.. ids], [.. names]);
+        (_inputIds, _inputNames) = Pickers.Devices(shell, Pickers.Audio(devices, DeviceDirection.Input), gear.Audio.Device);
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
-        _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
+        _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? shell.DefaultToneChoice : App.Tones.ToneOf(gear))}##tone";
         _players = [T("gear.playedby.nobody"), .. settings.Profiles.Select(p => p.Name)];
     }
 
@@ -156,8 +144,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var profiles = settings.Profiles;
         var who = 0;
         for (var i = 0; seat is not null && i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) who = i + 1;
-        ui.BeginDisabled(settings.SeatsFrozen || !settings.Available(gear));
-        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
+        ui.BeginDisabled(settings.Roster.SeatsFrozen || !settings.Roster.Available(gear));
+        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.Roster.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
         ui.EndDisabled();
     }
 
@@ -165,7 +153,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         if (SeatOf(seats, gear) is { } seat) return shell.T("gear.state.played", ("player", seat.Profile.Name));
         if (!gear.HasConnection) return T("gear.state.noinput");
-        return T(App.Settings.Available(gear) ? "gear.state.free" : "gear.state.out");
+        return T(App.Settings.Roster.Available(gear) ? "gear.state.free" : "gear.state.out");
     }
 
     private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
@@ -206,8 +194,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         {
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
-            _peak = Math.Max(App.Engine.IsRunning && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0, _peak * 0.92f);
-            ui.Meter(T("settings.level"), Gui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
+            ui.LevelMeter(T("settings.level"), ref _peak, App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0);
         }
         var gain = gear.Audio.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));
@@ -217,7 +204,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var tones = App.Tones.Library.All;
-        PickItem[] items = [new($"{T("gear.tone.default")} ({settings.Machine.DefaultTone})"), .. tones.Select(t => new PickItem(t.Name))];
+        PickItem[] items = [new(shell.DefaultToneChoice), .. tones.Select(t => new PickItem(t.Name))];
         var id = gear.Id;
         var selected = gear.Tone.Length == 0 ? 0 : 1 + Math.Max(0, tones.ToList().FindIndex(t => string.Equals(t.Name, gear.Tone, StringComparison.OrdinalIgnoreCase)));
         shell.Screens.Push(new PickerScreen(shell, T("gear.tone"), items, (i, _) =>

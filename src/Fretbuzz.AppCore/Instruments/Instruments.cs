@@ -28,13 +28,14 @@ public abstract class InstrumentSupport
     public abstract bool PlaysAsSetUp(MachineSettings machine, Gear gear, PartSummary part);
     /// <summary>
     /// The part <paramref name="gear"/> starts on in a song nobody chose a part of: an index into
-    /// <paramref name="roles"/>, −1 without parts.
+    /// <paramref name="parts"/>, −1 without parts. A main arrangement comes before an alternate one
+    /// (<see cref="PartSummary.First"/>).
     /// </summary>
-    public abstract int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles);
+    public abstract int DefaultPart(Gear gear, IReadOnlyList<PartSummary> parts);
     /// <summary>
     /// What a chart is prepared for: <paramref name="profile"/>'s choices, the instrument in the player's hands
     /// (<paramref name="gear"/>; null: none in particular) and, of a song's part (<paramref name="partKey"/>,
-    /// <see cref="SongTones.Key"/>; null: no song's), what <paramref name="machine"/> keeps for it.
+    /// <see cref="PartKey"/>; null: no song's), what <paramref name="machine"/> keeps for it.
     /// </summary>
     public abstract PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null);
     /// <summary>Its parts are played with a pick or with the fingers, chosen per part (<see cref="MachineSettings.Fingerstyle"/>).</summary>
@@ -60,4 +61,15 @@ public static class Instruments
     public static InstrumentSupport Of(Gear gear) => Of(gear.Instrument.Kind);
     /// <summary>The entry of a seat's gear; of a place nobody sits at (someone watching), the guitar's.</summary>
     public static InstrumentSupport Of(IReadOnlyList<Seat> seats, int seat) => seat < seats.Count ? Of(seats[seat].Gear) : Of(InstrumentKind.Guitar);
+
+    /// <summary>
+    /// What <paramref name="part"/> is prepared for when the player at <paramref name="seat"/> plays it: the one
+    /// place that decides on which instrument a part is played. The seat's gear says; where nobody sits (someone
+    /// watching), the part's own instrument.
+    /// </summary>
+    public static PlayedBy PlayedBy(SettingsStore settings, int seat, Part part, string? partKey = null)
+    {
+        var support = seat >= 0 && seat < settings.Roster.Seats.Count ? Of(settings.Roster.Seats[seat].Gear) : Of(part.Instrument);
+        return support.PlayedBy(settings.Roster.ProfileOf(seat), settings.Machine, settings.Roster.GearOf(seat), partKey);
+    }
 }

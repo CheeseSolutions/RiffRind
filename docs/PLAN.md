@@ -234,16 +234,16 @@ fretbuzz/
 
 - **Other instruments** (asked for with cleanup 4; later singing and other MIDI instruments). Cleanup 4 prepared
   the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)). **A keyboard's first round is
-  built** (2026-12-01, branch `k1-keyboard`, unplayed and unheard: [keyboard.md](keyboard.md),
+  built** (2026-12-01, merged, unheard on Claude's side: [keyboard.md](keyboard.md),
   [ADR 0023](adr/0023-note-sources.md), [S8](spikes/S8-note-source.md)): the instrument, its part, a judge of key
   events, a sound in the engine (ABI 12: generated inputs and note sources), the view, a demo song, MIDI files, and
   the computer's keys as a stand-in for the device. Still needed:
   - **A MIDI device** (an `INoteDevice`; keyboard.md says what it must do), and then the key-to-sound latency end to end.
   - **In the engine**: events placed inside their block, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), pedal and controllers.
   - **The keyboard itself**: its lessons, a default tone, event takes. Hands, fingering and a Look page are built
-    (2026-12-03, branch `keyboard-hands`, seen in stills only: [keyboard-hands.md](keyboard-hands.md); open there:
+    (2026-12-03, merged; the user saw the Little Fugue and Für Elise in play: [keyboard-hands.md](keyboard-hands.md); open there:
     the taught scale fingerings, the drawn hand's stretch, Für Elise's left hand off its keys in 17 frames).
-  - **Importers** reading what they drop today: piano staves (Guitar Pro, MusicXML), RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
+  - **Importers** reading what they drop today (piano staves in Guitar Pro and MusicXML are read since the keyboard hands): RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
   - **A vocal part** (lyrics with pitch).
   - What "still assumes a guitar" is listed in [cleanup-4.md](cleanup-4.md).
 

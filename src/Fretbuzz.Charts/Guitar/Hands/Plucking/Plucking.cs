@@ -75,7 +75,7 @@ public sealed partial class Plucking
         var bass = instrument == Instrument.Bass;
         // (A bass has its own way whatever the school; else the player's school, else the instrument's.)
         Style = bass ? PluckStyle.Bass : style ?? (kind == GuitarKind.Nylon ? PluckStyle.Classical : PluckStyle.ThumbAndTwo);
-        var struck = Gather(notes, chords, nextOnString);
+        var struck = Gather(notes, chords);
         var modes = ModesOf(struck, notes, choice);
         var fingers = Fingers(struck, modes, notes, strings);
 
@@ -145,11 +145,9 @@ public sealed partial class Plucking
     }
 
     /// <summary>The events the picking hand has a part in: per moment the strings it attacks.</summary>
-    private static Struck[] Gather(GuitarNote[] notes, Chord[] chords, int[] nextOnString)
+    private static Struck[] Gather(GuitarNote[] notes, Chord[] chords)
     {
-        var joined = new bool[notes.Length]; // a tie or a linked slide runs into the note
-        for (var i = 0; i < notes.Length; i++)
-            if (notes[i].Has(Technique.LinkNext) && nextOnString[i] >= 0) joined[nextOnString[i]] = true;
+        var joined = Array.ConvertAll(GuitarPart.TiedFrom(notes), from => from >= 0); // a tie or a linked slide runs into the note
         var events = new List<Struck>();
         var on = new List<int>();
         for (var i = 0; i < notes.Length;)

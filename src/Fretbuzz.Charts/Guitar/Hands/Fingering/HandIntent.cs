@@ -29,7 +29,19 @@ using static GuitarHandTiming;
 /// <param name="Fades">Its slide ends nowhere (an unpitched slide): it lets the string up along the way.</param>
 /// <param name="Stopped">It lets the string up at <paramref name="End"/> and keeps touching it (a staccato note).</param>
 public readonly record struct FingerHold(double Start, double End, double Cut, float String, int Fret, int EndFret, int Note, float Across = 0, float Wire = 0, float Pick = 0,
-    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false, bool Fades = false, double Land = double.MinValue);
+    double Leave = double.MinValue, float Light = 0, bool PullsOff = false, bool Hammered = false, bool Guide = false, double GlideFrom = 0, double GlideTo = 0, double Early = 0, bool Supports = false, bool Stopped = false, bool Fades = false, double Land = double.MinValue)
+{
+    /// <summary>When it is off its string: once it isn't wanted any more, or cut short before.</summary>
+    public double Until => Math.Min(End, Cut);
+    /// <summary>The hand shifts away under it (<see cref="Leave"/> and <see cref="Land"/> say when).</summary>
+    public bool Shifts => Leave != double.MinValue;
+    /// <summary>It touches the string over the fret wire (a natural harmonic).</summary>
+    public bool OnWire => Wire > 0;
+    /// <summary>It lies on the string without pressing it (a dead note).</summary>
+    public bool Laid => Light > 0;
+    /// <summary>One fingertip pressing one string behind its fret: no barre, harmonic or dead note.</summary>
+    public bool Plain => Across == 0 && !OnWire && !Laid;
+}
 
 /// <summary>How the fretting hand holds the neck (docs/fingering.md, section 3, "The thumb and the grip").</summary>
 public enum Grip
@@ -88,7 +100,6 @@ public sealed partial class HandIntent
         LandInOrder(holds);
         LandEarlyAcrossStrings(holds);
         LandWithAHurriedShift(holds, notes, fingering);
-        fingering.Bends(BendDirections(notes, fingering, strings));
         var grips = GripsOf(holds, notes, fingering, out var braces);
         return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], grips, braces, preBendFrom);
     }

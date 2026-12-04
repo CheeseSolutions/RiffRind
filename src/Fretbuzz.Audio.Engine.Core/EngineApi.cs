@@ -55,7 +55,7 @@ public static class EngineApi
         Stop();
         var kind = config.Backend;
         if (!IsBackendAvailable(kind)) return Fail($"{kind} is not available on this system.");
-        if (config.InputCount is < 0 or > EngineAbi.MaxInputs) return Fail($"1..{EngineAbi.MaxInputs} inputs.");
+        if (config.InputCount is < 0 or > EngineAbi.MaxInputs) return Fail($"0..{EngineAbi.MaxInputs} inputs.");
         var backend = Backend(kind);
         // A backend opens the captured inputs only; the kernel puts them back in their places among the generated ones.
         Span<int> backendIndex = stackalloc int[Math.Clamp(config.InputCount, 0, EngineAbi.MaxInputs)];
@@ -72,6 +72,7 @@ public static class EngineApi
     {
         _active?.Stop();
         _active = null;
+        EngineCore.ClearInputs();
     }
 
     public static void SetParam(ParamId id, int index, float value) => EngineCore.SetParam(id, index, value);

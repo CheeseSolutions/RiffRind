@@ -117,7 +117,7 @@ internal sealed class Compressor : Effect
             reduction += (target > reduction ? attack : release) * (target - reduction);
             var makeup = P(Makeup).Next();
             var mix = P(Mix).Next() * 0.01f;
-            var g = MathF.Pow(10, (makeup - reduction) * 0.05f);
+            var g = DbToGain(makeup - reduction);
             var wet = 1 - mix + mix * g;
             left[i] *= wet;
             if (stereo) right[i] *= wet;

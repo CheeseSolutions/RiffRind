@@ -52,7 +52,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
             if (ui.ListRow(i, out var row)) activated = i;
             ui.TextIn(new RectF(row.X, row.Y, row.W - 140, row.H), profiles[i].Name, theme.Text);
             // Where it sits now.
-            foreach (var seat in settings.Seats)
+            foreach (var seat in settings.Roster.Seats)
                 if (seat.Profile.Id == profiles[i].Id) ui.TextIn(new RectF(row.Right - 140, row.Y, 140, row.H), seat.Gear.Name, theme.TextDim, TextStyle.Small, Align.Right);
         }
         ui.EndList();
@@ -100,7 +100,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
             string? gear = null;
             foreach (var g in settings.Machine.Gears)
                 if (gear is null && g.Profile == p.Id) gear = g.Id;
-            foreach (var seat in settings.Seats)
+            foreach (var seat in settings.Roster.Seats)
                 if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
             shell.Screens.Push(new LookScreen(shell, p.Id, gear));
         }

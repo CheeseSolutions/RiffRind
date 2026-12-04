@@ -26,7 +26,7 @@ internal sealed class SongsScreen : IScreen
     private readonly ShellContext _shell;
     private readonly SongPreview _preview;
     private readonly TextBuffer _filter = new(64);
-    private readonly List<LibraryEntry> _shown = [];
+    private List<LibraryEntry> _shown = [];
     private readonly string[] _sorts, _filters, _pluckings;
     private int _songsVersion = -1, _selected, _sort, _tuningFilter;
     private (int Sort, int Filter) _orderSeen = (-1, -1);
@@ -61,14 +61,14 @@ internal sealed class SongsScreen : IScreen
     }
 
     private AppHost App => _shell.App;
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Leave() => _preview.Stop();
 
     public void Draw(Gui ui, bool active)
     {
         Refresh();
-        var seats = App.Settings.Seats;
+        var seats = App.Settings.Roster.Seats;
         var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.56f);
         var theme = ui.Theme;
@@ -117,7 +117,7 @@ internal sealed class SongsScreen : IScreen
         if (activated >= 0) ui.FocusNext(); // into the song's panel
 
         var selected = _selected >= 0 && _selected < _shown.Count ? _shown[_selected] : null;
-        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Players, _playersSeen)) Select(selected, seats);
+        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Roster.Players, _playersSeen)) Select(selected, seats);
         Load(selected, active);
 
         ui.BeginPanel(new RectF(content.X + listWidth + 24, content.Y, content.W - listWidth - 24, content.H), frame: true);
@@ -151,7 +151,7 @@ internal sealed class SongsScreen : IScreen
             Array.Fill(_progressOf, -1);
         }
         // A part per player (one to watch when nobody plays).
-        var players = App.Settings.Players;
+        var players = App.Settings.Roster.Players;
         if (_partNames.Length > 0)
             for (var k = 0; k < Math.Max(1, players.Count); k++)
             {
@@ -169,9 +169,9 @@ internal sealed class SongsScreen : IScreen
                     if (_progressOf[k] != _parts[k])
                     {
                         _progressOf[k] = _parts[k];
-                        var done = App.Progress.Of(players[k].Id, SongTones.Key(song, song.Parts[_parts[k]].Name));
+                        var done = App.Progress.Of(players[k].Id, PartKey.Of(song, song.Parts[_parts[k]].Name));
                         _progress[k] = done is not { Plays: > 0 } ? ""
-                            : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
+                            : T("songs.progress", ("best", done.Best * 100), ("last", done.Last * 100), ("plays", done.Plays));
                     }
                     if (_progress[k].Length > 0) ui.Label(_progress[k], TextStyle.Small, dim: true);
                 }
@@ -220,7 +220,7 @@ internal sealed class SongsScreen : IScreen
         var part = song.Parts[_parts[k]];
         if (!Instruments.Of(part.Instrument).PickOrFingers) return;
         for (var before = 0; before < k; before++) if (_parts[before] == _parts[k]) return;
-        var key = SongTones.Key(song, part.Name);
+        var key = PartKey.Of(song, part.Name);
         var with = App.Settings.Machine.PlaysFingerstyle(key) ? 1 : 0;
         if (ui.Choice(T("songs.plucking"), ref with, _pluckings)) App.Settings.Set(App.Settings.Machine.WithFingerstyle(key, with == 1));
     }
@@ -228,7 +228,7 @@ internal sealed class SongsScreen : IScreen
     private void Open(LibraryEntry song, bool practice)
     {
         _preview.Stop();
-        var seats = Math.Max(1, App.Settings.Players.Count);
+        var seats = Math.Max(1, App.Settings.Roster.Players.Count);
         for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Parts.Count ? song.Parts[_parts[k]].Name : null;
         _shell.Open(song, new ArraySegment<string?>(_partsChosen, 0, seats).ToArray(), practice, _song);
     }
@@ -237,7 +237,7 @@ internal sealed class SongsScreen : IScreen
     private List<Part> Tracks(Song song, IReadOnlyList<Seat> seats)
     {
         var tracks = new List<Part>();
-        for (var k = 0; k < Math.Max(1, App.Settings.Players.Count); k++)
+        for (var k = 0; k < Math.Max(1, App.Settings.Roster.Players.Count); k++)
             if (_parts[k] < song.Parts.Count && !tracks.Contains(song.Parts[_parts[k]])) tracks.Add(song.Parts[_parts[k]]);
         return tracks;
     }
@@ -254,10 +254,10 @@ internal sealed class SongsScreen : IScreen
         foreach (var track in Tracks(song, seats))
         {
             named += track.ToneNames.Count;
-            _tonesOpen += App.SongTones.Unassigned(SongTones.Key(entry, track), track);
+            _tonesOpen += App.SongTones.Unassigned(PartKey.Of(entry, track), track);
         }
         if (named == 0) _tonesOpen = -1;
-        _tonesLabel = $"{_tonesOpen} {T("songs.tones.open")}";
+        _tonesLabel = T("songs.tones.open", ("n", _tonesOpen));
     }
     private int _libraryVersion = -1;
 
@@ -277,7 +277,7 @@ internal sealed class SongsScreen : IScreen
             if (_song is { } song)
             {
                 var bpm = song.Tempos.Count > 0 ? song.Tempos[song.Tempos.Count / 2].Bpm : 0;
-                _line3 = (bpm > 0 ? $"{bpm:0} BPM · " : "") + $"{song.Sections.Count} {T("songs.sections")}";
+                _line3 = (bpm > 0 ? $"{bpm:0} BPM · " : "") + T("songs.sections", ("n", song.Sections.Count));
             }
         }
         _preview.Update(_song);
@@ -285,29 +285,14 @@ internal sealed class SongsScreen : IScreen
 
     private void Refresh()
     {
-        var seats = App.Settings.Seats;
+        var seats = App.Settings.Roster.Seats;
         if (_songsVersion == _shell.SongsVersion && _filter.Span.SequenceEqual(_filterSeen) && _orderSeen == (_sort, _tuningFilter)
             && (_tuningFilter == 0 || ReferenceEquals(seats, _seatsSeen))) return;
         var keep = _selected >= 0 && _selected < _shown.Count ? _shown[_selected].Key : App.Settings.Machine.LastSong;
         _songsVersion = _shell.SongsVersion;
         _filterSeen = _filter.ToString();
         _orderSeen = (_sort, _tuningFilter);
-        _shown.Clear();
-        var machine = App.Settings.Machine;
-        foreach (var s in _shell.Songs)
-        {
-            if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
-                && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
-            // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => Instruments.Of(seat.Gear).PlaysAsSetUp(machine, seat.Gear, t)))) continue;
-            _shown.Add(s);
-        }
-        if (_sort == 1) _shown.Sort(static (a, b) =>
-        {
-            var c = string.Compare(a.Artist, b.Artist, StringComparison.OrdinalIgnoreCase);
-            return c != 0 ? c : string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
-        });
-        else _shown.Sort(static (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+        _shown = SongList.Shown(_shell.Songs, _filterSeen, (SongOrder)_sort, _tuningFilter == 1, App.Settings.Machine, seats);
         _selected = Math.Max(0, _shown.FindIndex(s => s.Key == keep));
     }
 
@@ -316,7 +301,7 @@ internal sealed class SongsScreen : IScreen
         var same = ReferenceEquals(entry, _details);
         _details = entry;
         _seatsSeen = seats;
-        _playersSeen = App.Settings.Players;
+        _playersSeen = App.Settings.Roster.Players;
         if (!same)
         {
             _rested = 0;
@@ -328,12 +313,18 @@ internal sealed class SongsScreen : IScreen
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
         // (A guitar's part with its tuning; another instrument's with what it is.)
-        _partNames = [.. entry.Parts.Select(t => t.Tuning.Length > 0 ? $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}" : $"{t.Name} · {_shell.Name(t.Instrument)}")];
-        var names = entry.Parts.Select(t => t.Name).ToList();
-        var roles = entry.Parts.Select(t => t.Role).ToList();
-        for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));
+        // (A part the file doesn't name is called by what it is played on, numbered where there are several.)
+        var unnamed = entry.Parts.Count(t => t.Name.Length == 0);
+        string PartName(PartSummary t, int index)
+        {
+            var kind = t.Tuning.Length > 0 ? TuningPresets.NameOf(t.Instrument, t.Tuning) : _shell.Name(t.Instrument);
+            return t.Name.Length > 0 ? _shell.T("songs.part.named", ("name", t.Name), ("kind", kind))
+                : unnamed > 1 ? _shell.T("songs.part.numbered", ("kind", kind), ("n", index + 1)) : kind;
+        }
+        _partNames = [.. entry.Parts.Select(PartName)];
+        for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Parts.Count} {T("songs.parts")}";
+        _line2 = T("songs.line", ("format", entry.Format), ("length", Format.Clock(entry.Length)), ("parts", entry.Parts.Count));
     }
 
     private void DrawEmpty(Gui ui)
@@ -351,7 +342,7 @@ internal sealed class SongsScreen : IScreen
         if (now != _countOf)
         {
             _countOf = now;
-            _count = library.Scanning ? $"{T("songs.scanning")} {done} / {total}" : $"{_shown.Count} {T("songs.count")}";
+            _count = library.Scanning ? T("songs.scanning", ("done", done), ("total", total)) : T("songs.count", ("n", _shown.Count));
         }
         ui.TextIn(ui.Reserve(), _count, ui.Theme.TextDim, TextStyle.Small);
     }

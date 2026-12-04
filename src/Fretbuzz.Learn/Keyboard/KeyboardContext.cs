@@ -45,7 +45,7 @@ public sealed class KeyboardChartBuilder(double bpm, int beatsPerBar, int countI
 
     public override ChartBuilder Scale(int root, Music.Scale scale)
     {
-        _part.Scale = new PartScale(((root % 12) + 12) % 12, scale.Intervals, scale.Name);
+        _part.Scale = new PartScale(((root % 12) + 12) % 12, scale);
         return this;
     }
 

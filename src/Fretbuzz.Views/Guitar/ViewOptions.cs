@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using System.Numerics;

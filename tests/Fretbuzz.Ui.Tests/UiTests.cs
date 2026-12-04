@@ -938,4 +938,14 @@ public class SupportTests
         Assert.False(text.Remove(before: true));
     }
 
+
+    [Fact]
+    public void A_sentences_places_are_filled_by_name_and_format()
+    {
+        (string, object)[] args = [("expected", "E2"), ("cents", -3.4), ("db", -12.26)];
+        Assert.Equal("E2: -3 cents, -12.3 dBFS.", Strings.Fill("{expected}: {cents:+0;-0} cents, {db:0.0} dBFS.", args));
+        Assert.Equal("-12.26 dB, then E2 and {other}", Strings.Fill("{db} dB, then {expected} and {other}", args)); // an unknown place stays
+        Assert.Equal("no places", Strings.Fill("no places", args));
+        Assert.Equal("open {brace", Strings.Fill("open {brace", args));
+    }
 }

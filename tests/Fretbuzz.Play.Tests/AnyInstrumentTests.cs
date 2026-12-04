@@ -55,7 +55,7 @@ public sealed class AnyInstrumentTests
     {
         var status = new EngineStatus { State = EngineState.Running, SampleRate = 48000, Frames = 64 };
         var session = new SongSession(new NoStreams(), () => status, new Settings(), new AudioDecoders([]));
-        session.Open(new LibraryEntry { Path = "test:tones", Title = song.Info.Title, Format = "test" }, song);
+        session.Open(new LibraryEntry { Path = "test:tones", Title = song.Info.Title, Format = "test" }, song, [new(0)]);
         return session;
     }
 
@@ -69,6 +69,31 @@ public sealed class AnyInstrumentTests
         Assert.Equal(19, chart.Groups.Length); // 15 single notes, 4 chords
         Assert.Equal([48, 52, 55], chart.Groups[15].Midis);
         Assert.Equal(1, chart.Groups[0].Time, 6);
+    }
+
+    [Fact]
+    public void A_guitar_part_played_on_keys_is_judged_and_named_alike_without_a_guitarists_hands()
+    {
+        var part = new Songs.Guitar.GuitarPart
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [new(1, 1, 3) { Sustain = 0.4 }, new(2, 2, 2) { Sustain = 0.4 }, new(3, 3, 0) { Sustain = 0.4 }, new(4, 1, 3) { Sustain = 0.4 }],
+        };
+        var song = new Song { Parts = [part] };
+        var own = ChartFactory.Make(song, part, new PlayedBy(On: InstrumentKind.Guitar));
+        var onKeys = ChartFactory.Make(song, (Part)part, new PlayedBy(On: InstrumentKind.Keyboard));
+        Assert.IsType<GuitarChart>(own);
+        Assert.IsNotType<GuitarChart>(onKeys);
+        Assert.Equal(own.Groups.Select(g => g.Midis[0]), onKeys.Groups.Select(g => g.Midis[0]));
+        Assert.Equal(own.Theory.Key, onKeys.Theory.Key);
+        Assert.Equal(InstrumentKind.Keyboard, onKeys.PlayedBy.On);
+
+        // And it sounds as the keys do, not as a guitar.
+        var guitar = PartSynth.Render(part, 0, 5, 48000);
+        var keys = PartSynth.Render(part, 0, 5, 48000, on: InstrumentKind.Keyboard);
+        Assert.Contains(keys, x => Math.Abs(x) > 0.01f);
+        Assert.NotEqual(guitar.Take(48000 * 2), keys.Take(48000 * 2));
+        Assert.Equal(guitar, PartSynth.Render(part, 0, 5, 48000, on: InstrumentKind.Guitar));
     }
 
     [Fact]
@@ -123,7 +148,7 @@ public sealed class AnyInstrumentTests
     public void It_keeps_its_notes_when_the_song_is_retimed_and_has_no_voice_yet()
     {
         var part = Part();
-        part.Scale = new PartScale(0, [0, 2, 4, 5, 7, 9, 11], "major");
+        part.Scale = new PartScale(0, Fretbuzz.Music.Scale.Major);
         // Twice as slow: every second of the chart is two of the music.
         var map = new SyncMap([new SyncPoint(0, 0), new SyncPoint(10, 20)]);
         var slow = Assert.IsType<TonePart>(part.Retimed(new Retiming(map)));

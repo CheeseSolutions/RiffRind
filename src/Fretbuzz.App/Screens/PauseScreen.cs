@@ -50,11 +50,11 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         ui.Draw.Rect(ui.Px(ui.Screen), new Vector4(0, 0, 0, 0.6f));
 
         var tones = false;
-        foreach (var part in session.Parts) tones |= part.Track.ToneNames.Count > 0;
+        foreach (var part in session.Parts) tones |= part.Part.ToneNames.Count > 0;
         var duration = session.Duration;
         var players = play.Players;
         var first = players[0].Detection;
-        var take = first.Listening || first.RecordingTake;
+        var take = first.CanRecordTake && (first.Listening || first.RecordingTake); // (keys report notes: nothing to record)
         var practice = play.Practice;
         var width = practice is null ? 520 : Math.Min(760, ui.Width - 48);
         var height = Math.Min(ui.Content.H - 16, 640);
@@ -117,7 +117,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         if (ui.Button(shell.T("pause.restart")))
         {
             if (session.Loop is { } loop) session.SeekChart(loop.Start - Fretbuzz.Play.SongSession.LoopLeadIn);
-            else clock?.Seek(0);
+            else session.ToStart();
             foreach (var p in players) p.Detection.ResetScore();
             resume = true;
         }
@@ -163,13 +163,13 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var first = play.Players[0].Detection;
         // What is played, into files (DI, processed or both: Settings).
         var recording = app.Recording;
-        ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Seats.Count == 0));
+        ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Roster.Seats.Count == 0));
         if (ui.Button(recording.IsRecording ? _recordStop : _recordStart))
         {
             if (recording.IsRecording)
             {
                 recording.Stop();
-                if (recording.Last is { } last) ui.Toast($"{shell.T("pause.record.saved")} {string.Join(", ", last.Files.Select(Path.GetFileName))}", ToastKind.Good, 8);
+                if (recording.Last is { } last) ui.Toast(shell.T("pause.record.saved", ("files", string.Join(", ", last.Files.Select(Path.GetFileName)))), ToastKind.Good, 8);
             }
             else if (recording.Start()) ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
             if (recording.Problem is { } problem) ui.Toast(shell.Say(problem), ToastKind.Warning, 8);
@@ -180,7 +180,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (first.RecordingTake)
             {
                 first.StopTake();
-                if (first.LastTake is { } saved) ui.Toast($"{shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
+                if (first.LastTake is { } saved) ui.Toast(shell.T("pause.take.saved", ("file", saved)), ToastKind.Good, 8);
             }
             else
             {

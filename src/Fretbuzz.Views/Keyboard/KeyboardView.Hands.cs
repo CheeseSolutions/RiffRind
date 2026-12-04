@@ -115,16 +115,17 @@ public sealed partial class KeyboardView : IHandProbe
         var moments = new PalmMoments(this, state, motion);
         var place = PalmPath.Planned(ref moments, time, PalmPath.Near) ?? own;
         var fit = Fit(state, pose, tips, claims);
-        // A path that smooth is behind where the hand leaps: as far toward this moment's own place as brings the
-        // pressing fingers onto their keys (the guitar's catch-up).
+        // A path that smooth is behind where the hand leaps: as far toward this moment's own place as the pressing
+        // fingers need to be no further off their keys than they are there (every hand's rule: HandFit.PalmShort).
         state.CaughtUp = 0;
-        if (Short(fit, place, pose, tips) > MustBeOn)
+        var allowed = Short(fit, own, pose, tips) + HandFit.PalmShort;
+        if (Short(fit, place, pose, tips) > allowed)
         {
             float can = 1, cannot = 0;
-            for (var i = 0; i < 7; i++)
+            for (var i = 0; i < HandFit.CatchUpSteps; i++)
             {
                 var mid = (can + cannot) / 2;
-                if (Short(fit, Vector4.Lerp(place, own, mid), pose, tips) > MustBeOn) cannot = mid; else can = mid;
+                if (Short(fit, Vector4.Lerp(place, own, mid), pose, tips) > allowed) cannot = mid; else can = mid;
             }
             (place, state.CaughtUp) = (Vector4.Lerp(place, own, can), can);
         }
@@ -194,7 +195,7 @@ public sealed partial class KeyboardView : IHandProbe
         var bends = state.Bends;
         (bends[0], bends[1], bends[2], bends[3]) = (posture.Thumb.Radial, posture.Thumb.Palmar, posture.Thumb.Knuckle, posture.Thumb.End);
         for (var f = 0; f < 4; f++) (bends[4 + 4 * f], bends[5 + 4 * f], bends[6 + 4 * f], bends[7 + 4 * f]) = (posture[f].Spread, posture[f].Knuckle, posture[f].Middle, posture[f].End);
-        (bends[20], bends[21], bends[22], bends[23]) = (place.W / TurnArm, place.X / TurnArm, place.Z / TurnArm, place.Y / TurnArm);
+        (bends[20], bends[21], bends[22], bends[23]) = (place.W / HandFit.TurnArm, place.X / HandFit.TurnArm, place.Z / HandFit.TurnArm, place.Y / HandFit.TurnArm);
     }
 
     /// <summary>How far the worst pressing digit is from its key with the palm at <paramref name="place"/> (millimetres).</summary>

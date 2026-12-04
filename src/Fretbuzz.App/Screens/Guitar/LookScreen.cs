@@ -112,7 +112,7 @@ internal sealed class LookScreen : IScreen
     private string NeckHeading(Gear? gear)
     {
         if (gear is null) return _shell.T("look.neck");
-        if (_headingOf != gear.Name) _heading = $"{_shell.T("look.neck")} · {_headingOf = gear.Name}";
+        if (_headingOf != gear.Name) _heading = _shell.T("look.neck.of", ("gear", _headingOf = gear.Name));
         return _heading!;
     }
 

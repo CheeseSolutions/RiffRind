@@ -34,11 +34,11 @@ internal sealed class TuningEditScreen : IScreen
     {
         _gear = gear;
         _shell = shell;
-        _name = new TextBuffer(editing ? start.Name : $"{shell.T("tuner.custom.my")} {start.Name}", 64);
+        _name = new TextBuffer(editing ? start.Name : shell.T("tuner.custom.my", ("name", start.Name)), 64);
         _original = editing ? start.Name : null;
         _instrument = start.Instrument.Index;
         _strings = [.. start.Strings];
-        _labels = [.. Enumerable.Range(1, 8).Select(k => $"{shell.T("tuner.string.label")} {k}")];
+        _labels = [.. Enumerable.Range(1, 8).Select(k => shell.T("tuner.string.label", ("n", k)))];
         _instruments = shell.InstrumentNames;
     }
 

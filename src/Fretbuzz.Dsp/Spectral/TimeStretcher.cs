@@ -43,7 +43,7 @@ public sealed class TimeStretcher : IAudioSource
         if (source.Channels != 2) throw new ArgumentException($"Stereo only ({source.Channels} channels).", nameof(source));
         _source = source;
         _speed = Math.Clamp(speed, 0.25, 2);
-        for (var i = 0; i < Size; i++) _window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / Size);
+        for (var i = 0; i < Size; i++) _window[i] = Window.Hann(i, Size);
     }
 
     public double Speed => _speed;

@@ -8,7 +8,7 @@ namespace Fretbuzz.AppCore;
 
 /// <summary>
 /// Songs follow the chart's tones (ADR 0014): a chart names tones ("Clean", "Dist") and when they change; the user
-/// says which tone of the library plays for each (<see cref="MachineSettings.SongTones"/>). A tone nobody chose
+/// says which tone of the library plays for each (<see cref="MachineSettings.SongParts"/>). A tone nobody chose
 /// for plays the library tone of its name, else the tone the chart itself describes (<see cref="Part.ToneDefinitions"/>,
 /// its gear translated into our effects), else the gear's own tone. While the song plays,
 /// every player's input has the tone of their part at the current position; the engine switches chains without a
@@ -25,21 +25,14 @@ public sealed class SongTones
     private readonly State[] _states = new State[EngineAbi.MaxInputs];
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SongTone, ChainSpec> _chartChains = [];
 
-    /// <summary>The choice "the tone the chart describes" in <see cref="MachineSettings.SongTones"/> (no library tone can have the name).</summary>
-    public const string FromChart = "<chart>";
-
     /// <summary>What plays for a tone of a song: a library tone by name, or (<paramref name="Chart"/> given) the chart's own chain.</summary>
     public readonly record struct Played(string Name, ChainSpec? Chart);
 
-    public enum ChoiceKind { Own, Chart, Library }
-
-    /// <summary>What a song's tone can be set to play: the gear's own tone, the chart's, or a library tone by <paramref name="Name"/>.</summary>
-    public readonly record struct Choice(ChoiceKind Kind, string Name = "");
     private bool _released = true;
 
     private struct State
     {
-        public Part? Track;
+        public Part? Part;
         public string Key, Current;
         public string? Playing;   // the tone on the input, null: the gear's own tone
         public bool Chart;        // it is the chart's own tone, not one of the library
@@ -61,10 +54,6 @@ public sealed class SongTones
     /// <summary>Whether that is the chart's own tone, not one of the library.</summary>
     public bool PlayingChart(int player = 0) => (uint)player < (uint)_states.Length && _states[player].Chart;
 
-    /// <summary>The key of a song's track in <see cref="MachineSettings.SongTones"/>.</summary>
-    public static string Key(LibraryEntry entry, Part track) => $"{entry.Key}|{track.Name}";
-    public static string Key(LibraryEntry entry, string track) => $"{entry.Key}|{track}";
-
     /// <summary>
     /// What plays for <paramref name="tone"/> of the song's track: the user's choice (a library tone, the chart's own,
     /// or "" for the gear's own tone on purpose); without one the library tone of the same name, else the chart's
@@ -74,8 +63,8 @@ public sealed class SongTones
     {
         if (tone.Length == 0) return null;
         var choice = ChoiceFor(key, tone);
-        if (choice is { Length: 0 }) return null;
-        if (choice is not null && choice != FromChart) return _tones.Library.Find(choice) is { } chosen ? new Played(chosen.Name, null) : null;
+        if (choice is { Kind: ToneChoiceKind.Own }) return null;
+        if (choice is { Kind: ToneChoiceKind.Library, Name: var name }) return _tones.Library.Find(name) is { } chosen ? new Played(chosen.Name, null) : null;
         if (choice is null && _tones.Library.Find(tone) is { } named) return new Played(named.Name, null);
         if (ChartChain(track, tone) is { } chart) return new Played(tone, chart);
         return _tones.Library.Find(tone) is { } fallback ? new Played(fallback.Name, null) : null;
@@ -93,48 +82,50 @@ public sealed class SongTones
         });
     }
 
-    /// <summary>The user's choice for a tone: a library tone's name, "" for the gear's own tone, null when they made none.</summary>
-    public string? ChoiceFor(string key, string tone) =>
-        _settings.Machine.SongTones.TryGetValue(key, out var map) && map.TryGetValue(tone, out var chosen) ? chosen : null;
+    /// <summary>The user's choice for a tone; null when they made none.</summary>
+    public ToneChoice? ChoiceFor(string key, string tone) =>
+        _settings.Machine.SongPart(key).Tones.TryGetValue(tone, out var chosen) ? chosen : null;
 
     /// <summary>How many of the tones a part names have no choice, no library tone of their name and no description in the chart.</summary>
     public int Unassigned(string key, Part track) =>
         track.ToneNames.Count(tone => ChoiceFor(key, tone) is null && _tones.Library.Find(tone) is null && ChartChain(track, tone) is null);
 
-    /// <summary>The choices for <paramref name="tone"/> of a track: the gear's own, the chart's when it describes the tone, every library tone.</summary>
-    public IReadOnlyList<Choice> Choices(Part track, string tone)
+    /// <summary>The same over the <paramref name="parts"/> of a song that are to be played.</summary>
+    public int Unassigned(Songs.Library.LibraryEntry entry, IEnumerable<Part> parts)
     {
-        var list = new List<Choice> { new(ChoiceKind.Own) };
-        if (ChartChain(track, tone) is not null) list.Add(new(ChoiceKind.Chart));
-        list.AddRange(_tones.Library.All.Select(t => new Choice(ChoiceKind.Library, t.Name)));
+        var open = 0;
+        foreach (var part in parts) open += Unassigned(PartKey.Of(entry, part), part);
+        return open;
+    }
+
+    /// <summary>The choices for <paramref name="tone"/> of a track: the gear's own, the chart's when it describes the tone, every library tone.</summary>
+    public IReadOnlyList<ToneChoice> Choices(Part track, string tone)
+    {
+        var list = new List<ToneChoice> { new(ToneChoiceKind.Own) };
+        if (ChartChain(track, tone) is not null) list.Add(new(ToneChoiceKind.Chart));
+        list.AddRange(_tones.Library.All.Select(t => new ToneChoice(ToneChoiceKind.Library, t.Name)));
         return list;
     }
 
     /// <summary>Which of <paramref name="choices"/> plays now (<see cref="PlayedFor"/>): the user's choice, else the library tone of the same name, else the chart's, else the gear's own.</summary>
-    public int Chosen(IReadOnlyList<Choice> choices, string key, Part track, string tone)
+    public int Chosen(IReadOnlyList<ToneChoice> choices, string key, Part track, string tone)
     {
         var played = PlayedFor(key, track, tone);
         for (var i = 0; i < choices.Count; i++)
         {
             var c = choices[i];
-            if (played is null ? c.Kind == ChoiceKind.Own
-                : played.Value.Chart is not null ? c.Kind == ChoiceKind.Chart
-                : c.Kind == ChoiceKind.Library && string.Equals(c.Name, played.Value.Name, StringComparison.OrdinalIgnoreCase)) return i;
+            if (played is null ? c.Kind == ToneChoiceKind.Own
+                : played.Value.Chart is not null ? c.Kind == ToneChoiceKind.Chart
+                : c.Kind == ToneChoiceKind.Library && string.Equals(c.Name, played.Value.Name, StringComparison.OrdinalIgnoreCase)) return i;
         }
         return 0;
     }
 
     /// <summary>Sets what a tone of a song's track plays.</summary>
-    public void Choose(string key, string tone, Choice choice) =>
-        Choose(key, tone, choice.Kind switch { ChoiceKind.Own => "", ChoiceKind.Chart => FromChart, _ => choice.Name });
-
-    /// <summary>Sets the library tone for a tone of a song's track ("" for the gear's own tone, <see cref="FromChart"/> the chart's).</summary>
-    public void Choose(string key, string tone, string choice)
+    public void Choose(string key, string tone, ToneChoice choice)
     {
         var machine = _settings.Machine;
-        var all = new Dictionary<string, Dictionary<string, string>>(machine.SongTones);
-        all[key] = new Dictionary<string, string>(all.TryGetValue(key, out var map) ? map : []) { [tone] = choice };
-        _settings.Set(machine with { SongTones = all });
+        _settings.Set(machine.WithSongPart(key, machine.SongPart(key).WithTone(tone, choice)));
         for (var k = 0; k < _states.Length; k++) _states[k].Stale = true;
     }
 
@@ -151,9 +142,9 @@ public sealed class SongTones
         for (var k = 0; k < _states.Length && k < parts.Count; k++)
         {
             ref var s = ref _states[k];
-            if (ReferenceEquals(parts[k].Track, s.Track)) continue;
-            s.Track = parts[k].Track;
-            s.Key = Key(entry, parts[k].Track);
+            if (ReferenceEquals(parts[k].Part, s.Part)) continue;
+            s.Part = parts[k].Part;
+            s.Key = PartKey.Of(entry, parts[k].Part);
             s.Stale = true;
         }
         // A paused song keeps what it had; a released one (the players left the Play screen) waits to be played again.
@@ -163,11 +154,11 @@ public sealed class SongTones
         for (var k = 0; k < _states.Length && k < parts.Count; k++)
         {
             ref var s = ref _states[k];
-            var tone = s.Track!.ToneAt(time);
+            var tone = s.Part!.ToneAt(time);
             if (tone == s.Current && !s.Stale) continue;
             s.Current = tone;
             s.Stale = false;
-            var played = PlayedFor(s.Key, s.Track, tone);
+            var played = PlayedFor(s.Key, s.Part, tone);
             s.Playing = played?.Name;
             s.Chart = played?.Chart is not null;
             _tones.PlaySongTone(k, played?.Name, played?.Chart);

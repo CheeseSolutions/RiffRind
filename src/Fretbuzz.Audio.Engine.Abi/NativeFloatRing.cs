@@ -99,11 +99,11 @@ public readonly unsafe struct NativeFloatRing
     public void PublishTime(long cycleNs, int sampleRate)
     {
         ref var seq = ref *(long*)(_p + TimeSeqOffset);
-        Volatile.Write(ref seq, seq + 1); // odd: writing
+        SeqLock.Turn(ref seq);
         *(long*)(_p + TimeIndexOffset) = WriteIndex;
         *(long*)(_p + TimeCycleOffset) = cycleNs;
         *(int*)(_p + TimeRateOffset) = sampleRate;
-        Volatile.Write(ref seq, seq + 1);
+        SeqLock.Turn(ref seq);
     }
 
     /// <summary>Consumer: the last published block start (seqlock read). <c>Rate</c> is 0 until a block was timed.</summary>
@@ -112,11 +112,10 @@ public readonly unsafe struct NativeFloatRing
         ref var seq = ref *(long*)(_p + TimeSeqOffset);
         while (true)
         {
-            var s1 = Volatile.Read(ref seq);
-            if ((s1 & 1) != 0) { Thread.SpinWait(4); continue; }
+            var stamp = SeqLock.Begin(ref seq);
             var time = new RingTime(Volatile.Read(ref *(long*)(_p + TimeIndexOffset)), Volatile.Read(ref *(long*)(_p + TimeCycleOffset)),
                 Volatile.Read(ref *(int*)(_p + TimeRateOffset)));
-            if (Volatile.Read(ref seq) == s1) return time;
+            if (SeqLock.Same(ref seq, stamp)) return time;
         }
     }
 

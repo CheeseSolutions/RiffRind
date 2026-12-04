@@ -92,6 +92,8 @@ public sealed class KeyHandMotion
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
     private readonly double[][] _times = new double[2][];
     private readonly float[][] _homes = new float[2][];
+    /// <summary>Per hand and moment: when the hand is free to leave for its next moment's place.</summary>
+    private readonly double[][] _leaves = new double[2][];
     /// <summary>Per hand and moment: in the pause after it the other hand plays where this one is, so it gets out of the way.</summary>
     private readonly bool[][] _yields = new bool[2][];
     /// <summary>The stretches in which the hands share a place, and the hand that is over the other there.</summary>
@@ -106,6 +108,11 @@ public sealed class KeyHandMotion
     /// five-finger position: a white key per finger, the thumb toward the other hand.</summary>
     private static float Offset(KeyHand hand, int finger) => (hand == KeyHand.Right ? 1 : -1) * (finger - KeyFinger.Middle) * (float)KeyLayout.WhiteMm;
 
+    /// <summary>The notes a hand strikes together: when, the furthest its home may be either way for its fingers to
+    /// be at their keys (<paramref name="Least"/> to <paramref name="Most"/>), where it would be by itself, and how
+    /// many keys.</summary>
+    private readonly record struct Moment(double Time, float Least, float Most, float Natural, int Count);
+
     public KeyHandMotion(PartNote[] sounds, KeyFingering fingering)
     {
         var strikes = new List<(double Time, float Along)>[2];
@@ -113,90 +120,139 @@ public sealed class KeyHandMotion
         {
             var perFinger = new List<Hold>[KeyFinger.Count];
             for (var f = 0; f < perFinger.Length; f++) perFinger[f] = [];
+            var moments = new List<Moment>();
             strikes[Side(hand)] = [];
-            // Per moment: the furthest the hand's home may be either way for its fingers to be at their keys.
-            var moments = new List<(double Time, float Least, float Most, float Natural, int Count)>();
-            for (var i = 0; i < sounds.Length; i++)
-            {
-                if (fingering.Hands[i] != hand || fingering.Fingers[i] == 0 || HandSplit.KeyOf(sounds[i]) is not { } key) continue;
-                var finger = fingering.Fingers[i];
-                var end = sounds[i].End;
-                for (var k = i + 1; k < sounds.Length && sounds[k].Time <= end + Chart.Together; k++)
-                    if (sounds[k].TiedFrom == i) end = Math.Max(end, sounds[k].End);
-                var black = KeyLayout.IsBlack(key);
-                var along = (float)(KeyLayout.Along(key) * KeyLayout.WhiteMm);
-                perFinger[finger - 1].Add(new Hold(sounds[i].Time, Math.Max(end, sounds[i].Time + HandTiming.Touch), key, along, (float)KeyTouch.Depth(black, finger), black ? (float)KeyLayout.BlackRiseMm : 0));
-                // Where the hand is for this finger to be on its key: about its place in a five-finger position; the
-                // thumb also from under the hand (it passes under before the hand follows, and the hand goes over it).
-                var home = along - Offset(hand, finger);
-                var out_ = hand == KeyHand.Right ? 1 : -1;
-                var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * ThumbOut) : (home - FingerGives, home + FingerGives);
-                var (least, most) = (Math.Min(a, b), Math.Max(a, b));
-                if (moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together)
-                {
-                    var was = moments[^1];
-                    moments[^1] = (was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1);
-                }
-                else moments.Add((sounds[i].Time, least, most, home, 1));
-                strikes[Side(hand)].Add((sounds[i].Time, along));
-            }
-            // A note with no length written is kept for a share of the time to the hand's next note (not the
-            // finger's own next, which may be minutes away), and no longer than a note rings without the pedal.
-            double Rings(double start)
-            {
-                var next = moments.FindIndex(m => m.Time > start + Chart.Together);
-                return Math.Max(HandTiming.Touch, Math.Min(Unwritten, HandTiming.Rings * ((next < 0 ? double.PositiveInfinity : moments[next].Time) - start)));
-            }
-            for (var f = 0; f < perFinger.Length; f++)
-            {
-                var holds = perFinger[f];
-                if (holds.Count > 0 && holds[^1].End - holds[^1].Start <= HandTiming.Touch + 1e-9) holds[^1] = holds[^1] with { End = holds[^1].Start + Rings(holds[^1].Start) };
-                // A finger lets go in time for its next key: for the way there, or to strike the same key again.
-                for (var h = 0; h + 1 < holds.Count; h++)
-                {
-                    var next = holds[h + 1];
-                    var room = next.Key == holds[h].Key ? Between + HandTiming.Strike : Travel(next.Along - holds[h].Along) + HandTiming.Strike + Fall;
-                    var end = Math.Max(holds[h].Start + HandTiming.Touch, Math.Min(holds[h].End, next.Start - room));
-                    // (A note with no length written rings on for a share of the time to the finger's next.)
-                    if (holds[h].End - holds[h].Start <= HandTiming.Touch + 1e-9) end = Math.Min(next.Start - room, holds[h].Start + Rings(holds[h].Start));
-                    holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
-                }
-            }
-            // A finger lets go, too, when another has to play a key the hand doesn't span from the one it holds: the
-            // hand leaves (the pedal, or nothing, keeps the note).
-            for (var f = 0; f < perFinger.Length; f++)
-            {
-                var holds = perFinger[f];
-                for (var h = 0; h < holds.Count; h++)
-                {
-                    var end = holds[h].End;
-                    for (var g = 0; g < perFinger.Length; g++)
-                    {
-                        if (g == f) continue;
-                        var span = fingering.Reach.Between(f + 1, g + 1);
-                        foreach (var other in perFinger[g])
-                        {
-                            if (other.Start >= end) break;
-                            if (other.Start <= holds[h].Start + Chart.Together) continue;
-                            if (!span.Practical(KeyReach.Outward(holds[h].Key, other.Key, hand == KeyHand.Right))) { end = other.Start - LetsGoBefore; break; }
-                        }
-                    }
-                    holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
-                }
-                _holds[Side(hand)][f] = [.. holds];
-            }
+            Collect(sounds, fingering, hand, perFinger, moments, strikes[Side(hand)]);
+            LetGoForItsNext(perFinger, moments);
+            LetGoForTheHand(perFinger, fingering.Reach, hand);
+            for (var f = 0; f < perFinger.Length; f++) _holds[Side(hand)][f] = [.. perFinger[f]];
             _times[Side(hand)] = [.. moments.Select(m => m.Time)];
-            // The hand stays where it is as long as its fingers get to their keys from there.
-            var homes = new float[moments.Count];
-            for (var m = 0; m < homes.Length; m++)
-            {
-                var (_, least, most, natural, _) = moments[m];
-                homes[m] = m == 0 || least > most ? natural : Math.Clamp(homes[m - 1], least, most);
-            }
-            _homes[Side(hand)] = homes;
+            _homes[Side(hand)] = Homes(moments);
+            _leaves[Side(hand)] = FreeToLeave(moments, perFinger);
         }
         FindYields(strikes);
         FindStacks();
+    }
+
+    /// <summary>A hand's notes as each finger's holds (as long as written, ties joined), its moments and its strikes.</summary>
+    private static void Collect(PartNote[] sounds, KeyFingering fingering, KeyHand hand, List<Hold>[] perFinger, List<Moment> moments, List<(double Time, float Along)> strikes)
+    {
+        for (var i = 0; i < sounds.Length; i++)
+        {
+            if (fingering.Hands[i] != hand || fingering.Fingers[i] == 0 || HandSplit.KeyOf(sounds[i]) is not { } key) continue;
+            var finger = fingering.Fingers[i];
+            var end = sounds[i].End;
+            for (var k = i + 1; k < sounds.Length && sounds[k].Time <= end + Chart.Together; k++)
+                if (sounds[k].TiedFrom == i) end = Math.Max(end, sounds[k].End);
+            var black = KeyLayout.IsBlack(key);
+            var along = (float)(KeyLayout.Along(key) * KeyLayout.WhiteMm);
+            perFinger[finger - 1].Add(new Hold(sounds[i].Time, Math.Max(end, sounds[i].Time + HandTiming.Touch), key, along, (float)KeyTouch.Depth(black, finger), black ? (float)KeyLayout.BlackRiseMm : 0));
+            // Where the hand is for this finger to be on its key: about its place in a five-finger position; the
+            // thumb also from under the hand (it passes under before the hand follows, and the hand goes over it).
+            var home = along - Offset(hand, finger);
+            var out_ = hand == KeyHand.Right ? 1 : -1;
+            var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * ThumbOut) : (home - FingerGives, home + FingerGives);
+            var (least, most) = (Math.Min(a, b), Math.Max(a, b));
+            if (moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together)
+            {
+                var was = moments[^1];
+                moments[^1] = new Moment(was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1);
+            }
+            else moments.Add(new Moment(sounds[i].Time, least, most, home, 1));
+            strikes.Add((sounds[i].Time, along));
+        }
+    }
+
+    /// <summary>A finger lets go in time for its own next key; a note with no length written is kept for a share of
+    /// the time to the hand's next note.</summary>
+    private static void LetGoForItsNext(List<Hold>[] perFinger, List<Moment> moments)
+    {
+        // A note with no length written is kept for a share of the time to the hand's next note (not the
+        // finger's own next, which may be minutes away), and no longer than a note rings without the pedal.
+        double Rings(double start)
+        {
+            var next = moments.FindIndex(m => m.Time > start + Chart.Together);
+            return Math.Max(HandTiming.Touch, Math.Min(Unwritten, HandTiming.Rings * ((next < 0 ? double.PositiveInfinity : moments[next].Time) - start)));
+        }
+        for (var f = 0; f < perFinger.Length; f++)
+        {
+            var holds = perFinger[f];
+            if (holds.Count > 0 && holds[^1].End - holds[^1].Start <= HandTiming.Touch + 1e-9) holds[^1] = holds[^1] with { End = holds[^1].Start + Rings(holds[^1].Start) };
+            // A finger lets go in time for its next key: for the way there, or to strike the same key again.
+            for (var h = 0; h + 1 < holds.Count; h++)
+            {
+                var next = holds[h + 1];
+                var room = next.Key == holds[h].Key ? Between + HandTiming.Strike : Travel(next.Along - holds[h].Along) + HandTiming.Strike + Fall;
+                var end = Math.Max(holds[h].Start + HandTiming.Touch, Math.Min(holds[h].End, next.Start - room));
+                // (A note with no length written rings on for a share of the time to the finger's next.)
+                if (holds[h].End - holds[h].Start <= HandTiming.Touch + 1e-9) end = Math.Min(next.Start - room, holds[h].Start + Rings(holds[h].Start));
+                holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
+            }
+        }
+    }
+
+    /// <summary>A finger lets go, too, when another has to play a key the hand doesn't span from the one it holds:
+    /// the hand leaves (the pedal, or nothing, keeps the note).</summary>
+    private static void LetGoForTheHand(List<Hold>[] perFinger, KeyReach reach, KeyHand hand)
+    {
+        // A finger lets go, too, when another has to play a key the hand doesn't span from the one it holds: the
+        // hand leaves (the pedal, or nothing, keeps the note).
+        for (var f = 0; f < perFinger.Length; f++)
+        {
+            var holds = perFinger[f];
+            for (var h = 0; h < holds.Count; h++)
+            {
+                var end = holds[h].End;
+                for (var g = 0; g < perFinger.Length; g++)
+                {
+                    if (g == f) continue;
+                    var span = reach.Between(f + 1, g + 1);
+                    foreach (var other in perFinger[g])
+                    {
+                        // (Also one struck as the hold ends: the hand can't be on both keys at that moment.)
+                        var room = Math.Max(LetsGoBefore, Travel(other.Along - holds[h].Along) + HandTiming.Strike);
+                        if (other.Start - room >= end) break;
+                        if (other.Start <= holds[h].Start + Chart.Together) continue;
+                        if (!span.Practical(KeyReach.Outward(holds[h].Key, other.Key, hand == KeyHand.Right))) { end = other.Start - room; break; }
+                    }
+                }
+                holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
+            }
+        }
+    }
+
+    /// <summary>Where the hand is at each moment: it stays where it is as long as its fingers get to their keys from there.</summary>
+    private static float[] Homes(List<Moment> moments)
+    {
+        // The hand stays where it is as long as its fingers get to their keys from there.
+        var homes = new float[moments.Count];
+        for (var m = 0; m < homes.Length; m++)
+        {
+            var (_, least, most, natural, _) = moments[m];
+            homes[m] = m == 0 || least > most ? natural : Math.Clamp(homes[m - 1], least, most);
+        }
+        return homes;
+    }
+
+    /// <summary>When the hand is free to leave each moment's place: when the fingers it had down there are up, those
+    /// that let go before its next moment (one that holds on through it is a key the hand spans from there).</summary>
+    private static double[] FreeToLeave(List<Moment> moments, List<Hold>[] perFinger)
+    {
+        // The hand leaves a place when the fingers it had down there are up: those that let go before its next
+        // moment (one that holds on through it is a key the hand spans from there).
+        var leaves = new double[moments.Count];
+        for (var m = 0; m < leaves.Length; m++)
+        {
+            leaves[m] = moments[m].Time + HandTiming.Touch;
+            if (m + 1 >= moments.Count) continue;
+            foreach (var holds in perFinger)
+                foreach (var hold in holds)
+                {
+                    if (hold.Start > moments[m].Time + Chart.Together) break;
+                    if (hold.End < moments[m + 1].Time - HandTiming.Strike) leaves[m] = Math.Max(leaves[m], hold.End);
+                }
+        }
+        return leaves;
     }
 
     /// <summary>
@@ -298,7 +354,7 @@ public sealed class KeyHandMotion
         var m = Last(times, time);
         if (m < 0) return homes[0];
         if (m + 1 >= times.Length) return homes[m];
-        var (from, to) = HandTiming.Move(times[m] + HandTiming.Touch, times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
+        var (from, to) = HandTiming.Move(_leaves[side][m], times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
         return float.Lerp(homes[m], homes[m + 1], Ease(time, from, to));
     }
 

@@ -14,10 +14,18 @@ Where things live now:
 |---|---|
 | Hand rules | `Music.FretHand` |
 | Finger reach | `Music.HandReach` |
-| Real neck size | `Game.Hands.RealNeck` |
-| Struck-together window | `ChartData.Together` |
+| A neck's frets in millimetres | `Music.Guitar.HandReach.Wire` / `FretWidth` (the heel: `Charts.Guitar.Hands.RealNeck`) |
+| Struck-together window | `Songs.Part.Together` / `StruckTogether` (`Chart.Together` is the same constant) |
+| Ties | `GuitarPart.TiedFrom` (`PartNote.TiedFrom` for anything that hears pitches) |
+| A staccato note's end | `GuitarNote.StaccatoEnd` |
+| Pedal spans from a file's marks | `PedalSpan.FromMarks` |
+| A move's time | `Charts.Hands.HandTiming.Move` |
+| Forces on strings and fingers | `Music.Guitar.StringForces`, `HandStrength` |
+| Keys in millimetres, a hand's span | `Music.Keyboard.KeyLayout`, `KeyReach` |
+| Cents | `Notes.Cents` / `Notes.Ratio` |
+| A guitar part's chart | `ChartFactory.Make` (the game and the tools) |
 | Planner costs | `FingeringPlanner.Costs.cs` |
-| Bend, slide and vibrato curves | `Note.BendAt` / `FretAt` / `VibratoAt` |
+| Bend, slide and vibrato curves | `GuitarNote.BendAt` / `FretAt` / `VibratoAt` |
 | Easing | `Songs.Easing` |
 | Chord spelling | `ChordSymbol.Name(MusicalKey)` |
 | Scales and qualities | named `Scale` and `ChordQuality` |
@@ -47,7 +55,8 @@ When two of them disagree, pick one version (the user chose the highway's for sl
 |---|---|
 | Music | Pure theory and hand rules, for any tuning or instrument. No dependencies. |
 | Songs | The chart's own facts. |
-| Game | What a chart means for a player and a hand. Plans once per chart. |
+| Charts | What a chart means for a player and a hand. Plans once per chart. |
+| Play | A song being played: the session, judging, practice. |
 | Views | Drawing only. They read plans; they don't make hand or timing decisions. They are frame-rate independent and allocate nothing per frame. |
 | AppCore | Decisions: sessions, pass and score, progress, settings. It returns kinds and numbers, not words. |
 | App | Screens draw and supply the words. Theory doesn't belong here. |
@@ -87,7 +96,7 @@ The wait mode took four rounds of patches before its redesign fixed it. Rebuildi
 
 ## 7. New models beside the old ones
 
-When a more realistic model is added, it goes in as an option next to the classic one, and the default output stays unchanged. Examples are the real-hand reach next to the classic finger-per-fret rule, and detection presets.
+When a more realistic model is added, it goes in as an option next to the classic one, and the default output stays unchanged. Examples are the detection presets, the fingering styles (`FingeringStyle.Rock` default, `Classical`) and the fret spacing (a real neck's by default since the user chose it, the classic wide highway as "Frets drawn wider"). The classic finger-per-fret reach was an exception: Fingering 2 replaced it at the user's request, with both measured first.
 
 Measure both, write down the numbers, and let the user choose.
 
@@ -95,7 +104,7 @@ Measure both, write down the numbers, and let the user choose.
 
 | After a change to | Check with |
 |---|---|
-| A refactor (it must not change behaviour) | `Takes --dump` byte-identical, `Shots` stills pixel-identical, `fbbench render` effect hashes bit-identical |
+| A refactor (it must not change behaviour) | `scripts/prove.sh capture before`, then `capture <name>` and `compare <name>`: dump, fingering and keys listings, theory, synth WAV, effect hashes, the drawn hands' check (off-place fingertips 0) and every still (`QUICK=1` leaves the pictures out) |
 | The planner | `Takes --fingering <song> --score` / `--check` on Hurricane and the library sample |
 | Detection | `tests/Fretbuzz.Detection.Tests` against the baseline |
 

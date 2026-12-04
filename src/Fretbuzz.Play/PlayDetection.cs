@@ -18,6 +18,8 @@ public sealed class PlayDetection : IDisposable
     private readonly SongSession _session;
     private readonly IPlayerSettings _player;
     private readonly INoteJudge _judge;
+    /// <summary>The judge, when it can keep what it hears (null: takes can't be recorded of this instrument).</summary>
+    private readonly ITakeSource? _takes;
     private readonly int _part;
     private Chart? _chart;
     private int _nextGroup, _nextHold;
@@ -36,6 +38,7 @@ public sealed class PlayDetection : IDisposable
     {
         _player = player;
         _judge = judge;
+        _takes = judge as ITakeSource;
         _part = part;
         _session = session;
     }
@@ -52,12 +55,12 @@ public sealed class PlayDetection : IDisposable
     public bool WaitForNotes { get; set; }
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
     public bool Holding => _waiting;
-    /// <summary>How far (seconds of playing) the song may pass the note to play before it stops there: a note played on time is confirmed about a tenth of a second after its attack.</summary>
-    /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there.</summary>
+    /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there:
+    /// a note played on time is confirmed about a tenth of a second after its attack.</summary>
     public const double WaitGrace = 0.15;
     private bool _waiting, _following;
     // The next group to play and the end of what is followed (the stretch's end, or the song's).
-    private int _next, _followStart, _followEnd;
+    private int _next, _followEnd;
     // The attack whose verdicts are coming in (a group's strings arrive together).
     private long _attackKey = -1, _attackGroup = -1;
     private int _attackSeen, _attackHits;
@@ -110,7 +113,7 @@ public sealed class PlayDetection : IDisposable
         if (toggled && playing) _waiting = false;
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
-        if (playing && _takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _judge.Anchor(chartTime, now)) _lastAnchorNs = now;
+        if (playing && _takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _takes!.Anchor(chartTime, now)) _lastAnchorNs = now;
         if (_following)
         {
             if (playing && !_waiting && _next < _followEnd && chartTime >= chart.Groups[_next].Time + WaitGrace * _session.Speed) Wait(chart);
@@ -276,7 +279,7 @@ public sealed class PlayDetection : IDisposable
             while (start < groups.Length && (groups[start].Time < chartTime - 0.05 || groups[start].Time < from)) start++;
             var end = start;
             while (end < groups.Length && groups[end].Time < to) end++;
-            (_next, _followStart, _followEnd) = (start, start, end);
+            (_next, _followEnd) = (start, end);
             _attackKey = _attackGroup = -1;
             _judge.Follow(chart, start, end);
         }
@@ -300,6 +303,8 @@ public sealed class PlayDetection : IDisposable
     }
 
     public bool RecordingTake => _takePath is not null;
+    /// <summary>A take can be recorded of what this player plays (the instrument is listened to).</summary>
+    public bool CanRecordTake => _takes is not null;
     public string? LastTake { get; private set; }
 
     /// <summary>
@@ -308,10 +313,10 @@ public sealed class PlayDetection : IDisposable
     /// </summary>
     public void StartTake(string path)
     {
-        if (_session.Entry is not { } entry || Part is not { } part || !_judge.StartTake(path)) return;
+        if (_session.Entry is not { } entry || Part is not { } part || _takes is null || !_takes.StartTake(path)) return;
         _takePath = path;
         _takeEntry = entry;
-        _takeTrack = part.Track.Name;
+        _takeTrack = part.Part.Name;
         _takeVerdicts.Clear();
         _lastAnchorNs = 0;
     }
@@ -320,7 +325,7 @@ public sealed class PlayDetection : IDisposable
     public void StopTake()
     {
         if (_takePath is not { } path) return;
-        var take = _judge.StopTake();
+        var take = _takes?.StopTake();
         _takePath = null;
         if (take is null || _takeEntry is null) return;
         new TakeSidecar

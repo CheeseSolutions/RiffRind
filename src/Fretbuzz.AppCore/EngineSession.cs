@@ -55,7 +55,7 @@ public sealed class EngineSession
     public void Start()
     {
         Stopping?.Invoke(true);
-        _seats = _settings.Seats;
+        _seats = _settings.Roster.Seats;
         Error = Engine.Start(_settings.Machine.ToEngineConfig(_seats));
         Started = Error is null;
         ApplyLevels();
@@ -68,14 +68,40 @@ public sealed class EngineSession
         Started = false;
     }
 
-    /// <summary>Sends every level in the settings to the engine (start-up; after something overrode one).</summary>
+    /// <summary>An input nobody is to hear (<see cref="SilenceInputs"/>): far under any signal.</summary>
+    private const float SilentDb = -150;
+    private readonly HashSet<object> _silencing = [], _muting = [];
+
+    /// <summary>Sends every level to the engine (start-up, a restart): the settings', under what is overridden now.</summary>
     public void ApplyLevels()
     {
-        var machine = _settings.Machine;
-        var seats = _settings.Seats;
-        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
-        Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
-        Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
+        var seats = _settings.Roster.Seats;
+        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Index, GainOf(seats[k]));
+        Engine.SetParam(ParamId.OutputVolumeDb, 0, _settings.Machine.OutputVolumeDb);
+        Engine.SetParam(ParamId.Mute, 0, Muted ? 1 : 0);
+    }
+
+    private float GainOf(Seat seat) => _silencing.Count > 0 ? SilentDb : seat.Gear.Audio.GainDb;
+    private bool Muted => _muting.Count > 0 || _settings.Machine.Mute;
+
+    /// <summary>
+    /// While <paramref name="owner"/> asks for it, no input is heard (a latency test: the player would line up the
+    /// guitar's sound with the click instead of the strum). The settings' gains come back when nobody asks any more.
+    /// The one place a level is overridden: the settings never see it, and a restart keeps it.
+    /// </summary>
+    public void SilenceInputs(object owner, bool silent)
+    {
+        if (!(silent ? _silencing.Add(owner) : _silencing.Remove(owner))) return;
+        var seats = _settings.Roster.Seats;
+        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Index, GainOf(seats[k]));
+    }
+
+    /// <summary>While <paramref name="owner"/> asks for it, the output is muted whatever the settings say (the tuner listening).</summary>
+    public void MuteOutput(object owner, bool muted)
+    {
+        var before = Muted;
+        if (!(muted ? _muting.Add(owner) : _muting.Remove(owner)) || Muted == before) return;
+        Engine.SetParam(ParamId.Mute, 0, Muted ? 1 : 0);
     }
 
     public void RefreshDevices()
@@ -83,7 +109,7 @@ public sealed class EngineSession
         _devices = Engine.ListDevices(_settings.Machine.Backend);
         _devicesAt = Now;
         // What is plugged in decides who sits where (docs/flows.md).
-        _settings.SetInputs(_devices.Where(d => d.Direction == DeviceDirection.Input).Select(d => (d.Id, d.Description)));
+        _settings.Roster.SetInputs(_devices.Where(d => d.Direction == DeviceDirection.Input).Select(d => (d.Id, d.Description)));
     }
 
     public DeviceInfo? FindDevice(string id, DeviceDirection direction)
@@ -103,15 +129,15 @@ public sealed class EngineSession
     private void OnSettingsChanged(MachineSettings previous)
     {
         var machine = _settings.Machine;
-        var seats = _settings.Seats;
+        var seats = _settings.Roster.Seats;
         var before = _seats;
         _seats = seats;
-        // Only what changed: a screen may have overridden a level meanwhile (the tuner mutes, calibration silences the guitar).
+        // Only what changed.
         for (var k = 0; k < seats.Count; k++)
             if (k >= before.Count || seats[k].Gear.Audio.GainDb != before[k].Gear.Audio.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
-                Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
+                Engine.SetParam(ParamId.InputGainDb, seats[k].Index, GainOf(seats[k]));
         if (machine.OutputVolumeDb != previous.OutputVolumeDb) Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
-        if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
+        if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, Muted ? 1 : 0);
 
         if (machine.Backend != previous.Backend)
         {

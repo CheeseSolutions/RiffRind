@@ -133,7 +133,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
             _notes.Add(new GuitarNote(Time(beat), s, frets[s])
             {
                 Sustain = sustain, Finger = finger[s], Stroke = stroke, Chord = _chords.Count - 1,
-                Techniques = techniques | Technique.ChordNote,
+                Techniques = techniques,
             });
         }
         _last = Math.Max(_last, beat + beats);
@@ -160,7 +160,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     /// <summary>The part is written in <paramref name="scale"/> from <paramref name="root"/> (a pitch class): the highway's scale outlines show it.</summary>
     public override GuitarChartBuilder Scale(int root, Music.Scale scale)
     {
-        _scale = new PartScale(((root % 12) + 12) % 12, scale.Intervals, scale.Name);
+        _scale = new PartScale(((root % 12) + 12) % 12, scale);
         return this;
     }
 

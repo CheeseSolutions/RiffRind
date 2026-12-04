@@ -80,7 +80,7 @@ public sealed class SongFacts
         f.HighFret = notes.Count > 0 ? notes.Max(n => n.Fret) : 0;
         foreach (var n in notes)
         {
-            if (!n.Has(Technique.ChordNote)) f.SingleNotes++;
+            if (n.Chord < 0) f.SingleNotes++;
             foreach (var t in Counted) if (n.Has(t)) Add(t.ToString());
             if (n.MaxBend > 0) Add(Count.Bend);
             if (n.SlideTo >= 0) Add(Count.Slide);
@@ -91,7 +91,7 @@ public sealed class SongFacts
         // Notes inside an arpeggio shape that aren't struck as a chord.
         foreach (var span in track.ShapeSpans)
             if (span.End > section.Start && span.Start < section.End && (span.IsArpeggio || (span.Shape < track.Shapes.Count && track.Shapes[span.Shape].IsArpeggio)))
-                Add(Count.Arpeggio, notes.Count(n => n.Time >= span.Start && n.Time < span.End && !n.Has(Technique.ChordNote) && !n.Has(Technique.Arpeggio)));
+                Add(Count.Arpeggio, notes.Count(n => n.Time >= span.Start && n.Time < span.End && n.Chord < 0 && !n.Has(Technique.Arpeggio)));
         // Octaves: two notes struck together twelve half steps apart (and nothing else).
         foreach (var group in notes.GroupBy(n => Math.Round(n.Time, 3)))
         {
@@ -117,7 +117,7 @@ public sealed class SongFacts
                 var numeral = c < theory.ChordNumerals.Length ? theory.ChordNumerals[c] : "";
                 if (numeral.Length > 0 && (numerals.Count == 0 || numerals[^1] != numeral)) numerals.Add(numeral);
             }
-            if (ChordSymbol.Parse(name) is { } symbol)
+            if (c < theory.Chords.Length && theory.Chords[c] is { } symbol)
             {
                 f.Kinds[symbol.Quality.Suffix] = f.Kinds.GetValueOrDefault(symbol.Quality.Suffix) + 1;
                 if (symbol.Bass != symbol.Root) Add(Count.Slash);

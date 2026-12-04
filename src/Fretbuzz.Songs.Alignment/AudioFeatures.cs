@@ -45,7 +45,7 @@ public sealed class AudioFeatures
         var bands = HighNote - LowNote + 1;
         var fft = new Fft<double>(size);
         var window = new double[size];
-        for (var i = 0; i < size; i++) window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / size);
+        for (var i = 0; i < size; i++) window[i] = Window.Hann(i, size);
         // Between 50 Hz and 2.2 kHz. For note starts, every bin counts towards the semitone of its centre.
         int firstBin = Math.Max(2, (int)(50.0 * size / sampleRate)), lastBin = Math.Min(size / 2 - 2, (int)(2200.0 * size / sampleRate));
         var magnitude = new double[size / 2];

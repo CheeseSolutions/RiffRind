@@ -16,7 +16,6 @@ namespace Fretbuzz.App.Panels.Keyboard;
 internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
 {
     private string[] _deviceIds = [], _deviceNames = [];
-    private readonly string[] _sizes = [.. KeyLayout.Sizes.Select(s => shell.T("keys.size", ("keys", s.Keys)))];
     private readonly string?[] _letters = new string?[128];
     private Func<int, Vector4?>? _lit;
     private Func<int, string?>? _letterOf;
@@ -27,18 +26,7 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
 
     public void Describe(Gear gear)
     {
-        List<string> ids = [""], names = [T("settings.notset")];
-        foreach (var device in shell.App.Notes.Devices)
-        {
-            ids.Add(device.Id);
-            names.Add(device.Label ?? T("keys.device." + device.Id));
-        }
-        if (gear.Keys.Device.Length > 0 && !ids.Contains(gear.Keys.Device))
-        {
-            ids.Add(gear.Keys.Device);
-            names.Add($"{gear.Keys.Device} {T("settings.missing")}");
-        }
-        (_deviceIds, _deviceNames) = ([.. ids], [.. names]);
+        (_deviceIds, _deviceNames) = Pickers.Devices(shell, shell.App.Notes.Devices.Select(d => (d.Id, d.Label ?? T("keys.device." + d.Id))), gear.Keys.Device);
     }
 
     public void Draw(Gui ui, Gear gear, Seat? seat)
@@ -46,9 +34,6 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
         var settings = shell.App.Settings;
         var device = Math.Max(0, Array.IndexOf(_deviceIds, gear.Keys.Device));
         if (ui.Choice(T("keys.device"), ref device, _deviceNames)) settings.Set(gear.OnDevice(_deviceIds[device]));
-        var size = Math.Max(0, Array.FindIndex(KeyLayout.Sizes, s => s.Keys == gear.Keyboard.Count));
-        if (ui.Choice(T("keys.size.label"), ref size, _sizes))
-            settings.Set(gear with { Keyboard = gear.Keyboard with { Count = KeyLayout.Sizes[size].Keys, Lowest = KeyLayout.Sizes[size].Lowest } });
         // How the keys look to whoever plays this keyboard: ghost hands, finger numbers.
         if (ui.Button(T("keys.look")))
             shell.Screens.Push(InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));

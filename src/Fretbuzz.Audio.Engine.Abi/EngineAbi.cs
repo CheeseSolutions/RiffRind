@@ -268,6 +268,12 @@ public struct TapSpec
     /// <summary><see cref="TapSource"/> values, one per channel.</summary>
     public TapSourceArray Sources;
 
+    /// <summary>Frames a tap holds for something that listens to an input off the audio thread (tuner, judge, calibration): over a second at any rate.</summary>
+    public const int ListeningFrames = 1 << 16;
+
+    /// <summary>A tap on engine input <paramref name="input"/> alone, for something that listens to what is played into it.</summary>
+    public static TapSpec Listening(int input) => Of(ListeningFrames, TapSource.Input(input));
+
     public static TapSpec Of(int capacityFrames, params ReadOnlySpan<int> sources)
     {
         if (sources.Length is < 1 or > EngineAbi.MaxTapChannels) throw new ArgumentOutOfRangeException(nameof(sources));

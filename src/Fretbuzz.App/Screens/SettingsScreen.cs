@@ -39,7 +39,7 @@ internal sealed class SettingsScreen : IScreen
     private MachineSettings M => _audio.Shown;
     private MachineSettings Stored => App.Settings.Machine;
     private void Now(MachineSettings next) => _audio.Now(next);
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Leave() => _audio.Flush();
 
@@ -99,7 +99,7 @@ internal sealed class SettingsScreen : IScreen
         if (m.RecordingFolder != _folderSeen)
         {
             _folderSeen = m.RecordingFolder;
-            _goesTo = $"{T("record.goes")} {_folderSeen}";
+            _goesTo = T("record.goes", ("folder", _folderSeen));
         }
         ui.Label(_goesTo, TextStyle.Small, dim: true);
     }
@@ -116,8 +116,8 @@ internal sealed class SettingsScreen : IScreen
         if (now != _pluginsOf)
         {
             _pluginsOf = now;
-            _plugins = catalog.Scanning ? $"{T("settings.plugins.scanning")} {done} / {total}"
-                : $"{now.Item4} {T("settings.plugins.found")}" + (errors > 0 ? $" · {errors} {T("settings.plugins.failed")}" : "");
+            _plugins = catalog.Scanning ? T("settings.plugins.scanning", ("done", done), ("total", total))
+                : T("settings.plugins.found", ("n", now.Item4)) + (errors > 0 ? " · " + T("settings.plugins.failed", ("n", errors)) : "");
         }
         ui.Label(_plugins, TextStyle.Small, dim: true);
         ui.BeginRow([0, 0]);

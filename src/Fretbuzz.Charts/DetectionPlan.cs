@@ -47,7 +47,7 @@ public static class DetectionPlan
         for (var i = 0; i < notes.Length;)
         {
             var j = i + 1;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < Chart.Together) j++;
+            while (j < notes.Length && Part.StruckTogether(notes[i].Time, notes[j].Time)) j++;
             var midis = new List<int>();
             var unpitched = new List<int>();
             for (var k = i; k < j; k++)

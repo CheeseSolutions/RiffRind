@@ -15,8 +15,6 @@ public readonly struct KeyLayout
     public const double WhiteMm = 23.5, WhiteFrontMm = 50, BlackRiseMm = 12, TravelMm = 10;
     /// <summary>A semitone along the keys on average (an octave's twelfth), millimetres.</summary>
     public const double SemitoneMm = 7 * WhiteMm / 12;
-    /// <summary>The usual sizes: 25, 37, 49, 61, 76 and 88 keys, with the key each starts on (MIDI).</summary>
-    public static readonly (int Keys, int Lowest)[] Sizes = [(25, 48), (37, 48), (49, 36), (61, 36), (76, 28), (88, 21)];
     /// <summary>A grand piano's range.</summary>
     public const int PianoLowest = 21, PianoHighest = 108;
 

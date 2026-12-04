@@ -24,7 +24,7 @@ public class PluckingTests
             Tuning = bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64], Notes = [.. notes],
         };
         var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
-        return new GuitarChart(song, track, plucking: choice).Plucking;
+        return new GuitarChart(song, track, new PlayedBy(Guitar: new(Plucking: choice))).Plucking;
     }
 
     private static GuitarNote[] Line(double step, params (int String, int Fret)[] notes) => [.. notes.Select((n, i) => new GuitarNote(1 + i * step, n.String, n.Fret))];

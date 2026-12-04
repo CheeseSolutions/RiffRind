@@ -39,9 +39,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         _highway = new HighwayView(renderer, shell.Font) { Options = _options };
         _tab = new TabView(renderer, shell.Font) { Options = _options };
         _minTab = minTab;
-        _options.Texts = new ViewTexts(shell.T("view.next"), shell.T("view.in"), shell.T("view.seconds"), shell.T("view.firstnote"),
-            shell.T("view.streak"), shell.T("view.of"), shell.T("view.miss"), shell.T("view.early"), shell.T("view.late"),
-            shell.T("view.downto"), shell.T("view.upto"), shell.T("view.to"), shell.T("view.fret"), shell.T("view.frets"), shell.T("view.arpeggio"));
+        _options.Texts = shell.ViewTexts;
     }
 
     /// <summary>Detection results to show; null shows the chart only.</summary>
@@ -53,7 +51,7 @@ internal sealed class GuitarViewsPanel : IPartViews
     public void Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
     {
         var chart = (GuitarChart)part;
-        var neck = gear?.Guitar.Neck ?? SettingsStore.DefaultNeck;
+        var neck = gear?.Guitar.Neck ?? Roster.DefaultNeck;
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));
         // (The ghost hand is the player's own size, where they said it; else a medium one.)

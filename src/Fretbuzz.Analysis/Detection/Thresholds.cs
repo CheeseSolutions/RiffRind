@@ -128,21 +128,21 @@ public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresho
     // Relative / Sub / SubRise (2026-11-20, `spikes/S4.Detection --study`): before them a different note altogether
     // was rejected 12-24 % of the time under the lenient rules and an overtone of the played note 4-11 %.
     public static readonly DetectionPreset Lenient = new(
-        new Thresholds(0.06, 0.09, -0.2, -1.7, 0.5, Any, 2, Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
-        new Thresholds(0.04, 0.04, 0, -1.6, 0.5, Any, 2, 0.25) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -30 },
-        new Thresholds(0.04, 0.06, 0, -1.6, 0.5, Any, 2, Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
+        new Thresholds(Early: 0.06, Late: 0.09, Absolute: -0.2, Margin: -1.7, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
+        new Thresholds(Early: 0.04, Late: 0.04, Absolute: 0, Margin: -1.6, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: 0.25) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -30 },
+        new Thresholds(Early: 0.04, Late: 0.06, Absolute: 0, Margin: -1.6, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
         HoldOf(0.3, -0.15));
 
     public static readonly DetectionPreset Normal = new(
-        new Thresholds(0.06, 0.09, 0.9, -1.55, 0.5, Any, 2, 0.25) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -20 },
-        new Thresholds(0.04, 0.09, 0.3, -1.15, 0.5, Any, 2, 0.25) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
-        new Thresholds(0.06, 0.09, 0, -0.9, 0.5, Any, Off, Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -20 },
+        new Thresholds(Early: 0.06, Late: 0.09, Absolute: 0.9, Margin: -1.55, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: 0.25) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -20 },
+        new Thresholds(Early: 0.04, Late: 0.09, Absolute: 0.3, Margin: -1.15, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: 0.25) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },
+        new Thresholds(Early: 0.06, Late: 0.09, Absolute: 0, Margin: -0.9, Rise: 0.5, MinRise: Any, Strike: Off, MinStrike: Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -20 },
         HoldOf(0.5, 0));
 
     public static readonly DetectionPreset Strict = new(
-        new Thresholds(0.02, 0.02, 1.95, 0.2, 0.55, Any, 5.25, Any) { Relative = -30, Sub = 0.5, SubRise = 1, Fresh = -15 },
-        new Thresholds(0.03, 0.04, 1.5, 0.125, Off, Any, 2.25, 0.25) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -20 },
-        new Thresholds(0.04, 0.02, 0.6, 0.075, Off, Any, Off, Any) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -15 },
+        new Thresholds(Early: 0.02, Late: 0.02, Absolute: 1.95, Margin: 0.2, Rise: 0.55, MinRise: Any, Strike: 5.25, MinStrike: Any) { Relative = -30, Sub = 0.5, SubRise = 1, Fresh = -15 },
+        new Thresholds(Early: 0.03, Late: 0.04, Absolute: 1.5, Margin: 0.125, Rise: Off, MinRise: Any, Strike: 2.25, MinStrike: 0.25) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -20 },
+        new Thresholds(Early: 0.04, Late: 0.02, Absolute: 0.6, Margin: 0.075, Rise: Off, MinRise: Any, Strike: Off, MinStrike: Any) { Relative = -30, Sub = 0.25, SubRise = 1, Fresh = -15 },
         HoldOf(0.8, 0.15));
 
     // Declared after the presets they are made from (static fields initialize in order).

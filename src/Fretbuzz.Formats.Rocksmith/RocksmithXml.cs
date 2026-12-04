@@ -18,7 +18,7 @@ public static class RocksmithXml
         var (sng, info, songInfo) = Read(doc.Root);
         var song = new Song { Info = songInfo with { SourcePath = path } };
         RocksmithConvert.FillGrid(song, sng);
-        song.Parts.Add(RocksmithConvert.ToTrack(sng, info));
+        song.Parts.Add(RocksmithConvert.ToPart(sng, info));
         return song;
     }
 

@@ -123,8 +123,7 @@ public static partial class FingeringPlanner
     /// from its last note to its next; slower by the share.</summary>
     private const float Travel = 0.5f;
     private const double FingerSpeed = 250;
-    /// <summary>The distance between neighbouring strings (millimetres).</summary>
-    private const double StringGap = 10.5;
+    private const double StringGap = Music.Guitar.HandReach.StringGap;
     /// <summary>Fingers crossing from one note to the next in a passage; on one fret, the lower string not under the
     /// lower finger. Against a note before the last one, <see cref="Earlier"/> times that.</summary>
     private const float Crossed = 2f, Order = 0.5f, Earlier = 0.5f;

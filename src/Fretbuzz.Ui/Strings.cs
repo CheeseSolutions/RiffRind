@@ -18,6 +18,39 @@ public sealed class Strings
         ["ui.strip.end"] = "Left / Right: end  ·  Select: move the start",
     };
 
+    /// <summary>
+    /// A sentence of the table with its places filled in: "{name}" is replaced by the value called so, "{name:0.0}"
+    /// by the value in that format (numbers the same on every machine). The one way the screens fill a sentence in;
+    /// a place nothing was given for stays as written. (The views fill theirs without allocating: <c>ViewTexts.Fill</c>.)
+    /// </summary>
+    public static string Fill(string template, ReadOnlySpan<(string Name, object Value)> args)
+    {
+        if (args.IsEmpty || !template.Contains('{')) return template;
+        var text = new System.Text.StringBuilder(template.Length + 16);
+        for (var i = 0; i < template.Length;)
+        {
+            var open = template.IndexOf('{', i);
+            var close = open < 0 ? -1 : template.IndexOf('}', open);
+            if (close < 0) { text.Append(template, i, template.Length - i); break; }
+            text.Append(template, i, open - i);
+            var place = template.AsSpan(open + 1, close - open - 1);
+            var colon = place.IndexOf(':');
+            var name = colon < 0 ? place : place[..colon];
+            var format = colon < 0 ? default : place[(colon + 1)..];
+            var filled = false;
+            foreach (var (argName, value) in args)
+            {
+                if (!name.SequenceEqual(argName)) continue;
+                text.Append(value is IFormattable f ? f.ToString(format.IsEmpty ? null : format.ToString(), System.Globalization.CultureInfo.InvariantCulture) : value.ToString());
+                filled = true;
+                break;
+            }
+            if (!filled) text.Append(template, open, close - open + 1);
+            i = close + 1;
+        }
+        return text.ToString();
+    }
+
     public string this[string key] => _texts.TryGetValue(key, out var text) ? text : Fallback?.Invoke(key) ?? key;
 
     /// <summary>

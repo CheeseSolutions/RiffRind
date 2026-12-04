@@ -63,7 +63,7 @@ public sealed class SyncTests : IDisposable
         [
             new GuitarPart
             {
-                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Scale = new PartScale(4, [0, 3, 5, 7, 10], "minor pentatonic"),
+                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Scale = new PartScale(4, Fretbuzz.Music.Scale.MinorPentatonic),
                 Notes =
                 [
                     new GuitarNote(2, 0, 3) { Sustain = 1, Bend = [new BendPoint(2.5, 1)], MaxBend = 1 },
@@ -89,7 +89,7 @@ public sealed class SyncTests : IDisposable
         Assert.Equal(0, track.Notes[1].Sustain);
         Assert.Equal((18, 1), (track.Chords[0].Time, track.Chords[0].Sustain));
         Assert.Equal(14, track.HandPositions[0].Time);
-        Assert.Equal("minor pentatonic", track.Scale?.Name); // was lost: the retimer copied the fields by hand
+        Assert.Equal("minor pentatonic", track.Scale?.Scale.Name); // was lost: the retimer copied the fields by hand
         Assert.Equal(18, track.Tones[0].Time);
         Assert.Equal(14, track.Levels[0][0].Time);
         Assert.Equal((14, 22), (song.Sections[0].Start, song.Sections[0].End));

@@ -22,7 +22,7 @@ static class Through
         }
         Effect Amp()
         {
-            var file = Directory.GetFiles(Path.Combine(config, "models"), "*.nam").OrderBy(f => f).First(f => f.Contains("JCM2000") || true);
+            var file = Directory.GetFiles(Path.Combine(config, "models"), "*.nam").OrderBy(f => f).First();
             file = Directory.GetFiles(Path.Combine(config, "models"), "*JCM2000*.nam").FirstOrDefault() ?? file;
             var amp = new Amp();
             amp.SetResource(Fretbuzz.Dsp.Effects.Amp.Prepare(NamFile.Load(file)), file, live: false);

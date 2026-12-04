@@ -45,7 +45,7 @@ public sealed class LessonRun : IDisposable
         _backing = backing;
         Seat = seat;
         // (The chart of the lesson's part, as the seat's player plays that kind of instrument.)
-        Chart = _own = ChartFactory.Make(song, song.Parts[0], Instruments.Of(song.Parts[0].Instrument).PlayedBy(app.Settings.ProfileOf(seat), app.Settings.Machine, app.Settings.GearOf(seat)));
+        Chart = _own = ChartFactory.Make(song, song.Parts[0], Instruments.PlayedBy(app.Settings, seat, song.Parts[0]));
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>
@@ -197,8 +197,10 @@ public sealed class LessonRun : IDisposable
         var session = _app.Session;
         session.Speed = 1;
         session.Loop = null;
-        // Every place up to the seat plays the one part, so the seat's detection finds it.
-        session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song, [.. Enumerable.Repeat(0, Seat + 1)]);
+        // Every place up to the seat plays the one part, so the seat's detection finds it; the chart is planned for
+        // the seat's player, as the one that was watched.
+        session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song,
+            [.. Enumerable.Repeat(new PartChoice(0, _own.PlayedBy), Seat + 1)]);
         _part = session.Parts.Count > Seat ? session.Parts[Seat] : null;
         if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);
@@ -231,12 +233,8 @@ public sealed class LessonRun : IDisposable
             _detection.StartTake(_app.Paths.LessonTakeFile);
         }
         var session = _app.Session;
-        session.Update();
-        _detection.Update();
+        var holding = PlayRun.Follow(session, new ReadOnlySpan<PlayDetection>(in _detection), _detection.WaitForNotes, ref _wasHolding);
         MeasureBend(session.ChartTime);
-        var holding = _detection.Holding;
-        if (_wasHolding && !holding) session.Clock?.Play();
-        _wasHolding = holding;
         if (!holding && session.ChartTime >= _song.Length - 0.25) Finished = true;
     }
 
@@ -278,7 +276,7 @@ public sealed class LessonRun : IDisposable
         session.Clock?.Pause();
         _app.SongTones.Release();
         session.Close();
-        _app.Settings.SeatsFrozen = false;
+        _app.Settings.Roster.SeatsFrozen = false;
         Chart = _own;
     }
 

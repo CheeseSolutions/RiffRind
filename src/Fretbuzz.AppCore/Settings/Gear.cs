@@ -24,17 +24,6 @@ public sealed record KeysInput
     public string Device { get; set; } = "";
 }
 
-/// <summary>What is set up on a keyboard: which keys it has.</summary>
-public sealed record KeyboardSetup
-{
-    /// <summary>Its lowest key (MIDI) and how many keys it has: 61 from C2 unless said otherwise.</summary>
-    public int Lowest { get; set; } = DefaultLowest;
-    public int Count { get; set; } = DefaultCount;
-
-    public const int DefaultLowest = 36, DefaultCount = 61;
-    public int Highest => Lowest + Count - 1;
-}
-
 /// <summary>
 /// What is set up on a guitar or a bass: its tuning, the tuning the tuner last found it in, its calibration for note
 /// detection and how its neck looks.
@@ -81,13 +70,12 @@ public sealed record Gear
     public KeysInput Keys { get; set; } = new();
     /// <summary>The guitar's (or bass's) own setup.</summary>
     public GuitarSetup Guitar { get; set; } = new();
-    /// <summary>The keyboard's own setup.</summary>
-    public KeyboardSetup Keyboard { get; set; } = new();
 
-    /// <summary>It reports its notes (through <see cref="Keys"/>) instead of being listened to.</summary>
-    [JsonIgnore] public bool ReportsNotes => Keys.Device.Length > 0;
-    /// <summary>It has a way into the computer chosen: an audio input or a note device.</summary>
-    [JsonIgnore] public bool HasConnection => ReportsNotes || Audio.Device.Length > 0;
+    /// <summary>It reports its notes (through <see cref="Keys"/>) instead of being listened to: what kind of
+    /// instrument it is says so (<see cref="InstrumentSupport.ListenedTo"/>), not whether a device was chosen yet.</summary>
+    [JsonIgnore] public bool ReportsNotes => !Instruments.Of(this).ListenedTo;
+    /// <summary>It has a way into the computer chosen: its note device, or its audio input.</summary>
+    [JsonIgnore] public bool HasConnection => (ReportsNotes ? Keys.Device : Audio.Device).Length > 0;
     public Gear OnDevice(string noteDevice) => this with { Keys = Keys with { Device = noteDevice } };
 
     /// <summary>The gear on another input (its gain stays).</summary>
@@ -97,8 +85,8 @@ public sealed record Gear
     public Gear WithNeck(NeckSettings neck) => this with { Guitar = Guitar with { Neck = neck } };
     public Gear WithStrings(string set) => this with { Guitar = Guitar with { Strings = set } };
     /// <summary>Whether both are plugged into the same input (or are the same note device).</summary>
-    public bool SharesInputWith(Gear other) => ReportsNotes || other.ReportsNotes
-        ? Keys.Device == other.Keys.Device
+    public bool SharesInputWith(Gear other) => ReportsNotes != other.ReportsNotes ? false
+        : ReportsNotes ? Keys.Device == other.Keys.Device
         : Audio.Device == other.Audio.Device && Audio.Channel == other.Audio.Channel;
 
     /// <summary>
@@ -162,14 +150,6 @@ public sealed record Gear
         }
     }
 
-    /// <summary>A keyboard within what MIDI can name, at least an octave of it.</summary>
-    private static KeyboardSetup Normalized(KeyboardSetup? keyboard)
-    {
-        keyboard ??= new();
-        var lowest = Math.Clamp(keyboard.Lowest, 0, Play.Keyboard.KeyState.Keys - 13);
-        return keyboard with { Lowest = lowest, Count = Math.Clamp(keyboard.Count, 13, Play.Keyboard.KeyState.Keys - lowest) };
-    }
-
     /// <summary>Repairs what a hand-edited file left null, empty or doubled.</summary>
     internal static IReadOnlyList<Gear> Normalized(IReadOnlyList<Gear>? gears)
     {
@@ -193,7 +173,6 @@ public sealed record Gear
                 Profile = g.Profile ?? "",
                 Audio = audio with { Device = audio.Device ?? "", Channel = Math.Max(0, audio.Channel) },
                 Keys = (g.Keys ?? new()) with { Device = g.Keys?.Device ?? "" },
-                Keyboard = Normalized(g.Keyboard),
                 Guitar = guitar with
                 {
                     TuningId = string.IsNullOrEmpty(guitar.TuningId) ? StandardTuning(instrument).Id : guitar.TuningId,
@@ -208,7 +187,7 @@ public sealed record Gear
 
 /// <summary>
 /// A gear that is plugged in and the profile playing it. <see cref="Index"/>: which player it is (the order the
-/// seats are shown in); <see cref="Input"/>: the engine input the gear is heard on (its audio comes in there; a
-/// gear that reports its notes has an input of its own that nothing is plugged into, where its sound is made).
+/// seats are shown in), and the engine input the gear is heard on: seat k is engine input k (a gear that reports
+/// its notes has that input to itself, nothing plugged into it, where its sound is made).
 /// </summary>
-public sealed record Seat(int Index, int Input, Gear Gear, Profile Profile);
+public sealed record Seat(int Index, Gear Gear, Profile Profile);

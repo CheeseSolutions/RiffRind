@@ -44,10 +44,10 @@ internal sealed class TuneUpScreen : IScreen
             var tuning = new Tuning(name, n.Instrument, n.Strings);
             _panels[i].Tuner.Target = tuning;
             _panels[i].Tuner.CentOffset = n.Cents;
-            var seat = settings.Seats[n.Seat];
+            var seat = settings.Roster.Seats[n.Seat];
             _titles[i] = $"{seat.Gear.Name} · {seat.Profile.Name}";
             _targets[i] = $"{name} ({tuning.Describe(tuning.PrefersFlats, signs: true)})"
-                + (Math.Abs(n.Cents) >= 1 ? $" · {n.Cents:+0;-0} cents" : "") + (n.Capo > 0 ? $" · {shell.T("tuneup.capo")} {n.Capo}" : "");
+                + (Math.Abs(n.Cents) >= 1 ? $" · {n.Cents:+0;-0} cents" : "") + (n.Capo > 0 ? " · " + shell.T("tuneup.capo", ("fret", n.Capo)) : "");
         }
     }
 

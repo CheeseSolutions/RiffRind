@@ -35,7 +35,7 @@ public sealed class ChordGuesser
     public ChordGuesser(int lowest = DefaultLowest, int highest = DefaultHighest)
     {
         (_lowest, _highest) = (lowest, highest);
-        for (var i = 0; i < Size; i++) _window[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / Size);
+        for (var i = 0; i < Size; i++) _window[i] = Window.Hann(i, Size);
     }
 
     /// <summary>The notes found by the last <see cref="Guess"/> (MIDI), strongest first.</summary>

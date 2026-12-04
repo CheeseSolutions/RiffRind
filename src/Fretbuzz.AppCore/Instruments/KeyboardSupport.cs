@@ -25,14 +25,11 @@ public sealed class KeyboardSupport : InstrumentSupport
     public override bool PlaysAsSetUp(MachineSettings machine, Gear gear, PartSummary part) => part.Instrument.Kind == InstrumentKind.Keyboard;
 
     /// <summary>The first keyboard part; a song without one has nothing for a keyboard to start on.</summary>
-    public override int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles)
-    {
-        for (var i = 0; i < roles.Count; i++) if (roles[i] == PartRole.Keys) return i;
-        return roles.Count > 0 ? 0 : -1;
-    }
+    public override int DefaultPart(Gear gear, IReadOnlyList<PartSummary> parts) =>
+        PartSummary.First(parts, p => p.Role == PartRole.Keys) is >= 0 and var keys ? keys : parts.Count > 0 ? 0 : -1;
 
     /// <summary>The hands on the keys are planned for the player's hand size (<see cref="Charts.Keyboard.KeyHands"/>).</summary>
-    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) => new(profile.Hand);
+    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) => new(profile.Hand, On: InstrumentKind.Keyboard);
     public override bool PickOrFingers => false;
     public override TuneUp? TuneUp(Seat seat, Part part) => null;
     public override INoteJudge Judge(AppHost app, int seat) => new KeyEventJudge(app.Notes.Of(seat));

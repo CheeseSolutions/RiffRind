@@ -52,16 +52,18 @@ public class EffectTests(ITestOutputHelper output)
         var dry = new float[Block];
         var dry2 = new float[Block];
         for (var i = 0; i < 10; i++) e.Run(buf, r, dry, dry2);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
+        var (min, max) = (e.Info.Params[0].Min, e.Info.Params[0].Max);
+        Fretbuzz.Tests.Allocations.AssertNone(() =>
         {
-            if (i == 500) e.SetParam(0, e.Info.Params[0].Max);   // ramps too
-            if (i == 700) e.Enabled = false;
-            if (i == 800) e.Enabled = true;
-            e.Run(buf, r, dry, dry2);
-            e.Run(buf, default, dry, dry2);
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 1000; i++)
+            {
+                if (i == 500) e.SetParam(0, e.GetParam(0) == max ? min : max);   // ramps too
+                if (i == 700) e.Enabled = false;
+                if (i == 800) e.Enabled = true;
+                e.Run(buf, r, dry, dry2);
+                e.Run(buf, default, dry, dry2);
+            }
+        });
     }
 
     [Theory]

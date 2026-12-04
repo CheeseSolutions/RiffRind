@@ -9,11 +9,7 @@ namespace Fretbuzz.Charts.Tests;
 
 public class HandMotionTests
 {
-    private static GuitarChart Chart(params GuitarNote[] notes)
-    {
-        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. notes] };
-        return new GuitarChart(new Song { Parts = [track] }, track);
-    }
+    private static GuitarChart Chart(params GuitarNote[] notes) => Fixtures.Chart(notes);
 
     private static HandPose At(GuitarChart chart, double time)
     {
@@ -587,8 +583,8 @@ public class HandMotionTests
         Assert.True(pose.Push < 1, $"not bent yet: {pose.Push}");
 
         // A heavier set asks more of the same hand.
-        var track = heavy.Track;
-        var elevens = new GuitarChart(new Song { Parts = [track] }, track, strings: "11-49");
+        var track = heavy.Part;
+        var elevens = new GuitarChart(new Song { Parts = [track] }, track, new PlayedBy(Guitar: new(Strings: "11-49")));
         Assert.True(elevens.Fingering.Load.Peak(0) > heavy.Fingering.Load.Peak(0));
     }
 

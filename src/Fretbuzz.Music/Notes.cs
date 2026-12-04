@@ -16,6 +16,9 @@ public static class Notes
 
     public static double Cents(double frequency, double targetFrequency) => 1200 * Math.Log2(frequency / targetFrequency);
 
+    /// <summary>The frequency ratio of <paramref name="cents"/> (1200 to the octave): the inverse of <see cref="Cents"/>.</summary>
+    public static double Ratio(double cents) => Math.Pow(2, cents / 1200.0);
+
     /// <param name="signs">♯ and ♭ instead of # and b: for showing with a font that has them, not for storing.</param>
     public static string Name(int midi, bool flats = false, bool signs = false) =>
         PitchClass(midi, flats, signs) + (midi / 12 - 1).ToString(CultureInfo.InvariantCulture);

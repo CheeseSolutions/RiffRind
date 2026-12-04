@@ -8,7 +8,21 @@ namespace Fretbuzz.Songs.Library;
 
 /// <summary>A track as the song list shows it.</summary>
 /// <param name="Tuning">A guitar part's open strings (MIDI, lowest first); empty for a part without strings.</param>
-public sealed record PartSummary(string Name, PartRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate);
+public sealed record PartSummary(string Name, PartRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate)
+{
+    public static PartSummary Of(Part part) => new(part.Name, part.Role, part.Instrument, (part as GuitarPart)?.Tuning ?? [], part.NoteCount, part.IsAlternate);
+
+    /// <summary>
+    /// The first of <paramref name="parts"/> that <paramref name="wanted"/> accepts, a main arrangement before an
+    /// alternate one; −1: none. What "the default part" means for every instrument's own rule.
+    /// </summary>
+    public static int First(IReadOnlyList<PartSummary> parts, Func<PartSummary, bool> wanted)
+    {
+        for (var i = 0; i < parts.Count; i++) if (!parts[i].IsAlternate && wanted(parts[i])) return i;
+        for (var i = 0; i < parts.Count; i++) if (wanted(parts[i])) return i;
+        return -1;
+    }
+}
 
 /// <summary>A song in the library: enough to list, sort and filter without importing it again.</summary>
 public sealed record LibraryEntry
@@ -56,7 +70,7 @@ public sealed class SongLibrary
     private int _done, _total;
 
     /// <summary>What the cache file holds; a file of another version is scanned again. 2: parts (were tracks), instruments by id.</summary>
-    private const int CacheVersion = 2;
+    private const int CacheVersion = 3; // 3: songs without a title are called after their file
     internal sealed class CacheFile
     {
         public int Version { get; set; }
@@ -192,7 +206,7 @@ public sealed class SongLibrary
         var warnings = new List<string>();
         try
         {
-            var songs = format.Import(path, warnings);
+            var songs = format.ImportNamed(path, warnings);
             for (var i = 0; i < songs.Count; i++) songs[i] = AddedAudioFile.Apply(songs[i], path, AddedAudioFile.Load(path, i), warnings);
             if (songs.Count == 0) return new CachedFile(size, written, [], warnings.Count > 0 ? string.Join("; ", warnings) : "no playable parts", false);
             return new CachedFile(size, written, [.. songs.Select((s, i) => Summarize(path, i, s, warnings))], null, false);
@@ -210,7 +224,7 @@ public sealed class SongLibrary
         Path = path, Index = index, Format = song.Info.Format, Title = song.Info.Title, Artist = song.Info.Artist,
         Album = song.Info.Album, Year = song.Info.Year, Length = song.Length, HasAudio = song.Audio is not null,
         AudioAdded = song.Audio is { Added: true },
-        Parts = [.. song.Parts.Select(t => new PartSummary(t.Name, t.Role, t.Instrument, (t as GuitarPart)?.Tuning ?? [], t.NoteCount, t.IsAlternate))],
+        Parts = [.. song.Parts.Select(PartSummary.Of)],
         Warnings = [.. warnings],
     };
 
@@ -269,10 +283,7 @@ public sealed class SongLibrary
         {
             Dictionary<string, CachedFile> copy;
             lock (_lock) copy = new(_files);
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_cachePath)!);
-            var temp = _cachePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(new CacheFile { Version = CacheVersion, Files = copy }, LibraryJson.Default.CacheFile));
-            File.Move(temp, _cachePath, overwrite: true);
+            SafeFile.Write(_cachePath, JsonSerializer.Serialize(new CacheFile { Version = CacheVersion, Files = copy }, LibraryJson.Default.CacheFile));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* next start scans again */ }
     }

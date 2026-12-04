@@ -180,10 +180,10 @@ plays one on the built-in keys into a WAV.
 - The computer's keys are read once a frame (the window's event loop), so a note waits up to a frame; a MIDI device
   won't.
 - No MIDI devices; no sustain pedal or controllers; no instrument plugins.
-- Hands and fingering: built 2026-12-03, unseen in play ([keyboard-hands.md](keyboard-hands.md), its section 7 for what is open). No keyboard lessons (the context and builder exist); the Learn index skips
+- Hands and fingering: built and merged 2026-12-03, seen by the user in two songs ([keyboard-hands.md](keyboard-hands.md), its section 7 for what is open). No keyboard lessons (the context and builder exist); the Learn index skips
   keyboard parts.
 - A keyboard seat on the screens made for guitars: the tuner says there is nothing to tune; the setup's latency
-  test "with the guitar" still offers itself; the Play screen's view hint; Look has no keyboard page.
+  test "with the guitar" still offers itself; the Play screen's view hint. (Look has a keyboard page since the keyboard hands.)
 - No default tone for keys; DI recordings of a keyboard seat are silent (the processed file has the sound).
-- Importers: piano staves in Guitar Pro and MusicXML, Rock Band's `REAL_KEYS`.
+- Importers: Rock Band's `REAL_KEYS` (piano staves in Guitar Pro and MusicXML are read since the keyboard hands).
 - Two keyboards on one computer keyboard: the device plays into the first seat that names it.

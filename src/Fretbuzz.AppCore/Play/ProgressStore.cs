@@ -35,7 +35,7 @@ public sealed record LessonProgress
     public DateTime LastDone { get; set; }
 }
 
-/// <summary>Everything a profile has played: song and part (<see cref="SongTones.Key(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
+/// <summary>Everything a profile has played: song and part (<see cref="PartKey.Of(Songs.Library.LibraryEntry, Track)"/>) → progress.</summary>
 public sealed record ProfileProgress
 {
     public Dictionary<string, PartProgress> Parts { get; set; } = new();
@@ -211,9 +211,7 @@ public sealed class ProgressStore(AppPaths paths)
         try
         {
             var file = paths.ProgressFile(profileId);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(progress, ProgressJson.Default.ProfileProgress));
-            File.Move(file + ".tmp", file, overwrite: true);
+            Songs.SafeFile.Write(file, JsonSerializer.Serialize(progress, ProgressJson.Default.ProfileProgress));
             Problem = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ProgressNotSaved, e.Message); }

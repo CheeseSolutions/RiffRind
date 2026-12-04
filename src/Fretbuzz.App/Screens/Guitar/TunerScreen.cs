@@ -45,7 +45,7 @@ internal sealed class TunerScreen : IScreen
     {
         if (active) _shell.InstrumentsBusy = true; // strings are being tuned, not pressing buttons
         var settings = App.Settings;
-        var seats = settings.Seats;
+        var seats = settings.Roster.Seats;
         var machine = settings.Machine;
         if (!ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(machine, _machineSeen))
         {

@@ -11,11 +11,10 @@ namespace Fretbuzz.AppCore;
 /// </summary>
 public sealed class ToneLibrary(string directory)
 {
-    private const double SaveDelaySeconds = 0.5;
     private readonly List<Tone> _user = [];
     private readonly HashSet<string> _dirty = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Tone>? _all;
-    private double _saveAt = double.PositiveInfinity;
+    private SaveTimer _save = new();
 
     /// <summary>The user's own tones.</summary>
     public IReadOnlyList<Tone> User => _user;
@@ -63,7 +62,6 @@ public sealed class ToneLibrary(string directory)
     public static bool IsFactory(string name) => Factory.Any(t => Same(t.Name, name));
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    private static double Now => Environment.TickCount64 / 1000.0;
 
     /// <summary>Reads the folder. Returns what couldn't be read, or null.</summary>
     public Problem? Refresh()
@@ -111,7 +109,7 @@ public sealed class ToneLibrary(string directory)
             Listed();
         }
         _dirty.Add(tone.Name);
-        _saveAt = Now + SaveDelaySeconds;
+        _save.Changed();
     }
 
     /// <summary>A name no tone has yet, from <paramref name="wanted"/> ("Crunch" → "Crunch 2").</summary>
@@ -153,23 +151,20 @@ public sealed class ToneLibrary(string directory)
     /// <summary>Call regularly (every frame): writes edited tones once they have settled.</summary>
     public void SaveIfDue()
     {
-        if (Now >= _saveAt) Flush();
+        if (_save.Due) Flush();
     }
 
     /// <summary>Writes edited tones now.</summary>
     public void Flush()
     {
-        _saveAt = double.PositiveInfinity;
+        _save.Done();
         try
         {
             foreach (var name in _dirty.ToArray())
             {
                 if (_user.FirstOrDefault(t => Same(t.Name, name)) is { } tone)
                 {
-                    Directory.CreateDirectory(directory);
-                    var path = PathOf(tone.Name);
-                    File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(tone, AppCoreJson.Default.Tone));
-                    File.Move(path + ".tmp", path, overwrite: true);
+                    Songs.SafeFile.Write(PathOf(tone.Name), JsonSerializer.Serialize(tone, AppCoreJson.Default.Tone));
                 }
                 _dirty.Remove(name);
             }
@@ -178,7 +173,7 @@ public sealed class ToneLibrary(string directory)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Problem = new Problem(ProblemKind.ToneNotSaved, e.Message);
-            _saveAt = Now + 10;
+            _save.Retry();
         }
     }
 

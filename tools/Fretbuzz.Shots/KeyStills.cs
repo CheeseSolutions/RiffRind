@@ -123,7 +123,6 @@ internal static class KeyStills
             for (var k = 0; k < 30; k++) part.Notes.Add(new KeyboardNote(1 + k * 0.25, 0.4, 21 + k * 3, Hand: k < 15 ? KeyHand.Left : KeyHand.Right));
             var wide = Fretbuzz.Songs.Song.Steady(new Fretbuzz.Songs.SongInfo { Title = "88 keys", Length = 10 }, part, 120, 4, 20);
             Shoot("piano", "88 keys", 2.2, ChartFactory.Make(wide, part), Options());
-            Shoot("piano-wide", "88 keys, a wide picture", 2.2, ChartFactory.Make(wide, part), Options());
         }
 
         File.WriteAllText(Path.Combine(folder, "keys.html"), page.ToString());

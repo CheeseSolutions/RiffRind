@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Replays takes recorded in the Play tab through note detection and reports per technique (M9 stage 4). Development tool. -->
+  <!-- What the game makes of songs and of recorded takes, listed and measured (detection, fingering, theory, synth, keys). Development tool (help: see Program.cs). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/CommandLine.cs" Link="Shared/CommandLine.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Fretbuzz.Charts/Fretbuzz.Charts.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Play/Fretbuzz.Play.csproj" />

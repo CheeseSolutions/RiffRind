@@ -22,7 +22,7 @@ public sealed class ToneEditorTests : IDisposable
         _plugins = new PluginLibrary(_paths.PluginsDirectory);
         _tones = new ToneService(_engine, _settings, _plugins, new NativePluginCatalog(_paths.NativePluginCache));
         _tones.Library.Set(new Tone("Mine", new ChainSpec()));
-        _settings.Set(_settings.Seats[0].Gear with { Tone = "Mine" });
+        _settings.Set(_settings.Roster.Seats[0].Gear with { Tone = "Mine" });
         _edit = new ToneEditor(_tones, _engine, _paths) { Name = "Mine" };
     }
 
@@ -57,14 +57,14 @@ public sealed class ToneEditorTests : IDisposable
         _settings.Set(_settings.Machine with
         {
             DefaultTone = "Mine",
-            SongTones = new() { ["song|Lead"] = new() { ["clean"] = "Mine", ["dist"] = "Other" } },
+            SongParts = new() { ["song|Lead"] = new() { Tones = new() { ["clean"] = new(ToneChoiceKind.Library, "Mine"), ["dist"] = new(ToneChoiceKind.Library, "Other") } } },
         });
         Assert.True(_tones.Rename("Mine", "  Ours "));
         var machine = _settings.Machine;
         Assert.Equal("Ours", machine.DefaultTone);
-        Assert.Equal("Ours", _settings.Seats[0].Gear.Tone);
-        Assert.Equal("Ours", machine.SongTones["song|Lead"]["clean"]);
-        Assert.Equal("Other", machine.SongTones["song|Lead"]["dist"]);
+        Assert.Equal("Ours", _settings.Roster.Seats[0].Gear.Tone);
+        Assert.Equal("Ours", machine.SongPart("song|Lead").Tones["clean"].Name);
+        Assert.Equal("Other", machine.SongPart("song|Lead").Tones["dist"].Name);
         Assert.Equal("Ours", _tones.Playing(0));
         Assert.False(_tones.Rename("Ours", ""));
     }

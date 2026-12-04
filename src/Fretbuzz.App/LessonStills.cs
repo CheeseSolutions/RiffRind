@@ -22,6 +22,7 @@ internal sealed class LessonStills
     public LessonStills(ShellContext shell, string spec)
     {
         _shell = shell;
+        Views.ViewStills.RingPhase = 0.5f; // a still is the same every time
         var parts = spec.Split(';');
         _folder = parts[0];
         var prefix = parts.Length > 1 ? parts[1] : "";

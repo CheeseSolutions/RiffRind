@@ -15,7 +15,29 @@ public static class KeyFinger
 
 /// <summary>The sustain pedal held down from <see cref="Down"/> to <see cref="Up"/> (seconds): notes struck or held
 /// meanwhile sound on after their keys are let go.</summary>
-public readonly record struct PedalSpan(double Down, double Up);
+public readonly record struct PedalSpan(double Down, double Up)
+{
+    /// <summary>
+    /// The spans the pedal is down for, from the moments it goes down and comes up as a file writes them
+    /// (<paramref name="marks"/>, in any order): a pedal still down at <paramref name="end"/> comes up there.
+    /// </summary>
+    public static List<PedalSpan> FromMarks(IEnumerable<(double Time, bool Down)> marks, double end)
+    {
+        var spans = new List<PedalSpan>();
+        double? down = null;
+        foreach (var (time, isDown) in marks.OrderBy(m => m.Time))
+        {
+            if (isDown) down ??= time;
+            else if (down is { } from)
+            {
+                if (time > from) spans.Add(new PedalSpan(from, time));
+                down = null;
+            }
+        }
+        if (down is { } held && end > held) spans.Add(new PedalSpan(held, end));
+        return spans;
+    }
+}
 
 /// <summary>A note of a keyboard part: a key held from <see cref="Time"/> for <see cref="Length"/> seconds.</summary>
 /// <param name="Pitch">The key (MIDI).</param>
@@ -62,7 +84,7 @@ public sealed class KeyboardPart : Part
         for (var i = 0; i < notes.Length; i++)
         {
             var n = notes[i];
-            var together = i > 0 && notes[i - 1].Time == n.Time || i + 1 < notes.Length && notes[i + 1].Time == n.Time;
+            var together = i > 0 && StruckTogether(notes[i - 1].Time, n.Time) || i + 1 < notes.Length && StruckTogether(n.Time, notes[i + 1].Time);
             heard[i] = new PartNote(n.Time, n.Length) { Pitch = n.Pitch, Attack = n.Pitch, Traits = together ? NoteTraits.InChord : NoteTraits.None };
         }
         return heard;
@@ -71,7 +93,7 @@ public sealed class KeyboardPart : Part
     public override PartChord[] PitchChords()
     {
         var notes = Sorted();
-        return [.. ChordNames.OrderBy(c => c.Time).Select(c => new PartChord(c.Time, [.. notes.Where(n => n.Time == c.Time).Select(n => n.Pitch)], c.Name, Muted: false))];
+        return [.. ChordNames.OrderBy(c => c.Time).Select(c => new PartChord(c.Time, [.. notes.Where(n => StruckTogether(c.Time, n.Time)).Select(n => n.Pitch)], c.Name, Muted: false))];
     }
 
     public override Part Retimed(Retiming to) => RetimedInto(new KeyboardPart

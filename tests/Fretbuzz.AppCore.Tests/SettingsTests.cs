@@ -25,7 +25,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(new MachineSettings(), store.Machine);
         Assert.Equal(64, store.Machine.Frames);
         Assert.Equal("Player 1", Assert.Single(store.Profiles).Name);
-        Assert.Empty(store.Seats);
+        Assert.Empty(store.Roster.Seats);
         Assert.Null(store.LoadProblem);
         Assert.Equal(-1, store.AudioJudge(0).Input); // nobody sits: someone may watch, nothing is judged
         Assert.False(store.Player(0).Detection);
@@ -38,16 +38,16 @@ public sealed class SettingsTests : IDisposable
         var support = Instruments.Of(Instrument.Bass);
         var profile = store.Profiles[0];
         Assert.True(support.PickOrFingers);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").Guitar.Plucking);
         store.Set(store.Machine.WithFingerstyle("song|Lead", true).WithFingerstyle("song|Bass", true).WithFingerstyle("song|Bass", true));
-        Assert.Equal(["song|Bass", "song|Lead"], store.Machine.Fingerstyle);
+        Assert.Equal(["song|Bass", "song|Lead"], store.Machine.SongParts.Keys.Order());
         var loaded = Reloaded(store);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").GuitarPlucking);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").Guitar.Plucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").Guitar.Plucking);
         // No song's part (a lesson, the Look screen's demo): a pick.
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).Guitar.Plucking);
         loaded.Set(loaded.Machine.WithFingerstyle("song|Bass", false));
-        Assert.Equal(["song|Lead"], loaded.Machine.Fingerstyle);
+        Assert.Equal(["song|Lead"], loaded.Machine.SongParts.Keys); // a part that says nothing any more has no entry
     }
 
     [Fact]
@@ -84,69 +84,69 @@ public sealed class SettingsTests : IDisposable
         store.AddGear("interface", 0);
         store.AddGear("interface", 1, Instrument.Bass);
         // The first instrument is played at once; the others are there to be chosen, and add nobody.
-        Assert.Equal(["Guitar"], store.Seats.Select(s => s.Gear.Name));
-        Assert.Single(store.Players);
-        store.AddPlayer(store.AddProfile().Id);
-        store.AddPlayer(store.AddProfile().Id);
-        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
-        Assert.Equal(["Guitar", "Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
+        Assert.Equal(["Guitar"], store.Roster.Seats.Select(s => s.Gear.Name));
+        Assert.Single(store.Roster.Players);
+        store.Roster.AddPlayer(store.AddProfile().Id);
+        store.Roster.AddPlayer(store.AddProfile().Id);
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Roster.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Guitar", "Guitar 2", "Bass"], store.Roster.Seats.Select(s => s.Gear.Name));
         Assert.Equal(2, store.AudioJudge(2).Input);
 
         // Only what is there sits; the others keep their gear and their profile for when they are back.
-        store.SetInputs([("interface", "Interface")]);
-        Assert.Equal(["Guitar 2", "Bass"], store.Seats.Select(s => s.Gear.Name));
-        Assert.Equal(["Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name));
+        store.Roster.SetInputs([("interface", "Interface")]);
+        Assert.Equal(["Guitar 2", "Bass"], store.Roster.Seats.Select(s => s.Gear.Name));
+        Assert.Equal(["Player 2", "Player 3"], store.Roster.Seats.Select(s => s.Profile.Name));
         Assert.Equal(-1, store.AudioJudge(2).Input);
-        store.SetInputs([("interface", "Interface"), ("cable", "Cable")]);
-        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Seats.Select(s => s.Profile.Name).Order());
+        store.Roster.SetInputs([("interface", "Interface"), ("cable", "Cable")]);
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], store.Roster.Seats.Select(s => s.Profile.Name).Order());
 
         var loaded = Reloaded(store);
-        Assert.Equal(["Player 1", "Player 2", "Player 3"], loaded.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Player 1", "Player 2", "Player 3"], loaded.Roster.Seats.Select(s => s.Profile.Name));
     }
 
     [Fact]
     public void A_player_chooses_any_instrument_that_is_there_or_none_and_leaves_by_hand()
     {
         var store = new SettingsStore(_paths);
-        store.SetInputs([("cable", "Cable")]);
+        store.Roster.SetInputs([("cable", "Cable")]);
         var guitar = store.AddGear("cable", 0);
         var keys = store.AddGear("", 0, Instrument.Keyboard);
-        store.SetNoteDevices([keys.Keys.Device]);
-        var first = store.Players[0].Id;
-        Assert.Equal([guitar.Id], store.Seats.Select(s => s.Gear.Id)); // the keyboard added nobody
-        Assert.True(store.Available(store.Machine.FindGear(keys.Id)!));
+        store.Roster.SetNoteDevices([keys.Keys.Device]);
+        var first = store.Roster.Players[0].Id;
+        Assert.Equal([guitar.Id], store.Roster.Seats.Select(s => s.Gear.Id)); // the keyboard added nobody
+        Assert.True(store.Roster.Available(store.Machine.FindGear(keys.Id)!));
 
         // Player 1 changes to the keyboard: the guitar is put down, nobody else appears.
-        store.SetGear(first, keys.Id);
-        Assert.Equal([keys.Id], store.Seats.Select(s => s.Gear.Id));
-        Assert.Equal([first], store.Players.Select(p => p.Id));
+        store.Roster.SetGear(first, keys.Id);
+        Assert.Equal([keys.Id], store.Roster.Seats.Select(s => s.Gear.Id));
+        Assert.Equal([first], store.Roster.Players.Select(p => p.Id));
 
         // A second player takes what is free; choosing the other's instrument swaps the two.
         var second = store.AddProfile("Anna").Id;
-        store.AddPlayer(second);
-        Assert.Equal([(first, keys.Id), (second, guitar.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
-        store.SetGear(second, keys.Id);
-        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        store.Roster.AddPlayer(second);
+        Assert.Equal([(first, keys.Id), (second, guitar.Id)], store.Roster.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        store.Roster.SetGear(second, keys.Id);
+        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Roster.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
 
         // No instrument: still in the session, watching along; then an instrument again.
-        store.SetGear(first, null);
-        Assert.Equal([second, first], store.Players.Select(p => p.Id));
-        Assert.Equal([first], store.Guests.Select(p => p.Id));
-        store.SetGear(first, guitar.Id);
-        Assert.Equal(2, store.Seats.Count);
+        store.Roster.SetGear(first, null);
+        Assert.Equal([second, first], store.Roster.Players.Select(p => p.Id));
+        Assert.Equal([first], store.Roster.Guests.Select(p => p.Id));
+        store.Roster.SetGear(first, guitar.Id);
+        Assert.Equal(2, store.Roster.Seats.Count);
 
         // Leaving: the instrument stays there for whoever wants it, and comes back with nobody after a restart.
-        store.RemovePlayer(second);
-        Assert.Equal([first], store.Players.Select(p => p.Id));
-        Assert.True(store.Available(store.Machine.FindGear(keys.Id)!));
-        Assert.Equal([guitar.Id], Reloaded(store).Seats.Select(s => s.Gear.Id));
+        store.Roster.RemovePlayer(second);
+        Assert.Equal([first], store.Roster.Players.Select(p => p.Id));
+        Assert.True(store.Roster.Available(store.Machine.FindGear(keys.Id)!));
+        Assert.Equal([guitar.Id], Reloaded(store).Roster.Seats.Select(s => s.Gear.Id));
 
         // From the gear's side: who plays it.
-        store.SetPlayer(store.Machine.FindGear(keys.Id)!, second);
-        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
-        store.SetPlayer(store.Machine.FindGear(keys.Id)!, null);
-        Assert.Equal([guitar.Id], store.Seats.Select(s => s.Gear.Id));
-        Assert.Equal([second], store.Guests.Select(p => p.Id));
+        store.Roster.SetPlayer(store.Machine.FindGear(keys.Id)!, second);
+        Assert.Equal([(first, guitar.Id), (second, keys.Id)], store.Roster.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        store.Roster.SetPlayer(store.Machine.FindGear(keys.Id)!, null);
+        Assert.Equal([guitar.Id], store.Roster.Seats.Select(s => s.Gear.Id));
+        Assert.Equal([second], store.Roster.Guests.Select(p => p.Id));
     }
 
     [Fact]
@@ -155,15 +155,15 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         var changes = 0;
         store.Changed += _ => changes++;
-        store.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
-        var seat = Assert.Single(store.Seats);
+        store.Roster.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
+        var seat = Assert.Single(store.Roster.Seats);
         Assert.True(seat.Gear.Auto);
         Assert.Equal("Guitar", seat.Gear.Name);
         Assert.Equal(1, changes);
-        store.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
+        store.Roster.SetInputs([("alsa_input.pci-0000.analog-stereo", "Built-in Audio"), ("alsa_input.usb-Hercules_Rocksmith_USB_Guitar_Adapter-00.mono-fallback", "Rocksmith Guitar Adapter Mono")]);
         Assert.Equal(1, changes); // the same list again: nothing happens
         store.RemoveGear(seat.Gear.Id);
-        Assert.Single(store.Seats); // still plugged in: it is found again
+        Assert.Single(store.Roster.Seats); // still plugged in: it is found again
     }
 
     [Fact]
@@ -172,18 +172,18 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         var guitar = store.AddGear("cable", 0);
         var bass = store.AddGear("cable", 0, Instrument.Bass);
-        Assert.Equal("Guitar", Assert.Single(store.Seats).Gear.Name); // the one being played stays
-        var player = store.Seats[0].Profile.Id;
-        store.SetGear(player, bass.Id);
-        Assert.Equal("Bass", Assert.Single(store.Seats).Gear.Name);
+        Assert.Equal("Guitar", Assert.Single(store.Roster.Seats).Gear.Name); // the one being played stays
+        var player = store.Roster.Seats[0].Profile.Id;
+        store.Roster.SetGear(player, bass.Id);
+        Assert.Equal("Bass", Assert.Single(store.Roster.Seats).Gear.Name);
         Assert.True(store.Machine.FindGear(guitar.Id)!.Standby);
         // A second player can't play the other gear of the same cable beside it: the first goes on without.
         var anna = store.AddProfile("Anna").Id;
-        store.AddPlayer(anna);
-        Assert.Single(store.Seats);
-        store.SetGear(anna, bass.Id);
-        Assert.Equal([(anna, bass.Id)], store.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
-        Assert.Equal([player], store.Guests.Select(p => p.Id));
+        store.Roster.AddPlayer(anna);
+        Assert.Single(store.Roster.Seats);
+        store.Roster.SetGear(anna, bass.Id);
+        Assert.Equal([(anna, bass.Id)], store.Roster.Seats.Select(s => (s.Profile.Id, s.Gear.Id)));
+        Assert.Equal([player], store.Roster.Guests.Select(p => p.Id));
     }
 
     [Fact]
@@ -192,20 +192,20 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         store.AddGear("a", 0);
         store.AddGear("b", 0);
-        store.AddPlayer(store.AddProfile().Id);
-        var (first, second) = (store.Seats[0].Profile.Id, store.Seats[1].Profile.Id);
-        store.Assign(0, second);
-        Assert.Equal([second, first], store.Seats.Select(s => s.Profile.Id));
+        store.Roster.AddPlayer(store.AddProfile().Id);
+        var (first, second) = (store.Roster.Seats[0].Profile.Id, store.Roster.Seats[1].Profile.Id);
+        store.Roster.SetProfile(0, second);
+        Assert.Equal([second, first], store.Roster.Seats.Select(s => s.Profile.Id));
 
         var third = store.AddProfile("Anna");
-        store.Assign(1, third.Id);
-        Assert.Equal([second, third.Id], store.Seats.Select(s => s.Profile.Id));
+        store.Roster.SetProfile(1, third.Id);
+        Assert.Equal([second, third.Id], store.Roster.Seats.Select(s => s.Profile.Id));
         var loaded = Reloaded(store);
-        Assert.Equal(["Player 2", "Anna"], loaded.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Player 2", "Anna"], loaded.Roster.Seats.Select(s => s.Profile.Name));
 
         // A deleted profile's seat gets one that is free; the last profile can't be deleted.
         Assert.True(loaded.RemoveProfile(third.Id));
-        Assert.Equal(first, loaded.Seats[1].Profile.Id);
+        Assert.Equal(first, loaded.Roster.Seats[1].Profile.Id);
         Assert.False(File.Exists(_paths.ProfileFile(third.Id)) && Reloaded(loaded).FindProfile(third.Id) is not null);
         var one = new SettingsStore(new AppPaths(Path.Combine(_paths.ConfigDirectory, "other")));
         Assert.False(one.RemoveProfile(one.Profiles[0].Id));
@@ -215,36 +215,36 @@ public sealed class SettingsTests : IDisposable
     public void Players_added_by_hand_join_without_an_input_and_get_the_next_one()
     {
         var store = new SettingsStore(_paths);
-        store.SetInputs([("a", "A")]);
+        store.Roster.SetInputs([("a", "A")]);
         store.AddGear("a", 0);
-        var seated = store.Seats[0].Profile.Id;
+        var seated = store.Roster.Seats[0].Profile.Id;
         var anna = store.AddProfile("Anna");
         var ben = store.AddProfile("Ben");
-        Assert.True(store.CanAddPlayer);
+        Assert.True(store.Roster.CanAddPlayer);
 
-        store.AddPlayer(anna.Id);
-        store.AddPlayer(seated); // already playing: nothing happens
-        Assert.Equal([anna.Id], store.Guests.Select(p => p.Id));
-        Assert.Equal([seated, anna.Id], store.Players.Select(p => p.Id));
+        store.Roster.AddPlayer(anna.Id);
+        store.Roster.AddPlayer(seated); // already playing: nothing happens
+        Assert.Equal([anna.Id], store.Roster.Guests.Select(p => p.Id));
+        Assert.Equal([seated, anna.Id], store.Roster.Players.Select(p => p.Id));
         Assert.Equal(-1, store.AudioJudge(1).Input); // nothing heard, nothing judged
-        Assert.Equal("Anna", store.ProfileOf(1).Name);
+        Assert.Equal("Anna", store.Roster.ProfileOf(1).Name);
 
         // A guest swaps with a seat or takes the place of someone not playing.
-        store.Assign(0, anna.Id);
-        Assert.Equal([anna.Id, seated], store.Players.Select(p => p.Id));
-        store.SetGuest(seated, ben.Id);
-        Assert.Equal([anna.Id, ben.Id], store.Players.Select(p => p.Id));
+        store.Roster.SetProfile(0, anna.Id);
+        Assert.Equal([anna.Id, seated], store.Roster.Players.Select(p => p.Id));
+        store.Roster.SetProfile(store.Roster.Players.ToList().FindIndex(p => p.Id == seated), ben.Id);
+        Assert.Equal([anna.Id, ben.Id], store.Roster.Players.Select(p => p.Id));
 
         // An instrument plugged in goes to the guest waiting for one.
         store.AddGear("b", 0);
-        store.SetInputs([("a", "A"), ("b", "B")]);
-        Assert.Equal([anna.Id, ben.Id], store.Seats.Select(s => s.Profile.Id));
-        Assert.Empty(store.Guests);
+        store.Roster.SetInputs([("a", "A"), ("b", "B")]);
+        Assert.Equal([anna.Id, ben.Id], store.Roster.Seats.Select(s => s.Profile.Id));
+        Assert.Empty(store.Roster.Guests);
 
-        store.AddPlayer(seated);
-        store.RemovePlayer(seated);
-        Assert.Equal(2, store.Players.Count);
-        Assert.Empty(Reloaded(store).Guests); // the session only
+        store.Roster.AddPlayer(seated);
+        store.Roster.RemovePlayer(seated);
+        Assert.Equal(2, store.Roster.Players.Count);
+        Assert.Empty(Reloaded(store).Roster.Guests); // the session only
     }
 
     [Fact]
@@ -252,18 +252,18 @@ public sealed class SettingsTests : IDisposable
     {
         var store = new SettingsStore(_paths);
         var gear = store.AddGear("cable", 0);
-        Assert.Equal(new NeckSettings(), store.NeckOf(0));
-        Assert.Equal(new NeckSettings(), store.NeckOf(3)); // nobody there: the default neck
+        Assert.Equal(new NeckSettings(), store.Roster.NeckOf(0));
+        Assert.Equal(new NeckSettings(), store.Roster.NeckOf(3)); // nobody there: the default neck
         // Out of range by hand: repaired. A radius of 0 is a flat board.
         store.Set(store.Machine.FindGear(gear.Id)!.WithNeck(
             new NeckSettings { Preset = NeckSettings.Custom, NutRadiusMm = 0, BridgeRadiusMm = 5000, ThicknessMm = 99, CurveScale = 0, Frets = 40 }));
-        var profile = store.Seats[0].Profile;
+        var profile = store.Roster.Seats[0].Profile;
         store.Set(profile with { View = profile.View.WithGuitar(g => g with { Facing = NeckFacing.Toward, StringPress = false, RingingStrings = false }) with { NoteSpeed = 900 } });
         var loaded = Reloaded(store);
-        var neck = loaded.NeckOf(0);
+        var neck = loaded.Roster.NeckOf(0);
         Assert.True(neck.IsCustom);
         Assert.Equal((0f, 0f, 28f, 1f, 27), (neck.NutRadiusMm, neck.BridgeRadiusMm, neck.ThicknessMm, neck.CurveScale, neck.Frets));
-        var view = loaded.Seats[0].Profile.View;
+        var view = loaded.Roster.Seats[0].Profile.View;
         Assert.Equal((NeckFacing.Toward, false, false, true, 20f), (view.Guitar.Facing, view.Guitar.StringPress, view.Guitar.RingingStrings, view.Guitar.StringBends, view.NoteSpeed));
     }
 
@@ -283,8 +283,8 @@ public sealed class SettingsTests : IDisposable
         Assert.True(support.NewGear(Instrument.Bass).Guitar.Neck.ScaleLengthMm > 800);
         // The fingering is planned for the neck in the player's hands; without a gear, for the part's usual one.
         var profile = new Profile();
-        Assert.Equal(864.0, support.PlayedBy(profile, new MachineSettings(), bass).GuitarScaleMm!.Value, 3);
-        Assert.Null(support.PlayedBy(profile, new MachineSettings(), null).GuitarScaleMm);
+        Assert.Equal(864.0, support.PlayedBy(profile, new MachineSettings(), bass).Guitar.ScaleMm!.Value, 3);
+        Assert.Null(support.PlayedBy(profile, new MachineSettings(), null).Guitar.ScaleMm);
     }
 
     private sealed class Cmp : IEqualityComparer<(float, float)>
@@ -298,7 +298,7 @@ public sealed class SettingsTests : IDisposable
     {
         var store = new SettingsStore(_paths);
         var gear = store.AddGear("cable", 0);
-        var profile = store.Seats[0].Profile;
+        var profile = store.Roster.Seats[0].Profile;
         store.Set(profile with
         {
             Name = "Anna", Strictness = Strictness.Strict, Guitar = profile.Guitar with { ColorBlindStrings = true },
@@ -306,13 +306,13 @@ public sealed class SettingsTests : IDisposable
         });
         store.Set(store.Machine.FindGear(gear.Id)!.WithCalibration(new GuitarProfile { Name = "cal", NoiseRms = 0.002 }));
         var loaded = Reloaded(store);
-        var read = loaded.Seats[0].Profile;
+        var read = loaded.Roster.Seats[0].Profile;
         Assert.Equal(("Anna", Strictness.Strict, true, true, ViewMode.Tab), (read.Name, read.Strictness, read.Guitar.ColorBlindStrings, read.View.Guitar.LeftHanded, read.View.Guitar.Mode));
         Assert.Equal("Bass", read.Parts["song#0"]);
         var judge = loaded.AudioJudge(0);
         Assert.True(loaded.Player(0).Detection);
         Assert.Equal((0, Strictness.Strict, 0.002, 0.0), (judge.Input, judge.Strictness, judge.NoiseRms, judge.TuningOffsetCents));
-        Assert.Equal("cal", loaded.Seats[0].Gear.Guitar.Calibration?.Name);
+        Assert.Equal("cal", loaded.Roster.Seats[0].Gear.Guitar.Calibration?.Name);
     }
 
     [Fact]
@@ -389,9 +389,9 @@ public sealed class SettingsTests : IDisposable
         var store = new SettingsStore(_paths);
         store.Set(store.Machine with { OutputDevice = "out", Frames = 128 });
         Assert.True(store.Machine.IsConfigured);
-        Assert.Equal(0, store.Machine.ToEngineConfig(store.Seats).InputCount); // the engine runs without a guitar too
+        Assert.Equal(0, store.Machine.ToEngineConfig(store.Roster.Seats).InputCount); // the engine runs without a guitar too
         store.AddGear("interface", 1);
-        var config = store.Machine.ToEngineConfig(store.Seats);
+        var config = store.Machine.ToEngineConfig(store.Roster.Seats);
         Assert.Equal((1, "interface", 1, 128), (config.InputCount, config.Inputs[0].Device, config.Inputs[0].Channel, config.Frames));
     }
 
@@ -443,13 +443,21 @@ public class InstrumentsTests
         Assert.Same(support, Instruments.Of(Instrument.Bass)); // a bass is of the guitar kind
         var (guitar, bass) = (support.NewGear(Instrument.Guitar), support.NewGear(Instrument.Bass));
         Assert.Equal(TuningPresets.StandardPitches(Instrument.Bass, 4), new MachineSettings().TuningOf(bass).Strings);
-        PartRole[] roles = [PartRole.Bass, PartRole.Rhythm, PartRole.Lead];
+        var roles = Parts(PartRole.Bass, PartRole.Rhythm, PartRole.Lead);
         Assert.Equal(2, support.DefaultPart(guitar, roles));
         Assert.Equal(0, support.DefaultPart(bass, roles));
-        Assert.Equal(1, support.DefaultPart(guitar, [PartRole.Bass, PartRole.Rhythm])); // no lead: the first that isn't the bass's
-        Assert.Equal(0, support.DefaultPart(guitar, [PartRole.Bass]));
+        Assert.Equal(1, support.DefaultPart(guitar, Parts(PartRole.Bass, PartRole.Rhythm))); // no lead: the first that isn't the bass's
+        Assert.Equal(0, support.DefaultPart(guitar, Parts(PartRole.Bass)));
         Assert.Equal(-1, support.DefaultPart(guitar, []));
+        // A main arrangement comes before an alternate one, which is taken only when there is no other.
+        var alternate = Parts(PartRole.Lead, PartRole.Lead);
+        alternate[0] = alternate[0] with { IsAlternate = true };
+        Assert.Equal(1, support.DefaultPart(guitar, alternate));
+        Assert.Equal(0, support.DefaultPart(guitar, [alternate[0]]));
     }
+
+    private static Songs.Library.PartSummary[] Parts(params Songs.PartRole[] roles) =>
+        [.. roles.Select(r => new Songs.Library.PartSummary(r.ToString(), r, Instrument.Guitar, [], 1, false))];
 
     [Fact]
     public void A_seat_tunes_up_only_for_another_tuning_than_it_was_last_found_in()
@@ -458,10 +466,10 @@ public class InstrumentsTests
         int[] dropD = [38, 45, 50, 55, 59, 64];
         var part = new Fretbuzz.Songs.Guitar.GuitarPart { Tuning = dropD, CentOffset = -10, Capo = 2 };
         var gear = support.NewGear(Instrument.Guitar) with { Id = "g" };
-        var need = support.TuneUp(new Seat(1, 1, gear, new Profile()), part);
+        var need = support.TuneUp(new Seat(1, gear, new Profile()), part);
         Assert.Equal((1, "g", dropD, -10.0, 2), (need!.Seat, need.Gear, need.Strings, need.Cents, need.Capo));
         var tuned = gear with { Guitar = gear.Guitar with { Tuned = dropD, TunedCents = -9 } };
-        Assert.Null(support.TuneUp(new Seat(1, 1, tuned, new Profile()), part));
-        Assert.NotNull(support.TuneUp(new Seat(1, 1, tuned with { Guitar = tuned.Guitar with { TunedCents = 5 } }, new Profile()), part));
+        Assert.Null(support.TuneUp(new Seat(1, tuned, new Profile()), part));
+        Assert.NotNull(support.TuneUp(new Seat(1, tuned with { Guitar = tuned.Guitar with { TunedCents = 5 } }, new Profile()), part));
     }
 }

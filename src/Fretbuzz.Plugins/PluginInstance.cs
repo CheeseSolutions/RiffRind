@@ -22,7 +22,9 @@ public sealed class PluginInstance
 
     // Statistics (processing thread writes, UI reads).
     private long _blocks, _ticks, _maxTicks, _allocated;
-    private string? _fault;
+    private string? _fault;               // control thread: why the plugin was taken away
+    private Exception? _thrown;           // processing thread: what the plugin threw (worded when asked for)
+    private int _running;                 // 1 while a thread is inside Run
 
     internal PluginInstance(PluginType type, int bridgeId, PluginBridge bridge, Effect effect)
     {
@@ -51,7 +53,7 @@ public sealed class PluginInstance
     }
 
     /// <summary>Why the plugin was stopped (it threw), or null. The block passes its input through meanwhile.</summary>
-    public string? Fault => Volatile.Read(ref _fault);
+    public string? Fault => Volatile.Read(ref _fault) ?? (Volatile.Read(ref _thrown) is { } e ? $"{e.GetType().Name}: {e.Message}" : null);
     public long Blocks => Volatile.Read(ref _blocks);
     /// <summary>Isolated blocks whose result came too late (the dry signal was played).</summary>
     public long Misses => Volatile.Read(ref Bridge.Header.Misses);
@@ -66,7 +68,8 @@ public sealed class PluginInstance
 
     public void SetParam(int index, float value)
     {
-        if ((uint)index < (uint)_targets.Length) Volatile.Write(ref _targets[index], Type.Info.Params[index].Clamp(value));
+        // (After a hot reload the plugin may describe fewer parameters than this block was made with.)
+        if ((uint)index < (uint)_targets.Length && index < Type.Info.Params.Count) Volatile.Write(ref _targets[index], Type.Info.Params[index].Clamp(value));
     }
 
     /// <summary>Clears the statistics.</summary>
@@ -84,6 +87,7 @@ public sealed class PluginInstance
         Type = type;
         Interlocked.Exchange(ref _pending, effect)?.Dispose(); // one that never reached processing
         Volatile.Write(ref _fault, null);
+        Volatile.Write(ref _thrown, null);
         Volatile.Write(ref Bridge.Header.Faulted, 0);
     }
 
@@ -129,17 +133,25 @@ public sealed class PluginInstance
     /// </summary>
     internal void Run(Span<float> left, Span<float> right)
     {
-        var pending = Volatile.Read(ref _pending);
-        if (pending is not null)
+        // One thread at a time: while the mode changes, the worker and the engine can both come here for a block.
+        // The one that comes second passes its input through.
+        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0) return;
+        try { RunOwned(left, right); }
+        finally { Volatile.Write(ref _running, 0); }
+    }
+
+    private void RunOwned(Span<float> left, Span<float> right)
+    {
+        // Taken in one step: a second object handed over meanwhile stays pending for the next block.
+        if (Volatile.Read(ref _pending) is not null && Interlocked.Exchange(ref _pending, null) is { } pending)
         {
-            Interlocked.Exchange(ref _pending, null);
             var old = _current;
             _current = pending;
             if (old is not null && Interlocked.CompareExchange(ref _retired, old, null) is not null) { /* leak rather than dispose here */ }
             new Span<float>(_applied).Fill(float.NaN);
         }
         var effect = _current;
-        if (effect is null || Volatile.Read(ref _fault) is not null) return;
+        if (effect is null || Volatile.Read(ref _fault) is not null || Volatile.Read(ref _thrown) is not null) return;
 
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var start = Stopwatch.GetTimestamp();
@@ -157,7 +169,7 @@ public sealed class PluginInstance
         }
         catch (Exception e)
         {
-            Volatile.Write(ref _fault, $"{e.GetType().Name}: {e.Message}");
+            Volatile.Write(ref _thrown, e); // no words here: this may be the audio thread
             Volatile.Write(ref Bridge.Header.Faulted, 1);
         }
         var ticks = Stopwatch.GetTimestamp() - start;

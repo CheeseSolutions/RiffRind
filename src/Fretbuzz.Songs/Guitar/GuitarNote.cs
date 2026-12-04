@@ -24,12 +24,10 @@ public enum Technique : uint
     LetRing = 1 << 14,
     Ghost = 1 << 15,
     Staccato = 1 << 16,
-    /// <summary>Part of a chord.</summary>
-    ChordNote = 1 << 17,
+    // (1 << 17 was "part of a chord": GuitarNote.Chord says so.)
     /// <summary>Played as part of an arpeggio shape.</summary>
     Arpeggio = 1 << 18,
-    /// <summary>A repeated chord drawn without frets (Rocksmith high density).</summary>
-    HighDensity = 1 << 19,
+    // (1 << 19 was a repeated chord drawn without frets: that is the chord's, ChordStyle.HighDensity.)
     /// <summary>With <see cref="Tap"/>: tapped by the fretting hand (a hammer-on from nowhere), not the picking hand.</summary>
     FretHandTap = 1 << 20,
 }
@@ -51,6 +49,10 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
     /// if that comes sooner). [EST: by ear.]</summary>
     public const double StaccatoHold = 0.12;
 
+    /// <summary>When a staccato note is stopped, with <paramref name="untilNext"/> seconds to the next note on its
+    /// string: what the fretting hand does and the synth plays.</summary>
+    public double StaccatoEnd(double untilNext) => Time + Math.Min(StaccatoHold, untilNext / 2);
+
     public double Sustain { get; init; }
     public Technique Techniques { get; init; }
     /// <summary>Fret a pitched slide ends on (-1: no slide).</summary>
@@ -61,6 +63,9 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
     public int SlideTarget => SlideTo >= 0 ? SlideTo : UnpitchedSlideTo;
     /// <summary>The largest bend in semitones (0: none); the curve is in <see cref="Bend"/>.</summary>
     public double MaxBend { get; init; }
+    /// <summary>Both are bent, at one fret: struck together they are a double-stop bend (two fingers side by side
+    /// push them, whatever one finger the chart writes for the pair).</summary>
+    public bool BentWith(in GuitarNote other) => MaxBend > 0 && other.MaxBend > 0 && Fret == other.Fret;
     public BendPoint[]? Bend { get; init; }
     /// <summary>Fretting finger 1–4 (index–pinky), 0 thumb, -1 unknown.</summary>
     public int Finger { get; init; } = -1;

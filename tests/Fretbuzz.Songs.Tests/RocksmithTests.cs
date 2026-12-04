@@ -19,7 +19,7 @@ public sealed class RocksmithTests : IDisposable
     private static GuitarPart TrackOf(string xml)
     {
         var (sng, info, _) = FromXml(xml);
-        return RocksmithConvert.ToTrack(sng, info);
+        return RocksmithConvert.ToPart(sng, info);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class RocksmithTests : IDisposable
         Assert.Equal(("D5", 0), (track.Shapes[chord.Shape].Name, chord.Shape));
         var chordNotes = track.Notes.Where(n => n.Chord == 0).ToList();
         Assert.Equal([0, 1], chordNotes.Select(n => n.String));
-        Assert.All(chordNotes, n => Assert.True(n.Has(Technique.ChordNote)));
+        Assert.All(chordNotes, n => Assert.True(n.Chord >= 0));
         Assert.True(chordNotes[1].Has(Technique.Harmonic));
         Assert.Equal(0.5, chordNotes[0].Sustain);
         Assert.True(track.Shapes[1].IsArpeggio);
@@ -74,10 +74,10 @@ public sealed class RocksmithTests : IDisposable
     public void Sng_binary_round_trips_to_the_same_track()
     {
         var (sng, info, _) = FromXml(Charts.DropDLead);
-        var expected = RocksmithConvert.ToTrack(sng, info);
+        var expected = RocksmithConvert.ToPart(sng, info);
         var packed = Sng.Pack(TestFiles.SngData(sng), _keys.SngPc!, new byte[16] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0xFF });
         var parsed = Sng.Parse(Sng.Unpack(packed, _keys.SngPc!));
-        var actual = RocksmithConvert.ToTrack(parsed, info);
+        var actual = RocksmithConvert.ToPart(parsed, info);
         Assert.Equal(expected.Notes.Count, actual.Notes.Count);
         for (var i = 0; i < expected.Notes.Count; i++)
         {

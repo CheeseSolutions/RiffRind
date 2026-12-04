@@ -46,7 +46,7 @@ internal sealed class ReferenceScreen : IScreen
         _pages = [shell.T("reference.chords"), shell.T("reference.scales"), shell.T("reference.intervals"), shell.T("reference.keys")];
         _kinds = [.. ChordQuality.All.Select(q => q.Suffix.Length == 0 ? shell.T("reference.kind.major") : q.Suffix == "m" ? shell.T("reference.kind.minor") : q.Suffix)];
         _scales = [.. Reference.Scales.Select(s => Reference.Title(s.Name))];
-        _shapes = [shell.T("reference.wholeneck"), .. Enumerable.Range(1, 5).Select(i => $"{shell.T("reference.shape")} {i}")];
+        _shapes = [shell.T("reference.wholeneck"), .. Enumerable.Range(1, 5).Select(i => shell.T("reference.shape", ("n", i)))];
         _labels = [shell.T("reference.degrees"), shell.T("reference.names")];
         _strings = [.. Enumerable.Range(0, _context.Strings).Select(_context.StringName)];
         _frets = [.. Enumerable.Range(0, 13).Select(f => f.ToString(System.Globalization.CultureInfo.InvariantCulture))];
@@ -105,8 +105,8 @@ internal sealed class ReferenceScreen : IScreen
         // The figures.
         var x = content.X + left + 24;
         var area = new RectF(x, content.Y, content.Right - x, content.H);
-        var palette = ShellContext.PaletteOf(_shell.App.Settings.ProfileOf(0));
-        var onTop = _shell.App.Settings.ProfileOf(0).View.Guitar.LowStringOnTop;
+        var palette = ShellContext.PaletteOf(_shell.App.Settings.Roster.ProfileOf(0));
+        var onTop = _shell.App.Settings.Roster.ProfileOf(0).View.Guitar.LowStringOnTop;
         var now = audition.Time - _shell.App.Session.OutputLatency;
         var y = area.Y + 10;
         foreach (var figure in new[] { _top, _bottom })
@@ -157,21 +157,21 @@ internal sealed class ReferenceScreen : IScreen
                     var shape = ScaleShapes.For(c.Tuning, _root, scale.Intervals)[_shape - 1];
                     // A major scale's shapes carry their CAGED letter; the pentatonic in a minor scale starts on the G shape's place.
                     var letter = scale.Intervals.Length == 7 ? shape.Caged(c.Tuning, scale.IsMinor ? 4 : 0) : null;
-                    facts.Add($"{_shell.T("reference.frets")}: {shape.LowFret}–{shape.HighFret}" + (letter is null ? "" : $" · {letter} {_shell.T("reference.cagedshape")}"));
+                    facts.Add(_shell.T("reference.frets", ("low", shape.LowFret), ("high", shape.HighFret)) + (letter is null ? "" : " · " + _shell.T("reference.cagedshape", ("letter", letter))));
                 }
                 _facts = [.. facts];
                 break;
             }
             case Page.Intervals:
             {
-                _heading = $"{c.NoteName(_string, _fret)} · {_shell.T("reference.intervals")}";
+                _heading = _shell.T("reference.intervals.of", ("note", c.NoteName(_string, _fret)));
                 var map = Reference.IntervalMap(c, _string, _fret);
                 // The interval chosen to hear stands out.
                 var chosenName = Reference.IntervalName(_interval + 1);
                 _top = map with { Dots = [.. map.Dots.Select(d => d.Label == chosenName ? d with { Kind = DotKind.Answer } : d)] };
                 _bottom = null;
                 _intervalSound = Reference.IntervalSound(_b, _string, _fret, _interval + 1);
-                _facts = [$"{chosenName}: {Reference.IntervalLongName(_interval + 1)}, {_interval + 1} {_shell.T("reference.halfsteps")}"];
+                _facts = [_shell.T("reference.halfsteps", ("name", chosenName), ("interval", Reference.IntervalLongName(_interval + 1)), ("n", _interval + 1))];
                 break;
             }
             case Page.Keys:

@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Ui.Guitar;
 using Fretbuzz.Views.Guitar;
 using Fretbuzz.Charts.Guitar;
@@ -30,8 +31,12 @@ using Fretbuzz.Views;
 // Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
-var folder = args.FirstOrDefault(a => !a.StartsWith("--") && !IsValueOf(a))
-    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
+// The folder comes first or not at all: anything later that isn't a flag is a flag's value (a number after --from
+// was once taken for the folder and created).
+// (A still is the same every time: the ring that leaves a waited-for note stands.)
+ViewStills.RingPhase = 0.5f;
+var folder = args.Length > 0 && !args[0].StartsWith("--") ? args[0]
+    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
 var only = Value("--only");
 var size = (Value("--size") ?? "1280x720").Split('x');
 int width = int.Parse(size[0]), height = int.Parse(size[1]);
@@ -41,11 +46,6 @@ string? Value(string name)
 {
     var i = Array.IndexOf(args, name);
     return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-}
-bool IsValueOf(string a)
-{
-    var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening";
 }
 
 if (only == "learn")
@@ -133,7 +133,10 @@ if (Value("--song") is { } songPath)
     look.Apply(options);
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
-    var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
+    // (Through the game's own way to a chart, so that what a player's gear changes is in what is measured here.)
+    var played = Fretbuzz.Charts.ChartFactory.Make(song, track, new Fretbuzz.Charts.PlayedBy(Guitar: new(
+        Plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
+        ScaleMm: look.Neck.ScaleLengthMm)));
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
     {
@@ -226,9 +229,9 @@ foreach (var group in groups)
         if (!charts.TryGetValue((look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet), out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet)] = chart = new GuitarChart(song, song.GuitarParts()[0],
-                plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
-                scaleLength: look.Neck.ScaleLengthMm, strings: look.StringSet);
+            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet)] = chart = Fretbuzz.Charts.ChartFactory.Make(song, song.GuitarParts()[0], new Fretbuzz.Charts.PlayedBy(Guitar: new(
+                Plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
+                ScaleMm: look.Neck.ScaleLengthMm, Strings: look.StringSet)));
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

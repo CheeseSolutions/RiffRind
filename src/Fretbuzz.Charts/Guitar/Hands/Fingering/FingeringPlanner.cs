@@ -43,8 +43,11 @@ public static partial class FingeringPlanner
         var path = planning.Path(null);
         if (planning.Figures(path) is { } figures) path = planning.Path(figures);
         var fingering = planning.Result(path);
+        // The plan's later stages, each reading the ones before: what the strings ask of these fingers, what the
+        // hand does about it (the intent gives the load its helpers), which way each bent string goes.
         fingering.Load = new HandLoad(notes, fingering, forces);
         fingering.Intent = HandIntent.Of(notes, fingering, nextOnString, strings);
+        fingering.Bends(HandIntent.BendDirections(notes, fingering, strings));
         return fingering;
     }
 

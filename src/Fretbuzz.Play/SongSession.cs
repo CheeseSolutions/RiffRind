@@ -45,10 +45,10 @@ public sealed class SongSession : IDisposable
 
     /// <summary>
     /// Makes <paramref name="song"/> the current song (stops the previous one). Its audio plays through the engine.
-    /// <paramref name="tracks"/>: the track each player plays (null: one player on the song's default part).
+    /// <paramref name="parts"/>: what each player plays and what their chart is prepared for, one per place on the
+    /// screen. Who plays what is decided by whoever opens the song: the session has no default of its own.
     /// </summary>
-    /// <param name="players">What each player's chart is prepared for (<see cref="PlayedBy"/>; missing: anyone).</param>
-    public void Open(LibraryEntry entry, Song song, IReadOnlyList<int>? tracks = null, IReadOnlyList<PlayedBy?>? players = null)
+    public void Open(LibraryEntry entry, Song song, IReadOnlyList<PartChoice> parts)
     {
         if (!ReferenceEquals(Song, song))
         {
@@ -64,36 +64,28 @@ public sealed class SongSession : IDisposable
                         Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
                     };
             }
-            Clock ??= new SilentClock(song.Length);
+            // (Without audio nothing comes before the first note: the clock starts early enough to get ready for it.)
+            LeadIn = Clock is null ? Math.Clamp(LoopLeadIn - (song.Parts.Min(p => p.Start) ?? LoopLeadIn), 0, LoopLeadIn) : 0;
+            Clock ??= new SilentClock(song.Length, LeadIn);
             Clock.Speed = _speed;
         }
-        SetParts(tracks ?? [DefaultTrack(song)], players);
-    }
-
-    /// <summary>The first lead part (<paramref name="bass"/>: the first bass part), else the first part; −1 without tracks.</summary>
-    public static int DefaultTrack(Song song, bool bass = false)
-    {
-        var wanted = song.Parts.FindIndex(t => !t.IsAlternate && (bass ? t.Role == PartRole.Bass : t.Role == PartRole.Lead));
-        if (wanted < 0 && !bass) wanted = song.Parts.FindIndex(t => t.Role != PartRole.Bass);
-        return wanted >= 0 ? wanted : song.Parts.Count > 0 ? 0 : -1;
+        SetParts(parts);
     }
 
     /// <summary>
-    /// The track each player plays, and what their chart is prepared for (missing: anyone). Players on the same
-    /// track for whom that is the same share one chart; unknown tracks are left out.
+    /// The part each player plays (<see cref="Open"/>). Players on the same part for whom the chart is prepared
+    /// alike share one chart.
     /// </summary>
-    public void SetParts(IReadOnlyList<int> tracks, IReadOnlyList<PlayedBy?>? players = null)
+    public void SetParts(IReadOnlyList<PartChoice> choices)
     {
         var parts = new List<SongPart>();
         if (Song is { } song)
-            for (var k = 0; k < tracks.Count; k++)
+            for (var k = 0; k < choices.Count; k++)
             {
-                var index = tracks[k];
-                if (index < 0 || index >= song.Parts.Count) index = DefaultTrack(song);
-                if (index < 0) break;
-                var player = players is not null && k < players.Count && players[k] is { } given ? given : PlayedBy.Anyone;
+                var (index, player) = (choices[k].Part, choices[k].Player ?? PlayedBy.Anyone);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)song.Parts.Count, nameof(choices));
                 var track = song.Parts[index];
-                var chart = Parts.Concat(parts).FirstOrDefault(p => p.TrackIndex == index && ReferenceEquals(p.Track, track) && p.Chart.PlayedBy == player)?.Chart
+                var chart = Parts.Concat(parts).FirstOrDefault(p => p.PartIndex == index && ReferenceEquals(p.Part, track) && p.Chart.PlayedBy == player)?.Chart
                     ?? ChartFactory.Make(song, track, player);
                 parts.Add(new SongPart(k, index, track, chart));
             }
@@ -129,7 +121,14 @@ public sealed class SongSession : IDisposable
     }
 
     /// <summary>Jumps to a chart time.</summary>
-    public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(0, chartTime + (Song?.Audio?.Offset ?? 0)));
+    public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(-LeadIn, chartTime + (Song?.Audio?.Offset ?? 0)));
+
+    /// <summary>Back to where the song begins: its top, or its <see cref="LeadIn"/> before that.</summary>
+    public void ToStart() => Clock?.Seek(-LeadIn);
+
+    /// <summary>How long before its start a song without audio begins (seconds; the time is negative until then):
+    /// what is missing of <see cref="LoopLeadIn"/> before its first note. 0 with audio.</summary>
+    public double LeadIn { get; private set; }
 
     /// <summary>
     /// Jumps to an audio time, as the player asks for it (a step back, the position slider): while a stretch repeats
@@ -148,9 +147,9 @@ public sealed class SongSession : IDisposable
         get
         {
             var duration = Duration;
-            if (Loop is not { } loop) return (0, duration);
+            if (Loop is not { } loop) return (-LeadIn, duration);
             var offset = Song?.Audio?.Offset ?? 0;
-            var from = Math.Max(0, loop.Start - LoopLeadIn + offset);
+            var from = Math.Max(-LeadIn, loop.Start - LoopLeadIn + offset);
             var to = loop.End - 0.5 + offset;
             if (duration > 0) to = Math.Min(to, duration);
             return (from, Math.Max(from, to));
@@ -199,7 +198,7 @@ public sealed class SongSession : IDisposable
 
     public double Duration => Math.Max(Clock?.Duration ?? 0, Song?.Length ?? 0);
 
-    private (LibraryEntry Entry, Song Song, int[] Tracks, double Position)? _resume;
+    private (LibraryEntry Entry, Song Song, PartChoice[] Parts, double Position)? _resume;
 
     /// <summary>
     /// Plays a click track through the engine instead of the song (calibration). The song is remembered and
@@ -214,7 +213,7 @@ public sealed class SongSession : IDisposable
     /// <param name="seconds">The audio's length, if known before it is opened (0: not).</param>
     public SongPlayer? StartAudio(Func<IAudioReader> open, double seconds = 0)
     {
-        if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => p.TrackIndex)], AudioTime);
+        if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => new PartChoice(p.PartIndex, p.Chart.PlayedBy))], AudioTime);
         Close();
         _stream ??= _engine.OpenSongStream(48000);
         if (_stream is null) return null;
@@ -228,7 +227,7 @@ public sealed class SongSession : IDisposable
         if (Song is null) Close();
         if (_resume is not { } r) return;
         _resume = null;
-        Open(r.Entry, r.Song, r.Tracks);
+        Open(r.Entry, r.Song, r.Parts);
         Clock?.Seek(r.Position);
     }
 
@@ -251,4 +250,7 @@ public sealed class SongSession : IDisposable
 }
 
 /// <summary>What one player plays of the song: a track and its prepared chart.</summary>
-public sealed record SongPart(int Player, int TrackIndex, Part Track, Chart Chart);
+public sealed record SongPart(int Player, int PartIndex, Part Part, Chart Chart);
+
+/// <summary>What a player plays of a song: the part (an index into <see cref="Song.Parts"/>) and what their chart is prepared for (null: anyone).</summary>
+public readonly record struct PartChoice(int Part, PlayedBy? Player = null);

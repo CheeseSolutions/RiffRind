@@ -83,11 +83,7 @@ public static class GuitarSynth
         var voice = new Voice(sampleRate);
         var busy = new List<(int String, int From, int To)>();
         // A note tied from the one before it on its string (a slide's landing) isn't picked again: the string goes on.
-        var tied = new bool[notes.Length];
-        for (var i = 0; i < notes.Length; i++)
-            if (notes[i].Has(Technique.LinkNext))
-                for (var j = i + 1; j < notes.Length; j++)
-                    if (notes[j].String == notes[i].String && notes[j].Time > notes[i].Time + 1e-4) { tied[j] = true; break; }
+        var tied = Array.ConvertAll(GuitarPart.TiedFrom(notes), from => from >= 0);
         for (var i = 0; i < notes.Length; i++)
         {
             var note = notes[i];
@@ -109,7 +105,7 @@ public static class GuitarSynth
             {
                 var next = notes.Skip(i + 1).FirstOrDefault(x => x.String == note.String && x.Time > note.Time + 1e-4);
                 var gap = next.Time > note.Time ? next.Time - note.Time : double.MaxValue;
-                (stop, release) = (note.Time + Math.Min(GuitarNote.StaccatoHold, gap / 2), LetGo);
+                (stop, release) = (note.StaccatoEnd(gap), LetGo);
             }
             // Never before the stretch: a note right at its start jittered earlier would be lost (a lesson's first note).
             var start = Math.Max(from, note.Time + Strum(track, notes, i) + (random.NextDouble() * 2 - 1) * 0.004);
@@ -208,9 +204,9 @@ public static class GuitarSynth
         var note = notes[index];
         if (note.Chord < 0) return 0;
         int below = 0, count = 0;
-        for (var j = index; j >= 0 && Math.Abs(notes[j].Time - note.Time) < 1e-4; j--) { count++; if (notes[j].String < note.String) below++; }
+        for (var j = index; j >= 0 && Part.StruckTogether(note.Time, notes[j].Time); j--) { count++; if (notes[j].String < note.String) below++; }
         var next = index + 1;
-        for (; next < notes.Length && Math.Abs(notes[next].Time - note.Time) < 1e-4; next++) count++;
+        for (; next < notes.Length && Part.StruckTogether(note.Time, notes[next].Time); next++) count++;
         var until = next < notes.Length ? notes[next].Time - note.Time : double.MaxValue;
         var up = note.Chord < track.Chords.Count && (track.Chords[note.Chord].Style & ChordStyle.StrumUp) != 0;
         var rank = up ? count - 1 - below : below;

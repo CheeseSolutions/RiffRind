@@ -103,7 +103,7 @@ public sealed partial class HandIntent
             var kept = false;
             for (var f = 0; f < 4 && !kept; f++)
                 foreach (var hold in holds[f])
-                    if (!hold.Supports && hold.Note >= 0 && hold.Start < depart && hold.EndFret == hold.Fret && Math.Min(hold.End, hold.Cut) > first + Touch) { kept = true; break; }
+                    if (!hold.Supports && hold.Note >= 0 && hold.Start < depart && hold.EndFret == hold.Fret && hold.Until > first + Touch) { kept = true; break; }
             if (kept) continue;
             for (var f = 0; f < 4; f++)
                 {
@@ -122,12 +122,12 @@ public sealed partial class HandIntent
                     if (hold.End > shift.Time - GuitarChart.Together && hold.EndFret != hold.Fret) continue;
                     // (Unless its next note is elsewhere and soon: then it goes with the hand.)
                     var leaves = h + 1 < holds[f].Count && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start - shift.Time <= Idle;
-                    if (Math.Abs(hold.EndFret - (shift.Fret + f)) <= 1 && !leaves) continue;
+                    if (Math.Abs(hold.EndFret - FretHand.Home(shift.Fret, f + 1)) <= 1 && !leaves) continue;
                     // A finger that played last before the shift and plays first after it, on the same string, stays on
                     // it and glides there with the hand: the guide finger.
                     if (h + 1 < holds[f].Count && last >= 0 && hold.Note >= 0 && notes[hold.Note].Time >= notes[last].Time - GuitarChart.Together
                         && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start <= first + GuitarChart.Together
-                        && hold.Start < depart && hold.EndFret == hold.Fret && hold.Wire == 0 && holds[f][h + 1].Wire == 0
+                        && hold.Start < depart && hold.EndFret == hold.Fret && !hold.OnWire && !holds[f][h + 1].OnWire
                         && hold.Across < 0.5f && holds[f][h + 1].Across < 0.5f && Math.Abs(holds[f][h + 1].String - hold.String) < 0.5f)
                     {
                         var arrive = Math.Min(holds[f][h + 1].Start - Strike, Math.Max(over.To, depart + Travel(holds[f][h + 1].Fret - hold.EndFret, 0)));
@@ -135,7 +135,7 @@ public sealed partial class HandIntent
                     }
                     // (One that has let go already waits where it is: it goes when the hand goes.)
                     // (At the first shift that takes it along: a later one doesn't keep it back.)
-                    if (hold.Start < depart && (hold.Leave == double.MinValue || depart < hold.Leave)) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = depart, Land = over.To };
+                    if (hold.Start < depart && (!hold.Shifts || depart < hold.Leave)) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart), Leave = depart, Land = over.To };
                     else if (hold.Start < depart) holds[f][h] = hold with { Cut = Math.Min(hold.Cut, depart) };
                 }
         }
@@ -221,7 +221,7 @@ public sealed partial class HandIntent
             {
                 var (before, hold) = (list[h - 1], list[h]);
                 if (hold.Hammered || hold.Supports || Math.Abs(hold.String - before.String) < 0.5f) continue;
-                if (hold.Start - Math.Min(before.End, before.Cut) < AcrossNeeds) continue;
+                if (hold.Start - before.Until < AcrossNeeds) continue;
                 list[h] = hold with { Early = hold.Early + AcrossStrings };
             }
     }

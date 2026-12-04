@@ -45,16 +45,16 @@ public sealed class GuitarNavigator : IDisposable
         var input = _seat;
         ref readonly var status = ref _engine.Status;
         var rate = (int)status.SampleRate;
-        if (!Enabled || _seat >= _settings.Seats.Count || !_settings.Seats[_seat].Profile.Guitar.Navigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
+        if (!Enabled || _seat >= _settings.Roster.Seats.Count || !_settings.Roster.Seats[_seat].Profile.Guitar.Navigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
 
-        var gear = _settings.Seats[_seat].Gear;
+        var gear = _settings.Roster.Seats[_seat].Gear;
         var tuning = _settings.Machine.TuningOf(gear).Strings;
         if (_tap is null || input != _input || rate != _rate || !tuning.AsSpan().SequenceEqual(_strings))
         {
             Close();
             var now = Environment.TickCount64 / 1000.0;
             if (now < _retryAt) return;
-            _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input)));
+            _tap = _engine.Engine.OpenTap(TapSpec.Listening(input));
             if (_tap is null) { _retryAt = now + 1; return; } // every tap is in use: try again in a moment
             _input = input;
             _rate = rate;

@@ -13,6 +13,14 @@ internal readonly struct NoteLook
     public const double WrongFlash = 0.6;
     /// <summary>How long a verdict's effect plays at the now line, and how often a ring leaves the note the song waits for (seconds).</summary>
     public const double Effect = 0.45, RingPeriod = 1.1;
+
+    /// <summary>
+    /// How far (0..1) the ring leaving the note to play has got: it goes by the wall clock, because the song's own
+    /// time stands while it waits. <see cref="ViewStills.RingPhase"/> pins it, so that a still is the same every time.
+    /// </summary>
+    public static float RingPhase => ViewStills.RingPhase ??
+        (float)(System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency % RingPeriod / RingPeriod);
+
     /// <summary>How long a note stays at the now line once its time has passed: when nothing judges it, and while its verdict is still due.</summary>
     public const double Linger = 0.12, Wait = 0.35;
 

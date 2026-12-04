@@ -22,22 +22,25 @@ internal static class AppWindow
         public bool ToggleFullscreen;
         /// <summary>When an event happened (<see cref="KeyTimes.TimeOf"/>).</summary>
         public KeyTimes? Times;
+        /// <summary>The mouse is nobody's: while pictures are taken for comparison (FRETBUZZ_STILLS,
+        /// FRETBUZZ_SCREENSHOT), a pointer that happens to rest over the window must not light a button up.</summary>
+        public bool IgnorePointer;
 
         public void Handle(in InputEvent e)
         {
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
             // While notes are played on the computer's keys, the rows' keys are notes and nobody else's.
+            if (IgnorePointer && e.Kind is InputKind.PointerMove or InputKind.PointerDown or InputKind.PointerUp or InputKind.PointerLeave) return;
             if (Times is not null && notes.Handle(e, Times.TimeOf(e))) return;
             screens.Handle(e);
         }
     }
 
-    /// <param name="startScreen">--screen: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</param>
-    /// <param name="seek">--seek: where the first opened song starts (seconds).</param>
-    public static void Run(AppHost app, string? startScreen, double? seek)
+    /// <summary>The window with the screens. <see cref="StartOptions.Screen"/> is one of: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</summary>
+    public static void Run(AppHost app, StartOptions options)
     {
-        var vsync = Environment.GetEnvironmentVariable("FRETBUZZ_VSYNC") != "0";
-        using var window = new GameWindow("Fretbuzz", 1280, 720, vsync);
+        var startScreen = options.Screen;
+        using var window = new GameWindow("Fretbuzz", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
@@ -47,9 +50,12 @@ internal static class AppWindow
         ui.Clipboard = static () => GameWindow.ClipboardText;
         var screens = new ScreenStack();
         var pcKeys = new Keyboard.PcKeyboard();
-        var events = new Events(ui.Input, pcKeys);
+        var events = new Events(ui.Input, pcKeys)
+        {
+            IgnorePointer = options.TakesPictures,
+        };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = seek };
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
@@ -71,14 +77,14 @@ internal static class AppWindow
         }
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
-        if (startScreen is "studio" or "tone") screens.Push(new StudioScreen(shell));
+        if (startScreen == "studio") screens.Push(new StudioScreen(shell));
         if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
         if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
         if (startScreen == "gear") screens.Push(new GearScreen(shell));
         if (startScreen == "look")
         {
             screens.Push(new ProfilesScreen(shell));
-            var seated = app.Settings.Seats.Count > 0 ? app.Settings.Seats[0] : null;
+            var seated = app.Settings.Roster.Seats.Count > 0 ? app.Settings.Roster.Seats[0] : null;
             var lookGear = seated?.Gear ?? app.Settings.Machine.Gears.FirstOrDefault();
             screens.Push(Panels.InstrumentUi.LookScreen(lookGear?.Instrument.Kind ?? Music.InstrumentKind.Guitar, shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, lookGear?.Id));
         }
@@ -101,7 +107,7 @@ internal static class AppWindow
         var notices = new Notices(app, ui);
         // FRETBUZZ_STILLS=<folder>[;<lesson id prefix>]: every lesson step with a figure, one still each, then quit
         // (tools/Fretbuzz.Shots --only learn).
-        var stills = Environment.GetEnvironmentVariable("FRETBUZZ_STILLS") is { Length: > 0 } stillsOf ? new LessonStills(shell, stillsOf) : null;
+        var stills = options.Stills is { } stillsOf ? new LessonStills(shell, stillsOf) : null;
         // Every seat's guitar presses buttons.
         var guitars = new GuitarNavigator[EngineAbi.MaxInputs];
         for (var k = 0; k < guitars.Length; k++) guitars[k] = new GuitarNavigator(app.Engine, app.Settings, k);
@@ -111,7 +117,7 @@ internal static class AppWindow
         IReadOnlyList<int>? namedStrings = null; // the open strings the hint bar's names are for
         string[]? stringNames = null;
         var background = ui.Theme.Background;
-        AppLoop.Run(window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
+        AppLoop.Run(options, window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
         {
             app.Update();
             shell.Update(dt);
@@ -161,7 +167,7 @@ internal static class AppWindow
             {
                 var guitar = guitars[k];
                 // (Only an instrument that is listened to has strings to pluck.)
-                guitar.Enabled = listen && k < app.Settings.Seats.Count && Instruments.Of(app.Settings.Seats[k].Gear).ListenedTo;
+                guitar.Enabled = listen && k < app.Settings.Roster.Seats.Count && Instruments.Of(app.Settings.Roster.Seats[k].Gear).ListenedTo;
                 plucked.Clear();
                 guitar.Update(plucked);
                 foreach (var s in plucked)
@@ -180,8 +186,8 @@ internal static class AppWindow
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;
             // The menus are shared: the colour-blind palette as soon as anyone playing needs it.
-            var palette = app.Settings.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
-            foreach (var seat in app.Settings.Seats)
+            var palette = app.Settings.Roster.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
+            foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
@@ -219,7 +225,7 @@ internal static class AppWindow
             if (Changed(ref _songError, app.Session.Error) is { } song) ui.Toast($"{ui.Strings["toast.song.audio"]}: {song}", ToastKind.Error, 8);
 
             // A gear plugged in or pulled out; the output unplugged and back (the engine reconnects by itself).
-            var seats = app.Settings.Seats;
+            var seats = app.Settings.Roster.Seats;
             if (_seats is not null)
             {
                 foreach (var seat in seats)

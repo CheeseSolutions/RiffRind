@@ -42,7 +42,7 @@ public sealed class EngineSessionTests : IDisposable
         _stopping.Clear();
         _engine.Params.Clear(); // a start sends every level
         _settings.Set(_settings.Machine with { OutputVolumeDb = -20, Mute = true, SongFolders = ["/songs"] });
-        _settings.Set(_settings.Seats[0].Gear.WithGain(6));
+        _settings.Set(_settings.Roster.Seats[0].Gear.WithGain(6));
         Assert.Single(_engine.Starts);
         Assert.Empty(_stopping);
         Assert.Equal([(ParamId.OutputVolumeDb, 0, -20f), (ParamId.Mute, 0, 1f), (ParamId.InputGainDb, 0, 6f)], _engine.Params);
@@ -55,9 +55,9 @@ public sealed class EngineSessionTests : IDisposable
         var gear = _settings.AddGear("", 0);
         _settings.Set(gear.OnInput("mic", gear.Audio.Channel));
         Assert.Equal(2, _engine.Starts.Count);
-        _settings.AddPlayer(_settings.AddProfile().Id);
+        _settings.Roster.AddPlayer(_settings.AddProfile().Id);
         Assert.Equal(2, _engine.Starts[^1].InputCount);
-        Assert.Equal(["Player 1", "Player 2"], _settings.Seats.Select(s => s.Profile.Name));
+        Assert.Equal(["Player 1", "Player 2"], _settings.Roster.Seats.Select(s => s.Profile.Name));
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class EngineSessionTests : IDisposable
         Assert.Empty(_engine.Starts);
         _session.Start();
         _engine.Params.Clear();
-        _settings.Set(_settings.Seats[0].Profile with { Detection = false });
+        _settings.Set(_settings.Roster.Seats[0].Profile with { Detection = false });
         Assert.Single(_engine.Starts);
         Assert.Empty(_engine.Params);
     }
@@ -87,9 +87,9 @@ public sealed class EngineSessionTests : IDisposable
     [Fact]
     public void Apply_levels_sends_every_level()
     {
-        _settings.Set(_settings.Seats[0].Gear.WithGain(3));
+        _settings.Set(_settings.Roster.Seats[0].Gear.WithGain(3));
         _settings.Set(_settings.AddGear("mic", 0).WithGain(-3));
-        _settings.AddPlayer(_settings.AddProfile().Id);
+        _settings.Roster.AddPlayer(_settings.AddProfile().Id);
         _settings.Set(_settings.Machine with { OutputVolumeDb = -6 });
         _engine.Params.Clear();
         _session.ApplyLevels();
@@ -100,19 +100,19 @@ public sealed class EngineSessionTests : IDisposable
     public void A_known_cable_plugged_in_is_there_for_the_next_player_and_a_frozen_table_waits()
     {
         _session.Start();
-        _settings.SeatsFrozen = true; // a song is being played
-        _settings.SetInputs([("cable", "Cable"), ("usb-rocksmith", "Rocksmith Guitar Adapter")]);
+        _settings.Roster.SeatsFrozen = true; // a song is being played
+        _settings.Roster.SetInputs([("cable", "Cable"), ("usb-rocksmith", "Rocksmith Guitar Adapter")]);
         Assert.Single(_engine.Starts);
-        Assert.Single(_settings.Seats);
-        _settings.SeatsFrozen = false;
+        Assert.Single(_settings.Roster.Seats);
+        _settings.Roster.SeatsFrozen = false;
         // Its gear is there; it is played once a player joins.
-        Assert.Single(_settings.Seats);
-        _settings.AddPlayer(_settings.AddProfile().Id);
+        Assert.Single(_settings.Roster.Seats);
+        _settings.Roster.AddPlayer(_settings.AddProfile().Id);
         Assert.Equal(2, _engine.Starts[^1].InputCount);
-        Assert.True(_settings.Seats[1].Gear.Auto);
+        Assert.True(_settings.Roster.Seats[1].Gear.Auto);
 
         // Pulled out again: its seat goes, its gear stays.
-        _settings.SetInputs([("cable", "Cable")]);
+        _settings.Roster.SetInputs([("cable", "Cable")]);
         Assert.Equal(1, _engine.Starts[^1].InputCount);
         Assert.Equal(2, _settings.Machine.Gears.Count);
     }

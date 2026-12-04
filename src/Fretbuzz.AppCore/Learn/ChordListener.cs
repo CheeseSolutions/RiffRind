@@ -36,11 +36,11 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
             engine.Stopping += OnStopping; // the tap goes with the stream
         }
         var rate = engine.Status.SampleRate;
-        if (!engine.IsRunning || rate <= 0 || seat >= settings.Seats.Count) { Close(); return; }
+        if (!engine.IsRunning || rate <= 0 || seat >= settings.Roster.Seats.Count) { Close(); return; }
         if (_tap is null || rate != _rate)
         {
             Close();
-            _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(seat)));
+            _tap = engine.Engine.OpenTap(TapSpec.Listening(seat));
             _rate = rate;
             if (_tap is null) return;
         }

@@ -96,10 +96,10 @@ public sealed unsafe class DriftCompensator : IDisposable
     public void Push(ReadOnlySpan<float> samples, long arrivalNs)
     {
         _pushed += _ring.Write(samples);
-        Volatile.Write(ref _seq, _seq + 1);          // odd: writing
+        SeqLock.Turn(ref _seq);
         Volatile.Write(ref _stampPushed, _pushed);
         Volatile.Write(ref _stampNs, arrivalNs);
-        Volatile.Write(ref _seq, _seq + 1);
+        SeqLock.Turn(ref _seq);
     }
 
     public void Push(ReadOnlySpan<float> samples) => Push(samples, Monotonic.NowNs());
@@ -107,13 +107,13 @@ public sealed unsafe class DriftCompensator : IDisposable
     /// <summary>Input frames buffered at <paramref name="nowNs"/>, counting those accrued since the last push.</summary>
     private double MeasureFill(long nowNs)
     {
-        long seq, pushed, stampNs;
+        long stamp, pushed, stampNs;
         do
         {
-            seq = Volatile.Read(ref _seq);
+            stamp = SeqLock.Begin(ref _seq);
             pushed = Volatile.Read(ref _stampPushed);
             stampNs = Volatile.Read(ref _stampNs);
-        } while ((seq & 1) != 0 || seq != Volatile.Read(ref _seq));
+        } while (!SeqLock.Same(ref _seq, stamp));
         // Accrued part capped at a reasonable block: a stalled input must show up as an emptying buffer.
         var accrued = Math.Clamp((nowNs - stampNs) * 1e-9 * _inputRate, 0, 2 * TargetFill);
         return pushed - _read + accrued + (_bufferCount - _position - HalfTaps);

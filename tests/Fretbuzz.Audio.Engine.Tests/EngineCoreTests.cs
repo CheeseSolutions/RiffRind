@@ -15,6 +15,7 @@ public unsafe class EngineCoreTests
         for (var k = 0; k < EngineAbi.MaxInputs; k++) EngineCore.SetParam(ParamId.InputGainDb, k, 0);
         EngineCore.SetParam(ParamId.OutputVolumeDb, 0, 0);
         EngineCore.SetParam(ParamId.Mute, 0, 0);
+        EngineCore.ClearInputs();
         EngineCore.OnStart(1);
         for (var k = 0; k < EngineAbi.MaxInputs; k++) EngineCore.SetChain(k, new ChainSpec());
     }
@@ -599,6 +600,9 @@ public unsafe class EngineCoreTests
         {
             Assert.Equal((-1, 0, -1), (EngineCore.BackendInputOf(0), EngineCore.BackendInputOf(1), EngineCore.BackendInputOf(2)));
             Assert.Equal(2, Status().InputCount);
+            // A backend that restarts itself (an ASIO driver reset) keeps the engine's inputs.
+            EngineCore.OnStart(1);
+            Assert.Equal((-1, 0, 2), (EngineCore.BackendInputOf(0), EngineCore.BackendInputOf(1), Status().InputCount));
             Array.Fill(_in, 0.25f); // what the backend captured
             EngineCore.SetParam(ParamId.InputGainDb, 0, -120); // the generated input's gain: nothing of the cable's
             Run();
@@ -626,6 +630,7 @@ public unsafe class EngineCoreTests
         finally
         {
             EngineCore.SetParam(ParamId.InputGainDb, 1, 0);
+            EngineCore.ClearInputs();
             EngineCore.OnStart(1);
         }
     }

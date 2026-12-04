@@ -51,6 +51,9 @@ public class ChartTheory
     /// it fits the notes, else worked out from them (<see cref="ChordNamer"/>), spelt in the key; "" when it has none.
     /// </summary>
     public string[] ChordNames { get; }
+    /// <summary>Per chord: what <see cref="ChordNames"/> names, as a symbol (root, quality, bass) for whoever counts
+    /// or compares chords instead of showing them; null when it has no name or the chart's word for it is no chord.</summary>
+    public ChordSymbol?[] Chords { get; }
     /// <summary>Per chord: its degree in the key at its time ("vi", "♭VII", "V7"); "" when it has no chord or key.</summary>
     public string[] ChordNumerals { get; }
     /// <summary>Single-note passages with their scales, in time order.</summary>
@@ -85,8 +88,9 @@ public class ChartTheory
         var chords = part.PitchChords();
         ChordNames = new string[chords.Length];
         ChordNumerals = new string[chords.Length];
+        Chords = new ChordSymbol?[chords.Length];
         for (var c = 0; c < chords.Length; c++)
-            (ChordNames[c], ChordNumerals[c]) = Label(chords[c], KeyAt(chords[c].Time));
+            (ChordNames[c], ChordNumerals[c], Chords[c]) = Label(chords[c], KeyAt(chords[c].Time));
 
         Phrases = FindPhrases(part, notes);
         Progressions = new string[_sections.Length];
@@ -118,16 +122,17 @@ public class ChartTheory
     }
 
     /// <summary>The name and numeral of one chord (see <see cref="ChordNames"/>).</summary>
-    private static (string Name, string Numeral) Label(PartChord chord, MusicalKey? key)
+    private static (string Name, string Numeral, ChordSymbol? Symbol) Label(PartChord chord, MusicalKey? key)
     {
-        if (chord.Pitches.Length == 0 && chord.Name.Length == 0) return ("", "");
+        if (chord.Pitches.Length == 0 && chord.Name.Length == 0) return ("", "", null);
         ReadOnlySpan<int> span = chord.Pitches;
         // A muted strum has no harmony to name; the chart may still call it something.
         ChordSymbol? symbol = ChordSymbol.Parse(chord.Name) is { } written && ChordNamer.Fits(written, span) ? written : null;
         if (symbol is null && !chord.Muted) symbol = ChordNamer.FromPitches(span);
-        if (symbol is not { } chordSymbol) return (chord.Name.Trim(), "");
+        // (Nothing fits the notes: the chart's own word stands, read as a chord where it is one.)
+        if (symbol is not { } chordSymbol) return (chord.Name.Trim(), "", ChordSymbol.Parse(chord.Name.Trim()));
         var name = key is { } inKey ? chordSymbol.Name(inKey) : chordSymbol.Name();
-        return (name, key is { } k && !chord.Muted ? k.Numeral(chordSymbol) : "");
+        return (name, key is { } k && !chord.Muted ? k.Numeral(chordSymbol) : "", chordSymbol);
     }
 
     /// <summary>
@@ -157,7 +162,7 @@ public class ChartTheory
         {
             // Notes struck together.
             var j = i;
-            while (j < notes.Length && notes[j].Time - notes[i].Time < 1e-4) j++;
+            while (j < notes.Length && Part.StruckTogether(notes[i].Time, notes[j].Time)) j++;
             var time = notes[i].Time;
             var chord = j - i > 2;
             for (var k = i; k < j && !chord; k++) chord = notes[k].Is(NoteTraits.InChord) && j - i > 1;
@@ -191,7 +196,7 @@ public class ChartTheory
         }
         var key = KeyAt(notes[run[0]].Time);
         // A part that says its scale (a lesson) is named by it.
-        var given = part.Scale is { } ps ? (Root: ps.Root, Scale: new Scale(ps.Name, ps.Intervals)) : ((int Root, Scale Scale)?)null;
+        var given = part.Scale is { } ps ? (ps.Root, ps.Scale) : ((int Root, Scale Scale)?)null;
         if ((given ?? ScaleFinder.Best(weights, key)) is not { } found) return null;
         var flats = key?.PrefersFlats ?? false;
         var name = $"{(key is { } k ? Harmony.Spell(k, found.Root) : Notes.PitchClass(found.Root, signs: true))} {found.Scale.Name}";

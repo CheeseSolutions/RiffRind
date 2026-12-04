@@ -60,7 +60,18 @@ public abstract unsafe class NativePlugin : IDisposable
     public bool Active { get; protected set; }
     public double SampleRate { get; protected set; }
     /// <summary>Why the plugin stopped (it reported an error), or null.</summary>
-    public string? Fault { get; protected set; }
+    public string? Fault => Volatile.Read(ref _failed) == 0 ? null
+        : _failedStatus == 0 ? $"{Name} reported a processing error" : $"{Name} reported a processing error ({_failedStatus})";
+    private int _failed, _failedStatus;
+    protected bool Failed => Volatile.Read(ref _failed) != 0;
+
+    /// <summary>Audio thread: the plugin's processing call failed (with the format's status, 0 when it has none).
+    /// The words are made when <see cref="Fault"/> is asked for, never here.</summary>
+    protected void FailProcessing(int status = 0)
+    {
+        _failedStatus = status;
+        Volatile.Write(ref _failed, 1);
+    }
     public abstract bool HasGui { get; }
     public bool GuiOpen { get; protected set; }
     /// <summary>Increments when the plugin's state changed (parameters, its own edits): time to save it.</summary>
@@ -130,7 +141,7 @@ public abstract unsafe class NativePlugin : IDisposable
         if (Active && sampleRate == SampleRate) return null;
         Deactivate();
         var error = DoActivate(sampleRate, MaxFrames);
-        if (error is null) { Active = true; SampleRate = sampleRate; Fault = null; }
+        if (error is null) { Active = true; SampleRate = sampleRate; Volatile.Write(ref _failed, 0); }
         return error;
     }
 
@@ -203,7 +214,7 @@ public abstract unsafe class NativePlugin : IDisposable
         NativePlugins.AudioThread = true;
         try
         {
-            if (_disposed || !Active || Fault is not null) return;
+            if (_disposed || !Active || Volatile.Read(ref _failed) != 0) return;
             Volatile.Write(ref _lastProcess, Stopwatch.GetTimestamp());
             if (Volatile.Read(ref _wantStop) != 0)
             {

@@ -88,10 +88,10 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _songs.Clear();
         var library = app.Songs;
         var (done, total) = library.Progress;
-        _songs.Add((library.Scanning ? $"{shell.T("songs.scanning")} {done} / {total}" : $"{shell.Songs.Count} {shell.T("songs.count")}", Tone.Text));
+        _songs.Add((library.Scanning ? shell.T("songs.scanning", ("done", done), ("total", total)) : shell.T("songs.count", ("n", shell.Songs.Count)), Tone.Text));
         _songs.Add(_keys ??= Keys());
         var errors = library.Errors;
-        if (errors.Count > 0) _songs.Add(($"{errors.Count} {shell.T("details.songs.failed")}", Tone.Warn));
+        if (errors.Count > 0) _songs.Add((shell.T("details.songs.failed", ("n", errors.Count)), Tone.Warn));
         // A file that only waits for the keys is not broken.
         foreach (var e in errors.Take(MaxListed)) _songs.Add(($"{Path.GetFileName(e.Path)}: {e.Message}", e.Blocked ? Tone.Dim : Tone.Warn));
         if (errors.Count > MaxListed) _songs.Add(($"... {errors.Count - MaxListed} more", Tone.Dim));
@@ -99,7 +99,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _plugins.Clear();
         var catalog = app.NativePlugins;
         var (scanned, toScan) = catalog.Progress;
-        _plugins.Add((catalog.Scanning ? $"{shell.T("settings.plugins.scanning")} {scanned} / {toScan}" : $"{catalog.Plugins.Count} {shell.T("settings.plugins.found")}", Tone.Text));
+        _plugins.Add((catalog.Scanning ? shell.T("settings.plugins.scanning", ("done", scanned), ("total", toScan)) : shell.T("settings.plugins.found", ("n", catalog.Plugins.Count)), Tone.Text));
         _plugins.Add(($"C# plugins: {app.Plugins.Folder}", Tone.Dim));
         if (!catalog.Scanning)
             foreach (var (path, error) in catalog.Errors.Take(MaxListed)) _plugins.Add(($"{Path.GetFileName(path)}: {error}", Tone.Warn));
@@ -145,7 +145,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         }
         else lines.Add(("Software round trip: waiting for the backend to report its latency...", Tone.Dim));
         var av = app.Settings.Machine.CurrentAv;
-        lines.Add(($"Song: output latency {app.Session.ReportedLatency * 1000:0.0} ms as reported, {av.AudioMs:+0;-0;0} ms measured on top; picture {av.VideoMs:0} ms ({(av.Input.Length > 0 ? av.Input : "not measured")})", Tone.Text));
+        lines.Add(($"Song: output latency {app.Session.ReportedLatency * 1000:0.0} ms as reported, {av.AudioMs:+0;-0;0} ms measured on top; picture {av.VideoMs:0} ms ({av.MeasuredBy switch { AppCore.OffsetSource.Guitar => "guitar", AppCore.OffsetSource.KeyPress => "keyboard", AppCore.OffsetSource.ByHand => "manual", _ => "not measured" }})", Tone.Text));
         if (app.Session.Underruns > 0) lines.Add(($"{app.Session.Underruns} frames of song audio arrived late", Tone.Warn));
 
         lines.Add(($"Callback: p99 {s.CallbackP99Us} µs, max {s.CallbackMaxUs} µs; worst finish {s.EndOffsetMaxUs} µs into a {s.Frames * 1e6 / rate:F0} µs cycle", Tone.Text));

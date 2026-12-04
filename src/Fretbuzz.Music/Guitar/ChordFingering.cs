@@ -36,15 +36,35 @@ public static class ChordFingerings
 {
     private const int HighestPosition = 12;
 
-    /// <summary>Up to <paramref name="count"/> fingerings, the easiest first, the others at other places on the neck.</summary>
-    public static IReadOnlyList<ChordFingering> For(ChordSymbol chord, Tuning tuning, int count = 3)
+    /// <summary>What a fret of span costs low on a guitar's neck, as a length (millimetres): a shape's span is
+    /// counted in these, so four frets weigh less where they are closer together.</summary>
+    private const double SpanUnit = 33;
+    /// <summary>What a shape costs for its most stretched pair of fingers at their limit (<see cref="HandReach.Strain"/> 1). [EST]</summary>
+    private const double Stretched = 1.5;
+    /// <summary>The ring and the little finger, which move least freely apart: this many strings between them are no
+    /// effort, each string further costs this much (the ring finger on the lowest string with the little finger on
+    /// the highest splays the hand, whatever the frets). [EST]</summary>
+    private const int SplayFree = 3;
+    private const double Splayed = 0.5;
+    /// <summary>A chord's fingers reach this much further than a pair does in passing (<see cref="HandReach.Fits"/>'s
+    /// slack): a shape is set and held, and the barre chords with the middle finger two frets from the index near
+    /// the nut (B♭ as x13331, B as x24442) are a millimetre or five past the pair's table. [EST]</summary>
+    private const double HeldSlack = 1.1;
+
+    /// <summary>
+    /// Up to <paramref name="count"/> fingerings, the easiest first, the others at other places on the neck.
+    /// <paramref name="reach"/>: the hand and the neck they are for (a medium hand on the tuning's instrument unless
+    /// said): what the fingering plan of a song counts with too, so a lesson's chord is held as a song's is.
+    /// </summary>
+    public static IReadOnlyList<ChordFingering> For(ChordSymbol chord, Tuning tuning, int count = 3, HandReach? reach = null)
     {
+        reach ??= HandReach.Of(tuning.Instrument);
         var n = tuning.StringCount;
         if (n == 0 || count <= 0) return [];
         var found = new List<(double Cost, ChordFingering Fingering)>();
         var frets = new int[n];
         var fingers = new int[n];
-        for (var position = 1; position <= HighestPosition; position++) Search(chord, tuning, position, 0, frets, fingers, found);
+        for (var position = 1; position <= HighestPosition; position++) Search(chord, tuning, reach, position, 0, frets, fingers, found);
         found.Sort((a, b) => a.Cost.CompareTo(b.Cost));
 
         var result = new List<ChordFingering>(count);
@@ -58,31 +78,31 @@ public static class ChordFingerings
         return result;
     }
 
-    private static void Search(ChordSymbol chord, Tuning tuning, int position, int s, int[] frets, int[] fingers, List<(double, ChordFingering)> found)
+    private static void Search(ChordSymbol chord, Tuning tuning, HandReach reach, int position, int s, int[] frets, int[] fingers, List<(double, ChordFingering)> found)
     {
         if (s == frets.Length)
         {
-            if (Cost(chord, tuning, position, frets, fingers) is { } cost) found.Add((cost, new ChordFingering([.. frets], [.. fingers])));
+            if (Cost(chord, tuning, reach, position, frets, fingers) is { } cost) found.Add((cost, new ChordFingering([.. frets], [.. fingers])));
             return;
         }
         frets[s] = -1;
-        Search(chord, tuning, position, s + 1, frets, fingers, found);
+        Search(chord, tuning, reach, position, s + 1, frets, fingers, found);
         var open = tuning.Strings[s];
         if (chord.Has(open))
         {
             frets[s] = 0;
-            Search(chord, tuning, position, s + 1, frets, fingers, found);
+            Search(chord, tuning, reach, position, s + 1, frets, fingers, found);
         }
         for (var f = position; f < position + FretHand.Frets; f++)
         {
             if (!chord.Has(open + f)) continue;
             frets[s] = f;
-            Search(chord, tuning, position, s + 1, frets, fingers, found);
+            Search(chord, tuning, reach, position, s + 1, frets, fingers, found);
         }
     }
 
     /// <summary>What the shape costs to play, or null when it isn't the chord or can't be held. Fills <paramref name="fingers"/>.</summary>
-    private static double? Cost(ChordSymbol chord, Tuning tuning, int position, int[] frets, int[] fingers)
+    private static double? Cost(ChordSymbol chord, Tuning tuning, HandReach reach, int position, int[] frets, int[] fingers)
     {
         var n = frets.Length;
         int first = -1, last = -1, played = 0, fretted = 0, opens = 0, lowest = int.MaxValue, highest = 0;
@@ -120,11 +140,21 @@ public static class ChordFingerings
         var power = chord.Quality.Tones.Length == 2;
         if (power && played > 3) return null; // root, fifth, octave: more strings is another sound
         if (!Finger(frets, fingers, out var used, out var barre)) return null;
+        // The hand has to reach it: every pair of fingers no further apart than that pair stretches, on this neck.
+        var (strain, splay) = (0.0, 0);
+        for (var s = first; s <= last; s++)
+            for (var t = s + 1; t <= last; t++)
+            {
+                if (frets[s] <= 0 || frets[t] <= 0 || fingers[s] == fingers[t]) continue;
+                if (!reach.Fits(frets[s], fingers[s], frets[t], fingers[t], HeldSlack)) return null;
+                strain = Math.Max(strain, reach.Strain(frets[s], fingers[s], frets[t], fingers[t]));
+                if (Math.Min(fingers[s], fingers[t]) == 3) splay = Math.Max(splay, t - s - SplayFree);
+            }
 
         double cost = Math.Max(0, lowest == int.MaxValue ? 0 : lowest - 1);
         cost += 2.0 * first;
         cost += power ? 1.0 * (Math.Min(3, n) - played) : 4.0 * (n - 1 - last);
-        if (fretted > 0) cost += 0.7 * (highest - lowest);
+        if (fretted > 0) cost += 0.7 * reach.Apart(lowest, highest) / SpanUnit + Stretched * strain + Splayed * splay;
         cost += 0.3 * used + (barre ? 1.5 : 0);
         cost += 1.0 * leftOut;
         // Open strings ring against notes further up the neck: possible, seldom meant.
@@ -207,8 +237,9 @@ public static class ChordFingerings
     /// same one lying across (no string under it sounding lower), no wider than a finger per fret and one stretch.
     /// Each with what it costs beyond the book's: a little per note fingered otherwise, more for the little finger.
     /// </summary>
-    public static IReadOnlyList<(int[] Fingers, double Cost)> Ways(int[] frets)
+    public static IReadOnlyList<(int[] Fingers, double Cost)> Ways(int[] frets, HandReach? reach = null)
     {
+        reach ??= HandReach.Guitar;
         var book = new int[frets.Length];
         var ways = new List<(int[], double)>();
         if (!Assign(frets, book)) return ways;
@@ -250,7 +281,7 @@ public static class ChordFingerings
                         continue;
                     }
                     // In fret order, within reach; on one fret the lower string's finger is the lower.
-                    ok = FretHand.Fits(fa, ga, fb, finger) && !(fa == fb && finger < ga);
+                    ok = reach.Fits(fa, ga, fb, finger, HeldSlack) && !(fa == fb && finger < ga);
                 }
                 if (!ok) continue;
                 assigned[k] = finger;
@@ -267,7 +298,7 @@ public static class ChordFingerings
     /// another counts once, either way, however often it is played. Returns the fingers per distinct shape, looked up
     /// by its frets (<see cref="ByFrets"/>).
     /// </summary>
-    public static Dictionary<int[], int[]> Settle(IEnumerable<IEnumerable<int[]>> sequences)
+    public static Dictionary<int[], int[]> Settle(IEnumerable<IEnumerable<int[]>> sequences, HandReach? reach = null)
     {
         var shapes = new List<int[]>();
         var index = new Dictionary<int[], int>(ByFrets);
@@ -287,7 +318,7 @@ public static class ChordFingerings
                 last = at;
             }
         }
-        var fingers = Together(shapes, changes);
+        var fingers = Together(shapes, changes, reach);
         var result = new Dictionary<int[], int[]>(ByFrets);
         for (var i = 0; i < shapes.Count; i++) result[shapes[i]] = fingers[i];
         return result;
@@ -316,9 +347,9 @@ public static class ChordFingerings
     /// (Em under the middle and ring finger), A to Am moves one finger (A under the middle, ring and little finger).
     /// Returns a finger per string for each shape (−1 none).
     /// </summary>
-    public static int[][] Together(IReadOnlyList<int[]> shapes, IReadOnlyList<(int From, int To, double Weight)> changes)
+    public static int[][] Together(IReadOnlyList<int[]> shapes, IReadOnlyList<(int From, int To, double Weight)> changes, HandReach? reach = null)
     {
-        var ways = shapes.Select(Ways).ToArray();
+        var ways = shapes.Select(shape => Ways(shape, reach)).ToArray();
         var chosen = new int[shapes.Count];
         // Per string: a note kept under the same finger costs nothing, one under another finger or at another fret
         // a move, a note only one of the two has half of one (a finger put down or lifted).

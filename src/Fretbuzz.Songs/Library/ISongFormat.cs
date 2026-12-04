@@ -36,7 +36,24 @@ public static class SongFormats
 
     /// <summary>Imports every song in <paramref name="path"/> with the format that accepts it (see <see cref="ISongFormat.Import"/>).</summary>
     public static List<Song> Import(this IReadOnlyList<ISongFormat> formats, string path, List<string> warnings) =>
-        (formats.FormatOf(path) ?? throw new NotSupportedException($"{Path.GetFileName(path)} isn't a song file Fretbuzz knows")).Import(path, warnings);
+        (formats.FormatOf(path) ?? throw new NotSupportedException($"{Path.GetFileName(path)} isn't a song file Fretbuzz knows")).ImportNamed(path, warnings);
+
+    /// <summary>
+    /// Imports <paramref name="path"/> with this format, every song with a title: one whose file gives none (scores
+    /// exported without their header) is called after its file ("The_Entertainer_-_Scott_Joplin.mxl": "The
+    /// Entertainer - Scott Joplin"). How the library and everything else imports: a song is never nameless on a list.
+    /// </summary>
+    public static List<Song> ImportNamed(this ISongFormat format, string path, List<string> warnings)
+    {
+        var songs = format.Import(path, warnings);
+        foreach (var song in songs)
+            if (string.IsNullOrWhiteSpace(song.Info.Title)) song.Info = song.Info with { Title = TitleFromFile(path) };
+        return songs;
+    }
+
+    /// <summary>A title made of a file's name: no folder, no extension, underscores as spaces.</summary>
+    public static string TitleFromFile(string path) =>
+        string.Join(' ', Path.GetFileNameWithoutExtension(path).Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
     /// Song <paramref name="index"/> of a file as the game plays it: on the music the user added, if any (ADR 0015).

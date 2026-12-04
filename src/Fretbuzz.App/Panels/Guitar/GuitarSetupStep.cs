@@ -59,7 +59,7 @@ internal sealed class GuitarSetupStep : ISetupStep
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
                 if (!App.Engine.IsRunning) { Note(ui, _shell.T(alone ? "setup.needsaudio.settings" : "setup.needsaudio"), ui.Theme.Warn); return; }
-                if (_guitar.Seat >= App.Settings.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
+                if (_guitar.Seat >= App.Settings.Roster.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);
@@ -78,8 +78,8 @@ internal sealed class GuitarSetupStep : ISetupStep
                     _pickOf = (run.Target, run.Step);
                     var (s, fret) = run.Targets[run.Target];
                     var tuning = run.Tuning;
-                    var where = fret == 0 ? _shell.T("setup.guitar.open") : $"{_shell.T("setup.guitar.fret")} {fret}";
-                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s], signs: true)}) {where}  →  {Notes.Name(tuning.Strings[s] + fret, signs: true)}";
+                    var where = fret == 0 ? _shell.T("setup.guitar.open") : _shell.T("setup.guitar.fret", ("fret", fret));
+                    _pick = _shell.T("setup.guitar.pick", ("n", run.Target + 1), ("of", run.Targets.Count), ("string", tuning.StringCount - s), ("open", Notes.Name(tuning.Strings[s], signs: true)), ("where", where), ("note", Notes.Name(tuning.Strings[s] + fret, signs: true)));
                 }
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
@@ -96,9 +96,9 @@ internal sealed class GuitarSetupStep : ISetupStep
                 {
                     _pickOf = (0, GuitarCalibrationStep.Done);
                     var p = run.Profile;
-                    _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
+                    _pick = _shell.T("setup.guitar.progress", ("done", p.Plucks.Count), ("total", run.Targets.Count), ("cents", p.TuningOffsetCents), ("noise", 20 * Math.Log10(Math.Max(1e-9, p.NoiseRms))));
                     var off = run.OutOfTuneStrings();
-                    _guitarWarn = off.Count > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
+                    _guitarWarn = off.Count > 0 ? _shell.T("setup.guitar.outoftune", ("strings", string.Join(", ", off)))
                         : run.TooQuiet ? _shell.T("setup.guitar.quiet") : "";
                 }
                 ui.Label(_shell.T("setup.guitar.done"));
@@ -141,7 +141,7 @@ internal sealed class GuitarSetupStep : ISetupStep
             _neckNames = [.. tuning.Strings.Select(m => Notes.Name(m, tuning.PrefersFlats, signs: true))];
         }
         var (target, fret) = run.Targets[run.Target];
-        var view = App.Settings.ProfileOf(run.Seat).View;
+        var view = App.Settings.Roster.ProfileOf(run.Seat).View;
         var theme = ui.Theme;
         var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));
@@ -162,6 +162,6 @@ internal sealed class GuitarSetupStep : ISetupStep
 
     /// <summary>The calibration's last finding in words.</summary>
     private string Describe(GuitarFeedback f) => f.Kind == GuitarFeedbackKind.None ? ""
-        : string.Format(_shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant()),
-            Notes.Name(f.Midi, signs: true), Notes.Name(f.HeardMidi, signs: true), f.Cents, f.Db);
+        : _shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant(),
+            ("expected", Notes.Name(f.Midi, signs: true)), ("heard", Notes.Name(f.HeardMidi, signs: true)), ("cents", f.Cents), ("db", f.Db));
 }

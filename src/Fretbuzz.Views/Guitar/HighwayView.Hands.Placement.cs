@@ -4,6 +4,8 @@ using Fretbuzz.Views.Body;
 
 namespace Fretbuzz.Views.Guitar;
 
+using static Fretbuzz.Views.Body.HandFit;
+
 public sealed partial class HighwayView
 {
     /// <summary>
@@ -149,18 +151,11 @@ public sealed partial class HighwayView
             NeckHolds * MathF.Max(0, Neck.Within(at.Y, at.Z, Mirror * at.X) / Scale + radius + NeckClear);
     }
 
-    /// <summary>The fretting hand's turn is solved as the way a point this far from its middle moves (millimetres):
-    /// a turn and a shift then weigh alike.</summary>
-    private const float TurnArm = 50f;
     /// <summary>How far from its knuckle a fingertip is at most and, pressing, at least (in finger lengths).</summary>
     private const float Straight = 0.9f, Curled = 0.6f;
-    /// <summary>A pressing fingertip on its string (<see cref="HandSolver.Miss"/>) weighs this much; being comfortably
-    /// within reach weighs this much.</summary>
-    private const float MustReach = 2f, Comfort = 0.4f;
-    /// <summary>A thumb reaches this share of its length from its base (as <see cref="HandSolver.Oppose"/> finds), and
-    /// the thumb bracing a bend weighs this much against a fingertip a millimetre out of reach: the hand comes in
-    /// to hook it, as far as the fingers let it. [EST]</summary>
-    private const float ThumbReach = 0.97f, ThumbHolds = 0.6f;
+    /// <summary>The thumb bracing a bend weighs this much against a fingertip a millimetre out of reach: the hand
+    /// comes in to hook it, as far as the fingers let it. [EST] (The weights every hand shares are <see cref="HandFit"/>'s.)</summary>
+    private const float ThumbHolds = 0.6f;
     /// <summary>How far along the neck a finger lying across strings may slant from its knuckle to the strings
     /// (millimetres): a small barre is laid on as the hand has it, it doesn't square the hand up.</summary>
     private const float Slant = 14f;
@@ -168,7 +163,7 @@ public sealed partial class HighwayView
     private const float NeckClear = 1f;
     /// <summary>How the terms weigh against a fingertip a millimetre out of reach: a barre's fret, the neck's wood, the
     /// wrist's range; and the pull home along the neck, past its edge, toward the player and of the turn.</summary>
-    private const float BarreHolds = 2f, NeckHolds = 1.5f, WristHolds = 0.8f, HomeAlong = 0.12f, HomePast = 0.2f, HomeNear = 0.3f, HomeTurn = 0.2f;
+    private const float BarreHolds = 2f, NeckHolds = 1.5f, HomeAlong = 0.12f, HomePast = 0.2f, HomeNear = 0.3f;
     /// <summary>The fretting arm: how much the forearm leans from the palm's line toward the palm's side at rest (the
     /// wrist a little bent), and how far toward the bridge from the hand the elbow is.</summary>
     private const float ForearmLift = 0.2f, ElbowBridgeward = 30f;

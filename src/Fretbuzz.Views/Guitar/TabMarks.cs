@@ -79,6 +79,6 @@ internal sealed class TabMarks
         }
 
         var flats = chart.Theory.Key?.PrefersFlats ?? false;
-        StringNames = [.. chart.Track.Tuning.Select(midi => Notes.PitchClass(midi, flats, signs: true))];
+        StringNames = [.. chart.Part.Tuning.Select(midi => Notes.PitchClass(midi, flats, signs: true))];
     }
 }
