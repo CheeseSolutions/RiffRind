@@ -27,18 +27,7 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
 
     public void Describe(Gear gear)
     {
-        List<string> ids = [""], names = [T("settings.notset")];
-        foreach (var device in shell.App.Notes.Devices)
-        {
-            ids.Add(device.Id);
-            names.Add(device.Label ?? T("keys.device." + device.Id));
-        }
-        if (gear.Keys.Device.Length > 0 && !ids.Contains(gear.Keys.Device))
-        {
-            ids.Add(gear.Keys.Device);
-            names.Add($"{gear.Keys.Device} {T("settings.missing")}");
-        }
-        (_deviceIds, _deviceNames) = ([.. ids], [.. names]);
+        (_deviceIds, _deviceNames) = Pickers.Devices(shell, shell.App.Notes.Devices.Select(d => (d.Id, d.Label ?? T("keys.device." + d.Id))), gear.Keys.Device);
     }
 
     public void Draw(Gui ui, Gear gear, Seat? seat)

@@ -334,19 +334,5 @@ internal sealed class AudioSection
     }
 
     private (string[] Ids, string[] Names) Choices(IReadOnlyList<DeviceInfo> devices, DeviceDirection direction, string selected)
-    {
-        List<string> ids = [""], names = [_shell.T("settings.notset")];
-        foreach (var d in devices)
-        {
-            if (d.Direction != direction) continue;
-            ids.Add(d.Id);
-            names.Add(d.Description);
-        }
-        if (selected.Length > 0 && !ids.Contains(selected))
-        {
-            ids.Add(selected);
-            names.Add($"{selected} {_shell.T("settings.missing")}");
-        }
-        return ([.. ids], [.. names]);
-    }
+        => Pickers.Devices(_shell, Pickers.Audio(devices, direction), selected);
 }

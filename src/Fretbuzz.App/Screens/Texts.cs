@@ -278,7 +278,7 @@ internal static class Texts
         ["settings.songvolume"] = "Song volume",
         ["settings.level"] = "Input level",
         ["settings.notset"] = "Not set",
-        ["settings.missing"] = "(missing)",
+        ["settings.missing"] = "{name} (missing)",
         ["settings.status.running"] = "Running",
         ["settings.status.stopped"] = "Stopped",
         ["settings.status.unconfigured"] = "Choose an output to start.",

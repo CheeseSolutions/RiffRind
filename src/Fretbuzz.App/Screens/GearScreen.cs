@@ -129,19 +129,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             _peak = 0;
         }
         _state = State(gear, seats, devices);
-        List<string> ids = [""], names = [T("settings.notset")];
-        foreach (var d in devices)
-        {
-            if (d.Direction != DeviceDirection.Input) continue;
-            ids.Add(d.Id);
-            names.Add(d.Description);
-        }
-        if (gear.Audio.Device.Length > 0 && !ids.Contains(gear.Audio.Device))
-        {
-            ids.Add(gear.Audio.Device);
-            names.Add($"{gear.Audio.Device} {T("settings.missing")}");
-        }
-        (_inputIds, _inputNames) = ([.. ids], [.. names]);
+        (_inputIds, _inputNames) = Pickers.Devices(shell, Pickers.Audio(devices, DeviceDirection.Input), gear.Audio.Device);
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
