@@ -30,6 +30,9 @@ public struct KeyHandPose
     public float Presence;
     /// <summary>The middle finger's place along the keys with the hand in a five-finger position where it plays (millimetres).</summary>
     public float Home;
+    /// <summary>How far in on the keys the hand plays where it is: its short fingers' line from the white keys' front
+    /// edge (millimetres; <see cref="KeyTouch"/>).</summary>
+    public float Line;
     /// <summary>Where both hands play in one place they are stacked: 1 for the hand that is over the other, -1 for
     /// the one under it, 0 with room of its own (and everything between as they come together).</summary>
     public float Over;
@@ -50,7 +53,7 @@ public struct KeyHandPose
 public sealed class KeyHandMotion
 {
     /// <summary>A finger down on a key from <see cref="Start"/>, let go at <see cref="End"/>.</summary>
-    private readonly record struct Hold(double Start, double End, int Key, float Along, float Depth, float Rise);
+    private readonly record struct Hold(double Start, double End, int Key, float Along, float Depth, float Rise, int Moment = 0);
 
     /// <summary>How far above its key a finger waits, and how much higher it lifts on its way to another key
     /// (millimetres). [EST]</summary>
@@ -92,6 +95,8 @@ public sealed class KeyHandMotion
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
     private readonly double[][] _times = new double[2][];
     private readonly float[][] _homes = new float[2][];
+    /// <summary>Per hand and moment: the hand's line then, how far in on the keys it plays (<see cref="KeyTouch"/>).</summary>
+    private readonly float[][] _lines = new float[2][];
     /// <summary>Per hand and moment: when the hand is free to leave for its next moment's place.</summary>
     private readonly double[][] _leaves = new double[2][];
     /// <summary>Per hand and moment: in the pause after it the other hand plays where this one is, so it gets out of the way.</summary>
@@ -110,8 +115,8 @@ public sealed class KeyHandMotion
 
     /// <summary>The notes a hand strikes together: when, the furthest its home may be either way for its fingers to
     /// be at their keys (<paramref name="Least"/> to <paramref name="Most"/>), where it would be by itself, and how
-    /// many keys.</summary>
-    private readonly record struct Moment(double Time, float Least, float Most, float Natural, int Count);
+    /// many keys; how far in the hand's line may be for them (<paramref name="LineLeast"/> to <paramref name="LineMost"/>).</summary>
+    private readonly record struct Moment(double Time, float Least, float Most, float Natural, int Count, float LineLeast, float LineMost);
 
     public KeyHandMotion(PartNote[] sounds, KeyFingering fingering)
     {
@@ -123,6 +128,10 @@ public sealed class KeyHandMotion
             var moments = new List<Moment>();
             strikes[Side(hand)] = [];
             Collect(sounds, fingering, hand, perFinger, moments, strikes[Side(hand)]);
+            var lines = _lines[Side(hand)] = Lines(moments);
+            for (var f = 0; f < perFinger.Length; f++)
+                for (var h = 0; h < perFinger[f].Count; h++)
+                    perFinger[f][h] = perFinger[f][h] with { Depth = (float)KeyTouch.Depth(lines[perFinger[f][h].Moment], KeyLayout.IsBlack(perFinger[f][h].Key), f + 1) };
             LetGoForItsNext(perFinger, moments);
             LetGoForTheHand(perFinger, fingering.Reach, hand);
             for (var f = 0; f < perFinger.Length; f++) _holds[Side(hand)][f] = [.. perFinger[f]];
@@ -146,19 +155,23 @@ public sealed class KeyHandMotion
                 if (sounds[k].TiedFrom == i) end = Math.Max(end, sounds[k].End);
             var black = KeyLayout.IsBlack(key);
             var along = (float)(KeyLayout.Along(key) * KeyLayout.WhiteMm);
-            perFinger[finger - 1].Add(new Hold(sounds[i].Time, Math.Max(end, sounds[i].Time + HandTiming.Touch), key, along, (float)KeyTouch.Depth(black, finger), black ? (float)KeyLayout.BlackRiseMm : 0));
+            var (lineLeast, lineMost) = KeyTouch.Line(black, finger);
+            var together = moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together;
+            // (How far in it plays is the hand's to say, once every moment is known: Lines.)
+            perFinger[finger - 1].Add(new Hold(sounds[i].Time, Math.Max(end, sounds[i].Time + HandTiming.Touch), key, along, 0, black ? (float)KeyLayout.BlackRiseMm : 0, together ? moments.Count - 1 : moments.Count));
             // Where the hand is for this finger to be on its key: about its place in a five-finger position; the
             // thumb also from under the hand (it passes under before the hand follows, and the hand goes over it).
             var home = along - Offset(hand, finger);
             var out_ = hand == KeyHand.Right ? 1 : -1;
             var (a, b) = finger == KeyFinger.Thumb ? (home - out_ * ThumbUnder, home + out_ * ThumbOut) : (home - FingerGives, home + FingerGives);
             var (least, most) = (Math.Min(a, b), Math.Max(a, b));
-            if (moments.Count > 0 && sounds[i].Time - moments[^1].Time <= Chart.Together)
+            if (together)
             {
                 var was = moments[^1];
-                moments[^1] = new Moment(was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1);
+                moments[^1] = new Moment(was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1,
+                    Math.Max(was.LineLeast, (float)lineLeast), Math.Min(was.LineMost, (float)lineMost));
             }
-            else moments.Add(new Moment(sounds[i].Time, least, most, home, 1));
+            else moments.Add(new Moment(sounds[i].Time, least, most, home, 1, (float)lineLeast, (float)lineMost));
             strikes.Add((sounds[i].Time, along));
         }
     }
@@ -228,10 +241,52 @@ public sealed class KeyHandMotion
         var homes = new float[moments.Count];
         for (var m = 0; m < homes.Length; m++)
         {
-            var (_, least, most, natural, _) = moments[m];
+            var (least, most, natural) = (moments[m].Least, moments[m].Most, moments[m].Natural);
             homes[m] = m == 0 || least > most ? natural : Math.Clamp(homes[m - 1], least, most);
         }
         return homes;
+    }
+
+    /// <summary>How quickly the hand's line comes back to the keys' front when nothing holds it in (seconds), and
+    /// how long a moment counts for at most. [EST]</summary>
+    private const double LineReturns = 2, LineMomentLasts = 2;
+
+    /// <summary>
+    /// The hand's line at each moment (<see cref="KeyTouch"/>): as near the keys' front as the moment's keys let it
+    /// be, and moving in and out as little and as slowly as that allows. A hand with a black key under its thumb in
+    /// a passage stays in for the passage, and plays the white keys between the black ones, instead of going in and
+    /// out with every note. One least-squares path within each moment's bounds (the pull to the front against the
+    /// speed in and out), found by sweeps.
+    /// </summary>
+    private static float[] Lines(List<Moment> moments)
+    {
+        var n = moments.Count;
+        var lines = new float[n];
+        var pull = new double[n];
+        var stiff = new double[Math.Max(0, n - 1)];
+        for (var m = 0; m < n; m++)
+        {
+            lines[m] = Math.Clamp((float)KeyTouch.Front, moments[m].LineLeast, Math.Max(moments[m].LineLeast, moments[m].LineMost));
+            var before = m > 0 ? moments[m].Time - moments[m - 1].Time : LineMomentLasts;
+            var after = m + 1 < n ? moments[m + 1].Time - moments[m].Time : LineMomentLasts;
+            pull[m] = (Math.Min(before, LineMomentLasts) + Math.Min(after, LineMomentLasts)) / 2;
+            if (m + 1 < n) stiff[m] = LineReturns * LineReturns / Math.Max(after, Chart.Together);
+        }
+        for (var sweep = 0; sweep < 2000; sweep++)
+        {
+            var moved = 0f;
+            for (var m = 0; m < n; m++)
+            {
+                double sum = pull[m] * KeyTouch.Front, weight = pull[m];
+                if (m > 0) { sum += stiff[m - 1] * lines[m - 1]; weight += stiff[m - 1]; }
+                if (m + 1 < n) { sum += stiff[m] * lines[m + 1]; weight += stiff[m]; }
+                var next = Math.Clamp((float)(sum / weight), moments[m].LineLeast, Math.Max(moments[m].LineLeast, moments[m].LineMost));
+                moved = MathF.Max(moved, MathF.Abs(next - lines[m]));
+                lines[m] = next;
+            }
+            if (moved < 0.01f) break;
+        }
+        return lines;
     }
 
     /// <summary>When the hand is free to leave each moment's place: when the fingers it had down there are up, those
@@ -329,9 +384,10 @@ public sealed class KeyHandMotion
         pose.Presence = Presence(side, time);
         var over = pose.Over = Over(side, time);
         var deeper = over > 0 ? over * OverDeeper : over * UnderNearer;
+        var line = pose.Line = Line(side, time);
         for (var f = 0; f < KeyFinger.Count; f++)
         {
-            Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(false, f + 1), ref pose[f]);
+            Finger(side, _holds[side][f], time, home, Offset(hand, f + 1), (float)KeyTouch.Depth(line, black: false, f + 1), ref pose[f]);
             pose[f].Depth += deeper;
         }
     }
@@ -356,6 +412,17 @@ public sealed class KeyHandMotion
         if (m + 1 >= times.Length) return homes[m];
         var (from, to) = HandTiming.Move(_leaves[side][m], times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
         return float.Lerp(homes[m], homes[m + 1], Ease(time, from, to));
+    }
+
+    /// <summary>The hand's line (<see cref="Lines"/>): its last moment's, moving to the next one's with the hand.</summary>
+    private float Line(int side, double time)
+    {
+        var (times, lines) = (_times[side], _lines[side]);
+        var m = Last(times, time);
+        if (m < 0) return lines[0];
+        if (m + 1 >= times.Length) return lines[m];
+        var (from, to) = HandTiming.Move(_leaves[side][m], times[m + 1] - HandTiming.Strike, Travel(lines[m + 1] - lines[m]));
+        return float.Lerp(lines[m], lines[m + 1], Ease(time, from, to));
     }
 
     /// <summary>When the hand's fingers were all up last before <paramref name="time"/> (the time itself while one is down).</summary>

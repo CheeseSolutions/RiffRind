@@ -232,8 +232,10 @@ public sealed partial class KeyboardView : IHandProbe
     {
         Hand = _anatomy, Side = state.Side, Tips = tips, Claims = claims,
         // (One hand over the other: the upper one's palm is higher and further in, over the lower one's fingers.)
-        Base = new Vector3(pose.Home + state.Side * MiddleFromRow * _anatomy.Size, KnucklesHigh * _anatomy.Size + MathF.Max(0, pose.Over) * OverHigh, -KnucklesIn - (pose.Over > 0 ? OverIn : UnderOut) * pose.Over),
-        Elbow = new Vector3(pose.Home + state.Side * ElbowOut, ElbowHigh + MathF.Max(0, pose.Over) * OverHigh, -KnucklesIn + (_anatomy.PalmLength + Arm.ForearmLength) * ElbowBack),
+        // (And a hand that plays further in on its keys is at home further in.)
+        Base = new Vector3(pose.Home + state.Side * MiddleFromRow * _anatomy.Size, KnucklesHigh * _anatomy.Size + MathF.Max(0, pose.Over) * OverHigh,
+            -KnucklesIn - (pose.Over > 0 ? OverIn : UnderOut) * pose.Over - (pose.Line - (float)KeyTouch.Front)),
+        Elbow = new Vector3(pose.Home + state.Side * ElbowOut, ElbowHigh + MathF.Max(0, pose.Over) * OverHigh, -KnucklesIn - (pose.Line - (float)KeyTouch.Front) + (_anatomy.PalmLength + Arm.ForearmLength) * ElbowBack),
     };
 
     /// <summary>The palm's place for a pose by itself: along the keys, in from their front edge, up from them
