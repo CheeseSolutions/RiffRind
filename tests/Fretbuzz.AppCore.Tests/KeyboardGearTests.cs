@@ -143,8 +143,8 @@ public sealed class KeyboardGearTests
     {
         var support = Instruments.Of(Instrument.Keyboard);
         var gear = support.NewGear(Instrument.Keyboard);
-        Assert.Equal(2, support.DefaultPart(gear, [PartRole.Lead, PartRole.Bass, PartRole.Keys]));
-        Assert.Equal(0, support.DefaultPart(gear, [PartRole.Lead, PartRole.Bass]));
+        Assert.Equal(2, support.DefaultPart(gear, Parts(PartRole.Lead, PartRole.Bass, PartRole.Keys)));
+        Assert.Equal(0, support.DefaultPart(gear, Parts(PartRole.Lead, PartRole.Bass)));
         // (The song list's "playable as set up" filter: the songs written for keys.)
         Assert.True(support.PlaysAsSetUp(new MachineSettings(), gear, new PartSummary("Keys", PartRole.Keys, Instrument.Keyboard, [], 10, false)));
         Assert.False(support.PlaysAsSetUp(new MachineSettings(), gear, new PartSummary("Lead", PartRole.Lead, Instrument.Guitar, [40, 45, 50, 55, 59, 64], 10, false)));
@@ -210,4 +210,7 @@ public sealed class KeyboardGearTests
         notes.Update();
         Assert.Empty(engine.Notes);
     }
+
+    private static Songs.Library.PartSummary[] Parts(params PartRole[] roles) =>
+        [.. roles.Select(r => new Songs.Library.PartSummary(r.ToString(), r, Instrument.Guitar, [], 1, false))];
 }

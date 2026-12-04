@@ -37,7 +37,7 @@ public sealed class SongSessionTests : IDisposable
     [Fact]
     public void Players_on_one_part_share_its_chart_only_with_the_same_hand()
     {
-        _session.Open(_entry, _song, [0, 0, 0], [null, new PlayedBy(Music.HandSize.Small), null]);
+        _session.Open(_entry, _song, [new(0), new(0, new PlayedBy(Music.HandSize.Small)), new(0)]);
         var parts = _session.Parts;
         Assert.Same(parts[0].Chart, parts[2].Chart);
         Assert.NotSame(parts[0].Chart, parts[1].Chart);
@@ -51,7 +51,7 @@ public sealed class SongSessionTests : IDisposable
     [Fact]
     public void A_song_opened_again_starts_at_its_top()
     {
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Loop = (40, 50);
         _session.Speed = 0.7;
         _session.Seek(48);
@@ -59,7 +59,7 @@ public sealed class SongSessionTests : IDisposable
         _session.Speed = 1;
         _session.Close();
 
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         Assert.Null(_session.Loop);
         Assert.Equal(0, _session.AudioTime, 3);
         Assert.False(_session.Clock!.IsPlaying);
@@ -68,7 +68,7 @@ public sealed class SongSessionTests : IDisposable
     [Fact]
     public void Seeking_goes_anywhere_in_the_song_and_stays_inside_a_stretch_that_repeats()
     {
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Seek(-3);
         Assert.Equal(0, _session.AudioTime, 3);
         _session.Seek(100);

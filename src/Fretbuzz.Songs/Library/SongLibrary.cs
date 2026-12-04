@@ -8,7 +8,21 @@ namespace Fretbuzz.Songs.Library;
 
 /// <summary>A track as the song list shows it.</summary>
 /// <param name="Tuning">A guitar part's open strings (MIDI, lowest first); empty for a part without strings.</param>
-public sealed record PartSummary(string Name, PartRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate);
+public sealed record PartSummary(string Name, PartRole Role, Instrument Instrument, int[] Tuning, int Notes, bool IsAlternate)
+{
+    public static PartSummary Of(Part part) => new(part.Name, part.Role, part.Instrument, (part as GuitarPart)?.Tuning ?? [], part.NoteCount, part.IsAlternate);
+
+    /// <summary>
+    /// The first of <paramref name="parts"/> that <paramref name="wanted"/> accepts, a main arrangement before an
+    /// alternate one; −1: none. What "the default part" means for every instrument's own rule.
+    /// </summary>
+    public static int First(IReadOnlyList<PartSummary> parts, Func<PartSummary, bool> wanted)
+    {
+        for (var i = 0; i < parts.Count; i++) if (!parts[i].IsAlternate && wanted(parts[i])) return i;
+        for (var i = 0; i < parts.Count; i++) if (wanted(parts[i])) return i;
+        return -1;
+    }
+}
 
 /// <summary>A song in the library: enough to list, sort and filter without importing it again.</summary>
 public sealed record LibraryEntry
@@ -210,7 +224,7 @@ public sealed class SongLibrary
         Path = path, Index = index, Format = song.Info.Format, Title = song.Info.Title, Artist = song.Info.Artist,
         Album = song.Info.Album, Year = song.Info.Year, Length = song.Length, HasAudio = song.Audio is not null,
         AudioAdded = song.Audio is { Added: true },
-        Parts = [.. song.Parts.Select(t => new PartSummary(t.Name, t.Role, t.Instrument, (t as GuitarPart)?.Tuning ?? [], t.NoteCount, t.IsAlternate))],
+        Parts = [.. song.Parts.Select(PartSummary.Of)],
         Warnings = [.. warnings],
     };
 

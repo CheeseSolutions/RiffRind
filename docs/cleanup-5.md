@@ -358,3 +358,35 @@ questions: left until the hold model, package 6), local variables still called `
 
 `Notes.Ratio(cents)`; `HarmonicSpectrum.PeakAt` is the one peak search (`Salience` had a copy), with `PeakCents`,
 `SharedCents`, `WindowPeriods`, `LongestWindowSeconds` named. The detection benchmark's baseline is unchanged.
+
+### Package 2, the rest (2026-12-04)
+
+`Technique.ChordNote` is gone (a chord note is one with `GuitarNote.Chord >= 0`), with `Technique.HighDensity` and
+`ChordStyle.Arpeggio`/`LinkNext`/`Ignore`, which nothing read. The dump did not change (it never printed them).
+`Takes --keys --pig` is removed (the user's decision).
+
+### Package 3: played on, and a song opened one way (2026-12-04)
+
+Text outputs, hand checks and all 552 stills identical to `before`; all tests pass; the play, practice and songs
+screens were opened once each on a copy of the settings. **Nothing was played or heard.**
+
+- `PlayedBy(Hand, Guitar, On)`: the guitar's part of it is one `GuitarPlayedBy`; `GuitarChart` takes the whole value.
+- **Played on** is decided once, in `Instruments.PlayedBy(settings, seat, part)` (the seat's gear; the part's own
+  instrument where nobody sits). The app and the lessons ask it.
+- `PlayRun` (AppCore): detections, practice, waiting, steps, the end of the song, takes on leaving. `PlayScreen`
+  draws it; a lesson's try shares its frame (`PlayRun.Follow`).
+- `SongSession.Open(entry, song, IReadOnlyList<PartChoice>)`: who plays what is always said; the session's own
+  default part is gone. One default-part rule: `InstrumentSupport.DefaultPart(gear, parts)` over `PartSummary.First`.
+- `ITakeSource`: only a judge that listens records takes; the key judge's stubs are gone.
+- `ViewStills.RingPhase` / `NoteLook.RingPhase`: the waiting ring's phase had two copies and made one still differ
+  from run to run; `prove.sh` stops when the build fails.
+
+**Changed on purpose:**
+- A guitar part played from a keyboard seat gets a plain chart (the guitar's theory, no fingering, plucking or hand
+  motion planned for nobody to see), and its audition (Song tones → Listen) sounds on the keys' voice, as playing it
+  live does. Unheard.
+- A song's default part skips alternate arrangements for every instrument (the app's rule did not; the session's
+  did): an alternate lead listed first is no longer the part a guitar starts on.
+- The pause menu offers "record a take" only where the instrument is listened to (for a keyboard it did nothing).
+
+Not done: "follow verdicts per attack" (the note was too thin to act on without a second look at `PlayDetection`).

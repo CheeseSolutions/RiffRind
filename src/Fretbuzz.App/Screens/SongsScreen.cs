@@ -329,9 +329,7 @@ internal sealed class SongsScreen : IScreen
         if (entry is null) { _partNames = []; return; }
         // (A guitar's part with its tuning; another instrument's with what it is.)
         _partNames = [.. entry.Parts.Select(t => t.Tuning.Length > 0 ? $"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}" : $"{t.Name} · {_shell.Name(t.Instrument)}")];
-        var names = entry.Parts.Select(t => t.Name).ToList();
-        var roles = entry.Parts.Select(t => t.Role).ToList();
-        for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, names, roles, k));
+        for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
         _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Parts.Count} {T("songs.parts")}";
     }

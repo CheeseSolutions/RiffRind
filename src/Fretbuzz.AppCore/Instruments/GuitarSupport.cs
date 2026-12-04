@@ -23,12 +23,12 @@ public sealed class GuitarSupport : InstrumentSupport
         machine.PlaysAsTuned(gear, part.Instrument, part.Tuning);
 
     /// <summary>The first bass part for a bass, else the first lead part, else the first part that isn't the bass's.</summary>
-    public override int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles)
+    public override int DefaultPart(Gear gear, IReadOnlyList<PartSummary> parts)
     {
         var bass = gear.Instrument == Instrument.Bass;
-        for (var i = 0; i < roles.Count; i++) if (bass ? roles[i] == PartRole.Bass : roles[i] == PartRole.Lead) return i;
-        if (!bass) for (var i = 0; i < roles.Count; i++) if (roles[i] != PartRole.Bass) return i;
-        return roles.Count > 0 ? 0 : -1;
+        var wanted = PartSummary.First(parts, p => bass ? p.Role == PartRole.Bass : p.Role == PartRole.Lead);
+        if (wanted < 0 && !bass) wanted = PartSummary.First(parts, p => p.Role != PartRole.Bass);
+        return wanted >= 0 ? wanted : parts.Count > 0 ? 0 : -1;
     }
 
     // (The fingering is planned for the neck the player holds, whichever instrument the part was written for.)

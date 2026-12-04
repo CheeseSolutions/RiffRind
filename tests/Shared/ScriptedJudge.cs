@@ -60,8 +60,5 @@ public sealed class ScriptedJudge(Func<int, bool> plays) : INoteJudge
     }
 
     public bool TryTake(out NoteVerdict verdict) => _verdicts.TryDequeue(out verdict);
-    public bool StartTake(string path) => false;
-    public bool Anchor(double chartTime, long nowNs) => false;
-    public JudgeTake? StopTake() => null;
     public void Dispose() => Listening = false;
 }

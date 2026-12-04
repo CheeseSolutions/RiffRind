@@ -55,7 +55,7 @@ public sealed class AnyInstrumentTests
     {
         var status = new EngineStatus { State = EngineState.Running, SampleRate = 48000, Frames = 64 };
         var session = new SongSession(new NoStreams(), () => status, new Settings(), new AudioDecoders([]));
-        session.Open(new LibraryEntry { Path = "test:tones", Title = song.Info.Title, Format = "test" }, song);
+        session.Open(new LibraryEntry { Path = "test:tones", Title = song.Info.Title, Format = "test" }, song, [new(0)]);
         return session;
     }
 

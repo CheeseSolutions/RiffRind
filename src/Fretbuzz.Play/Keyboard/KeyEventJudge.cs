@@ -228,8 +228,5 @@ public sealed class KeyEventJudge(INoteFeed feed, Func<long>? nowNs = null) : IN
         if (played) _next++;
     }
 
-    public bool StartTake(string path) => false;
-    public bool Anchor(double chartTime, long nowNs) => false;
-    public JudgeTake? StopTake() => null;
     public void Dispose() => Stop();
 }

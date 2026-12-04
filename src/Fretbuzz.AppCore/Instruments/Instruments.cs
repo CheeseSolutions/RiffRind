@@ -28,9 +28,10 @@ public abstract class InstrumentSupport
     public abstract bool PlaysAsSetUp(MachineSettings machine, Gear gear, PartSummary part);
     /// <summary>
     /// The part <paramref name="gear"/> starts on in a song nobody chose a part of: an index into
-    /// <paramref name="roles"/>, −1 without parts.
+    /// <paramref name="parts"/>, −1 without parts. A main arrangement comes before an alternate one
+    /// (<see cref="PartSummary.First"/>).
     /// </summary>
-    public abstract int DefaultPart(Gear gear, IReadOnlyList<PartRole> roles);
+    public abstract int DefaultPart(Gear gear, IReadOnlyList<PartSummary> parts);
     /// <summary>
     /// What a chart is prepared for: <paramref name="profile"/>'s choices, the instrument in the player's hands
     /// (<paramref name="gear"/>; null: none in particular) and, of a song's part (<paramref name="partKey"/>,

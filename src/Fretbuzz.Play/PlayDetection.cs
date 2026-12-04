@@ -18,6 +18,8 @@ public sealed class PlayDetection : IDisposable
     private readonly SongSession _session;
     private readonly IPlayerSettings _player;
     private readonly INoteJudge _judge;
+    /// <summary>The judge, when it can keep what it hears (null: takes can't be recorded of this instrument).</summary>
+    private readonly ITakeSource? _takes;
     private readonly int _part;
     private Chart? _chart;
     private int _nextGroup, _nextHold;
@@ -36,6 +38,7 @@ public sealed class PlayDetection : IDisposable
     {
         _player = player;
         _judge = judge;
+        _takes = judge as ITakeSource;
         _part = part;
         _session = session;
     }
@@ -110,7 +113,7 @@ public sealed class PlayDetection : IDisposable
         if (toggled && playing) _waiting = false;
         _wasPlaying = playing;
         _lastChartTime = playing ? chartTime : double.NaN;
-        if (playing && _takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _judge.Anchor(chartTime, now)) _lastAnchorNs = now;
+        if (playing && _takePath is not null && now - _lastAnchorNs > 1_000_000_000 && _takes!.Anchor(chartTime, now)) _lastAnchorNs = now;
         if (_following)
         {
             if (playing && !_waiting && _next < _followEnd && chartTime >= chart.Groups[_next].Time + WaitGrace * _session.Speed) Wait(chart);
@@ -300,6 +303,8 @@ public sealed class PlayDetection : IDisposable
     }
 
     public bool RecordingTake => _takePath is not null;
+    /// <summary>A take can be recorded of what this player plays (the instrument is listened to).</summary>
+    public bool CanRecordTake => _takes is not null;
     public string? LastTake { get; private set; }
 
     /// <summary>
@@ -308,7 +313,7 @@ public sealed class PlayDetection : IDisposable
     /// </summary>
     public void StartTake(string path)
     {
-        if (_session.Entry is not { } entry || Part is not { } part || !_judge.StartTake(path)) return;
+        if (_session.Entry is not { } entry || Part is not { } part || _takes is null || !_takes.StartTake(path)) return;
         _takePath = path;
         _takeEntry = entry;
         _takeTrack = part.Part.Name;
@@ -320,7 +325,7 @@ public sealed class PlayDetection : IDisposable
     public void StopTake()
     {
         if (_takePath is not { } path) return;
-        var take = _judge.StopTake();
+        var take = _takes?.StopTake();
         _takePath = null;
         if (take is null || _takeEntry is null) return;
         new TakeSidecar

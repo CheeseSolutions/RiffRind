@@ -122,15 +122,16 @@ public sealed class AppHost : IDisposable
     public void OpenSong(LibraryEntry entry, Song song, IReadOnlyList<string?>? parts = null)
     {
         var players = Settings.Players;
-        var tracks = new int[Math.Max(1, players.Count)];
-        for (var k = 0; k < tracks.Length; k++)
+        var summaries = song.Parts.ConvertAll(PartSummary.Of);
+        var choices = new List<PartChoice>();
+        for (var k = 0; k < Math.Max(1, players.Count) && song.Parts.Count > 0; k++)
         {
             var name = parts is not null && k < parts.Count ? parts[k] : null;
-            tracks[k] = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
-            if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Parts.Select(t => t.Name).ToList(), song.Parts.Select(t => t.Role).ToList(), k);
+            var index = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
+            if (index < 0) index = DefaultPart(entry, summaries, k);
+            choices.Add(new PartChoice(index, Instruments.PlayedBy(Settings, k, song.Parts[index], SongTones.Key(entry, song.Parts[index]))));
         }
-        Session.Open(entry, song, tracks, [.. players.Select((_, k) => tracks[k] >= 0 && tracks[k] < song.Parts.Count
-            ? Instruments.PlayedBy(Settings, k, song.Parts[tracks[k]], SongTones.Key(entry, song.Parts[tracks[k]])) : null)]);
+        Session.Open(entry, song, choices);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
         for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {
@@ -145,14 +146,14 @@ public sealed class AppHost : IDisposable
     /// The part player k starts on for a song: what its profile played last, else the default of its gear's kind of
     /// instrument (<see cref="InstrumentSupport.DefaultPart"/>). −1 without tracks.
     /// </summary>
-    public int DefaultPart(LibraryEntry entry, IReadOnlyList<string> names, IReadOnlyList<PartRole> roles, int seat)
+    public int DefaultPart(LibraryEntry entry, IReadOnlyList<PartSummary> parts, int seat)
     {
         var seats = Settings.Seats;
         var players = Settings.Players;
         if (seat < players.Count && players[seat].Parts.TryGetValue(entry.Key, out var last))
-            for (var i = 0; i < names.Count; i++) if (names[i] == last) return i;
+            for (var i = 0; i < parts.Count; i++) if (parts[i].Name == last) return i;
         // (Nobody sits there: someone watching sees what a guitar would play.)
-        return seat < seats.Count ? Instruments.Of(seats[seat].Gear).DefaultPart(seats[seat].Gear, roles) : Watching.DefaultPart(Watching.NewGear(Music.Instrument.Guitar), roles);
+        return seat < seats.Count ? Instruments.Of(seats[seat].Gear).DefaultPart(seats[seat].Gear, parts) : Watching.DefaultPart(Watching.NewGear(Music.Instrument.Guitar), parts);
     }
 
     private static readonly InstrumentSupport Watching = Instruments.Of(Music.InstrumentKind.Guitar);

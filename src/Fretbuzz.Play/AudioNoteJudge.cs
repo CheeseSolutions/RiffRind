@@ -22,7 +22,7 @@ public interface IAudioJudgeSettings
 /// <see cref="LiveDetector"/> on it. Chart groups become what the detector expects, timed in the input's samples
 /// (the calibrated input delay: one block plus the capture latency); a take is the input as a mono WAV.
 /// </summary>
-public sealed class AudioNoteJudge(IEngineStreams engine, Func<EngineStatus> status, IAudioJudgeSettings settings) : INoteJudge
+public sealed class AudioNoteJudge(IEngineStreams engine, Func<EngineStatus> status, IAudioJudgeSettings settings) : INoteJudge, ITakeSource
 {
     private readonly LiveDetector _detector = new();
     private EngineTap? _tap;

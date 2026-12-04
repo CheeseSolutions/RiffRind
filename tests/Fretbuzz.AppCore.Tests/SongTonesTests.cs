@@ -70,7 +70,7 @@ public sealed class SongTonesTests : IDisposable
         _songTones.Update();
         Assert.Equal("mine", Playing);
 
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _songTones.Update();
         Assert.Equal("mine", Playing); // not playing yet
         _session.Clock!.Play();
@@ -114,7 +114,7 @@ public sealed class SongTonesTests : IDisposable
         var key = SongTones.Key(_entry, track);
         Assert.Equal(0, _songTones.Unassigned(key, track));
 
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Clock!.Play();
         At(12);
         var chain = _engine.Chains[0];
@@ -147,7 +147,7 @@ public sealed class SongTonesTests : IDisposable
     [Fact]
     public void A_paused_song_keeps_its_tone_and_closing_it_restores_the_players()
     {
-        _session.Open(_entry, _song);
+        _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);
         _session.Clock!.Play();
         At(1);
         Assert.Equal("r", Playing);

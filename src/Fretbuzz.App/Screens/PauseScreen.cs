@@ -54,7 +54,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var duration = session.Duration;
         var players = play.Players;
         var first = players[0].Detection;
-        var take = first.Listening || first.RecordingTake;
+        var take = first.CanRecordTake && (first.Listening || first.RecordingTake); // (keys report notes: nothing to record)
         var practice = play.Practice;
         var width = practice is null ? 520 : Math.Min(760, ui.Width - 48);
         var height = Math.Min(ui.Content.H - 16, 640);

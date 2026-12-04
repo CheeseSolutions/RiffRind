@@ -15,7 +15,7 @@ public enum NoteVerdictKind { Attack, Hold }
 public readonly record struct NoteVerdict(NoteVerdictKind Kind, int Id, int Pitch, bool Hit, double TimingError, int Size, long Attack = -1);
 
 /// <summary>
-/// What a judge kept of a take (<see cref="INoteJudge.StopTake"/>): how to read the recording next to the chart.
+/// What a judge kept of a take (<see cref="ITakeSource.StopTake"/>): how to read the recording next to the chart.
 /// <see cref="Anchors"/>: chart times and the recording's samples they were heard at.
 /// </summary>
 public sealed record JudgeTake(int SampleRate, string Strictness, double TuningOffsetCents, double NoiseRms, (double Chart, long Sample)[] Anchors);
@@ -53,7 +53,14 @@ public interface INoteJudge : IDisposable
     /// </summary>
     void Follow(Chart chart, int from, int to);
     bool TryTake(out NoteVerdict verdict);
+}
 
+/// <summary>
+/// A judge that can keep what it hears as a take (a recording next to the chart, to tune the judging on real
+/// playing): one that listens to sound. A judge of an instrument that reports its notes has nothing to record.
+/// </summary>
+public interface ITakeSource
+{
     /// <summary>Starts keeping what it hears at <paramref name="path"/> (a take, to tune the judging on real playing). False: it can't.</summary>
     bool StartTake(string path);
     /// <summary>While a take runs: chart time <paramref name="chartTime"/> is heard at <paramref name="nowNs"/>. False: not placed.</summary>

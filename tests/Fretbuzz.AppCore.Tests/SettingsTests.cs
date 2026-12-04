@@ -443,13 +443,21 @@ public class InstrumentsTests
         Assert.Same(support, Instruments.Of(Instrument.Bass)); // a bass is of the guitar kind
         var (guitar, bass) = (support.NewGear(Instrument.Guitar), support.NewGear(Instrument.Bass));
         Assert.Equal(TuningPresets.StandardPitches(Instrument.Bass, 4), new MachineSettings().TuningOf(bass).Strings);
-        PartRole[] roles = [PartRole.Bass, PartRole.Rhythm, PartRole.Lead];
+        var roles = Parts(PartRole.Bass, PartRole.Rhythm, PartRole.Lead);
         Assert.Equal(2, support.DefaultPart(guitar, roles));
         Assert.Equal(0, support.DefaultPart(bass, roles));
-        Assert.Equal(1, support.DefaultPart(guitar, [PartRole.Bass, PartRole.Rhythm])); // no lead: the first that isn't the bass's
-        Assert.Equal(0, support.DefaultPart(guitar, [PartRole.Bass]));
+        Assert.Equal(1, support.DefaultPart(guitar, Parts(PartRole.Bass, PartRole.Rhythm))); // no lead: the first that isn't the bass's
+        Assert.Equal(0, support.DefaultPart(guitar, Parts(PartRole.Bass)));
         Assert.Equal(-1, support.DefaultPart(guitar, []));
+        // A main arrangement comes before an alternate one, which is taken only when there is no other.
+        var alternate = Parts(PartRole.Lead, PartRole.Lead);
+        alternate[0] = alternate[0] with { IsAlternate = true };
+        Assert.Equal(1, support.DefaultPart(guitar, alternate));
+        Assert.Equal(0, support.DefaultPart(guitar, [alternate[0]]));
     }
+
+    private static Songs.Library.PartSummary[] Parts(params Songs.PartRole[] roles) =>
+        [.. roles.Select(r => new Songs.Library.PartSummary(r.ToString(), r, Instrument.Guitar, [], 1, false))];
 
     [Fact]
     public void A_seat_tunes_up_only_for_another_tuning_than_it_was_last_found_in()
