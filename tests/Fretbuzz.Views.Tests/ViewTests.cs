@@ -224,4 +224,18 @@ public class TailCurveTests
         Assert.Equal(0.5, Easing.Slide(0.5), 6);
         for (var u = 0.0; u < 1; u += 0.01) Assert.True(Easing.Slide(u + 0.01) >= Easing.Slide(u));
     }
+
+    [Fact]
+    public void A_views_sentence_is_a_template_filled_in_any_order()
+    {
+        Span<char> to = stackalloc char[64];
+        var n = ViewTexts.Fill(to, ViewTexts.English.NextSection, "name", "Chorus", "seconds", "12");
+        Assert.Equal("next: Chorus in 12s", to[..n].ToString());
+        // A translation orders the places as its language does; a place nobody fills stays as written.
+        Assert.Equal("12 s múlva: Chorus {x}", ViewTexts.Filled("{seconds} s múlva: {name} {x}", "name", "Chorus", "seconds", "12"));
+        // What doesn't fit is cut off, not thrown.
+        Assert.Equal(8, ViewTexts.Fill(to[..8], ViewTexts.English.NextSection, "name", "Chorus", "seconds", "12"));
+        var range = new Fretbuzz.Charts.PhraseRange(57, 52, 52, 57, false);
+        Assert.Equal(ViewTexts.English.Describe(range), ViewTexts.Filled(ViewTexts.English.DownTo, "from", "A3", "to", "E3"));
+    }
 }

@@ -67,16 +67,20 @@ internal sealed class ChartHud(TextBatch text)
         if (section + 1 >= chart.Sections.Length) return;
         var next = chart.Sections[section + 1];
         var span = _buffer.AsSpan();
-        if (span.TryWrite($"{texts.NextSection} {next.Name} {texts.In} {Math.Max(0, next.Start - time):0}{texts.Seconds}", out var n))
-            text.AddCentered(span[..n], width / 2f, y, 15 * s, DimText);
+        Span<char> seconds = stackalloc char[16];
+        if (!Math.Max(0, next.Start - time).TryFormat(seconds, out var digits, "0", System.Globalization.CultureInfo.InvariantCulture)) return;
+        var n = ViewTexts.Fill(span, texts.NextSection, "name", next.Name, "seconds", seconds[..digits]);
+        text.AddCentered(span[..n], width / 2f, y, 15 * s, DimText);
     }
 
     /// <summary>Before the first note: how long until it comes.</summary>
     public void FirstNote(Chart chart, double time, int width, int height, float s, ViewTexts texts)
     {
         var firstNote = chart.Sounds.Length > 0 ? chart.Sounds[0].Time : 0;
-        if (time < firstNote - 0.5 && _buffer.AsSpan().TryWrite($"{texts.FirstNoteIn} {firstNote - time:0.0}{texts.Seconds}", out var k))
-            text.AddCentered(_buffer.AsSpan(0, k), width / 2f, height * 0.42f, 22 * s, new Vector4(1, 1, 1, 0.8f));
+        Span<char> seconds = stackalloc char[16];
+        if (time >= firstNote - 0.5 || !(firstNote - time).TryFormat(seconds, out var digits, "0.0", System.Globalization.CultureInfo.InvariantCulture)) return;
+        var k = ViewTexts.Fill(_buffer, texts.FirstNote, "seconds", seconds[..digits]);
+        text.AddCentered(_buffer.AsSpan(0, k), width / 2f, height * 0.42f, 22 * s, new Vector4(1, 1, 1, 0.8f));
     }
 
     /// <summary>Streak and accuracy at the top left.</summary>
@@ -86,8 +90,10 @@ internal sealed class ChartHud(TextBatch text)
         if (_buffer.AsSpan().TryWrite($"{r.Streak}", out var n))
             text.Add(_buffer.AsSpan(0, n), 16 * s, 40 * s, 48 * s, r.Streak > 0 ? ViewColors.Hit : DimText, face: 1);
         var w = text.Font.Width(_buffer.AsSpan(0, n), 48 * s, 1);
-        if (_buffer.AsSpan().TryWrite($"{texts.Streak}   {100 * r.Accuracy:0}% {texts.Of} {r.Judged}", out var m))
-            text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, new Vector4(0.75f, 0.75f, 0.82f, 1));
+        Span<char> percent = stackalloc char[16], notes = stackalloc char[16];
+        if (!(100 * r.Accuracy).TryFormat(percent, out var p, "0", System.Globalization.CultureInfo.InvariantCulture) || !r.Judged.TryFormat(notes, out var j)) return;
+        var m = ViewTexts.Fill(_buffer, texts.Score, "percent", percent[..p], "notes", notes[..j]);
+        text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, new Vector4(0.75f, 0.75f, 0.82f, 1));
     }
 
     /// <summary>Whether the latest verdict still has its word to show (<see cref="Verdict"/>).</summary>
@@ -104,8 +110,10 @@ internal sealed class ChartHud(TextBatch text)
             text.AddCentered(texts.Miss, at.X, at.Y - rise, 30 * s, ViewColors.Miss with { W = alpha }, face: 1);
         else if (Math.Abs(r.LastTiming) >= NoteResults.OnTime)
         {
-            if (_buffer.AsSpan().TryWrite($"{(r.LastTiming < 0 ? texts.Early : texts.Late)} {Math.Abs(r.LastTiming) * 1000:0} ms", out var n))
-                text.AddCentered(_buffer.AsSpan(0, n), at.X, at.Y - rise, 24 * s, ViewColors.Mark with { W = alpha }, face: 1);
+            Span<char> ms = stackalloc char[16];
+            var n = (Math.Abs(r.LastTiming) * 1000).TryFormat(ms, out var digits, "0", System.Globalization.CultureInfo.InvariantCulture)
+                ? ViewTexts.Fill(_buffer, r.LastTiming < 0 ? texts.Early : texts.Late, "ms", ms[..digits]) : 0;
+            text.AddCentered(_buffer.AsSpan(0, n), at.X, at.Y - rise, 24 * s, ViewColors.Mark with { W = alpha }, face: 1);
         }
     }
 }

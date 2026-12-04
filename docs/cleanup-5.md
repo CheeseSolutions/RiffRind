@@ -501,3 +501,16 @@ Dump, listings and hand checks identical; stills identical but for the two thing
 **Not done:** the palm's catch-up (waits for decision 2; sharing only the search would need a generic callback over
 ref locals for eight lines), `KeyMoments`, `KeyHandMotion` as passes, `KeyOddity`, the palm cache and probe state,
 shared demo scenes and Look page frame, `ChartHud.Draw`, the `Keys*` names.
+
+### Package 9, in part: the views' words as sentences (2026-12-04)
+
+All 552 stills identical (and identical between two runs: the mouse fix holds); all tests pass.
+
+- `ViewTexts` holds whole templates with named places ("next: {name} in {seconds}s", "{range} · frets {low}–{high}")
+  instead of fifteen fragments glued in the HUD; `ViewTexts.Fill` writes one without allocating, `Filled` makes a
+  string. The string table's `view.*` keys are the templates; `ShellContext.ViewTexts` builds them once (the two
+  view panels each did).
+
+**Not done:** `ChartTheory` handing out symbols, keys and progression records instead of strings (and Learn's index
+parsing them back); the about 145 `T(...)` inside interpolated strings on the screens; one placeholder mechanism for
+`T(key, args)`, `string.Format` and `.Replace`; `Texts` ordered per screen; a test that built keys exist.

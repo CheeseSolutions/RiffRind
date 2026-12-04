@@ -39,9 +39,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
         _letterOf = pitch => (uint)pitch < (uint)_letters.Length ? _letters[pitch] : null;
         var palette = KeyboardPalette.Standard;
         (_options.White, _options.Black, _options.Held, _options.NoteColor) = (palette.White, palette.Black, palette.Pressed, palette.Note);
-        _options.Texts = new ViewTexts(shell.T("view.next"), shell.T("view.in"), shell.T("view.seconds"), shell.T("view.firstnote"),
-            shell.T("view.streak"), shell.T("view.of"), shell.T("view.miss"), shell.T("view.early"), shell.T("view.late"),
-            shell.T("view.downto"), shell.T("view.upto"), shell.T("view.to"), shell.T("view.fret"), shell.T("view.frets"), shell.T("view.arpeggio"));
+        _options.Texts = shell.ViewTexts;
     }
 
     public NoteResults? Results

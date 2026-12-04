@@ -65,6 +65,11 @@ internal sealed class ShellContext
         return text;
     }
 
+    /// <summary>The sentences the views write into the picture, from the string table (every view's are these).</summary>
+    public Views.ViewTexts ViewTexts => _viewTexts ??= new(T("view.next"), T("view.firstnote"), T("view.score"), T("view.miss"), T("view.early"), T("view.late"),
+        T("view.downto"), T("view.upto"), T("view.between"), T("view.atfret"), T("view.atfrets"), T("view.arpeggio"));
+    private Views.ViewTexts? _viewTexts;
+
     /// <summary>An instrument's name on screen.</summary>
     public string Name(Music.Instrument instrument) => T("instrument." + instrument.Id);
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>

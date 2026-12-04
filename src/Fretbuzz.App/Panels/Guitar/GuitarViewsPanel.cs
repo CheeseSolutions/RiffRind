@@ -39,9 +39,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         _highway = new HighwayView(renderer, shell.Font) { Options = _options };
         _tab = new TabView(renderer, shell.Font) { Options = _options };
         _minTab = minTab;
-        _options.Texts = new ViewTexts(shell.T("view.next"), shell.T("view.in"), shell.T("view.seconds"), shell.T("view.firstnote"),
-            shell.T("view.streak"), shell.T("view.of"), shell.T("view.miss"), shell.T("view.early"), shell.T("view.late"),
-            shell.T("view.downto"), shell.T("view.upto"), shell.T("view.to"), shell.T("view.fret"), shell.T("view.frets"), shell.T("view.arpeggio"));
+        _options.Texts = shell.ViewTexts;
     }
 
     /// <summary>Detection results to show; null shows the chart only.</summary>

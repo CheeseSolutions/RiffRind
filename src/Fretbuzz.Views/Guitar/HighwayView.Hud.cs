@@ -17,7 +17,7 @@ public sealed partial class HighwayView
         if (Options.Theory && chart.Theory.ArpeggioAt(time, ahead: 1) is var a and >= 0 && chart.Theory.ArpeggioNames[a].Length > 0)
         {
             var span = _buffer.AsSpan();
-            if (span.TryWrite($"{chart.Theory.ArpeggioNames[a]} {texts.Arpeggio}", out var n)) _hud.Named(span[..n], _width, nextY, s);
+            _hud.Named(span[..ViewTexts.Fill(span, texts.Arpeggio, "name", chart.Theory.ArpeggioNames[a])], _width, nextY, s);
             nextY += ChartHud.LineHeight * s;
         }
         else if (Options.Theory && chart.Theory.PhraseAt(time, ahead: 2) is var p and >= 0)
