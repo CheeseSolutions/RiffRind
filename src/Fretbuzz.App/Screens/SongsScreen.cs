@@ -26,7 +26,7 @@ internal sealed class SongsScreen : IScreen
     private readonly ShellContext _shell;
     private readonly SongPreview _preview;
     private readonly TextBuffer _filter = new(64);
-    private readonly List<LibraryEntry> _shown = [];
+    private List<LibraryEntry> _shown = [];
     private readonly string[] _sorts, _filters, _pluckings;
     private int _songsVersion = -1, _selected, _sort, _tuningFilter;
     private (int Sort, int Filter) _orderSeen = (-1, -1);
@@ -292,22 +292,7 @@ internal sealed class SongsScreen : IScreen
         _songsVersion = _shell.SongsVersion;
         _filterSeen = _filter.ToString();
         _orderSeen = (_sort, _tuningFilter);
-        _shown.Clear();
-        var machine = App.Settings.Machine;
-        foreach (var s in _shell.Songs)
-        {
-            if (_filterSeen.Length > 0 && !s.Title.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
-                && !s.Artist.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)) continue;
-            // A song is "in my tuning" when a seat's gear can play one of its parts as it is tuned now.
-            if (_tuningFilter == 1 && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => Instruments.Of(seat.Gear).PlaysAsSetUp(machine, seat.Gear, t)))) continue;
-            _shown.Add(s);
-        }
-        if (_sort == 1) _shown.Sort(static (a, b) =>
-        {
-            var c = string.Compare(a.Artist, b.Artist, StringComparison.OrdinalIgnoreCase);
-            return c != 0 ? c : string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
-        });
-        else _shown.Sort(static (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+        _shown = SongList.Shown(_shell.Songs, _filterSeen, (SongOrder)_sort, _tuningFilter == 1, App.Settings.Machine, seats);
         _selected = Math.Max(0, _shown.FindIndex(s => s.Key == keep));
     }
 
