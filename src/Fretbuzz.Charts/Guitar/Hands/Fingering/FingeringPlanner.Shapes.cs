@@ -21,7 +21,7 @@ public static partial class FingeringPlanner
             var room = Math.Max(0, AnchorWidth(e.Time) - FretHand.Frets);
             // (Not for two strings bent together: the chart's position is where its one finger for both has the hand,
             // and the plan gives them a finger each.)
-            var bentTogether = struck.Length == 2 && notes[struck[0]].MaxBend > 0 && notes[struck[1]].MaxBend > 0 && notes[struck[0]].Fret == notes[struck[1]].Fret;
+            var bentTogether = struck.Length == 2 && notes[struck[0]].BentWith(notes[struck[1]]);
             float Pull(int position) => anchor > 0 && !bentTogether ? AnchorPull * Math.Max(0, Math.Max(anchor - position, position - anchor - room)) : 0;
 
             // The chart's own fingers, when every fretted note has one and a hand can hold them.
@@ -230,7 +230,7 @@ public static partial class FingeringPlanner
                 // (Two strings bent together are pushed by two fingers side by side, the strongest two that are free:
                 // their own price, not a lone bend's.)
                 var together = false;
-                for (var m = 0; m < set.Length && note.MaxBend > 0; m++) together |= m != k && notes[set[m]].MaxBend > 0 && notes[set[m]].Fret == note.Fret;
+                for (var m = 0; m < set.Length; m++) together |= m != k && note.BentWith(notes[set[m]]);
                 cost += style.Use[finger] + (together ? BendTogether[finger] : 0) + BendCost(note, finger, together);
                 if (note.Has(Technique.Harmonic)) cost += HarmonicFinger(finger);
                 var lying = false;

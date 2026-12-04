@@ -63,6 +63,9 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
     public int SlideTarget => SlideTo >= 0 ? SlideTo : UnpitchedSlideTo;
     /// <summary>The largest bend in semitones (0: none); the curve is in <see cref="Bend"/>.</summary>
     public double MaxBend { get; init; }
+    /// <summary>Both are bent, at one fret: struck together they are a double-stop bend (two fingers side by side
+    /// push them, whatever one finger the chart writes for the pair).</summary>
+    public bool BentWith(in GuitarNote other) => MaxBend > 0 && other.MaxBend > 0 && Fret == other.Fret;
     public BendPoint[]? Bend { get; init; }
     /// <summary>Fretting finger 1–4 (index–pinky), 0 thumb, -1 unknown.</summary>
     public int Finger { get; init; } = -1;

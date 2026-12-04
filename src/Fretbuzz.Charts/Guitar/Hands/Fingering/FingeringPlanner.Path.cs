@@ -168,6 +168,7 @@ public static partial class FingeringPlanner
                 for (var j = 0; j < a.Notes.Length; j++)
                     if (notes[a.Notes[j]].String == notes[b.Notes[k]].String && notes[a.Notes[j]].Fret == notes[b.Notes[k]].Fret && notes[a.Notes[j]].SlideTarget <= 0) { common++; break; }
 
+            var step = new Step(shift, chord, formed, dt, common);
             for (var k = 0; k < b.Notes.Length; k++)
             {
                 var i = b.Notes[k];
@@ -185,103 +186,146 @@ public static partial class FingeringPlanner
                 ref readonly var note = ref notes[i];
                 var legato = note.Has(Technique.HammerOn | Technique.PullOff);
 
-                // What the note before on the string asks: a slide or a tie keeps its finger, a hammer-on has a lower
-                // finger behind it, a pull-off goes to one.
                 var lead = _before[i];
-                var led = -1;
-                if (lead >= 0)
-                    for (var g = 1; g <= Fingers && led < 0; g++)
-                        if (fingers[g].Fret > 0 && (fingers[g].Note == lead || (Math.Abs(fingers[g].Struck - notes[lead].Time) <= Chart.Together
-                            && notes[lead].String >= fingers[g].String && notes[lead].String <= fingers[g].To && notes[fingers[g].Note].Fret == notes[lead].Fret))) led = g;
-                var joined = false;
-                if (led >= 1)
-                {
-                    ref readonly var previous = ref notes[lead];
-                    joined = previous.Has(Technique.LinkNext) || (previous.SlideTarget == note.Fret && previous.SlideTarget > 0);
-                    // (A chord struck where a slide ends is a shape of its own: the hand forms it anew.)
-                    if (joined && finger != led) cost += chord && !previous.Has(Technique.LinkNext) ? Guide : BrokenSlide;
-                    // A hammered note is a finger coming down: not one that holds another string already.
-                    if (note.Has(Technique.HammerOn))
-                        for (var m = 0; m < b.Notes.Length; m++)
-                            if (b.Notes[m] < to.First && b.Fingers[m] == finger) cost += BrokenLegato;
-                    if (!joined && legato && to.Time - previous.Time < 2 * InPassage)
-                    {
-                        if (shift != 0) cost += BrokenLegato;
-                        var up = note.Fret - previous.Fret;
-                        if (up != 0 && Math.Sign(finger - led) != Math.Sign(up)) cost += BrokenLegato;
-                    }
-                }
-
-                // The finger itself: how far and how fast it comes from its last note.
-                // (Once for a finger that lies across strings: from the strings it lay on to the nearest of its new ones.)
-                ref readonly var was = ref fingers[finger];
-                var first = true;
-                for (var m = 0; m < k && first; m++) first = b.Fingers[m] != finger || b.Notes[m] < to.First;
-                if (first && was.Fret > 0 && was.Note != i && to.Time - was.Struck is var since && since < InPassage && b.FingerOf(was.Note) != finger && !joined)
-                {
-                    int low = note.String, high = note.String;
-                    for (var m = k + 1; m < b.Notes.Length; m++)
-                        if (b.Fingers[m] == finger) (low, high) = (Math.Min(low, notes[b.Notes[m]].String), Math.Max(high, notes[b.Notes[m]].String));
-                    double along = reach.Wire(note.Fret) - reach.Wire(b.Position) - (reach.Wire(was.Fret) - reach.Wire(Math.Max(1, was.Position)));
-                    double across = Math.Max(0, Math.Max(low - was.To, was.String - high)) * StringGap;
-                    cost += Travel * (float)Math.Min(1, Math.Sqrt(along * along + across * across) / (FingerSpeed * Math.Max(Instant, since)));
-                    var beside = was.Fret == note.Fret && across > 0 && across <= StringGap;
-                    // One finger hopping to another string in a hurry (in a line of single notes; a chord change moves
-                    // every finger anyway). A roll onto the neighbouring string at the same fret is easier.
-                    // (Consecutive notes, as the rule has it: with another finger's note between them the finger has had
-                    // its time to go over.)
-                    if (across > 0 && since < Hurry && to.Count == 1 && was.Struck >= from.Time - Chart.Together) cost += beside ? Hop * style.Roll : Hop;
-                    // One finger for two frets of a string in a row, in a line with nothing between them: it has to slip
-                    // along (heard as a slide, which the chart would say).
-                    if (across == 0 && was.Fret != note.Fret && since < 2 * Hurry && was.Struck >= from.Time - Chart.Together && to.Count == 1 && !to.Free) cost += Slip;
-                    // The fingers keep their frets while the hand stays.
-                    if (was.Fret != note.Fret && was.Position == b.Position && to.Count == 1) cost += TwoFrets * (was.Struck >= from.Time - Chart.Together ? 1 : Earlier);
-                    // The finger that has bent a string doesn't go over to the next one at the same fret.
-                    // (Straight from the bend: once another finger has played, the string is back and so is the finger.)
-                    if (beside && notes[was.Note].MaxBend > 0 && note.MaxBend <= 0 && was.Struck >= from.Time - Chart.Together) cost += BendHop;
-                }
-
-                // The other fingers: in fret order with where they just were, a string keeping its finger.
-                for (var g = 1; g <= Fingers; g++)
-                {
-                    ref readonly var other = ref fingers[g];
-                    if (g == finger || other.Fret == 0 || to.Time - other.Struck >= InPassage) continue;
-                    if (b.FingerOf(other.Note) >= 0) continue; // still held: the shape itself says how they sit
-                    var recent = other.Struck >= from.Time - Chart.Together;
-                    var weight = recent ? 1f : Earlier;
-                    var apart = note.Fret - other.Fret;
-                    if (!chord && Math.Abs(b.Position - other.Position) <= 1)
-                    {
-                        if (Math.Sign(finger - g) * Math.Sign(apart) < 0) cost += Crossed * weight;
-                        // (And within reach of each other, as if held together: the hand doesn't open and close note by note.)
-                        else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 && recent ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
-                        if (apart == 0 && Math.Sign(note.String - other.String) * Math.Sign(finger - g) < 0) cost += Order * weight;
-                        // (Nor does a finger go over another one beside it in the fret, to the string on its far side.)
-                        ref readonly var own = ref fingers[finger];
-                        if (apart == 0 && own.Fret == note.Fret && to.Time - own.Struck < InPassage
-                            && Math.Sign(note.String - other.String) * Math.Sign(own.String - other.String) < 0) cost += Crossed * weight;
-                        // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
-                        // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
-                        // leaves its finger pushed aside.)
-                        // (On its own string the note is the finger's own: it comes back to it, as when it is struck again.)
-                        var sameString = note.String == notes[other.Note].String;
-                        if (apart == 0 && b.Position == other.Position && (!sameString || g != led)
-                            && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing)
-                            && (sameString || (notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)))
-                            cost += (sameString ? Restruck : SameFret) * weight;
-                    }
-                    if (g != led) continue;
-                    // A string keeps its finger when the hand moves along it in a quick change; the same note struck
-                    // again is under the same finger; a shape left ringing moves along the neck as it is.
-                    // (Not where the chart itself moves the hand between the two: it says the note is taken anew, as the
-                    // little finger's note is by the ring finger that then bends it.)
-                    var regripped = shift != 0 && Anchor(from.Time) is var before && Anchor(to.Time) is var now && before > 0 && now > 0 && now != before;
-                    if (regripped) continue;
-                    if (shift != 0 && !formed && dt < GuideTime && !legato) cost += Guide;
-                    if (apart == 0 && notes[lead].SlideTarget <= 0) cost += Restruck * common;
-                }
+                var (led, joined) = Led(ref cost, fingers, to, b, k, step);
+                Travelled(ref cost, from, fingers, to, b, k, joined);
+                Beside(ref cost, from, fingers, to, b, k, step, lead, led, legato);
             }
             return cost;
+        }
+
+        /// <summary>What a move from one event to the next is, for every note of it: how far the hand shifts, whether
+        /// it lands on a chord (one a fret along is <paramref name="Formed"/> by the fingers), the time it has, and how
+        /// many notes stay where they were.</summary>
+        private readonly record struct Step(int Shift, bool Chord, bool Formed, double Dt, int Common);
+
+        /// <summary>
+        /// What the note before on the string asks of note <paramref name="k"/>'s finger: a slide or a tie keeps its
+        /// finger, a hammer-on has a lower finger behind it, a pull-off goes to one. Returns the finger that had that
+        /// note (-1: none) and whether the two are joined (one finger's).
+        /// </summary>
+        private (int Led, bool Joined) Led(ref float cost, ReadOnlySpan<Finger> fingers, Event to, Hold b, int k, in Step step)
+        {
+            var i = b.Notes[k];
+            var finger = b.Fingers[k];
+            ref readonly var note = ref notes[i];
+            var (shift, chord, formed, dt, common) = step;
+            var legato = note.Has(Technique.HammerOn | Technique.PullOff);
+            var lead = _before[i];
+            // What the note before on the string asks: a slide or a tie keeps its finger, a hammer-on has a lower
+            // finger behind it, a pull-off goes to one.
+            var led = -1;
+            if (lead >= 0)
+                for (var g = 1; g <= Fingers && led < 0; g++)
+                    if (fingers[g].Fret > 0 && (fingers[g].Note == lead || (Math.Abs(fingers[g].Struck - notes[lead].Time) <= Chart.Together
+                        && notes[lead].String >= fingers[g].String && notes[lead].String <= fingers[g].To && notes[fingers[g].Note].Fret == notes[lead].Fret))) led = g;
+            var joined = false;
+            if (led >= 1)
+            {
+                ref readonly var previous = ref notes[lead];
+                joined = previous.Has(Technique.LinkNext) || (previous.SlideTarget == note.Fret && previous.SlideTarget > 0);
+                // (A chord struck where a slide ends is a shape of its own: the hand forms it anew.)
+                if (joined && finger != led) cost += chord && !previous.Has(Technique.LinkNext) ? Guide : BrokenSlide;
+                // A hammered note is a finger coming down: not one that holds another string already.
+                if (note.Has(Technique.HammerOn))
+                    for (var m = 0; m < b.Notes.Length; m++)
+                        if (b.Notes[m] < to.First && b.Fingers[m] == finger) cost += BrokenLegato;
+                if (!joined && legato && to.Time - previous.Time < 2 * InPassage)
+                {
+                    if (shift != 0) cost += BrokenLegato;
+                    var up = note.Fret - previous.Fret;
+                    if (up != 0 && Math.Sign(finger - led) != Math.Sign(up)) cost += BrokenLegato;
+                }
+            }
+
+            return (led, joined);
+        }
+
+        /// <summary>Note <paramref name="k"/>'s finger itself: how far and how fast it comes from its last note, and
+        /// what it can't do on the way (hop in a hurry, slip along a string, change fret while the hand stays, leave a bend).</summary>
+        private void Travelled(ref float cost, Event from, ReadOnlySpan<Finger> fingers, Event to, Hold b, int k, bool joined)
+        {
+            var i = b.Notes[k];
+            var finger = b.Fingers[k];
+            ref readonly var note = ref notes[i];
+            // The finger itself: how far and how fast it comes from its last note.
+            // (Once for a finger that lies across strings: from the strings it lay on to the nearest of its new ones.)
+            ref readonly var was = ref fingers[finger];
+            var first = true;
+            for (var m = 0; m < k && first; m++) first = b.Fingers[m] != finger || b.Notes[m] < to.First;
+            if (first && was.Fret > 0 && was.Note != i && to.Time - was.Struck is var since && since < InPassage && b.FingerOf(was.Note) != finger && !joined)
+            {
+                int low = note.String, high = note.String;
+                for (var m = k + 1; m < b.Notes.Length; m++)
+                    if (b.Fingers[m] == finger) (low, high) = (Math.Min(low, notes[b.Notes[m]].String), Math.Max(high, notes[b.Notes[m]].String));
+                double along = reach.Wire(note.Fret) - reach.Wire(b.Position) - (reach.Wire(was.Fret) - reach.Wire(Math.Max(1, was.Position)));
+                double across = Math.Max(0, Math.Max(low - was.To, was.String - high)) * StringGap;
+                cost += Travel * (float)Math.Min(1, Math.Sqrt(along * along + across * across) / (FingerSpeed * Math.Max(Instant, since)));
+                var beside = was.Fret == note.Fret && across > 0 && across <= StringGap;
+                // One finger hopping to another string in a hurry (in a line of single notes; a chord change moves
+                // every finger anyway). A roll onto the neighbouring string at the same fret is easier.
+                // (Consecutive notes, as the rule has it: with another finger's note between them the finger has had
+                // its time to go over.)
+                if (across > 0 && since < Hurry && to.Count == 1 && was.Struck >= from.Time - Chart.Together) cost += beside ? Hop * style.Roll : Hop;
+                // One finger for two frets of a string in a row, in a line with nothing between them: it has to slip
+                // along (heard as a slide, which the chart would say).
+                if (across == 0 && was.Fret != note.Fret && since < 2 * Hurry && was.Struck >= from.Time - Chart.Together && to.Count == 1 && !to.Free) cost += Slip;
+                // The fingers keep their frets while the hand stays.
+                if (was.Fret != note.Fret && was.Position == b.Position && to.Count == 1) cost += TwoFrets * (was.Struck >= from.Time - Chart.Together ? 1 : Earlier);
+                // The finger that has bent a string doesn't go over to the next one at the same fret.
+                // (Straight from the bend: once another finger has played, the string is back and so is the finger.)
+                if (beside && notes[was.Note].MaxBend > 0 && note.MaxBend <= 0 && was.Struck >= from.Time - Chart.Together) cost += BendHop;
+            }
+
+        }
+
+        /// <summary>Note <paramref name="k"/>'s finger beside the others: in fret order with where they just were, a
+        /// fret being one finger's while the hand stays, a string keeping its finger.</summary>
+        private void Beside(ref float cost, Event from, ReadOnlySpan<Finger> fingers, Event to, Hold b, int k, in Step step, int lead, int led, bool legato)
+        {
+            var i = b.Notes[k];
+            var finger = b.Fingers[k];
+            ref readonly var note = ref notes[i];
+            var (shift, chord, formed, dt, common) = step;
+            // The other fingers: in fret order with where they just were, a string keeping its finger.
+            for (var g = 1; g <= Fingers; g++)
+            {
+                ref readonly var other = ref fingers[g];
+                if (g == finger || other.Fret == 0 || to.Time - other.Struck >= InPassage) continue;
+                if (b.FingerOf(other.Note) >= 0) continue; // still held: the shape itself says how they sit
+                var recent = other.Struck >= from.Time - Chart.Together;
+                var weight = recent ? 1f : Earlier;
+                var apart = note.Fret - other.Fret;
+                if (!chord && Math.Abs(b.Position - other.Position) <= 1)
+                {
+                    if (Math.Sign(finger - g) * Math.Sign(apart) < 0) cost += Crossed * weight;
+                    // (And within reach of each other, as if held together: the hand doesn't open and close note by note.)
+                    else cost += InTurn * weight * Stretch * (float)Math.Min(MostStrain, reach.Strain(other.Fret, g, note.Fret, finger)) * (Math.Min(finger, g) >= 3 && recent ? RingLittle : Math.Min(finger, g) >= 2 ? WeakPair : 1);
+                    if (apart == 0 && Math.Sign(note.String - other.String) * Math.Sign(finger - g) < 0) cost += Order * weight;
+                    // (Nor does a finger go over another one beside it in the fret, to the string on its far side.)
+                    ref readonly var own = ref fingers[finger];
+                    if (apart == 0 && own.Fret == note.Fret && to.Time - own.Struck < InPassage
+                        && Math.Sign(note.String - other.String) * Math.Sign(own.String - other.String) < 0) cost += Crossed * weight;
+                    // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
+                    // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
+                    // leaves its finger pushed aside.)
+                    // (On its own string the note is the finger's own: it comes back to it, as when it is struck again.)
+                    var sameString = note.String == notes[other.Note].String;
+                    if (apart == 0 && b.Position == other.Position && (!sameString || g != led)
+                        && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing)
+                        && (sameString || (notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)))
+                        cost += (sameString ? Restruck : SameFret) * weight;
+                }
+                if (g != led) continue;
+                // A string keeps its finger when the hand moves along it in a quick change; the same note struck
+                // again is under the same finger; a shape left ringing moves along the neck as it is.
+                // (Not where the chart itself moves the hand between the two: it says the note is taken anew, as the
+                // little finger's note is by the ring finger that then bends it.)
+                var regripped = shift != 0 && Anchor(from.Time) is var before && Anchor(to.Time) is var now && before > 0 && now > 0 && now != before;
+                if (regripped) continue;
+                if (shift != 0 && !formed && dt < GuideTime && !legato) cost += Guide;
+                if (apart == 0 && notes[lead].SlideTarget <= 0) cost += Restruck * common;
+            }
         }
     }
 }
