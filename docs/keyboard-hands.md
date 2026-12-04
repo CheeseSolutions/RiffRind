@@ -85,9 +85,8 @@ at 65 % matches the best published model.
 Its page (beam.kisarazu.ac.jp/research/PianoFingeringDataset, read 2026-12-03) says "Only nonprofit, academic use is
 allowed" and hands the download out after a registration. Fretbuzz is not academic research, and a registration is
 the user's to make, so **the dataset was not downloaded**; the user chose it as the reference before its terms were
-read. `tools/Fretbuzz.Takes --keys --pig <folder>` reads its fingering files (the format is in the paper: one note a
-line, `id onset offset pitch onVelocity offVelocity hand finger`, hand 0 right and 1 left, left-hand fingers
-negative, `1_2` a change of finger on a held key) for whoever has it under its terms. Measured here instead: the
+read. (A reader for its files, written from the paper and never run on a real one, was removed in cleanup 5.)
+Measured here instead: the
 textbook fingerings in the tests, and fingered public-domain scores through the MusicXML importer (section 6).
 
 ## 2. How the hands sit and move **[EST]** unless marked
@@ -251,8 +250,7 @@ its last note there instead of leaving for the bass at once.
 
 ## 7. Not built, and where it deviates from the plan
 
-- **PIG was not used** (section 1). The tool's reader (`Takes --keys --pig <folder>`) is written from the paper's
-  description of the format and **has never read a real file**.
+- **PIG was not used** (section 1); the reader for it is gone (cleanup 5).
 - **The taught scale fingerings are not a habit of the plan.** The left hand goes up C major 4-3-2-1-3-2-1-4-3-2-1...
   with the thumb on F and B where methods teach 5-4-3-2-1-3-2-1 (thumb on G and C); harmonic minor scales start
   2-3-1 in places. Each pass is clean (the tests assert that), but a teacher would mark it.

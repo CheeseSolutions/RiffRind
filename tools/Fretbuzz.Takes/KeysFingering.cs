@@ -89,42 +89,4 @@ internal static class KeysFingering
         Print(total);
         Print(lint, notes, false);
     }
-
-    /// <summary>
-    /// The PIG dataset's fingering files (<c>NNN-K_fingering.txt</c>, piece NNN fingered by pianist K; one note a line:
-    /// id, onset, offset, spelled pitch, velocities, channel (0 right hand, 1 left), finger (negative: left hand;
-    /// <c>a_b</c>: changed on the held key, the first counts)). Per piece the plan's match with each pianist: the
-    /// mean (the paper's M_gen) and the best (M_high).
-    /// </summary>
-    public static void Pig(CommandLine command, string folder)
-    {
-        var pieces = Directory.GetFiles(folder, "*_fingering.txt").GroupBy(f => Path.GetFileName(f).Split('-')[0]).OrderBy(g => g.Key);
-        double general = 0, high = 0;
-        var count = 0;
-        foreach (var piece in pieces)
-        {
-            var shares = new List<double>();
-            foreach (var file in piece)
-            {
-                var rows = File.ReadLines(file).Where(l => l.Length > 0 && !l.StartsWith("//")).Select(l => l.Split('\t')).Where(c => c.Length >= 8)
-                    .Select(c => (On: double.Parse(c[1], CultureInfo.InvariantCulture), Off: double.Parse(c[2], CultureInfo.InvariantCulture), Pitch: Pitch(c[3]),
-                        Hand: c[6] == "0" ? KeyHand.Right : KeyHand.Left, Finger: (byte)Math.Abs(int.Parse(c[7].Split('_')[0], CultureInfo.InvariantCulture))))
-                    .OrderBy(r => r.On).ThenBy(r => r.Pitch).ToArray();
-                PartNote[] sounds = [.. rows.Select(r => new PartNote(r.On, Math.Max(0.02, r.Off - r.On)) { Pitch = r.Pitch, Attack = r.Pitch })];
-                shares.Add(KeyFingeringReport.Score(sounds, [.. rows.Select(r => r.Hand)], [.. rows.Select(r => r.Finger)], null, Size(command)).Share);
-            }
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{piece.Key}: {shares.Count} fingerings, mean {100 * shares.Average():0.0} %, best {100 * shares.Max():0.0} %"));
-            (general, high, count) = (general + shares.Average(), high + shares.Max(), count + 1);
-        }
-        if (count > 0) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{count} pieces: M_gen {100 * general / count:0.0} %, M_high {100 * high / count:0.0} % (the paper: pianists 71.4 / 79.1, its best model 64.5 / 71.0, a rule-based search 56.7 / 62.4)"));
-    }
-
-    /// <summary>A spelled pitch (C4, Bb3, F#5) as a MIDI number, middle C being C4.</summary>
-    private static int Pitch(string name)
-    {
-        var at = 1;
-        var pitch = "C D EF G A B".IndexOf(char.ToUpperInvariant(name[0]));
-        for (; at < name.Length && name[at] is '#' or 'b'; at++) pitch += name[at] == '#' ? 1 : -1;
-        return pitch + 12 * (int.Parse(name[at..], CultureInfo.InvariantCulture) + 1);
-    }
 }

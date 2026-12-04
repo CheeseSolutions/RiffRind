@@ -17,21 +17,13 @@ internal static class KeysMode
             --lint    what looks wrong in it (--list: where)
         --keys --sample <list file> --fingering
             Score and lint over every file of a list (tools/keys-fingering-sample.txt).
-        --keys --pig <folder>
-            The plan against the PIG dataset's fingerings, for whoever has it under its terms (docs/keyboard-hands.md,
-            section 1; it is not downloaded by this project, and this never read a real file).
         All of them: --hand small|medium|large  the hand the plan is made for (default medium).
         """,
-        [new("--keys"), new("--pig", 1), new("--sample", 1), new("--fingering"), new("--list"), new("--from", 1), new("--to", 1), new("--motion", 1),
+        [new("--keys"), new("--sample", 1), new("--fingering"), new("--list"), new("--from", 1), new("--to", 1), new("--motion", 1),
             new("--score"), new("--lint"), new("--hand", 1), new("--wav", 1)], Run);
 
     private static void Run(CommandLine command, ISongFormat[] formats)
     {
-        if (command.Value("--pig") is { } pig)
-        {
-            KeysFingering.Pig(command, pig);
-            return;
-        }
         if (command.Value("--sample") is { } sample)
         {
             KeysFingering.Sample(command, SampleList.Read(sample), formats);
