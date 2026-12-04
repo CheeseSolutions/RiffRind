@@ -49,6 +49,8 @@ internal readonly struct FretScale
     public float Bridge => _sum;
 
     /// <summary>The distance from the nut to fret wire <paramref name="fret"/> (fractions allowed; below 0 continues past the nut).</summary>
+    /// <remarks>The neck's own rule, as the fingering is planned with it (<see cref="Music.Guitar.HandReach.Wire(double, double)"/>),
+    /// with each fret counting <see cref="Taper"/> of one; kept in floats here (a test holds the two together).</remarks>
     public float Wire(float fret) => _sum * (1 - MathF.Pow(_ratio, fret));
 
     /// <summary>The fret at <paramref name="along"/> the neck from the nut (the inverse of <see cref="Wire"/>): 6.5 is

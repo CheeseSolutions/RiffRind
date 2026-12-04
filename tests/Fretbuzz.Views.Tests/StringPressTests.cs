@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Views.Guitar;
 
 namespace Fretbuzz.Views.Tests;

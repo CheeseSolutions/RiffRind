@@ -1,3 +1,4 @@
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Charts;
@@ -28,11 +29,12 @@ namespace Fretbuzz.Views.Guitar;
 /// </summary>
 public sealed partial class HighwayView
 {
-    /// <summary>World units per millimetre of hand: the highway's string gap is a real neck's 7 mm at the nut.</summary>
-    private const float HandScale = StringGap / 7f;
+    /// <summary>World units per millimetre of hand: the neck's own (<see cref="NeckGeometry.UnitsPerMm"/>), so a
+    /// hand is as big against a wide classical neck's strings and frets as against a narrow one's.</summary>
+    private float HandScale => _shape.UnitsPerMm;
     /// <summary>The fretting hand's size: the neck's own (life-size against the strings). Over frets drawn wider than
     /// a real neck's the whole hand is drawn that much wider along the neck (<see cref="Stretch"/>).</summary>
-    private const float FrettingScale = HandScale;
+    private float FrettingScale => HandScale;
 
     /// <summary>How far a free finger's tip stays off the strings, and how far apart the hand's surfaces melt together.</summary>
     private const float HoverFront = 0.3f, HandBlend = 0.11f;
@@ -608,7 +610,7 @@ public sealed partial class HighwayView
     /// </summary>
     private void DrawTappingHand(Vector3 tip, int strings, Vector3 bass, float press, int finger)
     {
-        const float scale = FrettingScale;
+        var scale = FrettingScale;
         var toBridge = new Vector3(Mirror, 0, 0);
         var away = -Front;
         var forward = -toBridge;   // from the wrist to the fingers: toward the nut
@@ -664,7 +666,7 @@ public sealed partial class HighwayView
     /// </summary>
     private void DrawPluckingHand(int strings, Vector3 bass, in PluckPose pose, float x)
     {
-        const float scale = PickingScale;
+        var scale = PickingScale;
         var toBridge = new Vector3(Mirror, 0, 0);
         var away = -Front;
         var treble = -bass;
@@ -960,7 +962,7 @@ public sealed partial class HighwayView
     {
         Span<Vector3> joints = _joints, reached = stackalloc Vector3[4];
         var there0 = _frettingThere;
-        const float scale = FrettingScale;
+        var scale = FrettingScale;
         var anatomy = _hand;
         // What each finger has a claim on: its string while it presses, and its place already while it is over it,
         // about to (a hand is where its next notes are before they sound; it doesn't leap when a finger lands).
@@ -1072,7 +1074,7 @@ public sealed partial class HighwayView
         // (Squeezing a barre it is right behind the barring finger.)
         var thumbAlong = Mirror * tips[0].X + float.Lerp(between * (1 - squeeze), -ThumbBehind, _handPose.Over) * scale;
         // (The grip is the plan's, taken ahead of the passage: HandIntent. Past the heel the thumb stays at it.)
-        thumbAlong = float.Lerp(thumbAlong, MathF.Min(thumbAlong, _fretScale.Wire(RealNeck.Heel)), _handPose.High);
+        thumbAlong = float.Lerp(thumbAlong, MathF.Min(thumbAlong, _fretScale.Wire(NeckShape.Heel)), _handPose.High);
         var farSide = -edge.Y; // across the back, away from the palm
         var wantedSide = float.Lerp(float.Lerp(ThumbRests, 0, MathF.Max(whole, _handPose.Barre)), ThumbHooked, _handPose.Over);
         // Where the thumb can't get to it lies nearer the palm's edge of the back.
@@ -1348,7 +1350,7 @@ public sealed partial class HighwayView
     private const float GripAhead = -14f, GripUp = 40f, GripAside = 6f;
 
     /// <summary>The picking hand is drawn smaller than the fretting hand: it is a sign at the picture's edge, not on its frets.</summary>
-    private const float PickingScale = HandScale * 0.7f;
+    private float PickingScale => HandScale * 0.7f;
 
     /// <summary>How far into the picture the picking hand comes for a palm mute (world units along the neck), and how
     /// far off the strings the pick is while the hand rests between strokes.</summary>
@@ -1375,7 +1377,7 @@ public sealed partial class HighwayView
     /// </summary>
     private Vector3 DrawPickingHand(Vector3 bass, in PluckPose pose, float wristBehind, float mute, float scrape)
     {
-        const float scale = PickingScale;
+        var scale = PickingScale;
         var unit = scale / HandScale;
         var toBridge = new Vector3(Mirror, 0, 0);
         // The pick stands off the string; slanted along it for a scrape.
