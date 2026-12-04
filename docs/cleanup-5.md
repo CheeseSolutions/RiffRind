@@ -593,7 +593,7 @@ file (`ISongFormat.ImportNamed`, the one way a song is imported; `TitleFromFile`
 shown as what it is played on ("Keyboard 1", "Keyboard 2"). The library cache is version 3, so **the library scans
 once again at the next start**. Open: two unnamed parts of one song share a `PartKey` (their progress and choices).
 
-### Reported by the user (2026-12-04): a one-frame jitter in Hurricane's intro solo at 43.4 s (fixed on `hurricane-jerk`, see the end of this section)
+### Reported by the user (2026-12-04): a one-frame jitter in Hurricane's intro solo at 43.4 s (fixed, see the end of this section)
 
 The little finger takes fret 17 of the high E with the index at 12, 80 ms after the held 12/15 figure ends. Traced
 with `Shots --song <Hurricane> --check --from 43.2 --to 43.8 --trace --joints`: the palm is brought up at once for
@@ -618,7 +618,7 @@ More on it (same day), nothing changed in the code:
 - What is left to look at: why the planner prefers the hop to a stretch from 12 (the lint counts 122 such
   "wobbles" in the sample), and the catch-up pulling toward a fit that moves against the path.
 
-**Found and fixed (2026-12-04, branch `hurricane-jerk`).** Two causes, one in the plan and one in the view:
+**Found and fixed (2026-12-04, on `main`).** Two causes, one in the plan and one in the view:
 - *The plan's hop.* A single note's hand positions were a four-fret frame plus one fret for the little finger, by
   fret count. Index at 12 with the little finger on 17 (81 mm on this neck, comfortable; the chart's own anchor
   says so) was never offered, so the plan went 12 → 13 → 12. `FingeringPlanner.Shapes.InTheFrame` now offers
@@ -649,6 +649,7 @@ More on it (same day), nothing changed in the code:
   partly on (the bending hand a little differently turned; same fingers on the same frets; `facing-15` and
   `strings-05` looked at side by side); the keyboard, the synth and the lint identical; all tests pass.
 - Not seen in play on Claude's side: stills at 43.30, 43.40 and 43.45 and the numbers only.
+- Seen by the user in play the same day: "Looks great!"
 
 ### From the user's play-through (2026-12-04): Hurricane, Wanted Dead or Alive and Für Elise fine; Canon in D's left hand jumpy; no room before a piano piece's first note
 

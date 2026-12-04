@@ -84,7 +84,7 @@ Keyboard hands **built** on `keyboard-hands` (2026-12-03), asked for and planned
 14 s: how far in on its keys a hand plays is one line planned per hand (`KeyTouch`, `KeyHandMotion.Lines`), not
 each key's own depth. `docs/keyboard-hands.md` §6 has the cause and the numbers. Not seen in play on Claude's side.
 
-**Hurricane's jerk at 43.4 s** on `hurricane-jerk` (2026-12-04), reported by the user: the plan offers the little
+**Hurricane's jerk at 43.4 s** fixed on `main` (2026-12-04), reported by the user: the plan offers the little
 finger past the frame as far as the hand reaches (no hop 12 → 13 → 12), and the fretting hand's fit is turned
 between the braced and the open hand while the thumb's brace comes or goes (it flipped in one frame).
-`docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Not seen in play on Claude's side.
+`docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Seen by the user in play: "Looks great!"
