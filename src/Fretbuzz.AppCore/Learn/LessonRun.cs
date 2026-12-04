@@ -197,8 +197,10 @@ public sealed class LessonRun : IDisposable
         var session = _app.Session;
         session.Speed = 1;
         session.Loop = null;
-        // Every place up to the seat plays the one part, so the seat's detection finds it.
-        session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song, [.. Enumerable.Repeat(0, Seat + 1)]);
+        // Every place up to the seat plays the one part, so the seat's detection finds it; the chart is planned for
+        // the seat's player, as the one that was watched.
+        session.Open(new LibraryEntry { Path = "lesson:" + song.Info.Title, Title = song.Info.Title, Format = "lesson" }, song,
+            [.. Enumerable.Repeat(0, Seat + 1)], [.. Enumerable.Repeat<PlayedBy?>(_own.PlayedBy, Seat + 1)]);
         _part = session.Parts.Count > Seat ? session.Parts[Seat] : null;
         if (_part is not null) Chart = _part.Chart;
         session.Clock?.Seek(0);

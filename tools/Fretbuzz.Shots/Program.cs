@@ -30,8 +30,10 @@ using Fretbuzz.Views;
 // Needs a display (a hidden window gives the graphics context). Default folder: ~/.cache/fretbuzz/shots.
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
-var folder = args.FirstOrDefault(a => !a.StartsWith("--") && !IsValueOf(a))
-    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
+// The folder comes first or not at all: anything later that isn't a flag is a flag's value (a number after --from
+// was once taken for the folder and created).
+var folder = args.Length > 0 && !args[0].StartsWith("--") ? args[0]
+    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
 var only = Value("--only");
 var size = (Value("--size") ?? "1280x720").Split('x');
 int width = int.Parse(size[0]), height = int.Parse(size[1]);
@@ -41,11 +43,6 @@ string? Value(string name)
 {
     var i = Array.IndexOf(args, name);
     return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-}
-bool IsValueOf(string a)
-{
-    var i = Array.IndexOf(args, a);
-    return i > 0 && args[i - 1] is "--only" or "--size" or "--song" or "--track" or "--at" or "--lesson" or "--widening";
 }
 
 if (only == "learn")

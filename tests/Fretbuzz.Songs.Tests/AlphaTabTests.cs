@@ -91,6 +91,30 @@ public sealed class AlphaTabTests : IDisposable
     public void AlphaTex_imports_with_repeats_ties_and_tempo_changes() => AssertTexSong(ImportTex());
 
     [Fact]
+    public void A_capo_makes_frets_absolute_and_pitches_as_they_sound()
+    {
+        const string tex = """
+            \\title "Capo" \\tempo 120
+            .
+            \\track "Lead"
+            \\staff {tabs}
+            \\tuning (E4 B3 G3 D3 A2 E2)
+            \\capo 2
+            :4 0.6 3.6 0.1 r
+            """;
+        var score = AlphaTab.Importer.ScoreLoader.LoadAlphaTex(tex, new AlphaTab.Settings());
+        var sounding = score.Tracks[0].Staves[0].Bars[0].Voices[0].Beats.Where(b => !b.IsRest).Select(b => (int)b.Notes[0].RealValue).ToArray();
+        Assert.Equal([42, 45, 66], sounding); // open E2, G2 and open E4, each a capo higher
+
+        var path = Path.Combine(_dir, "capo.atex");
+        File.WriteAllText(path, tex);
+        var part = AlphaTabImporter.Import(path, []).GuitarParts().Single();
+        Assert.Equal(2, part.Capo);
+        Assert.Equal([2, 5, 2], part.Notes.Select(n => n.Fret)); // counted from the nut: the capo's fret is the open string
+        Assert.Equal(sounding, part.Notes.Select(n => part.Pitch(n)));
+    }
+
+    [Fact]
     public void Guitar_pro_7_files_import_the_same()
     {
         var settings = new AlphaTab.Settings();

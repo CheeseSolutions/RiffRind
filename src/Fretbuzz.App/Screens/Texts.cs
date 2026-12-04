@@ -32,7 +32,6 @@ internal static class Texts
 
         ["tone.dsp"] = "DSP load",
         ["tone.dsp.off"] = "Audio is off: changes are kept, but not heard.",
-        ["tone.empty"] = "No effects: the instrument passes through unchanged.",
         ["tone.add"] = "Add an effect",
         ["tone.add.plugin"] = "Plugin",
         ["tone.in"] = "Instrument",
@@ -60,7 +59,6 @@ internal static class Texts
         ["tone.model"] = "Amp model",
         ["tone.ir"] = "Cabinet IR",
         ["tone.none"] = "(none)",
-        ["tone.folder"] = "Open folder",
         ["tone.files.none"] = "no files yet in",
         ["tone.files.use"] = "Use this file",
 
@@ -417,7 +415,6 @@ internal static class Texts
         ["toast.output.lost"] = "The output device was disconnected.",
         ["toast.output.back"] = "The output device is back.",
         ["toast.song.audio"] = "The song's audio failed",
-        ["toast.settings.save"] = "Settings could not be saved",
         // What AppCore reports (Problem.Key); the detail and file follow.
         ["problem.settingsunreadable"] = "Ignoring an unreadable settings file",
         ["problem.settingsnotsaved"] = "Settings could not be saved",
@@ -592,8 +589,6 @@ internal static class Texts
         ["songs.tones.open"] = "tones of this song have no tone of yours yet",
         ["practice.title"] = "Practice",
         ["practice.start"] = "Start",
-        ["practice.from"] = "From",
-        ["practice.to"] = "To",
         ["practice.speed"] = "Speed",
         ["practice.loop"] = "Repeat",
         ["practice.what"] = "What to practice: move the two ends of the bar over the sections",

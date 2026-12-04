@@ -7,4 +7,7 @@
   <ItemGroup>
     <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Allocations.cs" Link="Shared/Allocations.cs" />
+  </ItemGroup>
 </Project>

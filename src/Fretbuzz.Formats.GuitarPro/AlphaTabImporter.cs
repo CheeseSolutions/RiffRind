@@ -13,7 +13,7 @@ namespace Fretbuzz.Formats.GuitarPro;
 /// <summary>
 /// Guitar Pro 3–7, MusicXML and AlphaTex through alphaTab (MPL-2.0). Repeats, alternate endings and tempo changes
 /// are played out (alphaTab's MIDI generator gives the bar order), so the song is the linear performance.
-/// Every stringed staff becomes a track; drums and other non-fretted parts are skipped.
+/// Every stringed staff becomes a guitar part and every piano staff a keyboard part; drums and the rest are skipped.
 /// </summary>
 public static partial class AlphaTabImporter
 {
@@ -148,13 +148,13 @@ public static partial class AlphaTabImporter
                         // A tie extends the note it continues: one long note, which links into nothing (else the
                         // next note on its string, whatever and whenever it is, would count as its continuation).
                         var tied = notes[tiedTo];
-                        notes[tiedTo] = tied with { Sustain = start + length - tied.Time, Techniques = tied.Techniques & ~Technique.LinkNext };
+                        notes[tiedTo] = tied with { Sustain = start + length - tied.Time };
                         placed[(o, n)] = tiedTo;
                         continue;
                     }
                     placed[(o, n)] = notes.Count;
                     beatNotes.Add(notes.Count);
-                    notes.Add(ConvertNote(n, beat, start, length));
+                    notes.Add(ConvertNote(n, beat, start, length, track.Capo));
                 }
                 if (beatNotes.Count >= 2)
                 {
@@ -198,7 +198,7 @@ public static partial class AlphaTabImporter
         return occurrenceOfBar.TryGetValue(bar, out var o) && placed.TryGetValue((o, origin), out var i) ? i : null;
     }
 
-    private static GuitarNote ConvertNote(AtNote n, AtBeat beat, double start, double length)
+    private static GuitarNote ConvertNote(AtNote n, AtBeat beat, double start, double length, int capo)
     {
         var t = Technique.None;
         if (n.IsHammerPullDestination && n.HammerPullOrigin is { } origin) t |= n.Fret >= origin.Fret ? Technique.HammerOn : Technique.PullOff;
@@ -216,20 +216,20 @@ public static partial class AlphaTabImporter
         if (beat.Slap) t |= Technique.Slap;
         if (beat.Pop) t |= Technique.Pop;
         if (beat.IsTremolo) t |= Technique.Tremolo;
-        if (n.IsTieOrigin) t |= Technique.LinkNext;
 
-        var fret = (int)n.Fret;
+        // The file counts frets from the capo; a part's frets are counted from the nut (GuitarPart.Capo).
+        var fret = (int)n.Fret + capo;
         int slideTo = -1, unpitched = -1;
         switch (n.SlideOutType)
         {
             case AlphaTab.Model.SlideOutType.Shift or AlphaTab.Model.SlideOutType.Legato when n.SlideTarget is { } target:
-                slideTo = (int)target.Fret;
+                slideTo = (int)target.Fret + capo;
                 break;
             case AlphaTab.Model.SlideOutType.OutUp:
                 unpitched = fret + 5;
                 break;
             case AlphaTab.Model.SlideOutType.OutDown:
-                unpitched = Math.Max(1, fret - 5);
+                unpitched = Math.Max(capo + 1, fret - 5);
                 break;
         }
 

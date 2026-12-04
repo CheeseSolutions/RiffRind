@@ -78,8 +78,7 @@ internal sealed class SeatsPanel(ShellContext shell)
 
                 // The level as the engine sees it, -60 to 0 dBFS.
                 var connected = app.Engine.IsRunning && seat.Input < status.InputCount;
-                _peaks[k] = Math.Max(connected ? status.Inputs[seat.Input].Peak : 0, _peaks[k] * 0.9f);
-                ui.Meter(shell.T("seats.level"), Gui.MeterOf(_peaks[k]), warn: 0.8f, bad: 0.97f);
+                ui.LevelMeter(shell.T("seats.level"), ref _peaks[k], connected ? status.Inputs[seat.Input].Peak : 0);
             }
             else ui.Label(shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), TextStyle.Small, dim: true);
             ui.BeginDisabled(frozen || players.Count < 2);

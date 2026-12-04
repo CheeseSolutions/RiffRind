@@ -199,7 +199,7 @@ public sealed class SongSession : IDisposable
 
     public double Duration => Math.Max(Clock?.Duration ?? 0, Song?.Length ?? 0);
 
-    private (LibraryEntry Entry, Song Song, int[] Tracks, double Position)? _resume;
+    private (LibraryEntry Entry, Song Song, int[] Tracks, PlayedBy?[] Players, double Position)? _resume;
 
     /// <summary>
     /// Plays a click track through the engine instead of the song (calibration). The song is remembered and
@@ -214,7 +214,7 @@ public sealed class SongSession : IDisposable
     /// <param name="seconds">The audio's length, if known before it is opened (0: not).</param>
     public SongPlayer? StartAudio(Func<IAudioReader> open, double seconds = 0)
     {
-        if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => p.TrackIndex)], AudioTime);
+        if (Song is not null && Entry is not null) _resume = (Entry, Song, [.. Parts.Select(p => p.TrackIndex)], [.. Parts.Select(p => (PlayedBy?)p.Chart.PlayedBy)], AudioTime);
         Close();
         _stream ??= _engine.OpenSongStream(48000);
         if (_stream is null) return null;
@@ -228,7 +228,7 @@ public sealed class SongSession : IDisposable
         if (Song is null) Close();
         if (_resume is not { } r) return;
         _resume = null;
-        Open(r.Entry, r.Song, r.Tracks);
+        Open(r.Entry, r.Song, r.Tracks, r.Players);
         Clock?.Seek(r.Position);
     }
 

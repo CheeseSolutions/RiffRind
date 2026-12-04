@@ -288,16 +288,28 @@ public sealed partial class Gui
         return changed;
     }
 
-    /// <summary>
-    /// A level from 0 to 1 as a bar, coloured by what it means: good, then a warning from <paramref name="warn"/>, bad
-    /// from <paramref name="bad"/>. <paramref name="hold"/> (if ≥ 0) draws a mark, e.g. a peak.
-    /// </summary>
     /// <summary>Where a peak (linear, 1 = full scale) sits on a <see cref="Meter"/>: −60 dB at the left, 0 dB at the right.</summary>
     public static float MeterOf(float peak) => peak <= 1e-6f ? 0 : MeterOfDb(20 * MathF.Log10(peak));
 
     /// <inheritdoc cref="MeterOf"/>
     public static float MeterOfDb(double db) => (float)Math.Clamp((db + 60) / 60, 0, 1);
 
+    /// <summary>How long a level meter takes to fall to 1/e of a peak (the same whatever the frame rate).</summary>
+    private const float LevelFall = 0.2f;
+    /// <summary>Where an input or output level turns to a warning and to clipping on a <see cref="LevelMeter"/>.</summary>
+    private const float LevelWarn = 0.8f, LevelBad = 0.97f;
+
+    /// <summary>Follows <paramref name="peak"/> (linear, 1 = full scale) up at once and down slowly; returns the held level.</summary>
+    public float HoldLevel(ref float held, float peak) => held = Math.Max(peak, held * MathF.Exp(-_dt / LevelFall));
+
+    /// <summary>An audio level as the engine reports it, −60 to 0 dBFS: <paramref name="held"/> is the caller's memory of it.</summary>
+    public void LevelMeter(ReadOnlySpan<char> label, ref float held, float peak) =>
+        Meter(label, MeterOf(HoldLevel(ref held, peak)), LevelWarn, LevelBad);
+
+    /// <summary>
+    /// A level from 0 to 1 as a bar, coloured by what it means: good, then a warning from <paramref name="warn"/>, bad
+    /// from <paramref name="bad"/>. <paramref name="hold"/> (if ≥ 0) draws a mark, e.g. a peak.
+    /// </summary>
     public void Meter(ReadOnlySpan<char> label, float level, float warn = 0.7f, float bad = 0.9f, float hold = -1)
     {
         var rect = Reserve(Theme.RowHeight * 0.7f);

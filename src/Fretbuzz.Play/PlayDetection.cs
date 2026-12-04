@@ -52,12 +52,12 @@ public sealed class PlayDetection : IDisposable
     public bool WaitForNotes { get; set; }
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
     public bool Holding => _waiting;
-    /// <summary>How far (seconds of playing) the song may pass the note to play before it stops there: a note played on time is confirmed about a tenth of a second after its attack.</summary>
-    /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there.</summary>
+    /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there:
+    /// a note played on time is confirmed about a tenth of a second after its attack.</summary>
     public const double WaitGrace = 0.15;
     private bool _waiting, _following;
     // The next group to play and the end of what is followed (the stretch's end, or the song's).
-    private int _next, _followStart, _followEnd;
+    private int _next, _followEnd;
     // The attack whose verdicts are coming in (a group's strings arrive together).
     private long _attackKey = -1, _attackGroup = -1;
     private int _attackSeen, _attackHits;
@@ -276,7 +276,7 @@ public sealed class PlayDetection : IDisposable
             while (start < groups.Length && (groups[start].Time < chartTime - 0.05 || groups[start].Time < from)) start++;
             var end = start;
             while (end < groups.Length && groups[end].Time < to) end++;
-            (_next, _followStart, _followEnd) = (start, start, end);
+            (_next, _followEnd) = (start, end);
             _attackKey = _attackGroup = -1;
             _judge.Follow(chart, start, end);
         }

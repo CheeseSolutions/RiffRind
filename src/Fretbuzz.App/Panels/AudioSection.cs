@@ -176,8 +176,7 @@ internal sealed class AudioSection
     private void DrawOutputLevel(Gui ui)
     {
         var engine = App.Engine;
-        _outPeak = Math.Max(engine.IsRunning ? engine.Status.OutputPeak : 0, _outPeak * 0.92f);
-        ui.Meter(_shell.T("settings.outlevel"), Gui.MeterOf(_outPeak), warn: 0.8f, bad: 0.97f);
+        ui.LevelMeter(_shell.T("settings.outlevel"), ref _outPeak, engine.IsRunning ? engine.Status.OutputPeak : 0);
     }
 
     /// <summary>

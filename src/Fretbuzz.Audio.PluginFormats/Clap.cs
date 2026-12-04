@@ -481,7 +481,7 @@ internal sealed unsafe class ClapPlugin : NativePlugin
         _steadyTime += frames;
         var status = _plugin->Process(_plugin, _process);
         _eventCount = 0;
-        if (status == 0) { Fault = $"{Name} reported a processing error"; return; }
+        if (status == 0) { FailProcessing(); return; }
         CopyOut(left, right, frames, outCh);
     }
 

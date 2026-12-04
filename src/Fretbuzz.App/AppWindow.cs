@@ -71,7 +71,7 @@ internal static class AppWindow
         }
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
-        if (startScreen is "studio" or "tone") screens.Push(new StudioScreen(shell));
+        if (startScreen == "studio") screens.Push(new StudioScreen(shell));
         if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
         if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
         if (startScreen == "gear") screens.Push(new GearScreen(shell));

@@ -4,4 +4,7 @@
     <ProjectReference Include="../../src/Fretbuzz.Formats.Wav/Fretbuzz.Formats.Wav.csproj" />
     <ProjectReference Include="../../src/Fretbuzz.Synth/Fretbuzz.Synth.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Allocations.cs" Link="Shared/Allocations.cs" />
+  </ItemGroup>
 </Project>

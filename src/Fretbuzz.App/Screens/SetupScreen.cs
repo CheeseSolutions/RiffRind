@@ -164,8 +164,7 @@ internal sealed class SetupScreen : IScreen
         foreach (var seat in seats)
         {
             var peak = Running && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0;
-            _peaks[seat.Index] = Math.Max(peak, _peaks[seat.Index] * 0.92f);
-            var level = _peaks[seat.Index];
+            var level = ui.HoldLevel(ref _peaks[seat.Index], peak);
             if (level > 0.03f && _instrumentHeard[seat.Index] != seat.Gear.Name)
             {
                 _instrumentHeard[seat.Index] = seat.Gear.Name;

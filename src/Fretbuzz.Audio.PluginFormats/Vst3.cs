@@ -1034,7 +1034,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             InputEvents = _events, OutputEvents = _events, ProcessContext = _context,
         };
         var status = Com.Call(_processor, Slot.Process, _data);
-        if (status != Tr.Ok && frames > 0) Fault = $"{Name} reported a processing error ({status})";
+        if (status != Tr.Ok && frames > 0) FailProcessing(status);
         // Values the plugin reports (meters, its own automation).
         for (var i = 0; i < _outChanges->Count; i++)
         {
@@ -1060,7 +1060,7 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         _buses[0] = new AudioBusBuffers { NumChannels = inCh, Channels = _channels };
         _buses[1] = new AudioBusBuffers { NumChannels = outCh, Channels = _channels + 2 };
         Run(frames);
-        if (Fault is null) CopyOut(left, right, frames, outCh);
+        if (!Failed) CopyOut(left, right, frames, outCh);
     }
 
     protected override void DoFlush(ParamChange* changes, int count)

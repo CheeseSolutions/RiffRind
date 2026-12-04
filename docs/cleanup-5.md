@@ -275,3 +275,46 @@ neck below Views, which package 5 does).
 6. **`CLAUDE.md`**: move the history to `docs/history.md` and keep rules, current names, the "after a change run" table
    and the open list.
 7. **Whether alphaTab may be called from two threads**: decides between a lock in the importer and a test collection.
+
+## 6. Done so far
+
+### Package 0: bugs and leftovers (2026-12-04)
+
+Proven with `scripts/prove.sh` (new, see package 1): dump, fingering listings, theory, synth WAV, effect hashes, keys
+listings and all 541 stills are the same as before. All tests pass. **Nothing was heard or played; no plugin, ASIO
+device or capo'd file other than the test's was tried.**
+
+Fixed:
+- **Plugin faults make no words on the audio thread.** Native plugins store a flag and the format's status
+  (`NativePlugin.FailProcessing`), C# plugins the exception; `Fault` words them when a screen asks.
+- **A C# plugin object runs on one thread at a time** (`PluginInstance.Run` takes a flag; the one that comes second
+  passes its input through), a pending object is taken in one step, and a reloaded plugin with more or fewer parameters
+  no longer gets `NaN` or an index out of range (new parameters keep their defaults; remapping by id is package 11).
+- **The SDK asks an effect for its `Info` once**, not on the processing thread at every knob move.
+- **PipeWire's status is read from fields** that `Reconcile` fills; polling it every frame allocates nothing.
+- **A backend that restarts itself keeps the engine's inputs** (`EngineCore` keeps the mapping until the engine stops;
+  tested without a device).
+- **Guitar Pro capo**: confirmed by a new test (alphaTab counts frets from the capo; a part with a capo at 2 was
+  imported two semitones flat). Frets, slide targets and chord shapes are now counted from the nut.
+  **Visible and audible: Guitar Pro songs with a capo are drawn two (or however many) frets up and judged at the
+  pitch they sound.**
+- **Guitar Pro ties**: a tie origin no longer carries `LinkNext` at all.
+- **A lesson's Try** is planned for the seat's player like its Watch, and a song reopened after a count-in keeps its
+  players' charts.
+- **Pedals of Effects 2 have colours**; an effect without one takes its category's instead of the grey of a missing one.
+  **Visible, not looked at.**
+- **Level meters fall by time** (`Gui.LevelMeter`/`HoldLevel`, 0.2 s), the same at any frame rate; four copies gone.
+- `tools/Fretbuzz.Shots` takes its folder only as the first argument; `Takes --keys`, `--synth` and the keys sample
+  open songs as the game plays them; the duplicate "piano-wide" still and a no-op filter in `Through.cs` are gone.
+- The two flaky allocation tests use `tests/Shared/Allocations.AssertNone` (up to three rounds: what allocates as it
+  runs does so every time; reports the bytes).
+- Removed: `imgui.ini`, the `tone` start-screen alias, five dead text keys, `PlayDetection._followStart`, the 30 empty
+  folders in the root. A stale ABI message ("1..4 inputs") and a doubled summary are corrected.
+
+Left for their packages (they change behaviour that wants measuring, or need the redesign):
+- the hand and the neck at two millimetre scales (package 5), the pluck push after a seek (7);
+- the default part's two rules (3), a keyboard gear without a device (4);
+- the native parameter queue and the teardown timeouts (11);
+- dead model flags (`Technique.HighDensity`, three `ChordStyle` flags): they change the dump, so package 2;
+- members only tests read (`Gear.Auto`, `SettingsStore.NeckOf`/`Guests`/`CanAddPlayer`, `ToneService.HasSongTone`,
+  `SongTones.PlayingChart`) stay: the review counted them as dead, they are the tests' way to see state.

@@ -90,8 +90,9 @@ public class OpenStringDetectorTests
         var heard = new List<int>(16);
         var audio = Signals.Pluck(Notes.Frequency(50), Signals.Rate, decaySeconds: 0.25);
         detector.Process(audio, heard);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 5; i++) { heard.Clear(); detector.Process(audio, heard); }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Fretbuzz.Tests.Allocations.AssertNone(() =>
+        {
+            for (var i = 0; i < 5; i++) { heard.Clear(); detector.Process(audio, heard); }
+        });
     }
 }

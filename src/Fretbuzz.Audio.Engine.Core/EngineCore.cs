@@ -93,7 +93,7 @@ public static unsafe class EngineCore
     private static readonly KeysVoice[] NoteVoices = [new(), new(), new(), new()];
     /// <summary>
     /// Which of the backend's inputs each of the engine's is (−1: a generated input, nothing is captured), and how
-    /// many inputs the engine has: set by <see cref="SetInputs"/> before a backend starts, taken by <see cref="OnStart"/>.
+    /// many inputs the engine has: set by <see cref="SetInputs"/> before a backend starts, read by <see cref="OnStart"/> every time it (re)starts, cleared when the engine stops.
     /// </summary>
     private static readonly int[] BackendInput = [0, 1, 2, 3];
     private static int[]? _pendingInputs;
@@ -121,6 +121,9 @@ public static unsafe class EngineCore
     /// </summary>
     public static void SetInputs(ReadOnlySpan<int> backendIndex) => _pendingInputs = backendIndex[..Math.Min(backendIndex.Length, MaxInputs)].ToArray();
 
+    /// <summary>The engine was stopped: the next backend's inputs are its own again unless <see cref="SetInputs"/> says otherwise.</summary>
+    public static void ClearInputs() => _pendingInputs = null;
+
     /// <summary>Which of the backend's inputs the engine's input <paramref name="input"/> is; −1: generated, or not an input.</summary>
     public static int BackendInputOf(int input) => input >= 0 && input < Volatile.Read(ref _inputCount) ? BackendInput[input] : -1;
 
@@ -129,8 +132,8 @@ public static unsafe class EngineCore
     {
         _lastPosition = -1;
         _warmupEndNs = 0;
+        // Kept until the engine is stopped: a backend that restarts itself (a driver reset) starts with the same inputs.
         var mapped = _pendingInputs;
-        _pendingInputs = null;
         for (var k = 0; k < MaxInputs; k++) BackendInput[k] = mapped is null ? k : k < mapped.Length ? mapped[k] : -1;
         if (mapped is not null) inputCount = mapped.Length;
         Volatile.Write(ref _mappedInputs, mapped is null ? -1 : Math.Min(inputCount, MaxInputs));

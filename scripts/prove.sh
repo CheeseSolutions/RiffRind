@@ -1,0 +1,56 @@
+#!/bin/bash
+# The proof of docs/code-quality.md §8: capture what a build plans, renders and draws, and compare two captures.
+#
+#   scripts/prove.sh capture <name>            builds Release and writes ~/.cache/fretbuzz/prove/<name>
+#   scripts/prove.sh compare <name> [against]  against another capture (default: before)
+#
+# Run from the repository root. The songs are the user's own (tools/prove-songs.txt, names in FRETBUZZ_SONGS,
+# default ~/Music/Fretbuzz/Songs); the stills need a display. A refactor passes when everything is "same" and no
+# still changed; pictures count as changed only when a pixel moves by more than 1 % (some differ by sub-level noise
+# between two runs of one build).
+set -u
+ROOT=~/.cache/fretbuzz/prove
+SONGS=${FRETBUZZ_SONGS:-~/Music/Fretbuzz/Songs}
+HURRICANE="$SONGS/Scorpions_Rock-You-Like-A-Hurricane_v1_p.psarc"
+TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt keys-demo.txt keys-sample.txt"
+
+capture() {
+  local out=$ROOT/$1
+  rm -rf "$out"; mkdir -p "$out"
+  dotnet build -c Release Fretbuzz.slnx 2>&1 | grep -E " error |Error\(s\)|Warn.*\(s\)" | tail -5
+  local takes="dotnet run -c Release --no-build --project tools/Fretbuzz.Takes --"
+  local shots="dotnet run -c Release --no-build --project tools/Fretbuzz.Shots --"
+  sed "s#^#$SONGS/#" tools/prove-songs.txt > "$out/songs.txt"
+  $takes --dump "$out/songs.txt" lessons > "$out/dump.txt" 2> "$out/dump.err"
+  $takes --fingering "$HURRICANE" --score > "$out/fingering-score.txt" 2>&1
+  $takes --fingering "$HURRICANE" --check > "$out/fingering-check.txt" 2>&1
+  $takes --fingering "$HURRICANE" --lint --list > "$out/fingering-lint.txt" 2>&1
+  $takes --theory "$HURRICANE" --progressions > "$out/theory.txt" 2>&1
+  $takes --synth "$HURRICANE" "$out/synth.wav" --from 30 --to 50 > "$out/synth.txt" 2>&1
+  $takes --keys demo --fingering --list > "$out/keys-demo.txt" 2>&1
+  $takes --keys --sample tools/keys-fingering-sample.txt --fingering > "$out/keys-sample.txt" 2>&1
+  dotnet run -c Release --no-build --project tools/Fretbuzz.Bench -- render > "$out/render.txt" 2>&1
+  $shots "$out/shots" > "$out/shots.log" 2>&1
+  $shots "$out/shots" --only learn > "$out/shots-learn.log" 2>&1
+  (cd "$out" && find shots -type f -name '*.png' | sort | xargs sha256sum > stills.sha)
+  echo "captured $out: $(find "$out/shots" -name '*.png' | wc -l) stills, $(wc -l < "$out/dump.txt") dump lines"
+}
+
+compare_to() {
+  local a=$ROOT/$1 b=$ROOT/${2:-before} n=0 t=0 d
+  for f in $TEXTS; do cmp -s "$b/$f" "$a/$f" && echo "same $f" || echo "DIFF $f"; done
+  for f in $(cd "$b" && find shots -name '*.png' | sort); do
+    t=$((t+1))
+    if [ ! -f "$a/$f" ]; then echo "missing $f"; n=$((n+1)); continue; fi
+    cmp -s "$b/$f" "$a/$f" && continue
+    d=$(compare -metric AE -fuzz 1% "$b/$f" "$a/$f" /dev/null 2>&1 | awk '{print int($1)}')
+    [ "$d" != "0" ] && { echo "changed $f: $d pixels"; n=$((n+1)); }
+  done
+  echo "stills: $n of $t changed; $(cd "$a" && find shots -name '*.png' | wc -l) drawn"
+}
+
+case "${1:-}" in
+  capture) capture "${2:?name}" ;;
+  compare) compare_to "${2:?name}" "${3:-before}" ;;
+  *) sed -n 2,10p "$0" ;;
+esac

@@ -206,8 +206,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         {
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
-            _peak = Math.Max(App.Engine.IsRunning && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0, _peak * 0.92f);
-            ui.Meter(T("settings.level"), Gui.MeterOf(_peak), warn: 0.8f, bad: 0.97f);
+            ui.LevelMeter(T("settings.level"), ref _peak, App.Engine.IsRunning && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0);
         }
         var gain = gear.Audio.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));

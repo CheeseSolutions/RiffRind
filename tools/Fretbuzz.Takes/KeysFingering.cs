@@ -74,7 +74,7 @@ internal static class KeysFingering
         {
             var path = file.Replace("~", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             if (!File.Exists(path)) { Console.WriteLine($"  missing: {path}"); continue; }
-            var song = formats.Import(path, [])[0];
+            var song = formats.OpenAsPlayed(path);
             foreach (var part in song.Parts.OfType<KeyboardPart>())
             {
                 var chart = ChartFactory.Make(song, part);

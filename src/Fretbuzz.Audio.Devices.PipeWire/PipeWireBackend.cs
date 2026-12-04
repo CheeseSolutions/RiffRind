@@ -37,6 +37,8 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
 
     private readonly PwGraph _graph = new();
     private readonly Dictionary<(uint Out, uint In), nint> _links = new();
+    private readonly bool[] _inputConnected = new bool[EngineAbi.MaxInputs];   // as Reconcile last found them
+    private bool _outputConnected;
     private EngineConfig _config;
     private List<(string Device, int Channel)> _inputs = [];
     private bool _running;
@@ -186,6 +188,8 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
             _running = false;
             foreach (var proxy in _links.Values) Pw.ProxyDestroy(proxy);
             _links.Clear();
+            Array.Clear(_inputConnected);
+            _outputConnected = false;
             ReleasePortProxies();
             DestroyFilter();
         }
@@ -218,15 +222,10 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         {
             status.State = _running ? EngineState.Running : LastError is null ? EngineState.Stopped : EngineState.Error;
             if (!_running) return status;
-            var desired = _graph.DesiredLinks(_ourNodeId, _inputs, _config.OutputDevice);
-            var ours = _graph.Ports.Values.Where(p => p.NodeId == _ourNodeId).ToList();
-            for (var k = 0; k < _inputs.Count; k++)
-            {
-                var portId = ours.FirstOrDefault(p => !p.IsOutput && p.Name == PwGraph.InputPortName(k))?.Id;
-                status.SetInput(k, desired.Any(l => l.InputPort == portId && _links.ContainsKey(l)));
-            }
-            var outIds = ours.Where(p => p.IsOutput).Select(p => p.Id).ToHashSet();
-            status.OutputConnected = desired.Any(l => outIds.Contains(l.OutputPort) && _links.ContainsKey(l));
+            // Read from what Reconcile last found: this is polled every frame of the UI, and garbage made here is
+            // collected in the engine's runtime, under the audio thread.
+            for (var k = 0; k < _inputs.Count && k < _inputConnected.Length; k++) status.SetInput(k, _inputConnected[k]);
+            status.OutputConnected = _outputConnected;
             var quantum = frames > 0 ? frames : _config.Frames;
             var rate = sampleRate > 0 ? sampleRate : 48000;
             if (_captureLatency is { } c) status.CaptureLatencyFrames = (float)c.Frames(quantum, rate);
@@ -251,8 +250,22 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         }
         foreach (var link in desired)
             if (!_links.ContainsKey(link)) _links[link] = CreateLink(link.OutputPort, link.InputPort);
+        NoteConnections(desired);
         WatchPortLatency(0, PwGraph.InputPortName(0));
         WatchPortLatency(1, "out_l");
+    }
+
+    /// <summary>Which of our ports are linked to what they should be, for <see cref="GetStatus"/>. Loop thread / lock held.</summary>
+    private void NoteConnections(IReadOnlyCollection<(uint OutputPort, uint InputPort)> desired)
+    {
+        var ours = _graph.Ports.Values.Where(p => p.NodeId == _ourNodeId).ToList();
+        for (var k = 0; k < _inputConnected.Length; k++)
+        {
+            var portId = k < _inputs.Count ? ours.FirstOrDefault(p => !p.IsOutput && p.Name == PwGraph.InputPortName(k))?.Id : null;
+            _inputConnected[k] = portId is not null && desired.Any(l => l.InputPort == portId && _links.ContainsKey(l));
+        }
+        var outIds = ours.Where(p => p.IsOutput).Select(p => p.Id).ToHashSet();
+        _outputConnected = desired.Any(l => outIds.Contains(l.OutputPort) && _links.ContainsKey(l));
     }
 
     /// <summary>

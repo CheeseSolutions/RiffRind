@@ -553,7 +553,9 @@ if (args.Contains("--keys"))
     var rest = args.SkipWhile(a => a != "--keys").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     string? KeysOpt(string name) => Array.IndexOf(args, name) is var at and >= 0 && at + 1 < args.Length ? args[at + 1] : null;
     var warnings = new List<string>();
-    var song = rest[0] == "demo" ? Fretbuzz.Charts.Keyboard.KeyboardDemo.Build() : formats.Import(rest[0], warnings)[0];
+    // (Imported here for its notes about the file, then put on the user's added music as the game plays it.)
+    var song = rest[0] == "demo" ? Fretbuzz.Charts.Keyboard.KeyboardDemo.Build()
+        : Fretbuzz.Songs.Sync.AddedAudioFile.Apply(formats.Import(rest[0], warnings)[0], rest[0], Fretbuzz.Songs.Sync.AddedAudioFile.Load(rest[0], 0));
     Console.WriteLine($"{song.Info.Title} ({song.Info.Format}), {song.Length:0.0} s, {song.Beats.Count} beats, tempo {string.Join(" > ", song.Tempos.Take(6).Select(t => $"{t.Bpm:0.#}"))}{(song.Tempos.Count > 6 ? " ..." : "")}");
     foreach (var warning in warnings) Console.WriteLine($"  note: {warning}");
     var parts = song.Parts.OfType<Fretbuzz.Songs.Keyboard.KeyboardPart>().ToList();
@@ -590,7 +592,7 @@ if (args.Contains("--synth"))
 {
     var rest = args.SkipWhile(a => a != "--synth").Skip(1).TakeWhile(a => !a.StartsWith("--")).ToArray();
     double SynthArg(string name, double fallback) => Array.IndexOf(args, name) is var at and >= 0 ? double.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback;
-    var song = formats.Import(rest[0], [])[0];
+    var song = formats.OpenAsPlayed(rest[0]);
     var track = rest.Length > 2 ? song.GuitarParts().First(t => t.Name == rest[1]) : song.GuitarParts()[0];
     double from = SynthArg("--from", 0), to = SynthArg("--to", from + 20);
     var samples = Fretbuzz.Synth.PartSynth.Render(track, from, to, 48000);

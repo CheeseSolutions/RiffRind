@@ -120,7 +120,11 @@ public sealed unsafe class PluginHost : IDisposable
             effect = type.Create();
             effect.Prepare(_rate, PluginBridge.MaxFrames);
             if (values is not null)
-                for (var p = 0; p < type.Info.Params.Count; p++) effect.SetParam(p, values.GetParam(p));
+                for (var p = 0; p < type.Info.Params.Count; p++)
+                {
+                    var value = values.GetParam(p);
+                    if (!float.IsNaN(value)) effect.SetParam(p, value); // a parameter the block doesn't know yet keeps its default
+                }
             return effect;
         }
         catch (Exception e)
