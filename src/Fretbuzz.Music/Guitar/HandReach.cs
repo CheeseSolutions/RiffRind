@@ -16,6 +16,9 @@ public sealed record HandReach
     public static double UsualScale(Instrument instrument) => instrument == Instrument.Bass ? BassScale : GuitarScale;
     /// <summary>How wide a fingertip pressing a string is, millimetres.</summary>
     public const double FingertipWidth = 10.5;
+    /// <summary>The distance between neighbouring strings a plan counts with (millimetres): a finger's way across
+    /// the strings where the hands play, wider than at the nut. One figure for every neck. [EST]</summary>
+    public const double StringGap = 10.5;
 
     /// <summary>The string's length the frets are laid out on.</summary>
     public double ScaleLength { get; private init; } = GuitarScale;

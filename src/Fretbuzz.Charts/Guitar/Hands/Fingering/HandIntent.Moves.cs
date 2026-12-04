@@ -122,7 +122,7 @@ public sealed partial class HandIntent
                     if (hold.End > shift.Time - GuitarChart.Together && hold.EndFret != hold.Fret) continue;
                     // (Unless its next note is elsewhere and soon: then it goes with the hand.)
                     var leaves = h + 1 < holds[f].Count && holds[f][h + 1].Fret != hold.EndFret && holds[f][h + 1].Start - shift.Time <= Idle;
-                    if (Math.Abs(hold.EndFret - (shift.Fret + f)) <= 1 && !leaves) continue;
+                    if (Math.Abs(hold.EndFret - FretHand.Home(shift.Fret, f + 1)) <= 1 && !leaves) continue;
                     // A finger that played last before the shift and plays first after it, on the same string, stays on
                     // it and glides there with the hand: the guide finger.
                     if (h + 1 < holds[f].Count && last >= 0 && hold.Note >= 0 && notes[hold.Note].Time >= notes[last].Time - GuitarChart.Together

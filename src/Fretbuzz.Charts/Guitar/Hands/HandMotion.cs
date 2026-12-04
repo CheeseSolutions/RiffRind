@@ -239,7 +239,7 @@ public sealed class HandMotion
             var free = 1 - pose[f].Press * pose[f].Placed;
             if (free <= 0) continue;
             // (Each finger over the frets it has under it there: the index doesn't wait where the little finger plays.)
-            pose[f].Fret += (Math.Clamp(pose[f].Fret, pose.Position - Behind, pose.Position + f + Stretched + Behind) - pose[f].Fret) * free;
+            pose[f].Fret += (Math.Clamp(pose[f].Fret, pose.Position - Behind, FretHand.Home(pose.Position, f + 1) + Stretched + Behind) - pose[f].Fret) * free;
             for (var g = 0; g < 4; g++)
             {
                 var firm = g == f ? 0 : pose[g].Press * pose[g].Placed * free;

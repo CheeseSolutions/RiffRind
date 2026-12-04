@@ -414,3 +414,32 @@ Songs screens were opened on a copy of the settings. **Nothing was played; who-p
 
 **`machine.json` changes shape, nothing migrated** (the version stays 5, so gears are kept): the choices under
 `songTones` and `fingerstyle` of an existing file are dropped at the next save, and `avOffsets[].input`.
+
+### Package 5: the neck in millimetres (2026-12-04)
+
+Dump, listings, hand checks and 551 of 552 stills identical to `before`; all tests pass. **Stills only, not seen in play.**
+
+- `NeckShape`, `NeckProfile`, the presets and the heel (`NeckShape.Heel`, was `Charts.RealNeck`) are in
+  `Music.Guitar`: the plan can ask a neck's measures without the view (what package 7 needs). The view keeps
+  `NeckGeometry` and `NeckFacing` (`Views/Guitar/NeckGeometry.cs`).
+- One millimetre on the highway: the hand is drawn at `NeckGeometry.UnitsPerMm` (it was a second constant that
+  assumed 7 mm between strings at the nut).
+- `HandReach.StringGap` (the planner and its report each had 10.5), `FretHand.Home(position, finger)` beside
+  `Position` (the arithmetic stood in the motion, the moves and the grips).
+- The frets: a test (`A_real_necks_frets_are_where_the_fingering_is_planned_for`) holds the view's `FretScale`
+  and the plan's `HandReach.Wire` together.
+
+**Changed on purpose:** on a neck whose strings aren't 7 mm apart at the nut (Modern 7.1, Classical 8.6) the ghost
+hands are drawn as large as the neck (classical: 23 % larger than before, when the hand was too small for it).
+One still shows it (`instruments-11`).
+
+**Not done, and why:**
+- `FretScale.Wire` calling `HandReach.Wire`: tried; double instead of float arithmetic moved 233 stills by a few
+  pixels and the hand check's counts by one or two. Not worth re-checking the hands by eye; the test guards it.
+- `Ui.FretboardLayout.FretX` keeps its formula: Ui references only Render (ADR 0011), and it draws a share of a
+  rectangle, not millimetres.
+- One travel time in millimetres for both instruments: the guitar's is per fret and string, the keyboard's per
+  millimetre. Merging would retime every guitar move the user has checked, and the user's answer on the unwritten
+  note length (decision 3: the instruments may differ) applies here as well. Left as two rules.
+- The view's fingertip thickness comes from the hand's anatomy and size, the plan's `FingertipWidth` is one figure:
+  joining them is package 7's (finger places planned in Charts).

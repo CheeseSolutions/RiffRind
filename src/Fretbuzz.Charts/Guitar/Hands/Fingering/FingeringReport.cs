@@ -50,8 +50,6 @@ public sealed record FingeringReport
     public const double FigureGap = 0.6;
     /// <summary>What counts as quick for a hop, and as a pause for a shift (seconds).</summary>
     public const double Quick = 0.25, Pause = 0.4;
-    /// <summary>The distance between neighbouring strings (millimetres).</summary>
-    public const double StringGap = 10.5;
 
     public double Agreement => Share(Agreed.Sum(), Charted.Sum());
     public double AgreementOf(FingeredKind kind) => Share(Agreed[(int)kind], Charted[(int)kind]);
@@ -130,7 +128,7 @@ public sealed record FingeringReport
             {
                 ref readonly var o = ref notes[from];
                 var arrived = o.Slides ? o.SlideTarget : o.Fret;
-                double along = HandReach.Wire(scaleLength, n.Fret) - HandReach.Wire(scaleLength, arrived), across = (n.String - o.String) * StringGap;
+                double along = HandReach.Wire(scaleLength, n.Fret) - HandReach.Wire(scaleLength, arrived), across = (n.String - o.String) * HandReach.StringGap;
                 if (n.Time - o.Time < 2) travel += Math.Sqrt(along * along + across * across);
                 if (n.Time - (o.Time + o.Sustain) < Quick && n.Time > o.Time + 0.002 && o.String != n.String && arrived != n.Fret) hops++;
             }

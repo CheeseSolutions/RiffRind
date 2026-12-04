@@ -54,6 +54,10 @@ public static class FretHand
 
     /// <summary>The index finger's fret when <paramref name="finger"/> is on <paramref name="fret"/> (a finger per fret).</summary>
     public static int Position(int fret, int finger) => fret - (finger - 1);
+    /// <summary>The fret finger <paramref name="finger"/> (1 to 4) has under it with the hand at <paramref name="position"/>:
+    /// a finger per fret (the inverse of <see cref="Position"/>).</summary>
+    public static int Home(int position, int finger) => position + (finger - 1);
+    public static float Home(float position, int finger) => position + (finger - 1);
 
     /// <summary>
     /// Of two fretted notes, whether (<paramref name="fretA"/>, <paramref name="a"/>) is the one that places the hand:

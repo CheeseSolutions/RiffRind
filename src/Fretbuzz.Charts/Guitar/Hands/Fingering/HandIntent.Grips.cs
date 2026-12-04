@@ -30,7 +30,7 @@ public sealed partial class HandIntent
                 var end = Math.Min(hold.End, hold.Cut);
                 if (end <= hold.Start) continue;
                 // Past the heel the thumb can't follow.
-                if (Math.Max(hold.Fret, hold.EndFret) - f >= NeckShape.Heel) spans.Add(new(hold.Start, end, Grip.High));
+                if (FretHand.Position(Math.Max(hold.Fret, hold.EndFret), f + 1) >= NeckShape.Heel) spans.Add(new(hold.Start, end, Grip.High));
                 // (Not instead of the others: past the heel a barre is still a barre. Across counts the strings beyond the first.)
                 if (!hold.Supports && hold.Across >= BarreAcross - 1.5f) spans.Add(new(hold.Start, end, Grip.Barre));
                 // A bend turns about the thumb over the neck's edge as far as its force needs the wrist behind it
