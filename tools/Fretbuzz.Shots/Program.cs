@@ -130,7 +130,10 @@ if (Value("--song") is { } songPath)
     look.Apply(options);
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
-    var played = new GuitarChart(song, track, plucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick, scaleLength: look.Neck.ScaleLengthMm);
+    // (Through the game's own way to a chart, so that what a player's gear changes is in what is measured here.)
+    var played = (GuitarChart)Fretbuzz.Charts.ChartFactory.Make(song, track, new Fretbuzz.Charts.PlayedBy(
+        GuitarPlucking: args.Contains("--fingers") ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
+        GuitarScaleMm: look.Neck.ScaleLengthMm));
     var moments = new List<double>();
     foreach (var part in (Value("--at") ?? "0").Split(','))
     {
@@ -223,9 +226,9 @@ foreach (var group in groups)
         if (!charts.TryGetValue((look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet), out var chart))
         {
             var song = DemoChart.Build(look.Strings);
-            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet)] = chart = new GuitarChart(song, song.GuitarParts()[0],
-                plucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
-                scaleLength: look.Neck.ScaleLengthMm, strings: look.StringSet);
+            charts[(look.Strings, look.Fingers, look.Neck.ScaleLengthMm, look.StringSet)] = chart = (GuitarChart)Fretbuzz.Charts.ChartFactory.Make(song, song.GuitarParts()[0], new Fretbuzz.Charts.PlayedBy(
+                GuitarPlucking: look.Fingers ? Fretbuzz.Charts.Guitar.Hands.PluckChoice.Fingers : Fretbuzz.Charts.Guitar.Hands.PluckChoice.Pick,
+                GuitarScaleMm: look.Neck.ScaleLengthMm, GuitarStrings: look.StringSet));
         }
         look.Apply(options);
         var scene = DemoChart.SceneOf(shot.Scene);

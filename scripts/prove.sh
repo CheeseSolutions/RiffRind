@@ -12,7 +12,7 @@ set -u
 ROOT=~/.cache/fretbuzz/prove
 SONGS=${FRETBUZZ_SONGS:-~/Music/Fretbuzz/Songs}
 HURRICANE="$SONGS/Scorpions_Rock-You-Like-A-Hurricane_v1_p.psarc"
-TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt keys-demo.txt keys-sample.txt"
+TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
 
 capture() {
   local out=$ROOT/$1
@@ -32,6 +32,11 @@ capture() {
   dotnet run -c Release --no-build --project tools/Fretbuzz.Bench -- render > "$out/render.txt" 2>&1
   $shots "$out/shots" > "$out/shots.log" 2>&1
   $shots "$out/shots" --only learn > "$out/shots-learn.log" 2>&1
+  $shots "$out/shots" --only keys > "$out/shots-keys.log" 2>&1
+  # The drawn hands measured frame by frame (off-place fingertips must stay 0); the line with this machine's speed left out.
+  $shots --song "$HURRICANE" --check 2>&1 | grep -v "ms to draw" > "$out/hands-guitar.txt"
+  $shots --only keys --check 2>&1 | grep -v "ms to draw" > "$out/hands-keys.txt"
+  grep -h "drawn outside" "$out/hands-guitar.txt" "$out/hands-keys.txt"
   (cd "$out" && find shots -type f -name '*.png' | sort | xargs sha256sum > stills.sha)
   echo "captured $out: $(find "$out/shots" -name '*.png' | wc -l) stills, $(wc -l < "$out/dump.txt") dump lines"
 }
