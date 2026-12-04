@@ -704,3 +704,6 @@ engine's interface for tidiness only, with nothing to hear the difference by; `B
 CLAP/VST3 base touch the plugin hosts, whose real plugins are not installed here to run; a backend stream helper
 would want the Wine smoke test and real Windows. The ring headers (`NativeFloatRing`, `NativeNoteRing`) still each
 lay out their own.
+
+**Heard by the user (2026-12-04):** "played around, sounds good": the guitar through the app with a tone on and
+tones switched, on the engine with the input strips.
