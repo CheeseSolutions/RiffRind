@@ -108,7 +108,7 @@ public struct HandPose
 /// with nothing to do for a while it hangs relaxed. In long rests the hand fades out. The picking hand's taps
 /// (<see cref="Fingering.Tapped"/>) move one finger of that hand the same way: onto the neck for them, and back.
 /// </summary>
-public sealed class HandMotion
+public sealed partial class HandMotion
 {
     /// <summary>A finger stays planted this long after its note ends; it leaves a place it has no more use for over this long.</summary>
     private const double Planted = 0.6, Relax = 0.3;
@@ -135,20 +135,10 @@ public sealed class HandMotion
     private const double GripChange = 0.3, GripAhead = 0.1, GripStays = 0.3;
     /// <summary>The hand fades out when nothing is played for this long, over this long.</summary>
     private const double Rest = 2.0, Fade = 0.5;
-    /// <summary>The picking hand's visit to the neck: clear of a stroke by this long; travelling there or back this
-    /// long at most; off the strings this long before it arrives at the latest; lingers this long after its last tap;
-    /// a visit back takes this long at least, and is back this long after it departs at the earliest.</summary>
-    private const double PickClear = 0.06, VisitTravel = 0.4, VisitLeaveBy = 0.08, VisitLinger = 0.03, VisitQuickest = 0.12, VisitBackAtLeast = 0.05;
-
-    /// <summary>The picking hand on the neck: it leaves the strings at <see cref="Leave"/>, is there by <see cref="Arrive"/>, stays
-    /// for the taps <see cref="First"/> to <see cref="Last"/>, starts back at <see cref="Depart"/> and picks again from <see cref="Back"/>.</summary>
-    private readonly record struct Visit(double Leave, double Arrive, double Depart, double Back, int First, int Last);
-
     private readonly FingerHold[][] _holds;
     private readonly FingerHold[] _taps;
     private readonly Leaving[][] _leaving;
     private readonly Leaving[] _tapLeaving;
-    private readonly Visit[] _visits;
     private readonly double[] _starts, _ends; // every note's start, and the latest end so far (for the presence)
     private readonly HandShift[] _positions;
     private readonly double[] _picks;
@@ -179,31 +169,6 @@ public sealed class HandMotion
         _positions = fingering.PositionArray;
     }
 
-    /// <summary>
-    /// The picking hand's visits to the neck: taps with no stroke between them and not long apart are one visit. It
-    /// leaves the strings after the stroke before (clear of it), and is back in time for the stroke after.
-    /// </summary>
-    private static Visit[] Visits(FingerHold[] taps, double[] picks)
-    {
-        var visits = new List<Visit>();
-        for (var first = 0; first < taps.Length;)
-        {
-            var last = first;
-            while (last + 1 < taps.Length && taps[last + 1].Start - taps[last].End <= Idle
-                && GuitarChart.LowerBound(picks, taps[last].Start, static t => t) == GuitarChart.LowerBound(picks, taps[last + 1].Start, static t => t)) last++;
-            var stroke = GuitarChart.LowerBound(picks, taps[first].Start, static t => t);
-            var before = stroke > 0 ? picks[stroke - 1] + PickClear : double.MinValue;
-            var after = stroke < picks.Length ? picks[stroke] - PickClear : double.MaxValue;
-            var arrive = taps[first].Start - Strike;
-            var leave = Math.Min(Math.Max(before, arrive - VisitTravel), arrive - VisitLeaveBy);
-            var depart = taps[last].Until + VisitLinger;
-            var back = Math.Min(after, depart + VisitTravel);
-            if (back < depart + VisitQuickest) depart = Math.Max(taps[last].Start + Touch, back - VisitQuickest);
-            visits.Add(new Visit(leave, arrive, depart, Math.Max(back, depart + VisitBackAtLeast), first, last));
-            first = last + 1;
-        }
-        return [.. visits];
-    }
 
     /// <summary>The hand at <paramref name="time"/>.</summary>
     /// <summary>The hand's place at a time: it shifts to each position just before it is needed.</summary>
@@ -253,21 +218,7 @@ public sealed class HandMotion
             }
             pose[f].Kept = Math.Clamp(MathF.Abs(pose[f].Fret - frets[f]), 0, 1);
         }
-        // The picking hand on the neck: there for a whole visit, one smooth way there and one back.
-        pose.Tap = default;
-        var v = GuitarChart.LowerBound(_visits, time, static x => x.Back);
-        if (v < _visits.Length && time > _visits[v].Leave)
-        {
-            ref readonly var visit = ref _visits[v];
-            Finger(_taps, _tapLeaving, time, ref pose.Tap, null);
-            ref readonly var first = ref _taps[visit.First];
-            ref readonly var last = ref _taps[visit.Last];
-            if (time < first.Start) pose.Tap = new FingerPose { Fret = first.Fret, String = first.String, Pick = first.Pick };
-            if (time < first.Start) Arrive(first, time, double.MaxValue, ref pose.Tap);
-            else if (time >= visit.Depart) pose.Tap = pose.Tap with { Fret = last.EndFret, String = last.String, Press = pose.Tap.Press * (float)(1 - Ease((time - visit.Depart) / 0.04)), Pick = last.Pick };
-            pose.Tap.Placed = (float)Math.Clamp(Ease((time - visit.Leave) / (visit.Arrive - visit.Leave)) * (1 - Ease((time - visit.Depart) / (visit.Back - visit.Depart))), 0, 1);
-        }
-
+        TapAt(time, ref pose.Tap);
 
         // The grip: eased in ahead of the passage that needs it, the one more needed taking over.
         pose.High = Gripping(_grips[(int)Grip.High], time, _braces);
