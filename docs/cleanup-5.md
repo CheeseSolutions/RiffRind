@@ -656,3 +656,8 @@ G2) these are the 22 passages left. Compare against `~/.cache/fretbuzz/prove/aft
 (`ShellContext`) and on "restart" (`PauseScreen`), which threw the lead-in away; my test had only opened the
 session. Both go through `SongSession.ToStart()` now, and the test does too. Not seen in the app: scripting the
 Songs screen's keys to reach Play did not work.
+
+**Canon in D, the user again (2026-12-04, after the fix):** still very jumpy; "at around 14 seconds there is a good
+example. It looks like there's obviously a more fluent path there." That is the repeat of 4.77 s and 5.35 s (14.37 s
+and 14.95 s: the moment's own fit leaping, the palm following). Noted, not worked on: the user wants the rest of the
+refactoring first.
