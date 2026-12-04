@@ -23,63 +23,47 @@ internal sealed class PlayScreen : IScreen
     private static readonly int Modes = Enum.GetValues<ViewMode>().Length;
 
     /// <summary>One player's part of the screen.</summary>
-    internal sealed class Player(ShellContext shell, int index) : IDisposable
+    internal sealed class Player(ShellContext shell, int index, PlayDetection detection) : IDisposable
     {
         public readonly int Index = index;
         public readonly ChartViewsPanel Views = new(shell);
-        public readonly PlayDetection Detection = shell.App.Detection(index);
+        public readonly PlayDetection Detection = detection;
         public string Name = "", Part = "";
 
-        public void Dispose()
-        {
-            Detection.Dispose();
-            Views.Dispose();
-        }
+        public void Dispose() => Views.Dispose();
     }
 
     private readonly ShellContext _shell;
     private readonly Player[] _players;
     private readonly string _title, _hint;
+    /// <summary>The song being played: what happens in it is decided there.</summary>
+    private readonly PlayRun _run;
     private readonly Practice? _practice;
-    /// <summary>The views a lesson forces on the song it opened (null: the profiles' own).</summary>
-    private Learn.LessonView? _forced;
     private Profile?[] _forcedOf = [], _forcedShown = [];
     private readonly LyricLines? _lyrics;
     private string _practiceLine = "";
     private (int, int, float, bool) _practiceOf = (-1, -1, 0, false);
-    private bool _started, _first = true, _wasHolding;
-    private readonly PlayDetection[] _detections;
+    private bool _first = true;
 
     public PlayScreen(ShellContext shell, bool practice = false)
     {
         _shell = shell;
         var app = shell.App;
         var session = app.Session;
-        _players = new Player[Math.Clamp(session.Parts.Count, 1, EngineAbi.MaxInputs)];
+        _run = new PlayRun(app, practice, shell.NextPractice);
+        shell.NextPractice = null;
+        _practice = _run.Practice;
+        _players = new Player[_run.Detections.Count];
         for (var k = 0; k < _players.Length; k++)
         {
-            _players[k] = new Player(shell, k)
+            _players[k] = new Player(shell, k, _run.Detections[k])
             {
                 Name = k < app.Settings.Players.Count ? app.Settings.Players[k].Name : "",
                 Part = k < session.Parts.Count ? session.Parts[k].Part.Name : "",
             };
         }
-        _detections = [.. _players.Select(p => p.Detection)];
         var entry = session.Entry;
         if (session.Song is { Lyrics.Count: > 0 } sung) _lyrics = new LyricLines(sung.Lyrics);
-        if (practice && session.Song is { } song)
-        {
-            var progress = entry is not null && app.Settings.Players.Count > 0 && session.Parts.Count > 0
-                ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Part)) : null;
-            _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Part : null, progress);
-            if (shell.NextPractice is { } start)
-            {
-                if (start.Section < _practice.Sections.Count) _practice.From = _practice.To = start.Section;
-                _practice.Speed = start.Speed;
-                _forced = start.View;
-            }
-        }
-        shell.NextPractice = null;
         _forcedOf = new Profile?[_players.Length];
         _forcedShown = new Profile?[_players.Length];
         _title = entry is null ? "" : ShellContext.TitleOf(entry);
@@ -90,13 +74,12 @@ internal sealed class PlayScreen : IScreen
     public IReadOnlyList<Player> Players => _players;
 
     /// <summary>A lesson hides the notes (transcribing by ear) until the player asks for them.</summary>
-    public bool NotesHidden => _forced?.HideNotes == true;
+    public bool NotesHidden => _run.Forced?.HideNotes == true;
 
     /// <summary>Shows the hidden notes, to compare what was worked out by ear with the chart.</summary>
     public void ShowNotes()
     {
-        if (_forced is null) return;
-        _forced = _forced with { HideNotes = null };
+        _run.ShowNotes();
         Array.Clear(_forcedOf);
     }
 
@@ -104,11 +87,11 @@ internal sealed class PlayScreen : IScreen
     private Profile Shown(int k)
     {
         var profile = _shell.App.Settings.ProfileOf(k);
-        if (_forced is null || k >= _forcedOf.Length) return profile;
+        if (_run.Forced is null || k >= _forcedOf.Length) return profile;
         if (!ReferenceEquals(profile, _forcedOf[k]))
         {
             _forcedOf[k] = profile;
-            _forcedShown[k] = profile with { View = Lessons.Apply(profile.View, _forced) };
+            _forcedShown[k] = profile with { View = Lessons.Apply(profile.View, _run.Forced) };
         }
         return _forcedShown[k]!;
     }
@@ -116,37 +99,16 @@ internal sealed class PlayScreen : IScreen
 
     public void Enter()
     {
-        var app = _shell.App;
-        var session = app.Session;
-        app.BeginPlay();
-        if (_practice is null)
-        {
-            session.Speed = 1;
-            session.Loop = null;
-            session.Clock?.Play();
-        }
-        else
-        {
-            _practice.Apply(session);
-            if (_practice.Loop) session.SeekChart(_practice.Start - SongSession.LoopLeadIn); // ready at the start of the stretch
-        }
         // Tones the charts name that have no tone of the library yet: say where to choose them.
-        if (session.Entry is not { } entry) return;
-        var open = 0;
-        foreach (var part in session.Parts) open += app.SongTones.Unassigned(SongTones.Key(entry, part.Part), part.Part);
+        var open = _run.Begin();
         if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
     }
 
     public void Leave()
     {
-        foreach (var p in _players)
-        {
-            var recording = p.Detection.RecordingTake;
-            p.Detection.StopTake();
-            if (recording && p.Detection.LastTake is { } saved) _shell.Ui.Toast($"{_shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
-        }
-        _shell.App.EndPlay([.. _players.Select(p => p.Detection.Results)]);
+        foreach (var saved in _run.End()) _shell.Ui.Toast($"{_shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
         foreach (var p in _players) p.Dispose();
+        _run.Dispose();
     }
 
     public void Draw(Gui ui, bool active)
@@ -158,14 +120,13 @@ internal sealed class PlayScreen : IScreen
             if (active) _shell.Screens.Pop(); // no song is open
             return;
         }
-        session.Update();
+        var frame = _run.Update(active); // the verdicts first, so the views show them this frame
         var time = session.ViewTime;
-        foreach (var p in _players) p.Detection.Update(); // the verdicts first, so the views show them this frame
 
         // The views, in pixels, under the bar: one, two side by side, or a grid.
         var top = BarHeight + (_lyrics is null ? 0 : LyricsHeight);
         var area = new RectF(0, top, ui.Width, ui.Height - top);
-        var count = Math.Min(_players.Length, session.Parts.Count);
+        var count = _run.Count;
         var columns = count <= 1 ? 1 : 2;
         var rows = (count + columns - 1) / columns;
         for (var k = 0; k < count; k++)
@@ -177,23 +138,11 @@ internal sealed class PlayScreen : IScreen
         if (columns > 1) ui.Draw.Rect(ui.Px(new RectF(area.X + area.W / 2 - 1, area.Y, 2, area.H)), ui.Theme.Background);
         if (rows > 1) ui.Draw.Rect(ui.Px(new RectF(area.X, area.Y + area.H / 2 - 1, area.W, 2)), ui.Theme.Background);
 
-        // Practice: a missed note holds the song until it is played; then it goes on by itself.
-        var holding = false;
-        for (var k = 0; k < count; k++)
-        {
-            _players[k].Detection.WaitForNotes = _practice is { Wait: true };
-            holding |= _players[k].Detection.Holding;
-        }
-        if (_wasHolding && !holding && active) clock.Play();
-        _wasHolding = holding;
-        if (_practice is { } round && round.Update(session, _detections.AsSpan(0, count)))
-            _shell.Ui.Toast($"{_shell.T("practice.faster")} {round.Speed:0} %", ToastKind.Good, 3);
+        if (frame.FasterTo is { } faster) _shell.Ui.Toast($"{_shell.T("practice.faster")} {faster:0} %", ToastKind.Good, 3);
 
-        DrawBar(ui, session, holding);
+        DrawBar(ui, session, _run.Holding);
         if (_lyrics is not null) DrawLyrics(ui, _lyrics, session.ChartTime);
 
-        var playing = clock.IsPlaying;
-        _started |= playing;
         if (!active) return;
         _shell.InstrumentsBusy = true; // the guitars play the song here
         // Practice opens on its menu: what to repeat and how fast comes first.
@@ -205,8 +154,8 @@ internal sealed class PlayScreen : IScreen
         }
         _first = false;
         // A step back or on; in practice it stays inside the stretch that repeats.
-        if (ui.Input.Take(NavAction.Left)) session.Seek(session.AudioTime - 5);
-        if (ui.Input.Take(NavAction.Right)) session.Seek(session.AudioTime + 5);
+        if (ui.Input.Take(NavAction.Left)) _run.Step(-1);
+        if (ui.Input.Take(NavAction.Right)) _run.Step(1);
         if (ui.Input.KeyPressed(Key.V))
             for (var k = 0; k < count; k++)
             {
@@ -215,17 +164,12 @@ internal sealed class PlayScreen : IScreen
                 var profile = app.Settings.ProfileOf(k);
                 app.Settings.Set(profile with { View = profile.View.WithGuitar(g => g with { Mode = (ViewMode)(((int)g.Mode + 1) % Modes) }) });
             }
-        if (_practice is { } practice)
+        if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
+        if (ui.Input.KeyPressed(Key.Equals)) _run.StepSpeed(1);
+        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || frame.Ended)
         {
-            if (ui.Input.KeyPressed(Key.Minus)) practice.Step(session, -1);
-            if (ui.Input.KeyPressed(Key.Equals)) practice.Step(session, 1);
-        }
-        var ended = _started && !playing && session.Duration > 0 && session.AudioTime >= session.Duration - 0.05;
-        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || ended)
-        {
-            clock.Pause();
-            _started = false;
-            _shell.Screens.Push(new PauseScreen(_shell, this, ended));
+            _run.Pause();
+            _shell.Screens.Push(new PauseScreen(_shell, this, frame.Ended));
         }
     }
 

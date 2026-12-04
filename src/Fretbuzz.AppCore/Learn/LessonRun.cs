@@ -233,12 +233,8 @@ public sealed class LessonRun : IDisposable
             _detection.StartTake(_app.Paths.LessonTakeFile);
         }
         var session = _app.Session;
-        session.Update();
-        _detection.Update();
+        var holding = PlayRun.Follow(session, new ReadOnlySpan<PlayDetection>(in _detection), _detection.WaitForNotes, ref _wasHolding);
         MeasureBend(session.ChartTime);
-        var holding = _detection.Holding;
-        if (_wasHolding && !holding) session.Clock?.Play();
-        _wasHolding = holding;
         if (!holding && session.ChartTime >= _song.Length - 0.25) Finished = true;
     }
 

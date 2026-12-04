@@ -101,6 +101,14 @@ public sealed class SongTones
     public int Unassigned(string key, Part track) =>
         track.ToneNames.Count(tone => ChoiceFor(key, tone) is null && _tones.Library.Find(tone) is null && ChartChain(track, tone) is null);
 
+    /// <summary>The same over the <paramref name="parts"/> of a song that are to be played.</summary>
+    public int Unassigned(Songs.Library.LibraryEntry entry, IEnumerable<Part> parts)
+    {
+        var open = 0;
+        foreach (var part in parts) open += Unassigned(Key(entry, part), part);
+        return open;
+    }
+
     /// <summary>The choices for <paramref name="tone"/> of a track: the gear's own, the chart's when it describes the tone, every library tone.</summary>
     public IReadOnlyList<Choice> Choices(Part track, string tone)
     {
