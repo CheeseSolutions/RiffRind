@@ -26,16 +26,6 @@ public static class FretHand
     public static int Spread(int fretA, int a, int fretB, int b) => (fretB - fretA) * Math.Sign(b - a);
 
     /// <summary>
-    /// The most frets two fingers <paramref name="apart"/> fingers apart reach: a fret each, and one more by
-    /// stretching (index to little finger: three apart, four frets).
-    /// </summary>
-    public static int Reach(int apart) => apart + 1;
-
-    /// <summary>Whether two different fingers can hold their frets by the chord book's rule: in fret order and within
-    /// <see cref="Reach"/> (a real hand on a real neck: <see cref="HandReach.Fits"/>).</summary>
-    public static bool Fits(int fretA, int a, int fretB, int b) => Spread(fretA, a, fretB, b) is >= 0 and var spread && spread <= Reach(Math.Abs(b - a));
-
-    /// <summary>
     /// Whether a finger lying across strings at <paramref name="barre"/> would stop a string under it that sounds
     /// <paramref name="fret"/> (−1: not played): an open string or a lower fret would no longer sound.
     /// </summary>

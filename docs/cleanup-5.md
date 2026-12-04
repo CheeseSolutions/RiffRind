@@ -539,8 +539,7 @@ Not started: **7** (string states and finger places planned in Charts, `HighwayV
 engine's shape, ABI 13). Both were left on purpose: 7 moves the code the user has checked by eye most and wants the
 user's look at Hurricane after it; 11 needs the native engine republished and the muted probe on the cable, so the
 cable plugged in. The latest capture to compare against is `~/.cache/fretbuzz/prove/after-p10`.
-Waiting for the user: decisions 2 (the palm's catch-up), 4 (`Gear.Keyboard`), 7 (alphaTab on two threads), and
-whether lesson chords are fingered by the planner's reach (package 6).
+The user answered decisions 2, 4 and 7 and the lesson chords on 2026-12-04 (the sections below).
 
 ### The user's answers to decisions 2, 4 and 7 (2026-12-04: "go with your recommendations")
 
@@ -558,3 +557,30 @@ whether lesson chords are fingered by the planner's reach (package 6).
 - **7, alphaTab imports one at a time** (`AlphaTabImporter.OneAtATime`): the library scan, the Learn index and a song
   being opened no longer run it side by side. Whether it was the cause of the flaky Guitar Pro test is not proven;
   the test hasn't failed since, in six full runs.
+
+### The chord book on the hand's reach (2026-12-04; the user: "if it makes it more realistic, sure, we can re-review")
+
+`ChordFingerings.For` and `Ways` (and through them `Settle`/`Together`) ask `HandReach` in millimetres, as the
+fingering plan of a song does: `FretHand.Reach`/`Fits` (frets, whatever the neck) are gone. A shape is refused when a
+pair of its fingers is further apart than that pair stretches on that neck (with `HeldSlack` 1.1: a chord is set and
+held), and it costs its span in millimetres (four frets weigh less up the neck), its most stretched pair
+(`Stretched`) and a ring and little finger splayed across the strings (`Splayed`). All three weights are estimates.
+
+**Changed on purpose, to re-review:**
+- First choices in standard tuning: 86 of 288 chords (12 roots × 24 kinds). The open chords keep theirs (C, D, E, F,
+  G, A, Am, Em, Dm, the sevenths, the sus chords of D, A, E). Barre chords take the place of stretched open-position
+  grips: Cm x31013 → x35543, C♯m x42120 → x46654, G♯m 421104 → 466444, A♯ x10331 → x13331, G♯ 431114 → 466544,
+  D♯ xx1343 → x65343; Cadd9 x30010 → x32030, C9 x30310 → x32330, Cm7 x31313 → x35343, C♯7 x43101 → x43404.
+  Questionable: C13 x35355 → 857556, Csus4 x33013 → x33011.
+- A bass (864 mm): 71 of 288, and three more chords have no fingering at all (12 instead of 9; all 13ths and add9s).
+- Lessons: 11 stills differ (T4.3, T4.8, T6.1, T6.7, T8.2, T8.4, T8.5, E2.2) and the exercises of T4.8, T6.1, T6.7,
+  T8.4 and P10.3 play other voicings or fingers. T4.8's "The A shape" now shows the A-shape barre; it drew
+  6-5-3-3-3-6 before. All 312 lesson tests pass (quiz answers are checked against the theory, not the shapes).
+- Songs: the planner knows more arpeggios as held chords (the book has their shape now). In the proof's songs only
+  the Guitar Pro Wanted Dead or Alive's 12-string part changes: 9 arpeggios are held as their chord, no note changes
+  finger; its hand check stays 0 out of shape / 0 off-fret. Hurricane is identical. The fingering sample: 83.17 %
+  agreement and the lint's counts unchanged.
+
+**Not done:** the profile's hand size and the gear's scale length don't reach the lessons' and the tuner's chord
+boxes yet (they are for a medium hand on the instrument's usual neck). **Seen in two stills only.**
+Compare against `~/.cache/fretbuzz/prove/after-chords` from here on.

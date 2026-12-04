@@ -11,7 +11,7 @@ public class FretHandTests
     [InlineData(5, 1, 10, 4, false)] // two: too far
     [InlineData(5, 2, 4, 3, false)]  // crossed: a higher finger on a lower fret
     [InlineData(7, 3, 7, 1, true)]   // one fret
-    public void Fits(int fretA, int a, int fretB, int b, bool fits) => Assert.Equal(fits, FretHand.Fits(fretA, a, fretB, b));
+    public void Fits(int fretA, int a, int fretB, int b, bool fits) => Assert.Equal(fits, HandReach.Guitar.Fits(fretA, a, fretB, b)); // (the one rule: a medium hand on a guitar's neck)
 
     [Fact]
     public void A_barre_stops_open_and_lower_strings_only()
