@@ -36,7 +36,7 @@ public class Chart
     public Chart(Song song, Part part) : this(song, part, null) { }
 
     /// <param name="theory">The part's theory when the instrument has its own; null: worked out from the pitches.</param>
-    protected Chart(Song song, Part part, ChartTheory? theory)
+    protected internal Chart(Song song, Part part, ChartTheory? theory)
     {
         Song = song;
         Part = part;

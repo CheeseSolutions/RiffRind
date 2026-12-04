@@ -9,9 +9,10 @@ namespace Fretbuzz.Charts;
 /// <summary>
 /// What of its player a chart is prepared for. Two players for whom this is equal can share a chart.
 /// <see cref="Hand"/>: the size of the hands a fingering is planned for (null: medium); <see cref="Guitar"/>: what a
-/// guitar chart needs besides.
+/// guitar chart needs besides; <see cref="On"/>: the kind of instrument in the player's hands (null: the part's own),
+/// which decides what is planned (a guitar part played on keys has no fretting hand to plan).
 /// </summary>
-public sealed record PlayedBy(HandSize? Hand = null, GuitarPlayedBy? Guitar = null)
+public sealed record PlayedBy(HandSize? Hand = null, GuitarPlayedBy? Guitar = null, InstrumentKind? On = null)
 {
     public static PlayedBy Anyone { get; } = new();
 
@@ -38,6 +39,9 @@ public static class ChartFactory
 {
     public static Chart Make(Song song, Part part, PlayedBy? player = null) => part switch
     {
+        // (A guitar part on another instrument: its notes and its theory, without the guitarist's hands.)
+        GuitarPart guitar when (player?.On ?? InstrumentKind.Guitar) != InstrumentKind.Guitar =>
+            new Chart(song, guitar, new GuitarTheory(song, guitar)) { PlayedBy = player ?? PlayedBy.Anyone },
         GuitarPart guitar => Make(song, guitar, player),
         _ => new Chart(song, part) { PlayedBy = player ?? PlayedBy.Anyone },
     };

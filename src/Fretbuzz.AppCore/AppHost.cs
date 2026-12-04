@@ -40,7 +40,7 @@ public sealed class AppHost : IDisposable
         Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
-        Audition = new PartAudition(Engine);
+        Audition = new PartAudition(Engine, seat => seat >= 0 && seat < Settings.Seats.Count ? Settings.Seats[seat].Gear.Instrument.Kind : null);
         Notes = new NoteInputs(Settings, engine);
         Settings.Changed += OnSettingsChanged;
     }
@@ -129,8 +129,8 @@ public sealed class AppHost : IDisposable
             tracks[k] = name is null ? -1 : song.Parts.FindIndex(t => t.Name == name);
             if (tracks[k] < 0) tracks[k] = DefaultPart(entry, song.Parts.Select(t => t.Name).ToList(), song.Parts.Select(t => t.Role).ToList(), k);
         }
-        Session.Open(entry, song, tracks, [.. players.Select((p, k) => Instruments.Of(Settings.Seats, k).PlayedBy(p, Settings.Machine, Settings.GearOf(k),
-            tracks[k] >= 0 && tracks[k] < song.Parts.Count ? SongTones.Key(entry, song.Parts[tracks[k]]) : null))]);
+        Session.Open(entry, song, tracks, [.. players.Select((_, k) => tracks[k] >= 0 && tracks[k] < song.Parts.Count
+            ? Instruments.PlayedBy(Settings, k, song.Parts[tracks[k]], SongTones.Key(entry, song.Parts[tracks[k]])) : null)]);
         Settings.Set(Settings.Machine with { LastSong = entry.Key });
         for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {

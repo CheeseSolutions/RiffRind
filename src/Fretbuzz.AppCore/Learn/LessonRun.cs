@@ -45,7 +45,7 @@ public sealed class LessonRun : IDisposable
         _backing = backing;
         Seat = seat;
         // (The chart of the lesson's part, as the seat's player plays that kind of instrument.)
-        Chart = _own = ChartFactory.Make(song, song.Parts[0], Instruments.Of(song.Parts[0].Instrument).PlayedBy(app.Settings.ProfileOf(seat), app.Settings.Machine, app.Settings.GearOf(seat)));
+        Chart = _own = ChartFactory.Make(song, song.Parts[0], Instruments.PlayedBy(app.Settings, seat, song.Parts[0]));
     }
 
     /// <summary>A bend being played in a try: how far it should go (semitones) and how far off the heard pitch is (cents; null: not heard near it).</summary>

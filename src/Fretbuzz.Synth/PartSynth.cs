@@ -20,8 +20,11 @@ public static class PartSynth
     /// <paramref name="sampleRate"/>, from <paramref name="from"/> on (sample 0 is that time), plus their ring-out.
     /// A part of an instrument without a voice yet is silent for the stretch.
     /// </summary>
-    public static float[] Render(Part part, double from, double to, int sampleRate, int seed = 1) => part switch
+    /// <param name="on">The kind of instrument that plays it (null: the part's own). A part played on keys sounds
+    /// as the keys do when its player plays it by hand, whatever it was written for.</param>
+    public static float[] Render(Part part, double from, double to, int sampleRate, int seed = 1, Music.InstrumentKind? on = null) => part switch
     {
+        not Songs.Keyboard.KeyboardPart when on == Music.InstrumentKind.Keyboard => Keyboard.KeyboardSynth.Render(part.PitchNotes(), from, to, sampleRate),
         GuitarPart guitar => GuitarSynth.Render(guitar, from, to, sampleRate, seed),
         Songs.Keyboard.KeyboardPart keyboard => Keyboard.KeyboardSynth.Render(keyboard, from, to, sampleRate),
         _ => new float[Math.Max(0, (int)Math.Ceiling((to - from) * sampleRate))],

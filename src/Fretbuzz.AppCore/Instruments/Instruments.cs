@@ -60,4 +60,15 @@ public static class Instruments
     public static InstrumentSupport Of(Gear gear) => Of(gear.Instrument.Kind);
     /// <summary>The entry of a seat's gear; of a place nobody sits at (someone watching), the guitar's.</summary>
     public static InstrumentSupport Of(IReadOnlyList<Seat> seats, int seat) => seat < seats.Count ? Of(seats[seat].Gear) : Of(InstrumentKind.Guitar);
+
+    /// <summary>
+    /// What <paramref name="part"/> is prepared for when the player at <paramref name="seat"/> plays it: the one
+    /// place that decides on which instrument a part is played. The seat's gear says; where nobody sits (someone
+    /// watching), the part's own instrument.
+    /// </summary>
+    public static PlayedBy PlayedBy(SettingsStore settings, int seat, Part part, string? partKey = null)
+    {
+        var support = seat >= 0 && seat < settings.Seats.Count ? Of(settings.Seats[seat].Gear) : Of(part.Instrument);
+        return support.PlayedBy(settings.ProfileOf(seat), settings.Machine, settings.GearOf(seat), partKey);
+    }
 }

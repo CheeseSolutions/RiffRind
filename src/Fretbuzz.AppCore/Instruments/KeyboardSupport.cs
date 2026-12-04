@@ -32,7 +32,7 @@ public sealed class KeyboardSupport : InstrumentSupport
     }
 
     /// <summary>The hands on the keys are planned for the player's hand size (<see cref="Charts.Keyboard.KeyHands"/>).</summary>
-    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) => new(profile.Hand);
+    public override PlayedBy PlayedBy(Profile profile, MachineSettings machine, Gear? gear, string? partKey = null) => new(profile.Hand, On: InstrumentKind.Keyboard);
     public override bool PickOrFingers => false;
     public override TuneUp? TuneUp(Seat seat, Part part) => null;
     public override INoteJudge Judge(AppHost app, int seat) => new KeyEventJudge(app.Notes.Of(seat));

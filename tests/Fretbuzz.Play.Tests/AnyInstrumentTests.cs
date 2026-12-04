@@ -72,6 +72,31 @@ public sealed class AnyInstrumentTests
     }
 
     [Fact]
+    public void A_guitar_part_played_on_keys_is_judged_and_named_alike_without_a_guitarists_hands()
+    {
+        var part = new Songs.Guitar.GuitarPart
+        {
+            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Notes = [new(1, 1, 3) { Sustain = 0.4 }, new(2, 2, 2) { Sustain = 0.4 }, new(3, 3, 0) { Sustain = 0.4 }, new(4, 1, 3) { Sustain = 0.4 }],
+        };
+        var song = new Song { Parts = [part] };
+        var own = ChartFactory.Make(song, part, new PlayedBy(On: InstrumentKind.Guitar));
+        var onKeys = ChartFactory.Make(song, (Part)part, new PlayedBy(On: InstrumentKind.Keyboard));
+        Assert.IsType<GuitarChart>(own);
+        Assert.IsNotType<GuitarChart>(onKeys);
+        Assert.Equal(own.Groups.Select(g => g.Midis[0]), onKeys.Groups.Select(g => g.Midis[0]));
+        Assert.Equal(own.Theory.Key, onKeys.Theory.Key);
+        Assert.Equal(InstrumentKind.Keyboard, onKeys.PlayedBy.On);
+
+        // And it sounds as the keys do, not as a guitar.
+        var guitar = PartSynth.Render(part, 0, 5, 48000);
+        var keys = PartSynth.Render(part, 0, 5, 48000, on: InstrumentKind.Keyboard);
+        Assert.Contains(keys, x => Math.Abs(x) > 0.01f);
+        Assert.NotEqual(guitar.Take(48000 * 2), keys.Take(48000 * 2));
+        Assert.Equal(guitar, PartSynth.Render(part, 0, 5, 48000, on: InstrumentKind.Guitar));
+    }
+
+    [Fact]
     public void Its_theory_is_named_from_the_pitches()
     {
         var part = Part();
