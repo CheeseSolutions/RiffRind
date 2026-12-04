@@ -129,7 +129,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             ui.Paragraph(shell.T("learnui.later"), TextStyle.Small, dim: true);
             return;
         }
-        if (done is { Best: >= 0 } p) ui.Label($"{shell.T("learnui.best")}: {p.Best * 100:0} %   {shell.T("learnui.last")}: {p.Last * 100:0} %", TextStyle.Small);
+        if (done is { Best: >= 0 } p) ui.Label(shell.T("learnui.scores", ("best", p.Best * 100), ("last", p.Last * 100)), TextStyle.Small);
         if (done is { Done: true }) ui.Label(shell.T("learnui.done"), TextStyle.Small, dim: true);
         // Who takes the lesson, when several play.
         var players = settings.Roster.Players;

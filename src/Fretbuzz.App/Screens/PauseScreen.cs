@@ -169,7 +169,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (recording.IsRecording)
             {
                 recording.Stop();
-                if (recording.Last is { } last) ui.Toast($"{shell.T("pause.record.saved")} {string.Join(", ", last.Files.Select(Path.GetFileName))}", ToastKind.Good, 8);
+                if (recording.Last is { } last) ui.Toast(shell.T("pause.record.saved", ("files", string.Join(", ", last.Files.Select(Path.GetFileName)))), ToastKind.Good, 8);
             }
             else if (recording.Start()) ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
             if (recording.Problem is { } problem) ui.Toast(shell.Say(problem), ToastKind.Warning, 8);
@@ -180,7 +180,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (first.RecordingTake)
             {
                 first.StopTake();
-                if (first.LastTake is { } saved) ui.Toast($"{shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
+                if (first.LastTake is { } saved) ui.Toast(shell.T("pause.take.saved", ("file", saved)), ToastKind.Good, 8);
             }
             else
             {

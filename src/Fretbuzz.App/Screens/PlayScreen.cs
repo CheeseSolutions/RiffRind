@@ -67,7 +67,7 @@ internal sealed class PlayScreen : IScreen
         _forcedOf = new Profile?[_players.Length];
         _forcedShown = new Profile?[_players.Length];
         _title = entry is null ? "" : ShellContext.TitleOf(entry);
-        _hint = $"Esc: {shell.T("play.hint.pause")}   Left / Right: {shell.T("play.hint.seek")}   V: {shell.T("play.hint.view")}"
+        _hint = shell.T("play.hint")
             + (practice ? $"   - / +: {shell.T("play.hint.speed")}" : "");
     }
 
@@ -101,12 +101,12 @@ internal sealed class PlayScreen : IScreen
     {
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         var open = _run.Begin();
-        if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
+        if (open > 0) _shell.Ui.Toast(_shell.T("play.tones.open", ("n", open)), ToastKind.Info, 6);
     }
 
     public void Leave()
     {
-        foreach (var saved in _run.End()) _shell.Ui.Toast($"{_shell.T("pause.take.saved")} {saved}", ToastKind.Good, 8);
+        foreach (var saved in _run.End()) _shell.Ui.Toast(_shell.T("pause.take.saved", ("file", saved)), ToastKind.Good, 8);
         foreach (var p in _players) p.Dispose();
         _run.Dispose();
     }
@@ -138,7 +138,7 @@ internal sealed class PlayScreen : IScreen
         if (columns > 1) ui.Draw.Rect(ui.Px(new RectF(area.X + area.W / 2 - 1, area.Y, 2, area.H)), ui.Theme.Background);
         if (rows > 1) ui.Draw.Rect(ui.Px(new RectF(area.X, area.Y + area.H / 2 - 1, area.W, 2)), ui.Theme.Background);
 
-        if (frame.FasterTo is { } faster) _shell.Ui.Toast($"{_shell.T("practice.faster")} {faster:0} %", ToastKind.Good, 3);
+        if (frame.FasterTo is { } faster) _shell.Ui.Toast(_shell.T("practice.faster", ("percent", faster)), ToastKind.Good, 3);
 
         DrawBar(ui, session, _run.Holding);
         if (_lyrics is not null) DrawLyrics(ui, _lyrics, session.ChartTime);
@@ -232,7 +232,7 @@ internal sealed class PlayScreen : IScreen
                 _practiceOf = now;
                 int a = practice.First, b = practice.Last;
                 var what = !practice.Loop ? _shell.T("practice.whole") : a == b ? practice.Sections[a].Name : $"{practice.Sections[a].Name} → {practice.Sections[b].Name}";
-                _practiceLine = $"{_shell.T("practice.title")} · {what} · {practice.Speed:0} %";
+                _practiceLine = _shell.T("practice.line", ("what", what), ("speed", practice.Speed));
             }
             ui.TextIn(new RectF(inner.X, inner.Y + 28, third * 1.4f, 18), _practiceLine, theme.Accent, TextStyle.Small);
         }

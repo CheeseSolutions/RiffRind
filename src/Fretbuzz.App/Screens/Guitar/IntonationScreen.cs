@@ -28,15 +28,15 @@ internal sealed class IntonationScreen : IScreen
         var settings = shell.App.Settings;
         _check = new IntonationCheck(shell.App.Engine, settings, seat);
         _tuning = _check.Tuning;
-        _title = seat < settings.Roster.Seats.Count ? $"{shell.T("intonation.title")} · {settings.Roster.Seats[seat].Gear.Name}" : shell.T("intonation.title");
+        _title = seat < settings.Roster.Seats.Count ? shell.T("intonation.title.of", ("gear", settings.Roster.Seats[seat].Gear.Name)) : shell.T("intonation.title");
         _rows = new string[_tuning.StringCount];
         _names = [.. _tuning.Strings.Select(m => Notes.Name(m, _tuning.PrefersFlats, signs: true))];
         Describe();
     }
 
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
     private bool Done => _check.Done;
-    private string StringName(int index) => $"{T("tuner.string")} {_tuning.StringCount - index} ({_names[index]})";
+    private string StringName(int index) => T("intonation.string", ("n", _tuning.StringCount - index), ("name", _names[index]));
 
     public void Leave() => _check.Dispose();
 
@@ -48,7 +48,7 @@ internal sealed class IntonationScreen : IScreen
             var name = StringName(i);
             var verdict = _check.Verdict(i);
             _rows[i] = double.IsNaN(_check.Open(i)) ? $"{name}:  –"
-                : verdict == Intonation.Unmeasured ? $"{name}:  {T("intonation.open")} {_check.Open(i):+0;-0;0} cents"
+                : verdict == Intonation.Unmeasured ? T("intonation.open", ("string", name), ("cents", _check.Open(i)))
                 : $"{name}:  {_check.Offset(i):+0.0;-0.0;0.0} cents  ·  {T(verdict switch { Intonation.Fine => "intonation.fine", Intonation.Sharp => "intonation.sharp", _ => "intonation.flat" })}";
         }
         _prompt = Done ? T("intonation.done") : $"{StringName(_check.String)}: {T(_check.AtTwelfth ? "intonation.play.12" : "intonation.play.open")}";

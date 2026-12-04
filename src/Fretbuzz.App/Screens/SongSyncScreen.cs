@@ -64,7 +64,7 @@ internal sealed class SongSyncScreen : IScreen
         _scopes = [shell.T("sync.scope.all"), shell.T("sync.scope.on"), shell.T("sync.scope.bar")];
     }
 
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Leave()
     {
@@ -224,7 +224,7 @@ internal sealed class SongSyncScreen : IScreen
     {
         if (_wasAligning && !edit.Aligning && edit.Aligned is { } found)
         {
-            if (found.Found) ui.Toast($"{T("sync.auto.done")} ({found.Map.Points.Count} {T("sync.points")})", ToastKind.Good, 8);
+            if (found.Found) ui.Toast(T("sync.auto.done", ("n", found.Map.Points.Count)), ToastKind.Good, 8);
             else ui.Toast(T("sync.auto.unsure"), ToastKind.Error, 10);
         }
         _wasAligning = edit.Aligning;
@@ -246,11 +246,11 @@ internal sealed class SongSyncScreen : IScreen
         _moveLabel = Scope switch
         {
             SyncScope.Everything => $"{T("sync.move.all")}##move",
-            SyncScope.FromHere => $"{T("sync.move.on")} {bar + 1} {T("sync.move.on.end")}##move",
-            _ => $"{T("sync.move")} {bar + 1}##move",
+            SyncScope.FromHere => T("sync.move.on", ("bar", bar + 1)) + "##move",
+            _ => T("sync.move", ("bar", bar + 1)) + "##move",
         };
-        _removeLabel = $"{T("sync.point.remove")} {bar + 1}##remove";
-        _status = $"{T("sync.bar")} {bar + 1} / {edit.Bars.Count}  ·  {points} {T("sync.points")}";
+        _removeLabel = T("sync.point.remove", ("bar", bar + 1)) + "##remove";
+        _status = T("sync.status", ("bar", bar + 1), ("bars", edit.Bars.Count), ("points", points));
         var semitones = Math.Abs(edit.Semitones);
         _pitch = semitones == 0 ? "" : $"{T("sync.pitch")} {(semitones == 1 ? T("sync.pitch.one") : $"{semitones} {T("sync.pitch.many")}")} {T(edit.Semitones < 0 ? "sync.pitch.lower" : "sync.pitch.higher")}";
     }

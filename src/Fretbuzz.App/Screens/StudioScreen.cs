@@ -51,7 +51,7 @@ internal sealed class StudioScreen : IScreen
 
     private AppHost App => _shell.App;
     private ToneLibrary Library => App.Tones.Library;
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Leave() => App.Tones.Audition(null);
 
@@ -145,7 +145,7 @@ internal sealed class StudioScreen : IScreen
             var copy = Library.FreeName(tone.Name);
             Library.Set(new Tone(copy, ToneService.Clone(tone.Chain)));
             Focus(copy);
-            ui.Toast($"{T("studio.cloned")} {copy}", ToastKind.Good);
+            ui.Toast(T("studio.cloned", ("name", copy)), ToastKind.Good);
         }
         ui.EndRow();
 
@@ -248,8 +248,8 @@ internal sealed class StudioScreen : IScreen
             if (!ReferenceEquals(last, _lastOf))
             {
                 _lastOf = last;
-                _recordLine = $"{T("record.last")}: {Format.Clock(last.Seconds, tenths: true)} · {string.Join(", ", last.Files.Select(Path.GetFileName))}"
-                    + (last.DroppedFrames > 0 ? $" ({last.DroppedFrames} {T("record.dropped")})" : "");
+                _recordLine = T("record.last", ("time", Format.Clock(last.Seconds, tenths: true)), ("files", string.Join(", ", last.Files.Select(Path.GetFileName))))
+                    + (last.DroppedFrames > 0 ? " " + T("record.dropped", ("n", last.DroppedFrames)) : "");
             }
             ui.Label(_recordLine, TextStyle.Small, dim: true);
         }

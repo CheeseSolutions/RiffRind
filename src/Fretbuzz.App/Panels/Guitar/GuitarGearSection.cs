@@ -10,14 +10,14 @@ internal sealed class GuitarGearSection(ShellContext shell) : IGearSection
 {
     private string _tuningLabel = "", _calibration = "";
 
-    private string T(string key) => shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => shell.T(key, args);
 
     public void Describe(Gear gear)
     {
         var tuning = shell.App.Settings.Machine.TuningOf(gear);
         _tuningLabel = $"{T("tuner.tuning")}: {tuning.Name} ({tuning.Describe(tuning.PrefersFlats, signs: true)})##tuning";
         _calibration = gear.Guitar.Calibration is { } c
-            ? $"{c.Measured:yyyy-MM-dd} · {c.TuningOffsetCents:+0;-0} cents · {T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, c.NoiseRms)):0} dBFS · {c.Plucks.Count} {T("settings.guitars.plucks")}"
+            ? T("settings.guitars.calibrated", ("date", c.Measured), ("cents", c.TuningOffsetCents), ("noise", 20 * Math.Log10(Math.Max(1e-9, c.NoiseRms))), ("plucks", c.Plucks.Count))
             : T("gear.calibration.none");
     }
 

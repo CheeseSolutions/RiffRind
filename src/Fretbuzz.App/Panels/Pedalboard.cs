@@ -66,7 +66,7 @@ internal sealed class Pedalboard
     }
 
     private AppHost App => _shell.App;
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     /// <summary>Draws the board into the rest of the current column (it scrolls when the pedals don't fit).</summary>
     public void Draw(Gui ui)
@@ -603,7 +603,7 @@ internal sealed class Pedalboard
         PickItem[] items =
         [
             .. effects.Select(e => new PickItem(e.Name, e.Category)),
-            .. plugins.Select(p => new PickItem(p.Info.Name, $"{T("tone.add.plugin")} · {p.Assembly}")),
+            .. plugins.Select(p => new PickItem(p.Info.Name, T("tone.add.plugin", ("assembly", p.Assembly)))),
             .. natives.Select(p => new PickItem(p.Name, $"{p.Format.ToUpperInvariant()} · {p.Vendor}")),
         ];
         _shell.Screens.Push(new PickerScreen(_shell, T("tone.add"), items, (i, _) =>
@@ -619,7 +619,7 @@ internal sealed class Pedalboard
     private string Describe(ResourceDetail d)
     {
         var kind = d.Kind == CaptureKind.Unknown ? "" : T("resource." + d.Kind.ToString().ToLowerInvariant());
-        var by = d.Author.Length > 0 ? $"{T("resource.by")} {d.Author}" : "";
+        var by = d.Author.Length > 0 ? T("resource.by", ("author", d.Author)) : "";
         var parts = new[] { d.Gear, kind, by }.Where(p => p.Length > 0).ToArray();
         return parts.Length > 0 ? string.Join(" · ", parts) : d.Folder;
     }
@@ -631,7 +631,7 @@ internal sealed class Pedalboard
         string[] extension = [ToneEditor.Extension(kind).TrimStart('.')];
         PickItem[] items =
         [
-            new(T("tone.none"), files.Count == 0 ? $"{T("tone.files.none")} {folder}" : ""),
+            new(T("tone.none"), files.Count == 0 ? T("tone.files.none", ("folder", folder)) : ""),
             .. files.Select(f => new PickItem(App.Resources.Name(f), Describe(App.Resources.Detail(f, folder)))),
         ];
         var block = _edit.Chain.Blocks[index].Id;

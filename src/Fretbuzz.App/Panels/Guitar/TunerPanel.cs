@@ -45,7 +45,7 @@ internal sealed class TunerPanel : IDisposable
     /// <summary>Every string was heard in tune.</summary>
     public bool Passed => _tuner.Passed;
 
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Dispose()
     {
@@ -82,7 +82,7 @@ internal sealed class TunerPanel : IDisposable
         if (_chords.Chord != _chordSeen)
         {
             _chordSeen = _chords.Chord;
-            if (_chordSeen.Length > 0) _chordLine = $"{T("tuner.chord")}  {_chordSeen}";
+            if (_chordSeen.Length > 0) _chordLine = T("tuner.chord", ("chord", _chordSeen));
             else if (_chordShown is null) _chordLine = T("tuner.chord.none");
         }
         // How it is fingered in this tuning. The last chord stays to be looked at after it has rung out.

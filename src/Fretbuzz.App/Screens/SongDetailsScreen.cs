@@ -45,7 +45,7 @@ internal sealed class SongDetailsScreen : IScreen
         _subtitle = $"{album}{entry.Format} · {Path.GetFileName(entry.Path)}";
     }
 
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Draw(Gui ui, bool active)
     {
@@ -106,7 +106,7 @@ internal sealed class SongDetailsScreen : IScreen
             : $"{song.Tempos.Min(t => t.Bpm):0}–{song.Tempos.Max(t => t.Bpm):0} BPM";
         var meter = song.TimeSignatures.Count > 0 ? $"{song.TimeSignatures[0].Numerator}/{song.TimeSignatures[0].Denominator}" : "";
         var bars = song.Beats.Count(b => b.IsDownbeat);
-        string[] facts = [Time(song.Length), tempo, meter, bars > 0 ? $"{bars} {T("songdetails.bars")}" : "", T(song.Audio is null ? "songs.noaudio" : song.Audio.Added ? "songdetails.audio.added" : "songdetails.audio")];
+        string[] facts = [Time(song.Length), tempo, meter, bars > 0 ? T("songdetails.bars", ("n", bars)) : "", T(song.Audio is null ? "songs.noaudio" : song.Audio.Added ? "songdetails.audio.added" : "songdetails.audio")];
         Line(string.Join(" · ", facts.Where(f => f.Length > 0)));
         var keys = SongKeys.Find(song);
         if (keys.Song is { } key)
@@ -114,28 +114,28 @@ internal sealed class SongDetailsScreen : IScreen
             // The key, and where sections leave it.
             var changes = keys.Sections.Select((k, i) => (Key: k, Index: i))
                 .Where(x => x.Key is { } k && k != key && (x.Index == 0 || keys.Sections[x.Index - 1] != k))
-                .Select(x => $"{x.Key!.Value.Name()} {T("songdetails.keyin")} {song.Sections[x.Index].Name} {Time(song.Sections[x.Index].Start)}");
-            Wrapped($"{T("songdetails.key")}: {key.Name()}; ", changes.DefaultIfEmpty(T("songdetails.nokeychange")));
+                .Select(x => T("songdetails.keyin", ("key", x.Key!.Value.Name()), ("section", song.Sections[x.Index].Name), ("time", Time(song.Sections[x.Index].Start))));
+            Wrapped(T("songdetails.key", ("key", key.Name())) + "; ", changes.DefaultIfEmpty(T("songdetails.nokeychange")));
         }
         foreach (var warning in _entry.Warnings) Line(warning);
 
         if (song.Sections.Count > 0)
         {
-            Heading($"{T("songdetails.sections")} ({song.Sections.Count})");
+            Heading(T("songdetails.sections", ("n", song.Sections.Count)));
             Wrapped("", song.Sections.Select(s => $"{s.Name} {Time(s.Start)}"));
         }
 
         foreach (var t in song.Parts.OfType<GuitarPart>())
         {
             Heading($"{t.Name} · {TuningPresets.NameOf(t.Instrument, t.Tuning)}");
-            var tags = new List<string> { _shell.Name(t.Role), $"{t.StringCount} {T("songdetails.strings")}" };
-            if (t.Capo > 0) tags.Add($"{T("songdetails.capo")} {t.Capo}");
+            var tags = new List<string> { _shell.Name(t.Role), T("songdetails.strings", ("n", t.StringCount)) };
+            if (t.Capo > 0) tags.Add(T("songdetails.capo", ("fret", t.Capo)));
             if (t.CentOffset != 0) tags.Add($"{t.CentOffset:+0;-0} cents");
             if (t.IsAlternate) tags.Add(T("songdetails.alternate"));
             Line(string.Join(" · ", tags));
             var bends = t.Notes.Count(n => n.MaxBend > 0);
-            Line($"{t.Notes.Count} {T("songdetails.notes")} · {t.Chords.Count} {T("songdetails.chords")} · {t.Shapes.Count} {T("songdetails.shapes")}"
-                 + (bends > 0 ? $" · {bends} {T("songdetails.bends")}" : "") + (t.Levels.Count > 0 ? $" · {t.Levels.Count} {T("songdetails.levels")}" : ""));
+            Line(T("songdetails.counts", ("notes", t.Notes.Count), ("chords", t.Chords.Count), ("shapes", t.Shapes.Count))
+                 + (bends > 0 ? " · " + T("songdetails.bends", ("n", bends)) : "") + (t.Levels.Count > 0 ? " · " + T("songdetails.levels", ("n", t.Levels.Count)) : ""));
             Wrapped("", Enum.GetValues<Technique>().Where(x => x is not Technique.None)
                 .Select(x => (Technique: x, Count: t.Notes.Count(n => n.Has(x)))).Where(x => x.Count > 0).Select(x => $"{x.Technique} {x.Count}"));
             if (t.ToneNames.Count > 0) Wrapped($"{T("songdetails.tones")}: ", t.ToneNames);

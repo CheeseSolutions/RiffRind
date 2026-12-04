@@ -78,8 +78,8 @@ internal sealed class GuitarSetupStep : ISetupStep
                     _pickOf = (run.Target, run.Step);
                     var (s, fret) = run.Targets[run.Target];
                     var tuning = run.Tuning;
-                    var where = fret == 0 ? _shell.T("setup.guitar.open") : $"{_shell.T("setup.guitar.fret")} {fret}";
-                    _pick = $"{run.Target + 1} / {run.Targets.Count}:  {_shell.T("setup.guitar.string")} {tuning.StringCount - s} ({Notes.Name(tuning.Strings[s], signs: true)}) {where}  →  {Notes.Name(tuning.Strings[s] + fret, signs: true)}";
+                    var where = fret == 0 ? _shell.T("setup.guitar.open") : _shell.T("setup.guitar.fret", ("fret", fret));
+                    _pick = _shell.T("setup.guitar.pick", ("n", run.Target + 1), ("of", run.Targets.Count), ("string", tuning.StringCount - s), ("open", Notes.Name(tuning.Strings[s], signs: true)), ("where", where), ("note", Notes.Name(tuning.Strings[s] + fret, signs: true)));
                 }
                 ui.Label(_shell.T("setup.guitar.pick"));
                 ui.Label(_pick, TextStyle.Heading);
@@ -96,9 +96,9 @@ internal sealed class GuitarSetupStep : ISetupStep
                 {
                     _pickOf = (0, GuitarCalibrationStep.Done);
                     var p = run.Profile;
-                    _pick = $"{p.Plucks.Count} / {run.Targets.Count} · {p.TuningOffsetCents:+0;-0} cents · {_shell.T("setup.guitar.noise")} {20 * Math.Log10(Math.Max(1e-9, p.NoiseRms)):0} dBFS";
+                    _pick = _shell.T("setup.guitar.progress", ("done", p.Plucks.Count), ("total", run.Targets.Count), ("cents", p.TuningOffsetCents), ("noise", 20 * Math.Log10(Math.Max(1e-9, p.NoiseRms))));
                     var off = run.OutOfTuneStrings();
-                    _guitarWarn = off.Count > 0 ? $"{_shell.T("setup.guitar.outoftune")} {string.Join(", ", off)}"
+                    _guitarWarn = off.Count > 0 ? _shell.T("setup.guitar.outoftune", ("strings", string.Join(", ", off)))
                         : run.TooQuiet ? _shell.T("setup.guitar.quiet") : "";
                 }
                 ui.Label(_shell.T("setup.guitar.done"));

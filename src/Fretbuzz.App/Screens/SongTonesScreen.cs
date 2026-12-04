@@ -74,7 +74,7 @@ internal sealed class SongTonesScreen : IScreen
         var parts = new List<string> { track.Name };
         var sections = use.Sections;
         if (sections.Count > 0) parts.Add(sections.Count > 6 ? string.Join(", ", sections.Take(6)) + ", ..." : string.Join(", ", sections));
-        if (use.Total > 0) parts.Add(use.Notes == 0 ? _shell.T("tones.nonotes") : $"{100.0 * use.Notes / use.Total:0} % {_shell.T("tones.ofnotes")}");
+        if (use.Total > 0) parts.Add(use.Notes == 0 ? _shell.T("tones.nonotes") : _shell.T("tones.ofnotes", ("percent", 100.0 * use.Notes / use.Total)));
         return string.Join("  ·  ", parts);
     }
 
@@ -99,7 +99,7 @@ internal sealed class SongTonesScreen : IScreen
             ui.Space(6);
             ui.Label(tone.Tone, TextStyle.Heading);
             ui.Label(tone.Where, TextStyle.Small, dim: true);
-            if (tone.Chart is not null) ui.Label($"{_shell.T("tones.chart.has")} {tone.ChartEffects}", TextStyle.Small, dim: true);
+            if (tone.Chart is not null) ui.Label(_shell.T("tones.chart.has", ("effects", tone.ChartEffects)), TextStyle.Small, dim: true);
             ui.BeginRow([0, 150]);
             if (ui.Dropdown(_shell.T("tones.plays"), ref _choice[i], tone.Labels))
                 _shell.App.SongTones.Choose(tone.Key, tone.Tone, tone.Choices[_choice[i]]);

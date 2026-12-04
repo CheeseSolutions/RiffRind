@@ -264,7 +264,7 @@ internal sealed class AudioSection
         {
             _statusOf = now;
             _status = engine.IsRunning
-                ? $"{_shell.T("settings.status.running")} · {s.SampleRate / 1000:0.#} kHz · {s.Frames} frames" + (latency >= 0 ? $" · {latency / 10.0:0.0} ms {_shell.T("settings.status.roundtrip")}" : "")
+                ? _shell.T("settings.status.running", ("khz", s.SampleRate / 1000), ("frames", s.Frames)) + (latency >= 0 ? " · " + _shell.T("settings.status.roundtrip", ("ms", latency / 10.0)) : "")
                 : engine.Error is { } error ? $"{_shell.T("toast.audio.failed")}: {error}"
                 : !Shown.IsConfigured ? _shell.T("settings.status.unconfigured") : _shell.T("settings.status.stopped");
         }
@@ -301,7 +301,7 @@ internal sealed class AudioSection
         if (glitches - _glitchesAtWindow >= GlitchesToSuggest && larger is > 0 and <= LargestSuggested && _suggested != larger)
         {
             _suggested = larger;
-            _suggestLabel = $"{_shell.T("settings.glitches.raise")} {larger}##raise";
+            _suggestLabel = _shell.T("settings.glitches.raise", ("frames", larger)) + "##raise";
         }
         if (_suggested > 0 && ui.Button(_suggestLabel))
         {
@@ -312,7 +312,7 @@ internal sealed class AudioSection
         if (glitches != _glitchesOf)
         {
             _glitchesOf = glitches;
-            _glitches = glitches == 0 ? _shell.T("settings.glitches.none") : $"{glitches} {_shell.T("settings.glitches")}";
+            _glitches = glitches == 0 ? _shell.T("settings.glitches.none") : _shell.T("settings.glitches", ("n", glitches));
         }
         ui.BeginRow([0, 120]);
         ui.TextIn(ui.Reserve(), _glitches, glitches == 0 ? ui.Theme.TextDim : ui.Theme.Warn, TextStyle.Small);

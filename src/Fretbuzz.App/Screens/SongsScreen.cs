@@ -61,7 +61,7 @@ internal sealed class SongsScreen : IScreen
     }
 
     private AppHost App => _shell.App;
-    private string T(string key) => _shell.T(key);
+    private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
     public void Leave() => _preview.Stop();
 
@@ -171,7 +171,7 @@ internal sealed class SongsScreen : IScreen
                         _progressOf[k] = _parts[k];
                         var done = App.Progress.Of(players[k].Id, PartKey.Of(song, song.Parts[_parts[k]].Name));
                         _progress[k] = done is not { Plays: > 0 } ? ""
-                            : $"{T("songs.best")} {done.Best * 100:0} % · {T("songs.last")} {done.Last * 100:0} % · {T("songs.plays")} {done.Plays}×";
+                            : T("songs.progress", ("best", done.Best * 100), ("last", done.Last * 100), ("plays", done.Plays));
                     }
                     if (_progress[k].Length > 0) ui.Label(_progress[k], TextStyle.Small, dim: true);
                 }
@@ -257,7 +257,7 @@ internal sealed class SongsScreen : IScreen
             _tonesOpen += App.SongTones.Unassigned(PartKey.Of(entry, track), track);
         }
         if (named == 0) _tonesOpen = -1;
-        _tonesLabel = $"{_tonesOpen} {T("songs.tones.open")}";
+        _tonesLabel = T("songs.tones.open", ("n", _tonesOpen));
     }
     private int _libraryVersion = -1;
 
@@ -277,7 +277,7 @@ internal sealed class SongsScreen : IScreen
             if (_song is { } song)
             {
                 var bpm = song.Tempos.Count > 0 ? song.Tempos[song.Tempos.Count / 2].Bpm : 0;
-                _line3 = (bpm > 0 ? $"{bpm:0} BPM · " : "") + $"{song.Sections.Count} {T("songs.sections")}";
+                _line3 = (bpm > 0 ? $"{bpm:0} BPM · " : "") + T("songs.sections", ("n", song.Sections.Count));
             }
         }
         _preview.Update(_song);
@@ -324,7 +324,7 @@ internal sealed class SongsScreen : IScreen
         _partNames = [.. entry.Parts.Select(PartName)];
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = $"{entry.Format} · {Format.Clock(entry.Length)} · {entry.Parts.Count} {T("songs.parts")}";
+        _line2 = T("songs.line", ("format", entry.Format), ("length", Format.Clock(entry.Length)), ("parts", entry.Parts.Count));
     }
 
     private void DrawEmpty(Gui ui)
@@ -342,7 +342,7 @@ internal sealed class SongsScreen : IScreen
         if (now != _countOf)
         {
             _countOf = now;
-            _count = library.Scanning ? $"{T("songs.scanning")} {done} / {total}" : $"{_shown.Count} {T("songs.count")}";
+            _count = library.Scanning ? T("songs.scanning", ("done", done), ("total", total)) : T("songs.count", ("n", _shown.Count));
         }
         ui.TextIn(ui.Reserve(), _count, ui.Theme.TextDim, TextStyle.Small);
     }

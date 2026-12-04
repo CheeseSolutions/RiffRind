@@ -728,9 +728,23 @@ Settings screen was opened once on a scratch configuration with a scripted key. 
 device's thread (the drift compensator), the other stereo over arrays (song audio); what they share is six lines of
 arithmetic, and a shared reader would put a call or a generic into the loop that the latency depends on.
 
-**Still open after this** (each needs nothing from the user, none changes what is seen or heard): the about 145
-`T(...)` inside interpolated strings, `Texts` ordered per screen; song folders, guitar navigation run by the
+**Still open after this** (each needs nothing from the user, none changes what is seen or heard): `Texts` ordered
+per screen; song folders, guitar navigation run by the
 window, theory assembled in `ReferenceScreen`, `Gui` master/detail, `LevelMeter`, standard hints, pedal colours by
 category; `KeyMoments`, `KeyHandMotion` as passes, `KeyOddity`, the `Keys*` names, shared demo scenes; keys and
 progressions as records; `Plucking` split from its motion; `CollectHolds`' merge rules. **Open on purpose:** package 7's
 remainder (finger places planned in Charts) and the ABI-changing half of package 11.
+
+### Package 9: sentences in one piece (2026-12-04)
+
+75 sentences that screens glued together from table words and values (`$"{T("songs.scanning")} {done} / {total}"`)
+are one template each with named places (`"Scanning {done} / {total}"`), filled by `Strings.Fill`. A script built
+each template from the old line and the table's English, so the words are the same letter for letter (the app
+formats numbers the same on every machine: `InvariantGlobalization`); 20 keys that were only fragments ("sync points",
+"and on", "sound", "picture") are gone. No key is missing (`texts-missing.txt` empty), all tests pass, the quick proof
+is identical; the Songs and Details screens were looked at on a copy of the settings.
+
+**Left as they were:** a label with its value (`"{label}: {value}"`, about 30), a widget's `##id` after its words,
+four lines written into a buffer every frame without allocating (the pause and play score lines, the tuner's string,
+the sync screen's reading), the sync screen's pitch sentence (singular and plural halves) and "1 parts" (the templates
+have no plural forms yet).

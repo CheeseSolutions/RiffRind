@@ -168,7 +168,7 @@ internal sealed class SetupScreen : IScreen
             if (level > 0.03f && _instrumentHeard[seat.Index] != seat.Gear.Name)
             {
                 _instrumentHeard[seat.Index] = seat.Gear.Name;
-                _instrumentLabel[seat.Index] = $"{seat.Gear.Name}: {_shell.T("setup.sound.heard")}";
+                _instrumentLabel[seat.Index] = _shell.T("setup.sound.heard", ("gear", seat.Gear.Name));
             }
             ui.PushId(seat.Index);
             ui.Meter(_instrumentHeard[seat.Index] == seat.Gear.Name ? _instrumentLabel[seat.Index] : seat.Gear.Name,
@@ -217,8 +217,8 @@ internal sealed class SetupScreen : IScreen
             if ((av.AudioMs, av.VideoMs, reported) != _offsetsOf)
             {
                 _offsetsOf = (av.AudioMs, av.VideoMs, reported);
-                _offsets = $"{_shell.T("setup.latency.now")}: {_shell.T("setup.latency.sound")} {av.AudioMs:0} ms, {_shell.T("setup.latency.picture")} {av.VideoMs:0} ms"
-                    + $" · {_shell.T("setup.latency.reported")} {reported} ms";
+                _offsets = _shell.T("setup.latency.now", ("sound", av.AudioMs), ("picture", av.VideoMs))
+                    + " · " + _shell.T("setup.latency.reported", ("ms", reported));
             }
             ui.Label(_offsets, TextStyle.Small, dim: true);
             // By hand, for fine-tuning after the check.
@@ -298,7 +298,7 @@ internal sealed class SetupScreen : IScreen
             _foldersVersion = machine.SongFolders.Count;
             _folders = [AppPaths.DefaultSongsFolder, .. SongSources.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)")];
             var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _);
-            _keys = keys is not null ? _shell.T("setup.songs.keys.found") : $"{_shell.T("setup.songs.keys.missing")} {RocksmithKeys.DefaultPath}";
+            _keys = keys is not null ? _shell.T("setup.songs.keys.found") : _shell.T("setup.songs.keys.missing", ("path", RocksmithKeys.DefaultPath));
         }
         foreach (var folder in _folders) ui.Label(folder);
         // The player's own folders can be taken out again.
@@ -327,7 +327,7 @@ internal sealed class SetupScreen : IScreen
         if (now != _songsOf)
         {
             _songsOf = now;
-            _songs = library.Scanning ? $"{_shell.T("songs.scanning")} {done} / {total}" : $"{_shell.Songs.Count} {_shell.T("songs.count")}";
+            _songs = library.Scanning ? _shell.T("songs.scanning", ("done", done), ("total", total)) : _shell.T("songs.count", ("n", _shell.Songs.Count));
         }
         ui.Label(_songs, TextStyle.Heading);
         ui.BeginDisabled(library.Scanning);
@@ -340,7 +340,7 @@ internal sealed class SetupScreen : IScreen
         var folder = AppPaths.FromTyped(_folder.ToString());
         if (folder is null || !Directory.Exists(folder))
         {
-            _folderNote = $"{folder ?? _folder.ToString()}: {_shell.T("setup.songs.nofolder")}";
+            _folderNote = _shell.T("setup.songs.nofolder", ("folder", folder ?? _folder.ToString()));
             return;
         }
         var machine = App.Settings.Machine;
