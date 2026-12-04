@@ -18,7 +18,11 @@ TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fin
 capture() {
   local out=$ROOT/$1
   rm -rf "$out"; mkdir -p "$out"
-  dotnet build -c Release Fretbuzz.slnx 2>&1 | grep -E " error |Error\(s\)|Warn.*\(s\)" | tail -5
+  # (A capture of a build that failed would be the last build's: stop.)
+  if ! dotnet build -c Release Fretbuzz.slnx > "$out/build.log" 2>&1; then
+    grep -E " error " "$out/build.log" | sort -u | head -5
+    echo "the build failed: nothing captured"; rm -rf "$out"; exit 1
+  fi
   local takes="dotnet run -c Release --no-build --project tools/Fretbuzz.Takes --"
   local shots="dotnet run -c Release --no-build --project tools/Fretbuzz.Shots --"
   sed "s#^#$SONGS/#" tools/prove-songs.txt > "$out/songs.txt"

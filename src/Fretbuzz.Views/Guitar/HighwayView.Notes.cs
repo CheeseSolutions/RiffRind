@@ -206,7 +206,7 @@ public sealed partial class HighwayView
         var z = Z(Math.Max(note.Time, time), time) + lineZ;
         var atLine = note.Time <= time + 0.02;
         // The song's time stands still while it waits: the rings run on a steady clock.
-        var phase = (float)(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency % RingPeriod / RingPeriod);
+        var phase = NoteLook.RingPhase;
         var wrong = look.Wrong;
         var halfY = Neck.GemHalfHeight(note);
         if (note.Fret == 0) halfY *= 0.6f;

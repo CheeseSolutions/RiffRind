@@ -32,6 +32,8 @@ using Fretbuzz.Views;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 // The folder comes first or not at all: anything later that isn't a flag is a flag's value (a number after --from
 // was once taken for the folder and created).
+// (A still is the same every time: the ring that leaves a waited-for note stands.)
+ViewStills.RingPhase = 0.5f;
 var folder = args.Length > 0 && !args[0].StartsWith("--") ? args[0]
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "fretbuzz", "shots");
 var only = Value("--only");

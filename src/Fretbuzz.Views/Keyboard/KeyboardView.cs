@@ -309,7 +309,7 @@ public sealed partial class KeyboardView : IChartView
         var pressed = Options.Pressed;
         var gap = Math.Min(0.012f, _unit * 0.04f);
         // The song's time stands still while it waits: the pulse runs on a steady clock.
-        var phase = (float)(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency % NoteLook.RingPeriod / NoteLook.RingPeriod);
+        var phase = NoteLook.RingPhase;
         var pulse = 0.5f + 0.5f * MathF.Cos(phase * MathF.Tau);
         for (var pitch = _keys.Lowest; pitch <= _keys.Highest; pitch++)
         {
