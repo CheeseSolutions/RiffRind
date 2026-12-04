@@ -47,7 +47,7 @@ internal static class GuitarHandTiming
     public static bool Rolls(in FingerHold on, in FingerHold next) =>
         next.Fret == on.EndFret && on.EndFret == on.Fret && next.EndFret == next.Fret
         && MathF.Abs(next.String - on.String) is > 0.5f and < 1.5f
-        && on.Across == 0 && next.Across == 0 && on.Wire == 0 && next.Wire == 0 && on.Light == 0 && next.Light == 0
+        && on.Plain && next.Plain
         && !on.Supports && !next.Supports && !on.PullsOff && !next.Hammered && !on.Stopped && on.Cut >= on.End && next.Start - on.Start < CalmHop;
 
     /// <summary>How long a finger takes from one hold to its next at its quickest: a roll, or its travel.</summary>

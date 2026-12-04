@@ -146,6 +146,8 @@ public sealed class HandMotion
 
     private readonly FingerHold[][] _holds;
     private readonly FingerHold[] _taps;
+    private readonly Leaving[][] _leaving;
+    private readonly Leaving[] _tapLeaving;
     private readonly Visit[] _visits;
     private readonly double[] _starts, _ends; // every note's start, and the latest end so far (for the presence)
     private readonly HandShift[] _positions;
@@ -161,6 +163,8 @@ public sealed class HandMotion
         _braces = fingering.Intent.Braces;
         _holds = fingering.Intent.Holds;
         _taps = fingering.Intent.Taps;
+        _leaving = [.. _holds.Select(Leavings)];
+        _tapLeaving = Leavings(_taps);
         _grips = [.. Enum.GetValues<Grip>().Select(g => fingering.Intent.Grips.Where(s => s.Grip == g).ToArray())];
         _picks = [.. plucking.Attacks.Select(e => e.Time)];
         _visits = Visits(_taps, _picks);
@@ -192,7 +196,7 @@ public sealed class HandMotion
             var after = stroke < picks.Length ? picks[stroke] - PickClear : double.MaxValue;
             var arrive = taps[first].Start - Strike;
             var leave = Math.Min(Math.Max(before, arrive - VisitTravel), arrive - VisitLeaveBy);
-            var depart = Math.Min(taps[last].End, taps[last].Cut) + VisitLinger;
+            var depart = taps[last].Until + VisitLinger;
             var back = Math.Min(after, depart + VisitTravel);
             if (back < depart + VisitQuickest) depart = Math.Max(taps[last].Start + Touch, back - VisitQuickest);
             visits.Add(new Visit(leave, arrive, depart, Math.Max(back, depart + VisitBackAtLeast), first, last));
@@ -222,7 +226,7 @@ public sealed class HandMotion
         (pose.Push, pose.Squeeze) = (0, 0);
         for (var f = 0; f < 4; f++)
         {
-            Finger(_holds[f], time, ref pose[f], _load);
+            Finger(_holds[f], _leaving[f], time, ref pose[f], _load);
             pose.Push += pose[f].Push;
             if (pose[f].Press > 0 && pose[f].Light < 1)
                 pose.Squeeze = Math.Max(pose.Squeeze, pose[f].Press * (1 - pose[f].Light) * (float)_load.PressEffort(f + 1, pose[f].String, pose[f].Barre, pose[f].Fret));
@@ -255,7 +259,7 @@ public sealed class HandMotion
         if (v < _visits.Length && time > _visits[v].Leave)
         {
             ref readonly var visit = ref _visits[v];
-            Finger(_taps, time, ref pose.Tap, null);
+            Finger(_taps, _tapLeaving, time, ref pose.Tap, null);
             ref readonly var first = ref _taps[visit.First];
             ref readonly var last = ref _taps[visit.Last];
             if (time < first.Start) pose.Tap = new FingerPose { Fret = first.Fret, String = first.String, Pick = first.Pick };
@@ -331,7 +335,82 @@ public sealed class HandMotion
         return (float)most;
     }
 
-    private static void Finger(FingerHold[] holds, double time, ref FingerPose pose, HandLoad? load)
+    /// <summary>
+    /// When a finger lets go of a hold and how it gets to its next one: the hold's own facts, worked out once per
+    /// hold (<see cref="Leavings"/>), so that a moment's pose only reads them.
+    /// </summary>
+    /// <param name="Release">It is off the string from here.</param>
+    /// <param name="Again">Its next hold is the same place (or the same fret with more or fewer strings): it stays down.</param>
+    /// <param name="Go">It sets off along the neck, and is <paramref name="There"/>.</param>
+    /// <param name="Across">It sets off across the strings, and is <paramref name="Over"/> its next one.</param>
+    /// <param name="Engaged">Its next note comes soon enough to wait over the strings for (otherwise it relaxes).</param>
+    private readonly record struct Leaving(double Release, bool Again, double Go, double There, double Across, double Over, bool Engaged);
+
+    private static Leaving[] Leavings(FingerHold[] holds)
+    {
+        var leavings = new Leaving[holds.Length];
+        for (var c = 0; c < holds.Length; c++) leavings[c] = LeavingOf(holds, c);
+        return leavings;
+    }
+
+    private static Leaving LeavingOf(FingerHold[] holds, int c)
+    {
+        var n = c + 1;
+        var hasNext = n < holds.Length;
+        ref readonly var on = ref holds[c];
+        // It lets go when a lower note wants the string, when it leaves for its next note, or after a while.
+        // (With its next note coming soon it stays down until it leaves for it; the same note again: it never lifts.)
+        var soon = hasNext && holds[n].Start - on.End <= Idle;
+        var release = Math.Min(on.Cut, on.Stopped ? on.End : soon ? double.MaxValue : on.End + Planted);
+        var again = false;
+        double due = 0, quickest = 0;
+        var rushed = false;
+        if (hasNext)
+        {
+            ref readonly var next = ref holds[n];
+            // (The same place again, or the same fret with more or fewer strings under the finger: it stays down.)
+            again = next.Fret == on.EndFret && next.Wire == on.Wire && next.Light == on.Light
+                && next.String <= on.String + on.Across + 0.5f && on.String <= next.String + next.Across + 0.5f;
+            (due, quickest) = (next.Start - Lead(next), Way(on, next));
+            // (Rushed to its next note, it is off this one sooner: half a touch.)
+            rushed = due - (on.Start + Touch) < quickest;
+            if (again) release = Math.Min(release, next.Start);
+            // (A finger of a shifting hand goes along the neck when the hand does, its Cut: only a change of string
+            // is its own to make before.)
+            else if (!on.Shifts || OwnWay(on, next))
+            {
+                if (on.Shifts) quickest = Travel(0, next.String - on.String);
+                // It leaves for its next note when its own is done (as long as it is written, or a share of the
+                // time between the two), calmly where that leaves the time: HandTiming.Move.
+                var done = Math.Max(on.Start + Touch, Math.Min(release, Math.Max(on.End, on.Start + Rings * (next.Start - on.Start))));
+                release = Math.Min(release, Move(Math.Min(done, Math.Max(on.Start + Touch / 2, due - quickest)), due, quickest).From);
+            }
+        }
+        release = Math.Max(release, on.Start + (rushed ? Touch / 2 : Touch));
+        // (Let go early, it stays low over its place until it sets off: a finger of a shifting hand goes when the
+        // hand does, another as late as going calmly allows.)
+        // (The way along the neck, and the way across the strings: one move, but for a finger of a shifting hand
+        // that changes string, which goes over to its string when it is free to and along the neck with the hand.)
+        var engaged = false;
+        double go = release, there = release, across = release, over = release;
+        if (hasNext)
+        {
+            (go, there) = (across, over) = Move(release, due, quickest);
+            if (on.Shifts)
+            {
+                go = Math.Max(release, Math.Min(on.Leave, due - 0.05));
+                // (And is there when the hand is, where it can be.)
+                there = Math.Min(Math.Max(on.Land, go + Travel(holds[n].Fret - on.EndFret, 0)), Math.Max(due, go));
+                if (!OwnWay(on, holds[n])) (across, over) = (go, there);
+            }
+            // (With nothing to play for a while after it lets go, it relaxes instead.)
+            engaged = holds[n].Start - (on.Shifts ? go : release) <= Idle;
+            (there, over) = (Math.Max(there, go + 0.02), Math.Max(over, across + 0.02));
+        }
+        return new(release, again, go, there, across, over, engaged);
+    }
+
+    private static void Finger(FingerHold[] holds, Leaving[] leaving, double time, ref FingerPose pose, HandLoad? load)
     {
         pose = default;
         if (holds.Length == 0) return;
@@ -341,42 +420,14 @@ public sealed class HandMotion
         if (c >= 0)
         {
             ref readonly var on = ref holds[c];
-            // It lets go when a lower note wants the string, when it leaves for its next note, or after a while.
-            // (With its next note coming soon it stays down until it leaves for it; the same note again: it never lifts.)
-            var soon = hasNext && holds[n].Start - on.End <= Idle;
-            var release = Math.Min(on.Cut, on.Stopped ? on.End : soon ? double.MaxValue : on.End + Planted);
-            var again = false;
-            double due = 0, quickest = 0;
-            var rushed = false;
-            if (hasNext)
-            {
-                ref readonly var next = ref holds[n];
-                // (The same place again, or the same fret with more or fewer strings under the finger: it stays down.)
-                again = next.Fret == on.EndFret && next.Wire == on.Wire && next.Light == on.Light
-                    && next.String <= on.String + on.Across + 0.5f && on.String <= next.String + next.Across + 0.5f;
-                (due, quickest) = (next.Start - Lead(next), Way(on, next));
-                // (Rushed to its next note, it is off this one sooner: half a touch.)
-                rushed = due - (on.Start + Touch) < quickest;
-                if (again) release = Math.Min(release, next.Start);
-                // (A finger of a shifting hand goes along the neck when the hand does, its Cut: only a change of string
-                // is its own to make before.)
-                else if (on.Leave == double.MinValue || OwnWay(on, next))
-                {
-                    if (on.Leave != double.MinValue) quickest = Travel(0, next.String - on.String);
-                    // It leaves for its next note when its own is done (as long as it is written, or a share of the
-                    // time between the two), calmly where that leaves the time: HandTiming.Move.
-                    var done = Math.Max(on.Start + Touch, Math.Min(release, Math.Max(on.End, on.Start + Rings * (next.Start - on.Start))));
-                    release = Math.Min(release, Move(Math.Min(done, Math.Max(on.Start + Touch / 2, due - quickest)), due, quickest).From);
-                }
-            }
-            release = Math.Max(release, on.Start + (rushed ? Touch / 2 : Touch));
+            var (release, again, go, there, across, over, engaged) = leaving[c];
             var slid = on.EndFret == on.Fret ? 0 : (float)Easing.Slide((time - on.Start) / Math.Max(1e-3, on.End - on.Start));
             var fret = on.Fret + (on.EndFret - on.Fret) * slid;
             if (time < release)
             {
                 pose = new FingerPose { Fret = fret, String = on.String, Press = 1, Placed = 1, Barre = on.Across, Wire = on.Wire, Light = Math.Max(on.Light, on.Fades ? slid : 0), Pick = on.Pick };
                 // (What its string pushes back with, bent: the bending finger has the force, all on the string the effort.)
-                if (load != null && on.Note >= 0 && on.Wire == 0 && load.Peak(on.Note) > 0)
+                if (load != null && on.Note >= 0 && !on.OnWire && load.Peak(on.Note) > 0)
                 {
                     pose.Load = (float)load.EffortAt(on.Note, time);
                     if (on.Supports) pose.Supports = 1; else pose.Push = (float)load.ForceAt(on.Note, time);
@@ -408,26 +459,6 @@ public sealed class HandMotion
             }
             // Let go for a pull-off: it flicks off the string toward the floor, plucking it.
             var flick = on.PullsOff && on.Cut <= release + 1e-6 ? Flicking(time - release, release - on.Start) : 0;
-            // (Let go early, it stays low over its place until it sets off: a finger of a shifting hand goes when the
-            // hand does, another as late as going calmly allows.)
-            // (The way along the neck, and the way across the strings: one move, but for a finger of a shifting hand
-            // that changes string, which goes over to its string when it is free to and along the neck with the hand.)
-            var engaged = false;
-            double go = release, there = release, across = release, over = release;
-            if (hasNext)
-            {
-                (go, there) = (across, over) = Move(release, due, quickest);
-                if (on.Leave != double.MinValue)
-                {
-                    go = Math.Max(release, Math.Min(on.Leave, due - 0.05));
-                    // (And is there when the hand is, where it can be.)
-                    there = Math.Min(Math.Max(on.Land, go + Travel(holds[n].Fret - on.EndFret, 0)), Math.Max(due, go));
-                    if (!OwnWay(on, holds[n])) (across, over) = (go, there);
-                }
-                // (With nothing to play for a while after it lets go, it relaxes instead.)
-                engaged = holds[n].Start - (on.Leave != double.MinValue ? go : release) <= Idle;
-                (there, over) = (Math.Max(there, go + 0.02), Math.Max(over, across + 0.02));
-            }
             if (engaged && time < Math.Min(go, across))
             {
                 if (Rolls(on, holds[n])) lifted = 0;

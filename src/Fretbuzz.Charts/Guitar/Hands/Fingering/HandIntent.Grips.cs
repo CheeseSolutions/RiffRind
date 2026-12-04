@@ -27,7 +27,7 @@ public sealed partial class HandIntent
         for (var f = 0; f < 4; f++)
             foreach (var hold in holds[f])
             {
-                var end = Math.Min(hold.End, hold.Cut);
+                var end = hold.Until;
                 if (end <= hold.Start) continue;
                 // Past the heel the thumb can't follow.
                 if (FretHand.Position(Math.Max(hold.Fret, hold.EndFret), f + 1) >= NeckShape.Heel) spans.Add(new(hold.Start, end, Grip.High));
@@ -36,7 +36,7 @@ public sealed partial class HandIntent
                 // A bend turns about the thumb over the neck's edge as far as its force needs the wrist behind it
                 // (docs/string-forces.md, section 3), where the school has the thumb there at all; a long vibrato
                 // comes from the wrist too, however light. (Past the heel too: the thumb stays there but hooks over.)
-                else if (!hold.Supports && hold.Note >= 0 && hold.Wire == 0)
+                else if (!hold.Supports && hold.Note >= 0 && !hold.OnWire)
                 {
                     var hook = fingering.Load.Hook(hold.Note);
                     if (fingering.Style.ThumbOver && notes[hold.Note].Has(Technique.Vibrato) && end - hold.Start >= VibratoBacked) hook = Math.Max(hook, VibratoHook);

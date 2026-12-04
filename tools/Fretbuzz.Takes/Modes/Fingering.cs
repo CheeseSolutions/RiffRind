@@ -299,8 +299,8 @@ internal sealed class FingeringMode
     {
         var asked = chart.Fingering.Intent.Holds;
         for (var f = 0; f < asked.Length; f++)
-            foreach (var h in asked[f].Where(h => h.Start <= to && Math.Min(h.End, h.Cut) >= from))
-                Console.WriteLine($"  finger {f + 1}  {h.Start,8:0.000} to {Math.Min(h.End, h.Cut),8:0.000}  s{h.String:0} f{h.Fret}{(h.EndFret != h.Fret ? $" to {h.EndFret}" : "")}{(h.Across > 0 ? $" across {h.Across:0}" : "")}{(h.Supports ? " behind a bend" : "")}{(h.Guide ? " guide" : "")}{(h.Hammered ? " hammered" : "")}{(h.PullsOff ? " pulls off" : "")}{(h.Leave != double.MinValue ? $" leaves {h.Leave:0.000}" : "")}  note {h.Note}");
+            foreach (var h in asked[f].Where(h => h.Start <= to && h.Until >= from))
+                Console.WriteLine($"  finger {f + 1}  {h.Start,8:0.000} to {h.Until,8:0.000}  s{h.String:0} f{h.Fret}{(h.EndFret != h.Fret ? $" to {h.EndFret}" : "")}{(h.Across > 0 ? $" across {h.Across:0}" : "")}{(h.Supports ? " behind a bend" : "")}{(h.Guide ? " guide" : "")}{(h.Hammered ? " hammered" : "")}{(h.PullsOff ? " pulls off" : "")}{(h.Leave != double.MinValue ? $" leaves {h.Leave:0.000}" : "")}  note {h.Note}");
     }
 
     // --poses: the ghost hand's pose every 50 ms (per finger: fret, string, press, placed, barre).
