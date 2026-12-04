@@ -278,6 +278,7 @@ in which a long finger on a black key also brought the hand in, put the thumb an
 a black key between them (the Turkish March at 101.25 s: B2, G♯3, B3) further in than a spread hand has them, and
 drew a finger off its key in two frames: a long finger reaches its black key from the front, as before.
 Music with white keys only is unchanged. **Seen in two stills (13.9 and 14.35 s), not in play.**
+**Seen by the user in play (2026-12-04): "Miles better! Looks good".**
 
 ## 7. Not built, and where it deviates from the plan
 
