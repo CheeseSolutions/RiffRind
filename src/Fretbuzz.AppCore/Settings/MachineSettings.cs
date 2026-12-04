@@ -184,9 +184,9 @@ public sealed record MachineSettings
         for (var k = 0; k < config.InputCount; k++)
         {
             // (An instrument that reports its notes has no audio input: its sound is made in the engine.)
-            if (seats[k].Gear.ReportsNotes) { config.Inputs[seats[k].Input].Source = InputSource.Generated; continue; }
-            config.Inputs[seats[k].Input].Device = seats[k].Gear.Audio.Device;
-            config.Inputs[seats[k].Input].Channel = seats[k].Gear.Audio.Channel;
+            if (seats[k].Gear.ReportsNotes) { config.Inputs[seats[k].Index].Source = InputSource.Generated; continue; }
+            config.Inputs[seats[k].Index].Device = seats[k].Gear.Audio.Device;
+            config.Inputs[seats[k].Index].Channel = seats[k].Gear.Audio.Channel;
         }
         return config;
     }

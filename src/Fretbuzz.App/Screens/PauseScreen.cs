@@ -163,7 +163,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var first = play.Players[0].Detection;
         // What is played, into files (DI, processed or both: Settings).
         var recording = app.Recording;
-        ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Seats.Count == 0));
+        ui.BeginDisabled(!recording.IsRecording && (!app.Engine.IsRunning || app.Settings.Roster.Seats.Count == 0));
         if (ui.Button(recording.IsRecording ? _recordStop : _recordStart))
         {
             if (recording.IsRecording)

@@ -26,7 +26,7 @@ internal sealed class KeyboardSetupStep(ShellContext shell, int seat) : ISetupSt
     public void Draw(Gui ui)
     {
         var settings = shell.App.Settings;
-        var gear = settings.GearOf(seat);
+        var gear = settings.Roster.GearOf(seat);
         ui.Label(shell.T("setup.keys.1"), TextStyle.Small, dim: true);
         if (gear is null) { ui.Label(shell.T("seats.none.how"), dim: true); return; }
         var input = shell.App.Notes.Of(seat);

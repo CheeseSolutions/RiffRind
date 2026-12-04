@@ -35,7 +35,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
     /// <summary>How far from the reference pitch to tune, in cents (a song recorded off pitch).</summary>
     public double CentOffset { get; set; }
     /// <summary>The tuning being tuned to.</summary>
-    public Tuning Tuning => Target ?? (seat < settings.Seats.Count ? settings.Machine.TuningOf(settings.Seats[seat].Gear) : TuningPresets.Default);
+    public Tuning Tuning => Target ?? (seat < settings.Roster.Seats.Count ? settings.Machine.TuningOf(settings.Roster.Seats[seat].Gear) : TuningPresets.Default);
 
     /// <summary>The string to tune to (null: the nearest one).</summary>
     public int? LockedString { get; set; }
@@ -105,7 +105,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
         Reading = TunerReading.None;
         TargetMidi = -1;
         String = null;
-        if (!_active || !engine.IsRunning || seat >= settings.Seats.Count) return;
+        if (!_active || !engine.IsRunning || seat >= settings.Roster.Seats.Count) return;
         _tapInput = seat;
         _tap = engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(_tapInput)));
         if (_tap is not null) _analyzer.Start(_tap.Ring, () => _sampleRate);
@@ -119,7 +119,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
         if (!_active) return;
         // The audio (re)started or another input was chosen: tap again, and mute again (a restart applies the levels).
         var running = engine.IsRunning;
-        if (running != _running || (running && (_tap is null) != (seat >= settings.Seats.Count)))
+        if (running != _running || (running && (_tap is null) != (seat >= settings.Roster.Seats.Count)))
         {
             _running = running;
             Listen();

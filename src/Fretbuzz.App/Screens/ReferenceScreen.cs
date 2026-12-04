@@ -105,8 +105,8 @@ internal sealed class ReferenceScreen : IScreen
         // The figures.
         var x = content.X + left + 24;
         var area = new RectF(x, content.Y, content.Right - x, content.H);
-        var palette = ShellContext.PaletteOf(_shell.App.Settings.ProfileOf(0));
-        var onTop = _shell.App.Settings.ProfileOf(0).View.Guitar.LowStringOnTop;
+        var palette = ShellContext.PaletteOf(_shell.App.Settings.Roster.ProfileOf(0));
+        var onTop = _shell.App.Settings.Roster.ProfileOf(0).View.Guitar.LowStringOnTop;
         var now = audition.Time - _shell.App.Session.OutputLatency;
         var y = area.Y + 10;
         foreach (var figure in new[] { _top, _bottom })

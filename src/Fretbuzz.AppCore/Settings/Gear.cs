@@ -208,7 +208,7 @@ public sealed record Gear
 
 /// <summary>
 /// A gear that is plugged in and the profile playing it. <see cref="Index"/>: which player it is (the order the
-/// seats are shown in); <see cref="Input"/>: the engine input the gear is heard on (its audio comes in there; a
-/// gear that reports its notes has an input of its own that nothing is plugged into, where its sound is made).
+/// seats are shown in), and the engine input the gear is heard on: seat k is engine input k (a gear that reports
+/// its notes has that input to itself, nothing plugged into it, where its sound is made).
 /// </summary>
-public sealed record Seat(int Index, int Input, Gear Gear, Profile Profile);
+public sealed record Seat(int Index, Gear Gear, Profile Profile);

@@ -50,7 +50,7 @@ internal sealed class SetupScreen : IScreen
         var app = shell.App;
         _audio = new AudioSection(shell) { TestOnChange = only is null };
         _latency = new LatencyCalibration(app.Engine, app.Settings, app.Session) { Seat = seat };
-        _instrument = InstrumentUi.SetupStep(Instruments.Of(app.Settings.Seats, seat).Kind, shell, seat, alone: only is not null);
+        _instrument = InstrumentUi.SetupStep(Instruments.Of(app.Settings.Roster.Seats, seat).Kind, shell, seat, alone: only is not null);
         _stepTitles = ["setup.sound", "setup.latency", _instrument.Title, "setup.songs"];
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
         _soundMoreLabel = $"{shell.T("setup.sound.more")}##soundmore";
@@ -158,12 +158,12 @@ internal sealed class SetupScreen : IScreen
         ui.Space(4);
         Text(ui, "setup.sound.3");
         // Who is plugged in, with the level: strum to see it move. A guitar that was heard says so.
-        var seats = App.Settings.Seats;
+        var seats = App.Settings.Roster.Seats;
         if (seats.Count == 0) Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn);
         ref readonly var status = ref App.Engine.Status;
         foreach (var seat in seats)
         {
-            var peak = Running && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0;
+            var peak = Running && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0;
             var level = ui.HoldLevel(ref _peaks[seat.Index], peak);
             if (level > 0.03f && _instrumentHeard[seat.Index] != seat.Gear.Name)
             {
@@ -198,8 +198,8 @@ internal sealed class SetupScreen : IScreen
             Text(ui, "setup.latency.2");
             ui.Space(4);
             if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
-            var with = App.Settings.Machine.CalibrateWithGuitar && App.Settings.Seats.Count > 0 ? 0 : 1;
-            ui.BeginDisabled(App.Settings.Seats.Count == 0);
+            var with = App.Settings.Machine.CalibrateWithGuitar && App.Settings.Roster.Seats.Count > 0 ? 0 : 1;
+            ui.BeginDisabled(App.Settings.Roster.Seats.Count == 0);
             if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) _audio.Now(App.Settings.Machine with { CalibrateWithGuitar = with == 0 });
             ui.EndDisabled();
             if (ui.Button(_shell.T("setup.latency.audio"))) StartTest(LatencyTest.Audio);

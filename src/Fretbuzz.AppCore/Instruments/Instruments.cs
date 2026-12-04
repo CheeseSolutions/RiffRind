@@ -69,7 +69,7 @@ public static class Instruments
     /// </summary>
     public static PlayedBy PlayedBy(SettingsStore settings, int seat, Part part, string? partKey = null)
     {
-        var support = seat >= 0 && seat < settings.Seats.Count ? Of(settings.Seats[seat].Gear) : Of(part.Instrument);
-        return support.PlayedBy(settings.ProfileOf(seat), settings.Machine, settings.GearOf(seat), partKey);
+        var support = seat >= 0 && seat < settings.Roster.Seats.Count ? Of(settings.Roster.Seats[seat].Gear) : Of(part.Instrument);
+        return support.PlayedBy(settings.Roster.ProfileOf(seat), settings.Machine, settings.Roster.GearOf(seat), partKey);
     }
 }

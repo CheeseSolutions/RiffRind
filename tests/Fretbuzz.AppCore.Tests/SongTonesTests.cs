@@ -37,7 +37,7 @@ public sealed class SongTonesTests : IDisposable
         _plugins = new PluginLibrary(_paths.PluginsDirectory);
         _tones = new ToneService(_engine, _settings, _plugins, new NativePluginCatalog(_paths.NativePluginCache));
         _tones.Library.Set(new Tone("Mine", Own));
-        _settings.Set(_settings.Seats[0].Gear with { Tone = "Mine" });
+        _settings.Set(_settings.Roster.Seats[0].Gear with { Tone = "Mine" });
         _tones.Library.Set(new Tone("Rhythm tone", Rhythm)); // same name as the chart's tone: used without asking
         _tones.Library.Set(new Tone("Lead boost", Solo));
         var session = new EngineSession(_engine, _settings);
@@ -101,7 +101,7 @@ public sealed class SongTonesTests : IDisposable
         Assert.Equal("s", Playing);
         _songTones.Release();           // the player leaves the song
         Assert.Equal("mine", Playing);
-        Assert.Equal("Mine", _settings.Seats[0].Gear.Tone); // its tone was never touched
+        Assert.Equal("Mine", _settings.Roster.Seats[0].Gear.Tone); // its tone was never touched
         Assert.False(_tones.HasSongTone(0));
     }
 

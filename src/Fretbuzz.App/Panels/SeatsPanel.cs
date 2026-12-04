@@ -30,14 +30,14 @@ internal sealed class SeatsPanel(ShellContext shell)
     {
         var app = shell.App;
         var settings = app.Settings;
-        var seats = settings.Seats;
-        var players = settings.Players;
+        var seats = settings.Roster.Seats;
+        var players = settings.Roster.Players;
         var theme = ui.Theme;
         var profiles = settings.Profiles;
         var library = app.Tones.Library;
         if (!ReferenceEquals(profiles, _profilesSeen) || profiles.Count != _profileCount || !ReferenceEquals(seats, _seatsSeen)
             || !ReferenceEquals(settings.Machine, _machineSeen) || library.Version != _toneVersion || !ReferenceEquals(players, _playersSeen)
-            || settings.DevicesVersion != _devicesVersion)
+            || settings.Roster.DevicesVersion != _devicesVersion)
             Describe(settings, seats, players, profiles, library);
 
         ui.BeginPanel(area);
@@ -48,7 +48,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             if (!app.Engine.IsRunning && settings.Machine.IsConfigured) ui.Label(shell.T("seats.none.audio"), TextStyle.Small, dim: true);
         }
         ref readonly var status = ref app.Engine.Status;
-        var frozen = settings.SeatsFrozen;
+        var frozen = settings.Roster.SeatsFrozen;
         for (var k = 0; k < players.Count; k++)
         {
             var player = players[k];
@@ -64,10 +64,10 @@ internal sealed class SeatsPanel(ShellContext shell)
             for (var i = 0; i < profiles.Count; i++) if (profiles[i].Id == player.Id) profile = i;
             if (ui.Dropdown(shell.T("seats.profile"), ref profile, _profileNames))
             {
-                if (seat is not null) settings.Assign(k, profiles[profile].Id); else settings.SetGuest(player.Id, profiles[profile].Id);
+                settings.Roster.SetProfile(k, profiles[profile].Id);
             }
             var gear = _gear[k];
-            if (ui.Dropdown(shell.T("seats.gear"), ref gear, _gearNames[k])) settings.SetGear(player.Id, _gears[k][gear]?.Id);
+            if (ui.Dropdown(shell.T("seats.gear"), ref gear, _gearNames[k])) settings.Roster.SetGear(player.Id, _gears[k][gear]?.Id);
             ui.EndDisabled();
 
             if (seat is not null)
@@ -77,12 +77,12 @@ internal sealed class SeatsPanel(ShellContext shell)
                     settings.Set(seat.Gear with { Tone = tone == 0 ? "" : library.All[tone - 1].Name });
 
                 // The level as the engine sees it, -60 to 0 dBFS.
-                var connected = app.Engine.IsRunning && seat.Input < status.InputCount;
-                ui.LevelMeter(shell.T("seats.level"), ref _peaks[k], connected ? status.Inputs[seat.Input].Peak : 0);
+                var connected = app.Engine.IsRunning && seat.Index < status.InputCount;
+                ui.LevelMeter(shell.T("seats.level"), ref _peaks[k], connected ? status.Inputs[seat.Index].Peak : 0);
             }
             else ui.Label(shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), TextStyle.Small, dim: true);
             ui.BeginDisabled(frozen || players.Count < 2);
-            if (ui.Button(shell.T("seats.remove"))) settings.RemovePlayer(player.Id);
+            if (ui.Button(shell.T("seats.remove"))) settings.Roster.RemovePlayer(player.Id);
             ui.EndDisabled();
             ui.PopId();
         }
@@ -96,8 +96,8 @@ internal sealed class SeatsPanel(ShellContext shell)
     /// <summary>The profiles not playing yet and a new one, to pick who joins.</summary>
     private void AddPlayer(SettingsStore settings)
     {
-        var free = settings.Profiles.Where(p => settings.Players.All(x => x.Id != p.Id)).ToList();
-        void Join(Profile profile) => settings.AddPlayer(profile.Id);
+        var free = settings.Profiles.Where(p => settings.Roster.Players.All(x => x.Id != p.Id)).ToList();
+        void Join(Profile profile) => settings.Roster.AddPlayer(profile.Id);
         if (free.Count == 0) { Join(settings.AddProfile()); return; }
         shell.Screens.Push(new PickerScreen(shell, shell.T("seats.add"), [.. free.Select(p => new PickItem(p.Name)), new PickItem(shell.T("seats.add.new"))],
             (i, _) => { if (i >= 0 && i < free.Count) Join(free[i]); else if (i == free.Count) Join(settings.AddProfile()); }));
@@ -111,12 +111,12 @@ internal sealed class SeatsPanel(ShellContext shell)
         _seatsSeen = seats;
         _machineSeen = settings.Machine;
         _toneVersion = library.Version;
-        _devicesVersion = settings.DevicesVersion;
+        _devicesVersion = settings.Roster.DevicesVersion;
         _profileNames = [.. profiles.Select(p => p.Name)];
         var tones = library.All;
         _toneNames = [$"{shell.T("gear.tone.default")} ({settings.Machine.DefaultTone})", .. tones.Select(t => t.Name)];
         // Every instrument that is there, for every player; one that someone plays says who (choosing it swaps).
-        var there = settings.Machine.Gears.Where(settings.Available).ToList();
+        var there = settings.Machine.Gears.Where(settings.Roster.Available).ToList();
         for (var k = 0; k < players.Count && k < _gears.Length; k++)
         {
             var own = k < seats.Count ? seats[k].Gear : null;

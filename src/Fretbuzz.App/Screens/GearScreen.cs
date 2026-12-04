@@ -46,7 +46,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var gears = settings.Machine.Gears;
-        var seats = settings.Seats;
+        var seats = settings.Roster.Seats;
         _selected = Math.Clamp(_selected, 0, Math.Max(0, gears.Count - 1));
         var gear = gears.Count > 0 ? gears[_selected] : null;
         if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || !ReferenceEquals(seats, _seatsSeen)
@@ -156,8 +156,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var profiles = settings.Profiles;
         var who = 0;
         for (var i = 0; seat is not null && i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) who = i + 1;
-        ui.BeginDisabled(settings.SeatsFrozen || !settings.Available(gear));
-        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
+        ui.BeginDisabled(settings.Roster.SeatsFrozen || !settings.Roster.Available(gear));
+        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.Roster.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
         ui.EndDisabled();
     }
 
@@ -165,7 +165,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         if (SeatOf(seats, gear) is { } seat) return shell.T("gear.state.played", ("player", seat.Profile.Name));
         if (!gear.HasConnection) return T("gear.state.noinput");
-        return T(App.Settings.Available(gear) ? "gear.state.free" : "gear.state.out");
+        return T(App.Settings.Roster.Available(gear) ? "gear.state.free" : "gear.state.out");
     }
 
     private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
@@ -206,7 +206,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         {
             // The level as the engine sees it, -60 to 0 dBFS.
             ref readonly var status = ref App.Engine.Status;
-            ui.LevelMeter(T("settings.level"), ref _peak, App.Engine.IsRunning && seat.Input < status.InputCount ? status.Inputs[seat.Input].Peak : 0);
+            ui.LevelMeter(T("settings.level"), ref _peak, App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0);
         }
         var gain = gear.Audio.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));

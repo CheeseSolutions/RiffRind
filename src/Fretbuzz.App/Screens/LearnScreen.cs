@@ -35,11 +35,11 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
     {
         var app = shell.App;
         var settings = app.Settings;
-        _player = Math.Clamp(_player, 0, Math.Max(0, settings.Players.Count - 1));
-        var profile = settings.ProfileOf(_player);
+        _player = Math.Clamp(_player, 0, Math.Max(0, settings.Roster.Players.Count - 1));
+        var profile = settings.Roster.ProfileOf(_player);
         var progress = app.Progress;
         // The lessons offered are those of the player's kind of instrument; what was done is kept per kind too.
-        var kind = _kind = Instruments.Of(settings.Seats, _player).Kind;
+        var kind = _kind = Instruments.Of(settings.Roster.Seats, _player).Kind;
         bool Done(string id) => progress.Lesson(profile.Id, kind, id) is { Done: true };
         var next = Curriculum.Next(Done, kind);
         if (!_placed && next is not null)
@@ -132,7 +132,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         if (done is { Best: >= 0 } p) ui.Label($"{shell.T("learnui.best")}: {p.Best * 100:0} %   {shell.T("learnui.last")}: {p.Last * 100:0} %", TextStyle.Small);
         if (done is { Done: true }) ui.Label(shell.T("learnui.done"), TextStyle.Small, dim: true);
         // Who takes the lesson, when several play.
-        var players = settings.Players;
+        var players = settings.Roster.Players;
         if (players.Count > 1)
         {
             if (!ReferenceEquals(players, _playersOf))
@@ -142,7 +142,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             }
             ui.Choice(shell.T("learnui.player"), ref _player, _playerNames);
         }
-        if (_player >= settings.Seats.Count) ui.Paragraph(shell.T("learnui.noseat"), TextStyle.Small, dim: true);
+        if (_player >= settings.Roster.Seats.Count) ui.Paragraph(shell.T("learnui.noseat"), TextStyle.Small, dim: true);
         DrawPreview(ui, lesson);
         ui.Space(6);
         if (ui.Button(done is { Step: > 0, Done: false } ? shell.T("learnui.resume") : shell.T("learnui.start"), primary: true)) Open(lesson);
@@ -159,7 +159,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             _preview = [];
             var context = Lessons.ContextOf(shell.App.Settings, _player);
             if (index.Count > 0 && lesson.SongLinks(context) is { } step)
-                _preview = [.. index.Find(step.Queries, context, shell.App.Settings.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
+                _preview = [.. index.Find(step.Queries, context, shell.App.Settings.Roster.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
                     .Select(link => LessonScreen.LinkLine(shell, link))];
         }
         if (_preview.Length == 0) return;

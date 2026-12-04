@@ -58,13 +58,13 @@ public sealed class QuizRun : IDisposable
     public int? HeardNote { get; private set; }
     public ChordSymbol? HeardChord { get; private set; }
     /// <summary>The answer must be played and the seat can be heard.</summary>
-    public bool Listening => Current.Answer is PlayChord ? _app.Engine.IsRunning && _seat < _app.Settings.Seats.Count : _notes.Listening;
+    public bool Listening => Current.Answer is PlayChord ? _app.Engine.IsRunning && _seat < _app.Settings.Roster.Seats.Count : _notes.Listening;
     public double Score => Count == 0 ? 0 : (double)Right / Count;
 
     /// <summary>Plays the question's sound through the seat's tone.</summary>
     public void Hear()
     {
-        if (Current.Sound is { } sound) _app.Audition.Play(sound.Parts[0], 0, sound.Length, _app.Settings.ToneSeatOf(_seat));
+        if (Current.Sound is { } sound) _app.Audition.Play(sound.Parts[0], 0, sound.Length, _app.Settings.Roster.ToneSeatOf(_seat));
     }
 
     /// <summary>Every frame; <paramref name="dt"/>: seconds since the last.</summary>

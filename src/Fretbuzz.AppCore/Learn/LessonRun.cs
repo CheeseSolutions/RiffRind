@@ -276,7 +276,7 @@ public sealed class LessonRun : IDisposable
         session.Clock?.Pause();
         _app.SongTones.Release();
         session.Close();
-        _app.Settings.SeatsFrozen = false;
+        _app.Settings.Roster.SeatsFrozen = false;
         Chart = _own;
     }
 

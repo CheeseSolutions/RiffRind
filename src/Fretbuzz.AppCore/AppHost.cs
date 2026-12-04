@@ -40,7 +40,7 @@ public sealed class AppHost : IDisposable
         Session = new SongSession(engine, () => Engine.Status, Settings.Session, decoders);
         SongTones = new SongTones(Settings, Tones, Session);
         Recording = new TakeRecording(Engine, Settings);
-        Audition = new PartAudition(Engine, seat => seat >= 0 && seat < Settings.Seats.Count ? Settings.Seats[seat].Gear.Instrument.Kind : null);
+        Audition = new PartAudition(Engine, seat => seat >= 0 && seat < Settings.Roster.Seats.Count ? Settings.Roster.Seats[seat].Gear.Instrument.Kind : null);
         Notes = new NoteInputs(Settings, engine);
         Settings.Changed += OnSettingsChanged;
     }
@@ -92,7 +92,7 @@ public sealed class AppHost : IDisposable
 
     /// <summary>Note detection for seat <paramref name="seat"/> while the song plays (dispose it with the play screen).</summary>
     public PlayDetection Detection(int seat) =>
-        new(Session, Settings.Player(seat), Instruments.Of(Settings.Seats, seat).Judge(this, seat), seat);
+        new(Session, Settings.Player(seat), Instruments.Of(Settings.Roster.Seats, seat).Judge(this, seat), seat);
 
     /// <summary>
     /// Starts a detection take of <paramref name="detection"/>'s seat (what it hears, aligned to the chart) in the
@@ -121,7 +121,7 @@ public sealed class AppHost : IDisposable
     /// </summary>
     public void OpenSong(LibraryEntry entry, Song song, IReadOnlyList<string?>? parts = null)
     {
-        var players = Settings.Players;
+        var players = Settings.Roster.Players;
         var summaries = song.Parts.ConvertAll(PartSummary.Of);
         var choices = new List<PartChoice>();
         for (var k = 0; k < Math.Max(1, players.Count) && song.Parts.Count > 0; k++)
@@ -148,8 +148,8 @@ public sealed class AppHost : IDisposable
     /// </summary>
     public int DefaultPart(LibraryEntry entry, IReadOnlyList<PartSummary> parts, int seat)
     {
-        var seats = Settings.Seats;
-        var players = Settings.Players;
+        var seats = Settings.Roster.Seats;
+        var players = Settings.Roster.Players;
         if (seat < players.Count && players[seat].Parts.TryGetValue(entry.Key, out var last))
             for (var i = 0; i < parts.Count; i++) if (parts[i].Name == last) return i;
         // (Nobody sits there: someone watching sees what a guitar would play.)
@@ -168,7 +168,7 @@ public sealed class AppHost : IDisposable
         var list = new List<TuneUp>();
         if (!Settings.Machine.TunerBeforeSongs || !Engine.IsRunning) return list;
         var parts = Session.Parts;
-        foreach (var seat in Settings.Seats)
+        foreach (var seat in Settings.Roster.Seats)
         {
             if (seat.Index >= parts.Count) break;
             if (Instruments.Of(seat.Gear).TuneUp(seat, parts[seat.Index].Part) is { } need && !_skippedTunings.Contains(need.Key)) list.Add(need);
@@ -184,7 +184,7 @@ public sealed class AppHost : IDisposable
     }
 
     /// <summary>The Play screen starts: the seats stay as they are until it ends (plugging in mid-song must not restart the audio).</summary>
-    public void BeginPlay() => Settings.SeatsFrozen = true;
+    public void BeginPlay() => Settings.Roster.SeatsFrozen = true;
 
     /// <summary>
     /// The song is left: what everyone played goes into their progress (<paramref name="results"/>: per seat, null
@@ -193,13 +193,13 @@ public sealed class AppHost : IDisposable
     public void EndPlay(IReadOnlyList<NoteResults?> results)
     {
         if (Session is { Song: { } song, Entry: { } entry })
-            for (var k = 0; k < results.Count && k < Settings.Players.Count && k < Session.Parts.Count; k++)
-                if (results[k] is { } r) Progress.Record(Settings.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Part), song, r, DateTime.Now);
+            for (var k = 0; k < results.Count && k < Settings.Roster.Players.Count && k < Session.Parts.Count; k++)
+                if (results[k] is { } r) Progress.Record(Settings.Roster.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Part), song, r, DateTime.Now);
         Session.Clock?.Pause();
         SongTones.Release(); // back to the gears' own tones in the menus
         Session.Speed = 1;
         Session.Close();
-        Settings.SeatsFrozen = false;
+        Settings.Roster.SeatsFrozen = false;
     }
 
     /// <summary>Once, when the UI is up: levels and tones into the engine, and audio on if the settings say so.</summary>

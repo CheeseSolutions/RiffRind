@@ -33,7 +33,7 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
     {
         var rate = engine.Status.SampleRate;
         if (rate > 0) _rate = rate;
-        var can = engine.IsRunning && seat < settings.Seats.Count;
+        var can = engine.IsRunning && seat < settings.Roster.Seats.Count;
         if (!can) { Close(); return; }
         if (_tap is null)
         {

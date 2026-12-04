@@ -69,7 +69,7 @@ public sealed class LatencyCalibration : IDisposable
     /// <summary>Seconds since the last tap (for a light that shows a tap was heard).</summary>
     public double LastTapAgo => (Monotonic.NowNs() - _lastTapNs) / 1e9;
     /// <summary>Taps come from the guitar (the active player's choice), not from a key.</summary>
-    public bool WithGuitar => _settings.Machine.CalibrateWithGuitar && Seat < _settings.Seats.Count;
+    public bool WithGuitar => _settings.Machine.CalibrateWithGuitar && Seat < _settings.Roster.Seats.Count;
     /// <summary>The seat whose guitar is strummed.</summary>
     public int Seat { get; set; }
 
@@ -93,7 +93,7 @@ public sealed class LatencyCalibration : IDisposable
         _onsets.Clear();
         var machine = _settings.Machine;
         // The guitar must not be heard: the player would line up its sound with the click instead of the strum.
-        for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, -150);
+        for (var k = 0; k < _settings.Roster.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Roster.Seats[k].Index, -150);
         if (WithGuitar)
         {
             _tap = _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(Seat)));
@@ -122,7 +122,7 @@ public sealed class LatencyCalibration : IDisposable
     {
         var machine = _settings.Machine;
         if (Test != LatencyTest.None || _tap is not null || _clicks is not null)
-            for (var k = 0; k < _settings.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Seats[k].Input, _settings.Seats[k].Gear.Audio.GainDb);
+            for (var k = 0; k < _settings.Roster.Seats.Count; k++) _engine.Engine.SetParam(ParamId.InputGainDb, _settings.Roster.Seats[k].Index, _settings.Roster.Seats[k].Gear.Audio.GainDb);
         _tap?.Dispose();
         _tap = null;
         _detector = null;

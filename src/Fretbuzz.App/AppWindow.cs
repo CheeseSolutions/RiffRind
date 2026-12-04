@@ -78,7 +78,7 @@ internal static class AppWindow
         if (startScreen == "look")
         {
             screens.Push(new ProfilesScreen(shell));
-            var seated = app.Settings.Seats.Count > 0 ? app.Settings.Seats[0] : null;
+            var seated = app.Settings.Roster.Seats.Count > 0 ? app.Settings.Roster.Seats[0] : null;
             var lookGear = seated?.Gear ?? app.Settings.Machine.Gears.FirstOrDefault();
             screens.Push(Panels.InstrumentUi.LookScreen(lookGear?.Instrument.Kind ?? Music.InstrumentKind.Guitar, shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, lookGear?.Id));
         }
@@ -161,7 +161,7 @@ internal static class AppWindow
             {
                 var guitar = guitars[k];
                 // (Only an instrument that is listened to has strings to pluck.)
-                guitar.Enabled = listen && k < app.Settings.Seats.Count && Instruments.Of(app.Settings.Seats[k].Gear).ListenedTo;
+                guitar.Enabled = listen && k < app.Settings.Roster.Seats.Count && Instruments.Of(app.Settings.Roster.Seats[k].Gear).ListenedTo;
                 plucked.Clear();
                 guitar.Update(plucked);
                 foreach (var s in plucked)
@@ -180,8 +180,8 @@ internal static class AppWindow
             var (w, h) = window.FramebufferSize;
             ui.Scale = machine.UiScale;
             // The menus are shared: the colour-blind palette as soon as anyone playing needs it.
-            var palette = app.Settings.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
-            foreach (var seat in app.Settings.Seats)
+            var palette = app.Settings.Roster.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
+            foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
@@ -219,7 +219,7 @@ internal static class AppWindow
             if (Changed(ref _songError, app.Session.Error) is { } song) ui.Toast($"{ui.Strings["toast.song.audio"]}: {song}", ToastKind.Error, 8);
 
             // A gear plugged in or pulled out; the output unplugged and back (the engine reconnects by itself).
-            var seats = app.Settings.Seats;
+            var seats = app.Settings.Roster.Seats;
             if (_seats is not null)
             {
                 foreach (var seat in seats)

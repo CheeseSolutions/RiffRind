@@ -53,7 +53,7 @@ internal sealed class GuitarViewsPanel : IPartViews
     public void Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
     {
         var chart = (GuitarChart)part;
-        var neck = gear?.Guitar.Neck ?? SettingsStore.DefaultNeck;
+        var neck = gear?.Guitar.Neck ?? Roster.DefaultNeck;
         var view = profile.View;
         Apply(view, neck, ShellContext.PaletteOf(profile));
         // (The ghost hand is the player's own size, where they said it; else a medium one.)

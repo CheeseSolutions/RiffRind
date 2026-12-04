@@ -63,8 +63,8 @@ public sealed class ToneService : IDisposable
 
     private Wanted WantedOn(int seat)
     {
-        if (seat >= _settings.Seats.Count) return new Wanted("", null);
-        return _audition ?? _songTones[seat] ?? new Wanted(ToneOf(_settings.Seats[seat].Gear), null);
+        if (seat >= _settings.Roster.Seats.Count) return new Wanted("", null);
+        return _audition ?? _songTones[seat] ?? new Wanted(ToneOf(_settings.Roster.Seats[seat].Gear), null);
     }
 
     /// <summary>Installs every seat's chain (start-up, after plugins changed). Inputs without a seat get an empty one.</summary>

@@ -59,7 +59,7 @@ internal sealed class GuitarSetupStep : ISetupStep
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
                 if (!App.Engine.IsRunning) { Note(ui, _shell.T(alone ? "setup.needsaudio.settings" : "setup.needsaudio"), ui.Theme.Warn); return; }
-                if (_guitar.Seat >= App.Settings.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
+                if (_guitar.Seat >= App.Settings.Roster.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);
@@ -141,7 +141,7 @@ internal sealed class GuitarSetupStep : ISetupStep
             _neckNames = [.. tuning.Strings.Select(m => Notes.Name(m, tuning.PrefersFlats, signs: true))];
         }
         var (target, fret) = run.Targets[run.Target];
-        var view = App.Settings.ProfileOf(run.Seat).View;
+        var view = App.Settings.Roster.ProfileOf(run.Seat).View;
         var theme = ui.Theme;
         var neck = ui.Fretboard(ui.Reserve(Gui.FretboardHeight(n)).Inset(4, 6), n, GuitarCalibrationRun.Fretted + 2, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         var breath = 0.5f + 0.5f * MathF.Sin((float)(Environment.TickCount64 % 1600 / 1600.0 * 2 * Math.PI));

@@ -45,9 +45,9 @@ public sealed class GuitarNavigator : IDisposable
         var input = _seat;
         ref readonly var status = ref _engine.Status;
         var rate = (int)status.SampleRate;
-        if (!Enabled || _seat >= _settings.Seats.Count || !_settings.Seats[_seat].Profile.Guitar.Navigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
+        if (!Enabled || _seat >= _settings.Roster.Seats.Count || !_settings.Roster.Seats[_seat].Profile.Guitar.Navigation || !_engine.IsRunning || rate <= 0) { Close(); return; }
 
-        var gear = _settings.Seats[_seat].Gear;
+        var gear = _settings.Roster.Seats[_seat].Gear;
         var tuning = _settings.Machine.TuningOf(gear).Strings;
         if (_tap is null || input != _input || rate != _rate || !tuning.AsSpan().SequenceEqual(_strings))
         {

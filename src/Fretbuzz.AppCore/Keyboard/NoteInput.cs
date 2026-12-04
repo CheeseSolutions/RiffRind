@@ -124,7 +124,7 @@ public sealed class NoteInputs : IDisposable
         _settings = settings;
         _engine = engine;
         for (var k = 0; k < _inputs.Length; k++) _inputs[k] = new NoteInput();
-        settings.SetNoteDevices([]); // none yet: a gear sits once its device is added
+        settings.Roster.SetNoteDevices([]); // none yet: a gear sits once its device is added
     }
 
     /// <summary>Every device there is, in the order a choice lists them.</summary>
@@ -146,7 +146,7 @@ public sealed class NoteInputs : IDisposable
     private void Changed()
     {
         _seats = null;
-        _settings.SetNoteDevices(_devices.Select(d => d.Id));
+        _settings.Roster.SetNoteDevices(_devices.Select(d => d.Id));
     }
 
     /// <summary>The notes of seat <paramref name="seat"/>'s instrument (not connected when it has no note device).</summary>
@@ -161,7 +161,7 @@ public sealed class NoteInputs : IDisposable
 
     public void Update()
     {
-        var seats = _settings.Seats;
+        var seats = _settings.Roster.Seats;
         if (!ReferenceEquals(seats, _seats))
         {
             _seats = seats;
@@ -170,7 +170,7 @@ public sealed class NoteInputs : IDisposable
                 var wanted = k < seats.Count && seats[k].Gear.Keys.Device is { Length: > 0 } id ? _devices.FirstOrDefault(d => d.Id == id) : null;
                 // (One device plays into one seat: the first that names it.)
                 if (wanted is not null && Array.IndexOf(_attached, wanted, 0, k) >= 0) wanted = null;
-                var input = wanted is null ? -1 : seats[k].Input;
+                var input = wanted is null ? -1 : seats[k].Index;
                 if (ReferenceEquals(wanted, _attached[k]) && (_sounds[k]?.Input ?? input) == input) continue;
                 if (_attached[k] is { } old)
                 {

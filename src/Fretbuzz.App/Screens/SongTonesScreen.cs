@@ -151,7 +151,7 @@ internal sealed class SongTonesScreen : IScreen
     /// <summary>The tone the seat's gear plays by itself.</summary>
     private string OwnTone(int i)
     {
-        var seats = _shell.App.Settings.Seats;
+        var seats = _shell.App.Settings.Roster.Seats;
         var seat = _tones[i].Seat;
         return seat < seats.Count ? _shell.App.Tones.ToneOf(seats[seat].Gear) : _shell.App.Settings.Machine.DefaultTone;
     }

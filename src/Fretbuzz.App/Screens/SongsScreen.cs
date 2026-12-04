@@ -68,7 +68,7 @@ internal sealed class SongsScreen : IScreen
     public void Draw(Gui ui, bool active)
     {
         Refresh();
-        var seats = App.Settings.Seats;
+        var seats = App.Settings.Roster.Seats;
         var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.56f);
         var theme = ui.Theme;
@@ -117,7 +117,7 @@ internal sealed class SongsScreen : IScreen
         if (activated >= 0) ui.FocusNext(); // into the song's panel
 
         var selected = _selected >= 0 && _selected < _shown.Count ? _shown[_selected] : null;
-        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Players, _playersSeen)) Select(selected, seats);
+        if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Roster.Players, _playersSeen)) Select(selected, seats);
         Load(selected, active);
 
         ui.BeginPanel(new RectF(content.X + listWidth + 24, content.Y, content.W - listWidth - 24, content.H), frame: true);
@@ -151,7 +151,7 @@ internal sealed class SongsScreen : IScreen
             Array.Fill(_progressOf, -1);
         }
         // A part per player (one to watch when nobody plays).
-        var players = App.Settings.Players;
+        var players = App.Settings.Roster.Players;
         if (_partNames.Length > 0)
             for (var k = 0; k < Math.Max(1, players.Count); k++)
             {
@@ -228,7 +228,7 @@ internal sealed class SongsScreen : IScreen
     private void Open(LibraryEntry song, bool practice)
     {
         _preview.Stop();
-        var seats = Math.Max(1, App.Settings.Players.Count);
+        var seats = Math.Max(1, App.Settings.Roster.Players.Count);
         for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Parts.Count ? song.Parts[_parts[k]].Name : null;
         _shell.Open(song, new ArraySegment<string?>(_partsChosen, 0, seats).ToArray(), practice, _song);
     }
@@ -237,7 +237,7 @@ internal sealed class SongsScreen : IScreen
     private List<Part> Tracks(Song song, IReadOnlyList<Seat> seats)
     {
         var tracks = new List<Part>();
-        for (var k = 0; k < Math.Max(1, App.Settings.Players.Count); k++)
+        for (var k = 0; k < Math.Max(1, App.Settings.Roster.Players.Count); k++)
             if (_parts[k] < song.Parts.Count && !tracks.Contains(song.Parts[_parts[k]])) tracks.Add(song.Parts[_parts[k]]);
         return tracks;
     }
@@ -285,7 +285,7 @@ internal sealed class SongsScreen : IScreen
 
     private void Refresh()
     {
-        var seats = App.Settings.Seats;
+        var seats = App.Settings.Roster.Seats;
         if (_songsVersion == _shell.SongsVersion && _filter.Span.SequenceEqual(_filterSeen) && _orderSeen == (_sort, _tuningFilter)
             && (_tuningFilter == 0 || ReferenceEquals(seats, _seatsSeen))) return;
         var keep = _selected >= 0 && _selected < _shown.Count ? _shown[_selected].Key : App.Settings.Machine.LastSong;
@@ -316,7 +316,7 @@ internal sealed class SongsScreen : IScreen
         var same = ReferenceEquals(entry, _details);
         _details = entry;
         _seatsSeen = seats;
-        _playersSeen = App.Settings.Players;
+        _playersSeen = App.Settings.Roster.Players;
         if (!same)
         {
             _rested = 0;

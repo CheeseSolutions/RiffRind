@@ -58,7 +58,7 @@ internal sealed class PlayScreen : IScreen
         {
             _players[k] = new Player(shell, k, _run.Detections[k])
             {
-                Name = k < app.Settings.Players.Count ? app.Settings.Players[k].Name : "",
+                Name = k < app.Settings.Roster.Players.Count ? app.Settings.Roster.Players[k].Name : "",
                 Part = k < session.Parts.Count ? session.Parts[k].Part.Name : "",
             };
         }
@@ -86,7 +86,7 @@ internal sealed class PlayScreen : IScreen
     /// <summary>The profile seat <paramref name="k"/> is drawn with: its own, with the lesson's views forced when a lesson opened the song.</summary>
     private Profile Shown(int k)
     {
-        var profile = _shell.App.Settings.ProfileOf(k);
+        var profile = _shell.App.Settings.Roster.ProfileOf(k);
         if (_run.Forced is null || k >= _forcedOf.Length) return profile;
         if (!ReferenceEquals(profile, _forcedOf[k]))
         {
@@ -160,8 +160,8 @@ internal sealed class PlayScreen : IScreen
             for (var k = 0; k < count; k++)
             {
                 // Everyone's view steps on (who wants another one sets it in their profile).
-                if (k >= app.Settings.Players.Count && k > 0) break;
-                var profile = app.Settings.ProfileOf(k);
+                if (k >= app.Settings.Roster.Players.Count && k > 0) break;
+                var profile = app.Settings.Roster.ProfileOf(k);
                 app.Settings.Set(profile with { View = profile.View.WithGuitar(g => g with { Mode = (ViewMode)(((int)g.Mode + 1) % Modes) }) });
             }
         if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
@@ -178,7 +178,7 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.GearOf(p.Index));
+        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.Roster.GearOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.

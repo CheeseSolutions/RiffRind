@@ -91,7 +91,7 @@ public sealed class GuitarCalibrationRun : IDisposable
         Cancel();
         var input = Seat;
         _rate = (int)_engine.Status.SampleRate;
-        var seat = input < _settings.Seats.Count ? _settings.Seats[input] : null;
+        var seat = input < _settings.Roster.Seats.Count ? _settings.Roster.Seats[input] : null;
         _gear = seat?.Gear.Id ?? "";
         if (seat is not null) Tuning = _settings.Machine.TuningOf(seat.Gear);
         _tap = _rate > 0 && seat is not null ? _engine.Engine.OpenTap(TapSpec.Of(65536, TapSource.Input(input))) : null;

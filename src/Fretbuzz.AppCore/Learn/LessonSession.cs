@@ -45,7 +45,7 @@ public sealed class LessonSession : IDisposable
     public LessonContext Context { get; }
     public int Player { get; }
     /// <summary>The seat whose tone the lesson's sounds play through (the player's, or the last seat's when there are fewer).</summary>
-    public int Seat => _app.Settings.ToneSeatOf(Player);
+    public int Seat => _app.Settings.Roster.ToneSeatOf(Player);
     public int Index { get; private set; } = -1;
     public Step Current => Plan.Steps[Index];
     public bool First => Index == 0;
@@ -60,7 +60,7 @@ public sealed class LessonSession : IDisposable
     /// <summary>A watch or a try is playing (the guitar plays the lesson, it presses no buttons).</summary>
     public bool Running => Run is { Listening: true } or { Trying: true };
 
-    private string ProfileId => _app.Settings.ProfileOf(Player).Id;
+    private string ProfileId => _app.Settings.Roster.ProfileOf(Player).Id;
 
     private double Pass => Current switch { TryStep t => t.Pass, QuizStep q => q.Pass, _ => Learn.Step.DefaultPass };
 
@@ -151,7 +151,7 @@ public sealed class LessonSession : IDisposable
     /// </summary>
     public (PracticeStart Start, string?[] Parts) Practice(SongLink link)
     {
-        var seats = Math.Max(1, _app.Settings.Seats.Count);
+        var seats = Math.Max(1, _app.Settings.Roster.Seats.Count);
         var parts = new string?[seats];
         parts[Math.Min(Player, seats - 1)] = link.Part;
         var view = Current is CheckOutStep step ? step.View : new LessonView();

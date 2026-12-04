@@ -59,7 +59,7 @@ internal sealed class StudioScreen : IScreen
     {
         if (active) _shell.InstrumentsBusy = true;
         var settings = App.Settings;
-        var seats = settings.Seats;
+        var seats = settings.Roster.Seats;
         if (_version != Library.Version)
         {
             var keep = _selected < _tones.Count ? _tones[_selected].Name : "";
@@ -233,7 +233,7 @@ internal sealed class StudioScreen : IScreen
         if (ui.Dropdown(T("record.mode"), ref mode, _modes)) App.Settings.Set(machine with { RecordMode = (RecordMode)mode });
         ui.EndDisabled();
         ui.BeginRow([0, 0]);
-        ui.BeginDisabled(!recording && (!App.Engine.IsRunning || App.Settings.Seats.Count == 0));
+        ui.BeginDisabled(!recording && (!App.Engine.IsRunning || App.Settings.Roster.Seats.Count == 0));
         if (ui.Button(recording ? _recordStop : _recordStart))
         {
             if (recording) take.Stop();

@@ -42,14 +42,14 @@ public sealed class KeyboardGearTests
         notes.Add(device);
         Keyboard(store, NoteDevices.PcKeyboard);
         notes.Update();
-        var player = Assert.Single(store.Seats).Profile.Id;
-        store.SetGear(player, null);
+        var player = Assert.Single(store.Roster.Seats).Profile.Id;
+        store.Roster.SetGear(player, null);
         notes.Update();
-        Assert.Empty(store.Seats);
+        Assert.Empty(store.Roster.Seats);
         Assert.Null(device.Sink); // its keys are nobody's notes
-        store.SetGear(player, "keys");
+        store.Roster.SetGear(player, "keys");
         notes.Update();
-        Assert.Single(store.Seats);
+        Assert.Single(store.Roster.Seats);
         Assert.NotNull(device.Sink);
     }
 
@@ -59,10 +59,10 @@ public sealed class KeyboardGearTests
         var store = new SettingsStore(_paths);
         var notes = new NoteInputs(store);
         Keyboard(store, "port");
-        Assert.Empty(store.Seats); // the device isn't there
+        Assert.Empty(store.Roster.Seats); // the device isn't there
         var device = new Device("port");
         notes.Add(device);
-        var seat = Assert.Single(store.Seats);
+        var seat = Assert.Single(store.Roster.Seats);
         Assert.Equal(InstrumentKind.Keyboard, seat.Gear.Instrument.Kind);
         Assert.True(seat.Gear.ReportsNotes);
         Assert.False(Instruments.Of(seat.Gear).ListenedTo);
@@ -71,7 +71,7 @@ public sealed class KeyboardGearTests
         Assert.True(notes.Of(0).Connected);
         Assert.Equal(0, notes.SeatOf("port"));
         notes.Remove("port");
-        Assert.Empty(store.Seats);
+        Assert.Empty(store.Roster.Seats);
         notes.Update();
         Assert.Null(device.Sink);
         Assert.False(notes.Of(0).Connected);
@@ -187,14 +187,14 @@ public sealed class KeyboardGearTests
         var device = new Device("port");
         notes.Add(device);
         notes.Update();
-        var seat = store.Seats.Single(s => s.Gear.ReportsNotes);
+        var seat = store.Roster.Seats.Single(s => s.Gear.ReportsNotes);
 
-        var config = store.Machine.ToEngineConfig(store.Seats);
+        var config = store.Machine.ToEngineConfig(store.Roster.Seats);
         Assert.Equal(2, config.InputCount);
-        Assert.Equal(Audio.Engine.InputSource.Generated, config.Inputs[seat.Input].Source);
-        Assert.Equal(Audio.Engine.InputSource.Device, config.Inputs[1 - seat.Input].Source);
+        Assert.Equal(Audio.Engine.InputSource.Generated, config.Inputs[seat.Index].Source);
+        Assert.Equal(Audio.Engine.InputSource.Device, config.Inputs[1 - seat.Index].Source);
 
-        var ring = engine.Notes[seat.Input];
+        var ring = engine.Notes[seat.Index];
         device.Sink!.Send(NoteEvent.Down(60, 100, 5));
         device.Sink!.Send(NoteEvent.Up(60, 9));
         Assert.True(ring.Read(out var down));

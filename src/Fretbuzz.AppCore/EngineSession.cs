@@ -55,7 +55,7 @@ public sealed class EngineSession
     public void Start()
     {
         Stopping?.Invoke(true);
-        _seats = _settings.Seats;
+        _seats = _settings.Roster.Seats;
         Error = Engine.Start(_settings.Machine.ToEngineConfig(_seats));
         Started = Error is null;
         ApplyLevels();
@@ -72,8 +72,8 @@ public sealed class EngineSession
     public void ApplyLevels()
     {
         var machine = _settings.Machine;
-        var seats = _settings.Seats;
-        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
+        var seats = _settings.Roster.Seats;
+        for (var k = 0; k < seats.Count; k++) Engine.SetParam(ParamId.InputGainDb, seats[k].Index, seats[k].Gear.Audio.GainDb);
         Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
     }
@@ -83,7 +83,7 @@ public sealed class EngineSession
         _devices = Engine.ListDevices(_settings.Machine.Backend);
         _devicesAt = Now;
         // What is plugged in decides who sits where (docs/flows.md).
-        _settings.SetInputs(_devices.Where(d => d.Direction == DeviceDirection.Input).Select(d => (d.Id, d.Description)));
+        _settings.Roster.SetInputs(_devices.Where(d => d.Direction == DeviceDirection.Input).Select(d => (d.Id, d.Description)));
     }
 
     public DeviceInfo? FindDevice(string id, DeviceDirection direction)
@@ -103,13 +103,13 @@ public sealed class EngineSession
     private void OnSettingsChanged(MachineSettings previous)
     {
         var machine = _settings.Machine;
-        var seats = _settings.Seats;
+        var seats = _settings.Roster.Seats;
         var before = _seats;
         _seats = seats;
         // Only what changed: a screen may have overridden a level meanwhile (the tuner mutes, calibration silences the guitar).
         for (var k = 0; k < seats.Count; k++)
             if (k >= before.Count || seats[k].Gear.Audio.GainDb != before[k].Gear.Audio.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
-                Engine.SetParam(ParamId.InputGainDb, seats[k].Input, seats[k].Gear.Audio.GainDb);
+                Engine.SetParam(ParamId.InputGainDb, seats[k].Index, seats[k].Gear.Audio.GainDb);
         if (machine.OutputVolumeDb != previous.OutputVolumeDb) Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, machine.Mute ? 1 : 0);
 

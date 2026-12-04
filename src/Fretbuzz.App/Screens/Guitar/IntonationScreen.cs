@@ -28,7 +28,7 @@ internal sealed class IntonationScreen : IScreen
         var settings = shell.App.Settings;
         _check = new IntonationCheck(shell.App.Engine, settings, seat);
         _tuning = _check.Tuning;
-        _title = seat < settings.Seats.Count ? $"{shell.T("intonation.title")} · {settings.Seats[seat].Gear.Name}" : shell.T("intonation.title");
+        _title = seat < settings.Roster.Seats.Count ? $"{shell.T("intonation.title")} · {settings.Roster.Seats[seat].Gear.Name}" : shell.T("intonation.title");
         _rows = new string[_tuning.StringCount];
         _names = [.. _tuning.Strings.Select(m => Notes.Name(m, _tuning.PrefersFlats, signs: true))];
         Describe();
@@ -104,7 +104,7 @@ internal sealed class IntonationScreen : IScreen
     {
         var theme = ui.Theme;
         var n = _tuning.StringCount;
-        var view = _shell.App.Settings.ProfileOf(_check.Seat).View;
+        var view = _shell.App.Settings.Roster.ProfileOf(_check.Seat).View;
         var area = ui.Reserve(Gui.FretboardHeight(n));
         var neck = ui.Fretboard(area.Inset(4, 6), n, 12, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         var heard = _check.Level;
