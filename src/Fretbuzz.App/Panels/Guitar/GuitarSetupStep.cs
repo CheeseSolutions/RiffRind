@@ -162,6 +162,6 @@ internal sealed class GuitarSetupStep : ISetupStep
 
     /// <summary>The calibration's last finding in words.</summary>
     private string Describe(GuitarFeedback f) => f.Kind == GuitarFeedbackKind.None ? ""
-        : string.Format(_shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant()),
-            Notes.Name(f.Midi, signs: true), Notes.Name(f.HeardMidi, signs: true), f.Cents, f.Db);
+        : _shell.T("setup.feedback." + f.Kind.ToString().ToLowerInvariant(),
+            ("expected", Notes.Name(f.Midi, signs: true)), ("heard", Notes.Name(f.HeardMidi, signs: true)), ("cents", f.Cents), ("db", f.Db));
 }

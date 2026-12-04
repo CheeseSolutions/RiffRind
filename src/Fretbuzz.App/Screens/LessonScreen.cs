@@ -315,7 +315,7 @@ internal sealed class LessonScreen : IScreen
         if (!ReferenceEquals(take, _feedbackOf))
         {
             _feedbackOf = take;
-            _feedback = take?.Report is { Any: true } report ? [.. TakeFeedback.Lines(report, _shell.T)] : [];
+            _feedback = take?.Report is { Any: true } report ? [.. TakeFeedback.Lines(report, _shell)] : [];
         }
         var width = Math.Min(560, views.W - 32);
         var lineHeight = 22f;

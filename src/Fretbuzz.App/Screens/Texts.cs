@@ -185,12 +185,12 @@ internal static class Texts
         // Written into the highway's picture.
         // The guitar calibration's findings: {0} the note asked for, {1} the note heard, {2} cents, {3} dBFS.
         ["setup.feedback.notap"] = "Couldn't listen to the input.",
-        ["setup.feedback.noisehigh"] = "The input is noisy ({3:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
-        ["setup.feedback.noiseok"] = "Noise floor {3:0} dBFS.",
+        ["setup.feedback.noisehigh"] = "The input is noisy ({db:0} dBFS while muted): check the cable and gain, or that the strings were muted. Continuing.",
+        ["setup.feedback.noiseok"] = "Noise floor {db:0} dBFS.",
         ["setup.feedback.nopitch"] = "No clear pitch. Pick a little harder and let it ring.",
-        ["setup.feedback.wrongnote"] = "That sounded like {1}, expected {0}. Try again.",
-        ["setup.feedback.pluckclipped"] = "{0}: {2:+0;-0} cents. It clipped ({3:0.0} dBFS): lower the input gain or the guitar's volume.",
-        ["setup.feedback.pluckok"] = "{0}: {2:+0;-0} cents, {3:0} dBFS.",
+        ["setup.feedback.wrongnote"] = "That sounded like {heard}, expected {expected}. Try again.",
+        ["setup.feedback.pluckclipped"] = "{expected}: {cents:+0;-0} cents. It clipped ({db:0.0} dBFS): lower the input gain or the guitar's volume.",
+        ["setup.feedback.pluckok"] = "{expected}: {cents:+0;-0} cents, {db:0} dBFS.",
         ["instrument.guitar"] = "Guitar",
         ["instrument.bass"] = "Bass",
         ["instrument.keyboard"] = "Keyboard",

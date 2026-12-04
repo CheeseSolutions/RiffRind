@@ -57,13 +57,7 @@ internal sealed class ShellContext
     public string T(string key) => Ui.Strings[key];
 
     /// <summary>The text <paramref name="key"/> with its {placeholders} filled (numbers written invariantly).</summary>
-    public string T(string key, params (string Name, object Value)[] args)
-    {
-        var text = T(key);
-        foreach (var (name, value) in args)
-            text = text.Replace("{" + name + "}", value is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : value.ToString());
-        return text;
-    }
+    public string T(string key, params (string Name, object Value)[] args) => Strings.Fill(T(key), args);
 
     /// <summary>The sentences the views write into the picture, from the string table (every view's are these).</summary>
     public Views.ViewTexts ViewTexts => _viewTexts ??= new(T("view.next"), T("view.firstnote"), T("view.score"), T("view.miss"), T("view.early"), T("view.late"),
