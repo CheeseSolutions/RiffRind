@@ -100,7 +100,6 @@ public sealed partial class HandIntent
         LandInOrder(holds);
         LandEarlyAcrossStrings(holds);
         LandWithAHurriedShift(holds, notes, fingering);
-        fingering.Bends(BendDirections(notes, fingering, strings));
         var grips = GripsOf(holds, notes, fingering, out var braces);
         return new HandIntent([.. holds.Select(h => h.ToArray())], [.. taps], grips, braces, preBendFrom);
     }

@@ -443,3 +443,31 @@ One still shows it (`instruments-11`).
   note length (decision 3: the instruments may differ) applies here as well. Left as two rules.
 - The view's fingertip thickness comes from the hand's anatomy and size, the plan's `FingertipWidth` is one figure:
   joining them is package 7's (finger places planned in Charts).
+
+### Package 6: the guitar's hold model, in part (2026-12-04)
+
+Dump, listings, hand checks and all 552 stills identical to package 5's; all tests pass.
+
+- `FingerHold.Until` (`Min(End, Cut)` stood in ten places), `Shifts`, `OnWire`, `Laid`, `Plain`: the comparisons with
+  `double.MinValue` and of float flags with 0 have names.
+- A finger's release and its way to the next note are worked out once per hold (`HandMotion.Leaving`,
+  `LeavingOf`), not in every frame's pose: `HandMotion.Finger` reads them and interpolates.
+- The planner's move cost is four passes: the shift, `Led` (what the note before on the string asks), `Travelled`
+  (the finger's own way), `Beside` (the other fingers), over a `Step` record. The sums are added in the old order, so
+  the plan is bit for bit the same.
+- `GuitarNote.BentWith` for two strings bent together at a fret (three of the five predicates were this rule; the
+  load's and the bend direction's ask other questions and stay).
+- `HandIntent.Of` no longer writes into `Fingering`: the plan's stages (fingers, load, intent, bend directions) are
+  listed in `FingeringPlanner.Plan`.
+
+**Not done, and why:**
+- The unwritten-length rule shared with the keyboard: the user's decision 3 (the instruments may differ).
+- Fully immutable `Fingering`/`HandLoad`: the intent hands the load its helpers while it builds the holds, and the
+  grips read the load. Untangling it means the helpers become a result of the intent that the load is then built
+  with: a change to the order of the plan's stages, to do with package 7 (finger places planned in Charts), which
+  reorders them anyway.
+- `HoldKind` and `Shift`/`Glide` sub-records on `FingerHold`: the named predicates cover the readability; the
+  sub-records would touch every `with` in the intent's passes for no change in behaviour.
+- `Plucking` split from its motion, the picking hand's visits moved to it; `CollectHolds`' merge rules: open.
+- The chord book on `HandReach` (lesson chords fingered by the planner's rule in millimetres): it would change
+  the chord boxes of the lessons, which the user and a second user have gone through. **For the user to decide.**
