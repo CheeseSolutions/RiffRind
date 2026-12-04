@@ -52,18 +52,15 @@ public sealed class GuitarChart : Chart
     /// <summary>The school the fingering follows (<see cref="FingeringStyle"/>; null: rock).</summary>
     public FingeringStyle? Style { get; }
 
-    /// <param name="hand">See <see cref="Hand"/>.</param>
-    /// <param name="style">See <see cref="Style"/>.</param>
-    /// <param name="scaleLength">The player's neck (<see cref="ScaleLength"/>); null: the instrument's usual.</param>
-    /// <param name="strings">The player's string set (<see cref="StringSet.Id"/>); null: the instrument's usual.</param>
-    /// <param name="plucking">A pick or the fingers, where the chart doesn't mark plucking fingers (<see cref="Hands.Plucking"/>).</param>
-    public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick, double? scaleLength = null, string? strings = null) : base(song, track, new GuitarTheory(song, track))
+    /// <param name="player">Whom the chart is prepared for (<see cref="Chart.PlayedBy"/>); null: anyone, the usual way.</param>
+    public GuitarChart(Song song, GuitarPart track, PlayedBy? player = null) : base(song, track, new GuitarTheory(song, track))
     {
         Part = track;
+        PlayedBy = player ??= PlayedBy.Anyone;
+        var (hand, style, plucking, strings) = (player.Hand, player.Guitar.Style, player.Guitar.Plucking, player.Guitar.Strings);
         Hand = hand;
         Style = style;
-        ScaleLength = scaleLength ?? HandReach.UsualScale(track.Instrument);
-        PlayedBy = new PlayedBy(hand, style, plucking, scaleLength, strings);
+        ScaleLength = player.Guitar.ScaleMm ?? HandReach.UsualScale(track.Instrument);
         Notes = track.Sorted();
         Chords = [.. track.Chords];
         HandPositions = [.. track.HandPositions.OrderBy(h => h.Time)];

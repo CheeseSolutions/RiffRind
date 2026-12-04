@@ -410,7 +410,7 @@ public class FingeringTests
         sbyte[] Fingers(Music.HandSize? hand, params int[] frets)
         {
             var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [.. frets.Select((f, s) => new GuitarNote(1, s, f) { Sustain = 0.5 })] };
-            return new GuitarChart(new Song { Parts = [track] }, track, hand).Fingering.Fingers.ToArray();
+            return new GuitarChart(new Song { Parts = [track] }, track, new PlayedBy(hand)).Fingering.Fingers.ToArray();
         }
         // At the nut: five frets index to little finger is a large hand's stretch, not a medium or a small one's.
         Assert.Equal([1, 1, 4], Fingers(null, 1, 2, 5));
@@ -427,7 +427,7 @@ public class FingeringTests
     {
         var instrument = on ?? Music.Instrument.Guitar;
         var track = new GuitarPart { Name = "Part", Instrument = instrument, Tuning = [.. Music.Guitar.TuningPresets.StandardPitches(instrument, instrument == Music.Instrument.Bass ? 4 : 6)], Notes = [.. notes] };
-        return new GuitarChart(new Song { Parts = [track] }, track, style: style).Fingering;
+        return new GuitarChart(new Song { Parts = [track] }, track, new PlayedBy(Guitar: new(style))).Fingering;
     }
 
     [Fact]

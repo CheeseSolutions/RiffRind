@@ -584,7 +584,7 @@ public class HandMotionTests
 
         // A heavier set asks more of the same hand.
         var track = heavy.Part;
-        var elevens = new GuitarChart(new Song { Parts = [track] }, track, strings: "11-49");
+        var elevens = new GuitarChart(new Song { Parts = [track] }, track, new PlayedBy(Guitar: new(Strings: "11-49")));
         Assert.True(elevens.Fingering.Load.Peak(0) > heavy.Fingering.Load.Peak(0));
     }
 

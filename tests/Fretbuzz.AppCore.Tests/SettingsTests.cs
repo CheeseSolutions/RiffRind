@@ -38,14 +38,14 @@ public sealed class SettingsTests : IDisposable
         var support = Instruments.Of(Instrument.Bass);
         var profile = store.Profiles[0];
         Assert.True(support.PickOrFingers);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, store.Machine, null, "song|Bass").Guitar.Plucking);
         store.Set(store.Machine.WithFingerstyle("song|Lead", true).WithFingerstyle("song|Bass", true).WithFingerstyle("song|Bass", true));
         Assert.Equal(["song|Bass", "song|Lead"], store.Machine.Fingerstyle);
         var loaded = Reloaded(store);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").GuitarPlucking);
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Fingers, support.PlayedBy(profile, loaded.Machine, null, "song|Bass").Guitar.Plucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null, "song|Rhythm").Guitar.Plucking);
         // No song's part (a lesson, the Look screen's demo): a pick.
-        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).GuitarPlucking);
+        Assert.Equal(Charts.Guitar.Hands.PluckChoice.Pick, support.PlayedBy(profile, loaded.Machine, null).Guitar.Plucking);
         loaded.Set(loaded.Machine.WithFingerstyle("song|Bass", false));
         Assert.Equal(["song|Lead"], loaded.Machine.Fingerstyle);
     }
@@ -283,8 +283,8 @@ public sealed class SettingsTests : IDisposable
         Assert.True(support.NewGear(Instrument.Bass).Guitar.Neck.ScaleLengthMm > 800);
         // The fingering is planned for the neck in the player's hands; without a gear, for the part's usual one.
         var profile = new Profile();
-        Assert.Equal(864.0, support.PlayedBy(profile, new MachineSettings(), bass).GuitarScaleMm!.Value, 3);
-        Assert.Null(support.PlayedBy(profile, new MachineSettings(), null).GuitarScaleMm);
+        Assert.Equal(864.0, support.PlayedBy(profile, new MachineSettings(), bass).Guitar.ScaleMm!.Value, 3);
+        Assert.Null(support.PlayedBy(profile, new MachineSettings(), null).Guitar.ScaleMm);
     }
 
     private sealed class Cmp : IEqualityComparer<(float, float)>
