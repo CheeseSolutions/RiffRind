@@ -717,7 +717,7 @@ internal static class Texts
         ["gear.playedby"] = "Played by",
         ["gear.playedby.nobody"] = "Nobody",
         ["gear.tone"] = "Tone",
-        ["gear.tone.default"] = "The default",
+        ["gear.tone.default"] = "The default ({name})",
         ["gear.calibration"] = "Note detection",
         ["gear.calibration.none"] = "Not calibrated: notes are judged with general settings.",
         ["gear.calibration.forget"] = "Forget the calibration",

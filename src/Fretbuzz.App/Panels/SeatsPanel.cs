@@ -114,7 +114,7 @@ internal sealed class SeatsPanel(ShellContext shell)
         _devicesVersion = settings.Roster.DevicesVersion;
         _profileNames = [.. profiles.Select(p => p.Name)];
         var tones = library.All;
-        _toneNames = [$"{shell.T("gear.tone.default")} ({settings.Machine.DefaultTone})", .. tones.Select(t => t.Name)];
+        _toneNames = [shell.DefaultToneChoice, .. tones.Select(t => t.Name)];
         // Every instrument that is there, for every player; one that someone plays says who (choosing it swaps).
         var there = settings.Machine.Gears.Where(settings.Roster.Available).ToList();
         for (var k = 0; k < players.Count && k < _gears.Length; k++)

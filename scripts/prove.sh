@@ -13,7 +13,7 @@ set -u
 ROOT=~/.cache/fretbuzz/prove
 SONGS=${FRETBUZZ_SONGS:-~/Music/Fretbuzz/Songs}
 HURRICANE="$SONGS/Scorpions_Rock-You-Like-A-Hurricane_v1_p.psarc"
-TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
+TEXTS="dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt index.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
 
 capture() {
   local out=$ROOT/$1
@@ -31,6 +31,8 @@ capture() {
   $takes --fingering "$HURRICANE" --check > "$out/fingering-check.txt" 2>&1
   $takes --fingering "$HURRICANE" --lint --list > "$out/fingering-lint.txt" 2>&1
   $takes --theory "$HURRICANE" --progressions > "$out/theory.txt" 2>&1
+  # (The Learn index's facts of the first 150 songs, as one hash: what a change to the theory must leave alone.)
+  $takes --index "$SONGS" 150 2>&1 | grep '^facts' > "$out/index.txt"
   $takes --synth "$HURRICANE" "$out/synth.wav" --from 30 --to 50 > "$out/synth.txt" 2>&1
   $takes --keys demo --fingering --list > "$out/keys-demo.txt" 2>&1
   $takes --keys --sample tools/keys-fingering-sample.txt --fingering > "$out/keys-sample.txt" 2>&1

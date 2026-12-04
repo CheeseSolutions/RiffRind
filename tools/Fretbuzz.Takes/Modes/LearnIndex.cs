@@ -18,6 +18,7 @@ internal static class LearnIndexMode
         var import = new System.Diagnostics.Stopwatch();
         var facts = new System.Diagnostics.Stopwatch();
         var failed = 0;
+        var all = new System.Text.StringBuilder(); // every section's facts, for the hash at the end
         var verbose = limit <= 10;
         foreach (var file in songFiles)
         {
@@ -31,6 +32,11 @@ internal static class LearnIndexMode
                     facts.Start();
                     var f = Fretbuzz.Learn.Index.SongFacts.Of(song);
                     facts.Stop();
+                    foreach (var part in f.Parts)
+                        foreach (var x in part.Sections)
+                            all.Append(song.Info.Title).Append('|').Append(part.Name).Append('|').Append(x.Name).Append('|').Append(x.Key).Append('|').AppendJoin(' ', x.ChordNames).Append('|').Append(x.Progression)
+                                .Append('|').AppendJoin(',', x.Counts.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}={c.Value}"))
+                                .Append('|').AppendJoin(',', x.Kinds.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}={c.Value}")).Append('\n');
                     if (!verbose) continue;
                     Console.WriteLine($"{song.Info.Artist} – {song.Info.Title} ({f.Bpm:0} bpm)");
                     foreach (var part in f.Parts)
@@ -51,6 +57,8 @@ internal static class LearnIndexMode
                 if (verbose) Console.WriteLine($"{Path.GetFileName(file)}: {e.Message}");
             }
         }
+        // (What a change to the index or to the theory under it must leave alone: compare this line before and after.)
+        Console.WriteLine($"facts {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(all.ToString())))[..16]}");
         Console.WriteLine($"{songFiles.Length} files ({failed} failed): import {import.Elapsed.TotalSeconds:0.0} s, facts {facts.Elapsed.TotalSeconds:0.0} s");
     }
 }

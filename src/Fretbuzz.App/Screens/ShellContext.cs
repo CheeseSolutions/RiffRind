@@ -70,6 +70,9 @@ internal sealed class ShellContext
         T("view.downto"), T("view.upto"), T("view.between"), T("view.atfret"), T("view.atfrets"), T("view.arpeggio"));
     private Views.ViewTexts? _viewTexts;
 
+    /// <summary>What a gear without a tone of its own plays, as a choice: "The default (Clean)".</summary>
+    public string DefaultToneChoice => T("gear.tone.default", ("name", App.Settings.Machine.DefaultTone));
+
     /// <summary>An instrument's name on screen.</summary>
     public string Name(Music.Instrument instrument) => T("instrument." + instrument.Id);
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>

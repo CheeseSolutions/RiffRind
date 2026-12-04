@@ -133,7 +133,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
-        _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? $"{T("gear.tone.default")} ({settings.Machine.DefaultTone})" : App.Tones.ToneOf(gear))}##tone";
+        _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? shell.DefaultToneChoice : App.Tones.ToneOf(gear))}##tone";
         _players = [T("gear.playedby.nobody"), .. settings.Profiles.Select(p => p.Name)];
     }
 
@@ -204,7 +204,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var tones = App.Tones.Library.All;
-        PickItem[] items = [new($"{T("gear.tone.default")} ({settings.Machine.DefaultTone})"), .. tones.Select(t => new PickItem(t.Name))];
+        PickItem[] items = [new(shell.DefaultToneChoice), .. tones.Select(t => new PickItem(t.Name))];
         var id = gear.Id;
         var selected = gear.Tone.Length == 0 ? 0 : 1 + Math.Max(0, tones.ToList().FindIndex(t => string.Equals(t.Name, gear.Tone, StringComparison.OrdinalIgnoreCase)));
         shell.Screens.Push(new PickerScreen(shell, T("gear.tone"), items, (i, _) =>

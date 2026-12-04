@@ -117,7 +117,7 @@ public sealed class SongFacts
                 var numeral = c < theory.ChordNumerals.Length ? theory.ChordNumerals[c] : "";
                 if (numeral.Length > 0 && (numerals.Count == 0 || numerals[^1] != numeral)) numerals.Add(numeral);
             }
-            if (ChordSymbol.Parse(name) is { } symbol)
+            if (c < theory.Chords.Length && theory.Chords[c] is { } symbol)
             {
                 f.Kinds[symbol.Quality.Suffix] = f.Kinds.GetValueOrDefault(symbol.Quality.Suffix) + 1;
                 if (symbol.Bass != symbol.Root) Add(Count.Slash);

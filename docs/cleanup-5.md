@@ -511,6 +511,33 @@ All 552 stills identical (and identical between two runs: the mouse fix holds); 
   string. The string table's `view.*` keys are the templates; `ShellContext.ViewTexts` builds them once (the two
   view panels each did).
 
-**Not done:** `ChartTheory` handing out symbols, keys and progression records instead of strings (and Learn's index
-parsing them back); the about 145 `T(...)` inside interpolated strings on the screens; one placeholder mechanism for
+- `ChartTheory.Chords`: the symbol behind every chord name. Learn's index counts chord kinds from it instead of
+  parsing the shown name back. `Takes --index` prints a hash of every section's facts, and `scripts/prove.sh` keeps it
+  for the first 150 songs (`index.txt`): the same with and without the change.
+
+**Not done:** keys and progressions as records (they are still strings; `Find.cs` still parses the index's stored
+chord names, which are its file format); the about 145 `T(...)` inside interpolated strings on the screens; one placeholder mechanism for
 `T(key, args)`, `string.Format` and `.Replace`; `Texts` ordered per screen; a test that built keys exist.
+
+### Package 10, in part: screens draw (2026-12-04)
+
+Stills identical; the Gear and Settings screens opened on a copy of the settings.
+
+- `Pickers.Devices`: the dropdown of devices with "Not set" and the chosen one marked missing, built in three places
+  (audio in Settings, a gear's input, a keyboard's note device). "{name} (missing)" is one sentence in the table.
+- `ShellContext.DefaultToneChoice`: "The default ({name})", glued in three places.
+
+**Not done:** the decisions the review lists under "Screens decide" other than the play flow (package 3) and who
+plays (package 4): the song list's search and sort, song folders, guitar navigation run by the window, theory
+assembled in `ReferenceScreen`, value ranges as literals; `InstrumentUi` for the common screens that name the
+guitar; `Gui` master/detail, `LevelMeter`, standard hints; start options in one table; pedal colours by category.
+
+### Where the branch stands (2026-12-04)
+
+Done: packages 0 to 5, 12 and 13; 6, 8, 9 and 10 in part (each section above lists what is open and why).
+Not started: **7** (string states and finger places planned in Charts, `HighwayView.Hands` split) and **11** (the
+engine's shape, ABI 13). Both were left on purpose: 7 moves the code the user has checked by eye most and wants the
+user's look at Hurricane after it; 11 needs the native engine republished and the muted probe on the cable, so the
+cable plugged in. The latest capture to compare against is `~/.cache/fretbuzz/prove/after-p10`.
+Waiting for the user: decisions 2 (the palm's catch-up), 4 (`Gear.Keyboard`), 7 (alphaTab on two threads), and
+whether lesson chords are fingered by the planner's reach (package 6).
