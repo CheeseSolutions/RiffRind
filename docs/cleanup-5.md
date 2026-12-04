@@ -617,3 +617,37 @@ More on it (same day), nothing changed in the code:
   joint snaps 93 → 102.
 - What is left to look at: why the planner prefers the hop to a stretch from 12 (the lint counts 122 such
   "wobbles" in the sample), and the catch-up pulling toward a fit that moves against the path.
+
+### From the user's play-through (2026-12-04): Hurricane, Wanted Dead or Alive and Für Elise fine; Canon in D's left hand jumpy; no room before a piano piece's first note
+
+**No room before the first note.** A score starts on its first note and a song without audio had no lead-in at all
+(`main` has none either; nothing was found that the branch took away). Now `SongSession.LeadIn`: a song without audio
+starts what is missing of `LoopLeadIn` (2 s) before its first note, at a negative time (`SilentClock`'s lead-in;
+seeking and a stretch that repeats from the song's start reach back to it). The views already say "first note in
+1.5s" then. Songs with audio are unchanged. Not played.
+
+**Canon in D's left hand.** Not the palm's catch-up (decision 2: with the old rule the same song has 168 jerks and
+109 twitches in the left hand, with the new one 100 and 83). The hand set off for its next place while a finger
+still held its key: every bar the thumb holds D4 until the little finger strikes A2, 17 semitones away, and the
+hand left 0.2 s early with the thumb stretched after its key by two finger lengths (`Shots --only keys --song
+<Canon> --check`: 31 passages out of shape). Two rules in `KeyHandMotion`:
+- a finger lets go for a key the hand can't span also when that key is struck as its hold ends (it only did when
+  the key came during the hold), and early enough for the hand to travel there (`Travel` + `Strike`, at least
+  `LetsGoBefore`);
+- the hand leaves a place when the fingers it had down there are up (`_leaves`), not a touch after its last strike.
+
+| left hand | Canon before | after | Für Elise before | after |
+|---|---|---|---|---|
+| out of shape (passages) | 31 | 22 | 73 | 68 |
+| jerks | 100 | 52 | 616 | 547 |
+| twitches | 83 | 53 | 119 | 85 |
+| joint snaps | 336 | 287 | 733 | 755 |
+
+The right hands barely change. The keyboard demo is slightly worse (jerks 8 → 12, twitches 2 → 3, joint snaps
+19 → 21); stills: `keys-piano` and `keys-run` differ. Notes that are cut short this way sound shorter in the ghost's
+playing only if something plays the holds (nothing does).
+
+**Still there in Canon's left hand, open:** every 9.6 s the moment's own fit leaps while one finger holds and the
+next comes down (4.77 s: 0.55 units in a frame; 5.35 s: 0.66), and the palm follows. The solve has two answers
+there. With the thumb's stretch (0.5 to 0.8 of a finger at 4.6 to 4.8 s, F♯3 held while the little finger goes to
+G2) these are the 22 passages left. Compare against `~/.cache/fretbuzz/prove/after-leave` from here on.

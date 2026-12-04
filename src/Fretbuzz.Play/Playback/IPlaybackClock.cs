@@ -16,11 +16,13 @@ public interface IPlaybackClock : IDisposable
     double Position(long nowNs, double outputLatencySeconds);
 }
 
-/// <summary>A clock for songs without audio (Guitar Pro, MusicXML): monotonic time while playing.</summary>
-public sealed class SilentClock(double duration) : IPlaybackClock
+/// <summary>A clock for songs without audio (Guitar Pro, MusicXML): monotonic time while playing. It starts
+/// <paramref name="leadIn"/> seconds before the song (negative time): nothing plays before a file's first note, so
+/// the player gets that long to get ready.</summary>
+public sealed class SilentClock(double duration, double leadIn = 0) : IPlaybackClock
 {
     private readonly object _gate = new();
-    private double _base;
+    private double _base = -leadIn;
     private long _startedNs;
     private bool _playing;
 
@@ -53,7 +55,7 @@ public sealed class SilentClock(double duration) : IPlaybackClock
         {
             var now = Monotonic.NowNs();
             if (_playing && !Ended(now)) return;
-            if (Ended(now) || (duration > 0 && _base >= duration)) _base = 0;
+            if (Ended(now) || (duration > 0 && _base >= duration)) _base = -leadIn;
             _startedNs = now;
             _playing = true;
         }
@@ -72,7 +74,7 @@ public sealed class SilentClock(double duration) : IPlaybackClock
     {
         lock (_gate)
         {
-            _base = Math.Clamp(seconds, 0, duration > 0 ? duration : double.MaxValue);
+            _base = Math.Clamp(seconds, -leadIn, duration > 0 ? duration : double.MaxValue);
             _startedNs = Monotonic.NowNs();
         }
     }

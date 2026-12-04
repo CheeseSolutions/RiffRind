@@ -64,7 +64,9 @@ public sealed class SongSession : IDisposable
                         Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
                     };
             }
-            Clock ??= new SilentClock(song.Length);
+            // (Without audio nothing comes before the first note: the clock starts early enough to get ready for it.)
+            LeadIn = Clock is null ? Math.Clamp(LoopLeadIn - (song.Parts.Min(p => p.Start) ?? LoopLeadIn), 0, LoopLeadIn) : 0;
+            Clock ??= new SilentClock(song.Length, LeadIn);
             Clock.Speed = _speed;
         }
         SetParts(parts);
@@ -119,7 +121,11 @@ public sealed class SongSession : IDisposable
     }
 
     /// <summary>Jumps to a chart time.</summary>
-    public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(0, chartTime + (Song?.Audio?.Offset ?? 0)));
+    public void SeekChart(double chartTime) => Clock?.Seek(Math.Max(-LeadIn, chartTime + (Song?.Audio?.Offset ?? 0)));
+
+    /// <summary>How long before its start a song without audio begins (seconds; the time is negative until then):
+    /// what is missing of <see cref="LoopLeadIn"/> before its first note. 0 with audio.</summary>
+    public double LeadIn { get; private set; }
 
     /// <summary>
     /// Jumps to an audio time, as the player asks for it (a step back, the position slider): while a stretch repeats
@@ -138,9 +144,9 @@ public sealed class SongSession : IDisposable
         get
         {
             var duration = Duration;
-            if (Loop is not { } loop) return (0, duration);
+            if (Loop is not { } loop) return (-LeadIn, duration);
             var offset = Song?.Audio?.Offset ?? 0;
-            var from = Math.Max(0, loop.Start - LoopLeadIn + offset);
+            var from = Math.Max(-LeadIn, loop.Start - LoopLeadIn + offset);
             var to = loop.End - 0.5 + offset;
             if (duration > 0) to = Math.Min(to, duration);
             return (from, Math.Max(from, to));

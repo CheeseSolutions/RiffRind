@@ -49,6 +49,26 @@ public sealed class SongSessionTests : IDisposable
     }
 
     [Fact]
+    public void A_song_without_audio_leaves_time_to_get_ready_for_its_first_note()
+    {
+        // (Scores start on their first note: the piano pieces began the moment the screen opened.)
+        Song With(double first) => new()
+        {
+            Info = new SongInfo { Title = "Test", Length = 60 },
+            Parts = [new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = [new GuitarNote(first, 0, 3)] }],
+        };
+        _session.Open(_entry, With(0), [new(0)]);
+        Assert.Equal(SongSession.LoopLeadIn, _session.LeadIn);
+        Assert.Equal(-SongSession.LoopLeadIn, _session.ChartTime, 3);
+        _session.Seek(-10);
+        Assert.Equal(-SongSession.LoopLeadIn, _session.ChartTime, 3);
+        _session.Open(_entry, With(0.5), [new(0)]);
+        Assert.Equal(-1.5, _session.ChartTime, 3);
+        _session.Open(_entry, With(5), [new(0)]); // room enough in the file itself
+        Assert.Equal(0, _session.ChartTime, 3);
+    }
+
+    [Fact]
     public void A_song_opened_again_starts_at_its_top()
     {
         _session.Open(_entry, _song, [new(Math.Max(0, _song.Parts.FindIndex(p => p.Role == Fretbuzz.Songs.PartRole.Lead)))]);

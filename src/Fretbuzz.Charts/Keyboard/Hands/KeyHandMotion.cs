@@ -92,6 +92,8 @@ public sealed class KeyHandMotion
     /// <summary>Per hand: the moments it strikes at, and the hand's home then (<see cref="KeyHandPose.Home"/>).</summary>
     private readonly double[][] _times = new double[2][];
     private readonly float[][] _homes = new float[2][];
+    /// <summary>Per hand and moment: when the hand is free to leave for its next moment's place.</summary>
+    private readonly double[][] _leaves = new double[2][];
     /// <summary>Per hand and moment: in the pause after it the other hand plays where this one is, so it gets out of the way.</summary>
     private readonly bool[][] _yields = new bool[2][];
     /// <summary>The stretches in which the hands share a place, and the hand that is over the other there.</summary>
@@ -176,9 +178,11 @@ public sealed class KeyHandMotion
                         var span = fingering.Reach.Between(f + 1, g + 1);
                         foreach (var other in perFinger[g])
                         {
-                            if (other.Start >= end) break;
+                            // (Also one struck as the hold ends: the hand can't be on both keys at that moment.)
+                            var room = Math.Max(LetsGoBefore, Travel(other.Along - holds[h].Along) + HandTiming.Strike);
+                            if (other.Start - room >= end) break;
                             if (other.Start <= holds[h].Start + Chart.Together) continue;
-                            if (!span.Practical(KeyReach.Outward(holds[h].Key, other.Key, hand == KeyHand.Right))) { end = other.Start - LetsGoBefore; break; }
+                            if (!span.Practical(KeyReach.Outward(holds[h].Key, other.Key, hand == KeyHand.Right))) { end = other.Start - room; break; }
                         }
                     }
                     holds[h] = holds[h] with { End = Math.Max(end, holds[h].Start + HandTiming.Touch) };
@@ -194,6 +198,21 @@ public sealed class KeyHandMotion
                 homes[m] = m == 0 || least > most ? natural : Math.Clamp(homes[m - 1], least, most);
             }
             _homes[Side(hand)] = homes;
+            // The hand leaves a place when the fingers it had down there are up: those that let go before its next
+            // moment (one that holds on through it is a key the hand spans from there).
+            var leaves = new double[moments.Count];
+            for (var m = 0; m < leaves.Length; m++)
+            {
+                leaves[m] = moments[m].Time + HandTiming.Touch;
+                if (m + 1 >= moments.Count) continue;
+                foreach (var holds in _holds[Side(hand)])
+                    foreach (var hold in holds)
+                    {
+                        if (hold.Start > moments[m].Time + Chart.Together) break;
+                        if (hold.End < moments[m + 1].Time - HandTiming.Strike) leaves[m] = Math.Max(leaves[m], hold.End);
+                    }
+            }
+            _leaves[Side(hand)] = leaves;
         }
         FindYields(strikes);
         FindStacks();
@@ -298,7 +317,7 @@ public sealed class KeyHandMotion
         var m = Last(times, time);
         if (m < 0) return homes[0];
         if (m + 1 >= times.Length) return homes[m];
-        var (from, to) = HandTiming.Move(times[m] + HandTiming.Touch, times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
+        var (from, to) = HandTiming.Move(_leaves[side][m], times[m + 1] - HandTiming.Strike, Travel(homes[m + 1] - homes[m]));
         return float.Lerp(homes[m], homes[m + 1], Ease(time, from, to));
     }
 
