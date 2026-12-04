@@ -71,8 +71,8 @@ public sealed class PluckAnalyzer(int sampleRate)
         {
             var f = h * f0;
             if (f >= sampleRate / 2.0 - 100) { result[h - 1] = double.NaN; continue; }
-            var lo = (int)(f * Math.Pow(2, -40 / 1200.0) / _spectrum.BinHz);
-            var hi = (int)Math.Ceiling(f * Math.Pow(2, 60 / 1200.0) / _spectrum.BinHz);   // stiff strings run sharp
+            var lo = (int)(f * Music.Notes.Ratio(-40) / _spectrum.BinHz);
+            var hi = (int)Math.Ceiling(f * Music.Notes.Ratio(60) / _spectrum.BinHz);   // stiff strings run sharp
             double p = 0;
             for (var k = Math.Max(1, lo); k <= hi && k < _magnitudes.Length; k++) p = Math.Max(p, _magnitudes[k]);
             result[h - 1] = 20 * Math.Log10(Math.Max(1e-12, p));

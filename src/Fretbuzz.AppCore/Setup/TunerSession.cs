@@ -134,7 +134,7 @@ public sealed class TunerSession(EngineSession engine, SettingsStore settings, i
             Cents = 0;
             return;
         }
-        var a4 = settings.Machine.ReferenceA * Math.Pow(2, CentOffset / 1200);
+        var a4 = settings.Machine.ReferenceA * Notes.Ratio(CentOffset);
         if (Chromatic)
         {
             TargetMidi = (int)Math.Round(Notes.Midi(reading.Frequency, a4));

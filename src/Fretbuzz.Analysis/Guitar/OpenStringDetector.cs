@@ -61,7 +61,7 @@ public sealed class OpenStringDetector
         _strings = openStrings.ToArray();
         // As note detection: 46 ms, or ten periods of the lowest string, as far as one spectrum holds.
         var lowest = _strings.Length > 0 ? Music.Notes.Frequency(_strings.Min()) : 82;
-        _window = Math.Clamp((int)(10 * sampleRate / lowest), (int)(0.046 * sampleRate), HarmonicSpectrum.Padded);
+        _window = Math.Clamp((int)(HarmonicSpectrum.WindowPeriods * sampleRate / lowest), (int)(0.046 * sampleRate), HarmonicSpectrum.Padded);
         _skip = (int)(0.005 * sampleRate);  // the pick's own noise
         _gap = (int)(0.010 * sampleRate);   // "before" ends clear of the attack
         _frame = new float[_window];

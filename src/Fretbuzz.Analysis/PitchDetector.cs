@@ -98,7 +98,7 @@ public sealed class PitchDetector
 
         // Search ±30 cents, but stay inside the main lobe (±4 bins for Blackman-Harris) so the peak is unimodal.
         var bin = (double)sampleRate / n;
-        var span = Math.Min(coarse * (Math.Pow(2, 30 / 1200.0) - 1), 3 * bin);
+        var span = Math.Min(coarse * (Music.Notes.Ratio(30) - 1), 3 * bin);
         double lo = coarse - span, hi = coarse + span;
         const double phi = 0.6180339887498949;
         double c = hi - phi * (hi - lo), d = lo + phi * (hi - lo);
