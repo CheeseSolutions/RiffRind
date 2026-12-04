@@ -31,7 +31,8 @@ internal sealed class KeyboardSetupStep(ShellContext shell, int seat) : ISetupSt
         if (gear is null) { ui.Label(shell.T("seats.none.how"), dim: true); return; }
         var input = shell.App.Notes.Of(seat);
         _heard |= input.Keys.Down > 0;
-        var layout = new KeyLayout(gear.Keyboard.Lowest, gear.Keyboard.Highest);
+        // (The keys there are to press: the computer's rows where they are now. A MIDI keyboard will say its own size.)
+        var layout = new KeyLayout(shell.PcKeys.Base, shell.PcKeys.Base + App.Keyboard.PcKeyboard.Reach);
         var width = Math.Min(900, ui.Page.W - 48);
         var area = ui.Reserve(KeysFigure.HeightFor(width, layout));
         KeysFigure.Draw(ui, new RectF(area.X, area.Y, Math.Min(area.W, width), area.H), layout, _lit);

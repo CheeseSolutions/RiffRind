@@ -198,8 +198,6 @@ internal static class Texts
         ["role.keys"] = "Keys",
         ["keys.device"] = "Played on",
         ["keys.device.pc-keyboard"] = "This computer's keyboard",
-        ["keys.size.label"] = "Size",
-        ["keys.size"] = "{keys} keys",
         ["keys.pc.title"] = "The computer's keys as a keyboard",
         ["keys.pc.help"] = "The bottom row of letters plays the white keys from C, the row above it their black keys; the top row of letters with the digits plays the next octave. [ and ] move both an octave down and up, Shift plays softly. The keys count by where they are, so the letters shown are those of a US keyboard. They are notes while a song or a lesson is played and on this page.",
         ["setup.keys"] = "Your keyboard",

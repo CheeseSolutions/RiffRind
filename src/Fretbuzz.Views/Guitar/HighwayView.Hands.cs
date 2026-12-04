@@ -114,9 +114,6 @@ public sealed partial class HighwayView
     /// <summary>The string pushes the hand being laid out goes by: the frame's, or a moment's of its own.</summary>
     private Vector2[] _handPulls = [], _momentPulls = [];
     private float _laidRest, _laidSay;
-    /// <summary>How far short of its string a pressing finger may be because the palm is still on its way
-    /// (millimetres of hand): further, and the palm is there sooner.</summary>
-    private const float PalmShort = 1.5f;
     /// <summary>The nearest to the wire behind it, and to its own, that a fingertip comes down in a fret (shares of
     /// the fret's width) when fingers crowd it. [EST]</summary>
     private const float FirstInFret = 0.12f, LastInFret = 0.9f;
@@ -1147,12 +1144,12 @@ public sealed partial class HighwayView
         var along0 = was ? 0f : 1f;
         // (Counted from how far they are with the palm at its place: a finger that doesn't get to its string even
         // then isn't helped by the palm leaping there, and the leap is a jerk.)
-        var allowed = along0 < 1 ? Behind(1, wanted, presses, out frame, ref knuckles, ref turned) + PalmShort * scale : 0;
+        var allowed = along0 < 1 ? Behind(1, wanted, presses, out frame, ref knuckles, ref turned) + HandFit.PalmShort * scale : 0;
         if (along0 < 1 && Behind(along0, wanted, presses, out frame, ref knuckles, ref turned) > allowed)
         {
             // (As far behind as they still reach, found between where it would be and its place.)
             float tooFar = along0, near = 1;
-            for (var i = 0; i < 9; i++)
+            for (var i = 0; i < HandFit.CatchUpSteps; i++)
             {
                 var mid = (tooFar + near) / 2;
                 if (Behind(mid, wanted, presses, out frame, ref knuckles, ref turned) > allowed) tooFar = mid; else near = mid;
@@ -1160,7 +1157,7 @@ public sealed partial class HighwayView
             along0 = near;
         }
         Behind(along0, wanted, presses, out frame, ref knuckles, ref turned);
-        (HandCaughtUp, HandUnreached) = (was ? along0 : 0, was ? (allowed - PalmShort * scale) / scale : 0);
+        (HandCaughtUp, HandUnreached) = (was ? along0 : 0, was ? (allowed - HandFit.PalmShort * scale) / scale : 0);
         (forward, across) = (frame.Forward, frame.Across);
         _frettingThere = true;
         (HandKnuckles, HandAcross) = (knuckles with { X = centre + (knuckles.X - centre) * stretch }, Vector3.Normalize(across with { X = across.X * stretch }));

@@ -541,3 +541,20 @@ user's look at Hurricane after it; 11 needs the native engine republished and th
 cable plugged in. The latest capture to compare against is `~/.cache/fretbuzz/prove/after-p10`.
 Waiting for the user: decisions 2 (the palm's catch-up), 4 (`Gear.Keyboard`), 7 (alphaTab on two threads), and
 whether lesson chords are fingered by the planner's reach (package 6).
+
+### The user's answers to decisions 2, 4 and 7 (2026-12-04: "go with your recommendations")
+
+- **2, the palm's catch-up: every hand has the guitar's rule** (`HandFit.PalmShort`, `CatchUpSteps`): the keyboard's
+  palm is brought up only as far as its fingers are short of where the moment's own place would have them, not to an
+  absolute 2 mm. Guitar outputs and all 552 stills identical. Keyboard hand check, before → after (left / right hand):
+  Für Elise twitches 288 → 136 / 268 → 149, starts and stops 87 → 48 / 61 → 20, jerks 696 → 640 / 402 → 396, joint
+  snaps 766 → 741 / 896 → 870, off-key frames 17 → 16 / 0 (not the catch-up's doing: still open); Canon in D
+  twitches 109 → 83 / 40 → 15, starts and stops 24 → 15 / 16 → 5; the demo unchanged on the left, 9 → 8 twitches on
+  the right. More frames have a finger short of its key before it is put there (Für Elise 1370 → 1464 / 1115 → 1203).
+  **Numbers only, not seen in play.**
+- **4, `Gear.Keyboard` (size) is gone**, with its dropdown on the Gear screen and `KeyLayout.Sizes`: nothing but the
+  setup step's picture read it. That picture now shows the keys there are to press (the computer's rows, as the Gear
+  screen does). A MIDI keyboard will bring its own size.
+- **7, alphaTab imports one at a time** (`AlphaTabImporter.OneAtATime`): the library scan, the Learn index and a song
+  being opened no longer run it side by side. Whether it was the cause of the flaky Guitar Pro test is not proven;
+  the test hasn't failed since, in six full runs.

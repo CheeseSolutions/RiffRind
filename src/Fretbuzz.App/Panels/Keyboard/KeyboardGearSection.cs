@@ -16,7 +16,6 @@ namespace Fretbuzz.App.Panels.Keyboard;
 internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
 {
     private string[] _deviceIds = [], _deviceNames = [];
-    private readonly string[] _sizes = [.. KeyLayout.Sizes.Select(s => shell.T("keys.size", ("keys", s.Keys)))];
     private readonly string?[] _letters = new string?[128];
     private Func<int, Vector4?>? _lit;
     private Func<int, string?>? _letterOf;
@@ -35,9 +34,6 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
         var settings = shell.App.Settings;
         var device = Math.Max(0, Array.IndexOf(_deviceIds, gear.Keys.Device));
         if (ui.Choice(T("keys.device"), ref device, _deviceNames)) settings.Set(gear.OnDevice(_deviceIds[device]));
-        var size = Math.Max(0, Array.FindIndex(KeyLayout.Sizes, s => s.Keys == gear.Keyboard.Count));
-        if (ui.Choice(T("keys.size.label"), ref size, _sizes))
-            settings.Set(gear with { Keyboard = gear.Keyboard with { Count = KeyLayout.Sizes[size].Keys, Lowest = KeyLayout.Sizes[size].Lowest } });
         // How the keys look to whoever plays this keyboard: ghost hands, finger numbers.
         if (ui.Button(T("keys.look")))
             shell.Screens.Push(InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));

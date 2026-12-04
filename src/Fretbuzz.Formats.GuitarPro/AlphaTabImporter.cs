@@ -22,7 +22,17 @@ public static partial class AlphaTabImporter
 
     public static readonly string[] Extensions = [".gp3", ".gp4", ".gp5", ".gpx", ".gp", ".musicxml", ".mxl", ".xml", ".atex", ".alphatex"];
 
+    /// <summary>One import at a time: alphaTab is a port of a single-threaded library and nothing says its loaders
+    /// and its MIDI generator keep no shared state, while the app imports on several threads (the library scan, the
+    /// Learn index, a song being opened). An import takes tens of milliseconds.</summary>
+    private static readonly Lock OneAtATime = new();
+
     public static Song Import(string path, List<string> warnings)
+    {
+        lock (OneAtATime) return ImportAlone(path, warnings);
+    }
+
+    private static Song ImportAlone(string path, List<string> warnings)
     {
         var settings = new AlphaTab.Settings();
         var ext = Path.GetExtension(path).ToLowerInvariant();

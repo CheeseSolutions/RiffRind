@@ -124,7 +124,6 @@ public sealed class KeyboardGearTests
         Assert.Equal((guitar.Id, "Mine", "Crunch", guitar.Profile), (keys.Id, keys.Name, keys.Tone, keys.Profile));
         Assert.True(keys.ReportsNotes);
         Assert.Equal(NoteDevices.PcKeyboard, keys.Keys.Device);
-        Assert.Equal(61, keys.Keyboard.Count);
         var back = keys.WithInstrument(Instrument.Bass);
         Assert.False(back.ReportsNotes);
         Assert.Equal(Instrument.Bass, back.Instrument);
@@ -182,10 +181,10 @@ public sealed class KeyboardGearTests
     {
         var store = new SettingsStore(_paths);
         var gear = Keyboard(store, NoteDevices.PcKeyboard);
-        store.Set(store.Machine with { Gears = [gear with { Keyboard = gear.Keyboard with { Lowest = 21, Count = 88 } }] });
+        store.Set(store.Machine with { Gears = [gear] });
         store.Flush();
         var loaded = Assert.Single(new SettingsStore(_paths).Machine.Gears);
-        Assert.Equal((Instrument.Keyboard, NoteDevices.PcKeyboard, 21, 88, 108), (loaded.Instrument, loaded.Keys.Device, loaded.Keyboard.Lowest, loaded.Keyboard.Count, loaded.Keyboard.Highest));
+        Assert.Equal((Instrument.Keyboard, NoteDevices.PcKeyboard), (loaded.Instrument, loaded.Keys.Device));
     }
 
     [Fact]
