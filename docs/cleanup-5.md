@@ -592,3 +592,13 @@ title in their header, and the list showed them as empty rows. A song whose file
 file (`ISongFormat.ImportNamed`, the one way a song is imported; `TitleFromFile`), and a part the file doesn't name is
 shown as what it is played on ("Keyboard 1", "Keyboard 2"). The library cache is version 3, so **the library scans
 once again at the next start**. Open: two unnamed parts of one song share a `PartKey` (their progress and choices).
+
+### Reported by the user (2026-12-04), open: a one-frame jitter in Hurricane's intro solo at 43.4 s
+
+The little finger takes fret 17 of the high E with the index at 12, 80 ms after the held 12/15 figure ends. Traced
+with `Shots --song <Hurricane> --check --from 43.2 --to 43.8 --trace --joints`: the palm is brought up at once for
+two frames (caught up 0.23 and 0.35 at 43.400 and 43.417, then 0) and turns 7.9° in the one frame at 43.417, as the
+finger's press goes from 0 to 1 in two frames; the moment's own fit first drifts 0.19 toward the nut and then leaps
+0.41 the other way. Not from the cleanup: the hand check's output is identical to the capture taken before it. For
+package 7 (the palm's path doesn't see the little finger's claim coming; the hand's position goes 12 → 13 → 12
+within 0.2 s for the reach).
