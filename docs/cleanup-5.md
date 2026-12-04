@@ -602,3 +602,18 @@ finger's press goes from 0 to 1 in two frames; the moment's own fit first drifts
 0.41 the other way. Not from the cleanup: the hand check's output is identical to the capture taken before it. For
 package 7 (the palm's path doesn't see the little finger's claim coming; the hand's position goes 12 → 13 → 12
 within 0.2 s for the reach).
+
+More on it (same day), nothing changed in the code:
+- The plan has the hand at 12, at 13 for 0.16 s (43.434 to 43.598, the little finger's one note), and at 12 again,
+  with the index down on fret 12 and the ring on 15 all the while: a pivot, planned as two shifts. The first has
+  50 ms (the held 12/15 figure ends at 43.373).
+- The moment's own fit turns the hand 33° (27° to −6°) between 43.35 and 43.48, 12° of it in one frame; the planned
+  path spreads that to 6° a frame at most. On the path the index is 2.2 to 2.4 mm short at 43.400 and 43.417 (1.7
+  allowed), so the palm is brought up 23 % and 35 % toward a fit that is heading the other way along the neck: the
+  palm stands still for a frame and then moves 3 mm in the next (the jitter), and turns 4.3°, 7.9°, 3.7°.
+- Tried and dropped, both measured on Hurricane's lead with `--check`: (1) the path tightening on the palm's turn as
+  well as its place: no catch-up at 43.4, but the path follows the fit's leap (9.2° in a frame) and the twitches go
+  40 → 56; (2) free fingers going ahead to the next position 0.15 s early: this moment unchanged, twitches 40 → 43,
+  joint snaps 93 → 102.
+- What is left to look at: why the planner prefers the hop to a stretch from 12 (the lint counts 122 such
+  "wobbles" in the sample), and the catch-up pulling toward a fit that moves against the path.
