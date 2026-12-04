@@ -24,12 +24,10 @@ public enum Technique : uint
     LetRing = 1 << 14,
     Ghost = 1 << 15,
     Staccato = 1 << 16,
-    /// <summary>Part of a chord.</summary>
-    ChordNote = 1 << 17,
+    // (1 << 17 was "part of a chord": GuitarNote.Chord says so.)
     /// <summary>Played as part of an arpeggio shape.</summary>
     Arpeggio = 1 << 18,
-    /// <summary>A repeated chord drawn without frets (Rocksmith high density).</summary>
-    HighDensity = 1 << 19,
+    // (1 << 19 was a repeated chord drawn without frets: that is the chord's, ChordStyle.HighDensity.)
     /// <summary>With <see cref="Tap"/>: tapped by the fretting hand (a hammer-on from nowhere), not the picking hand.</summary>
     FretHandTap = 1 << 20,
 }

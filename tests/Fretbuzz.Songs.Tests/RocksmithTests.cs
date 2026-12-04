@@ -56,7 +56,7 @@ public sealed class RocksmithTests : IDisposable
         Assert.Equal(("D5", 0), (track.Shapes[chord.Shape].Name, chord.Shape));
         var chordNotes = track.Notes.Where(n => n.Chord == 0).ToList();
         Assert.Equal([0, 1], chordNotes.Select(n => n.String));
-        Assert.All(chordNotes, n => Assert.True(n.Has(Technique.ChordNote)));
+        Assert.All(chordNotes, n => Assert.True(n.Chord >= 0));
         Assert.True(chordNotes[1].Has(Technique.Harmonic));
         Assert.Equal(0.5, chordNotes[0].Sustain);
         Assert.True(track.Shapes[1].IsArpeggio);

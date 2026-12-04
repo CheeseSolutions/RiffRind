@@ -221,7 +221,7 @@ internal static class GuitarFlicks
             if (note.Time > time + 0.1) break;
             if (note.Time < time - 0.1 && note.Time + note.Sustain < time) continue;
             if (note.Time < time - 0.1 && note.MaxBend <= 0 && note.SlideTo < 0 && !note.Has(Technique.Vibrato)) continue;
-            var marks = note.Techniques & ~(Technique.ChordNote | Technique.LetRing | Technique.Accent);
+            var marks = note.Techniques & ~(Technique.LetRing | Technique.Accent);
             text.Append($" s{note.String}f{note.Fret}{(note.Time < time - 0.1 ? "~" : "")}{(note.MaxBend > 0 ? " bend" : "")}{(note.SlideTo >= 0 ? " slide" : "")}{(marks != 0 ? " " + marks : "")};");
         }
         return text.Length == 0 ? " nothing struck" : text.ToString().TrimEnd(';');

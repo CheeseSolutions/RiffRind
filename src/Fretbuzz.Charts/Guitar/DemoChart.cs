@@ -55,7 +55,7 @@ public static class DemoChart
             if (s + shift < 0) return;
             notes.Add(new GuitarNote(time, s + shift, fret)
             {
-                Sustain = sustain, Techniques = techniques | (chord >= 0 ? Technique.ChordNote : 0), SlideTo = slideTo, Bend = bend,
+                Sustain = sustain, Techniques = techniques, SlideTo = slideTo, Bend = bend,
                 MaxBend = bend is null ? 0 : bend.Max(b => b.Semitones), Chord = chord,
             });
         }

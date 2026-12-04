@@ -175,7 +175,7 @@ public static partial class AlphaTabImporter
                     if (beat.IsPalmMute) style |= ChordStyle.PalmMute;
                     var chordIndex = chords.Count;
                     chords.Add(new Chord(start, shape, style, length));
-                    foreach (var i in beatNotes) notes[i] = notes[i] with { Chord = chordIndex, Techniques = notes[i].Techniques | Technique.ChordNote };
+                    foreach (var i in beatNotes) notes[i] = notes[i] with { Chord = chordIndex };
                 }
             }
         }

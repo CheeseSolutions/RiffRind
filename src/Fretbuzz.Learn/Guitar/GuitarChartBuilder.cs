@@ -133,7 +133,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
             _notes.Add(new GuitarNote(Time(beat), s, frets[s])
             {
                 Sustain = sustain, Finger = finger[s], Stroke = stroke, Chord = _chords.Count - 1,
-                Techniques = techniques | Technique.ChordNote,
+                Techniques = techniques,
             });
         }
         _last = Math.Max(_last, beat + beats);

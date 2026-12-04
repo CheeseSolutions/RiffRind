@@ -136,7 +136,7 @@ internal sealed class SongDetailsScreen : IScreen
             var bends = t.Notes.Count(n => n.MaxBend > 0);
             Line($"{t.Notes.Count} {T("songdetails.notes")} · {t.Chords.Count} {T("songdetails.chords")} · {t.Shapes.Count} {T("songdetails.shapes")}"
                  + (bends > 0 ? $" · {bends} {T("songdetails.bends")}" : "") + (t.Levels.Count > 0 ? $" · {t.Levels.Count} {T("songdetails.levels")}" : ""));
-            Wrapped("", Enum.GetValues<Technique>().Where(x => x is not Technique.None and not Technique.ChordNote)
+            Wrapped("", Enum.GetValues<Technique>().Where(x => x is not Technique.None)
                 .Select(x => (Technique: x, Count: t.Notes.Count(n => n.Has(x)))).Where(x => x.Count > 0).Select(x => $"{x.Technique} {x.Count}"));
             if (t.ToneNames.Count > 0) Wrapped($"{T("songdetails.tones")}: ", t.ToneNames);
             Theory(new ChartTheory(song, t, keys), song);

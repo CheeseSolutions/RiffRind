@@ -114,13 +114,11 @@ internal static class RocksmithConvert
                 var template = sng.ChordTemplates[n.Chord];
                 var chordIndex = chords?.Count ?? -1;
                 var style = ChordStyle.None;
-                if ((n.Mask & SngMask.Arpeggio) != 0 || (template.Mask & SngMask.TemplateArpeggio) != 0) style |= ChordStyle.Arpeggio;
+                var arpeggio = (n.Mask & SngMask.Arpeggio) != 0 || (template.Mask & SngMask.TemplateArpeggio) != 0;
                 if ((n.Mask & SngMask.HighDensity) != 0) style |= ChordStyle.HighDensity;
                 if ((n.Mask & SngMask.PalmMute) != 0) style |= ChordStyle.PalmMute;
                 if ((n.Mask & SngMask.FretHandMute) != 0) style |= ChordStyle.Mute;
                 if ((n.Mask & SngMask.Accent) != 0) style |= ChordStyle.Accent;
-                if ((n.Mask & SngMask.Parent) != 0) style |= ChordStyle.LinkNext;
-                if ((n.Mask & SngMask.Ignore) != 0) style |= ChordStyle.Ignore;
                 chords?.Add(new Chord(n.Time, n.Chord, style, n.Sustain));
                 SngChordNotes? cn = n.ChordNotes >= 0 && n.ChordNotes < sng.ChordNotes.Length ? sng.ChordNotes[n.ChordNotes] : null;
                 for (var s = 0; s < Math.Min(strings, template.Frets.Length); s++)
@@ -131,7 +129,7 @@ internal static class RocksmithConvert
                     notes.Add(new GuitarNote(n.Time, s, template.Frets[s])
                     {
                         Sustain = n.Sustain,
-                        Techniques = Techniques(mask) | Technique.ChordNote | ((style & ChordStyle.Arpeggio) != 0 ? Technique.Arpeggio : 0),
+                        Techniques = Techniques(mask) | (arpeggio ? Technique.Arpeggio : 0),
                         SlideTo = cn is { } c1 && c1.SlideTo[s] >= 0 ? c1.SlideTo[s] : -1,
                         UnpitchedSlideTo = cn is { } c2 && c2.UnpitchedSlideTo[s] >= 0 ? c2.UnpitchedSlideTo[s] : -1,
                         Bend = bends.Length > 0 ? [.. bends.Select(b => new BendPoint(b.Time, b.Step))] : null,
@@ -175,7 +173,6 @@ internal static class RocksmithConvert
         if ((m & SngMask.Pluck) != 0) t |= Technique.Pop;
         if ((m & SngMask.Parent) != 0) t |= Technique.LinkNext;
         if ((m & SngMask.Ignore) != 0) t |= Technique.Ignore;
-        if ((m & SngMask.HighDensity) != 0) t |= Technique.HighDensity;
         return t;
     }
 
