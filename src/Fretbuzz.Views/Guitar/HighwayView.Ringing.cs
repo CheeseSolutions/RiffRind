@@ -59,7 +59,7 @@ public sealed partial class HighwayView
             if (by < 0 || (uint)note.String >= (uint)chart.Strings || attacks[by].With is Charts.Guitar.Hands.PluckWith.Slap or Charts.Guitar.Hands.PluckWith.Pop) continue;
             var u = 1 - (Charts.Guitar.Hands.Plucking.StruckAt(attacks[by], note.String) - time) / PluckLoads;
             if (u <= 0 || u >= 1) continue;
-            var from = _fretScale.Wire(Math.Max(note.Fret, chart.Track.Capo));
+            var from = _fretScale.Wire(Math.Max(note.Fret, chart.Part.Capo));
             if (_pluckAlong <= from + 0.2f) continue;
             // (Down: toward the higher strings, whichever way they are drawn.)
             var way = (attacks[by].Up ? -1 : 1) * (Options.LowStringOnTop ? -1 : 1);
@@ -124,7 +124,7 @@ public sealed partial class HighwayView
             // (As wide as it was struck hard: the picking hand's force, Plucking.)
             var by = chart.Plucking.AttackOf[struck[s]];
             ring.Swing = RingSwing * (float)envelope * (by >= 0 ? Math.Clamp(chart.Plucking.Attacks[by].Force, RingSoftest, RingHardest) : 1);
-            var capo = _fretScale.Wire(chart.Track.Capo);
+            var capo = _fretScale.Wire(chart.Part.Capo);
             if (note.Has(Technique.Harmonic) && note.Fret > 0)
             {
                 ring.Start = capo;

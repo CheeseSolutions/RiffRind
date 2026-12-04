@@ -72,7 +72,7 @@ internal static class FollowMode
     {
         var song = SongArgument.Open(formats, songPath);
         var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
-        var chart = new GuitarChart(song, track);
+        var chart = Fretbuzz.Charts.ChartFactory.Make(song, track);
         var audio = Recording.ReadMono(wav, out var rate);
         var groups = chart.Groups;
         // Attacks: the level jumping by 8 dB within 30 ms, at least 80 ms apart.
@@ -152,7 +152,7 @@ internal static class WaitMode
     {
         var song = SongArgument.Open(formats, songPath);
         var track = song.GuitarParts().FirstOrDefault(t => t.Name == trackName) ?? song.GuitarParts()[0];
-        var chart = new GuitarChart(song, track);
+        var chart = Fretbuzz.Charts.ChartFactory.Make(song, track);
         var audio = Recording.ReadMono(wav, out var rate);
         Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s; {song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))}), {strictness}, speed {speed}, from {from:0.00} s");
         var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };

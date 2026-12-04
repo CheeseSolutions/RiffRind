@@ -215,7 +215,7 @@ internal sealed class SongSyncScreen : IScreen
     {
         if (index < 0 || index >= _tracks.Length) return;
         _track = index;
-        _chart = new GuitarChart(song, _tracks[index]);
+        _chart = Fretbuzz.Charts.ChartFactory.Make(song, _tracks[index]);
         _first = _edit?.FirstNoteOf(_tracks[index]) ?? 0;
     }
 

@@ -113,7 +113,7 @@ internal sealed class FingeringMode
             return;
         }
         var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
-        var chart = new GuitarChart(song, track, hand, style, plucking, scale, stringSet);
+        var chart = Fretbuzz.Charts.ChartFactory.Make(song, track, new Fretbuzz.Charts.PlayedBy(hand, style, plucking, scale, stringSet));
         Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
         double from = command.Number("--from", 0), to = command.Number("--to", from + 30);
         if (command.Has("--load"))
@@ -138,7 +138,7 @@ internal sealed class FingeringMode
         var sum = new Fretbuzz.Charts.Guitar.Hands.FingeringReport();
         foreach (var t in scored.GuitarParts())
         {
-            var c = new GuitarChart(scored, t, hand, style, plucking, scale, stringSet);
+            var c = Fretbuzz.Charts.ChartFactory.Make(scored, t, new Fretbuzz.Charts.PlayedBy(hand, style, plucking, scale, stringSet));
             var blind = Fretbuzz.Charts.Guitar.Hands.FingeringPlanner.Plan(c.Notes, c.Strings, c.HandPositions, c.NextOnString, c.Forces, useChart: false,
                 arpeggios: command.Has("--no-arpeggios") ? null : Arpeggios.Find(c.Notes, t.Tuning, t.Shapes, [], useChart: false, look: t.Instrument != Instrument.Bass, chords: t.Chords),
                 reach: ReachOf(t), style: style);
@@ -164,7 +164,7 @@ internal sealed class FingeringMode
     {
         foreach (var t in played.GuitarParts())
         {
-            var c = new GuitarChart(played, t, hand, style, plucking, scale, stringSet);
+            var c = Fretbuzz.Charts.ChartFactory.Make(played, t, new Fretbuzz.Charts.PlayedBy(hand, style, plucking, scale, stringSet));
             var attacks = c.Plucking.Attacks;
             int pick = 0, fingers = 0, down = 0, up = 0, same = 0, thumb = 0;
             for (var i = 0; i < attacks.Length; i++)
@@ -193,7 +193,7 @@ internal sealed class FingeringMode
     {
         foreach (var t in played.GuitarParts())
         {
-            var c = new GuitarChart(played, t, hand, style, plucking, scale, stringSet);
+            var c = Fretbuzz.Charts.ChartFactory.Make(played, t, new Fretbuzz.Charts.PlayedBy(hand, style, plucking, scale, stringSet));
             var found = Fretbuzz.Charts.Guitar.Hands.FingeringLint.Find(c.Notes, c.Fingering, c.NextOnString);
             linted += c.Notes.Length;
             foreach (var f in found) odd[(int)f.Kind]++;
@@ -213,7 +213,7 @@ internal sealed class FingeringMode
     {
         foreach (var t in song.GuitarParts())
         {
-            var c = new GuitarChart(song, t, hand, style, plucking, scale, stringSet);
+            var c = Fretbuzz.Charts.ChartFactory.Make(song, t, new Fretbuzz.Charts.PlayedBy(hand, style, plucking, scale, stringSet));
             if (c.Notes.Length == 0) continue;
             var faults = new SortedDictionary<string, List<double>>();
             void Fault(string what, double at) { if (!faults.TryGetValue(what, out var l)) faults[what] = l = []; if (l.Count == 0 || at - l[^1] > 0.5) l.Add(at); }

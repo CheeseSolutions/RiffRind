@@ -56,7 +56,7 @@ internal static class Dump
     {
         foreach (var track in song.GuitarParts())
         {
-            var chart = new GuitarChart(song, track);
+            var chart = Fretbuzz.Charts.ChartFactory.Make(song, track);
             o.WriteLine($"# {name} / {track.Name}");
             var th = chart.Theory;
             o.WriteLine($"key {th.Key?.Name() ?? "-"}");

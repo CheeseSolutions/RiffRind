@@ -94,7 +94,7 @@ internal static class ReplayMode
         var meaning = new Dictionary<long, Check>();
         var holdMeaning = new Dictionary<long, Check>();
         long id = 0;
-        var cents = chart.Track.CentOffset + take.TuningOffset;
+        var cents = chart.Part.CentOffset + take.TuningOffset;
         bool Inside(double t) => t >= take.From + 0.2 && t <= take.To;
 
         for (var g = 0; g < chart.Groups.Length; g++)
@@ -149,7 +149,7 @@ internal static class ReplayMode
             Add(hold.Midi, true, "");
             foreach (var d in new[] { -2, -1, 1, 2 })
                 if (!hold.Others.Contains((int)Math.Round(hold.Midi + d))) Add(hold.Midi + d, false, Math.Abs(d) == 1 ? "±1" : "±2");
-            var played = chart.Track.Pitch(note);
+            var played = chart.Part.Pitch(note);
             if (hold.Kind is HoldKind.Bend or HoldKind.Slide && Math.Abs(played - hold.Midi) >= 0.75)
                 Add(played, false, hold.Kind == HoldKind.Bend ? "unbent" : "not slid");
         }

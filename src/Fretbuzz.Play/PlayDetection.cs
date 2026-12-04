@@ -311,7 +311,7 @@ public sealed class PlayDetection : IDisposable
         if (_session.Entry is not { } entry || Part is not { } part || !_judge.StartTake(path)) return;
         _takePath = path;
         _takeEntry = entry;
-        _takeTrack = part.Track.Name;
+        _takeTrack = part.Part.Name;
         _takeVerdicts.Clear();
         _lastAnchorNs = 0;
     }

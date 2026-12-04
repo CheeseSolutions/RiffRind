@@ -38,7 +38,7 @@ internal sealed class SongTonesScreen : IScreen
 
     /// <summary>The tones of the parts being played.</summary>
     public SongTonesScreen(ShellContext shell)
-        : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Track)]) { }
+        : this(shell, shell.App.Session.Entry, shell.App.Session.Song, [.. shell.App.Session.Parts.Select(p => p.Part)]) { }
 
     /// <summary>The tones of some parts of a song (one per seat, in seat order).</summary>
     public SongTonesScreen(ShellContext shell, LibraryEntry? entry, Song? song, IReadOnlyList<Part> tracks)

@@ -61,4 +61,11 @@ public class ChordDegreeTests
         var q = ChordQuality.Find(suffix)!;
         Assert.Equal(expected, string.Join(' ', q.Tones.Order().Select(q.Degree)));
     }
+
+    [Fact]
+    public void A_key_prints_as_its_name()
+    {
+        Assert.Equal(new MusicalKey(9, true).Name(), new MusicalKey(9, true).ToString()); // once without end, through its relative
+        Assert.Equal(new MusicalKey(0, false).Name(), $"{new MusicalKey(0, false)}");
+    }
 }

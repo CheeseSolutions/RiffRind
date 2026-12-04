@@ -20,8 +20,8 @@ internal static class OpenStringsMode
     private static void OpenStrings(Take take, string name, bool list)
     {
         var chart = take.Chart;
-        var tuning = chart.Track.Tuning;
-        var detector = new OpenStringDetector(take.Rate, tuning) { Cents = chart.Track.CentOffset + take.TuningOffset };
+        var tuning = chart.Part.Tuning;
+        var detector = new OpenStringDetector(take.Rate, tuning) { Cents = chart.Part.CentOffset + take.TuningOffset };
         var readings = new List<OpenStringReading>();
         var plucked = new List<int>();
         for (var i = 0; i < take.Audio.Length; i += 512)

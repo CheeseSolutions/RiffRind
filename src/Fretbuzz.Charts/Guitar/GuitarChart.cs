@@ -12,7 +12,8 @@ namespace Fretbuzz.Charts.Guitar;
 /// </summary>
 public sealed class GuitarChart : Chart
 {
-    public GuitarPart Track { get; }
+    /// <summary>The part, as the guitar part it is.</summary>
+    public new GuitarPart Part { get; }
     /// <summary>The notes in play order; <see cref="Chart.Sounds"/> has the same indices.</summary>
     public GuitarNote[] Notes { get; }
     public Chord[] Chords { get; }
@@ -58,7 +59,7 @@ public sealed class GuitarChart : Chart
     /// <param name="plucking">A pick or the fingers, where the chart doesn't mark plucking fingers (<see cref="Hands.Plucking"/>).</param>
     public GuitarChart(Song song, GuitarPart track, HandSize? hand = null, FingeringStyle? style = null, PluckChoice plucking = PluckChoice.Pick, double? scaleLength = null, string? strings = null) : base(song, track, new GuitarTheory(song, track))
     {
-        Track = track;
+        Part = track;
         Hand = hand;
         Style = style;
         ScaleLength = scaleLength ?? HandReach.UsualScale(track.Instrument);
@@ -121,7 +122,7 @@ public sealed class GuitarChart : Chart
     public static int StruckWith(GuitarNote[] notes, int first)
     {
         var end = first + 1;
-        while (end < notes.Length && Part.StruckTogether(notes[first].Time, notes[end].Time)) end++;
+        while (end < notes.Length && Songs.Part.StruckTogether(notes[first].Time, notes[end].Time)) end++;
         return end;
     }
 

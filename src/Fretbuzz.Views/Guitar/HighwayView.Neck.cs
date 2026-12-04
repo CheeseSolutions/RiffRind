@@ -378,7 +378,7 @@ public sealed partial class HighwayView
             }
         }
         if (fade <= 0) return;
-        var capo = chart.Track.Capo;
+        var capo = chart.Part.Capo;
         foreach (var position in positions)
         {
             if (position.String >= chart.Strings) continue;

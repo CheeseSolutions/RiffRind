@@ -15,7 +15,7 @@ internal static class RocksmithConvert
     public static readonly int[] GuitarStandard = TuningPresets.StandardPitches(Instrument.Guitar, 6);
     public static readonly int[] BassStandard = TuningPresets.StandardPitches(Instrument.Bass, 4);
 
-    public static GuitarPart ToTrack(Sng sng, RsArrangementInfo info)
+    public static GuitarPart ToPart(Sng sng, RsArrangementInfo info)
     {
         var baseTuning = info.IsBass ? BassStandard : GuitarStandard;
         var offsets = info.TuningOffsets.Length > 0 ? info.TuningOffsets : sng.Metadata.Tuning;

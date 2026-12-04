@@ -583,7 +583,7 @@ public class HandMotionTests
         Assert.True(pose.Push < 1, $"not bent yet: {pose.Push}");
 
         // A heavier set asks more of the same hand.
-        var track = heavy.Track;
+        var track = heavy.Part;
         var elevens = new GuitarChart(new Song { Parts = [track] }, track, strings: "11-49");
         Assert.True(elevens.Fingering.Load.Peak(0) > heavy.Fingering.Load.Peak(0));
     }

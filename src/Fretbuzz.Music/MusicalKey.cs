@@ -67,5 +67,8 @@ public readonly record struct MusicalKey(int Tonic, bool Minor)
     internal static bool RaisedSeventh(MusicalKey key, ChordQuality quality) => key.Minor && quality.Suffix is "dim" or "dim7" or "m7b5";
 
     /// <summary>The key with the same notes and the other mode (A minor for C major).</summary>
+    /// <summary>Its name. (The record's own listing of members would go from <see cref="Relative"/> to its relative and back without end.)</summary>
+    public override string ToString() => Name();
+
     public MusicalKey Relative => Minor ? new MusicalKey((Tonic + 3) % 12, false) : new MusicalKey((Tonic + 9) % 12, true);
 }

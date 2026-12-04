@@ -318,3 +318,43 @@ Left for their packages (they change behaviour that wants measuring, or need the
 - dead model flags (`Technique.HighDensity`, three `ChordStyle` flags): they change the dump, so package 2;
 - members only tests read (`Gear.Auto`, `SettingsStore.NeckOf`/`Guests`/`CanAddPlayer`, `ToneService.HasSongTone`,
   `SongTones.PlayingChart`) stay: the review counted them as dead, they are the tests' way to see state.
+
+### Package 1: the proof in the repository (2026-12-04)
+
+- `scripts/prove.sh capture <name>` / `compare <name> [against]` with `tools/prove-songs.txt`: dump, fingering and keys
+  listings, theory, a synth WAV, effect hashes, the drawn hands' checks (guitar and keys) and every still;
+  `QUICK=1` leaves the pictures and hand checks out. The baseline is `before`.
+- The stills tool and Takes build charts the game's way: `ChartFactory.Make(song, GuitarPart, PlayedBy)` returns a
+  `GuitarChart`; no tool or screen calls `new GuitarChart` any more.
+- `tests/Fretbuzz.Charts.Tests/Fixtures.cs`: the plain chart two test classes built alike.
+- `tools/Shared/CommandLine.cs`: Takes and Sync declare their options per mode (`tools/Fretbuzz.Takes/Modes/`,
+  `Mode.cs`, `SongArgument`, `SampleList`, `Take.Files`). 67 of 70 captured invocations print the same bytes; the
+  three that differ are two crashes' stack traces and Sync's fuller usage. **Changed on purpose:** an unknown
+  option, a missing value or a non-number is an error (exit 2) instead of being ignored; `--help`; an option's value
+  is no longer mistaken for the takes folder; a song mode given a missing file throws instead of "No takes in".
+- Found on the way and fixed: `MusicalKey.ToString()` recursed without end through `Relative` (`Takes --index` with
+  a count of 10 or less crashed on `main` too); it prints the key's name, with a test.
+
+Not run: `--compare --through` (needs models and IRs), `--keys --pig` on real data.
+
+### Package 2, first part: one note model (2026-12-04)
+
+Output identical to `before` (text, hand checks, 552 stills); all tests pass.
+
+- Struck together: `Part.Together` / `Part.StruckTogether` at every grouping site (theory, keys, detection plan,
+  rhythm, the guitar chart, the keyboard part, the synth's strum). Three sites had `1e-4` or `==`; no captured
+  output moved.
+- Ties: `GuitarPart.TiedFrom(notes)`; the synth, the plucking plan and the ringing strings read it.
+- `GuitarNote.StaccatoEnd`, `PartScale(Root, Scale)` (a `Music.Scale`, not a copy of its fields),
+  `PedalSpan.FromMarks` (MIDI and MusicXML/Guitar Pro pedals).
+- Names: `GuitarChart.Part` (was `Track`), `SongPart.Part`/`PartIndex`, `SongSession.DefaultPart`, `ToPart`.
+- The song index counts single notes by `Chord < 0`, not the duplicate flag.
+
+Still open in package 2: `Technique.ChordNote` itself and the dead flags (the dump changes), a builder for the
+importers' chord assembly, `FingeringPlanner.Path`/`FingeringReport`'s own tie tests (they ask slightly different
+questions: left until the hold model, package 6), local variables still called `track`.
+
+### Package 12, part (2026-12-04)
+
+`Notes.Ratio(cents)`; `HarmonicSpectrum.PeakAt` is the one peak search (`Salience` had a copy), with `PeakCents`,
+`SharedCents`, `WindowPeriods`, `LongestWindowSeconds` named. The detection benchmark's baseline is unchanged.

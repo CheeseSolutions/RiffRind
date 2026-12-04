@@ -135,7 +135,7 @@ public sealed class AppHost : IDisposable
         for (var k = 0; k < players.Count && k < Session.Parts.Count; k++)
         {
             var profile = players[k];
-            var track = Session.Parts[k].Track.Name;
+            var track = Session.Parts[k].Part.Name;
             if (profile.Parts.TryGetValue(entry.Key, out var had) && had == track) continue;
             Settings.Set(profile with { Parts = new Dictionary<string, string>(profile.Parts) { [entry.Key] = track } });
         }
@@ -170,7 +170,7 @@ public sealed class AppHost : IDisposable
         foreach (var seat in Settings.Seats)
         {
             if (seat.Index >= parts.Count) break;
-            if (Instruments.Of(seat.Gear).TuneUp(seat, parts[seat.Index].Track) is { } need && !_skippedTunings.Contains(need.Key)) list.Add(need);
+            if (Instruments.Of(seat.Gear).TuneUp(seat, parts[seat.Index].Part) is { } need && !_skippedTunings.Contains(need.Key)) list.Add(need);
         }
         return list;
     }
@@ -193,7 +193,7 @@ public sealed class AppHost : IDisposable
     {
         if (Session is { Song: { } song, Entry: { } entry })
             for (var k = 0; k < results.Count && k < Settings.Players.Count && k < Session.Parts.Count; k++)
-                if (results[k] is { } r) Progress.Record(Settings.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Track), song, r, DateTime.Now);
+                if (results[k] is { } r) Progress.Record(Settings.Players[k].Id, SongTones.Key(entry, Session.Parts[k].Part), song, r, DateTime.Now);
         Session.Clock?.Pause();
         SongTones.Release(); // back to the gears' own tones in the menus
         Session.Speed = 1;

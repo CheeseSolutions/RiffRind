@@ -19,7 +19,7 @@ public sealed class RocksmithTests : IDisposable
     private static GuitarPart TrackOf(string xml)
     {
         var (sng, info, _) = FromXml(xml);
-        return RocksmithConvert.ToTrack(sng, info);
+        return RocksmithConvert.ToPart(sng, info);
     }
 
     [Fact]
@@ -74,10 +74,10 @@ public sealed class RocksmithTests : IDisposable
     public void Sng_binary_round_trips_to_the_same_track()
     {
         var (sng, info, _) = FromXml(Charts.DropDLead);
-        var expected = RocksmithConvert.ToTrack(sng, info);
+        var expected = RocksmithConvert.ToPart(sng, info);
         var packed = Sng.Pack(TestFiles.SngData(sng), _keys.SngPc!, new byte[16] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0xFF });
         var parsed = Sng.Parse(Sng.Unpack(packed, _keys.SngPc!));
-        var actual = RocksmithConvert.ToTrack(parsed, info);
+        var actual = RocksmithConvert.ToPart(parsed, info);
         Assert.Equal(expected.Notes.Count, actual.Notes.Count);
         for (var i = 0; i < expected.Notes.Count; i++)
         {

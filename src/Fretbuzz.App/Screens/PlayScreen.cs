@@ -61,7 +61,7 @@ internal sealed class PlayScreen : IScreen
             _players[k] = new Player(shell, k)
             {
                 Name = k < app.Settings.Players.Count ? app.Settings.Players[k].Name : "",
-                Part = k < session.Parts.Count ? session.Parts[k].Track.Name : "",
+                Part = k < session.Parts.Count ? session.Parts[k].Part.Name : "",
             };
         }
         _detections = [.. _players.Select(p => p.Detection)];
@@ -70,8 +70,8 @@ internal sealed class PlayScreen : IScreen
         if (practice && session.Song is { } song)
         {
             var progress = entry is not null && app.Settings.Players.Count > 0 && session.Parts.Count > 0
-                ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Track)) : null;
-            _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Track : null, progress);
+                ? app.Progress.Of(app.Settings.Players[0].Id, SongTones.Key(entry, session.Parts[0].Part)) : null;
+            _practice = new Practice(song, session.Parts.Count > 0 ? session.Parts[0].Part : null, progress);
             if (shell.NextPractice is { } start)
             {
                 if (start.Section < _practice.Sections.Count) _practice.From = _practice.To = start.Section;
@@ -133,7 +133,7 @@ internal sealed class PlayScreen : IScreen
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         if (session.Entry is not { } entry) return;
         var open = 0;
-        foreach (var part in session.Parts) open += app.SongTones.Unassigned(SongTones.Key(entry, part.Track), part.Track);
+        foreach (var part in session.Parts) open += app.SongTones.Unassigned(SongTones.Key(entry, part.Part), part.Part);
         if (open > 0) _shell.Ui.Toast($"{open} {_shell.T("play.tones.open")}", ToastKind.Info, 6);
     }
 

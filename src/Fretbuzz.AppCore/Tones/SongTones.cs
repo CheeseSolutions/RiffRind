@@ -39,7 +39,7 @@ public sealed class SongTones
 
     private struct State
     {
-        public Part? Track;
+        public Part? Part;
         public string Key, Current;
         public string? Playing;   // the tone on the input, null: the gear's own tone
         public bool Chart;        // it is the chart's own tone, not one of the library
@@ -151,9 +151,9 @@ public sealed class SongTones
         for (var k = 0; k < _states.Length && k < parts.Count; k++)
         {
             ref var s = ref _states[k];
-            if (ReferenceEquals(parts[k].Track, s.Track)) continue;
-            s.Track = parts[k].Track;
-            s.Key = Key(entry, parts[k].Track);
+            if (ReferenceEquals(parts[k].Part, s.Part)) continue;
+            s.Part = parts[k].Part;
+            s.Key = Key(entry, parts[k].Part);
             s.Stale = true;
         }
         // A paused song keeps what it had; a released one (the players left the Play screen) waits to be played again.
@@ -163,11 +163,11 @@ public sealed class SongTones
         for (var k = 0; k < _states.Length && k < parts.Count; k++)
         {
             ref var s = ref _states[k];
-            var tone = s.Track!.ToneAt(time);
+            var tone = s.Part!.ToneAt(time);
             if (tone == s.Current && !s.Stale) continue;
             s.Current = tone;
             s.Stale = false;
-            var played = PlayedFor(s.Key, s.Track, tone);
+            var played = PlayedFor(s.Key, s.Part, tone);
             s.Playing = played?.Name;
             s.Chart = played?.Chart is not null;
             _tones.PlaySongTone(k, played?.Name, played?.Chart);

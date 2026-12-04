@@ -18,7 +18,7 @@ internal static class TheoryMode
         var song = SongArgument.Open(formats, command.Positionals[0]);
         foreach (var track in song.GuitarParts())
         {
-            var chart = new GuitarChart(song, track);
+            var chart = Fretbuzz.Charts.ChartFactory.Make(song, track);
             Console.WriteLine($"{song.Info.Title} / {track.Name}: {chart.Theory.Key?.Name() ?? "no key"}");
             var section = -2;
             string? last = null;

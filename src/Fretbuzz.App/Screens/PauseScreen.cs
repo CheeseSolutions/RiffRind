@@ -50,7 +50,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         ui.Draw.Rect(ui.Px(ui.Screen), new Vector4(0, 0, 0, 0.6f));
 
         var tones = false;
-        foreach (var part in session.Parts) tones |= part.Track.ToneNames.Count > 0;
+        foreach (var part in session.Parts) tones |= part.Part.ToneNames.Count > 0;
         var duration = session.Duration;
         var players = play.Players;
         var first = players[0].Detection;

@@ -15,7 +15,7 @@ internal static class ChartMode
         var rest = command.Positionals;
         var song = SongArgument.Open(formats, rest[0]);
         var track = song.GuitarParts().FirstOrDefault(t => t.Name == (rest.Length > 1 ? rest[1] : null)) ?? song.GuitarParts()[0];
-        var chart = new GuitarChart(song, track);
+        var chart = Fretbuzz.Charts.ChartFactory.Make(song, track);
         Console.WriteLine($"{song.Info.Title} / {track.Name} ({string.Join(", ", song.GuitarParts().Select(t => t.Name))})");
         double from = command.Number("--from", 0), to = command.Number("--to", from + 30);
         foreach (var section in chart.Sections.Where(x => x.Start <= to)) Console.WriteLine($"  section {section.Start,8:0.000}-{section.End,8:0.000}  {section.Name}");

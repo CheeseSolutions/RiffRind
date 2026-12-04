@@ -26,7 +26,12 @@ public static class ChartFactory
 {
     public static Chart Make(Song song, Part part, PlayedBy? player = null) => part switch
     {
-        GuitarPart guitar => new GuitarChart(song, guitar, player?.Hand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Pick, player?.GuitarScaleMm, player?.GuitarStrings),
+        GuitarPart guitar => Make(song, guitar, player),
         _ => new Chart(song, part) { PlayedBy = player ?? PlayedBy.Anyone },
     };
+
+    /// <summary>A guitar part's chart, as <paramref name="player"/> plays it: the one way to it for the game and the
+    /// tools that measure it.</summary>
+    public static GuitarChart Make(Song song, GuitarPart part, PlayedBy? player = null) =>
+        new(song, part, player?.Hand, player?.GuitarStyle, player?.GuitarPlucking ?? Guitar.Hands.PluckChoice.Pick, player?.GuitarScaleMm, player?.GuitarStrings);
 }

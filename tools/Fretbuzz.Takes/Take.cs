@@ -63,7 +63,7 @@ internal sealed class Take
         {
             Title = sidecar.Title,
             Track = track,
-            Chart = new GuitarChart(song, track),
+            Chart = Fretbuzz.Charts.ChartFactory.Make(song, track),
             Audio = [.. samples],
             Rate = sidecar.SampleRate,
             Anchors = [.. sidecar.Anchors],
