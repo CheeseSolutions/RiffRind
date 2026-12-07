@@ -554,12 +554,13 @@ public sealed partial class HighwayView
         var bass = new Vector3(0, n > 1 ? MathF.Sign(RowHeight(0, n, pickX) - RowHeight(n - 1, n, pickX)) : Options.LowStringOnTop ? 1 : -1, 0);
         // The tremolo bar: reached for, the hand leaves the strings for the arm's tip, its pick with it, and pushes it.
         var (socket, barTop, rest) = BarPlace(n, pickX, bass, PickingScale);
+        (_barTop, _barBass, BarOff) = (barTop, bass, float.NaN);
         var reach = (float)Easing.Smooth(_pickPose.Bar) * (1 - onNeck);
         var arm = BarTilted(rest, _pickPose.BarPush, 1);
         if (reach > 0.001f)
             _pick = Vector3.Lerp(_pick, BarFist(barTop + arm * ((BarArm - FistSpread * 2) * PickingScale), arm, bass, PickingScale), reach);
         var heel = DrawPickingHand(bass, _pickPose, (wristY - pickY) * (1 - _pickPose.Arm) * (1 - onNeck), mute, scrape);
-        var heldByPick = _barHeld;
+        var (heldByPick, heldArmByPick) = (_barHeld, _barHeldArm);
         // Playing with the fingers the hand is another one: over the strings, a finger at each. One hand: between
         // the two ways its posture turns from the one into the other.
         if (_pickPose.Pick < 0.99f)
@@ -567,11 +568,12 @@ public sealed partial class HighwayView
             DrawPluckingHand(n, bass, _pickPose, pickX - Mirror * PluckInside);
             _pickPlace = HandPlacement.Lerp(_pluckPlace, _pickPlace, (float)Easing.Smooth(_pickPose.Pick));
             _barHeld = float.Lerp(_barHeld, heldByPick, (float)Easing.Smooth(_pickPose.Pick));
+            _barHeldArm = Vector3.Normalize(Vector3.Lerp(_barHeldArm, heldArmByPick, (float)Easing.Smooth(_pickPose.Pick)));
         }
         if (reach > 0.001f) _pickPlace = HandPlacement.Lerp(_pickPlace, _barPlace, reach);
         // Held while the hand plays, the arm is swung round under the fingers that hold it (and they push it a little).
         if (_barHeld > 0.001f)
-            arm = Vector3.Normalize(Vector3.Lerp(arm, BarTilted(BarToward(barTop, _barHeldAt, bass), _pickPose.BarPush, BarHeldTilt), (float)Easing.Smooth(_barHeld)));
+            arm = Vector3.Normalize(Vector3.Lerp(arm, _barHeldArm, (float)Easing.Smooth(_barHeld)));
         DrawBar(socket, barTop, arm, PickingScale, _pickPose.BarShown);
         if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
         // Where the hand plays its strings (for the strings it pushes aside, drawn next frame like the heel's).

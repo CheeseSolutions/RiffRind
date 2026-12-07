@@ -27,6 +27,9 @@ public interface IHandProbe
     /// <summary>How far outside its place (its fret, its key) the worst pressing fingertip is drawn, in places
     /// (negative: inside). A finger drawn on another shows a wrong note.</summary>
     float HandOffPlace { get; }
+    /// <summary>How far a finger that holds a guitar's tremolo bar while the hand plays is off it (millimetres of hand;
+    /// NaN while none does).</summary>
+    float BarOff => float.NaN;
     /// <summary>How far short of its place (millimetres of hand) a pressing finger is even with the palm where the
     /// moment's own fit puts it, and how far the palm was brought from its planned path toward that (0 to 1).</summary>
     float HandUnreached { get; }

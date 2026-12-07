@@ -63,6 +63,9 @@ internal static class HandCheck
         var snaps = new List<(double At, int Joint, float By)>();
         // And pressing fingertips drawn outside their fret's wires: the picture of a wrong note.
         var offFret = new List<(double At, float By)>();
+        // And fingers that hold the tremolo bar while the hand plays, drawn off it.
+        var offBar = new List<(double At, float By)>();
+        var (barHeldFrames, barWorst) = (0, float.NegativeInfinity);
         var (drawing, drawn) = (0.0, 0);
         var wasTips = new Vector3[n];
         var wasMoves = new Vector3[n];
@@ -87,6 +90,7 @@ internal static class HandCheck
         var alone = new List<double>();
         var unreachedAt = new List<(double From, double To, float By)>();
         const float Blip = 0.03f;
+        const float BarOffMost = 2f; // (millimetres of hand: a fingertip on the arm, not a hair off it)
         var (blips, blipsStill, blipsCaught, wasAccel) = (0, 0, 0, default(Vector3));
         var blipsAt = new List<(double T, float By)>();
         var (wasPress, wasTipAt, kinds, lastSlide, lastShift, lastPressing) = (new float[n], new Vector3[n], new int[4], double.MinValue, double.MinValue, double.MinValue);
@@ -168,6 +172,8 @@ internal static class HandCheck
                 if (args.Contains("--joints")) Console.WriteLine($"  j {t,7:0.000}  index {hand.HandBends[0],5:0.00} {hand.HandBends[1],5:0.00} {hand.HandBends[2],5:0.00} {hand.HandBends[3],5:0.00}  middle {hand.HandBends[5],5:0.00} {hand.HandBends[6],5:0.00}  ring {hand.HandBends[9],5:0.00} {hand.HandBends[10],5:0.00}  palm {hand.HandBends[4 * n],5:0.00} {hand.HandBends[4 * n + 1],5:0.00} {hand.HandBends[4 * n + 2],5:0.00} {hand.HandBends[4 * n + 3],5:0.00}  up {hand.HandCaughtUp:0.00} tip {hand.HandTips[0].X,6:0.00} {hand.HandTips[0].Y,6:0.00} {hand.HandTips[0].Z,6:0.00}");
             }
             if (there && t >= from && hand.HandOffPlace > 0.02f) offFret.Add((t, hand.HandOffPlace));
+            if (t >= from && !float.IsNaN(hand.BarOff)) (barHeldFrames, barWorst) = (barHeldFrames + 1, MathF.Max(barWorst, hand.BarOff));
+            if (t >= from && hand.BarOff > BarOffMost) offBar.Add((t, hand.BarOff));
             hand.HandBends.CopyTo(wasBends);
             if (there && t >= from)
             {
@@ -220,6 +226,7 @@ internal static class HandCheck
             (wasCaught, wasPosition) = (hand.HandCaughtUp, hand.HandPosition);
         }
         Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its {words.Place}" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
+        if (barHeldFrames > 0) Console.WriteLine($"{offBar.Count} of {barHeldFrames} frames with a finger that holds the bar while the hand plays more than {BarOffMost} mm off it (worst {barWorst:0.0} mm)" + (offBar.Count > 0 ? ": " + string.Join(" ", offBar.GroupBy(o => Math.Round(o.At, 1)).OrderByDescending(g => g.Max(o => o.By)).Take(20).Select(g => $"{g.Key:0.0}s({g.Max(o => o.By):0.0})")) : ""));
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
         Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
         Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached} ({kickUnreached} of the starts and stops are within 0.15 s after such a frame)");

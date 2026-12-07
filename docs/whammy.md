@@ -59,13 +59,15 @@ them), how the picking hand works it, by the times of its attacks and the one mo
 `PluckPose.Bar` (the fist), `BarHold` (fingers on it while playing), `BarPush` (where the hand has it, semitones) and
 `BarShown` (the bar's presence). The bar is drawn as a real arm is built (`HighwayView.Hands.Bar.cs`; first drawn as a
 stick out of the bridge, which the user called "a stick conveniently sticking up"): screwed into the body behind the
-saddles (about 75 mm behind the picking spot), past the highest string; a short riser out of the body (24 mm), then a
-long arm (130 mm, a 30 mm tip) lying over the body a little off it, along the strings toward the neck (turned 0.2 rad
+saddles and the bridge plate (about 110 mm behind the picking spot), past the highest string; a short riser out of the
+body (24 mm), then a long arm (115 mm, a 30 mm tip) lying over the body a little off it, along the strings toward the neck (turned 0.2 rad
 toward the low strings at rest; a second round, after the user saw it held upright and sent a photograph of a player:
 it lies along the strings, tucked under the ring and little finger). It turns in its socket and tilts in toward the body
 for a dive (out for a rise; 0.22 rad for a whole dive, half of it at 4 semitones). Reached for, the fist closes on the
 tip at the arm's resting turn, palm toward the body, and pushes it in; held while the hand plays, the arm is swung
-round under the holding fingers (at most 0.4 rad off the neck's way) and they push it a little (a third of the tilt). In the picture only around the
+round under the holding fingers (at most 0.4 rad off the neck's way), each of them reaches for it and hooks round it
+(`HandSolver.Touch`, as a fretting finger reaches its string; a third round, after the user's still of fingers curled
+into the palm beside the arm), its tip under the little finger, and they push it a little (a third of the tilt). In the picture only around the
 stretches the hand works it (in 0.6 s before, out 0.6 s after). Sizes at the picking hand's scale. [EST: by eye.]
 
 Simplifications: the fingers hold never needs the ring finger, so the fingers' plan is not told about it; the bar's
@@ -92,6 +94,9 @@ In `~/Music/Fretbuzz/Songs` (tabs of mixed quality, user-supplied 2026-12-07). T
 
 Stills of reach (Eruption 85.8, Bon Jovi 162.9), hold (Eruption 37.7, Surfing 162.2), fingers (Surfing 162.2 and
 143.9 with `--fingers`), tab stills (Eruption 26, Surfing 220.5); `Shots --check` on the three GP4 songs: off-fret 0.
+`Shots --check` measures the fingers that hold the arm while the hand plays (`BarOff`: the farthest fingertip from the
+arm's surface, mm; a line in the report when the part has a hold): Eruption 0 of 355 held frames more than 2 mm off
+(worst 1.5), Surfing's lead 5 of 1443 (worst 2.6 mm, 93.1 and 100.2 s). The fist of a reach is not measured.
 Unit tests: `GuitarBarTests` (joining, snaps, pre-dives, retiming, the import), the detection plan with a dive. **Not
 heard** (the synth's dives), **not seen in play**, not judged against a real take.
 
