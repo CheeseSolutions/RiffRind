@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -80,6 +81,10 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// <summary>Where the neck's frets lie (<see cref="NeckGeometry.Frets"/>).</summary>
     private FretScale _fretScale = FretScale.Classic;
     private int _strings = 6;
+    /// <summary>The chart's tremolo bar, and per note the use of it whose mark it carries (NoteMarks.BarMarks).</summary>
+    private GuitarChart? _barOf;
+    private GuitarBar _bar = GuitarBar.None;
+    private int[] _barMarks = [];
     private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
     /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
     private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
@@ -107,6 +112,11 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         target.Begin(width, height, Background);
 
         _strings = chart.Strings;
+        if (!ReferenceEquals(_barOf, chart))
+        {
+            (_barOf, _bar) = (chart, chart.Part.Bar);
+            _barMarks = _bar.Any ? NoteMarks.BarMarks(chart.Notes, _bar) : [];
+        }
         _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
         _fretScale = _shape.Frets;
         _face = _shape.Face;

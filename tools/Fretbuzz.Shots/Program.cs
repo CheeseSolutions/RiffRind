@@ -20,7 +20,8 @@ using Fretbuzz.Views;
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom] [--toward] [--widening 0..1]
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
 //     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
-//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
+//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture;
+//     --tab draws the technical tab instead (tab-<time>.png).
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --only keys
 //     the keyboard's view of its demo song (Fretbuzz.Charts.Keyboard.KeyboardDemo), plain, judged, with keys held and
 //     waited for: keys-<scene>.png and keys.html.
@@ -155,6 +156,20 @@ if (Value("--song") is { } songPath)
     if (args.Contains("--check"))
     {
         Fretbuzz.Shots.HandCheck.Run(args, highway, highway, t => highway.Draw(target, 320, 180, played, t), $"{song.Info.Title} / {track.Name}", song.Length, Fretbuzz.Shots.HandCheck.Words.Guitar);
+        highway.Dispose();
+        return;
+    }
+    // --tab: the technical tab at those moments instead (tab-<time>.png).
+    if (args.Contains("--tab"))
+    {
+        var tab = new TabView(window.Renderer, font) { Options = options };
+        foreach (var time in moments)
+        {
+            tab.Draw(target, width, height, played, time, technical: true);
+            var file = Path.Combine(folder, $"tab-{time:000.00}.png");
+            Png.Write(file, target.ReadPixels(), width, height);
+            Console.WriteLine(file);
+        }
         highway.Dispose();
         return;
     }

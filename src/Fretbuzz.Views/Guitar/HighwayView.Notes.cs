@@ -17,6 +17,11 @@ public sealed partial class HighwayView
     private const double TremoloDash = 0.045;
     /// <summary>How far a vibrato pushes the string at its widest (a bend of a semitone lifts it 0.16).</summary>
     private const float VibratoLift = 0.1f, BendLift = 0.16f;
+    /// <summary>How far the bar moves a tail, down for a dive: at most <see cref="BarDrop"/>, half of it at
+    /// <see cref="BarHalf"/> semitones (a dive of an octave mustn't sink a tail through the strings below).</summary>
+    private const float BarDrop = 0.4f, BarHalf = 3.3f;
+    /// <summary>How much of the bar's colour a tail the bar moves takes, at a whole step and more.</summary>
+    private const float BarTint = 0.55f;
     private const int MaxTailPieces = 600;
 
     private void DrawChords(GuitarChart chart, double time)
@@ -112,7 +117,8 @@ public sealed partial class HighwayView
             // where the finger is (along a slide, up with a bend or a vibrato).
             var riding = age >= 0 && end > time && note.Sustain >= 0.05;
             if (riding) Ride(note, ref x, ref y, ref halfX, time, BendSign(chart, i));
-            else y += (float)note.PreBend * BendLift * BendSign(chart, i); // a pre-bent note flies in at the height it is struck at
+            // A pre-bent note flies in at the height it is struck at; so does a pre-dived one.
+            else y += (float)note.PreBend * BendLift * BendSign(chart, i) + BarMove(note.Time);
             var lineZ = LineZ(x, y); // where the board's curve puts it
             var slope = StringSlope(note.String, strings, x); // and how its string tilts there
             if (look.Judged && age >= 0)
@@ -123,7 +129,7 @@ public sealed partial class HighwayView
             }
             if (look.Expected)
             {
-                ExpectedNote(note, look, x, y, lineZ, slope, halfX, color, time);
+                ExpectedNote(note, i, look, x, y, lineZ, slope, halfX, color, time);
                 continue;
             }
             if (riding)
@@ -142,7 +148,7 @@ public sealed partial class HighwayView
             GemFace(note, x, y, z, halfX, halfY);
             if (note.Fret > 0 && note.Time > time) // a faint line on the floor ties the gem to its fret while it flies
                 _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
-            if (note.Time > time) Labels(note, x, y, z, time);
+            if (note.Time > time) Labels(note, i, x, y, z, time);
         }
     }
 
@@ -201,7 +207,7 @@ public sealed partial class HighwayView
     /// the line. A wrong attack flashes the outline of every note of it that wasn't heard (on a chord, the string that
     /// is missing), the others stay calm. Its fret number and techniques above it.
     /// </summary>
-    private void ExpectedNote(in GuitarNote note, in NoteLook look, float x, float y, float lineZ, float slope, float halfX, Vector4 color, double time)
+    private void ExpectedNote(in GuitarNote note, int index, in NoteLook look, float x, float y, float lineZ, float slope, float halfX, Vector4 color, double time)
     {
         var z = Z(Math.Max(note.Time, time), time) + lineZ;
         var atLine = note.Time <= time + 0.02;
@@ -237,7 +243,7 @@ public sealed partial class HighwayView
             note.Fret.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
         }
-        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
+        TechniqueMarks(note, index, p.X, p.Y - px * 1.05f, px);
     }
 
     /// <summary>A rectangle's outline in the strings' plane: four thin bars <paramref name="pad"/> outside the box.</summary>
@@ -267,9 +273,12 @@ public sealed partial class HighwayView
         var slides = note.SlideTarget > 0;
         var vibrato = note.Has(Technique.Vibrato);
         var tremolo = note.Has(Technique.Tremolo);
-        var curved = slides || note.MaxBend > 0 || vibrato;
-        // Short enough pieces that a curve looks like one: ~18 to a vibrato's wave, 50 a second on a bend or a slide.
-        var step = vibrato ? 0.01 : curved ? 0.02 : tremolo ? TremoloDash / 2 : to - from;
+        var (barLow, barHigh) = _bar.Range(from, to);
+        var barred = barHigh - barLow >= GuitarBar.Rest;
+        var curved = slides || note.MaxBend > 0 || vibrato || barred;
+        // Short enough pieces that a curve looks like one: ~18 to a vibrato's wave, 50 a second on a bend or a slide
+        // (or the bar, whose dips are quick).
+        var step = vibrato ? 0.01 : barred ? 0.01 : curved ? 0.02 : tremolo ? TremoloDash / 2 : to - from;
         var count = (int)Math.Ceiling((to - from) / step - 1e-6);
         if (count > MaxTailPieces) step = (to - from) / (count = MaxTailPieces);
         var t0 = from;
@@ -290,7 +299,9 @@ public sealed partial class HighwayView
                 var width = 0.07f * MathF.Min(2.5f, MathF.Sqrt(1 + skewX * skewX));
                 var center = new Vector3((p0.X + p1.X) / 2, (p0.Y + p1.Y) / 2, (z0 + z1) / 2);
                 var half = -dz / 2;
-                _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), tailColor, skewX, skewY: skewY);
+                // Moved by the bar: in the bar's colour, as far as it is moved.
+                var pieceColor = barred ? Vector4.Lerp(tailColor, ViewColors.Bar, BarTint * (float)Math.Min(1, Math.Abs(_bar.At((t0 + t1) / 2)) / 2)) : tailColor;
+                _opaque.Add(center, new Vector3(width, 0.03f, half + 0.003f), pieceColor, skewX, skewY: skewY);
                 // Paper-thin: translucent boxes blend all their faces, and the end faces of a thicker halo showed as
                 // a ladder of stripes along a curving tail.
                 _translucent.Add(center with { Y = center.Y - 0.02f }, new Vector3(width * 2.2f, 0.0005f, half), halo, skewX, glow: 0.6f, skewY: skewY);
@@ -300,12 +311,21 @@ public sealed partial class HighwayView
     }
 
     /// <summary>Where a tail is at chart time <paramref name="t"/>: the gem's place (x, y and the board's depth there),
-    /// moved along the neck by the slide and lifted by the bend and the vibrato.</summary>
+    /// moved along the neck by the slide, lifted by the bend and the vibrato, and down (or up) with the bar.</summary>
     private Vector3 TailPoint(in GuitarNote note, float x, double t, float toward)
     {
         x = TailX(note, x, t);
-        var y = StringY(note.String, _strings, x) + Lift(note, t) * toward;
+        var y = StringY(note.String, _strings, x) + Lift(note, t) * toward + BarMove(t);
         return new Vector3(x, y, LineZ(x, y));
+    }
+
+    /// <summary>How far the bar moves what sounds at <paramref name="t"/> on the screen: down for a dive, up when
+    /// pulled (the pitch's way, whichever way the strings are drawn), less and less per semitone.</summary>
+    private float BarMove(double t)
+    {
+        var semitones = (float)_bar.At(t);
+        // (tanh is half way at atanh ½.)
+        return semitones == 0 ? 0 : BarDrop * MathF.Tanh(semitones / BarHalf * 0.5493f);
     }
 
     /// <summary>Where along the neck (x) a note's tail is at <paramref name="t"/>: moved by the slide.</summary>
@@ -337,7 +357,7 @@ public sealed partial class HighwayView
     }
 
     /// <summary>Fret number and technique marks above an approaching gem.</summary>
-    private void Labels(in GuitarNote note, float x, float y, float z, double time)
+    private void Labels(in GuitarNote note, int index, float x, float y, float z, double time)
     {
         if (note.Time - time > 3.5) return;
         if (!Project(new Vector3(x, y + 0.2f, z), out var p, out var scale)) return;
@@ -348,19 +368,25 @@ public sealed partial class HighwayView
             note.Fret.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, px, white, face: 1);
         }
-        TechniqueMarks(note, p.X, p.Y - px * 1.05f, px);
+        TechniqueMarks(note, index, p.X, p.Y - px * 1.05f, px);
     }
 
     /// <summary>
     /// A note's technique marks stacked upward from <paramref name="y"/> (centre of the lowest row) over
     /// <paramref name="x"/> (the gem's face carries the rest, <see cref="GemFace"/>): a bend arrow with the amount ("full", "½"), a vibrato
-    /// wave, tremolo slashes. <paramref name="px"/>: the fret number's size.
+    /// wave, tremolo slashes, and the bar's mark on the note a use of the bar moves first (<see cref="BarMark"/>).
+    /// <paramref name="px"/>: the fret number's size.
     /// </summary>
-    private void TechniqueMarks(in GuitarNote note, float x, float y, float px)
+    private void TechniqueMarks(in GuitarNote note, int index, float x, float y, float px)
     {
         var size = px * 0.85f;
         var row = px * 0.95f;
         var thick = MathF.Max(1.5f, size * 0.12f);
+        if ((uint)index < (uint)_barMarks.Length && _barMarks[index] is >= 0 and var use)
+        {
+            BarMark(_bar.Uses[use], x, y, size, thick);
+            y -= row;
+        }
         if (note.MaxBend > 0)
         {
             var amount = NoteMarks.BendSteps(note.MaxBend);
@@ -401,5 +427,35 @@ public sealed partial class HighwayView
                 var tx = x + k * size * 0.28f;
                 _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, ViewColors.Mark);
             }
+    }
+
+    /// <summary>
+    /// The mark of a use of the bar: its shape drawn small (a droop and back for a dip, a droop that stays for a dive,
+    /// a rise for a pull, a wide wave for a shake, struck low for a pre-dive) and how far it goes (-1, +½), in the
+    /// bar's colour.
+    /// </summary>
+    private void BarMark(in BarUse use, float x, float y, float size, float thick)
+    {
+        var amount = NoteMarks.BarSteps(use.Depth);
+        var textWidth = _text.Font.Width(amount, size, 1);
+        float icon = size * 1.1f, gap = size * 0.12f, amp = size * 0.34f;
+        var left = x - (icon + gap + textWidth) / 2;
+        float px0 = left, py0 = y;
+        for (var i = 0; i <= 12; i++)
+        {
+            var t = i / 12f;
+            var v = use.Shape switch
+            {
+                BarShape.Vibrato => MathF.Sin(t * MathF.PI * 4) * 0.6f,
+                BarShape.Dive => -(float)Songs.Easing.Smooth(t * 1.6),
+                BarShape.Predive => -(float)Songs.Easing.Smooth((1 - t) * 1.6),
+                BarShape.Pull => MathF.Sin(t * MathF.PI),
+                _ => -MathF.Sin(t * MathF.PI),
+            };
+            float qx = left + icon * t, qy = y - v * amp;
+            if (i > 0) _shapes.Line(px0, py0, qx, qy, thick, ViewColors.Bar);
+            (px0, py0) = (qx, qy);
+        }
+        _text.Add(amount, left + icon + gap, y - size * 0.62f, size, ViewColors.Bar, face: 1);
     }
 }
