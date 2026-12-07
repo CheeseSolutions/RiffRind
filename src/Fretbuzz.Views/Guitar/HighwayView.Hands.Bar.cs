@@ -1,189 +1,290 @@
 using System.Numerics;
 using Fretbuzz.Body;
 using Fretbuzz.Charts.Guitar.Hands;
+using Fretbuzz.Songs;
 using Fretbuzz.Views.Body;
 
 namespace Fretbuzz.Views.Guitar;
 
+/// <summary>What <c>Shots --check</c> reads of the picking hand on the tremolo arm, in millimetres of hand, while it
+/// has it fully: how far the worst holding finger's surface is from the arm's (<see cref="Off"/>), how deep the worst
+/// bone of the hand is in the arm (<see cref="Through"/>), and how deep a holding finger is in the strings or the
+/// body's top (<see cref="InStrings"/>).</summary>
+public readonly record struct BarGripCheck(float Off, float Through, float InStrings);
+
 /// <summary>
-/// The tremolo bar and the picking hand on it (docs/whammy.md, "The hand on the bar"). The bar is the guitar's, built
-/// as a real arm is: screwed into the bridge behind the saddles past the highest string, a short riser out of the body,
-/// then a long arm lying over the body, a little away from it, across the strings toward the neck. It turns in its
-/// socket (the hand swings it round to where it wants it) and is pushed in toward the body for a dive, pulled out for
-/// a rise. It is in the picture only around the stretches the hand works it (<see cref="PluckPose.BarShown"/>), as
-/// the hands are. The hand reaches for it, its fist round the tip (a pick stays between thumb and index), or holds it
-/// with some fingers while it plays on, the arm swung round under them.
+/// The tremolo arm and the picking hand on it (docs/whammy.md, "The hand on the bar"). The arm is a real one
+/// (<see cref="TremoloArm"/>, <see cref="ViewOptions.TremoloArm"/>) screwed into a bridge past the highest string; it
+/// turns freely and pitches with the bridge as the song's bar goes (<see cref="PluckPose.BarPush"/>): one rule,
+/// whoever holds it. The hand holds it as a hand holds a rod, in the crook of curled fingers
+/// (<see cref="HandSolver.Wrap"/>): while it plays, the arm is swung in under the ring and the little finger
+/// (<see cref="PluckPose.BarHold"/>); with nothing to play, the same hand is carried onto the arm where it rests and
+/// closes on it (<see cref="PluckPose.Bar"/>). In the picture only around the stretches the hand works it
+/// (<see cref="PluckPose.BarShown"/>), with a hint of its bridge.
 /// </summary>
 public sealed partial class HighwayView
 {
-    /// <summary>The bar (millimetres at the picking hand's size): the riser out of the body, the arm over it, the arm's
-    /// radius, its tip's radius and length. [EST: a Strat's arm rises about 25 mm and reaches 110-130 mm, 5 mm thick,
-    /// with a 30 mm plastic tip; held while the hand picks, the tip ends under the little finger.]</summary>
-    private const float BarRiser = 24f, BarArm = 115f, BarRadius = 2.6f, BarTipRadius = 4.5f, BarTipLength = 30f;
-    /// <summary>The socket: this far along the strings toward the bridge from the pick (behind the saddles and the
-    /// bridge plate, about 110 mm at the hand's size: the arm held under the ring and little finger ends under them) and past the highest string (world units, strings; never below the floor), and how deep
-    /// the body's top lies below the strings (mm).</summary>
-    private const float BarSocketAlong = 2.2f, BarSocketPast = 1f, BarAboveFloor = 0.12f, BarBodyDepth = 10f;
-    /// <summary>At rest the arm points toward the neck, turned this far toward the low strings, and lifted this far off
-    /// the body (radians); held while the hand plays it is turned toward the fingers that hold it, at most
-    /// <see cref="BarHeldTurn"/> (it lies along the strings, tucked under the ring and little finger; the user's
-    /// photograph of a player). [EST: by eye.]</summary>
-    private const float BarRestTurn = 0.2f, BarLift = 0.1f, BarHeldTurn = 0.4f;
-    /// <summary>How far a whole dive tilts the arm in toward the body (radians; out for a rise), half of it at
-    /// <see cref="BarTiltHalf"/> semitones; held while the hand plays, the fingers push it this share of that.
-    /// [EST: a full dive moves a Strat arm's tip about 25 mm.]</summary>
-    private const float BarTilt = 0.22f, BarTiltHalf = 4f, BarHeldTilt = 0.35f;
-    /// <summary>The fist round the arm's tip (its little finger at the end, so it closes on the tip): how far apart the fingers are along it and how far past its middle the
-    /// fingertips wrap (millimetres of hand); how tightly fingers holding it while the hand plays curl round it.</summary>
-    private const float FistSpread = 17f, FistWrap = 9f;
-    private static readonly FingerAngles BarCurl = new() { Knuckle = 1.35f, Middle = 1.85f, End = 1.25f };
+    /// <summary>The socket from the pick (millimetres of hand): toward the bridge (a hand that holds the arm's end
+    /// picks over the neck pickup, as far from the socket as the arm reaches), past the highest string, and how deep
+    /// under the strings the bridge's plate lies. [EST: a Strat's hole is about 11 mm outside the high E's saddle.]</summary>
+    private const float BarSocketAlong = 170f, BarSocketPast = 11f, BarPlateDepth = 9f;
+    /// <summary>Nothing of the bar goes below the floor the strings stand on (world units).</summary>
+    private const float BarAboveFloor = 0.12f;
+    /// <summary>Where the arm rests when no hand has it: turned this far from the neck's way toward the low strings
+    /// (radians). [EST: swung in beside the high strings, where players leave it.]</summary>
+    private const float BarRestTurn = 0.08f;
+    /// <summary>While the bar is in the picture the picking hand comes this far into it (world units along the neck),
+    /// so that the bridge the arm is screwed into shows at the edge.</summary>
+    private const float BarIn = 2.9f;
+    /// <summary>A hand that has the arm turns this far over the strings about what it plays with (radians), its
+    /// fingers from along the strings toward across them (a finger closes round a rod it crosses, not one it lies
+    /// along), and rolls about it until the arm is in its fingers' crook, at most this far. [EST: by the grip's measures.]</summary>
+    private const float BarYaw = 0.3f, BarRollMost = 0.45f;
+    /// <summary>A hand has the arm by its end: the holding finger nearest the neck this far before it (millimetres), so
+    /// that the fingers that don't hold it are past it.</summary>
+    private const float BarEndClear = 5f;
+    /// <summary>A finger's crook, where a rod lies in a curled finger: against the pad of its first bone, this far
+    /// before the middle joint (millimetres); and how a finger is curled to have it there.</summary>
+    private const float CrookBefore = 6f;
+    private static readonly FingerAngles CrookCurl = new() { Knuckle = 0.7f, Middle = 1.3f, End = 0.9f };
+    /// <summary>The bridge's hint (millimetres of hand): how far the plate reaches from the socket toward the neck and
+    /// away from it, past the outer strings, and the saddles' length and radius.</summary>
+    private const float PlateAhead = 18f, PlateBehind = 14f, PlateBeside = 6f, SaddleLength = 12f, SaddleRadius = 2.6f;
 
-    private HandPlacement _barPlace;
-    /// <summary>The riser's top and which way the low strings are, this frame (set before the hands are drawn).</summary>
-    private Vector3 _barTop, _barBass;
-    /// <summary>Which way the arm points as the fingers that hold it while the hand plays have it (set while drawing the
-    /// hand), and how much they do.</summary>
-    private Vector3 _barHeldArm;
-    private float _barHeld;
+    private readonly Vector3[] _arm = new Vector3[TremoloArm.Points];
+    private Vector3 _barSocket, _barBass;
+    private float _barTurn, _barReach;
+    private int _barStrings;
+    /// <summary>How firmly each finger (index to little) has the arm this frame.</summary>
+    private Vector4 _barGrips;
+    private float _barOff;
 
-    /// <summary>For Shots --check: how far the farthest fingertip that holds the bar while the hand plays is from the
-    /// arm's surface (millimetres of hand, negative: pressed into it; NaN when no finger holds it).</summary>
-    public float BarOff { get; private set; } = float.NaN;
+    /// <summary>For Shots --check: the hand on the arm this frame (null: no hand has it fully).</summary>
+    public BarGripCheck? BarGrip { get; private set; }
 
-    /// <summary>The bar's socket (in the body), the top of its riser (out of it, on the hands' side of the strings) and
-    /// the way its arm points at rest, at the picking hand's <paramref name="pickX"/>. The strings stand on the floor:
-    /// nothing goes below it.</summary>
-    private (Vector3 Socket, Vector3 Top, Vector3 AtRest) BarPlace(int strings, float pickX, Vector3 bass, float scale)
+    private Vector3 ToNeck => new(-Mirror, 0, 0);
+
+    /// <summary>How far of its whole travel the bar is at <paramref name="semitones"/> (-1 a whole dive to 1), half of
+    /// it at <see cref="BarHalf"/> semitones: the one curve for the tails and the arm.</summary>
+    private static float BarTravel(float semitones) => MathF.Tanh(semitones / BarHalf * 0.5493f);
+
+    /// <summary>The bar's place this frame, at rest: its socket past the highest string toward the bridge from the
+    /// picking hand's <paramref name="pickX"/>.</summary>
+    private void PlaceBar(int strings, float pickX, Vector3 bass)
     {
-        var x = pickX + Mirror * BarSocketAlong;
-        var y = MathF.Max(BarAboveFloor, RowHeight(strings - 1 + BarSocketPast, strings, x));
-        var socket = new Vector3(x, y, LineZ(x, y)) + Front * (BarBodyDepth * scale);
-        return (socket, socket - Front * (BarRiser * scale), BarAim(BarRestTurn, bass));
+        var scale = PickingScale;
+        var x = pickX + Mirror * (BarSocketAlong * scale);
+        var edge = RowHeight(strings - 1, strings, x);
+        var y = MathF.Max(BarAboveFloor, edge - bass.Y * (BarSocketPast * scale));
+        (_barSocket, _barBass, _barStrings) = (new Vector3(x, y, LineZ(x, edge)) + Front * (BarPlateDepth * scale), bass, strings);
+        (_barTurn, _barGrips, _barOff, BarGrip) = (BarRestTurn, default, float.NaN, null);
+        BuildArm(_barTurn, _arm);
     }
 
-    /// <summary>The arm's way when turned <paramref name="turn"/> (radians) from the neck toward the low strings, lifted
-    /// off the body.</summary>
-    private Vector3 BarAim(float turn, Vector3 bass)
+    private void BuildArm(float turn, Span<Vector3> points) =>
+        TremoloArm.Build(Options.TremoloArm, _barSocket, ToNeck, _barBass, -Front, turn, -TremoloArm.FullPitch * BarTravel(_pickPose.BarPush), PickingScale, points);
+
+    /// <summary>Where a rod lies in the crooks of fingers <paramref name="from"/> to <paramref name="to"/> of a hand at
+    /// <paramref name="frame"/>, curled to hold it (<see cref="CrookCurl"/>, <see cref="CrookBefore"/>): their middle.</summary>
+    private Vector3 Crook(in PalmFrame frame, float cup, int from, int to)
     {
-        var flat = new Vector3(-Mirror * MathF.Cos(turn), 0, 0) + bass * MathF.Sin(turn);
-        return Vector3.Normalize(flat * MathF.Cos(BarLift) - Front * MathF.Sin(BarLift));
+        Span<Vector3> joints = stackalloc Vector3[4];
+        var sum = Vector3.Zero;
+        for (var f = from; f <= to; f++)
+        {
+            var axes = _hand.Axes(frame, f, cup);
+            HandAnatomy.Bend(axes, _hand.Bones(f), frame.Scale, CrookCurl, joints);
+            var bone = Vector3.Normalize(joints[1] - joints[0]);
+            var toward = HandAnatomy.Plane(axes, 0).Toward;
+            var pad = Vector3.Normalize(toward - Vector3.Dot(toward, bone) * bone);
+            sum += joints[1] - bone * (CrookBefore * frame.Scale) + pad * ((_hand.Bones(f).AtMiddle + Options.TremoloArm.Radius) * frame.Scale);
+        }
+        return sum / (to - from + 1);
     }
 
-    /// <summary>The arm turned toward <paramref name="at"/> from the riser's <paramref name="top"/>, as far as a
-    /// hand holding it turns it (<see cref="BarHeldTurn"/>).</summary>
-    private Vector3 BarToward(Vector3 top, Vector3 at, Vector3 bass)
-    {
-        var to = at - top;
-        var turn = MathF.Atan2(Vector3.Dot(to, bass), -Mirror * to.X);
-        return BarAim(Math.Clamp(turn, -BarHeldTurn, BarHeldTurn), bass);
-    }
+    private static PalmFrame Turned(in PalmFrame frame, Vector3 about, Quaternion q) =>
+        new(about + Vector3.Transform(frame.Wrist - about, q), Vector3.Transform(frame.Forward, q), Vector3.Transform(frame.Across, q),
+            Vector3.Transform(frame.Volar, q), frame.Scale);
 
-    /// <summary>The arm's way <paramref name="arm"/> tilted in toward the body by the hand's push
-    /// (<paramref name="push"/> semitones, negative down), <paramref name="share"/> of a whole tilt.</summary>
-    private Vector3 BarTilted(Vector3 arm, float push, float share)
+    /// <summary>
+    /// A hand takes the arm (docs/whammy.md): <paramref name="hold"/> while it plays, with fingers
+    /// <paramref name="first"/> to the little one; reaching for it (<see cref="_barReach"/>), with the middle, the ring
+    /// and the little finger. It turns across the arm (<see cref="BarYaw"/>) about what it plays with
+    /// (<paramref name="pivot"/>, which stays on its string), and while it plays it rolls about it until its fingers'
+    /// crook is as far off the strings as the arm is; the arm is swung in to it (<see cref="AimBar"/>) and the hand
+    /// goes along it to have it by its end; reaching, the hand goes to where the arm rests
+    /// (<paramref name="carry"/>: how far it went, the pivot with it).
+    /// </summary>
+    private PalmFrame TakeBar(PalmFrame frame, float cup, Vector3 pivot, int first, float hold, out Vector3 carry)
     {
-        var tilt = -BarTilt * share * MathF.Tanh(push / BarTiltHalf);
-        return Vector3.Normalize(arm * MathF.Cos(tilt) + Front * MathF.Sin(tilt));
+        var grip = MathF.Max(hold, _barReach);
+        frame = Turned(frame, pivot, Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(ToNeck, -_barBass)), BarYaw * grip));
+        float Off(Vector3 p) => (LineZ(p.X, p.Y) - p.Z) * _face;
+        var level = Off(Vector3.Lerp(_arm[TremoloArm.Hold], _arm[TremoloArm.Hold + 1], 0.7f));
+        var rolled = 0f;
+        for (var pass = 0; pass < 2 && hold > 0.001f; pass++)
+        {
+            var crook = Crook(frame, cup, first, 3);
+            var lever = crook - pivot;
+            var flat = lever - Front * Vector3.Dot(lever, Front);
+            if (flat.LengthSquared() < 1e-9f) break;
+            var axis = Vector3.Normalize(Vector3.Cross(Front, flat));
+            var rate = Vector3.Dot(Vector3.Cross(axis, lever), -Front);
+            var roll = Math.Clamp(rolled + (level - Off(crook)) / rate * hold, -BarRollMost, BarRollMost) - rolled;
+            (frame, rolled) = (Turned(frame, pivot, Quaternion.CreateFromAxisAngle(axis, roll)), rolled + roll);
+        }
+        var held = Crook(frame, cup, first, 3);
+        AimBar(held, hold);
+        carry = BarCarry(held, Crook(frame, cup, first, first), along: true) * (hold * (1 - _barReach))
+            + BarCarry(Crook(frame, cup, 1, 3), Crook(frame, cup, 1, 1), along: false) * _barReach;
+        return frame with { Wrist = frame.Wrist + carry };
     }
 
     /// <summary>
-    /// The hand's fist round the arm at <paramref name="grip"/> (the arm along <paramref name="arm"/>): the palm on
-    /// it from the hands' side, pressing toward the body, the four fingers wrapped round it toward the low strings, the
-    /// thumb over them (with a pick: between thumb and index, returned).
+    /// The arm swung to a hand that holds it while it plays (<paramref name="hold"/> 0 to 1): turned in its socket so
+    /// that its held stretch passes <paramref name="crook"/>, as seen along the riser (the turn is free; how far off
+    /// the body the stretch is there is the arm's own). Not held, it rests (<see cref="BarRestTurn"/>).
     /// </summary>
-    private Vector3 BarFist(Vector3 grip, Vector3 arm, Vector3 bass, float scale)
+    private void AimBar(Vector3 crook, float hold)
     {
-        var volar = Front;                                                                // the palm: onto the arm, toward the body
-        var forward = Vector3.Normalize(Vector3.Cross(arm, Front));                       // the fingers: across the arm
-        if (Vector3.Dot(forward, bass) < 0) forward = -forward;                           // (away from the forearm, which comes from below)
-        // Index to little finger: along the arm, the hand the right way round (a right hand for a right-handed
-        // player, mirrored for a left-handed one: as the other hands' frames are).
-        var across = Vector3.Normalize(Vector3.Cross(volar, forward));
-        var handed = Vector3.Dot(Vector3.Cross(forward, across), volar) * HandSide(bass);
-        if (handed < 0) across = -across;
-        var frame = new PalmFrame(default, forward, across, volar, scale);
-        // The middle finger's knuckle over the arm, a fingertip's depth off it.
-        var knuckle = grip - volar * ((BarTipRadius + 12f) * scale) - forward * (8f * scale);
-        frame = frame with { Wrist = knuckle - frame.Direction(_hand.KnuckleAt(1)) * scale };
-        var posture = new HandPosture { Cup = 0.6f };
+        Span<Vector3> rest = stackalloc Vector3[TremoloArm.Points];
+        TremoloArm.Build(Options.TremoloArm, _barSocket, ToNeck, _barBass, -Front, 0, 0, PickingScale, rest);
+        // (Where the stretch is as far from the riser as the crook: turning doesn't change that.)
+        Vector2 Flat(Vector3 p) => new(Vector3.Dot(p - _barSocket, ToNeck), Vector3.Dot(p - _barSocket, _barBass));
+        Vector2 from = Flat(rest[TremoloArm.Hold]), to = Flat(rest[TremoloArm.Hold + 1]), at = Flat(crook);
+        float lo = 0, hi = 1;
+        for (var i = 0; i < 12; i++)
+        {
+            var mid = (lo + hi) / 2;
+            if (Vector2.Lerp(from, to, mid).Length() < at.Length()) lo = mid; else hi = mid;
+        }
+        var on = Vector2.Lerp(from, to, lo);
+        var turn = MathF.Atan2(at.Y, at.X) - MathF.Atan2(on.Y, on.X);
+        _barTurn = float.Lerp(BarRestTurn, turn, (float)Easing.Smooth(hold));
+        BuildArm(_barTurn, _arm);
+    }
+
+    /// <summary>
+    /// How far a hand has to go to have the arm by its end (<see cref="BarEndClear"/>): its holding fingers' crook
+    /// (<paramref name="crook"/>, their middle) on the held stretch, the one nearest the neck
+    /// (<paramref name="first"/>: its crook) just before the end. A hand that plays goes only along the arm, which was
+    /// swung to it (<paramref name="along"/>); one that reaches for it goes to where it is.
+    /// </summary>
+    private Vector3 BarCarry(Vector3 crook, Vector3 first, bool along)
+    {
+        Vector3 from = _arm[TremoloArm.Hold], to = _arm[TremoloArm.Hold + 1], way = Vector3.Normalize(to - from);
+        var carry = from + way * (Vector3.Distance(from, to) - BarEndClear * PickingScale - Vector3.Dot(first - crook, way)) - crook;
+        if (!along) return carry;
+        var flat = way - Front * Vector3.Dot(way, Front);
+        return flat * (Vector3.Dot(carry, way) / flat.LengthSquared());
+    }
+
+    /// <summary>
+    /// The fingers of a hand at <paramref name="frame"/> close round the arm's held stretch, each as far as
+    /// <paramref name="grips"/> says (index to little finger, 0 to 1): <see cref="HandSolver.Wrap"/>, on the rod or,
+    /// where the finger is over it, on its tip.
+    /// </summary>
+    private void GripBar(in PalmFrame frame, ref HandPosture posture, Vector4 grips)
+    {
+        var shape = Options.TremoloArm;
+        var scale = frame.Scale;
+        Vector3 from = _arm[TremoloArm.Hold], to = _arm[TremoloArm.Hold + 1], along = Vector3.Normalize(to - from);
+        var length = Vector3.Distance(from, to);
+        _barGrips = grips;
         for (var f = 0; f < 4; f++)
         {
-            var along = (f - 1.5f) * FistSpread * scale;
-            var tip = grip + across * along + volar * (FistWrap * scale) - forward * (2f * scale);
-            HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, tip, out var angles, Vector3.Normalize(volar - forward));
-            posture[f] = angles;
-        }
-        var pickAt = grip - volar * ((BarTipRadius + 6f) * scale) - across * (FistSpread * 1.6f * scale);
-        HandSolver.Oppose(_hand, frame, pickAt, out posture.Thumb);
-        _barPlace = new(frame, posture, frame.Wrist - forward * (ArmShown * 1.3f * scale) - Front * (0.3f * ArmShown * scale), HandPlacement.PalmOpacity * 0.8f, default, default)
-        {
-            Grips = new(1, 1, 1, 1), ThumbGrips = 1,
-        };
-        return pickAt;
-    }
-
-    /// <summary>Which way round a picking hand's frame is (its fingers × index-to-little against its palm), as the
-    /// tapping hand has it: forward toward the nut, index to little away from the low strings, the palm onto the strings.</summary>
-    private float HandSide(Vector3 bass)
-    {
-        Vector3 forward = new(-Mirror, 0, 0), across = -bass, volar = Front;
-        return MathF.Sign(Vector3.Dot(Vector3.Cross(forward, across), volar));
-    }
-
-    /// <summary>
-    /// Fingers <paramref name="from"/> to 3 (0 index … 3 little) of a hand at <paramref name="frame"/> hold the arm as
-    /// far as <paramref name="held"/>: the arm is turned in its socket toward where they curl into the palm (as far as
-    /// a hand turns it, <see cref="BarToward"/>), pushed as the hand has it, and each finger reaches for it there and
-    /// hooks round it (<see cref="HandSolver.Touch"/>, as a fretting finger reaches its string). Sets
-    /// <see cref="_barHeldArm"/>.
-    /// </summary>
-    private void HoldBar(in PalmFrame frame, ref HandPosture posture, int from, float held, float scale)
-    {
-        _barHeld = held;
-        Span<Vector3> joints = stackalloc Vector3[4];
-        Span<Vector3> tucked = stackalloc Vector3[4];
-        var tuck = Vector3.Zero;
-        for (var f = from; f < 4; f++)
-        {
-            HandAnatomy.Bend(_hand.Axes(frame, f, posture.Cup), _hand.Bones(f), scale, BarCurl, joints);
-            tucked[f] = Vector3.Lerp(joints[1], joints[2], 0.5f);
-            tuck += tucked[f];
-        }
-        var arm = BarTilted(BarToward(_barTop, tuck / (4 - from), _barBass), _pickPose.BarPush, BarHeldTilt);
-        _barHeldArm = arm;
-        if (held <= 0.01f) return;
-        var length = (BarArm - BarTipRadius) * scale;
-        for (var f = from; f < 4; f++)
-        {
+            var grip = f switch { 0 => grips.X, 1 => grips.Y, 2 => grips.Z, _ => grips.W };
+            if (grip <= 0.01f) continue;
             var axes = _hand.Axes(frame, f, posture.Cup);
-            // Where the arm passes the tucked finger, and the finger's tip hooked just past it, coming at it from the
-            // knuckle's side.
-            var on = _barTop + arm * Math.Clamp(Vector3.Dot(tucked[f] - _barTop, arm), 0, length);
-            var side = on - axes.Knuckle;
-            side = Vector3.Normalize(side - arm * Vector3.Dot(side, arm));
-            HandSolver.Touch(_hand, f, axes, scale, on + side * ((BarRadius + 3f) * scale), out var hooked, side);
-            posture[f] = FingerAngles.Lerp(posture[f], hooked, held);
-            if (held < 0.99f) continue;
-            HandAnatomy.Bend(axes, _hand.Bones(f), scale, hooked, joints);
-            var rel = joints[3] - _barTop;
-            var off = (rel - arm * Vector3.Dot(rel, arm)).Length() / scale - BarRadius - _hand.Bones(f).AtTip;
-            BarOff = float.IsNaN(BarOff) ? off : MathF.Max(BarOff, off);
+            // (Where along the stretch the finger is: by its crook.)
+            var over = Vector3.Dot(Crook(frame, posture.Cup, f, f) - from, along);
+            var radius = (length - over < shape.TipLength * scale ? shape.TipRadius : shape.Radius) * scale;
+            // (A finger before the held stretch has the leg that leads to it.)
+            var (on, way) = over < 0 ? (_arm[TremoloArm.Hold - 1], Vector3.Normalize(from - _arm[TremoloArm.Hold - 1])) : (from, along);
+            var wrapped = HandSolver.Wrap(_hand, f, axes, scale, on, way, radius, 0, out var gap);
+            posture[f] = FingerAngles.Lerp(posture[f], wrapped, grip);
+            if (grip < 0.99f) continue;
+            // (A finger past the arm's end holds nothing, however near the line through the arm it is.)
+            var off = MathF.Max(gap, MathF.Max(-over - Vector3.Distance(_arm[TremoloArm.Hold - 1], from), over - length)) / scale;
+            _barOff = float.IsNaN(_barOff) ? off : MathF.Max(_barOff, off);
         }
     }
 
-    /// <summary>The bar: its riser from the socket out of the body, the arm from the riser's top along
-    /// <paramref name="arm"/> and its tip, in the picture as far as <paramref name="shown"/>.</summary>
-    private void DrawBar(Vector3 socket, Vector3 top, Vector3 arm, float scale, float shown)
+    /// <summary>For Shots --check, from the picking hand's joints as drawn (<see cref="_joints"/>): see <see cref="BarGripCheck"/>.</summary>
+    private void CheckBar()
+    {
+        if (float.IsNaN(_barOff)) return;
+        var scale = PickingScale;
+        var shape = Options.TremoloArm;
+        float through = float.NegativeInfinity, inStrings = float.NegativeInfinity;
+        void Bone(Vector3 a, Vector3 b, float radius)
+        {
+            for (var k = 1; k + 1 < TremoloArm.Points; k++)
+            {
+                var rod = (k + 1 == TremoloArm.Points - 1 && shape.TipLength > 0 ? MathF.Max(shape.Radius, shape.TipRadius * 0.5f) : shape.Radius) * scale;
+                through = MathF.Max(through, (radius * scale + rod - TremoloArm.Apart(a, b, _arm[k], _arm[k + 1])) / scale);
+            }
+        }
+        for (var f = 0; f < 4; f++)
+        {
+            ref readonly var bones = ref _hand.Bones(f);
+            var at = HandAnatomy.Knuckle(f);
+            Bone(_joints[at], _joints[at + 1], (bones.AtKnuckle + bones.AtMiddle) / 2);
+            Bone(_joints[at + 1], _joints[at + 2], (bones.AtMiddle + bones.AtEnd) / 2);
+            Bone(_joints[at + 2], _joints[at + 3], (bones.AtEnd + bones.AtTip) / 2);
+            Bone(_joints[HandAnatomy.Finger(f)], _joints[at], _hand.PalmHalf);
+            var grip = f switch { 0 => _barGrips.X, 1 => _barGrips.Y, 2 => _barGrips.Z, _ => _barGrips.W };
+            if (grip < 0.99f) continue;
+            // (The strings, where the finger is over them; beside them the body's top, as deep as the bridge's plate.)
+            for (var k = 1; k < 4; k++)
+            {
+                var p = _joints[at + k];
+                var radius = k == 1 ? bones.AtMiddle : k == 2 ? bones.AtEnd : bones.AtTip;
+                var beside = (RowHeight(_barStrings - 1, _barStrings, p.X) - p.Y) * _barBass.Y / scale;
+                var floor = beside > PlateBeside ? BarPlateDepth : 0;
+                inStrings = MathF.Max(inStrings, (p.Z - LineZ(p.X, p.Y)) * _face / scale + radius - floor);
+            }
+        }
+        ref readonly var thumb = ref _hand[HandAnatomy.Thumb];
+        Bone(_joints[HandAnatomy.ThumbKnuckle], _joints[HandAnatomy.ThumbEnd], (thumb.AtMiddle + thumb.AtEnd) / 2);
+        Bone(_joints[HandAnatomy.ThumbEnd], _joints[HandAnatomy.ThumbTip], (thumb.AtEnd + thumb.AtTip) / 2);
+        BarGrip = new(_barOff, through, inStrings);
+    }
+
+    /// <summary>The arm, and a hint of the bridge it is screwed into (a plain plate with a saddle per string), in the
+    /// picture as far as <paramref name="shown"/>.</summary>
+    private void DrawBar(float shown)
     {
         var alpha = shown * _handPresence;
         if (alpha <= 0.01f) return;
-        var color = ViewColors.BarArm with { W = ViewColors.BarArm.W * alpha };
-        var end = top + arm * (BarArm * scale);
-        var tipFrom = end - arm * (BarTipLength * scale);
-        // (The nut it is screwed in with, the riser, its bend into the arm, the arm, the tip.)
-        _handMarks.Add(socket, BarRadius * 2f * scale, socket - Front * (4f * scale), BarRadius * 2f * scale, color);
-        _handMarks.Add(socket, BarRadius * scale, top, BarRadius * scale, color);
-        _handMarks.Add(top, BarRadius * scale, tipFrom, BarRadius * scale, color);
-        _handMarks.Add(tipFrom, BarTipRadius * scale, end, BarTipRadius * scale, ViewColors.BarTip with { W = ViewColors.BarTip.W * alpha });
+        var shape = Options.TremoloArm;
+        var scale = PickingScale;
+        Vector4 metal = ViewColors.BarArm with { W = ViewColors.BarArm.W * alpha }, tip = ViewColors.BarTip with { W = ViewColors.BarTip.W * alpha },
+            plate = ViewColors.BarPlate with { W = ViewColors.BarPlate.W * alpha };
+        // The plate: from past the highest string, where the socket is, to past the lowest; a saddle under each string.
+        float ahead = _barSocket.X - Mirror * (PlateAhead * scale), behind = _barSocket.X + Mirror * (PlateBehind * scale);
+        var deep = Front * (BarPlateDepth * scale);
+        Vector3 Corner(float x, float row, float past)
+        {
+            var y = RowHeight(row, _barStrings, x) + _barBass.Y * (past * scale);
+            return new Vector3(x, y, LineZ(x, RowHeight(row, _barStrings, x))) + deep;
+        }
+        float low = -PlateBeside, high = -(BarSocketPast + PlateBeside);
+        Vector3 a = Corner(ahead, 0, -low), b = Corner(behind, 0, -low), c = Corner(behind, _barStrings - 1, high), d = Corner(ahead, _barStrings - 1, high);
+        _barPlate.Add(a, b, c, plate);
+        _barPlate.Add(a, c, d, plate);
+        for (var s = 0; s < _barStrings; s++)
+        {
+            Vector3 front = Corner(ahead + Mirror * (3 * scale), s, 0), back = Corner(ahead + Mirror * ((3 + SaddleLength) * scale), s, 0);
+            var lift = -Front * ((BarPlateDepth - SaddleRadius) * 0.6f * scale);
+            _barBatch.Add(front + lift, SaddleRadius * scale, back + lift * 0.5f, SaddleRadius * scale, metal);
+        }
+        // The arm: a collar where it is screwed in, the rod along its line, its tip.
+        _barBatch.Add(_arm[0], shape.Radius * 1.9f * scale, _arm[0] - Front * (3f * scale), shape.Radius * 1.9f * scale, metal);
+        for (var k = 0; k + 1 < TremoloArm.Points; k++) _barBatch.Add(_arm[k], shape.Radius * scale, _arm[k + 1], shape.Radius * scale, metal);
+        if (shape.TipLength <= 0) return;
+        var end = _arm[TremoloArm.Points - 1];
+        var back2 = end - Vector3.Normalize(end - _arm[TremoloArm.Hold]) * (shape.TipLength * scale);
+        _barBatch.Add(back2, shape.TipRadius * scale, end, shape.TipRadius * scale, tip);
     }
 }

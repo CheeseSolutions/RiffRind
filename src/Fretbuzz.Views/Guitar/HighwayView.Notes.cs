@@ -325,7 +325,7 @@ public sealed partial class HighwayView
     {
         var semitones = (float)_bar.At(t);
         // (tanh is half way at atanh ½.)
-        return semitones == 0 ? 0 : BarDrop * MathF.Tanh(semitones / BarHalf * 0.5493f);
+        return semitones == 0 ? 0 : BarDrop * BarTravel(semitones);
     }
 
     /// <summary>Where along the neck (x) a note's tail is at <paramref name="t"/>: moved by the slide.</summary>
