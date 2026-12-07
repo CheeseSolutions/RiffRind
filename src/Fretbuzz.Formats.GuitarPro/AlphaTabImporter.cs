@@ -135,6 +135,7 @@ public static partial class AlphaTabImporter
         // Where each alphaTab note ended up, per played occurrence (for ties): bar occurrence + note → index.
         var placed = new Dictionary<(int Occurrence, AtNote Note), int>();
         var occurrenceOfBar = new Dictionary<int, int>();
+        var bar = new List<BendPoint[]>();
 
         for (var o = 0; o < bars.Count; o++)
         {
@@ -145,10 +146,14 @@ public static partial class AlphaTabImporter
             foreach (var voice in staff.Bars[barIndex].Voices)
             foreach (var beat in voice.Beats)
             {
-                if (beat.IsRest || beat.Notes.Count == 0) continue;
                 var startTick = lookup.Start + beat.PlaybackStart;
                 var start = clock.Seconds(startTick);
                 var length = clock.Seconds(startTick + beat.PlaybackDuration) - start;
+                // The tremolo bar: the beat's curve, across the beat as a bend's is across its note (it moves whatever
+                // rings, a rest's ringing notes too). The part's bar joins the beats' curves (GuitarBar).
+                if (beat.WhammyBarPoints is { Count: > 0 } whammy)
+                    bar.Add([.. whammy.Select(p => new BendPoint(start + p.Offset / 60.0 * length, p.Value / 2.0))]);
+                if (beat.IsRest || beat.Notes.Count == 0) continue;
                 var beatNotes = new List<int>();
                 foreach (var n in beat.Notes)
                 {
@@ -193,6 +198,7 @@ public static partial class AlphaTabImporter
         // Sort by time; chord indices point into the chord list, which is already in time order per voice.
         var order = notes.Select((n, i) => (n, i)).OrderBy(x => x.n.Time).ThenBy(x => x.n.String).ToList();
         track.Notes = [.. order.Select(x => x.n)];
+        track.Bar = new GuitarBar(bar);
         var chordOrder = chords.Select((c, i) => (c, i)).OrderBy(x => x.c.Time).ToList();
         var remap = new int[chords.Count];
         for (var k = 0; k < chordOrder.Count; k++) remap[chordOrder[k].i] = k;

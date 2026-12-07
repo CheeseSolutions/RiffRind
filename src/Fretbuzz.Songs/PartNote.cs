@@ -48,6 +48,12 @@ public readonly record struct PartNote(double Time, double Length)
     public double MaxBend { get; init; }
     /// <summary>How far it is bent when struck, semitones (0: not).</summary>
     public double PreBend { get; init; }
+    /// <summary>
+    /// The tremolo bar over the note (a guitar's <see cref="Guitar.GuitarBar"/>), semitones from the written pitch,
+    /// negative down: from the attack to the end, null when the bar rests throughout. Apart from <see cref="Bend"/>:
+    /// a bend is the string pushed, the bar moves every string.
+    /// </summary>
+    public BendPoint[]? Bar { get; init; }
 
     public bool Is(NoteTraits trait) => (Traits & trait) != 0;
     public double End => Time + Length;

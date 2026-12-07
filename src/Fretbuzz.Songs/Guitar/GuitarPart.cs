@@ -23,6 +23,8 @@ public sealed class GuitarPart : Part
     public List<ShapeSpan> ShapeSpans { get; set; } = [];
     /// <summary>Notes per difficulty level (Rocksmith); empty when the source has only the full chart.</summary>
     public List<List<GuitarNote>> Levels { get; set; } = [];
+    /// <summary>The tremolo bar over the part (<see cref="GuitarBar.None"/>: the source has none).</summary>
+    public GuitarBar Bar { get; set; } = GuitarBar.None;
 
     public int StringCount => Tuning.Length;
     public override int NoteCount => Notes.Count;
@@ -80,6 +82,7 @@ public sealed class GuitarPart : Part
                 Bend = n.Bend,
                 MaxBend = n.MaxBend,
                 PreBend = n.PreBend,
+                Bar = Bar.Over(n.Time, Math.Max(n.Time + Part.Together, n.Time + n.Sustain)),
             };
         }
         return heard;
@@ -112,7 +115,7 @@ public sealed class GuitarPart : Part
         };
         return RetimedInto(new GuitarPart
         {
-            Tuning = Tuning, Capo = Capo, Shapes = Shapes, Kind = Kind,
+            Tuning = Tuning, Capo = Capo, Shapes = Shapes, Kind = Kind, Bar = Bar.Retimed(to.Time),
             Notes = [.. Notes.Select(Note)],
             Chords = [.. Chords.Select(c => c with { Time = to.Time(c.Time), Sustain = to.Span(c.Time, c.Sustain) })],
             HandPositions = [.. HandPositions.Select(h => h with { Time = to.Time(h.Time) })],
@@ -136,20 +139,37 @@ public sealed class GuitarPart : Part
     };
 
     /// <summary>
-    /// The pitch a note sounds at its attack (MIDI): natural harmonics at their node, pre-bends bent. Null when it has
-    /// none to speak of (dead notes, pinch harmonics, unknown harmonic nodes).
+    /// The pitch a note sounds before bends and the bar (MIDI): a natural harmonic's node, else the fretted pitch.
+    /// Null when it has none to speak of (dead notes, pinch harmonics, unknown harmonic nodes).
+    /// </summary>
+    public int? SoundingPitch(in GuitarNote n)
+    {
+        if (n.String >= Tuning.Length || n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic)) return null;
+        if (!n.Has(Technique.Harmonic)) return Pitch(n);
+        var interval = HarmonicInterval(n.Fret);
+        return interval < 0 ? null : Tuning[n.String] + interval;
+    }
+
+    /// <summary>
+    /// The pitch a note sounds at its attack (MIDI): <see cref="SoundingPitch"/>, pre-bends bent and a pre-dive down
+    /// (the bar away from rest when it is struck). Null when it has none to speak of.
     /// </summary>
     public int? AttackPitch(in GuitarNote n)
     {
-        if (n.String >= Tuning.Length || n.Has(Technique.Mute) || n.Has(Technique.PinchHarmonic)) return null;
-        if (n.Has(Technique.Harmonic))
-        {
-            var interval = HarmonicInterval(n.Fret);
-            return interval < 0 ? null : Tuning[n.String] + interval;
-        }
-        var pitch = Pitch(n);
-        // A pre-bend sounds bent from the attack.
-        if (n.PreBent) pitch += (int)Math.Round(n.PreBend);
-        return pitch;
+        if (SoundingPitch(n) is not { } pitch) return null;
+        if (n.PreBent && !n.Has(Technique.Harmonic)) pitch += (int)Math.Round(n.PreBend);
+        return pitch + (int)Math.Round(Bar.At(n.Time));
+    }
+
+    /// <summary>
+    /// Semitones away from the fretted pitch that <paramref name="note"/> sounds at <paramref name="time"/>: its bend,
+    /// its slide and its vibrato (from the attack on: the string is struck where it is) and the bar. The one pitch
+    /// rule of a guitar note: the synth plays it and the views draw its parts.
+    /// </summary>
+    public double OffsetAt(in GuitarNote note, double time)
+    {
+        var offset = Bar.At(time);
+        if (time >= note.Time) offset += note.BendAt(time) + note.FretAt(time) - note.Fret + GuitarNote.VibratoDepth * note.VibratoAt(time);
+        return offset;
     }
 }
