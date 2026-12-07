@@ -32,7 +32,7 @@ internal sealed class LookScreen : IScreen
     private readonly string _profileId;
     private readonly string? _gearId;
     private readonly ChartViewsPanel _views;
-    private readonly string[] _facings, _passages, _necks, _hands, _styles;
+    private readonly string[] _facings, _passages, _necks, _hands, _styles, _arms;
     private GuitarChart? _chart;
     private PlayedBy? _played;
     private int _strings, _passage;
@@ -50,6 +50,7 @@ internal sealed class LookScreen : IScreen
         _hands = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
         _styles = [.. Music.Guitar.FingeringStyle.All.Select(s => shell.T("look.style." + s.Id))];
         _passages = [shell.T("look.passage.all"), .. DemoChart.Scenes.Select(s => shell.T("look.passage." + s.Id))];
+        _arms = [.. TremoloArmShape.All.Select(a => shell.T("look.neck.arm." + a.Id))];
         _necks = [.. NeckShape.Presets.Select(p => shell.T(p.Id == "flat" ? "look.neck.flatboard" : "look.neck." + p.Id)), shell.T("look.neck.custom")];
     }
 
@@ -222,6 +223,9 @@ internal sealed class LookScreen : IScreen
         }
         var widening = neck.FretWidening * 100;
         if (ui.Slider(_shell.T("look.neck.frets.wide"), ref widening, 0, 100, 25, "0", "%")) Set(neck with { FretWidening = widening / 100 });
+
+        var arm = Necks.ArmIndex(neck);
+        if (ui.Dropdown(_shell.T("look.neck.arm"), ref arm, _arms)) Set(neck with { TremoloArm = TremoloArmShape.All[arm].Id });
 
         // The measures: a preset's own (to read), or the custom neck's (to change).
         var shown = neck.IsCustom ? neck : Measured(neck);

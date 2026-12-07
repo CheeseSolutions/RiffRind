@@ -44,6 +44,11 @@ public sealed record NeckSettings
     /// highway (wider, narrowing less up the neck).</summary>
     public float FretWidening { get; set; }
 
+    /// <summary>The tremolo arm the gear has (<c>Fretbuzz.Views.Guitar.TremoloArmShape</c>'s id): drawn where a part
+    /// uses the bar.</summary>
+    public string TremoloArm { get; set; } = DefaultTremoloArm;
+    public const string DefaultTremoloArm = "strat";
+
     public bool IsCustom => Preset == Custom;
 
     /// <summary>Repairs what a hand-edited file put out of range.</summary>
