@@ -895,3 +895,9 @@ thumb hooks fully and the forearm turns as far as it may (`BendTurnMost`), with 
 and back in the 0.1 s before the index plays the 12th fret. It stands out because the bend 0.4 s before it (17th
 fret, past the heel: `Grip.High`) is made without the turn. The user: "makes perfect sense"; left as it is.
 
+## The bar (2026-12-07)
+
+The picking hand works the tremolo bar: reached for between strokes (its fist round the bar's end), or held by some
+fingers while it plays on (ring and little finger with a pick, the little finger with the fingers), planned in
+`Plucking.Bar.cs`; the bar is drawn as the hands are, only around the stretches it is used. `docs/whammy.md` has the
+model, the rules and the test songs.

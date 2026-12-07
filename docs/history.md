@@ -88,3 +88,10 @@ each key's own depth. `docs/keyboard-hands.md` §6 has the cause and the numbers
 finger past the frame as far as the hand reaches (no hop 12 → 13 → 12), and the fretting hand's fit is turned
 between the braced and the open hand while the thumb's brace comes or goes (it flipped in one frame).
 `docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Seen by the user in play: "Looks great!"
+
+**The tremolo bar** built on `whammy` (2026-12-07), asked for and planned with the user (the bar from Guitar Pro
+tabs in every view; the picking hand reaches for it or holds it while it plays, with a pick and with the fingers;
+the bar drawn like the hands, only where it is used, at the bridge; test songs the user downloaded):
+`docs/whammy.md`. One curve per part (`GuitarBar`), heard by the synth, drawn on the highway and the tab, judged,
+counted for Learn (P10.4 uses it). GP3 files carry no bar (alphaTab drops it). **Seen in stills only; not heard, not
+played, not judged against a take.**
