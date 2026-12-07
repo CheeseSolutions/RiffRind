@@ -15,6 +15,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     private readonly List<ChordShape> _shapes = [];
     private readonly List<Chord> _chords = [];
     private readonly List<GuitarNote> _backing = [];
+    private readonly List<BendPoint[]> _bar = [];
     private PartScale? _scale;
     private int _capo;
     private double _last;
@@ -70,6 +71,17 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
             Bend = [.. points.Select(p => new BendPoint(start + p.Beat * SecondsPerBeat, p.Semitones))],
             MaxBend = points.Max(p => p.Semitones),
         });
+    }
+
+    /// <summary>
+    /// The tremolo bar over the last note (and whatever rings with it): <paramref name="points"/> are (beats after its
+    /// start, semitones, negative down), eased between, as a chart writes them. A dip: (0.5, 0), (0.75, -1), (1, 0).
+    /// </summary>
+    public GuitarChartBuilder Bar(params (double Beat, double Semitones)[] points)
+    {
+        var start = Time(_lastBeat);
+        _bar.Add([.. points.Select(p => new BendPoint(start + p.Beat * SecondsPerBeat, p.Semitones))]);
+        return Last(n => n);
     }
 
     /// <summary>The last note slides to <paramref name="fret"/> over its tail (<paramref name="unpitched"/>: to nowhere in particular, an unpitched slide).</summary>
@@ -230,6 +242,7 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
             HandPositions = [.. _hands.OrderBy(h => h.Time)],
             Scale = _scale,
             Capo = _capo,
+            Bar = new GuitarBar(_bar),
         };
         var last = _backing.Count > 0 ? Math.Max(_last, _backing.Max(n => n.Time + n.Sustain) / SecondsPerBeat - CountIn) : _last;
         var bars = (int)Math.Ceiling((last + 0.001) / BeatsPerBar) + CountInBars + 1;

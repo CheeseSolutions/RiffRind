@@ -7,8 +7,8 @@ using static Fretbuzz.Learn.Lessons.Common;
 namespace Fretbuzz.Learn.Lessons;
 
 /// <summary>
-/// Technique unit 10: tapping, fret-hand tapping, sweep picking, the whammy bar (docs/learn.md §4, P10). The bar has no
-/// chart flag: its lesson only reads and listens.
+/// Technique unit 10: tapping, fret-hand tapping, sweep picking, the whammy bar (docs/learn.md §4, P10). The bar is in
+/// Guitar Pro tabs (not in Rocksmith charts): its lesson reads, listens and watches the ghost hand work it.
 /// </summary>
 internal static class P10
 {
@@ -275,25 +275,37 @@ internal static class P10
         Song Bar(params (double Beat, double Semitones)[] points)
         {
             var p = b.Guitar.Phrase(80);
-            p.Note(0, s, 7, 5, -1, Stroke.Down).Bend(points);
+            p.Note(0, s, 7, 5, -1, Stroke.Down).Bar(points);
             return b.Sound(p);
         }
         var shake = Enumerable.Range(0, 12).Select(k => (0.5 + k * 0.3, k % 2 == 0 ? -0.5 : 0.0)).Prepend((0.0, 0.0)).ToArray();
+        // To watch: a dip on a ringing note (time to reach for the bar), a dip on every picked note (held while the
+        // pick plays on), a dive (reached for again).
+        var watch = c.Chart(80);
+        watch.Note(0, s, 7, 4, -1, Stroke.Down).Bar((1, 0), (1.5, -1), (2, 0));
+        for (var k = 0; k < 8; k++)
+            watch.Note(4 + k * 0.5, s, k % 2 == 0 ? 7 : 9, 0.5, -1, k % 2 == 0 ? Stroke.Down : Stroke.Up).Bar((0, 0), (0.15, -1), (0.35, 0));
+        watch.Note(10, s, 5, 4, -1, Stroke.Down).Bar((0.5, 0), (2, -12), (3.5, 0));
         return
         [
             b.Read("what", "If your guitar has a bar",
                 "A whammy bar (tremolo arm) tilts the bridge: pushing it slackens every string at once and the pitch falls, pulling " +
                 "it (on a floating bridge) raises it. Unlike a bend it moves the whole chord, down as far as the strings go slack.\n\n" +
-                "Charts don't mark the bar, so Fretbuzz can't show or check it: this lesson only describes it. On a {instrument} " +
-                "without a bar, skip it."),
+                "Guitar Pro tabs write it as \"w/bar\" with how far it goes; Rocksmith charts don't mark it. On a {instrument} " +
+                "without a bar, skip this lesson."),
             b.Read("moves", "What it does",
                 "A dip: a quick push and back, on the beat, for a hiccup in a note. A dive: a long push down to slack strings and " +
                 "a slow return, often from a harmonic. Bar vibrato: small, even pushes, wider and smoother than finger vibrato.\n\n" +
                 "Hold the bar between the picking hand's fingers so the hand still picks, and come back to pitch: a guitar that " +
                 "comes back flat has strings slipping, or a bridge that needs setting up."),
-            b.Listen("hear", "Three moves",
-                "Bends down stand in for the bar here (the synthesized guitar has no bridge): a dip, a dive and bar vibrato.",
+            b.Listen("hear", "Three moves", "A dip, a dive and bar vibrato.",
                 [("dip", "A dip: down a half step and back", Bar((0.5, 0), (0.75, -1), (1, 0))), ("dive", "A dive: down an octave and slowly back", Bar((0.25, 0), (2, -12), (4.5, 0))), ("vibrato", "Bar vibrato: even pushes", Bar(shake))]),
+            b.Watch("watch", "The hand on the bar",
+                "The tail drops with the pitch, and the mark over the note says how far. First a dip on a ringing note: the " +
+                "picking hand has time, so it leaves the strings and takes the bar. Then a dip on every picked note: there is " +
+                "no time to let go, so the ring and little finger hold the bar while the pick plays on. Last a dive down an " +
+                "octave, reached for again.",
+                b.Exercise(watch, View)),
         ];
     }
 }
