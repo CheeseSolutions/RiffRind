@@ -57,10 +57,14 @@ them), how the picking hand works it, by the times of its attacks and the one mo
 | Hold | an attack while the bar moves, or no time to get there and back | ring and little finger round the bar, the pick plays on (Van Halen) | the little finger round the bar, thumb, index, middle and ring pluck on (Jeff Beck) |
 
 `PluckPose.Bar` (the fist), `BarHold` (fingers on it while playing), `BarPush` (where the hand has it, semitones) and
-`BarShown` (the bar's presence). The bar is drawn as the hands are (`HighwayView.Hands.Bar.cs`): in its socket at the
-bridge, past the highest string and out toward the player, only around the stretches the hand works it (in 0.6 s
-before, out 0.6 s after); held while the hand plays, it is swung round to the fingers that hold it. Pushed down it
-swings toward the body and down the picture.
+`BarShown` (the bar's presence). The bar is drawn as a real arm is built (`HighwayView.Hands.Bar.cs`; first drawn as a
+stick out of the bridge, which the user called "a stick conveniently sticking up"): screwed into the body behind the
+saddles, past the highest string; a short riser out of the body (24 mm), then a long arm (130 mm, a 30 mm tip) lying
+over the body a little off it, across the strings toward the neck. It turns in its socket and tilts in toward the body
+for a dive (out for a rise; 0.22 rad for a whole dive, half of it at 4 semitones). Reached for, the fist closes on the
+tip at the arm's resting turn, palm toward the body, and pushes it in; held while the hand plays, the arm is swung
+round under the holding fingers and they push it a little (a third of the tilt). In the picture only around the
+stretches the hand works it (in 0.6 s before, out 0.6 s after). Sizes at the picking hand's scale. [EST: by eye.]
 
 Simplifications: the fingers hold never needs the ring finger, so the fingers' plan is not told about it; the bar's
 push in a hold moves the bar a little, not the hand; a bass with a bar is handled the same way (none in the songs).

@@ -6,26 +6,31 @@ using Fretbuzz.Views.Body;
 namespace Fretbuzz.Views.Guitar;
 
 /// <summary>
-/// The tremolo bar and the picking hand on it (docs/ghost-hands.md, "The bar"). The bar is the guitar's: it sits in its
-/// socket at the bridge, past the highest string, and is in the picture only around the stretches the hand works it
-/// (<see cref="PluckPose.BarShown"/>), as the hands are. Pushed down it swings toward the guitar's body, pulled up
-/// away from it. The hand reaches for it, its fist round the bar's end (a pick stays between thumb and index), or
-/// holds it with some fingers while it plays on, the bar swung round to them.
+/// The tremolo bar and the picking hand on it (docs/whammy.md, "The hand on the bar"). The bar is the guitar's, built
+/// as a real arm is: screwed into the bridge behind the saddles past the highest string, a short riser out of the body,
+/// then a long arm lying over the body, a little away from it, across the strings toward the neck. It turns in its
+/// socket (the hand swings it round to where it wants it) and is pushed in toward the body for a dive, pulled out for
+/// a rise. It is in the picture only around the stretches the hand works it (<see cref="PluckPose.BarShown"/>), as
+/// the hands are. The hand reaches for it, its fist round the tip (a pick stays between thumb and index), or holds it
+/// with some fingers while it plays on, the arm swung round under them.
 /// </summary>
 public sealed partial class HighwayView
 {
-    /// <summary>The bar (millimetres of hand at the picking hand's size): its length, the arm's radius, its tip's
-    /// radius and length. [EST: a Strat's arm is about 150 mm, 5 mm thick, with a plastic tip; drawn shorter, as the
-    /// picking hand is drawn smaller: a sign at the picture's edge.]</summary>
-    private const float BarLength = 95f, BarRadius = 2.6f, BarTipRadius = 5.5f, BarTipLength = 22f;
-    /// <summary>How far a whole dive (or pull) swings the bar's end toward the body (away from it), at most, as a share
-    /// of its length; half of that at <see cref="BarSwingHalf"/> semitones. Held while the hand plays, the fingers
-    /// push it less far (<see cref="BarHeldSwing"/>). [EST: by eye.]</summary>
-    private const float BarSwing = 0.35f, BarSwingHalf = 4f, BarHeldSwing = 0.08f;
-    /// <summary>The socket: this far along the strings past the pick toward the bridge, this far past the highest
-    /// string (strings; never below the floor) and behind the strings' plane (world units).</summary>
-    private const float BarSocketAlong = 0.7f, BarSocketPast = 0.6f, BarSocketBehind = 0.08f, BarAboveFloor = 0.12f;
-    /// <summary>The fist round the bar's end: how far apart the fingers are along it and how far behind its middle the
+    /// <summary>The bar (millimetres at the picking hand's size): the riser out of the body, the arm over it, the arm's
+    /// radius, its tip's radius and length. [EST: a Strat's arm rises about 25 mm and reaches about 130 mm, 5 mm thick,
+    /// with a 30 mm plastic tip.]</summary>
+    private const float BarRiser = 24f, BarArm = 130f, BarRadius = 2.6f, BarTipRadius = 4.5f, BarTipLength = 30f;
+    /// <summary>The socket: this far along the strings toward the bridge from the pick and past the highest string
+    /// (world units, strings; never below the floor), and how deep the body's top lies below the strings (mm).</summary>
+    private const float BarSocketAlong = 0.7f, BarSocketPast = 1f, BarAboveFloor = 0.12f, BarBodyDepth = 10f;
+    /// <summary>At rest the arm points toward the neck, turned this far toward the low strings, and lifted this far off
+    /// the body (radians). [EST: by eye, as an arm hangs over the strings.]</summary>
+    private const float BarRestTurn = 0.5f, BarLift = 0.1f;
+    /// <summary>How far a whole dive tilts the arm in toward the body (radians; out for a rise), half of it at
+    /// <see cref="BarTiltHalf"/> semitones; held while the hand plays, the fingers push it this share of that.
+    /// [EST: a full dive moves a Strat arm's tip about 25 mm.]</summary>
+    private const float BarTilt = 0.22f, BarTiltHalf = 4f, BarHeldTilt = 0.35f;
+    /// <summary>The fist round the arm's tip (its little finger at the end, so it closes on the tip): how far apart the fingers are along it and how far past its middle the
     /// fingertips wrap (millimetres of hand); how tightly fingers holding it while the hand plays curl round it.</summary>
     private const float FistSpread = 17f, FistWrap = 9f;
     private static readonly FingerAngles BarCurl = new() { Knuckle = 1.35f, Middle = 1.85f, End = 1.25f };
@@ -35,59 +40,55 @@ public sealed partial class HighwayView
     private Vector3 _barHeldAt;
     private float _barHeld;
 
-    /// <summary>The bar's socket and the way its arm points at rest: out of the body toward the player and toward the
-    /// neck, past the highest string (as a real bar sticks out from the body by the treble strings), at the picking
-    /// hand's <paramref name="pickX"/>. The strings stand on the floor: nothing goes below it.</summary>
-    private (Vector3 Socket, Vector3 Arm) BarPlace(int strings, float pickX)
+    /// <summary>The bar's socket (in the body), the top of its riser (out of it, on the hands' side of the strings) and
+    /// the way its arm points at rest, at the picking hand's <paramref name="pickX"/>. The strings stand on the floor:
+    /// nothing goes below it.</summary>
+    private (Vector3 Socket, Vector3 Top, Vector3 AtRest) BarPlace(int strings, float pickX, Vector3 bass, float scale)
     {
         var x = pickX + Mirror * BarSocketAlong;
         var y = MathF.Max(BarAboveFloor, RowHeight(strings - 1 + BarSocketPast, strings, x));
-        var socket = new Vector3(x, y, LineZ(x, y)) - Front * BarSocketBehind;
-        return (socket, Vector3.Normalize(Front * 0.4f + new Vector3(-Mirror * 0.75f, 0.3f, 0)));
+        var socket = new Vector3(x, y, LineZ(x, y)) + Front * (BarBodyDepth * scale);
+        var top = socket - Front * (BarRiser * scale);
+        var flat = new Vector3(-Mirror * MathF.Cos(BarRestTurn), 0, 0) + bass * MathF.Sin(BarRestTurn);
+        return (socket, top, Vector3.Normalize(flat * MathF.Cos(BarLift) - Front * MathF.Sin(BarLift)));
     }
 
-    /// <summary>How far the bar's end is swung when the hand has it at <paramref name="push"/> semitones, its swing at
-    /// most <paramref name="most"/> (world units): pushed down toward the body and down the picture (as the tails go
-    /// for a dive), pulled up the other way.</summary>
-    private Vector3 BarSwung(float most, float push) =>
-        Vector3.Normalize(Front * 0.6f + new Vector3(0, 0.8f, 0)) * (most * MathF.Tanh(push / BarSwingHalf));
-
-    /// <summary>Where the bar's end is: at rest, swung by how far the hand has it (<paramref name="push"/>,
-    /// semitones); never below the floor.</summary>
-    private Vector3 BarEnd(Vector3 socket, Vector3 arm, float length, float push, float swing)
+    /// <summary>The arm's way <paramref name="arm"/> tilted in toward the body by the hand's push
+    /// (<paramref name="push"/> semitones, negative down), <paramref name="share"/> of a whole tilt.</summary>
+    private Vector3 BarTilted(Vector3 arm, float push, float share)
     {
-        var end = socket + arm * length + BarSwung(length * swing, push);
-        return end with { Y = MathF.Max(BarAboveFloor, end.Y) };
+        var tilt = -BarTilt * share * MathF.Tanh(push / BarTiltHalf);
+        return Vector3.Normalize(arm * MathF.Cos(tilt) + Front * MathF.Sin(tilt));
     }
 
     /// <summary>
-    /// The hand's fist round the bar's end (<paramref name="end"/>, the arm along <paramref name="arm"/>): the palm on
-    /// the bar from the viewer's side, the four fingers wrapped round behind it, the thumb over them (with a pick:
-    /// between thumb and index, returned).
+    /// The hand's fist round the arm at <paramref name="grip"/> (the arm along <paramref name="arm"/>): the palm on
+    /// it from the hands' side, pressing toward the body, the four fingers wrapped round it toward the low strings, the
+    /// thumb over them (with a pick: between thumb and index, returned).
     /// </summary>
-    private Vector3 BarFist(Vector3 end, Vector3 arm, Vector3 bass, float scale)
+    private Vector3 BarFist(Vector3 grip, Vector3 arm, Vector3 bass, float scale)
     {
-        var volar = -Front;                                                               // the palm: onto the bar
-        var forward = Vector3.Normalize(Vector3.Cross(arm, Front));                       // the fingers: across the bar
-        if (Vector3.Dot(forward, bass) < 0) forward = -forward;                           // (round it toward the low strings)
-        // Index to little finger: along the bar, the hand the right way round (a right hand for a right-handed
+        var volar = Front;                                                                // the palm: onto the arm, toward the body
+        var forward = Vector3.Normalize(Vector3.Cross(arm, Front));                       // the fingers: across the arm
+        if (Vector3.Dot(forward, bass) < 0) forward = -forward;                           // (away from the forearm, which comes from below)
+        // Index to little finger: along the arm, the hand the right way round (a right hand for a right-handed
         // player, mirrored for a left-handed one: as the other hands' frames are).
         var across = Vector3.Normalize(Vector3.Cross(volar, forward));
         var handed = Vector3.Dot(Vector3.Cross(forward, across), volar) * HandSide(bass);
         if (handed < 0) across = -across;
         var frame = new PalmFrame(default, forward, across, volar, scale);
-        // The middle finger's knuckle over the bar's tip, a fingertip's depth before it.
-        var knuckle = end - volar * ((BarTipRadius + 12f) * scale) - forward * (8f * scale);
+        // The middle finger's knuckle over the arm, a fingertip's depth off it.
+        var knuckle = grip - volar * ((BarTipRadius + 12f) * scale) - forward * (8f * scale);
         frame = frame with { Wrist = knuckle - frame.Direction(_hand.KnuckleAt(1)) * scale };
         var posture = new HandPosture { Cup = 0.6f };
         for (var f = 0; f < 4; f++)
         {
             var along = (f - 1.5f) * FistSpread * scale;
-            var tip = end + across * along + volar * (FistWrap * scale) + forward * (4f * scale);
+            var tip = grip + across * along + volar * (FistWrap * scale) - forward * (2f * scale);
             HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, tip, out var angles, Vector3.Normalize(volar - forward));
             posture[f] = angles;
         }
-        var pickAt = end - volar * ((BarTipRadius + 6f) * scale) - across * (FistSpread * 1.6f * scale);
+        var pickAt = grip - volar * ((BarTipRadius + 6f) * scale) - across * (FistSpread * 1.6f * scale);
         HandSolver.Oppose(_hand, frame, pickAt, out posture.Thumb);
         _barPlace = new(frame, posture, frame.Wrist - forward * (ArmShown * 1.3f * scale) - Front * (0.3f * ArmShown * scale), HandPlacement.PalmOpacity * 0.8f, default, default)
         {
@@ -124,17 +125,19 @@ public sealed partial class HighwayView
         _barHeldAt = at / (4 - from);
     }
 
-    /// <summary>The bar, from its socket to its end: a thin metal arm and its tip, in the picture as far as
-    /// <paramref name="shown"/>.</summary>
-    private void DrawBar(Vector3 socket, Vector3 end, float scale, float shown)
+    /// <summary>The bar: its riser from the socket out of the body, the arm from the riser's top along
+    /// <paramref name="arm"/> and its tip, in the picture as far as <paramref name="shown"/>.</summary>
+    private void DrawBar(Vector3 socket, Vector3 top, Vector3 arm, float scale, float shown)
     {
         var alpha = shown * _handPresence;
         if (alpha <= 0.01f) return;
         var color = ViewColors.BarArm with { W = ViewColors.BarArm.W * alpha };
-        var along = Vector3.Normalize(end - socket);
-        var tipFrom = end - along * (BarTipLength * scale);
-        _handMarks.Add(socket, BarRadius * 1.6f * scale, socket + along * (6f * scale), BarRadius * 1.6f * scale, color);
-        _handMarks.Add(socket, BarRadius * scale, tipFrom, BarRadius * scale, color);
+        var end = top + arm * (BarArm * scale);
+        var tipFrom = end - arm * (BarTipLength * scale);
+        // (The nut it is screwed in with, the riser, its bend into the arm, the arm, the tip.)
+        _handMarks.Add(socket, BarRadius * 2f * scale, socket - Front * (4f * scale), BarRadius * 2f * scale, color);
+        _handMarks.Add(socket, BarRadius * scale, top, BarRadius * scale, color);
+        _handMarks.Add(top, BarRadius * scale, tipFrom, BarRadius * scale, color);
         _handMarks.Add(tipFrom, BarTipRadius * scale, end, BarTipRadius * scale, ViewColors.BarTip with { W = ViewColors.BarTip.W * alpha });
     }
 }
