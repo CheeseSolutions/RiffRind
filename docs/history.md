@@ -95,3 +95,7 @@ the bar drawn like the hands, only where it is used, at the bridge; test songs t
 `docs/whammy.md`. One curve per part (`GuitarBar`), heard by the synth, drawn on the highway and the tab, judged,
 counted for Learn (P10.4 uses it). GP3 files carry no bar (alphaTab drops it). **Seen in stills only; not heard, not
 played, not judged against a take.**
+The bar's look took four rounds with the user (a stick; an arm held upright; the arm along the strings; fingertips on
+it), then a redesign they asked for (2026-12-07): a real arm (`TremoloArm`: Stratocaster or Floyd Rose by a gear
+setting, sourced sizes, a hint of a bridge) and one grip for hold and reach (`TakeBar`, `HandSolver.Wrap`), measured
+by `Shots --check` three ways, all 0 on the three songs. **Stills only.**

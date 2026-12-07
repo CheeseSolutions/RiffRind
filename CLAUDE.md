@@ -34,7 +34,7 @@ NativeAOT library, PipeWire + JACK, WASAPI/ASIO unverified on real Windows), eff
 VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell and all player screens, detection
 and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,
 string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
-**The tremolo bar** is built on `whammy`, not merged (`docs/whammy.md`; seen in stills only, not heard or played).
+**The tremolo bar** is built on `whammy`, not merged (`docs/whammy.md`: a real arm, Strat or Floyd by a gear setting, and a measured grip; `Shots --check`'s three bar counts must stay 0; seen in stills only, not heard or played).
 **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,

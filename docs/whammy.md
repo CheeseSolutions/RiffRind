@@ -56,22 +56,66 @@ them), how the picking hand works it, by the times of its attacks and the one mo
 | Reach | no attack while the bar moves, and 0.14 s at least to get there after the last stroke and back before the next | the hand leaves the strings, its fist round the bar's end, the pick kept between thumb and index | the same fist |
 | Hold | an attack while the bar moves, or no time to get there and back | ring and little finger round the bar, the pick plays on (Van Halen) | the little finger round the bar, thumb, index, middle and ring pluck on (Jeff Beck) |
 
-`PluckPose.Bar` (the fist), `BarHold` (fingers on it while playing), `BarPush` (where the hand has it, semitones) and
-`BarShown` (the bar's presence). The bar is drawn as a real arm is built (`HighwayView.Hands.Bar.cs`; first drawn as a
-stick out of the bridge, which the user called "a stick conveniently sticking up"): screwed into the body behind the
-saddles and the bridge plate (about 110 mm behind the picking spot), past the highest string; a short riser out of the
-body (24 mm), then a long arm (115 mm, a 30 mm tip) lying over the body a little off it, along the strings toward the neck (turned 0.2 rad
-toward the low strings at rest; a second round, after the user saw it held upright and sent a photograph of a player:
-it lies along the strings, tucked under the ring and little finger). It turns in its socket and tilts in toward the body
-for a dive (out for a rise; 0.22 rad for a whole dive, half of it at 4 semitones). Reached for, the fist closes on the
-tip at the arm's resting turn, palm toward the body, and pushes it in; held while the hand plays, the arm is swung
-round under the holding fingers (at most 0.4 rad off the neck's way), each of them reaches for it and hooks round it
-(`HandSolver.Touch`, as a fretting finger reaches its string; a third round, after the user's still of fingers curled
-into the palm beside the arm), its tip under the little finger, and they push it a little (a third of the tilt). In the picture only around the
-stretches the hand works it (in 0.6 s before, out 0.6 s after). Sizes at the picking hand's scale. [EST: by eye.]
+`PluckPose.Bar` (the reach), `BarHold` (fingers on it while playing), `BarPush` (where the hand has it, semitones) and
+`BarShown` (the bar's presence). What the views do with them (`HighwayView.Hands.Bar.cs`, `TremoloArm.cs`):
 
-Simplifications: the fingers hold never needs the ring finger, so the fingers' plan is not told about it; the bar's
-push in a hold moves the bar a little, not the hand; a bass with a bar is handled the same way (none in the songs).
+### The arm
+
+A real one (`TremoloArmShape`, millimetres; the gear's setting on the Look screen, `NeckSettings.TremoloArm`,
+`Shots --floyd`), drawn at the picking hand's scale so hand and arm keep their proportion:
+
+| | Rod | Shows above the plate | Bend | Leg | Second bend | Held stretch | Tip |
+|---|---|---|---|---|---|---|---|
+| Stratocaster (default) | 4.8 mm (10-32 thread) | 18 mm of a 35–40 mm threaded leg | 80° (real ones 75–95°) | 100 mm | 8° | 65 mm | plastic, 9.5 × 28 mm |
+| Floyd Rose | 6 mm | 18 mm | 80° | 85 mm | none | 65 mm | none |
+
+Sources: Thomann and Fender (tremolo arm, American Standard), amplifiedparts.com (arm dimensions),
+whammyparts.com (arm sizes FAQ), stratcat.biz (arm lengths and bends), StewMac (Floyd Rose arm). The bend within its
+real range is ours: 80° puts the held stretch 26–38 mm off the strings, high enough for fingers to close under it.
+The socket is 170 hand-mm toward the bridge from the pick, 11 mm past the highest string, in a plain plate 9 mm under
+the strings with a saddle per string (the only hint of a bridge; it shows with the bar, and the picking hand comes
+2.9 units into the picture so that it does). The arm has two movements, by one rule whoever holds it
+(`TremoloArm.Build`): it **turns** freely about its riser, and it **pitches** with the bridge about the bridge's pivot
+line (0.04 rad for a whole dive, half at 3.3 semitones: the same curve as the tails, `BarTravel`; less than a real
+bridge travels, because the picture's fingers have little room over the strings). [EST: socket place, pitch.]
+
+### The grip
+
+One mechanism for hold and reach (`TakeBar`), built on `HandSolver.Wrap` (a finger closes round a rod: each bone in
+turn bends from open until its pad lies on the rod; `docs/hand-anatomy.md`):
+
+1. The hand turns 0.3 rad over the strings about what it plays with (the pick stays on its string): its fingers run
+   30° off the arm otherwise, and a finger closes round a rod it crosses, not one it lies along.
+2. **Hold** (the hand plays): the hand rolls about the pick until the crook of the holding fingers (6 mm before the
+   middle joint, on the first bone's pad) is as far off the strings as the arm is; the arm swings in its socket to
+   pass through the crook; the hand goes along the arm to have it by its end (the holding finger nearest the neck
+   5 mm before the end, so the fingers that play are past it). Ring and little finger hold with a pick, the little
+   finger alone with the fingers.
+3. **Reach** (nothing to play): the same hand, forearm and pick are carried to where the arm rests (0.08 rad toward
+   the low strings); middle, ring and little finger close on it, thumb and index keep the pick. The hand goes with the
+   arm as it pitches.
+4. The fingers close (`Wrap`), on the tip where they are over it; holding fingers are drawn solid (`Grips`).
+
+The arm has its own batch: drawn before the hand (it shows through the ghost) and again after it.
+
+### Measured
+
+`Shots --check` reads `HighwayView.BarGrip` on every frame a hand has the arm fully, and reports three counts, all of
+which must be 0: a holding finger more than 1.5 mm **off the bar** (its surface to the rod's, or past the arm's end),
+a bone of the hand more than 1.5 mm **in the bar**, a holding finger more than 1.5 mm **in the strings or the body**.
+
+### What was tried before
+
+Four rounds, each rejected by the user: a stick out of the bridge; an arm by eye, held upright; the arm along the
+strings with fingers curled beside it; fingertips placed on the arm (`HandSolver.Touch`). They failed for one reason:
+a fingertip at a point is not a grip, and nothing measured whether the hand had the arm. What the measures then
+showed, in order: the fingers lay nearly along the arm; with the arm at a fixed height and the hand bobbing 15 mm per
+stroke, the rod was at a knuckle one moment and out of reach the next; a rod near the knuckle sends the rest of the
+finger into the strings. Hence the turn, the solved roll and the crook.
+
+Simplifications: the fingers hold never needs the ring finger, so the fingers' plan is not told about it; a bass with
+a bar is handled the same way (none in the songs); from the player's side the arm is drawn in front of the fingers
+that are in front of it.
 
 ## Test songs
 
@@ -92,16 +136,17 @@ In `~/Music/Fretbuzz/Songs` (tabs of mixed quality, user-supplied 2026-12-07). T
 
 ## Checked
 
-Stills of reach (Eruption 85.8, Bon Jovi 162.9), hold (Eruption 37.7, Surfing 162.2), fingers (Surfing 162.2 and
-143.9 with `--fingers`), tab stills (Eruption 26, Surfing 220.5); `Shots --check` on the three GP4 songs: off-fret 0.
-`Shots --check` measures the fingers that hold the arm while the hand plays (`BarOff`: the farthest fingertip from the
-arm's surface, mm; a line in the report when the part has a hold): Eruption 0 of 355 held frames more than 2 mm off
-(worst 1.5), Surfing's lead 5 of 1443 (worst 2.6 mm, 93.1 and 100.2 s). The fist of a reach is not measured.
-Unit tests: `GuitarBarTests` (joining, snaps, pre-dives, retiming, the import), the detection plan with a dive. **Not
+Stills of reach (Eruption 85.8, both facings), hold (Eruption 14.6, 37.7, both facings), fingers and the Floyd arm
+(Eruption 14.6 with `--fingers`, `--floyd`), tab stills (Eruption 26, Surfing 220.5). `Shots --check` on the three
+GP4 songs (Eruption also with `--fingers`): off-fret 0, and the three bar counts 0 (Eruption 557 frames on the bar,
+Surfing's lead 1520, Wanted Dead or Alive 50); joint snaps unchanged (112, 253, 35).
+Unit tests: `GuitarBarTests` (joining, snaps, pre-dives, retiming, the import), the detection plan with a dive,
+`HandSolverTests` (a finger closes round a rod in its crook, stays open for one it cannot hold), `TremoloArmTests`. **Not
 heard** (the synth's dives), **not seen in play**, not judged against a real take.
 
 ## Open
 
 - GP3 tremolo bars (alphaTab drops them): a reader of our own for that one effect, or a newer alphaTab.
 - The picking hand's moves are not measured by `Shots --check` or `--flicks` (neither covers the picking hand).
+- The grip is unseen in motion: stills only. A demo scene of the bar for the stills catalog is not built.
 - A Learn exercise to play with the bar (P10.4 has none: judging the bar's depth live is untried).
