@@ -98,6 +98,10 @@ turn bends from open until its pad lies on the rod; `docs/hand-anatomy.md`):
 
 The arm has its own batch: drawn before the hand (it shows through the ghost) and again after it.
 
+The demo has a passage for it (`DemoChart`, "Tremolo bar": three picked notes with a dip each, held; then a long
+note dived a fourth, reached for), so the Look screen's preview cycles through it and the stills catalog draws it
+(`Shots --only hands`, both facings).
+
 ### Measured
 
 `Shots --check` reads `HighwayView.BarGrip` on every frame a hand has the arm fully, and reports three counts, all of
@@ -148,5 +152,5 @@ heard** (the synth's dives), **not seen in play**, not judged against a real tak
 
 - GP3 tremolo bars (alphaTab drops them): a reader of our own for that one effect, or a newer alphaTab.
 - The picking hand's moves are not measured by `Shots --check` or `--flicks` (neither covers the picking hand).
-- The grip is unseen in motion: stills only. A demo scene of the bar for the stills catalog is not built.
+- The grip is unseen in motion: stills only.
 - A Learn exercise to play with the bar (P10.4 has none: judging the bar's depth live is untried).
