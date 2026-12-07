@@ -24,6 +24,10 @@ internal static class ChartMode
         foreach (var use in bar.Uses.Where(u => u.End >= from && u.Start <= to))
             Console.WriteLine($"  bar {use.Start,8:0.000}-{use.End,8:0.000}  {use.Shape,-7} {use.Lowest:+0.#;-0.#;0}..{use.Highest:+0.#;-0.#;0}  ["
                 + string.Join(" ", bar.Points[use.First..(use.Last + 1)].Select(p => $"{p.Time - use.Start:0.00}:{p.Semitones:+0.#;-0.#;0}")) + "]");
+        // (How the picking hand works the bar: reached for, or held while it plays.)
+        if (chart is GuitarChart guitar)
+            foreach (var visit in guitar.Plucking.BarVisits.Where(v => v.Back >= from && v.Leave <= to))
+                Console.WriteLine($"  hand {visit.Leave,8:0.000} grip {visit.Grip:0.000} release {visit.Release:0.000} back {visit.Back:0.000}  {visit.How} uses {visit.FirstUse}-{visit.LastUse}");
         for (var gi = 0; gi < chart.Groups.Length; gi++)
         {
             var g = chart.Groups[gi];

@@ -119,6 +119,8 @@ public sealed partial class HighwayView
         // (The ring finger only where the passage doesn't have it pluck: the plan's.)
         posture.Ring = FingerAngles.Lerp(posture.Ring, braced, pose.RingBraced);
         posture.Little = FingerAngles.Lerp(posture.Little, braced, pose.Braced);
+        // Holding the tremolo bar while the others pluck: the little finger round it (Jeff Beck's way).
+        if (pose.Pick < 0.5f) HoldBar(frame, ref posture, 3, pose.BarHold, scale);
         // The thumb: ahead of the fingers, on the bass strings.
         var thumbX = frame.At(_hand.KnuckleAt(0)).X - Mirror * (ThumbAhead * scale);
         _pluckAt[0] = On(pose.Thumb, thumbX);
@@ -372,6 +374,8 @@ public sealed partial class HighwayView
                 HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, tip, out var plucking, default, finger.Touch);
                 posture[f] = FingerAngles.Lerp(posture[f], plucking, pose.Hybrid);
             }
+        // Holding the tremolo bar while it plays: ring and little finger round it (Van Halen's way).
+        HoldBar(frame, ref posture, 2, pose.BarHold * (1 - pose.Hybrid), scale);
         // The thumb, nearly straight, flat over the pick from the low strings' side.
         HandSolver.Oppose(_hand, frame, At(4, 1, -6), out posture.Thumb);
         // The forearm comes from the elbow, which the strokes don't move: it keeps its line while the hand turns about

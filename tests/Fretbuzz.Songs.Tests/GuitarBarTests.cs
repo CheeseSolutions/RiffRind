@@ -63,7 +63,7 @@ public sealed class GuitarBarTests : IDisposable
     {
         var bar = new GuitarBar([Curve((0, 0), (1, -4)), Curve((1, -4), (2, 0))]);
         var use = Assert.Single(bar.Uses);
-        Assert.Equal(BarShape.Dip, use.Shape);
+        Assert.Equal(BarShape.Dive, use.Shape);   // (two seconds down and back: longer than a dip)
         Assert.Equal(-4, bar.At(1), 6);
     }
 

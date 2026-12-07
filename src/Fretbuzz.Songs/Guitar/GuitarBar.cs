@@ -6,7 +6,7 @@ public enum BarShape : byte
 {
     /// <summary>Down and back.</summary>
     Dip,
-    /// <summary>Down, and back only after a while (or at the next pick).</summary>
+    /// <summary>Down, and back only after a while (<see cref="GuitarBar.DipLongest"/>, or at the next pick).</summary>
     Dive,
     /// <summary>Pulled up (and back).</summary>
     Pull,
@@ -197,6 +197,10 @@ public sealed class GuitarBar
         return [.. uses];
     }
 
+    /// <summary>The longest a dip lasts, down and back (s); a longer use is a dive. [EST: a dip is a hiccup on the
+    /// beat; Eruption's and Surfing's dips last 0.1-0.4 s, their dives 1-3 s.]</summary>
+    public const double DipLongest = 1.0;
+
     private static BarUse Use(BendPoint[] points, int first, int last, bool predive, bool returned)
     {
         double low = 0, high = 0;
@@ -211,7 +215,7 @@ public sealed class GuitarBar
         var shape = swings > 3 ? BarShape.Vibrato
             : predive ? BarShape.Predive
             : high > -low ? BarShape.Pull
-            : returned ? BarShape.Dive
+            : returned || points[last].Time - points[first].Time > DipLongest ? BarShape.Dive
             : BarShape.Dip;
         return new BarUse(points[first].Time, points[last].Time, first, last, low, high, shape);
     }

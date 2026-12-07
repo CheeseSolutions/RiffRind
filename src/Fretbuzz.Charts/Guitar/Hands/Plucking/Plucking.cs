@@ -49,6 +49,8 @@ public readonly record struct ModeSpan(double From, PluckMode Mode);
 /// slurred notes in a run, sweeps in the direction of travel.</item>
 /// <item><b>Fingers</b>: a finger per string, as a cheapest path like the fretting hand's (home strings, no finger
 /// twice in a row, no crossing).</item>
+/// <item><b>Bar</b>: how the hand works the tremolo bar, per stretch of its uses: reached for between strokes, or
+/// held by some fingers while the others play (<see cref="BarVisits"/>).</item>
 /// </list>
 /// </summary>
 public sealed partial class Plucking
@@ -70,7 +72,8 @@ public sealed partial class Plucking
     private readonly record struct Struck(double Time, int[] Strings, int[] Notes, bool PalmMute, bool Tremolo, double End, Stroke Stroke, bool Pinch, bool Strummed, Technique Any, bool Accent = false);
 
     public Plucking(GuitarNote[] notes, Chord[] chords, Beat[] beats, int[] nextOnString, int strings = 6, Instrument? instrument = null,
-        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Pick, PluckStyle? style = null, StringForces? forces = null)
+        GuitarKind kind = GuitarKind.Unknown, PluckChoice choice = PluckChoice.Pick, PluckStyle? style = null, StringForces? forces = null,
+        GuitarBar? bar = null)
     {
         var bass = instrument == Instrument.Bass;
         // (A bass has its own way whatever the school; else the player's school, else the instrument's.)
@@ -142,6 +145,7 @@ public sealed partial class Plucking
         if (spans.Count == 0) spans.Add(new ModeSpan(0, ModeOf(choice)));
         Modes = [.. spans];
         Prepare(strings);
+        PlanBar(bar ?? GuitarBar.None);
     }
 
     /// <summary>The events the picking hand has a part in: per moment the strings it attacks.</summary>

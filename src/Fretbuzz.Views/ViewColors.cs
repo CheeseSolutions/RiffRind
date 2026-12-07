@@ -13,6 +13,8 @@ public static class ViewColors
     public static readonly Vector4 Bend = new(0.6f, 0.88f, 1f, 1);
     /// <summary>The tremolo bar: its marks, the tails it moves, the bar itself.</summary>
     public static readonly Vector4 Bar = new(0.82f, 0.72f, 1f, 1);
+    /// <summary>The tremolo bar itself, a ghost like the hands: its metal arm and its tip.</summary>
+    public static readonly Vector4 BarArm = new(0.78f, 0.8f, 0.86f, 0.75f), BarTip = new(0.92f, 0.9f, 0.84f, 0.8f);
     public static readonly Vector4 Hit = new(0.5f, 1f, 0.55f, 1);
     /// <summary>A miss as it happens (flash, word, number); <see cref="Missed"/> is the dimmed note it leaves.</summary>
     public static readonly Vector4 Miss = new(1f, 0.25f, 0.2f, 1), Missed = new(0.55f, 0.16f, 0.15f, 1);

@@ -552,14 +552,27 @@ public sealed partial class HighwayView
         }
         // (Which way the low strings are; a single string has no fan to tell by.)
         var bass = new Vector3(0, n > 1 ? MathF.Sign(RowHeight(0, n, pickX) - RowHeight(n - 1, n, pickX)) : Options.LowStringOnTop ? 1 : -1, 0);
+        // The tremolo bar: reached for, the hand leaves the strings for the bar's end, its pick with it.
+        var (socket, barArm) = BarPlace(n, pickX);
+        var barLength = BarLength * PickingScale;
+        var reach = (float)Easing.Smooth(_pickPose.Bar) * (1 - onNeck);
+        var barEnd = BarEnd(socket, barArm, barLength, _pickPose.BarPush, BarSwing);
+        if (reach > 0.001f) _pick = Vector3.Lerp(_pick, BarFist(barEnd, barArm, bass, PickingScale), reach);
         var heel = DrawPickingHand(bass, _pickPose, (wristY - pickY) * (1 - _pickPose.Arm) * (1 - onNeck), mute, scrape);
+        var heldByPick = _barHeld;
         // Playing with the fingers the hand is another one: over the strings, a finger at each. One hand: between
         // the two ways its posture turns from the one into the other.
         if (_pickPose.Pick < 0.99f)
         {
             DrawPluckingHand(n, bass, _pickPose, pickX - Mirror * PluckInside);
             _pickPlace = HandPlacement.Lerp(_pluckPlace, _pickPlace, (float)Easing.Smooth(_pickPose.Pick));
+            _barHeld = float.Lerp(_barHeld, heldByPick, (float)Easing.Smooth(_pickPose.Pick));
         }
+        if (reach > 0.001f) _pickPlace = HandPlacement.Lerp(_pickPlace, _barPlace, reach);
+        // Held while the hand plays, the bar is swung round to the fingers that hold it (and they push it a little).
+        if (_barHeld > 0.001f)
+            barEnd = Vector3.Lerp(barEnd, _barHeldAt + BarSwung(barLength * BarHeldSwing, _pickPose.BarPush), (float)Easing.Smooth(_barHeld));
+        DrawBar(socket, barEnd, PickingScale, _pickPose.BarShown);
         if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
         // Where the hand plays its strings (for the strings it pushes aside, drawn next frame like the heel's).
         _pluckAlong = onNeck > 0.5f ? 0 : Mirror * pickX;
