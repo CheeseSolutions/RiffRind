@@ -59,11 +59,13 @@ them), how the picking hand works it, by the times of its attacks and the one mo
 `PluckPose.Bar` (the fist), `BarHold` (fingers on it while playing), `BarPush` (where the hand has it, semitones) and
 `BarShown` (the bar's presence). The bar is drawn as a real arm is built (`HighwayView.Hands.Bar.cs`; first drawn as a
 stick out of the bridge, which the user called "a stick conveniently sticking up"): screwed into the body behind the
-saddles, past the highest string; a short riser out of the body (24 mm), then a long arm (130 mm, a 30 mm tip) lying
-over the body a little off it, across the strings toward the neck. It turns in its socket and tilts in toward the body
+saddles (about 75 mm behind the picking spot), past the highest string; a short riser out of the body (24 mm), then a
+long arm (130 mm, a 30 mm tip) lying over the body a little off it, along the strings toward the neck (turned 0.2 rad
+toward the low strings at rest; a second round, after the user saw it held upright and sent a photograph of a player:
+it lies along the strings, tucked under the ring and little finger). It turns in its socket and tilts in toward the body
 for a dive (out for a rise; 0.22 rad for a whole dive, half of it at 4 semitones). Reached for, the fist closes on the
 tip at the arm's resting turn, palm toward the body, and pushes it in; held while the hand plays, the arm is swung
-round under the holding fingers and they push it a little (a third of the tilt). In the picture only around the
+round under the holding fingers (at most 0.4 rad off the neck's way) and they push it a little (a third of the tilt). In the picture only around the
 stretches the hand works it (in 0.6 s before, out 0.6 s after). Sizes at the picking hand's scale. [EST: by eye.]
 
 Simplifications: the fingers hold never needs the ring finger, so the fingers' plan is not told about it; the bar's

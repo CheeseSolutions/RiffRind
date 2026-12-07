@@ -571,7 +571,7 @@ public sealed partial class HighwayView
         if (reach > 0.001f) _pickPlace = HandPlacement.Lerp(_pickPlace, _barPlace, reach);
         // Held while the hand plays, the arm is swung round under the fingers that hold it (and they push it a little).
         if (_barHeld > 0.001f)
-            arm = Vector3.Normalize(Vector3.Lerp(arm, BarTilted(Vector3.Normalize(_barHeldAt - barTop), _pickPose.BarPush, BarHeldTilt), (float)Easing.Smooth(_barHeld)));
+            arm = Vector3.Normalize(Vector3.Lerp(arm, BarTilted(BarToward(barTop, _barHeldAt, bass), _pickPose.BarPush, BarHeldTilt), (float)Easing.Smooth(_barHeld)));
         DrawBar(socket, barTop, arm, PickingScale, _pickPose.BarShown);
         if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
         // Where the hand plays its strings (for the strings it pushes aside, drawn next frame like the heel's).

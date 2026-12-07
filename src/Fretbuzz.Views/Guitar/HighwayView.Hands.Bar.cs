@@ -20,12 +20,15 @@ public sealed partial class HighwayView
     /// radius, its tip's radius and length. [EST: a Strat's arm rises about 25 mm and reaches about 130 mm, 5 mm thick,
     /// with a 30 mm plastic tip.]</summary>
     private const float BarRiser = 24f, BarArm = 130f, BarRadius = 2.6f, BarTipRadius = 4.5f, BarTipLength = 30f;
-    /// <summary>The socket: this far along the strings toward the bridge from the pick and past the highest string
-    /// (world units, strings; never below the floor), and how deep the body's top lies below the strings (mm).</summary>
-    private const float BarSocketAlong = 0.7f, BarSocketPast = 1f, BarAboveFloor = 0.12f, BarBodyDepth = 10f;
+    /// <summary>The socket: this far along the strings toward the bridge from the pick (behind the saddles, about
+    /// 75 mm at the hand's size) and past the highest string (world units, strings; never below the floor), and how deep
+    /// the body's top lies below the strings (mm).</summary>
+    private const float BarSocketAlong = 1.5f, BarSocketPast = 1f, BarAboveFloor = 0.12f, BarBodyDepth = 10f;
     /// <summary>At rest the arm points toward the neck, turned this far toward the low strings, and lifted this far off
-    /// the body (radians). [EST: by eye, as an arm hangs over the strings.]</summary>
-    private const float BarRestTurn = 0.5f, BarLift = 0.1f;
+    /// the body (radians); held while the hand plays it is turned toward the fingers that hold it, at most
+    /// <see cref="BarHeldTurn"/> (it lies along the strings, tucked under the ring and little finger; the user's
+    /// photograph of a player). [EST: by eye.]</summary>
+    private const float BarRestTurn = 0.2f, BarLift = 0.1f, BarHeldTurn = 0.4f;
     /// <summary>How far a whole dive tilts the arm in toward the body (radians; out for a rise), half of it at
     /// <see cref="BarTiltHalf"/> semitones; held while the hand plays, the fingers push it this share of that.
     /// [EST: a full dive moves a Strat arm's tip about 25 mm.]</summary>
@@ -48,9 +51,24 @@ public sealed partial class HighwayView
         var x = pickX + Mirror * BarSocketAlong;
         var y = MathF.Max(BarAboveFloor, RowHeight(strings - 1 + BarSocketPast, strings, x));
         var socket = new Vector3(x, y, LineZ(x, y)) + Front * (BarBodyDepth * scale);
-        var top = socket - Front * (BarRiser * scale);
-        var flat = new Vector3(-Mirror * MathF.Cos(BarRestTurn), 0, 0) + bass * MathF.Sin(BarRestTurn);
-        return (socket, top, Vector3.Normalize(flat * MathF.Cos(BarLift) - Front * MathF.Sin(BarLift)));
+        return (socket, socket - Front * (BarRiser * scale), BarAim(BarRestTurn, bass));
+    }
+
+    /// <summary>The arm's way when turned <paramref name="turn"/> (radians) from the neck toward the low strings, lifted
+    /// off the body.</summary>
+    private Vector3 BarAim(float turn, Vector3 bass)
+    {
+        var flat = new Vector3(-Mirror * MathF.Cos(turn), 0, 0) + bass * MathF.Sin(turn);
+        return Vector3.Normalize(flat * MathF.Cos(BarLift) - Front * MathF.Sin(BarLift));
+    }
+
+    /// <summary>The arm turned toward <paramref name="at"/> from the riser's <paramref name="top"/>, as far as a
+    /// hand holding it turns it (<see cref="BarHeldTurn"/>).</summary>
+    private Vector3 BarToward(Vector3 top, Vector3 at, Vector3 bass)
+    {
+        var to = at - top;
+        var turn = MathF.Atan2(Vector3.Dot(to, bass), -Mirror * to.X);
+        return BarAim(Math.Clamp(turn, -BarHeldTurn, BarHeldTurn), bass);
     }
 
     /// <summary>The arm's way <paramref name="arm"/> tilted in toward the body by the hand's push
