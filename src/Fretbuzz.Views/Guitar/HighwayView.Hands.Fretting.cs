@@ -228,13 +228,19 @@ public sealed partial class HighwayView
             var cost = LeastSquares.Minimize(ref fit, into, FrettingFit.Residuals, PlacementSteps);
             if (_fitFollows)
             {
-                (followed[0], followed[1], followed[2], followed[3]) = (_fitFrom.X, _fitFrom.Y, _fitFrom.Z, _fitFrom.W);
+                // (Each grip from its own answer of the moment before: started from the hand between the two, the braced
+                // one fell into another answer from frame to frame as the brace let go.)
+                var from = grip == 1 || braces >= 1 ? _fitFromBraced : _fitFrom;
+                (followed[0], followed[1], followed[2], followed[3]) = (from.X, from.Y, from.Z, from.W);
                 var costFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
                 // (Kept unless the cold one is clearly better: FitBetter.)
                 if (!FitBetter(cost, fit.Short(into), costFollowed, fit.Short(followed))) { followed.CopyTo(into); cost = costFollowed; }
             }
             left = grip == 0 ? cost : float.Lerp(left, cost, braces);
         }
+        // (What each grip's fit goes on from: the open hand's own answer, and the braced one's where there are two.)
+        _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
+        _fitAtBraced = between2 ? new Vector4(braced[0], braced[1], braced[2], braced[3]) : _fitAt;
         if (between2)
         {
             // (Its turn is what the two differ by; its place is the one its fingers reach from with that turn.)
@@ -244,7 +250,6 @@ public sealed partial class HighwayView
             left = LeastSquares.Minimize(ref fit, placed, FrettingFit.Residuals, PlacementSteps);
             fit.TurnHeld = null;
         }
-        _fitAt = new Vector4(placed[0], placed[1], placed[2], placed[3]);
         if (draw) HandSolvedCost = left;
         fit.Place(placed, out knuckles, out forward, out across);
         // A lies finger whose knuckle is still too near to lie straight goes on past its last string by that much.

@@ -130,7 +130,11 @@ public sealed partial class HighwayView
 
             // The thumb that the wrist turns against: its place over the neck within the thumb's reach.
             ref readonly var thumb = ref Hand[HandAnatomy.Thumb];
-            r[i++] = ThumbHolds * ThumbBraces * MathF.Max(0, Vector3.Distance(At(Hand.ThumbBaseAt), ThumbTip) / Scale - ThumbReach * (thumb.Metacarpal + thumb.Length));
+            var thumbShort = MathF.Max(0, Vector3.Distance(At(Hand.ThumbBaseAt), ThumbTip) / Scale - ThumbReach * (thumb.Metacarpal + thumb.Length));
+            // (Bounded: the hand comes in for the thumb as far as its fingers let it. A pull that grew with the distance
+            // without end took the pressing fingers millimetres off their strings for a thumb place out of reach, and
+            // the fit then had several answers about as good and went from one to another within frames.)
+            r[i++] = ThumbHolds * ThumbBraces * ThumbPullMost * (1 - MathF.Exp(-thumbShort / ThumbPullMost));
 
             // And where nothing else decides: at home.
             r[i++] = HomeAlong * x[0];
@@ -159,6 +163,10 @@ public sealed partial class HighwayView
     /// <summary>The thumb bracing a bend weighs this much against a fingertip a millimetre out of reach: the hand
     /// comes in to hook it, as far as the fingers let it. [EST] (The weights every hand shares are <see cref="HandFit"/>'s.)</summary>
     private const float ThumbHolds = 0.6f;
+    /// <summary>The most the thumb's place pulls by, as millimetres out of reach (it pulls by the millimetre near its
+    /// place, and no harder from further than this). [EST: the smallest that keeps the thumb's misses about where
+    /// they were on the demo's bends, 221 frames for 182, with no pressing finger short.]</summary>
+    private const float ThumbPullMost = 40f;
     /// <summary>A turn that is given (<see cref="FrettingFit.TurnHeld"/>) weighs this much against a fingertip a
     /// millimetre out of reach: it is kept.</summary>
     private const float TurnKept = 20f;
