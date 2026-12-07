@@ -150,8 +150,8 @@ internal static class ReplayMode
             foreach (var d in new[] { -2, -1, 1, 2 })
                 if (!hold.Others.Contains((int)Math.Round(hold.Midi + d))) Add(hold.Midi + d, false, Math.Abs(d) == 1 ? "±1" : "±2");
             var played = chart.Part.Pitch(note);
-            if (hold.Kind is HoldKind.Bend or HoldKind.Slide && Math.Abs(played - hold.Midi) >= 0.75)
-                Add(played, false, hold.Kind == HoldKind.Bend ? "unbent" : "not slid");
+            if (hold.Kind is HoldKind.Bend or HoldKind.Slide or HoldKind.Bar && Math.Abs(played - hold.Midi) >= 0.75)
+                Add(played, false, hold.Kind switch { HoldKind.Bend => "unbent", HoldKind.Bar => "not with the bar", _ => "not slid" });
         }
 
         var verdicts = new List<Verdict>();

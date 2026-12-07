@@ -69,12 +69,20 @@ public sealed class GuitarBar
 
     /// <summary>The bar's pitch offset at <paramref name="time"/>, semitones: eased between the points (a bridge
     /// settles, it doesn't move in straight lines), 0 outside the curve.</summary>
-    public double At(double time)
+    public double At(double time) => Points.Length == 0 || time <= Points[0].Time || time >= Points[^1].Time ? 0 : Along(Points, time);
+
+    /// <summary>
+    /// A stretch of the bar's curve (<see cref="Points"/>, or <see cref="Over"/>'s copy of it) at
+    /// <paramref name="time"/>: eased between its points, held at its ends. The one way the bar goes from point to point.
+    /// </summary>
+    public static double Along(BendPoint[] points, double time)
     {
-        var p = Points;
-        if (p.Length == 0 || time <= p[0].Time || time >= p[^1].Time) return 0;
-        var i = Upper(time);
-        var (a, b) = (p[i - 1], p[i]);
+        if (points.Length == 0) return 0;
+        if (time <= points[0].Time) return points[0].Semitones;
+        if (time >= points[^1].Time) return points[^1].Semitones;
+        int lo = 1, hi = points.Length;
+        while (lo < hi) { var mid = (lo + hi) / 2; if (points[mid].Time <= time) lo = mid + 1; else hi = mid; }
+        var (a, b) = (points[lo - 1], points[lo]);
         return a.Semitones + (b.Semitones - a.Semitones) * Easing.Smooth((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
     }
 
@@ -86,7 +94,7 @@ public sealed class GuitarBar
         var end = At(to);
         (low, high) = (Math.Min(low, end), Math.Max(high, end));
         if (Points.Length == 0) return (low, high);
-        for (var i = Upper(from); i < Points.Length && Points[i].Time < to; i++)
+        for (var i = After(from); i < Points.Length && Points[i].Time < to; i++)
             (low, high) = (Math.Min(low, Points[i].Semitones), Math.Max(high, Points[i].Semitones));
         return (low, high);
     }
@@ -99,7 +107,7 @@ public sealed class GuitarBar
         var (low, high) = Range(from, to);
         if (high - low < Rest) return null;
         var list = new List<BendPoint> { new(from, At(from)) };
-        for (var i = Upper(from); i < Points.Length && Points[i].Time < to; i++) list.Add(Points[i]);
+        for (var i = After(from); i < Points.Length && Points[i].Time < to; i++) list.Add(Points[i]);
         list.Add(new(to, At(to)));
         return [.. list];
     }
@@ -117,10 +125,10 @@ public sealed class GuitarBar
         ? new([.. Points.Select(p => p with { Time = time(p.Time) })], [.. Uses.Select(u => u with { Start = time(u.Start), End = time(u.End) })])
         : this;
 
-    /// <summary>The first point after <paramref name="time"/> (1 at least, <see cref="Points"/>' length at most).</summary>
-    private int Upper(double time)
+    /// <summary>The first point after <paramref name="time"/> (<see cref="Points"/>' length: none).</summary>
+    private int After(double time)
     {
-        int lo = 1, hi = Points.Length;
+        int lo = 0, hi = Points.Length;
         while (lo < hi) { var mid = (lo + hi) / 2; if (Points[mid].Time <= time) lo = mid + 1; else hi = mid; }
         return lo;
     }

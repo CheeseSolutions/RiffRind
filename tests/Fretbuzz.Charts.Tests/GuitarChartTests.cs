@@ -151,6 +151,25 @@ public class DetectionPlanTests
     }
 
     [Fact]
+    public void The_bar_widens_the_attack_and_is_checked_where_it_arrives()
+    {
+        // Tuning E A D G B E. A held G at the 7th (62), dived a whole step from 1.3 to 1.5 s and held there;
+        // then a pre-dived B (59), struck a half step down.
+        var bar = new GuitarBar([[new(1.3, 0), new(1.5, -2), new(2.0, -2)], [new(3.0, -1), new(3.5, 0)]]);
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Bar = bar,
+            Notes = [new GuitarNote(1.0, 3, 7) { Sustain = 1.0 }, new GuitarNote(3.0, 4, 0) { Sustain = 0.4 }] };
+        var c = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal([62], c.Groups[0].Midis);
+        Assert.Equal([58], c.Groups[1].Midis);
+        Assert.Equal((0.0, 0.0), DetectionPlan.BendRange(c, 0));
+        // (Struck down, it may already be on its way back.)
+        var (low, high) = DetectionPlan.BendRange(c, 1);
+        Assert.True(low <= 0 && high > 0, $"{low}..{high}");
+        var hold = Assert.Single(c.Holds, h => h.Note == 0);
+        Assert.Equal((HoldKind.Bar, 60.0, 1.53), (hold.Kind, hold.Midi, Math.Round(hold.Time, 2)));
+    }
+
+    [Fact]
     public void Sustains_bends_and_slides_become_holds_and_tied_notes_follow_their_attack()
     {
         // Tuning E A D G B E = 40 45 50 55 59 64.
