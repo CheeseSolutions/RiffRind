@@ -15,6 +15,7 @@ internal sealed class RecorderPanel
 {
     private readonly ShellContext _shell;
     private readonly TakePlayback _takes;
+    private readonly FolderRow _folder;
     private readonly string[] _modes;
     private readonly string _start, _stop;
     private string[] _names = [];
@@ -28,6 +29,7 @@ internal sealed class RecorderPanel
     {
         _shell = shell;
         _takes = new TakePlayback(shell.App);
+        _folder = new FolderRow(shell, shell.T("record.folder"), shell.T("record.folder.browse"), reveal: true);
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
         _start = $"{shell.T("record.start.short")}##record"; // (one id for both: the focus stays on it)
         _stop = $"{shell.T("record.stop")}##record";
@@ -92,15 +94,21 @@ internal sealed class RecorderPanel
         var mode = (int)machine.RecordMode;
         if (ui.Dropdown(T("record.mode"), ref mode, _modes)) App.Settings.Set(machine with { RecordMode = (RecordMode)mode });
         ui.EndDisabled();
-        // (The folder opens in the file manager; it is chosen in the settings.)
-        if (ui.ValueRow(T("record.folder"), Path.GetFileName(machine.RecordingFolder.TrimEnd(Path.DirectorySeparatorChar))) && FileManager.OpenFolder(machine.RecordingFolder) is { } failed)
-            ui.Toast(failed, ToastKind.Error);
         ui.EndGroup();
         ui.EndPanel();
 
         // The takes.
         ui.BeginPanel(list, frame: true);
         ui.Label(T("record.takes"), TextStyle.Heading);
+        // Where they are, and where the next ones go: the path (typed or pasted), the folder browser, the file manager.
+        ui.BeginDisabled(recording);
+        if (_folder.Draw(ui, machine.RecordingFolder) is { } folder)
+        {
+            App.Settings.Set(App.Settings.Machine with { RecordFolder = folder });
+            _takes.Refresh();
+            _selected = 0;
+        }
+        ui.EndDisabled();
         if (_names.Length == 0) ui.Paragraph(T("record.takes.none"), dim: true);
         else
         {

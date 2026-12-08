@@ -18,18 +18,18 @@ internal sealed class SettingsScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly AudioSection _audio;
-    private readonly TextBuffer _folder;
+    private readonly Panels.FolderRow _folder;
     private readonly string[] _modes;
     private IReadOnlyList<string>? _themesOf;
     private string[] _themeNames = [];
-    private string _plugins = "", _folderSeen = "\0", _goesTo = "";
+    private string _plugins = "";
     private (bool, int, int, int, int) _pluginsOf = (false, -1, -1, -1, -1);
 
     public SettingsScreen(ShellContext shell)
     {
         _shell = shell;
         _audio = new AudioSection(shell) { TestOnChange = true };
-        _folder = new TextBuffer(shell.App.Settings.Machine.RecordFolder, 512);
+        _folder = new Panels.FolderRow(shell, shell.T("record.folder"), shell.T("record.folder.browse"));
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
     }
 
@@ -134,17 +134,8 @@ internal sealed class SettingsScreen : IScreen
         ui.BeginDisabled(App.Recording.IsRecording);
         var mode = (int)m.RecordMode;
         if (ui.Choice(T("record.mode"), ref mode, _modes)) Now(Stored with { RecordMode = (RecordMode)mode });
-        if (ui.TextField(T("record.folder"), _folder))
-        {
-            if (AppPaths.FromTyped(_folder.ToString()) is { } typed) Now(Stored with { RecordFolder = typed });
-        }
+        if (_folder.Draw(ui, m.RecordingFolder) is { } folder) Now(Stored with { RecordFolder = folder });
         ui.EndDisabled();
-        if (m.RecordingFolder != _folderSeen)
-        {
-            _folderSeen = m.RecordingFolder;
-            _goesTo = T("record.goes", ("folder", _folderSeen));
-        }
-        ui.Note(_goesTo);
         ui.EndGroup();
     }
 

@@ -42,7 +42,7 @@ internal static class AppWindow
     public static readonly string[] StartScreens =
     [
         "songs", "learn", "reference", "settings", "details", "studio", "tuner", "tunings", "tuningedit", "intonation", "profiles", "gear",
-        "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause",
+        "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause", "folder",
     ];
 
     /// <summary>The window with the screens, starting on <see cref="StartOptions.Screen"/> (one of <see cref="StartScreens"/>) instead of the main menu.</summary>
@@ -95,6 +95,8 @@ internal static class AppWindow
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen == "studio") screens.Push(new StudioScreen(shell));
+        if (startScreen == "folder") // (the folder browser, for its still)
+             screens.Push(new FolderScreen(shell, shell.T("record.folder.browse"), shell.App.Settings.Machine.RecordingFolder, _ => { }));
         if (startScreen is "tuner" or "tunings" or "tuningedit" or "intonation") screens.Push(new TunerScreen(shell));
         if (startScreen is "tunings" or "tuningedit" or "intonation" && app.Settings.Roster.Seats is [var first, ..])
         {

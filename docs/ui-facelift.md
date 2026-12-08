@@ -227,6 +227,12 @@ it, as an icon; make long choices dropdowns; no rows that only hold a button. "A
   profile's gear of its kind). Profiles has one link to it.
 - **Gear**: tone, input, tuning and the keyboard's device are dropdowns.
 
+- **A folder is a path field with a browse button** (`Panels/FolderRow`, `Screens/FolderScreen`): the user: "Into
+  … looks like a button for a submenu now … ideally path + browse button and call it Location". The path is typed
+  or pasted (taken when the typing ends), "…" opens the app's own folder browser (up, into, new folder, choose),
+  and in the recorder a second button shows the folder in the desktop's file manager. Used by the recorder (over
+  the takes it lists) and by Settings → Record. Seen in stills only.
+
 Not done: the readout is still above the gauge, not in it (the tuner scrolls at 720 units high); the tuning
 dropdown has no search (the picker had one; `Pickers.Tuning` is now used by the `tunings` still only).
 
