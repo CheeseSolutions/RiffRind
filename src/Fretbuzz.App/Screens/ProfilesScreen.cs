@@ -109,18 +109,14 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
         var colorBlind = p.Guitar.ColorBlindStrings;
         if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { Guitar = p.Guitar with { ColorBlindStrings = colorBlind } });
+        // (Each instrument's page finds the profile's own gear of its kind; it opens on the one the profile is seated with.)
         if (ui.LinkRow(shell.T("profiles.look")))
         {
-            // (The gear in the profile's seat, else one that is the profile's.)
-            string? gear = null;
-            foreach (var g in settings.Machine.Gears)
-                if (gear is null && g.Profile == p.Id) gear = g.Id;
+            var kind = Music.InstrumentKind.Guitar;
             foreach (var seat in settings.Roster.Seats)
-                if (seat.Profile.Id == p.Id) gear = seat.Gear.Id;
-            shell.Screens.Push(new LookScreen(shell, p.Id, gear));
+                if (seat.Profile.Id == p.Id) { kind = seat.Gear.Instrument.Kind; break; }
+            shell.Screens.Push(Panels.InstrumentUi.LookScreen(kind, shell, p.Id, null));
         }
-        // The keyboard's: ghost hands, finger numbers, what is written on the keys.
-        if (ui.LinkRow(shell.T("profiles.keyslook"))) shell.Screens.Push(Panels.InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, p.Id, null));
         ui.EndGroup();
 
         ui.BeginGroup(shell.T("profiles.group.judging"));

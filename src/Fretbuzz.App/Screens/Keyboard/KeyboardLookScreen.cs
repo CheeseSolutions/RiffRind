@@ -21,7 +21,7 @@ internal sealed class KeyboardLookScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly string _profileId;
-    private readonly string? _gearId;
+    private readonly string? _gearId, _asked;
     private readonly KeyboardViewsPanel _views;
     private readonly string[] _passages, _sizes;
     private Chart? _chart;
@@ -32,7 +32,8 @@ internal sealed class KeyboardLookScreen : IScreen
     /// <param name="gearId">The keyboard whose keys are shown (the computer's letters); null: none in particular.</param>
     public KeyboardLookScreen(ShellContext shell, string profileId, string? gearId)
     {
-        (_shell, _profileId, _gearId) = (shell, profileId, gearId);
+        (_shell, _profileId, _asked) = (shell, profileId, gearId);
+        _gearId = Panels.InstrumentUi.LookGear(InstrumentKind.Keyboard, shell, profileId, gearId);
         _views = new KeyboardViewsPanel(shell);
         _passages = [shell.T("look.passage.all"), .. KeyboardDemo.Scenes.Select(s => shell.T("keyslook.passage." + s.Id))];
         _sizes = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
@@ -61,7 +62,7 @@ internal sealed class KeyboardLookScreen : IScreen
         if (_passage > 0) (from, to) = (KeyboardDemo.Scenes[_passage - 1].Start - LeadIn, KeyboardDemo.Scenes[_passage - 1].Start - LeadIn + Shown);
         if (double.IsNaN(_time) || _time < from || _time >= to) _time = from;
 
-        ui.PageHeader(_shell.T("keyslook.title"));
+        Panels.InstrumentUi.LookHeader(ui, _shell, InstrumentKind.Keyboard, _profileId, _asked);
         var (side, preview) = ui.Split(0.36f, 340, 480);
         ui.BeginPanel(side);
         ui.FocusByDefault();

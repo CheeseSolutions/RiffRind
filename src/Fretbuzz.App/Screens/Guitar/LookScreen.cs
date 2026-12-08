@@ -26,7 +26,7 @@ internal sealed class LookScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly string _profileId;
-    private readonly string? _gearId;
+    private readonly string? _gearId, _asked;
     private readonly ChartViewsPanel _views;
     private readonly string[] _facings, _passages, _necks, _hands, _styles, _arms;
     private GuitarChart? _chart;
@@ -40,7 +40,8 @@ internal sealed class LookScreen : IScreen
     {
         _shell = shell;
         _profileId = profileId;
-        _gearId = gearId;
+        _asked = gearId;
+        _gearId = Panels.InstrumentUi.LookGear(InstrumentKind.Guitar, shell, profileId, gearId);
         _views = new ChartViewsPanel(shell);
         _facings = [shell.T("look.facing.away"), shell.T("look.facing.toward")];
         _hands = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
@@ -78,7 +79,7 @@ internal sealed class LookScreen : IScreen
         }
         if (_time < from || _time >= to) _time = from;
 
-        ui.PageHeader(_shell.T("look.title"));
+        Panels.InstrumentUi.LookHeader(ui, _shell, InstrumentKind.Guitar, _profileId, _asked);
         var content = ui.Page;
         var (side, preview) = ui.Split(0.36f, 340, 480);
         ui.BeginPanel(side);
