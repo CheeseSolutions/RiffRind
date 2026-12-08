@@ -645,12 +645,14 @@ public sealed partial class Gui
     /// </summary>
     public void Meter(ReadOnlySpan<char> label, float level, float warn = 0.7f, float bad = 0.9f, float hold = -1)
     {
-        var rect = Reserve(Theme.RowHeight * 0.7f);
+        // (In a group it is a row among the rows, belonging to the setting above it: no hairline parts them.)
+        var rect = Reserve(Current.Flat ? Theme.RowHeight : Theme.RowHeight * 0.7f);
         var (name, value) = RowColumns(rect);
         TextIn(name, label, Theme.TextDim);
         var bar = new RectF(value.X, rect.CenterY - 5, value.W, 10);
         level = Math.Clamp(level, 0, 1);
         Draw.Rect(Px(bar), Theme.Inset, 3 * Unit);
+        Draw.Border(Px(bar), Theme.Hairline, Line, 3 * Unit);
         Draw.Rect(Px(bar with { W = bar.W * level }), level >= bad ? Theme.Bad : level >= warn ? Theme.Warn : Theme.Good, 3 * Unit);
         if (hold >= 0) Draw.Rect(Px(new RectF(bar.X + bar.W * Math.Clamp(hold, 0, 1) - 1, bar.Y - 2, 2, bar.H + 4)), Theme.Text);
     }

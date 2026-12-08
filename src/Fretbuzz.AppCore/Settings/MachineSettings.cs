@@ -49,6 +49,12 @@ public sealed record MachineSettings
     /// <summary>Start the engine on launch when devices are configured.</summary>
     public bool AutoStart { get; set; } = true;
 
+    /// <summary>
+    /// The profiles' ids in the order the user gave them (<see cref="SettingsStore.MoveProfile"/>); a profile that
+    /// isn't named here comes after those that are, by its number.
+    /// </summary>
+    public List<string> ProfileOrder { get; set; } = [];
+
     /// <summary>The tone (<see cref="ToneLibrary"/>) a gear plays outside songs unless it names its own.</summary>
     public string DefaultTone { get; set; } = "Clean";
     /// <summary>
@@ -225,6 +231,7 @@ public sealed record MachineSettings
             DefaultTone = string.IsNullOrWhiteSpace(DefaultTone) ? defaults.DefaultTone : DefaultTone,
             SongParts = SongParts?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value.Normalized()) ?? new(),
             LastSong = LastSong ?? "",
+            ProfileOrder = ProfileOrder ?? [],
             ResourceNames = ResourceNames?.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value) ?? new(),
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             CustomTunings = CustomTunings?.Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name)).ToList() ?? [],

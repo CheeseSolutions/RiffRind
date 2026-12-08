@@ -95,6 +95,18 @@ public sealed class ProgressStore(AppPaths paths)
         return _loaded[profileId] = read;
     }
 
+    /// <summary>
+    /// Forgets everything a profile has played and learnt, and deletes its file: the profile was deleted (its id
+    /// goes to the next new profile, which starts with nothing).
+    /// </summary>
+    public void Forget(string profileId)
+    {
+        _loaded.Remove(profileId);
+        Version++;
+        try { File.Delete(paths.ProgressFile(profileId)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = new Problem(ProblemKind.ProgressUnreadable, e.Message, paths.ProgressFile(profileId)); }
+    }
+
     public PartProgress? Of(string profileId, string partKey) => Of(profileId).Parts.GetValueOrDefault(partKey);
 
     /// <summary>

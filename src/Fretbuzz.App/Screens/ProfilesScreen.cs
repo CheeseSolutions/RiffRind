@@ -12,9 +12,9 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 {
-    private static readonly string[] ViewNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
-    private static readonly string[] TheoryNames = ["Off", "Chord names and keys", "Names, keys and degrees (I IV V)"];
-    private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
+    private readonly string[] _viewNames = [shell.T("view.mode.highway"), shell.T("view.mode.tab"), shell.T("view.mode.technical"), shell.T("view.mode.both")];
+    private readonly string[] _theoryNames = [shell.T("profiles.theory.off"), shell.T("profiles.theory.names"), shell.T("profiles.theory.degrees")];
+    private readonly string[] _strictnessNames = [shell.T("strictness.lenient"), shell.T("strictness.normal"), shell.T("strictness.strict")];
 
     private readonly TextBuffer _name = new(48);
     private int _selected;
@@ -35,9 +35,8 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 
         var theme = ui.Theme;
         ui.PageHeader(shell.T("profiles.title"));
-        var content = ui.Page;
-        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.34f, 300, 440));
-        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
+        var (list, detail) = ui.Split(0.34f, 300, 440);
+        ui.BeginPanel(list);
         ui.Label(shell.T("profiles.help"), TextStyle.Small, dim: true);
         _listId = ui.Id("profiles");
         var activated = -1;
@@ -52,15 +51,28 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
                 if (seat.Profile.Id == profiles[i].Id) ui.TextIn(new RectF(row.Right - 140, row.Y, 140, row.H), seat.Gear.Name, theme.TextDim, TextStyle.Small, Align.Right);
         }
         ui.EndList();
-        if (ui.Button(shell.T("profiles.add")))
+        var can = ListTool.Add | (_selected > 0 ? ListTool.Up : 0) | (_selected < profiles.Count - 1 ? ListTool.Down : 0) | (profiles.Count > 1 ? ListTool.Delete : 0);
+        switch (ui.ListTools(ListTool.Add | ListTool.Up | ListTool.Down | ListTool.Delete, can))
         {
-            settings.AddProfile();
-            _selected = settings.Profiles.Count - 1;
+            case ListTool.Add:
+                settings.AddProfile();
+                _selected = settings.Profiles.Count - 1;
+                break;
+            case ListTool.Up:
+                if (settings.MoveProfile(profile.Id, _selected - 1)) _selected--;
+                break;
+            case ListTool.Down:
+                if (settings.MoveProfile(profile.Id, _selected + 1)) _selected++;
+                break;
+            case ListTool.Delete:
+                var id = profile.Id;
+                shell.Confirm(shell.T("profiles.delete.ask", ("name", profile.Name)), shell.T("profiles.delete.lost"), shell.T("profiles.delete"), () => shell.App.DeleteProfile(id));
+                break;
         }
         ui.EndPanel();
         if (activated >= 0) ui.FocusNext();
 
-        ui.BeginPanel(new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H), frame: true);
+        ui.BeginPanel(detail, frame: true);
         ui.BeginFocusGroup();
         ui.Label(profile.Name, TextStyle.Heading);
         ui.BeginScroll("profile", ui.Remaining);
@@ -77,20 +89,27 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 
     private void DrawProfile(Gui ui, SettingsStore settings, Profile p)
     {
+        ui.BeginGroup(shell.T("profiles.group"));
         if (ui.TextField(shell.T("profiles.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(p with { Name = name });
+        var guitar = p.Guitar.Navigation;
+        if (ui.Toggle(shell.T("settings.guitarnav"), ref guitar)) settings.Set(p with { Guitar = p.Guitar with { Navigation = guitar } });
+        ui.EndGroup();
 
+        ui.BeginGroup(shell.T("profiles.group.view"));
         var view = p.View.Guitar;
         void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
         var mode = (int)view.Mode;
-        if (ui.Choice(shell.T("settings.view"), ref mode, ViewNames)) Set(view with { Mode = (ViewMode)mode });
+        if (ui.Choice(shell.T("settings.view"), ref mode, _viewNames)) Set(view with { Mode = (ViewMode)mode });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
         var fingers = view.ShowFingers;
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
         var theory = (int)p.View.Theory;
-        if (ui.Choice(shell.T("profiles.theory"), ref theory, TheoryNames)) settings.Set(p with { View = p.View with { Theory = (TheoryLabels)theory } });
+        if (ui.Choice(shell.T("profiles.theory"), ref theory, _theoryNames)) settings.Set(p with { View = p.View with { Theory = (TheoryLabels)theory } });
         // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
-        if (ui.Button(shell.T("profiles.look")))
+        var colorBlind = p.Guitar.ColorBlindStrings;
+        if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { Guitar = p.Guitar with { ColorBlindStrings = colorBlind } });
+        if (ui.LinkRow(shell.T("profiles.look")))
         {
             // (The gear in the profile's seat, else one that is the profile's.)
             string? gear = null;
@@ -101,22 +120,16 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
             shell.Screens.Push(new LookScreen(shell, p.Id, gear));
         }
         // The keyboard's: ghost hands, finger numbers, what is written on the keys.
-        if (ui.Button(shell.T("profiles.keyslook"))) shell.Screens.Push(Panels.InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, p.Id, null));
-        var colorBlind = p.Guitar.ColorBlindStrings;
-        if (ui.Toggle(shell.T("settings.colorblind"), ref colorBlind)) settings.Set(p with { Guitar = p.Guitar with { ColorBlindStrings = colorBlind } });
+        if (ui.LinkRow(shell.T("profiles.keyslook"))) shell.Screens.Push(Panels.InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, p.Id, null));
+        ui.EndGroup();
 
+        ui.BeginGroup(shell.T("profiles.group.judging"));
         var detection = p.Detection;
         if (ui.Toggle(shell.T("settings.detection"), ref detection)) settings.Set(p with { Detection = detection });
         ui.BeginDisabled(!detection);
         var strictness = (int)p.Strictness;
-        if (ui.Choice(shell.T("settings.strictness"), ref strictness, StrictnessNames)) settings.Set(p with { Strictness = (Strictness)strictness });
+        if (ui.Choice(shell.T("settings.strictness"), ref strictness, _strictnessNames)) settings.Set(p with { Strictness = (Strictness)strictness });
         ui.EndDisabled();
-        var guitar = p.Guitar.Navigation;
-        if (ui.Toggle(shell.T("settings.guitarnav"), ref guitar)) settings.Set(p with { Guitar = p.Guitar with { Navigation = guitar } });
-
-        ui.Space(8);
-        ui.BeginDisabled(settings.Profiles.Count <= 1);
-        if (ui.Button(shell.T("profiles.delete")) && settings.RemoveProfile(p.Id)) ui.Focus = _listId;
-        ui.EndDisabled();
+        ui.EndGroup();
     }
 }

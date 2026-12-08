@@ -61,6 +61,17 @@ public sealed class AppHost : IDisposable
     public ResourceNames Resources { get; }
     /// <summary>What each profile has played and how well.</summary>
     public ProgressStore Progress { get; }
+
+    /// <summary>
+    /// Deletes a profile with what it has played and learnt (the last profile stays: false). Its id is free for the
+    /// next new profile, which must not inherit the scores.
+    /// </summary>
+    public bool DeleteProfile(string id)
+    {
+        if (!Settings.RemoveProfile(id)) return false;
+        Progress.Forget(id);
+        return true;
+    }
     /// <summary>The C# plugins on offer.</summary>
     public PluginLibrary Plugins { get; }
     /// <summary>The CLAP and VST3 plugins on offer.</summary>

@@ -28,12 +28,11 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     private IReadOnlyList<DeviceInfo>? _devicesSeen;
     private IReadOnlyList<Seat>? _seatsSeen;
     private int _toneVersion = -1;
-    private string _focused = "\0", _toneLabel = "", _state = "";
+    private string _focused = "\0", _tone = "", _state = "";
     // The focused gear's own setup, drawn by its kind of instrument.
     private IGearSection? _section;
     private InstrumentKind? _sectionOf;
     private string[] _inputIds = [], _inputNames = [], _channels = [], _states = [];
-    private string[] _players = [];
 
     private AppHost App => shell.App;
     private string T(string key) => shell.T(key);
@@ -50,9 +49,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
 
         var theme = ui.Theme;
         ui.PageHeader(T("gear.title"));
-        var content = ui.Page;
-        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 320, 460));
-        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
+        var (list, detail) = ui.Split(0.34f, 300, 440);
+        ui.BeginPanel(list);
         ui.Label(T("gear.help"), TextStyle.Small, dim: true);
         _listId = ui.Id("gears");
         var activated = -1;
@@ -75,15 +73,22 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             }
             ui.EndList();
         }
-        if (ui.Button(T("gear.add")))
+        switch (ui.ListTools(ListTool.Add | ListTool.Delete, ListTool.Add | (gear is null ? 0 : ListTool.Delete)))
         {
-            settings.AddGear("", 0);
-            _selected = settings.Machine.Gears.Count - 1;
+            case ListTool.Add:
+                settings.AddGear("", 0);
+                _selected = settings.Machine.Gears.Count - 1;
+                break;
+            case ListTool.Delete when gear is not null:
+                var id = gear.Id;
+                var known = gear.Auto && settings.Roster.Available(gear); // made for a cable that is plugged in: the roster makes it again
+                shell.Confirm(shell.T("gear.delete.ask", ("name", gear.Name)), T(known ? "gear.delete.lost.known" : "gear.delete.lost"), T("gear.delete"), () => settings.RemoveGear(id));
+                break;
         }
         ui.EndPanel();
         if (activated >= 0) ui.FocusNext();
 
-        ui.BeginPanel(new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H), frame: true);
+        ui.BeginPanel(detail, frame: true);
         ui.BeginFocusGroup();
         if (gear is not null)
         {
@@ -129,20 +134,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
-        _toneLabel = $"{T("gear.tone")}: {(gear.Tone.Length == 0 ? shell.DefaultToneChoice : App.Tones.ToneOf(gear))}##tone";
-        _players = [T("gear.playedby.nobody"), .. settings.Profiles.Select(p => p.Name)];
-    }
-
-    /// <summary>Who plays the gear: nobody, or a profile (it joins the session with it; whoever had it goes on without).</summary>
-    private void DrawPlayedBy(Gui ui, Gear gear, Seat? seat)
-    {
-        var settings = App.Settings;
-        var profiles = settings.Profiles;
-        var who = 0;
-        for (var i = 0; seat is not null && i < profiles.Count; i++) if (profiles[i].Id == seat.Profile.Id) who = i + 1;
-        ui.BeginDisabled(settings.Roster.SeatsFrozen || !settings.Roster.Available(gear));
-        if (ui.Choice(T("gear.playedby"), ref who, _players)) settings.Roster.SetPlayer(gear, who == 0 ? null : profiles[who - 1].Id);
-        ui.EndDisabled();
+        _tone = gear.Tone.Length == 0 ? shell.DefaultToneChoice : App.Tones.ToneOf(gear);
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
@@ -156,23 +148,21 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var seat = SeatOf(seats, gear);
+        ui.BeginGroup(T("gear.group"));
         if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
-
-        if (Instruments.Of(gear).ListenedTo) DrawAudioInput(ui, gear, seat);
-        DrawPlayedBy(ui, gear, seat);
-
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
             settings.Set(gear.WithInstrument(Instrument.All[instrument]));
-        if (ui.Button(_toneLabel)) OpenTones(gear);
-        _section?.Draw(ui, gear, seat);
-
-        ui.Space(8);
-        if (ui.Button(T("gear.delete")))
+        if (ui.ValueRow(T("gear.tone"), _tone)) OpenTones(gear);
+        ui.EndGroup();
+        if (Instruments.Of(gear).ListenedTo)
         {
-            settings.RemoveGear(gear.Id);
-            ui.Focus = _listId;
+            ui.BeginGroup(T("gear.group.input"));
+            DrawAudioInput(ui, gear, seat);
+            ui.EndGroup();
         }
+        // (Who plays it is chosen where the players are: the main menu's "Who plays".)
+        _section?.Draw(ui, gear, seat);
     }
 
     /// <summary>The audio input an instrument that is listened to is plugged into: device, channel, level and gain.</summary>

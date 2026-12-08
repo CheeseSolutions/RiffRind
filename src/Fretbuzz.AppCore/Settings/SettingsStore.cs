@@ -99,13 +99,45 @@ public sealed class SettingsStore
     {
         var n = 1;
         while (_profiles.Any(p => p.Id == $"p{n}")) n++;
-        var number = _profiles.Count + 1;
+        // (The lowest number no profile is called by, as the ids go: a deleted Player 1 is the next one again.)
+        var number = 1;
         while (name is null && _profiles.Any(p => p.Name == $"Player {number}")) number++;
         var profile = new Profile { Id = $"p{n}", Name = name ?? $"Player {number}" }.Normalized();
         _profiles.Add(profile);
         _dirtyProfiles.Add(profile.Id);
         _deletedProfiles.Remove(profile.Id);
         return profile;
+    }
+
+    /// <summary>
+    /// Moves a profile to place <paramref name="to"/> among the profiles (the order every list of them shows, and
+    /// the one new players are offered in). The order is kept (<see cref="MachineSettings.ProfileOrder"/>).
+    /// </summary>
+    public bool MoveProfile(string id, int to)
+    {
+        var from = _profiles.FindIndex(p => p.Id == id);
+        to = Math.Clamp(to, 0, _profiles.Count - 1);
+        if (from < 0 || from == to) return false;
+        var profile = _profiles[from];
+        _profiles.RemoveAt(from);
+        _profiles.Insert(to, profile);
+        Set(Machine with { ProfileOrder = [.. _profiles.Select(p => p.Id)] });
+        return true;
+    }
+
+    /// <summary>
+    /// The profiles in the user's order: the ids <paramref name="order"/> names first, as it names them, then the
+    /// others by their number (p2 before p10).
+    /// </summary>
+    internal static List<Profile> Ordered(IEnumerable<Profile> profiles, IReadOnlyList<string> order)
+    {
+        static int Number(string id) => id.Length > 1 && int.TryParse(id.AsSpan(1), out var n) ? n : int.MaxValue;
+        int Place(string id)
+        {
+            for (var i = 0; i < order.Count; i++) if (order[i] == id) return i;
+            return order.Count;
+        }
+        return [.. profiles.OrderBy(p => Place(p.Id)).ThenBy(p => Number(p.Id)).ThenBy(p => p.Id, StringComparer.Ordinal)];
     }
 
     /// <summary>Deletes a profile and its file. The last one stays.</summary>
@@ -226,7 +258,7 @@ public sealed class SettingsStore
             _dirtyProfiles.Add("p1");
             _save.AtOnce();
         }
-        return list;
+        return Ordered(list, Machine.ProfileOrder);
     }
 
     private T? Read<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class
