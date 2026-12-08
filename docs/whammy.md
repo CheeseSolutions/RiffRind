@@ -33,10 +33,13 @@ string pushes, helper fingers, bend metering, would take it for one).
 ## Seen, heard, judged
 
 - **Synth**: every note follows `OffsetAt`; the open strings ringing along follow the bar too.
-- **Highway**: a tail the bar moves goes down with a dive (up when pulled), less and less per semitone (half of
-  0.4 at 3.3 semitones: an octave's dive mustn't sink a tail through the strings below), in the bar's lavender as far
-  as it moves it. The strings themselves don't move (the bar doesn't push them sideways). Each use has a mark on the
-  note it moves first (its shape drawn small and how far, in steps: -½, -1, -6, +2). A pre-dived gem flies in low.
+- **Highway**: a line of its own (`HighwayView.BarLine.cs`), not on any string: on the bridge's side of the picture,
+  a row past the last string, running toward the player; it swings toward the nut as far as the bar is pushed in
+  (the other way when pulled; 1.6 units at most, less and less per semitone), in the bar's lavender, wider than a
+  held note's tail, with a knob where it meets now and how far each use goes in steps at its deepest (-½, -1, +2).
+  It is there 1 s before a use and 0.5 s after. Notes and tails don't move or change colour with the bar: up and
+  down is a bend's, and a chord under the bar has one line, not a mark per note. (Until 2026-12-08 the bar sank the
+  tails and gems and each use had a mark on its first note; the user found that misleading and noisy.)
 - **Tab**: "w/bar" and a line over the staff that follows the bar, with its depth at its deepest. `Shots --tab` draws
   tab stills.
 - **Judging** (`DetectionPlan`): an attack may sound anywhere the bar goes in its first 0.1 s (and a pre-dive may be

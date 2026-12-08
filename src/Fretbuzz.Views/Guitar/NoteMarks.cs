@@ -35,29 +35,6 @@ internal static class NoteMarks
     }
 
     /// <summary>
-    /// Per note of <paramref name="notes"/> (play order): the bar use it carries the mark of, or -1. A use's mark goes
-    /// on the note it moves first: the last struck by its start (a pre-dive's: the note struck down), the highest of
-    /// the notes struck together; a use with nothing ringing has none.
-    /// </summary>
-    public static int[] BarMarks(GuitarNote[] notes, GuitarBar bar)
-    {
-        var marks = new int[notes.Length];
-        Array.Fill(marks, -1);
-        var n = 0;
-        for (var u = 0; u < bar.Uses.Length; u++)
-        {
-            var use = bar.Uses[u];
-            var by = use.Start + (use.Shape == BarShape.Predive ? GuitarBar.Set : 0) + Part.Together;
-            while (n < notes.Length && notes[n].Time <= by) n++;
-            var last = n - 1;
-            if (last < 0 || notes[last].Time + Math.Max(notes[last].Sustain, 0.25) < use.Start) continue;
-            // (Play order: notes struck together go from the lowest string up, so the last is the highest.)
-            if (marks[last] < 0) marks[last] = u;
-        }
-        return marks;
-    }
-
-    /// <summary>
     /// The tab's mark for an onset's techniques other than the spans (P.M., let ring), bends, vibrato and tremolo,
     /// which it draws itself.
     /// </summary>

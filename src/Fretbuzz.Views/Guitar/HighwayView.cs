@@ -86,10 +86,9 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// <summary>Where the neck's frets lie (<see cref="NeckGeometry.Frets"/>).</summary>
     private FretScale _fretScale = FretScale.Classic;
     private int _strings = 6;
-    /// <summary>The chart's tremolo bar, and per note the use of it whose mark it carries (NoteMarks.BarMarks).</summary>
+    /// <summary>The chart's tremolo bar (drawn as a line of its own: <see cref="DrawBarLine"/>).</summary>
     private GuitarChart? _barOf;
     private GuitarBar _bar = GuitarBar.None;
-    private int[] _barMarks = [];
     private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
     /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
     private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
@@ -120,7 +119,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         if (!ReferenceEquals(_barOf, chart))
         {
             (_barOf, _bar) = (chart, chart.Part.Bar);
-            _barMarks = _bar.Any ? NoteMarks.BarMarks(chart.Notes, _bar) : [];
+            PlanBarLine();
         }
         _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
         _fretScale = _shape.Frets;
@@ -154,6 +153,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         {
             DrawChords(chart, time);
             DrawNotes(chart, time);
+            DrawBarLine(time);
             DrawHands(chart);
             if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
         }
