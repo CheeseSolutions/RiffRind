@@ -119,7 +119,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         if (!ReferenceEquals(_barOf, chart))
         {
             (_barOf, _bar) = (chart, chart.Part.Bar);
-            PlanBarLine();
+            PlanBarLine(chart);
         }
         _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
         _fretScale = _shape.Frets;

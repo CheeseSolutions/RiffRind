@@ -33,13 +33,16 @@ string pushes, helper fingers, bend metering, would take it for one).
 ## Seen, heard, judged
 
 - **Synth**: every note follows `OffsetAt`; the open strings ringing along follow the bar too.
-- **Highway**: a line of its own (`HighwayView.BarLine.cs`), not on any string: on the bridge's side of the picture,
-  a row past the last string, running toward the player; it swings toward the nut as far as the bar is pushed in
-  (the other way when pulled; 1.6 units at most, less and less per semitone), in the bar's teal (no string's colour; lavender was too close to the high E's), wider than a
-  held note's tail, with a knob where it meets now and how far each use goes in steps at its deepest (-½, -1, +2).
-  It is there 1 s before a use and 0.5 s after. Notes and tails don't move or change colour with the bar: up and
-  down is a bend's, and a chord under the bar has one line, not a mark per note. (Until 2026-12-08 the bar sank the
-  tails and gems and each use had a mark on its first note; the user found that misleading and noisy.)
+- **Highway**: a gauge of its own lying on the floor (`HighwayView.BarLine.cs`), not on any string and not shaped
+  like a note: 2.3 units toward the bridge from the highest fret played while the bar is used (fixed to the neck
+  there, so it comes toward the player with the notes; anchored to the picture's edge it slid about with the camera),
+  a thin rail where the bar rests and a translucent band from it toward the nut as far as the bar is pushed in (the
+  other way when pulled; 1.6 units at most, less and less per semitone) with a bright edge, a knob where the edge
+  meets now, and how far each use goes in steps at its deepest (-½, -1, +2). In the bar's teal (no string's colour;
+  lavender was too close to the high E's). It is there 1 s before a use and 0.5 s after. Notes and tails don't move
+  or change colour with the bar: up and down is a bend's, and a chord under the bar has one gauge, not a mark per
+  note. (Until 2026-12-08 the bar sank the tails and gems and each use had a mark on its first note; the user found
+  that misleading and noisy. A plain line read as a note's tail.)
 - **Tab**: "w/bar" and a line over the staff that follows the bar, with its depth at its deepest. `Shots --tab` draws
   tab stills.
 - **Judging** (`DetectionPlan`): an attack may sound anywhere the bar goes in its first 0.1 s (and a pre-dive may be
