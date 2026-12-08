@@ -124,6 +124,15 @@ Oswald's capitals too high. The rules now, each in one place and tested (`TextAl
 Checked in enlarged stills at 100 % and 150 % scale. Left as it is: forms in a centred column start to the right
 of the header's title, and the tuner's "Mute the output while tuning" label is cut short in its half-width row.
 
+### Crisp text (the user, 2026-12-08: "the text doesn't look as crisp as on your mockups")
+
+It wasn't: every letter was one 56-pixel picture scaled down to the size shown, so its edges were averages of
+neighbouring pixels. The 2D UI now draws letters made at the very size they are shown at (`SizedGlyphs`): a glyph is
+rasterized when a size first needs it, kept in an atlas whose texels are the screen's pixels, at three positions
+within a pixel so letters keep their distances. Layout is unchanged (the same advances). The 3D views keep the baked
+atlas. When the atlas fills (many sizes, after scale or window changes) it starts again on the next frame. No
+hinting and no gamma correction: light text on black is a little thinner than a browser draws it.
+
 ## 5. Not checked
 
 By stills only, on Claude's side: every screen. Not checkable there and not yet tried by the user: how the mouse

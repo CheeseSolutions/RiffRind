@@ -34,6 +34,16 @@ public sealed unsafe class Font : IDisposable
     private readonly float[] _ascent;
     private float[] _capHeight = [], _xHeight = [];
     public int Faces { get; }
+    /// <summary>The same fonts' glyphs at the sizes the 2D UI shows them at (the baked atlas is for the 3D views).</summary>
+    internal SizedGlyphs Sized { get; } = new();
+
+    /// <summary>Which of <see cref="Sized"/>'s fonts draws <paramref name="codepoint"/> in <paramref name="face"/>: the face's, or the symbols font; -1 for a character there is no glyph for.</summary>
+    internal int SizedFont(int face, int codepoint)
+    {
+        foreach (var range in Ranges)
+            if ((uint)(codepoint - range.First) < (uint)range.Count) return range.Symbols ? Faces : face;
+        return -1;
+    }
     /// <summary>The display face of the default fonts.</summary>
     public const int Display = 2;
 
@@ -61,6 +71,7 @@ public sealed unsafe class Font : IDisposable
             for (var f = 0; f < Faces; f++)
             {
                 var ttf = File.ReadAllBytes(files[f]);
+                Sized.Add(ttf); // (font f of the sized glyphs is face f)
                 fixed (byte* data = ttf)
                 {
                     var info = new StbTrueType.stbtt_fontinfo();
@@ -91,6 +102,7 @@ public sealed unsafe class Font : IDisposable
                 }
             }
             StbTrueType.stbtt_PackEnd(context);
+            Sized.Add(symbols); // (after the faces)
         }
         _pixels = pixels;
     }
@@ -186,5 +198,6 @@ public sealed unsafe class Font : IDisposable
     {
         if (_texture != 0) _gl!.DeleteTexture(_texture);
         _texture = 0;
+        Sized.Dispose();
     }
 }

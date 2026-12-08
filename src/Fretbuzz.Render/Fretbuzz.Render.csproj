@@ -10,6 +10,7 @@
          (they still get them at run time). -->
     <PackageReference Include="ppy.SDL3-CS" PrivateAssets="compile" />
     <PackageReference Include="Silk.NET.OpenGL" PrivateAssets="compile" />
+    <InternalsVisibleTo Include="Fretbuzz.Ui.Tests" />
     <PackageReference Include="StbTrueTypeSharp" PrivateAssets="compile" />
     <PackageReference Include="StbImageSharp" PrivateAssets="compile" />
   </ItemGroup>

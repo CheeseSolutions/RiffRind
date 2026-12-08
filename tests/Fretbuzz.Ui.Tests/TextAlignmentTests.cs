@@ -86,4 +86,47 @@ public class TextAlignmentTests
         Assert.Equal(2, lefts.Count);
         Assert.Equal(lefts[0], lefts[1]);
     }
+
+    [Fact]
+    public void A_glyph_is_made_at_the_size_it_is_shown_at()
+    {
+        using var font = new Font();
+        var sized = font.Sized;
+        foreach (var px in new[] { 14, 17, 36 })
+        {
+            Assert.True(sized.TryGet(font.SizedFont(0, 'H'), 'H', px, 0, out var h));
+            // As high as the face says a capital is at this size, to the pixel: not a larger one scaled down.
+            Assert.InRange(h.H, font.CapHeight(0, px) - 1, font.CapHeight(0, px) + 1.5f);
+            Assert.Equal(-h.H, h.Top); // it stands on the baseline
+        }
+        // The same glyph again is the same place in the atlas; a part of a pixel further right is another one.
+        Assert.True(sized.TryGet(0, 'H', 17, 0, out var first));
+        Assert.True(sized.TryGet(0, 'H', 17, 0, out var again));
+        Assert.True(sized.TryGet(0, 'H', 17, 1, out var shifted));
+        Assert.Equal(first, again);
+        Assert.NotEqual((first.X, first.Y), (shifted.X, shifted.Y));
+        // A space takes no room; symbols come from the symbols font; no glyph, no font.
+        Assert.True(sized.TryGet(0, ' ', 17, 0, out var space));
+        Assert.Equal(0, space.W);
+        Assert.Equal(font.Faces, font.SizedFont(1, '\u2192'));
+        Assert.Equal(-1, font.SizedFont(0, '\u4E2D'));
+    }
+
+    [Fact]
+    public void A_full_atlas_says_so_and_starts_again()
+    {
+        using var font = new Font();
+        var sized = font.Sized;
+        var made = 0;
+        for (var px = 20; px <= SizedGlyphs.MaxPx && !sized.Full; px++)
+            for (var c = 'A'; c <= 'z' && !sized.Full; c++)
+                for (var bin = 0; bin < SizedGlyphs.Bins; bin++) if (sized.TryGet(0, c, px, bin, out _)) made++;
+        Assert.True(sized.Full);
+        Assert.True(made > 1000);
+        Assert.True(sized.TryGet(0, 'A', 20, 0, out _));   // what is there stays usable
+        sized.Clear();
+        Assert.False(sized.Full);
+        Assert.True(sized.TryGet(0, 'Q', 119, 2, out var q));
+        Assert.True(q.W > 0);
+    }
 }

@@ -15,7 +15,7 @@ public sealed class DrawListRenderer : IDisposable
     private const float AsRect = 0, AsText = 1, AsImage = 2, AsMask = 3, AsArc = 4;
     private readonly GL _gl;
     private readonly Font _font;
-    private readonly uint _program, _vao, _vbo, _atlas;
+    private readonly uint _program, _vao, _vbo, _atlas, _sized;
     private readonly int _uScreen;
     private float[] _verts;
     private int _maxQuads;
@@ -26,6 +26,7 @@ public sealed class DrawListRenderer : IDisposable
         var gl = _gl = renderer.Gl;
         _font = font;
         _atlas = font.Upload(gl);
+        _sized = font.Sized.Texture(gl);
         _maxQuads = maxQuads;
         _verts = new float[maxQuads * QuadFloats];
         _program = Shaders.Program(gl, """
@@ -96,10 +97,15 @@ public sealed class DrawListRenderer : IDisposable
     {
         var quads = 0;
         var runs = 0;
+        var sized = _font.Sized;
+        if (sized.Full) sized.Clear(); // sizes no longer shown make room; this frame's are drawn again
         foreach (ref readonly var c in list.Commands)
         {
+            // Text at a whole size is drawn from glyphs made at that size, pixel for pixel.
+            var px = (int)MathF.Round(c.Px);
+            var exact = c.Kind == DrawKind.Text && px is >= 4 and <= SizedGlyphs.MaxPx && MathF.Abs(c.Px - px) < 0.01f && !sized.Full;
             // Shapes draw with any texture bound; text, images and masks need theirs.
-            var texture = c.Kind switch { DrawKind.Text => _atlas, DrawKind.Image or DrawKind.Mask => c.Texture.Id, _ => 0u };
+            var texture = c.Kind switch { DrawKind.Text => exact ? _sized : _atlas, DrawKind.Image or DrawKind.Mask => c.Texture.Id, _ => 0u };
             if (runs == 0 || _runs[runs - 1].Clip != c.Clip || (texture != 0 && _runs[runs - 1].Texture != 0 && _runs[runs - 1].Texture != texture))
             {
                 if (runs == _runs.Length) Array.Resize(ref _runs, runs * 2);
@@ -129,11 +135,25 @@ public sealed class DrawListRenderer : IDisposable
                     var baseline = c.Rect.Y + _font.Ascent(c.Face, c.Px);
                     float pen = 0;
                     var tracked = 0f;
+                    var line = MathF.Round(baseline);
                     foreach (var ch in list.TextOf(c))
                     {
                         var at = c.Rect.X + tracked;
                         tracked += c.Tracking;
+                        var penBefore = pen;
                         if (!_font.Quad(c.Face, ch, ref pen, out var q) || ch == ' ') continue;
+                        if (exact)
+                        {
+                            // Where the pen is, to a part of a pixel: the glyph made for that part, on whole pixels.
+                            var x = at + penBefore * scale;
+                            var whole = MathF.Floor(x);
+                            var bin = (int)((x - whole) * SizedGlyphs.Bins + 0.5f);
+                            if (bin == SizedGlyphs.Bins) { bin = 0; whole += 1; }
+                            if (!sized.TryGet(_font.SizedFont(c.Face, ch), ch, px, bin, out var g) || g.W == 0) continue;
+                            const float texel = 1f / SizedGlyphs.Size;
+                            Box(quads++, new RectF(whole + g.Left, line + g.Top, g.W, g.H), g.X * texel, g.Y * texel, (g.X + g.W) * texel, (g.Y + g.H) * texel, c, AsText, margin: 0);
+                            continue;
+                        }
                         var glyph = new RectF(at + q.x0 * scale, baseline + q.y0 * scale, (q.x1 - q.x0) * scale, (q.y1 - q.y0) * scale);
                         Box(quads++, glyph, q.s0, q.t0, q.s1, q.t1, c, AsText, margin: 0);
                     }
@@ -150,6 +170,7 @@ public sealed class DrawListRenderer : IDisposable
         _gl.Enable(EnableCap.ScissorTest);
         _gl.UseProgram(_program);
         _gl.Uniform2(_uScreen, (float)width, height);
+        sized.Upload(); // the glyphs this frame was the first to need
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         if (_stored != _maxQuads)
