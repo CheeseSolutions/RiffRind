@@ -62,9 +62,8 @@ internal sealed class KeyboardLookScreen : IScreen
         if (double.IsNaN(_time) || _time < from || _time >= to) _time = from;
 
         ui.PageHeader(_shell.T("keyslook.title"));
-        var content = ui.Page;
-        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
-        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
+        var (side, preview) = ui.Split(0.36f, 340, 480);
+        ui.BeginPanel(side);
         ui.FocusByDefault();
         if (ui.Choice(_shell.T("look.passage"), ref _passage, _passages)) _time = double.NaN;
         ui.Space(8);
@@ -72,21 +71,23 @@ internal sealed class KeyboardLookScreen : IScreen
         var view = profile.View;
         var keys = view.Keyboard;
         void Set(KeyboardViewSettings changed) => settings.Set(profile with { View = view with { Keyboard = changed } });
+        ui.BeginGroup(_shell.T("keyslook.group.hands"));
         var hands = keys.GhostHands;
         if (ui.Toggle(_shell.T("keyslook.hands"), ref hands)) Set(keys with { GhostHands = hands });
         var numbers = keys.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref numbers)) Set(keys with { FingerNumbers = numbers });
         var size = (int)(profile.Hand ?? HandSize.Medium);
         if (ui.Dropdown(_shell.T("look.reach"), ref size, _sizes)) settings.Set(profile with { Hand = (HandSize)size });
-        ui.Paragraph(_shell.T("keyslook.hands.help"), TextStyle.Small, dim: true);
-        ui.Space(8);
+        ui.Note(_shell.T("keyslook.hands.help"));
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("keyslook.group.labels"));
         var octaves = keys.OctaveNames;
         if (ui.Toggle(_shell.T("keyslook.octaves"), ref octaves)) Set(keys with { OctaveNames = octaves });
         var letters = keys.KeyLetters;
         if (ui.Toggle(_shell.T("keyslook.letters"), ref letters)) Set(keys with { KeyLetters = letters });
+        ui.EndGroup();
         ui.EndPanel();
 
-        var preview = new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H);
         _views.Draw(ui, ui.Px(preview), _chart, _time, profile, gear);
 
         ui.HintBar(NavHints.Form);

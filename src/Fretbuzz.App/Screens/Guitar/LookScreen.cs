@@ -80,8 +80,8 @@ internal sealed class LookScreen : IScreen
 
         ui.PageHeader(_shell.T("look.title"));
         var content = ui.Page;
-        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
-        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
+        var (side, preview) = ui.Split(0.36f, 340, 480);
+        ui.BeginPanel(side);
         ui.BeginScroll("look", ui.Remaining);
         ui.FocusByDefault();
         if (ui.Choice(_shell.T("look.passage"), ref _passage, _passages)) _time = double.NaN;
@@ -89,14 +89,14 @@ internal sealed class LookScreen : IScreen
         ui.Label(profile.Name, TextStyle.Heading);
         DrawView(ui, settings, profile);
         ui.Space(8);
-        ui.Label(NeckHeading(gear), TextStyle.Heading);
-        if (gear is null) ui.Label(_shell.T("look.neck.nogear"), TextStyle.Small, dim: true);
+        ui.BeginGroup(NeckHeading(gear));
+        if (gear is null) ui.Note(_shell.T("look.neck.nogear"));
         else DrawNeck(ui, settings, gear);
+        ui.EndGroup();
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
 
-        var preview = new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H);
         if (double.IsNaN(_time)) _time = _passage > 0 ? DemoChart.Scenes[_passage - 1].Start - 1.5 : 0;
         _views.Draw(ui, ui.Px(preview), _chart, _time, profile.View.Guitar.Mode == ViewMode.Highway ? profile : Shown(profile), gear);
 
@@ -138,12 +138,15 @@ internal sealed class LookScreen : IScreen
     {
         var view = p.View.Guitar;
         void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
+        ui.BeginGroup(_shell.T("look.group.orientation"));
         var facing = (int)view.Facing;
         if (ui.Choice(_shell.T("look.facing"), ref facing, _facings)) Set(view with { Facing = (AppCore.NeckFacing)facing });
         var left = view.LeftHanded;
         if (ui.Toggle(_shell.T("settings.lefthanded"), ref left)) Set(view with { LeftHanded = left });
         var lowTop = view.LowStringOnTop;
         if (ui.Toggle(_shell.T("settings.lowtop"), ref lowTop)) Set(view with { LowStringOnTop = lowTop });
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("look.group.hands"));
         var hands = view.GhostHands;
         if (ui.Toggle(_shell.T("profiles.hands"), ref hands)) Set(view with { GhostHands = hands });
         // What the fingerings and the ghost hands are planned for: the hand's size, the school.
@@ -155,22 +158,29 @@ internal sealed class LookScreen : IScreen
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref fingers)) Set(view with { FingerNumbers = fingers });
         var plucks = view.PluckMarks;
         if (ui.Toggle(_shell.T("look.pluckmarks"), ref plucks)) Set(view with { PluckMarks = plucks });
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("look.group.strings"));
         var press = view.StringPress;
         if (ui.Toggle(_shell.T("look.press"), ref press)) Set(view with { StringPress = press });
         var bends = view.StringBends;
         if (ui.Toggle(_shell.T("look.bends"), ref bends)) Set(view with { StringBends = bends });
         var ringing = view.RingingStrings;
         if (ui.Toggle(_shell.T("look.ringing"), ref ringing)) Set(view with { RingingStrings = ringing });
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("look.group.theory"));
         ui.BeginDisabled(p.View.Theory == TheoryLabels.Off);
         var scales = view.ScalePositions;
         if (ui.Toggle(_shell.T("look.scales"), ref scales)) Set(view with { ScalePositions = scales });
         var degrees = view.ScaleDegrees;
         if (view.ScalePositions && ui.Toggle(_shell.T("look.degrees"), ref degrees)) Set(view with { ScaleDegrees = degrees });
         ui.EndDisabled();
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("look.group.notes"));
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(_shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var speed = p.View.NoteSpeed;
         if (ui.Slider(_shell.T("settings.notespeed"), ref speed, 4, 20, 0.5f, "0.0")) settings.Set(p with { View = p.View with { NoteSpeed = speed } });
+        ui.EndGroup();
     }
 
     // The string sets that fit the gear, and their names with each set's pull in its tuning on its neck.
@@ -224,6 +234,8 @@ internal sealed class LookScreen : IScreen
         if (ui.Dropdown(_shell.T("look.neck.arm"), ref arm, _arms)) Set(neck with { TremoloArm = TremoloArmShape.All[arm].Id });
 
         // The measures: a preset's own (to read), or the custom neck's (to change).
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("look.group.measures"));
         var shown = neck.IsCustom ? neck : Measured(neck);
         ui.BeginDisabled(!neck.IsCustom);
         var flat = shown.NutRadiusMm <= 0 && shown.BridgeRadiusMm <= 0;
