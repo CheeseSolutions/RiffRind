@@ -13,7 +13,6 @@ namespace Fretbuzz.App.Screens.Guitar;
 /// </summary>
 internal sealed class IntonationScreen : IScreen
 {
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly ShellContext _shell;
     private readonly IntonationCheck _check;
@@ -92,7 +91,7 @@ internal sealed class IntonationScreen : IScreen
         var leave = ui.Button(T("intonation.leave"));
         ui.EndRow();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.List);
         if (leave || (active && ui.Back())) _shell.Screens.Pop();
     }
 

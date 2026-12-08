@@ -18,7 +18,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class SongDetailsScreen : IScreen
 {
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
@@ -73,7 +72,7 @@ internal sealed class SongDetailsScreen : IScreen
         else if (_error is not null) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), $"{T("songs.failed")}: {_error}", ui.Theme.Bad);
         else ui.Label(T("songs.loading"), dim: true);
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Read);
         if (active && (ui.Back() || ui.Input.Take(NavAction.Confirm))) _shell.Screens.Pop();
     }
 

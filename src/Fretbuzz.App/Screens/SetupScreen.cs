@@ -18,10 +18,6 @@ internal sealed class SetupScreen : IScreen
 {
     internal enum Step { Sound, Latency, Instrument, Songs }
 
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private readonly string[] _stepTitles;
 
     private readonly ShellContext _shell;
@@ -124,7 +120,7 @@ internal sealed class SetupScreen : IScreen
         ui.EndDisabled();
         ui.EndRow();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
 
         if (active && ui.Back())
         {

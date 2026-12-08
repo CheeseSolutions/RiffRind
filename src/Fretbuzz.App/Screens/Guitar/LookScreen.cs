@@ -22,10 +22,6 @@ namespace Fretbuzz.App.Screens.Guitar;
 /// </summary>
 internal sealed class LookScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private const float Inch = 25.4f, MinRadius = NeckSettings.MinRadiusMm / Inch, MaxRadius = NeckSettings.MaxRadiusMm / Inch;
 
     private readonly ShellContext _shell;
@@ -104,7 +100,7 @@ internal sealed class LookScreen : IScreen
         if (double.IsNaN(_time)) _time = _passage > 0 ? DemoChart.Scenes[_passage - 1].Start - 1.5 : 0;
         _views.Draw(ui, ui.Px(preview), _chart, _time, profile.View.Guitar.Mode == ViewMode.Highway ? profile : Shown(profile), gear);
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 

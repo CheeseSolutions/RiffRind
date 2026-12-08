@@ -14,10 +14,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class LearnScreen(ShellContext shell) : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
 
     private readonly List<(Course Course, Unit Unit)> _units = [.. Curriculum.Courses.SelectMany(c => c.Units.Select(u => (c, u)))];
     private int _unit, _lesson, _player;
@@ -109,7 +105,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         DrawCard(ui, lessonShown, progress.Lesson(profile.Id, kind, lessonShown.Id));
         ui.EndPanel();
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (!active || !ui.Back()) return;
         if (ui.Focus != _unitsId && ui.Focus != _lessonsId && ui.Focus != 0) ui.Focus = _lessonsId;
         else if (ui.Focus == _lessonsId) ui.Focus = _unitsId;

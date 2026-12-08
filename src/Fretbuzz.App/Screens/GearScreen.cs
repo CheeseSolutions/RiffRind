@@ -16,10 +16,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class GearScreen(ShellContext shell) : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
 
     private readonly TextBuffer _name = new(48);
     private readonly string[] _instruments = shell.InstrumentNames;
@@ -100,7 +96,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var inPanel = ui.EndFocusGroup();
         ui.EndPanel();
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (!active || !ui.Back()) return;
         if (inPanel && gears.Count > 0) ui.Focus = _listId;
         else shell.Screens.Pop();

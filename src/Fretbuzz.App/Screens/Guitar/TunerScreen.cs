@@ -16,10 +16,6 @@ namespace Fretbuzz.App.Screens.Guitar;
 /// </summary>
 internal sealed class TunerScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
 
     private readonly ShellContext _shell;
     private readonly TunerPanel[] _panels = new TunerPanel[EngineAbi.MaxInputs];
@@ -133,7 +129,7 @@ internal sealed class TunerScreen : IScreen
         if (ui.Slider(T("tuner.a4"), ref a4, 430, 450, 0.1f, "0.0", " Hz")) settings.Set(settings.Machine with { ReferenceA = MathF.Round(a4, 1) });
         ui.EndRow();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 

@@ -12,10 +12,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private static readonly string[] ViewNames = ["Highway", "Tab", "Technical tab", "Highway + tab"];
     private static readonly string[] TheoryNames = ["Off", "Chord names and keys", "Names, keys and degrees (I IV V)"];
     private static readonly string[] StrictnessNames = ["Lenient", "Normal", "Strict"];
@@ -73,7 +69,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         var inPanel = ui.EndFocusGroup();
         ui.EndPanel();
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (!active || !ui.Back()) return;
         if (inPanel) ui.Focus = _listId;
         else shell.Screens.Pop();

@@ -13,10 +13,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class SettingsScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private static readonly float[] Scales = [0.75f, 1, 1.25f, 1.5f, 1.75f, 2];
     private static readonly string[] ScaleNames = [.. Scales.Select(s => $"{s * 100:0} %")];
 
@@ -60,7 +56,7 @@ internal sealed class SettingsScreen : IScreen
         DrawLibrary(ui);
         ui.EndScroll();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 

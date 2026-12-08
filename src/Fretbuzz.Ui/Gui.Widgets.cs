@@ -12,6 +12,20 @@ public enum ToastKind { Info, Good, Warning, Error }
 /// <summary>An entry of the hint bar: what <see cref="Action"/> does on this screen (<see cref="Text"/> is a string table key).</summary>
 public readonly record struct NavHint(NavAction Action, string Text);
 
+/// <summary>The hint bars most screens share: a screen with keys of its own writes its own array.</summary>
+public static class NavHints
+{
+    /// <summary>A form: rows to move between, values to change, things to select.</summary>
+    public static readonly NavHint[] Form =
+    [
+        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
+    ];
+    /// <summary>A list to choose from.</summary>
+    public static readonly NavHint[] List = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
+    /// <summary>Something to read.</summary>
+    public static readonly NavHint[] Read = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Back, "ui.hint.back")];
+}
+
 public sealed partial class Gui
 {
     // ---- Text ----------------------------------------------------------------------------------------------------

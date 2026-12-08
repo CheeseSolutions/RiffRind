@@ -16,10 +16,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class SongsScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     /// <summary>How long the focus rests on a song before it is read (and its preview starts).</summary>
     private const double RestSeconds = 0.5;
 
@@ -126,7 +122,7 @@ internal sealed class SongsScreen : IScreen
         var inPanel = ui.EndFocusGroup();
         ui.EndPanel();
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (!active || !ui.Back()) return;
         if (inPanel && _shown.Count > 0) ui.Focus = _listId; // back from the song to the list
         else _shell.Screens.Pop();

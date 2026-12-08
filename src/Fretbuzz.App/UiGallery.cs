@@ -25,10 +25,6 @@ internal sealed class UiGallery
         ("A", Fretbuzz.Music.Guitar.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("A")!.Value, Fretbuzz.Music.Guitar.TuningPresets.Default)[1]),
         ("C", Fretbuzz.Music.Guitar.ChordFingerings.For(Fretbuzz.Music.ChordSymbol.Parse("C")!.Value, Fretbuzz.Music.Guitar.TuningPresets.Default)[0]),
     ];
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
 
     private readonly Gui _ui;
     private readonly string[] _songs = [.. Enumerable.Range(1, 10_000).Select(i => $"Song number {i}")];
@@ -113,7 +109,7 @@ internal sealed class UiGallery
         if (_page == 1) DrawDrawing(new RectF(content.X + half + 24, content.Y, half, content.H));
         else DrawLists(new RectF(content.X + half + 24, content.Y, half, content.H));
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (ui.Back()) ui.Toast("Back: a screen would close here.");
     }
 

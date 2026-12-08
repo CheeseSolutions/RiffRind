@@ -12,10 +12,6 @@ namespace Fretbuzz.App.Screens.Guitar;
 /// <summary>A custom tuning being made or changed: its name, the instrument, 4 to 8 strings and the note of each.</summary>
 internal sealed class TuningEditScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private static readonly int Lowest = Notes.Parse("A0"), Highest = Notes.Parse("E5");
     private static readonly string[] NoteNames = [.. Enumerable.Range(Lowest, Highest - Lowest + 1).Select(m => Notes.Name(m, signs: true))];
     private readonly string[] _instruments;
@@ -82,7 +78,7 @@ internal sealed class TuningEditScreen : IScreen
         ui.EndRow();
         ui.EndScroll();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
 
         if (save)
         {

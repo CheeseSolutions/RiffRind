@@ -16,7 +16,6 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
 {
     private enum Tone { Text, Dim, Good, Warn }
     private const int MaxListed = 40;
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly List<(string Text, Tone Tone)> _engine = [], _songs = [], _plugins = [], _files = [];
     private float _age = 1;
@@ -66,7 +65,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.List);
         if (active && ui.Back()) shell.Screens.Pop();
     }
 
