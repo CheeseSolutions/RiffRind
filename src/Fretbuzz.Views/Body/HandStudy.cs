@@ -42,7 +42,7 @@ public sealed class HandStudy(Renderer renderer) : IDisposable
             * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / Math.Max(1, height), 10f, 2000f);
         target.Begin(width, height, ViewColors.Background);
         // (No fog: it starts far behind the hand.)
-        _body.Draw(new Scene(viewProj, eye, LaneScene.Light, 5000, 6000, default), ViewColors.Hand, Blend, height, fov, within: Within, trunk: Trunk);
+        _body.Draw(new Scene(viewProj, eye, LaneScene.Light, 5000, 6000, default, new Vector2(width, height), new Vector2(0.5f, 0.5f)), ViewColors.Hand, Blend, height, fov, within: Within, trunk: Trunk);
         target.End();
     }
 

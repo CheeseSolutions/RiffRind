@@ -174,7 +174,7 @@ public sealed class BodyBatch : IDisposable
                 float a = clamp(uColor.a * opacity * (1.0 + uRim.x * rim + 0.9 * crease + 1.3 * nail), 0.0, 1.0) * cover * Faded(fog);
                 if (a < 0.003) discard;
                 vec3 skin = mix(uColor.rgb * (1.0 - 0.55 * crease), vec3(1.0, 0.93, 0.9), nail * 0.5);
-                color = vec4(mix(skin * l + rim * 0.2 + nail * 0.05, uFogColor, fog), a);
+                color = vec4(Fogged(skin * l + rim * 0.2 + nail * 0.05, fog), a);
                 vec4 clip = uViewProj * vec4(p, 1.0);
                 gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
             }

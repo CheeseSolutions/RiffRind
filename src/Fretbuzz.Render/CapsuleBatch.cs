@@ -59,12 +59,11 @@ public sealed class CapsuleBatch : IDisposable
             void main() {
                 if (vColor.a < 0.004) discard; // faded out: it hides nothing behind it either
                 vec3 n = normalize(vNormal);
-                float facing = max(dot(n, normalize(uEye - vWorld)), 0.0);
-                float rim = pow(1.0 - facing, uRim.y);
+                float rim = Rim(n, vWorld, uRim.y);
                 float l = Diffuse(n, 0.55, 0.45);
                 float fog = Fog(-vWorld.z);
                 float a = clamp(vColor.a * (1.0 + uRim.x * rim), 0.0, 1.0) * Faded(fog);
-                color = vec4(mix(vColor.rgb * l + rim * 0.25, uFogColor, fog), a);
+                color = vec4(Fogged(vColor.rgb * l + rim * 0.25, fog), a);
             }
             """);
         _uViewProj = gl.GetUniformLocation(_program, "uViewProj");

@@ -37,6 +37,7 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
 **The tremolo bar** is merged (`docs/whammy.md`: a real arm, Strat or Floyd by a gear setting, and a measured grip; `Shots --check`'s three bar counts must stay 0; seen in stills only, not heard or played).
 **The UI face-lift** is merged (`docs/ui-facelift.md`: the Tolex look, rows / tool rows / list tools / page tabs / confirm dialogs, the recorder and the folder browser; seen in stills only, nothing clicked or heard).
 **The keyboard staff** is merged (`docs/keyboard.md` "The staff": sheet music as the keyboard's second view, V steps Lanes / Staff / both, glyphs from Bravura; the user: "looks good"; ties, the source's note values and rests, voices and pedal marks not written yet).
+**The highway's look** is on branch `highway-facelift`, unmerged (`docs/highway-look.md`: light, materials, rounded gems and keys, verdict effects, "Notes glow"; seen in stills only; the GPU's time for a 4K highway with the hands is 33 to 45 ms, measured for the first time and not caused by it).
 **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,

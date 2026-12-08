@@ -31,6 +31,8 @@ public sealed class KeyboardViewOptions
     public float HandSize { get; set; } = 1f;
     /// <summary>Every note's finger (1 the thumb to 5) on its bar and over the ghost fingertips.</summary>
     public bool FingerNumbers { get; set; } = true;
+    /// <summary>Notes throw light around themselves (on their keys and the lane while they sound).</summary>
+    public bool Glow { get; set; } = true;
     /// <summary>A note's colour by its hand (0: none in particular, 1: left, 2: right).</summary>
     public Func<int, Vector4> NoteColor { get; set; } = static _ => new Vector4(0.36f, 0.80f, 0.62f, 1);
     public Vector4 White { get; set; } = new(0.92f, 0.91f, 0.87f, 1);

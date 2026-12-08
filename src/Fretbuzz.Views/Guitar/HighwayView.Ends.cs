@@ -67,7 +67,7 @@ public sealed partial class HighwayView
         for (var row = 0; row < strings; row++)
         {
             var p = Post(row, strings);
-            _opaque.Add(new Vector3(Mirror * p.X, p.Y, face + 0.03f), new Vector3(0.06f, 0.06f, 0.03f), Metal, shape: BoxShape.Disc);
+            _opaque.Add(new Vector3(Mirror * p.X, p.Y, face + 0.03f), new Vector3(0.06f, 0.06f, 0.03f), Metal, shape: BoxShape.Disc, surface: Surfaces.Steel);
         }
     }
 
@@ -82,7 +82,7 @@ public sealed partial class HighwayView
             var u = (i + 0.5f) / Strips;
             float low = low0 + (low1 - low0) * u, high = high0 + (high1 - high0) * u;
             _opaque.Add(new Vector3(Mirror * (along0 + step * (i + 0.5f)), (low + high) / 2, z),
-                new Vector3(MathF.Abs(step) / 2 + 0.002f, (high - low) / 2, 0.04f), color);
+                new Vector3(MathF.Abs(step) / 2 + 0.002f, (high - low) / 2, 0.04f), color, surface: Surfaces.Lacquer());
         }
     }
 }

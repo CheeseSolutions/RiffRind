@@ -27,6 +27,9 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     private static readonly Vector3 Background = ViewColors.Background;
 
     private readonly BoxBatch _opaque, _translucent;
+    /// <summary>Light: what glows around a thing and what falls from it on others (added to the picture, <see cref="BoxPass.Light"/>).</summary>
+    private readonly BoxBatch _light;
+    private readonly Backdrop _backdrop;
     /// <summary>The strings once more, for over the picking hand where they are in front of it (<see cref="Draw"/>).</summary>
     private readonly BoxBatch _stringsOver;
     /// <summary>The ghost hands, drawn over everything else in the picture (HighwayView.Hands.cs).</summary>
@@ -63,6 +66,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     {
         _opaque = new BoxBatch(renderer);
         _translucent = new BoxBatch(renderer, 16384);
+        _light = new BoxBatch(renderer, 4096);
+        _backdrop = new Backdrop(renderer);
         _stringsOver = new BoxBatch(renderer);
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
@@ -130,7 +135,9 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         UpdateCamera(chart, time, (float)width / Math.Max(1, height));
         _opaque.Clear();
         _translucent.Clear();
+        _light.Clear();
         _stringsOver.Clear();
+        _backdrop.Draw(_scene);
         // What the strings do this frame, before anything is drawn on them: pulled by bends, ringing, pressed down by
         // the hands' fingers (or, without hands, where the chart's notes are fretted).
         if (_pulls.Length < chart.Strings) _pulls = new Vector2[chart.Strings];
@@ -159,7 +166,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
             if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
         }
         _opaque.Draw(_scene);
-        _translucent.Draw(_scene, translucent: true);
+        _translucent.Draw(_scene, BoxPass.Translucent);
+        _light.Draw(_scene, BoxPass.Light);
         // What the hands hold and press first: it shows through them.
         _pickShape.Draw(_viewProj);
         _handMarks.Draw(_scene, rim: 0);
@@ -223,7 +231,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
         _lane.Look(_camX, zoom, aspect, Options.Hands ? HandRoom * zoom : 0);
         (_eye, _viewProj) = (_lane.Eye, _lane.ViewProj);
-        _scene = LaneScene.Of(_lane, Length);
+        _scene = LaneScene.Of(_lane, Length, _width, _height);
     }
 
     /// <summary>Half the picture's width at the strings for a zoom: from the strings' depth in front of the camera.</summary>
@@ -235,6 +243,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     {
         _opaque.Dispose();
         _translucent.Dispose();
+        _light.Dispose();
+        _backdrop.Dispose();
         _stringsOver.Dispose();
         _frettingHand.Dispose();
         _pickingHand.Dispose();

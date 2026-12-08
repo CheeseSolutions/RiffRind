@@ -106,6 +106,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         _options.Ringing = view.Guitar.RingingStrings;
         _options.StringBends = view.Guitar.StringBends;
         _options.StringPress = view.Guitar.StringPress;
+        _options.Glow = view.Glow;
         if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
         _paletteOf = palette;
     }

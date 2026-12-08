@@ -765,6 +765,7 @@ internal static class Texts
         ["look.degrees"] = "Degrees on the scale outlines",
         ["look.bends"] = "Bends pull the strings",
         ["look.ringing"] = "Strings ring",
+        ["look.glow"] = "Notes glow",
         ["look.neck"] = "Neck",
         ["look.neck.of"] = "Neck · {gear}",
         ["look.neck.nogear"] = "The default neck. A gear keeps its own: open this from Gear.",

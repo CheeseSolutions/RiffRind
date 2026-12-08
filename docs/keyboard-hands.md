@@ -249,8 +249,8 @@ top, the one that came from further away (the left hand up from the bass here), 
 upper hand plays 14 mm further in on its keys, the lower one 7 mm nearer their front. The view (`KeyFit`'s home):
 the upper palm 32 mm higher and 30 mm further in, over the lower hand's fingers, the lower one 12 mm toward the
 player; the lower hand is drawn first. All [EST]. Für Elise's `--check` after it: off-key frames unchanged (17
-left, 0 right), the left hand's jerks 649 → 696. Stills of 32.1, 32.5 and 33.5 s only. Open: both hands are the
-same translucent colour, so which is which is still not easy to read; the left hand rests on top for 2.5 s after
+left, 0 right), the left hand's jerks 649 → 696. Stills of 32.1, 32.5 and 33.5 s only. Both hands were the
+same translucent colour; each now takes a third of its notes' colour (`docs/highway-look.md`; stills only). Open: the left hand rests on top for 2.5 s after
 its last note there instead of leaving for the bass at once.
 
 ### From the user's play (2026-12-04): Canon in D's left hand jumps (at 14 s)

@@ -81,6 +81,8 @@ internal sealed class KeyboardLookScreen : IScreen
         if (ui.Choice(_shell.T("settings.view"), ref mode, _modes)) Set(keys with { Mode = (KeyboardViewMode)mode });
         var speed = keys.StaffSpeed;
         if (keys.Mode != KeyboardViewMode.Lane && ui.Slider(_shell.T("keyslook.staffspeed"), ref speed, 80, 600, 10, "0")) Set(keys with { StaffSpeed = speed });
+        var glow = view.Glow;
+        if (keys.Mode != KeyboardViewMode.Staff && ui.Toggle(_shell.T("look.glow"), ref glow)) settings.Set(profile with { View = view with { Glow = glow } });
         ui.EndGroup();
         ui.BeginGroup(_shell.T("keyslook.group.hands"));
         var hands = keys.GhostHands;

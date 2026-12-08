@@ -99,6 +99,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
         _options.Theory = view.Theory != TheoryLabels.Off;
         _options.HideNotes = view.HideNotes;
         _options.OctaveNames = view.Keyboard.OctaveNames;
+        _options.Glow = view.Glow;
         // On the computer's keys: the stretch the rows reach is always in the picture, each key with its letter.
         if (onPc) pc.Letters(_letters);
         _options.Include = onPc ? (rows, rows + PcKeyboard.Reach) : null;

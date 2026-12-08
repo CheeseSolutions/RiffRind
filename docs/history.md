@@ -144,3 +144,14 @@ atlas, `ScrollAxis` and `Onset.BeamsWith` shared with the tab, `KeyboardViewSett
 V was not pressed on a keyboard seat. Ties, the source's note values and rests, voices and pedal marks are not
 written yet. The user: "looks good"; Profiles names both rows (Guitar view, Keyboard view). Merged into `main`
 2026-12-08.
+
+**The highway's and the lanes' look** (`docs/highway-look.md`, branch `highway-facelift`, 2026-12-08): light and
+materials for both lane views, worked out in the shaders. One light model for every lit batch (`Lighting.Lit`:
+sky and floor light, highlights), a backdrop that is light and not scenery, rounded boxes and rods by a distance
+field in `BoxBatch`, soft patches for shadows and light, a pass that adds light (halos, light on the board and the
+keys), wood, wound strings, pearl and felt, one `Gem`, verdict effects shared by both instruments (`JudgedLook`),
+the keyboard's keys, case and lanes, words with a dark edge, `ViewSettings.Glow`. Before it, with no picture
+changed: the scene's colours in `ViewColors`, one `Scene` for the lit batches, and the graphics card's own time
+(`GpuTime`, `Shots --gpu`), which showed that the highway with the ghost hands already took 10 to 12 ms at 1080p and
+33 to 45 ms at 4K before this round; the look adds 1 to 2 %. Seen in stills only; not seen in motion, not played.
+Unmerged.

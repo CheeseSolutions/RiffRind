@@ -50,9 +50,23 @@ public sealed class TextBatch : IDisposable
 
     public int Quads => _quads;
 
-    /// <summary>Queues text with its top-left corner at (x, y) pixels (y down). Returns the width.</summary>
-    public float Add(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0)
+    /// <summary>How far a text's dark edge reaches, as a share of its size, and how dark it is (<c>edge</c> in <see cref="Add"/>).</summary>
+    private const float EdgeReach = 0.05f, EdgeInk = 0.6f;
+
+    /// <summary>Queues text with its top-left corner at (x, y) pixels (y down). Returns the width.
+    /// <paramref name="edge"/>: with a dark edge around it, so it reads over whatever is behind (words over a picture).</summary>
+    public float Add(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0, bool edge = false)
     {
+        if (edge)
+        {
+            // (The same text four times, dark, a little off to each corner, under the text itself.)
+            var reach = MathF.Max(1, px * EdgeReach);
+            var ink = new Vector4(0, 0, 0, EdgeInk * color.W);
+            Add(text, x - reach, y - reach, px, ink, face);
+            Add(text, x + reach, y - reach, px, ink, face);
+            Add(text, x - reach, y + reach, px, ink, face);
+            Add(text, x + reach, y + reach, px, ink, face);
+        }
         var scale = px / Font.BakedPx;
         var baseline = y + Font.Ascent(face, px);
         float pen = 0;
@@ -86,10 +100,10 @@ public sealed class TextBatch : IDisposable
     }
 
     /// <summary>Text centered on (x, y).</summary>
-    public void AddCentered(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0)
+    public void AddCentered(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0, bool edge = false)
     {
         var w = Font.Width(text, px, face);
-        Add(text, x - w / 2, y - px * 0.62f, px, color, face);
+        Add(text, x - w / 2, y - px * 0.62f, px, color, face, edge);
     }
 
     private static void Vertex(Span<float> v, int i, float x, float y, float u, float t, Vector4 c)

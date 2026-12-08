@@ -57,6 +57,8 @@ public sealed partial class KeyboardView : IHandProbe
     private static readonly string[] FingerDigits = ["", "1", "2", "3", "4", "5"];
 
     private readonly BodyBatch[] _bodies;
+    /// <summary>How much of its notes' colour a ghost hand takes.</summary>
+    private const float HandTint = 0.32f;
     private readonly HandState[] _hand2 = [new(KeyHand.Left), new(KeyHand.Right)];
     private KeyHands? _hands;
     private HandAnatomy _anatomy = HandAnatomy.Medium;
@@ -286,7 +288,9 @@ public sealed partial class KeyboardView : IHandProbe
             var h = i == 0 ? first : 1 - first;
             var presence = _hand2[h].Presence;
             if (presence <= 0.004f) continue;
-            _bodies[h].Draw(_scene, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, LaneCamera.Fov, within: HandWithin, trunk: HandTrunk);
+            // (Each hand a little of its notes' colour: which is which shows where they cross.)
+            var skin = Vector4.Lerp(ViewColors.Hand, Options.NoteColor(h == 0 ? 1 : 2), HandTint) with { W = ViewColors.Hand.W * presence };
+            _bodies[h].Draw(_scene, skin, HandBlend, height, LaneCamera.Fov, within: HandWithin, trunk: HandTrunk);
         }
     }
 
