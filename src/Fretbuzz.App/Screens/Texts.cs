@@ -661,6 +661,7 @@ internal static class Texts
         ["look.passage.doublebend"] = "Double-stop bend",
         ["look.passage.accents"] = "Soft and hard strokes",
         ["look.passage.bar"] = "Tremolo bar",
+        ["look.passage.barpick"] = "Tremolo bar while picking",
         ["look.facing"] = "The neck faces",
         ["look.facing.away"] = "Away (your own view)",
         ["look.facing.toward"] = "You (as in a mirror)",

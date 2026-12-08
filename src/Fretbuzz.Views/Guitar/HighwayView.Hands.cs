@@ -52,6 +52,10 @@ public sealed partial class HighwayView
     /// (seconds of the song): a free finger drifts, it doesn't dart.</summary>
     private const float FreeFollows = 0.6f;
     private const double FingerLag = 0.08;
+    /// <summary>The picking hand comes into the picture (for a palm mute, for the tremolo bar) no nearer to the
+    /// fretting hand than this: from that hand's fingertip or knuckle nearest the bridge to the pick (world units
+    /// along the neck). [EST: by stills, the two hands' fingers clear of each other.]</summary>
+    private const float HandsApart = 1.6f;
     private float _fingerFollow = 1;
     private readonly FingerAngles[] _fingerAngles = new FingerAngles[4];
     /// <summary>A pull-off's flick at its height: how far across toward the floor the fingertip is (strings) and how
@@ -542,7 +546,15 @@ public sealed partial class HighwayView
         var mute = (float)Easing.Smooth(_pickPose.Mute) * (1 - onNeck);
         // (And for the tremolo bar: its bridge shows at the picture's edge.)
         var barIn = BarIn * (float)Easing.Smooth(_pickPose.BarShown) * (1 - onNeck);
-        var pickX = _camX + Mirror * (_halfView - 1.0f - MathF.Max(MuteIn * mute, barIn));
+        // (Never onto the fretting hand: in a narrow picture it stays beside it, and the bridge is past the edge.)
+        var comesIn = MathF.Max(MuteIn * mute, barIn);
+        if (_frettingThere)
+        {
+            var most = Mirror * HandKnuckles.X;
+            for (var f = 0; f < 4; f++) most = MathF.Max(most, Mirror * _handTips[f].X);
+            comesIn = MathF.Min(comesIn, MathF.Max(0, _halfView - 1.0f - HandsApart - (most - Mirror * _camX)));
+        }
+        var pickX = _camX + Mirror * (_halfView - 1.0f - comesIn);
         var pickY = RowHeight(_pickPose.Row, n, pickX);
         // The forearm follows the pick slowly: single notes are picked from the wrist, a strum swings the arm.
         _wristRow = float.IsNaN(_wristRow) ? _pickPose.Row : float.Lerp(_wristRow, _pickPose.Row, _wristFollow);

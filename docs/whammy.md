@@ -74,7 +74,9 @@ whammyparts.com (arm sizes FAQ), stratcat.biz (arm lengths and bends), StewMac (
 real range is ours: 80° puts the held stretch 26–38 mm off the strings, high enough for fingers to close under it.
 The socket is 170 hand-mm toward the bridge from the pick, 11 mm past the highest string, in a plain plate 9 mm under
 the strings with a saddle per string (the only hint of a bridge; it shows with the bar, and the picking hand comes
-2.9 units into the picture so that it does). The arm has two movements, by one rule whoever holds it
+2.9 units into the picture so that it does; never nearer to the fretting hand than `HandsApart`, so in a narrow
+picture like the look screen's the bridge stays past the edge: the hands lay on each other there, reported by the
+user 2026-12-08). The arm has two movements, by one rule whoever holds it
 (`TremoloArm.Build`): it **turns** freely about its riser, and it **pitches** with the bridge about the bridge's pivot
 line (0.04 rad for a whole dive, half at 3.3 semitones: the same curve as the tails, `BarTravel`; less than a real
 bridge travels, because the picture's fingers have little room over the strings). [EST: socket place, pitch.]
