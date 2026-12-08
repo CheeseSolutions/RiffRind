@@ -252,6 +252,51 @@ public sealed partial class Gui
     }
 
     /// <summary>
+    /// Tabs across the column: the parts of what the screen shows (a course, a section), the shown one under the
+    /// accent's line. Left and Right move along them, a click takes one. True when <paramref name="index"/> changed.
+    /// </summary>
+    public bool Tabs(ReadOnlySpan<char> id, ref int index, IReadOnlyList<string> names)
+    {
+        var rect = Reserve(TabHeight);
+        var i = Interact(Id(id), rect);
+        var count = names.Count;
+        if (count == 0) return false;
+        var before = index;
+        if (i.Focused)
+        {
+            if (Input.Take(NavAction.Left)) index = Math.Max(0, index - 1);
+            if (Input.Take(NavAction.Right)) index = Math.Min(count - 1, index + 1);
+        }
+        var r = Px(rect);
+        Draw.Rect(new RectF(r.X, r.Bottom - Line, r.W, Line), Theme.Hairline);
+        var look = Theme.Look(TextStyle.Heading);
+        var x = rect.X;
+        for (var k = 0; k < count; k++)
+        {
+            var width = MathF.Ceiling(TextWidth(names[k], TextStyle.Heading)) + 2 * TabPadding;
+            var tab = new RectF(x, rect.Y, width, rect.H);
+            var over = i.Hovered && _pointer.X >= tab.X && _pointer.X < tab.Right;
+            if (over && i.Activated && i.ByPointer) index = k;
+            var shown = k == index;
+            if (shown) Draw.Rect(Px(new RectF(tab.X, tab.Bottom - TabMark, tab.W, TabMark)), Theme.Accent);
+            TextIn(tab, names[k], Disabled ? Theme.TextDisabled : shown || over ? Theme.Text : Theme.TextDim, TextStyle.Heading, Align.Center);
+            x = tab.Right;
+        }
+        FocusMark(rect with { W = Math.Min(rect.W, x - rect.X) }, i);
+        return index != before;
+    }
+    private const float TabHeight = 40, TabPadding = 20, TabMark = 3;
+
+    /// <summary>A thin bar of how much is done (0 to 1) along the foot of <paramref name="rect"/>: a row's progress.</summary>
+    public void ProgressLine(RectF rect, float done)
+    {
+        var bar = new RectF(rect.X, rect.Bottom - ProgressHeight - 3, rect.W, ProgressHeight);
+        Draw.Rect(Px(bar), Theme.Hairline, ProgressHeight / 2 * Unit);
+        if (done > 0) Draw.Rect(Px(bar with { W = bar.W * Math.Clamp(done, 0, 1) }), done >= 1 ? Theme.Good : Theme.Accent, ProgressHeight / 2 * Unit);
+    }
+    private const float ProgressHeight = 3;
+
+    /// <summary>
     /// Starts a group of settings in the column: one framed card under <paramref name="title"/>, its rows parted by
     /// hairlines instead of standing in boxes of their own. For setting rows (toggles, choices, sliders, fields,
     /// meters); buttons and notes go between groups. Its height is the one it had in the last frame.
