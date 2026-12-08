@@ -3,6 +3,7 @@ using System.Numerics;
 using Fretbuzz.AppCore;
 using Fretbuzz.Audio.Engine;
 using Fretbuzz.Music;
+using Fretbuzz.Music.Guitar;
 using Fretbuzz.Render;
 using Fretbuzz.Songs;
 using Fretbuzz.Ui;
@@ -19,8 +20,10 @@ internal sealed class TunerScreen : IScreen
 
     private readonly ShellContext _shell;
     private readonly TunerPanel[] _panels = new TunerPanel[EngineAbi.MaxInputs];
-    private readonly string[] _labels = new string[EngineAbi.MaxInputs], _titles = new string[EngineAbi.MaxInputs];
+    private readonly string[] _titles = new string[EngineAbi.MaxInputs];
     private IReadOnlyList<Seat>? _seatsSeen;
+    private List<Tuning> _tunings = [];
+    private string[] _tuningNames = [];
     private MachineSettings? _machineSeen;
 
     public TunerScreen(ShellContext shell)
@@ -47,11 +50,12 @@ internal sealed class TunerScreen : IScreen
         {
             _seatsSeen = seats;
             _machineSeen = machine;
+            _tunings = [.. machine.Tunings];
+            _tuningNames = [.. _tunings.Select(t => _shell.T("gear.tuning.value", ("name", t.Name), ("notes", t.Describe(t.PrefersFlats, signs: true))))];
             foreach (var seat in seats)
             {
                 var tuning = machine.TuningOf(seat.Gear);
                 _titles[seat.Index] = $"{seat.Gear.Name} · {seat.Profile.Name}";
-                _labels[seat.Index] = _shell.T("gear.tuning.value", ("name", tuning.Name), ("notes", tuning.Describe(tuning.PrefersFlats, signs: true)));
             }
             for (var k = seats.Count; k < _panels.Length; k++) _panels[k].Tuner.Active = false;
         }
@@ -62,67 +66,9 @@ internal sealed class TunerScreen : IScreen
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);
         var total = column * count + 24 * (count - 1);
         var left = content.X + (content.W - total) / 2;
-        var footer = theme.RowHeight + 3 * theme.Gap;
 
-        var top = content.Y;
-        if (seats.Count == 0)
-        {
-            ui.BeginPanel(new RectF(left, top, total, content.Bottom - top - footer));
-            ui.Label(T(App.Engine.IsRunning ? "seats.none" : "tuner.audio.off"), dim: true);
-            ui.Label(T("seats.none.how"), TextStyle.Small, dim: true);
-            ui.EndPanel();
-        }
-        foreach (var seat in seats)
-        {
-            var k = seat.Index;
-            var panel = _panels[k];
-            ui.PushId(k);
-            ui.BeginPanel(new RectF(left + k * (column + 24), top, column, content.Bottom - top - footer - 2 * theme.Gap));
-            ui.Label(_titles[k], TextStyle.Heading);
-            if (!Instruments.Of(seat.Gear).ListenedTo)
-            {
-                // (Keys report their notes: there is nothing to tune.)
-                panel.Tuner.Active = false;
-                ui.Label(T("tuner.nothing"), dim: true);
-                ui.EndPanel();
-                ui.PopId();
-                continue;
-            }
-            ui.BeginScroll("tuner", ui.Remaining);
-            panel.Draw(ui);
-            ui.Space(8);
-            if (k == 0) ui.FocusByDefault();
-            ui.BeginGroup(T("tuner.tuning"));
-            if (ui.ValueRow(T("tuner.tuning.row"), _labels[k])) OpenTunings(seat, panel);
-            var chromatic = panel.Tuner.Chromatic;
-            if (ui.Toggle(T("tuner.chromatic"), ref chromatic)) panel.Tuner.Chromatic = chromatic;
-            if (ui.LinkRow(T("intonation.open.button"))) _shell.Screens.Push(new IntonationScreen(_shell, k));
-            ui.EndGroup();
-            // Tunings of the player's own: a new one from this one; the chosen one, when it is one of theirs, changed or deleted.
-            var tuning = machine.TuningOf(seat.Gear);
-            ui.BeginActions();
-            if (ui.Button(T("tuner.custom.new"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
-            if (tuning.IsCustom)
-            {
-                if (ui.Button(T("tuner.custom.edit"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
-                if (ui.Button(T("tuner.custom.delete"), danger: true))
-                {
-                    var name = tuning.Name;
-                    _shell.Confirm(_shell.T("tuner.custom.delete.ask", ("name", name)), T("tuner.custom.delete.lost"), T("tuner.custom.delete.short"), () =>
-                    {
-                        settings.Set(settings.Machine.WithoutCustomTuning(name));
-                        panel.Tuner.LockedString = null;
-                    });
-                }
-            }
-            ui.EndActions();
-            ui.EndScroll();
-            ui.EndPanel();
-            ui.PopId();
-        }
-
-        // For everyone.
-        ui.BeginPanel(new RectF(left, content.Bottom - footer + 2 * theme.Gap, total, footer));
+        // For everyone, on top where it is seen at once: whether the speakers are quiet meanwhile, and the pitch of A.
+        ui.BeginPanel(new RectF(left, content.Y, total, theme.RowHeight));
         if (seats.Count == 0) ui.FocusByDefault();
         ui.BeginRow([0, 0]);
         var mute = machine.TunerMutesOutput;
@@ -135,10 +81,68 @@ internal sealed class TunerScreen : IScreen
         if (ui.Slider(T("tuner.a4"), ref a4, 430, 450, 0.1f, "0.0", " Hz")) settings.Set(settings.Machine with { ReferenceA = MathF.Round(a4, 1) });
         ui.EndRow();
         ui.EndPanel();
+        var top = content.Y + theme.RowHeight + 2 * theme.Gap;
+        if (seats.Count == 0)
+        {
+            ui.BeginPanel(new RectF(left, top, total, content.Bottom - top));
+            ui.Label(T(App.Engine.IsRunning ? "seats.none" : "tuner.audio.off"), dim: true);
+            ui.Label(T("seats.none.how"), TextStyle.Small, dim: true);
+            ui.EndPanel();
+        }
+        foreach (var seat in seats)
+        {
+            var k = seat.Index;
+            var panel = _panels[k];
+            ui.PushId(k);
+            ui.BeginPanel(new RectF(left + k * (column + 24), top, column, content.Bottom - top));
+            ui.Label(_titles[k], TextStyle.Heading);
+            if (!Instruments.Of(seat.Gear).ListenedTo)
+            {
+                // (Keys report their notes: there is nothing to tune.)
+                panel.Tuner.Active = false;
+                ui.Label(T("tuner.nothing"), dim: true);
+                ui.EndPanel();
+                ui.PopId();
+                continue;
+            }
+            // On top, the tuning and what is done to tunings, right beside it: a new one, and one of the player's
+            // own changed (renamed too) or deleted.
+            var tuning = machine.TuningOf(seat.Gear);
+            var chosen = Math.Max(0, _tunings.FindIndex(t => t.Id == tuning.Id));
+            if (k == 0) ui.FocusByDefault();
+            ui.BeginToolRow(3);
+            if (ui.Dropdown(T("tuner.tuning"), ref chosen, _tuningNames) && settings.Machine.FindGear(seat.Gear.Id) is { } gear)
+            {
+                settings.Set(gear.WithTuning(_tunings[chosen]));
+                panel.Tuner.LockedString = null;
+            }
+            if (ui.RowTool(Icon.Plus, "new")) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
+            ui.BeginDisabled(!tuning.IsCustom); // (the built-in ones stay as they are: "new" starts from the chosen one)
+            if (ui.RowTool(Icon.Pencil, "edit")) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
+            if (ui.RowTool(Icon.Trash2, "delete", danger: true))
+            {
+                var name = tuning.Name;
+                _shell.Confirm(_shell.T("tuner.custom.delete.ask", ("name", name)), T("tuner.custom.delete.lost"), T("tuner.custom.delete.short"), () =>
+                {
+                    settings.Set(settings.Machine.WithoutCustomTuning(name));
+                    panel.Tuner.LockedString = null;
+                });
+            }
+            ui.EndDisabled();
+            ui.EndToolRow();
+            ui.BeginScroll("tuner", ui.Remaining);
+            panel.Draw(ui);
+            ui.Space(8);
+            ui.BeginGroup(T("tuner.more"));
+            var chromatic = panel.Tuner.Chromatic;
+            if (ui.Toggle(T("tuner.chromatic"), ref chromatic)) panel.Tuner.Chromatic = chromatic;
+            if (ui.LinkRow(T("intonation.open.button"))) _shell.Screens.Push(new IntonationScreen(_shell, k));
+            ui.EndGroup();
+            ui.EndScroll();
+            ui.EndPanel();
+            ui.PopId();
+        }
         ui.HintBar(NavHints.Form);
         if (active && ui.Back()) _shell.Screens.Pop();
     }
-
-    private void OpenTunings(Seat seat, TunerPanel panel) =>
-        Pickers.Tuning(_shell, seat.Gear.Id, sameInstrument: false, () => panel.Tuner.LockedString = null);
 }

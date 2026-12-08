@@ -80,7 +80,7 @@ internal static class Texts
         ["tuner.custom.delete.short"] = "Delete",
         ["tuner.custom.delete.ask"] = "Delete the tuning {name}?",
         ["tuner.custom.delete.lost"] = "Gears tuned to it go back to the standard tuning.",
-        ["tuner.tuning.row"] = "Tuned to",
+        ["tuner.more"] = "More",
         ["tuner.custom.title"] = "Custom tuning",
         ["tuner.custom.my"] = "My {name}",
         ["tuner.custom.name"] = "Name",
