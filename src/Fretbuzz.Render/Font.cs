@@ -17,7 +17,9 @@ public sealed unsafe class Font : IDisposable
     /// <summary>Symbols: from the symbols font.</summary>
     private static readonly (int First, int Count, bool Symbols)[] Ranges =
     [
-        (32, 95, false), (160, 96, false), (0x2013, 2, false), (0x2022, 1, false), (0x2026, 1, false), // – — • …
+        (32, 95, false), (160, 96, false),
+        (0x100, 128, false), // Latin Extended-A: ā … ſ (ő, ł, č, ş, ğ, œ: names of songs and artists)
+        (0x2013, 2, false), (0x2018, 6, false), (0x2022, 1, false), (0x2026, 1, false), // – —  ‘ ’ ‚ ‛ “ ”  •  …
         (0x2190, 10, true),  // ← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙
         (0x25B2, 15, true),  // ▲ … ▶ … ▼ … ◀
         (0x266D, 3, true),   // ♭ ♮ ♯

@@ -375,6 +375,14 @@ public class TextEditingTests
     }
 
     [Fact]
+    public void Names_beyond_western_europe_and_curly_quotes_have_glyphs()
+    {
+        // A character without a glyph has no width: it would be a hole in a song's name.
+        foreach (var c in "őűłčşğœŽ‘’“”–…") Assert.True(SharedFont.Width(c.ToString(), 20) > 0, $"no glyph for {c}");
+        foreach (var c in "őČ") Assert.True(SharedFont.Width(c.ToString(), 20, face: 1) > 0, $"no bold glyph for {c}");
+    }
+
+    [Fact]
     public void Editing_does_not_allocate()
     {
         var text = new TextBuffer("some text to edit");
