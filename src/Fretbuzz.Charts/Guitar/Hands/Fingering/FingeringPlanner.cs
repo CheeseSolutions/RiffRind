@@ -135,7 +135,16 @@ public static partial class FingeringPlanner
                     fingers[note] = hold.Fingers[k];
                     fromChart[note] = e.Fixed;
                 }
-                if (positions.Count == 0 || positions[^1].Fret != hold.Position) positions.Add(new HandShift(e.Time, hold.Position));
+                if (positions.Count == 0 || positions[^1].Fret != hold.Position)
+                {
+                    // (A pre-bent note's finger is down ahead of the note, and pushes the string up before the stroke:
+                    // the hand is there by then. It went on its way with its fingers already pressing in the new
+                    // position, and they leapt there within two frames.)
+                    var by = e.Time;
+                    foreach (var note in hold.Notes)
+                        if (note >= e.First && notes[note].PreBent) by = e.Time - HandIntent.PreBendDown;
+                    positions.Add(new HandShift(e.Time, hold.Position) { By = by });
+                }
                 // (Where a slide takes the hand, unless other notes are played before it gets there.)
                 if (e.Slide != 0 && hold.Position + e.Slide >= 1 && (n + 1 >= _events.Count || e.SlideEnd <= _events[n + 1].Time)) positions.Add(new HandShift(Math.Max(e.SlideEnd, e.Time + 1e-3), hold.Position + e.Slide) { Free = e.Time });
             }
@@ -186,7 +195,7 @@ public static partial class FingeringPlanner
                     last = Math.Max(last, notes[i].Time);
                     rung = Math.Max(rung, Math.Max(notes[i].Time + notes[i].Sustain, heldUntil[i]));
                 }
-                shifts[p] = shifts[p] with { Free = Math.Max(last, Math.Min(rung, shifts[p].Time - GuitarHandTiming.ShiftRoom(shifts[p].Fret - shifts[p - 1].Fret))) };
+                shifts[p] = shifts[p] with { Free = Math.Max(last, Math.Min(rung, shifts[p].By - GuitarHandTiming.ShiftRoom(shifts[p].Fret - shifts[p - 1].Fret))) };
             }
             return new Fingering(fingers, _picking, fromChart, shifts, heldUntil, heldFrom, liesFrom, liesTo) { Reach = reach, Style = style };
         }

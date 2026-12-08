@@ -108,6 +108,8 @@ public sealed partial class HighwayView
         public float Press;
         /// <summary>The fit's answer then (<see cref="FrettingFit"/>'s unknowns): where the next moment's fit starts (<see cref="StartFrom"/>).</summary>
         public Vector4 Fit;
+        /// <summary>The fit with the thumb's brace asked for in full, where the hand is between two grips (else <see cref="Fit"/>).</summary>
+        public Vector4 FitBraced;
     }
     private readonly PalmSample[] _palms = new PalmSample[128];
     private GuitarChart? _palmsOf;
@@ -158,6 +160,7 @@ public sealed partial class HighwayView
             StartFrom(k - 1);
             NeckHand(_frettingHand, chart.Strings, _fingerTips, _fingerNear, _fingerPress, draw: false, out palm.Knuckles, out palm.Turn);
             palm.Fit = _fitAt;
+            palm.FitBraced = _fitAtBraced;
             for (var f = 0; f < 4; f++) palm.Press = MathF.Max(palm.Press, _fingerPress[f]);
             palm.There = true;
         }
@@ -171,10 +174,10 @@ public sealed partial class HighwayView
     {
         ref readonly var from = ref PalmOf(index);
         _fitFollows = from.Known && from.Index == index && from.There;
-        _fitFrom = from.Fit;
+        (_fitFrom, _fitFromBraced) = (from.Fit, from.FitBraced);
     }
     private bool _fitFollows;
-    private Vector4 _fitFrom, _fitAt;
+    private Vector4 _fitFrom, _fitAt, _fitFromBraced, _fitAtBraced;
     /// <summary>A fit started from the moment before is kept unless one started from a relaxed hand leaves this much
     /// less: between two answers about as good the hand stays with the one it has. [EST]</summary>
     private const float FitKept = 0.85f;

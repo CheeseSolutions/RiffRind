@@ -53,6 +53,11 @@ public struct FingerPose
     public float Load;
     /// <summary>1: it stands behind another finger's bend, on that finger's string.</summary>
     public float Supports;
+    /// <summary>The hand's position (the index's fret) that <see cref="Fret"/> is counted in: where the hand is as
+    /// the finger comes down for its note, or lets go of it (between two notes, between theirs). 0: none. A finger
+    /// that doesn't press keeps its place in the hand while the hand is elsewhere: it rides along
+    /// (<see cref="HandMotion.At"/>), and is over its fret as the hand gets there.</summary>
+    public float Frame;
 }
 
 /// <summary>The fretting hand at a moment: index to pinky, and how much of the hand there is (it fades out in rests).</summary>
@@ -126,9 +131,8 @@ public sealed partial class HandMotion
     private const double QuickHop = 0.2;
     /// <summary>A finger with nothing to play for this long relaxes, and goes to its next place this long before the note.</summary>
     private const double Approach = HandTiming.Approach;
-    /// <summary>A free finger is at most a fret per finger and this much from a pressing one, and this far behind the
-    /// hand's first fret or past its last (frets). [EST]</summary>
-    private const float Stretched = 1f, Behind = 0.5f;
+    /// <summary>A free finger is at most a fret per finger and this much from a pressing one (frets). [EST]</summary>
+    private const float Stretched = 1f;
     private const int Fingers = 4;
     /// <summary>The hand changes its grip over this long, has it this long before the passage that needs it and keeps
     /// it this long after. [EST]</summary>
@@ -138,6 +142,7 @@ public sealed partial class HandMotion
     private readonly FingerHold[][] _holds;
     private readonly FingerHold[] _taps;
     private readonly Leaving[][] _leaving;
+    private readonly HoldFrame[][] _frames;
     private readonly Leaving[] _tapLeaving;
     private readonly double[] _starts, _ends; // every note's start, and the latest end so far (for the presence)
     private readonly HandShift[] _positions;
@@ -167,7 +172,23 @@ public sealed partial class HandMotion
             _ends[i] = latest = Math.Max(latest, notes[i].Time + notes[i].Sustain);
         }
         _positions = fingering.PositionArray;
+        // (Where the hand is as each hold's finger comes down, and as it lets go: not the plan's position for the
+        // note, which the hand may only reach with the note, or after it under a finger that still holds.)
+        _frames = new HoldFrame[_holds.Length][];
+        for (var f = 0; f < _holds.Length; f++)
+        {
+            _frames[f] = new HoldFrame[_holds[f].Length];
+            for (var h = 0; h < _holds[f].Length; h++)
+            {
+                var hold = _holds[f][h];
+                var down = hold.Start - Math.Max(0, hold.Early);
+                _frames[f][h] = new HoldFrame(PositionAt(down), PositionAt(Math.Max(down, Math.Min(_leaving[f][h].Release, hold.End + Planted))));
+            }
+        }
     }
+
+    /// <summary>Where the hand is (<see cref="PositionAt"/>) as a hold's finger comes down, and as it lets go.</summary>
+    private readonly record struct HoldFrame(float In, float Out);
 
 
     /// <summary>The hand at <paramref name="time"/>.</summary>
@@ -191,24 +212,29 @@ public sealed partial class HandMotion
         (pose.Push, pose.Squeeze) = (0, 0);
         for (var f = 0; f < 4; f++)
         {
-            Finger(_holds[f], _leaving[f], time, ref pose[f], _load);
+            Finger(_holds[f], _leaving[f], _frames[f], time, ref pose[f], _load);
             pose.Push += pose[f].Push;
             if (pose[f].Press > 0 && pose[f].Light < 1)
                 pose.Squeeze = Math.Max(pose.Squeeze, pose[f].Press * (1 - pose[f].Light) * (float)_load.PressEffort(f + 1, pose[f].String, pose[f].Barre, pose[f].Fret));
         }
-        // One hand. A finger that doesn't press is where the hand is: over the frets the hand has under it, wherever
-        // its last or next note lies (waiting for a note far along the neck it comes with the hand, and one that has
-        // let go goes with it; the index was over the 19th fret with the hand at the 13th). And it keeps to its side
-        // of each finger that presses, within a hand's stretch of it, as firmly as that one presses.
+        // One hand. A finger that doesn't press has its place in the hand (its fret counted from the position its
+        // note is played in: FingerPose.Frame), and the hand takes it along: waiting for a note far along the neck it
+        // comes with the hand, and one that has let go goes with it (the index was over the 19th fret with the hand
+        // at the 13th); a finger with its next note two frets down in the position the hand is shifting to is two
+        // frets down when the hand arrives, not at once. (Held instead to the edge of the frets the hand has under
+        // it, the middle finger shared the index's fret with the ring two frets up, a shape no hand has, and the palm
+        // strained for it and snapped back; and a finger waiting half a fret from its note darted there as it
+        // pressed.) And it keeps to its side of each finger that presses, within a hand's stretch of it, as firmly
+        // as that one presses.
         pose.Position = PositionAt(time);
+        for (var f = 0; f < 4; f++)
+            if (pose[f].Frame > 0) pose[f].Fret += (pose.Position - pose[f].Frame) * (1 - pose[f].Press * pose[f].Placed);
         Span<float> frets = stackalloc float[4];
         for (var f = 0; f < 4; f++) frets[f] = pose[f].Fret;
         for (var f = 0; f < 4; f++)
         {
             var free = 1 - pose[f].Press * pose[f].Placed;
             if (free <= 0) continue;
-            // (Each finger over the frets it has under it there: the index doesn't wait where the little finger plays.)
-            pose[f].Fret += (Math.Clamp(pose[f].Fret, pose.Position - Behind, FretHand.Home(pose.Position, f + 1) + Stretched + Behind) - pose[f].Fret) * free;
             for (var g = 0; g < 4; g++)
             {
                 var firm = g == f ? 0 : pose[g].Press * pose[g].Placed * free;
@@ -361,7 +387,7 @@ public sealed partial class HandMotion
         return new(release, again, go, there, across, over, engaged);
     }
 
-    private static void Finger(FingerHold[] holds, Leaving[] leaving, double time, ref FingerPose pose, HandLoad? load)
+    private static void Finger(FingerHold[] holds, Leaving[] leaving, HoldFrame[]? frames, double time, ref FingerPose pose, HandLoad? load)
     {
         pose = default;
         if (holds.Length == 0) return;
@@ -396,6 +422,9 @@ public sealed partial class HandMotion
                 return;
             }
             var lifted = (float)Ease((time - release) / 0.04);
+            // (A finger that lay across strings lets them go at once, and stands up from them as slowly as it rolled
+            // onto them: lying flat one frame and arched over one string two frames later, a barre's finger snapped.)
+            var stoodUp = (float)Ease((time - release) / Roll);
             // A guide finger never leaves its string: it lets up on it, glides along with the hand and presses again.
             if (on.Guide && hasNext)
             {
@@ -413,7 +442,7 @@ public sealed partial class HandMotion
             if (engaged && time < Math.Min(go, across))
             {
                 if (Rolls(on, holds[n])) lifted = 0;
-                pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1, Barre = on.Across * (1 - lifted), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick };
+                pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1, Barre = on.Across * (1 - stoodUp), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick, Frame = frames?[c].Out ?? 0 };
                 return;
             }
             if (engaged)
@@ -436,13 +465,14 @@ public sealed partial class HandMotion
                     Press = 1 - lifted,
                     Placed = 1,
                     Passing = Math.Clamp(Math.Abs(next.Fret - fret) * MathF.Min(along, 1 - along), 0, 1),
-                    Barre = float.Lerp(on.Across * (1 - lifted), next.Across, u),
+                    Barre = float.Lerp(on.Across * (1 - stoodUp), next.Across, u),
                     // (In quick playing a finger keeps close to the strings: the full arc needs a calm change.)
                     Lift = MathF.Sin(MathF.PI * u) * Math.Clamp(Math.Abs(next.String - on.String), 0, 1) * (float)Math.Max(0.2, Calmness(next.Start - on.Start, QuickHop, CalmHop)),
                     Wire = on.Wire + (next.Wire - on.Wire) * u,
                     Light = on.Light + (next.Light - on.Light) * u,
                     Pick = on.Pick + (next.Pick - on.Pick) * u,
                     Flick = flick,
+                    Frame = frames is null ? 0 : float.Lerp(frames[c].Out, frames[n].In, Math.Clamp(along, 0, 1)),
                 };
                 // A guide finger never leaves its string: it lets up on it, glides and presses again.
                 Arrive(next, time, next.Start - on.Start, ref pose);
@@ -450,14 +480,14 @@ public sealed partial class HandMotion
             }
             // Nothing to do for a while: it leaves the string and relaxes.
             var relaxed = (float)Ease((time - release) / Relax);
-            pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1 - relaxed, Barre = on.Across * (1 - relaxed), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick };
+            pose = new FingerPose { Fret = fret, String = on.String, Press = 1 - lifted, Placed = 1 - relaxed, Barre = on.Across * (1 - relaxed), Wire = on.Wire, Light = on.Light, Pick = on.Pick, Flick = flick, Frame = frames?[c].Out ?? 0 };
         }
         if (!hasNext) return;
         // From relaxed to its next note.
         ref readonly var to = ref holds[n];
         var placed = (float)Ease((time - (to.Start - Approach)) / Relax);
         if (placed <= pose.Placed) return;
-        pose = new FingerPose { Fret = to.Fret, String = to.String, Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick };
+        pose = new FingerPose { Fret = to.Fret, String = to.String, Placed = placed, Barre = to.Across * placed, Wire = to.Wire, Light = to.Light, Pick = to.Pick, Frame = frames?[n].In ?? 0 };
         Arrive(to, time, c >= 0 ? to.Start - holds[c].Start : double.MaxValue, ref pose);
     }
 
