@@ -35,7 +35,7 @@ string pushes, helper fingers, bend metering, would take it for one).
 - **Synth**: every note follows `OffsetAt`; the open strings ringing along follow the bar too.
 - **Highway**: a line of its own (`HighwayView.BarLine.cs`), not on any string: on the bridge's side of the picture,
   a row past the last string, running toward the player; it swings toward the nut as far as the bar is pushed in
-  (the other way when pulled; 1.6 units at most, less and less per semitone), in the bar's lavender, wider than a
+  (the other way when pulled; 1.6 units at most, less and less per semitone), in the bar's teal (no string's colour; lavender was too close to the high E's), wider than a
   held note's tail, with a knob where it meets now and how far each use goes in steps at its deepest (-½, -1, +2).
   It is there 1 s before a use and 0.5 s after. Notes and tails don't move or change colour with the bar: up and
   down is a bend's, and a chord under the bar has one line, not a mark per note. (Until 2026-12-08 the bar sank the
