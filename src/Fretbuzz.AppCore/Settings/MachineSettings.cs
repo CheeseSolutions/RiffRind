@@ -117,6 +117,8 @@ public sealed record MachineSettings
 
     /// <summary>The UI scale of the app's screens: 1 is the designed size.</summary>
     public float UiScale { get; set; } = 1f;
+    /// <summary>The theme's file name in <see cref="AppPaths.ThemesDirectory"/>, without ".json"; empty is the built-in look.</summary>
+    public string Theme { get; set; } = "";
     public bool Fullscreen { get; set; }
     /// <summary>The first-run setup was shown (it also shows itself only while no devices are chosen).</summary>
     public bool SetupDone { get; set; }
@@ -227,6 +229,7 @@ public sealed record MachineSettings
             ReferenceA = ReferenceA is >= 400 and <= 480 ? ReferenceA : defaults.ReferenceA,
             CustomTunings = CustomTunings?.Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name)).ToList() ?? [],
             OutputDevice = OutputDevice ?? "",
+            Theme = Theme ?? "",
             RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
             RecordFolder = RecordFolder ?? "",
             SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],

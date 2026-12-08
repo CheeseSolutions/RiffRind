@@ -106,14 +106,14 @@ public sealed partial class Gui
             var f = k / (float)(dots - 1);
             var a = (225 - 270 * f) * MathF.PI / 180;
             var on = f <= value + 1e-4f;
-            Dot(cx + MathF.Cos(a) * ring, cy - MathF.Sin(a) * ring, on ? 3.2f : 2.4f, on ? lit : new Vector4(0, 0, 0, 0.35f));
+            Dot(cx + MathF.Cos(a) * ring, cy - MathF.Sin(a) * ring, on ? 3.2f : 2.4f, on ? lit : Theme.GearShade);
         }
         // The cap with a pointer line (dots along the radius: the draw list has no lines).
-        Dot(cx, cy, d, i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.92f, 0.92f, 0.94f, 1) : new Vector4(0.78f, 0.79f, 0.82f, 1));
-        Dot(cx, cy, d - 4, new Vector4(0.09f, 0.09f, 0.1f, 1));
+        Dot(cx, cy, d, i.Hovered || (i.Focused && FocusVisible) ? Theme.KnobRimLit : Theme.KnobRim);
+        Dot(cx, cy, d - 4, Theme.KnobFace);
         var angle = (225 - 270 * value) * MathF.PI / 180;
         for (var r = 0.2f; r <= 0.76f; r += 0.08f)
-            Dot(cx + MathF.Cos(angle) * d / 2 * r, cy - MathF.Sin(angle) * d / 2 * r, Math.Max(2.5f, d * 0.07f), Disabled ? Theme.TextDisabled : new Vector4(0.95f, 0.95f, 0.95f, 1));
+            Dot(cx + MathF.Cos(angle) * d / 2 * r, cy - MathF.Sin(angle) * d / 2 * r, Math.Max(2.5f, d * 0.07f), Disabled ? Theme.TextDisabled : Theme.KnobMark);
         FocusMark(rect, i);
         return changed;
     }
@@ -129,13 +129,13 @@ public sealed partial class Gui
         const float ledSize = 10;
         var ledY = rect.Y + 4 + ledSize / 2;
         if (on && !Disabled) Dot(cx, ledY, ledSize * 2.2f, led with { W = 0.25f });
-        Dot(cx, ledY, ledSize, on && !Disabled ? led : new Vector4(0.12f, 0.05f, 0.05f, 1));
+        Dot(cx, ledY, ledSize, on && !Disabled ? led : Theme.LedOff);
         var d = Math.Max(16, Math.Min(rect.W - 8, rect.H - ledSize - 14));
         var cy = rect.Y + ledSize + 10 + d / 2;
-        var metal = i.Held ? new Vector4(0.55f, 0.56f, 0.6f, 1) : i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.9f, 0.91f, 0.94f, 1) : new Vector4(0.74f, 0.75f, 0.79f, 1);
-        Dot(cx, cy + 2, d, new Vector4(0, 0, 0, 0.35f)); // its shadow
+        var metal = i.Held ? Theme.MetalHeld : i.Hovered || (i.Focused && FocusVisible) ? Theme.MetalLit : Theme.Metal;
+        Dot(cx, cy + 2, d, Theme.GearShade); // its shadow
         Dot(cx, cy, d, metal);
-        Dot(cx, cy, d * 0.72f, Vector4.Lerp(metal, new Vector4(0, 0, 0, 1), 0.18f));
+        Dot(cx, cy, d * 0.72f, Theme.Darker(metal, 0.18f));
         Dot(cx, cy, d * 0.56f, metal);
         FocusMark(rect, i);
         return i.Activated;
@@ -158,14 +158,14 @@ public sealed partial class Gui
         var small = Theme.SmallSize * 1.3f;
         TextIn(new RectF(rect.X, rect.Y + 2, rect.W, small), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small, Align.Center);
         var window = new RectF(rect.X + 6, rect.Y + small + 6, rect.W - 12, Math.Max(16, rect.H - small - 20));
-        Draw.Rect(Px(window), i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.16f, 0.16f, 0.18f, 1) : new Vector4(0.08f, 0.08f, 0.09f, 1), 4 * Unit);
+        Draw.Rect(Px(window), i.Hovered || (i.Focused && FocusVisible) ? Theme.ReadoutLit : Theme.Readout, 4 * Unit);
         if (index >= 0 && index < count)
-            TextIn(window.Inset(4, 0), options[index], Disabled ? Theme.TextDisabled : new Vector4(1, 0.86f, 0.55f, 1), TextStyle.Small, Align.Center);
+            TextIn(window.Inset(4, 0), options[index], Disabled ? Theme.TextDisabled : Theme.ReadoutText, TextStyle.Small, Align.Center);
         if (count is > 1 and <= 12)
         {
             const float spacing = 8;
             var x0 = rect.CenterX - (count - 1) * spacing / 2;
-            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.Text : new Vector4(0, 0, 0, 0.4f));
+            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.Text : Theme.GearShade);
         }
         FocusMark(rect, i);
         return changed;

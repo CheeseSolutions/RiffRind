@@ -39,6 +39,8 @@ internal sealed class ShellContext
     public ScreenStack Screens { get; }
     public GameWindow Window { get; }
     public Font Font { get; }
+    /// <summary>The themes to choose from; the chosen one is <see cref="MachineSettings.Theme"/>.</summary>
+    public required ThemeLibrary Themes { get; init; }
     /// <summary>Key presses with the time they happened (latency tests tap with a key).</summary>
     public KeyTimes Keys { get; }
     /// <summary>The computer's keyboard as a note device.</summary>

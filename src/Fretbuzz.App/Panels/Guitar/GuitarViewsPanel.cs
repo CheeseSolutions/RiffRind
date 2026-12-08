@@ -67,12 +67,12 @@ internal sealed class GuitarViewsPanel : IPartViews
         if (highway.H >= 16)
         {
             _highway.Draw(_highwayTarget, (int)highway.W, (int)highway.H, chart, time);
-            ui.Draw.Image(_highwayTarget.Texture, highway, Vector4.One);
+            ui.Draw.Image(_highwayTarget.Texture, highway, DrawList.NoTint);
         }
         if (tab.H >= 16)
         {
             _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Guitar.Mode == ViewMode.TechnicalTab);
-            ui.Draw.Image(_tabTarget.Texture, tab, Vector4.One);
+            ui.Draw.Image(_tabTarget.Texture, tab, DrawList.NoTint);
         }
     }
 

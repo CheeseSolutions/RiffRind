@@ -189,6 +189,9 @@ public sealed class DrawList
 
     private static readonly RectF WholeTexture = new(0, 0, 1, 1);
 
+    /// <summary>The tint that leaves a picture's own colours as they are.</summary>
+    public static readonly Vector4 NoTint = Vector4.One;
+
     /// <summary>A texture stretched over <paramref name="rect"/>, multiplied by <paramref name="tint"/>.</summary>
     public void Image(TextureHandle texture, RectF rect, Vector4 tint, Corners corners = default) => Image(texture, rect, WholeTexture, tint, corners);
 

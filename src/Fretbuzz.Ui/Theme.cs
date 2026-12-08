@@ -32,6 +32,84 @@ public sealed record Theme
     public Vector4 Good { get; init; } = new(0.36f, 0.82f, 0.48f, 1);
     public Vector4 Warn { get; init; } = new(0.96f, 0.76f, 0.26f, 1);
     public Vector4 Bad { get; init; } = new(0.94f, 0.36f, 0.34f, 1);
+    /// <summary>Over the screen behind a dialog or an overlay.</summary>
+    public Vector4 Scrim { get; init; } = new(0, 0, 0, 0.6f);
+
+    // Gear drawn as gear (knobs, stomp switches, the pedalboard): its own materials, not the controls' colours.
+    /// <summary>A knob's rim: at rest, and under the pointer or the focus.</summary>
+    public Vector4 KnobRim { get; init; } = new(0.78f, 0.79f, 0.82f, 1);
+    public Vector4 KnobRimLit { get; init; } = new(0.92f, 0.92f, 0.94f, 1);
+    public Vector4 KnobFace { get; init; } = new(0.09f, 0.09f, 0.1f, 1);
+    /// <summary>The pointer line on a knob.</summary>
+    public Vector4 KnobMark { get; init; } = new(0.95f, 0.95f, 0.95f, 1);
+    /// <summary>The lit part of a knob's scale on a pedal.</summary>
+    public Vector4 KnobScale { get; init; } = new(1, 0.92f, 0.7f, 1);
+    /// <summary>A stomp switch and other bare metal: at rest, lit, held down.</summary>
+    public Vector4 Metal { get; init; } = new(0.74f, 0.75f, 0.79f, 1);
+    public Vector4 MetalLit { get; init; } = new(0.9f, 0.91f, 0.94f, 1);
+    public Vector4 MetalHeld { get; init; } = new(0.55f, 0.56f, 0.6f, 1);
+    public Vector4 Led { get; init; } = new(1, 0.2f, 0.16f, 1);
+    public Vector4 LedOff { get; init; } = new(0.12f, 0.05f, 0.05f, 1);
+    /// <summary>The shade under a part that stands off its panel, and an unlit mark on a scale.</summary>
+    public Vector4 GearShade { get; init; } = new(0, 0, 0, 0.35f);
+    /// <summary>A pedal's value window: at rest, lit, and its text.</summary>
+    public Vector4 Readout { get; init; } = new(0.08f, 0.08f, 0.09f, 1);
+    public Vector4 ReadoutLit { get; init; } = new(0.16f, 0.16f, 0.18f, 1);
+    public Vector4 ReadoutText { get; init; } = new(1, 0.86f, 0.55f, 1);
+    public Vector4 Cable { get; init; } = new(0.03f, 0.03f, 0.035f, 1);
+    public Vector4 Plug { get; init; } = new(0.7f, 0.71f, 0.74f, 1);
+    /// <summary>The piping and lettering of an amp.</summary>
+    public Vector4 Trim { get; init; } = new(0.86f, 0.72f, 0.42f, 1);
+    /// <summary>Lettering on an enclosure.</summary>
+    public Vector4 GearText { get; init; } = new(1, 1, 1, 1);
+    /// <summary>An amp's or a cabinet's covering, and the blackest parts (pickups, a speaker's surround).</summary>
+    public Vector4 Tolex { get; init; } = new(0.11f, 0.11f, 0.12f, 1);
+    public Vector4 GearBlack { get; init; } = new(0.05f, 0.05f, 0.06f, 1);
+    public Vector4 GrillCloth { get; init; } = new(0.2f, 0.18f, 0.15f, 1);
+    public Vector4 GrillWeave { get; init; } = new(0.1f, 0.09f, 0.08f, 1);
+    public Vector4 SpeakerRim { get; init; } = new(0.24f, 0.24f, 0.26f, 1);
+    public Vector4 SpeakerCone { get; init; } = new(0.09f, 0.09f, 0.10f, 1);
+    /// <summary>The light on a dust cap and other glints.</summary>
+    public Vector4 Glint { get; init; } = new(1, 1, 1, 0.12f);
+    /// <summary>The drawn guitar: a sunburst's middle and edge, and its neck.</summary>
+    public Vector4 Sunburst { get; init; } = new(0.90f, 0.52f, 0.16f, 1);
+    public Vector4 SunburstEdge { get; init; } = new(0.30f, 0.09f, 0.04f, 1);
+    public Vector4 Wood { get; init; } = new(0.24f, 0.14f, 0.08f, 1);
+    /// <summary>The shadow a card, a dialog or a glowing button casts.</summary>
+    public Vector4 Shadow { get; init; } = new(0, 0, 0, 0.55f);
+
+    /// <summary><paramref name="color"/> towards black by <paramref name="amount"/> (0..1): a part switched off, a recess.</summary>
+    public static Vector4 Darker(Vector4 color, float amount) => new(color.X * (1 - amount), color.Y * (1 - amount), color.Z * (1 - amount), color.W);
+    /// <summary><paramref name="color"/> towards white by <paramref name="amount"/> (0..1): an edge that catches the light.</summary>
+    public static Vector4 Lighter(Vector4 color, float amount) => new(color.X + (1 - color.X) * amount, color.Y + (1 - color.Y) * amount, color.Z + (1 - color.Z) * amount, color.W);
+
+    /// <summary>A pedal's enclosure by its effect's type: a pedal of each kind looks like one.</summary>
+    public IReadOnlyDictionary<string, Vector4> Effects { get; init; } = new Dictionary<string, Vector4>
+    {
+        ["gate"] = new(0.26f, 0.28f, 0.31f, 1), ["compressor"] = new(0.17f, 0.36f, 0.62f, 1), ["wah"] = new(0.15f, 0.15f, 0.16f, 1),
+        ["overdrive"] = new(0.16f, 0.48f, 0.28f, 1), ["distortion"] = new(0.80f, 0.42f, 0.10f, 1), ["fuzz"] = new(0.58f, 0.14f, 0.17f, 1),
+        ["eq"] = new(0.38f, 0.40f, 0.45f, 1), ["chorus"] = new(0.20f, 0.52f, 0.66f, 1), ["flanger"] = new(0.44f, 0.24f, 0.56f, 1),
+        ["phaser"] = new(0.68f, 0.28f, 0.44f, 1), ["delay"] = new(0.12f, 0.44f, 0.44f, 1), ["reverb"] = new(0.20f, 0.24f, 0.50f, 1),
+        ["volume"] = new(0.20f, 0.20f, 0.22f, 1), ["amp"] = new(0.11f, 0.11f, 0.12f, 1), ["cab"] = new(0.11f, 0.11f, 0.12f, 1),
+        ["ampsim"] = new(0.11f, 0.11f, 0.12f, 1), ["cabsim"] = new(0.11f, 0.11f, 0.12f, 1), ["boost"] = new(0.74f, 0.66f, 0.22f, 1),
+        ["rotary"] = new(0.42f, 0.27f, 0.16f, 1), ["tremolo"] = new(0.24f, 0.44f, 0.34f, 1), ["vibe"] = new(0.36f, 0.30f, 0.52f, 1),
+        ["tape"] = new(0.50f, 0.42f, 0.30f, 1), ["spring"] = new(0.30f, 0.36f, 0.42f, 1), ["pitch"] = new(0.62f, 0.20f, 0.42f, 1),
+        ["graphiceq"] = new(0.30f, 0.33f, 0.40f, 1), ["lofi"] = new(0.46f, 0.44f, 0.36f, 1), ["acoustic"] = new(0.60f, 0.46f, 0.28f, 1),
+    };
+    /// <summary>By the effect's family, for one without a colour of its own (a new effect, a plugin): never the grey
+    /// of a pedal whose effect is missing.</summary>
+    public IReadOnlyDictionary<string, Vector4> EffectFamilies { get; init; } = new Dictionary<string, Vector4>
+    {
+        ["Drive"] = new(0.16f, 0.48f, 0.28f, 1), ["Modulation"] = new(0.20f, 0.52f, 0.66f, 1), ["Time"] = new(0.12f, 0.44f, 0.44f, 1),
+        ["Filter"] = new(0.38f, 0.40f, 0.45f, 1), ["Dynamics"] = new(0.17f, 0.36f, 0.62f, 1), ["Pitch"] = new(0.62f, 0.20f, 0.42f, 1),
+        ["Amp"] = new(0.11f, 0.11f, 0.12f, 1),
+    };
+    public Vector4 EffectOther { get; init; } = new(0.28f, 0.29f, 0.33f, 1);
+
+    /// <summary>The enclosure of an effect of <paramref name="type"/> in <paramref name="family"/>.</summary>
+    public Vector4 EffectColor(string type, string? family) =>
+        Effects.TryGetValue(type, out var own) ? own : family is not null && EffectFamilies.TryGetValue(family, out var shared) ? shared : EffectOther;
+
     public StringPalette Strings { get; init; } = StringPalette.Standard;
     /// <summary>A colour per seat (player 1 to 4), wherever a player is told apart from the others. The seats' own:
     /// whatever they play (they began as the four low strings' colours and still look like them).</summary>

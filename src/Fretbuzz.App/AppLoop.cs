@@ -11,12 +11,12 @@ namespace Fretbuzz.App;
 /// </summary>
 internal static class AppLoop
 {
-    /// <param name="clear">The colour a frame starts with.</param>
+    /// <param name="clear">The colour a frame starts with (asked every frame: a theme can change).</param>
     /// <param name="idle">Runs instead of <paramref name="frame"/> while the window is minimized.</param>
     /// <param name="frame">Draws one frame; the argument is the time since the last one, in seconds.</param>
     /// <param name="quit">Asked after every frame: true ends the loop (the window's close button does too).</param>
     /// <param name="capture">Asked after every frame: a file to save this frame to (PPM), or null.</param>
-    public static void Run(StartOptions options, GameWindow window, IWindowEvents events, Vector3 clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
+    public static void Run(StartOptions options, GameWindow window, IWindowEvents events, Func<Vector3> clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
     {
         var frameStats = options.FrameStats;
         var screenshot = options.Screenshot;
@@ -34,7 +34,7 @@ internal static class AppLoop
             {
                 keys[pressed++].Press(events);
             }
-            if (!window.BeginFrame(clear))
+            if (!window.BeginFrame(clear()))
             {
                 idle();
                 Thread.Sleep(16);

@@ -19,8 +19,6 @@ internal sealed class Pedalboard
 {
     private const float KnobW = 74, KnobH = 84, SelectorH = 56, Strip = 30, Pad = 10, NameH = 34, SwitchH = 76;
     private const float Jack = 28, PedalGap = 30, RowGap = 44, MinWidth = 164, HeadWidth = 250;
-    private static readonly Vector4 Cable = new(0.03f, 0.03f, 0.035f, 1), Plug = new(0.7f, 0.71f, 0.74f, 1), Led = new(1, 0.2f, 0.16f, 1);
-    private static readonly Vector4 Gold = new(0.86f, 0.72f, 0.42f, 1);
     private static readonly string[] PluginModes = ["Thread", "Callback"];
 
     private enum Kind { Effect, Head, Native, Missing, Guitar, Speaker }
@@ -34,7 +32,9 @@ internal sealed class Pedalboard
         public int[] Knobs = [], Selectors = [];
         public string[]?[] Options = [];
         public int Columns = 1;
-        public Vector4 Color;
+        /// <summary>What the enclosure is coloured by (<see cref="Theme.EffectColor"/>).</summary>
+        public string Type = "";
+        public string? Family;
         public float W, H, X, Y;
         public int Row;
     }
@@ -121,7 +121,8 @@ internal sealed class Pedalboard
             p.File = info is { Resource: not ResourceKind.None }
                 ? $"{(block.Resource is null ? T(info.Resource == ResourceKind.NamModel ? "tone.model.pick" : "tone.ir.pick") : App.Resources.Name(block.Resource))}  ▾##file"
                 : "";
-            p.Color = ColorOf(block.Type, info?.Category);
+            p.Type = block.Type;
+            p.Family = info?.Category;
             if (info is null)
             {
                 p.Knobs = p.Selectors = [];
@@ -203,50 +204,6 @@ internal sealed class Pedalboard
         }
     }
 
-    /// <summary>The enclosure's colour: a pedal of each kind looks like one.</summary>
-    private static Vector4 ColorOf(string type, string? category) => type switch
-    {
-        "gate" => new(0.26f, 0.28f, 0.31f, 1),
-        "compressor" => new(0.17f, 0.36f, 0.62f, 1),
-        "wah" => new(0.15f, 0.15f, 0.16f, 1),
-        "overdrive" => new(0.16f, 0.48f, 0.28f, 1),
-        "distortion" => new(0.80f, 0.42f, 0.10f, 1),
-        "fuzz" => new(0.58f, 0.14f, 0.17f, 1),
-        "eq" => new(0.38f, 0.40f, 0.45f, 1),
-        "chorus" => new(0.20f, 0.52f, 0.66f, 1),
-        "flanger" => new(0.44f, 0.24f, 0.56f, 1),
-        "phaser" => new(0.68f, 0.28f, 0.44f, 1),
-        "delay" => new(0.12f, 0.44f, 0.44f, 1),
-        "reverb" => new(0.20f, 0.24f, 0.50f, 1),
-        "volume" => new(0.20f, 0.20f, 0.22f, 1),
-        "amp" or "cab" or "ampsim" or "cabsim" => new(0.11f, 0.11f, 0.12f, 1),
-        "boost" => new(0.74f, 0.66f, 0.22f, 1),
-        "rotary" => new(0.42f, 0.27f, 0.16f, 1),
-        "tremolo" => new(0.24f, 0.44f, 0.34f, 1),
-        "vibe" => new(0.36f, 0.30f, 0.52f, 1),
-        "tape" => new(0.50f, 0.42f, 0.30f, 1),
-        "spring" => new(0.30f, 0.36f, 0.42f, 1),
-        "pitch" => new(0.62f, 0.20f, 0.42f, 1),
-        "graphiceq" => new(0.30f, 0.33f, 0.40f, 1),
-        "lofi" => new(0.46f, 0.44f, 0.36f, 1),
-        "acoustic" => new(0.60f, 0.46f, 0.28f, 1),
-        _ => OfCategory(category),
-    };
-
-    /// <summary>An effect without a colour of its own (a new one) takes its family's, so it is never the grey of
-    /// a pedal whose effect is missing.</summary>
-    private static Vector4 OfCategory(string? category) => category switch
-    {
-        "Drive" => new(0.16f, 0.48f, 0.28f, 1),
-        "Modulation" => new(0.20f, 0.52f, 0.66f, 1),
-        "Time" => new(0.12f, 0.44f, 0.44f, 1),
-        "Filter" => new(0.38f, 0.40f, 0.45f, 1),
-        "Dynamics" => new(0.17f, 0.36f, 0.62f, 1),
-        "Pitch" => new(0.62f, 0.20f, 0.42f, 1),
-        "Amp" => new(0.11f, 0.11f, 0.12f, 1),
-        _ => new(0.28f, 0.29f, 0.33f, 1),
-    };
-
     // ---- Cables ----------------------------------------------------------------------------------------------------
 
     private float JackY(Pedal p) => p.Y + Strip + 46;
@@ -285,7 +242,7 @@ internal sealed class Pedalboard
     {
         const float thick = 6;
         var r = new RectF(Math.Min(x0, x1) - thick / 2, Math.Min(y0, y1) - thick / 2, Math.Abs(x1 - x0) + thick, Math.Abs(y1 - y0) + thick);
-        ui.Draw.Rect(ui.Px(r), Cable, thick / 2 * ui.Unit);
+        ui.Draw.Rect(ui.Px(r), ui.Theme.Cable, thick / 2 * ui.Unit);
     }
 
     /// <summary>The plugs where the cables go in and out, over the enclosures.</summary>
@@ -295,8 +252,8 @@ internal sealed class Pedalboard
         {
             var p = Item(k);
             var y = o.Y + JackY(p);
-            if (k > 0) ui.Draw.Rect(ui.Px(new RectF(o.X + p.X - 10, y - 6, 12, 12)), Plug, 2 * ui.Unit);
-            if (k + 1 < Count) ui.Draw.Rect(ui.Px(new RectF(o.X + p.X + p.W - 2, y - 6, 12, 12)), Plug, 2 * ui.Unit);
+            if (k > 0) ui.Draw.Rect(ui.Px(new RectF(o.X + p.X - 10, y - 6, 12, 12)), ui.Theme.Plug, 2 * ui.Unit);
+            if (k + 1 < Count) ui.Draw.Rect(ui.Px(new RectF(o.X + p.X + p.W - 2, y - 6, 12, 12)), ui.Theme.Plug, 2 * ui.Unit);
         }
     }
 
@@ -312,9 +269,9 @@ internal sealed class Pedalboard
         var jy = o.Y + JackY(p);
         var bx = x0 + p.W - 27; // the lower bout's centre
         var cy = jy - 8;
-        Vector4 edge = new(0.30f, 0.09f, 0.04f, 1), burst = new(0.90f, 0.52f, 0.16f, 1), wood = new(0.24f, 0.14f, 0.08f, 1);
-        Vector4 metal = new(0.80f, 0.81f, 0.84f, 1), black = new(0.05f, 0.05f, 0.06f, 1);
-        ui.Dot(bx + 2, cy + 4, 52, new Vector4(0, 0, 0, 0.35f)); // shadow
+        var theme = ui.Theme;
+        Vector4 edge = theme.SunburstEdge, burst = theme.Sunburst, wood = theme.Wood, metal = theme.Metal, black = theme.GearBlack;
+        ui.Dot(bx + 2, cy + 4, 52, theme.GearShade); // shadow
         // The body: two bouts and the waist, a dark edge round an amber middle.
         ui.Dot(bx, cy, 52, edge);
         ui.Dot(bx - 32, cy, 42, edge);
@@ -352,18 +309,19 @@ internal sealed class Pedalboard
         var cx = x + p.W / 2;
         var jy = o.Y + JackY(p);
         var box = new RectF(x, jy - 30, p.W, 124);
-        ui.Draw.Rect(ui.Px(box with { Y = box.Y + 4 }), new Vector4(0, 0, 0, 0.45f), 8 * ui.Unit);
-        ui.Draw.Rect(ui.Px(box), new Vector4(0.11f, 0.11f, 0.12f, 1), 8 * ui.Unit);
-        ui.Draw.Border(ui.Px(box), Gold with { W = 0.7f }, MathF.Max(1, MathF.Round(1.5f * ui.Unit)), 8 * ui.Unit);
+        var theme = ui.Theme;
+        ui.Draw.Rect(ui.Px(box with { Y = box.Y + 4 }), theme.GearShade, 8 * ui.Unit);
+        ui.Draw.Rect(ui.Px(box), theme.Tolex, 8 * ui.Unit);
+        ui.Draw.Border(ui.Px(box), theme.Trim with { W = 0.7f }, MathF.Max(1, MathF.Round(1.5f * ui.Unit)), 8 * ui.Unit);
         var cloth = box.Inset(8, 8);
-        ui.Draw.Rect(ui.Px(cloth), new Vector4(0.17f, 0.16f, 0.14f, 1), 4 * ui.Unit);
+        ui.Draw.Rect(ui.Px(cloth), theme.GrillCloth, 4 * ui.Unit);
         var cy = cloth.CenterY;
-        ui.Dot(cx, cy, 94, new Vector4(0.24f, 0.24f, 0.26f, 1));
-        ui.Dot(cx, cy, 86, new Vector4(0.05f, 0.05f, 0.06f, 1));
-        ui.Dot(cx, cy, 60, new Vector4(0.09f, 0.09f, 0.10f, 1));
-        ui.Dot(cx, cy, 52, new Vector4(0.06f, 0.06f, 0.07f, 1));
-        ui.Dot(cx, cy, 26, new Vector4(0.27f, 0.27f, 0.29f, 1));
-        ui.Dot(cx - 3, cy - 3, 8, new Vector4(1, 1, 1, 0.12f)); // a glint on the dust cap
+        ui.Dot(cx, cy, 94, theme.SpeakerRim);
+        ui.Dot(cx, cy, 86, theme.GearBlack);
+        ui.Dot(cx, cy, 60, theme.SpeakerCone);
+        ui.Dot(cx, cy, 52, theme.GearBlack);
+        ui.Dot(cx, cy, 26, theme.SpeakerRim);
+        ui.Dot(cx - 3, cy - 3, 8, theme.Glint); // a glint on the dust cap
         var small = ui.Theme.SmallSize * 1.3f;
         ui.TextIn(new RectF(x - 10, box.Bottom + 4, p.W + 20, small), T("tone.out"), ui.Theme.TextDim, TextStyle.Small, Align.Center);
     }
@@ -400,11 +358,13 @@ internal sealed class Pedalboard
     private void DrawPedal(Gui ui, RectF r, BlockSpec block, int index, Pedal p)
     {
         var on = block.Enabled;
-        var color = on ? p.Color : Vector4.Lerp(p.Color, new Vector4(0, 0, 0, 1), 0.4f);
+        var theme = ui.Theme;
+        var enclosure = theme.EffectColor(p.Type, p.Family);
+        var color = on ? enclosure : Theme.Darker(enclosure, 0.4f);
         var radius = 10 * ui.Unit;
-        ui.Draw.Rect(ui.Px(r with { Y = r.Y + 4 }), new Vector4(0, 0, 0, 0.45f), radius); // shadow
+        ui.Draw.Rect(ui.Px(r with { Y = r.Y + 4 }), theme.GearShade, radius); // shadow
         ui.Draw.Rect(ui.Px(r), color, radius);
-        ui.Draw.Border(ui.Px(r), p.Kind == Kind.Head ? Gold with { W = on ? 0.9f : 0.4f } : Vector4.Lerp(color, Vector4.One, 0.22f), MathF.Max(1, MathF.Round(1.5f * ui.Unit)), radius);
+        ui.Draw.Border(ui.Px(r), p.Kind == Kind.Head ? theme.Trim with { W = on ? 0.9f : 0.4f } : Theme.Lighter(color, 0.22f), MathF.Max(1, MathF.Round(1.5f * ui.Unit)), radius);
         var y = r.Y + Pad;
         switch (p.Kind)
         {
@@ -415,7 +375,7 @@ internal sealed class Pedalboard
                 break;
             case Kind.Effect:
                 y = DrawControls(ui, r, y, block, index, p);
-                ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), p.Title, Vector4.One with { W = on ? 0.95f : 0.6f }, TextStyle.Heading, Align.Center);
+                ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), p.Title, ui.Theme.GearText with { W = on ? 0.95f : 0.6f }, TextStyle.Heading, Align.Center);
                 break;
             case Kind.Native:
                 DrawNative(ui, r, y, block, p);
@@ -429,14 +389,14 @@ internal sealed class Pedalboard
                 break;
         }
         var foot = new RectF(r.CenterX - 36, r.Bottom - SwitchH, 72, SwitchH - 8);
-        if (ui.Footswitch(foot, "footswitch", ref on, Led)) _edit.SetEnabled(index, on);
+        if (ui.Footswitch(foot, "footswitch", ref on, ui.Theme.Led)) _edit.SetEnabled(index, on);
     }
 
     /// <summary>The knobs, then the selectors (and a C# plugin's own lines); returns where the name goes.</summary>
     private float DrawControls(Gui ui, RectF r, float y, BlockSpec block, int index, Pedal p)
     {
         if (p.Info is not { } info) return y;
-        var arc = new Vector4(1, 0.92f, 0.7f, 1);
+        var arc = ui.Theme.KnobScale;
         var gridW = p.Columns * KnobW;
         var x0 = r.X + (r.W - gridW) / 2;
         Span<char> text = stackalloc char[48];
@@ -513,7 +473,7 @@ internal sealed class Pedalboard
         if (instance is null) return y + 3 * 20 + 34;
         Span<char> text = stackalloc char[64];
         text.TryWrite($"{instance.AverageMicros:0} µs · {instance.MaxMicros:0} max · {instance.Misses} late", out var n);
-        ui.TextIn(line, text[..n], Vector4.One with { W = 0.7f }, TextStyle.Small, Align.Center);
+        ui.TextIn(line, text[..n], ui.Theme.GearText with { W = 0.7f }, TextStyle.Small, Align.Center);
         if (instance.AllocatedBytes > 0) ui.TextIn(line with { Y = y + 20 }, T("tone.plugin.allocates.short"), theme.Warn, TextStyle.Small, Align.Center);
         if (instance.Fault is { } fault)
         {
@@ -564,21 +524,21 @@ internal sealed class Pedalboard
     {
         if (cab)
         {
-            ui.Draw.Rect(ui.Px(r), new Vector4(0.2f, 0.18f, 0.15f, 1), 4 * ui.Unit);
+            ui.Draw.Rect(ui.Px(r), ui.Theme.GrillCloth, 4 * ui.Unit);
             for (var y = r.Y + 3; y < r.Bottom - 2; y += 5)
-                ui.Draw.Rect(ui.Px(new RectF(r.X + 3, y, r.W - 6, 2)), new Vector4(0.1f, 0.09f, 0.08f, 1));
+                ui.Draw.Rect(ui.Px(new RectF(r.X + 3, y, r.W - 6, 2)), ui.Theme.GrillWeave);
             return;
         }
-        ui.TextIn(r, title, Gold with { W = on ? 1 : 0.5f }, TextStyle.Heading, Align.Center);
+        ui.TextIn(r, title, ui.Theme.Trim with { W = on ? 1 : 0.5f }, TextStyle.Heading, Align.Center);
     }
 
     private void DrawNative(Gui ui, RectF r, float y, BlockSpec block, Pedal p)
     {
         var instance = _edit.NativeOf(block);
-        ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), instance?.Name ?? p.Title, Vector4.One with { W = 0.95f }, TextStyle.Heading, Align.Center);
+        ui.TextIn(new RectF(r.X + 6, y, r.W - 12, NameH), instance?.Name ?? p.Title, ui.Theme.GearText with { W = 0.95f }, TextStyle.Heading, Align.Center);
         y += NameH;
         if (instance is null) return;
-        ui.TextIn(new RectF(r.X + 6, y, r.W - 12, 20), instance.Vendor, Vector4.One with { W = 0.6f }, TextStyle.Small, Align.Center);
+        ui.TextIn(new RectF(r.X + 6, y, r.W - 12, 20), instance.Vendor, ui.Theme.GearText with { W = 0.6f }, TextStyle.Small, Align.Center);
         y += 24;
         var button = new RectF(r.X + Pad, y, r.W - 2 * Pad, 32);
         ui.BeginDisabled(!instance.HasGui);

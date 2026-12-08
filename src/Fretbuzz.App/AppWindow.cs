@@ -68,7 +68,10 @@ internal static class AppWindow
             IgnorePointer = options.TakesPictures,
         };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek };
+        var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
+        themes.Update(app.Settings.Machine.Theme, 0);
+        ui.Theme = themes.Current;
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
@@ -138,8 +141,7 @@ internal static class AppWindow
         var fullscreen = false;
         IReadOnlyList<int>? namedStrings = null; // the open strings the hint bar's names are for
         string[]? stringNames = null;
-        var background = ui.Theme.Background;
-        AppLoop.Run(options, window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
+        AppLoop.Run(options, window, keys, () => new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), app.Update, dt =>
         {
             app.Update();
             shell.Update(dt);
@@ -222,7 +224,8 @@ internal static class AppWindow
             var palette = app.Settings.Roster.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
             foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
-            if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
+            // The theme is live: another one chosen, or its file saved, shows in this frame.
+            if (themes.Update(app.Settings.Machine.Theme, dt) || !ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = themes.Current with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);
             if (asleep)

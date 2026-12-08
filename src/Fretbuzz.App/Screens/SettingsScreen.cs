@@ -24,6 +24,8 @@ internal sealed class SettingsScreen : IScreen
     private readonly AudioSection _audio;
     private readonly TextBuffer _folder;
     private readonly string[] _modes;
+    private IReadOnlyList<string>? _themesOf;
+    private string[] _themeNames = [];
     private string _plugins = "", _folderSeen = "\0", _goesTo = "";
     private (bool, int, int, int, int) _pluginsOf = (false, -1, -1, -1, -1);
 
@@ -70,8 +72,33 @@ internal sealed class SettingsScreen : IScreen
         var scale = 0;
         for (var i = 1; i < Scales.Length; i++) if (Math.Abs(Scales[i] - m.UiScale) < Math.Abs(Scales[scale] - m.UiScale)) scale = i;
         if (ui.Choice(T("settings.scale"), ref scale, ScaleNames)) Now(Stored with { UiScale = Scales[scale] });
+        DrawTheme(ui, m);
         var fullscreen = m.Fullscreen;
         if (ui.Toggle(T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
+    }
+
+    /// <summary>The look: the built-in theme or a file of the themes folder, changed as it is chosen.</summary>
+    private void DrawTheme(Gui ui, MachineSettings m)
+    {
+        var themes = _shell.Themes;
+        if (!ReferenceEquals(_themesOf, themes.Names))
+        {
+            _themesOf = themes.Names;
+            _themeNames = [T("settings.theme.builtin"), .. themes.Names];
+        }
+        var theme = m.Theme == ThemeLibrary.BuiltIn ? 0 : Math.Max(0, Array.IndexOf(_themeNames, m.Theme, 1)); // a file that went away shows as the built-in one
+        if (ui.Choice(T("settings.theme"), ref theme, _themeNames)) Now(Stored with { Theme = theme == 0 ? ThemeLibrary.BuiltIn : themes.Names[theme - 1] });
+        if (themes.Problems.Count > 0)
+            ui.Label(T("settings.theme.problems", ("count", themes.Problems.Count), ("first", themes.Problems[0])), TextStyle.Small, dim: true);
+        if (ui.Button(T("settings.theme.export")))
+        {
+            if (themes.Export(ui.Theme, T("settings.theme.mine")) is { } name)
+            {
+                Now(Stored with { Theme = name });
+                ui.Toast(T("settings.theme.exported", ("file", themes.FileOf(name))), ToastKind.Good, 8);
+            }
+            else ui.Toast(T("settings.theme.unwritable", ("folder", themes.Folder)), ToastKind.Error, 8);
+        }
     }
 
     private void DrawPlaying(Gui ui)

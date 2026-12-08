@@ -15,6 +15,7 @@ internal sealed class UiGallery
     private static readonly float[] ScaleValues = [0.75f, 1, 1.25f, 1.5f, 2];
     private static readonly string[] Palettes = ["Standard", "Colour-blind"];
     private static readonly string[] Views = ["Highway", "Tab", "Technical tab", "Highway + tab"];
+    private static readonly string[] Themes = ["Dark", "Loud (a test: every token its own colour)"];
     private static readonly string[] Pages = ["Lists and chords", "Drawing and icons"];
     private static readonly Icon[] AllIcons = [.. Enum.GetValues<Icon>().Where(i => i != Icon.None)];
     /// <summary>Worked out, not drawn by hand: the first fingering of each chord in standard tuning (the barre A is the second).</summary>
@@ -33,7 +34,7 @@ internal sealed class UiGallery
     private readonly string[] _songs = [.. Enumerable.Range(1, 10_000).Select(i => $"Song number {i}")];
     private readonly string[] _artists = [.. Enumerable.Range(1, 10_000).Select(i => $"Artist {(i * 7919) % 97 + 1}")];
     private readonly TextBuffer _name = new("Player 1", 32);
-    private int _scale = 1, _palette, _view, _song, _page;
+    private int _scale = 1, _palette, _view, _song, _page, _theme;
     private float _volume = -6, _speed = 12, _time;
     private bool _mute, _detection = true, _leftHanded;
     private readonly bool[] _options = new bool[8];
@@ -48,8 +49,9 @@ internal sealed class UiGallery
         var ui = new Gui(font) { Animate = !options.TakesPictures };
         UiAssets.Load(window.Renderer, ui);
         // --screen drawing opens on the page of what the draw list draws.
-        var gallery = new UiGallery(ui) { _page = options.Screen == "drawing" ? 1 : 0 };
-        AppLoop.Run(options, window, ui.Input, new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
+        var gallery = new UiGallery(ui) { _page = options.Screen == "drawing" ? 1 : 0, _theme = options.Screen == "loud" ? 1 : 0 };
+        if (gallery._theme == 1) ui.Theme = ThemeLibrary.Loud(Theme.Dark);
+        AppLoop.Run(options, window, ui.Input, () => new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
         {
             var (w, h) = window.FramebufferSize;
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
@@ -81,8 +83,9 @@ internal sealed class UiGallery
         ui.EndRow();
         ui.Choice("On the right", ref _page, Pages);
         if (ui.Choice("UI scale", ref _scale, Scales)) ui.Scale = ScaleValues[_scale];
-        if (ui.Choice("String colours", ref _palette, Palettes))
-            ui.Theme = ui.Theme with { Strings = _palette == 0 ? StringPalette.Standard : StringPalette.ColorBlind };
+        // (Both are live: the next frame is drawn in the new theme.)
+        if (ui.Choice("Theme", ref _theme, Themes) | ui.Choice("String colours", ref _palette, Palettes))
+            ui.Theme = (_theme == 0 ? Theme.Dark : ThemeLibrary.Loud(Theme.Dark)) with { Strings = _palette == 0 ? StringPalette.Standard : StringPalette.ColorBlind };
         ui.Slider("Output volume", ref _volume, -60, 0, 0.5f, "0.0", " dB");
         ui.Toggle("Mute", ref _mute);
         ui.TextField("Player name", _name);
@@ -153,7 +156,7 @@ internal sealed class UiGallery
         var w = (row.W - 2 * 20) / 3;
         // A card: its shadow first, then a gradient from a lighter top, a header with only the top corners round.
         var card = new RectF(row.X + 6, row.Y + 6, w - 12, row.H - 26);
-        ui.Draw.Shadow(ui.Px(card), new Vector4(0, 0, 0, 0.55f), 10 * u, blur: 14 * u, dy: 8 * u);
+        ui.Draw.Shadow(ui.Px(card), theme.Shadow, 10 * u, blur: 14 * u, dy: 8 * u);
         ui.Draw.Gradient(ui.Px(card), theme.ControlHover, theme.Surface, 10 * u);
         ui.Draw.Rect(ui.Px(card with { H = 26 }), theme.Accent, Corners.Top(10 * u));
         ui.Draw.Border(ui.Px(card), theme.ControlActive, MathF.Max(1, MathF.Round(u)), 10 * u);
@@ -161,7 +164,7 @@ internal sealed class UiGallery
         // A button with a glow of its own colour under it.
         var glow = new RectF(row.X + w + 20 + 6, row.Y + 24, w - 12, 44);
         ui.Draw.Shadow(ui.Px(glow), theme.Accent with { W = 0.45f }, 8 * u, blur: 12 * u, dy: 6 * u);
-        ui.Draw.Gradient(ui.Px(glow), Vector4.Lerp(theme.Accent, Vector4.One, 0.25f), theme.Accent, 8 * u);
+        ui.Draw.Gradient(ui.Px(glow), Theme.Lighter(theme.Accent, 0.25f), theme.Accent, 8 * u);
         ui.TextIn(glow, "Play", theme.Background, TextStyle.Heading, Align.Center);
         // One round corner each, and a sideways gradient.
         var corners = new RectF(row.X + 2 * (w + 20) + 6, row.Y + 12, w - 12, 70);
@@ -174,7 +177,7 @@ internal sealed class UiGallery
         float cx = (row.X + 60) * u, cy = (row.Y + 58) * u, r = 40 * u;
         ui.Draw.Arc(cx, cy, r, -45, 225, theme.Inset, 6 * u);
         ui.Draw.Arc(cx, cy, r, 225 - 270 * value, 225, theme.Accent, 6 * u);
-        ui.Draw.Shadow(new RectF(cx - 28 * u, cy - 28 * u, 56 * u, 56 * u), new Vector4(0, 0, 0, 0.5f), 28 * u, blur: 6 * u, dy: 4 * u);
+        ui.Draw.Shadow(new RectF(cx - 28 * u, cy - 28 * u, 56 * u, 56 * u), theme.Shadow, 28 * u, blur: 6 * u, dy: 4 * u);
         ui.Draw.Gradient(new RectF(cx - 28 * u, cy - 28 * u, 56 * u, 56 * u), theme.ControlActive, theme.Control, 28 * u);
         var angle = (225 - 270 * value) * MathF.PI / 180;
         ui.Draw.Line(cx + MathF.Cos(angle) * 8 * u, cy - MathF.Sin(angle) * 8 * u, cx + MathF.Cos(angle) * 23 * u, cy - MathF.Sin(angle) * 23 * u, theme.Text, 3 * u);

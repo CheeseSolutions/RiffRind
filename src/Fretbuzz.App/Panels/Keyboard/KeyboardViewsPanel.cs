@@ -52,7 +52,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
         Apply(profile.View, profile.Hand, gear);
         if (pixels.H < 16) return;
         _view.Draw(_target, (int)pixels.W, (int)pixels.H, chart, time);
-        ui.Draw.Image(_target.Texture, pixels, Vector4.One);
+        ui.Draw.Image(_target.Texture, pixels, DrawList.NoTint);
     }
 
     /// <summary>The player's settings and their gear in the view's terms, when they changed (records are replaced on a change).</summary>
