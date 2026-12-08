@@ -118,7 +118,7 @@ public static class GuitarSynth
             else voice.Pluck(track, note, start - from, stop - from, release, output, random, tied: tied[i]);
             busy.Add((note.String, (int)((start - from) * sampleRate), (int)((stop - from + release * 0.3) * sampleRate)));
         }
-        Sympathetic(track, output, busy, sampleRate);
+        Sympathetic(track, output, busy, sampleRate, from);
         PickupResonance(output, sampleRate);
         var peak = MathF.Abs(TensorPrimitives.MaxMagnitude<float>(output));
         if (peak > 1e-6f) TensorPrimitives.Multiply(output, PartSynth.Peak / peak, output);
@@ -159,9 +159,10 @@ public static class GuitarSynth
     /// The strings nobody plays ring along: each open string is a loop the bridge feeds with what sounds (it answers
     /// where its own harmonics meet the notes'), damped by the hand while a note plays on it. A real take is never
     /// silent between notes (26 dB under the note before each pick on a slow lesson, 14 dB through a fuzz); without
-    /// this the synth was 65 dB under (53 through the fuzz), and a drive gated it.
+    /// this the synth was 65 dB under (53 through the fuzz), and a drive gated it. The bar moves them with the rest
+    /// (sample 0 is <paramref name="from"/>).
     /// </summary>
-    private static void Sympathetic(GuitarPart track, float[] output, List<(int String, int From, int To)> busy, int rate)
+    private static void Sympathetic(GuitarPart track, float[] output, List<(int String, int From, int To)> busy, int rate, double from)
     {
         var drive = (float[])output.Clone();
         var line = new float[(int)(rate / LowestHz) + 4];
@@ -169,7 +170,9 @@ public static class GuitarSynth
         {
             var hz = Hz(track.Pitch(new GuitarNote(0, str, 0)) + track.CentOffset / 100);
             var period = rate / hz;
-            var size = (int)Math.Ceiling(period) + 2;
+            // (The bar at its lowest lengthens the period: room for it.)
+            var lowest = track.Bar.Any ? track.Bar.Uses.Min(u => u.Lowest) : 0;
+            var size = Math.Min(line.Length, (int)Math.Ceiling(period * Math.Pow(2, -lowest / 12)) + 2);
             Array.Clear(line);
             var free = Math.Pow(10, -3 / (SympatheticT60 * hz));
             var held = Math.Pow(10, -3 / (0.05 * hz));
@@ -182,7 +185,8 @@ public static class GuitarSynth
                 var target = m < mutes.Length && mutes[m].From <= i ? held : free;
                 gain += (target - gain) * 0.01;
                 // A fractional read a period back (linear), a gentle loop low-pass.
-                var back = write - period;
+                var bar = track.Bar.Any ? track.Bar.At(from + i / (double)rate) : 0;
+                var back = write - (bar == 0 ? period : Math.Min(size - 2, period * Math.Pow(2, -bar / 12)));
                 while (back < 0) back += size;
                 var i0 = (int)back;
                 var frac = back - i0;
@@ -273,7 +277,7 @@ public static class GuitarSynth
             var last = Math.Min(output.Length, stopAt + (int)(release * rate * 3));
             // A harmonic at a fret without a known node (a tapped one, 12 frets over the fretted note) rings at that fret's pitch.
             var harmonic = bell ?? note.Has(Technique.Harmonic);
-            var basePitch = (pitch ?? (harmonic && pitch is null ? track.AttackPitch(note) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
+            var basePitch = (pitch ?? (harmonic && pitch is null ? track.SoundingPitch(note) : null) ?? track.Pitch(note)) + track.CentOffset / 100;
             var palm = note.Has(Technique.PalmMute);
             // Both flags: the heel too far onto the strings, the pitch choked away (a palm mute's usual mistake).
             var choked = palm && note.Has(Technique.Mute);
@@ -335,7 +339,7 @@ public static class GuitarSynth
                 // A held string drifts a little (a new target every 50 ms, followed smoothly).
                 if ((s - first) % (rate / 20) == 0) driftTarget = Drift * 1.7 * (random.NextDouble() * 2 - 1);
                 drift += (driftTarget - drift) * 0.0005;
-                var hz = Hz(basePitch + Offset(note, t) + drift / 100);
+                var hz = Hz(basePitch + track.OffsetAt(note, t) + drift / 100);
                 // Released: the finger lifts and damps the string within a few hundredths of a second.
                 var released = s >= stopAt;
                 var gainScale = released ? Math.Pow(10, -3 / (release * hz)) : 1;
@@ -393,16 +397,5 @@ public static class GuitarSynth
             if (advance) write = (write + 1) % size;
             return y;
         }
-    }
-
-    /// <summary>Semitones away from the fretted pitch at <paramref name="t"/>: bend, slide, vibrato.</summary>
-    private static double Offset(in GuitarNote note, double t)
-    {
-        var offset = 0.0;
-        // The bend as the highway draws it (from the attack: the string is struck where it is).
-        if (t >= note.Time) offset = note.BendAt(t);
-        // The slide and the vibrato as the highway draws them.
-        if (t >= note.Time) offset += note.FretAt(t) - note.Fret + GuitarNote.VibratoDepth * note.VibratoAt(t);
-        return offset;
     }
 }

@@ -22,7 +22,9 @@ public sealed class SongFacts
     {
         public const string Bend = "Bend", Slide = "Slide", UnpitchedSlide = "UnpitchedSlide", Octave = "Octave", Arpeggio = "Arpeggio",
             Shift = "Shift", UpStroke = "UpStroke", Barre = "Barre", OpenChord = "OpenChord", Slash = "Slash",
-            Offbeat = "Offbeat", Sixteenth = "Sixteenth", Triplet = "Triplet", Gallop = "Gallop", Strum = "Strum";
+            Offbeat = "Offbeat", Sixteenth = "Sixteenth", Triplet = "Triplet", Gallop = "Gallop", Strum = "Strum",
+            /// <summary>Uses of the tremolo bar (<see cref="GuitarBar.Uses"/>) that start in the section.</summary>
+            Bar = "Bar";
     }
 
     /// <summary>Techniques worth counting (the rest are bookkeeping: chord notes, ties, ignored notes).</summary>
@@ -88,6 +90,8 @@ public sealed class SongFacts
             if (n.Stroke == Stroke.Up) Add(Count.UpStroke);
             if (n.Has(Technique.Arpeggio)) Add(Count.Arpeggio);
         }
+        foreach (var use in track.Bar.Uses)
+            if (use.Start >= section.Start && use.Start < section.End) Add(Count.Bar);
         // Notes inside an arpeggio shape that aren't struck as a chord.
         foreach (var span in track.ShapeSpans)
             if (span.End > section.Start && span.Start < section.End && (span.IsArpeggio || (span.Shape < track.Shapes.Count && track.Shapes[span.Shape].IsArpeggio)))
@@ -271,7 +275,7 @@ public sealed class SectionFacts
         nameof(Technique.PalmMute), nameof(Technique.Mute), nameof(Technique.HammerOn), nameof(Technique.PullOff),
         nameof(Technique.Harmonic), nameof(Technique.PinchHarmonic), nameof(Technique.Tremolo), nameof(Technique.Vibrato),
         nameof(Technique.Tap), nameof(Technique.Slap), nameof(Technique.Pop),
-        SongFacts.Count.Bend, SongFacts.Count.Slide, SongFacts.Count.UnpitchedSlide,
+        SongFacts.Count.Bend, SongFacts.Count.Slide, SongFacts.Count.UnpitchedSlide, SongFacts.Count.Bar,
     ];
 
     /// <summary>

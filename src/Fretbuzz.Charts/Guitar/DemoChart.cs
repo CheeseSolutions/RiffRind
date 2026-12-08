@@ -8,7 +8,7 @@ namespace Fretbuzz.Charts.Guitar;
 /// <summary>
 /// A short song made in code that shows what the highway can draw, one technique after the other: a chord, a barre,
 /// a bend, a pre-bend, a slide, vibrato, harmonics, dead notes, hammer-ons, taps, a scale run, palm mutes, bends that
-/// take little and much of the hand (docs/string-forces.md), soft and hard strokes. The look
+/// take little and much of the hand (docs/string-forces.md), soft and hard strokes, the tremolo bar. The look
 /// settings' preview loops it, and the catalog of stills (tools/Fretbuzz.Shots) is taken from it: no song of the
 /// player's is needed. It has no audio.
 /// </summary>
@@ -25,11 +25,12 @@ public static class DemoChart
         new("tap", "Tapping", 37, 37.65), new("scale", "Scale run", 41, 42.6), new("palm", "Palm mutes", 46, 47.08),
         new("fingers", "Fingerstyle", 51, 52.0), new("hybrid", "Hybrid picking", 56, 56.6),
         new("lightbend", "Light bend", 61, 62.0), new("heavybend", "Heavy bend", 65, 66.2), new("doublebend", "Double-stop bend", 69, 70.2),
-        new("accents", "Soft and hard strokes", 73, 74.5),
+        new("accents", "Soft and hard strokes", 73, 74.5), new("bar", "Tremolo bar", 78, 79.6),
+        new("barpick", "Tremolo bar while picking", 83, 83.72),
     ];
 
     /// <summary>How long the demo is; it can be looped.</summary>
-    public const double Length = 78;
+    public const double Length = 86;
 
     public static Scene SceneOf(string id) => Scenes.First(s => s.Id == id);
 
@@ -174,6 +175,22 @@ public static class DemoChart
         track.HandPositions.Add(new HandPosition(t - 1, 5, 4));
         for (var k = 0; k < 6; k++)
             Add(t + 0.5 * k, 2, 7, 0.45, (k % 3) switch { 0 => Technique.Ghost, 2 => Technique.Accent, _ => Technique.None });
+
+        // The tremolo bar (docs/whammy.md): a long note dived a fourth and let back up (the hand leaves the strings
+        // for the bar); then, a scene of its own, a dip on each of three picked notes (the hand holds the bar while it
+        // plays).
+        t = At("bar");
+        var bar = new List<BendPoint[]>();
+        Add(t, 3, 7, 3.2);
+        bar.Add([new(t + 0.65, 0), new(t + 1.55, -5), new(t + 2.05, -5), new(t + 2.95, 0)]);
+        t = At("barpick");
+        for (var k = 0; k < 3; k++)
+        {
+            var at = t + 0.5 * k;
+            Add(at, 3, 7, 0.45);
+            bar.Add([new(at + 0.08, 0), new(at + 0.22, -1), new(at + 0.4, 0)]);
+        }
+        track.Bar = new GuitarBar(bar);
 
         notes.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.String.CompareTo(b.String));
         var info = new SongInfo { Title = "Fretbuzz demo", Artist = "Fretbuzz", Length = Length, Format = "demo" };

@@ -1,3 +1,4 @@
+using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -33,6 +34,9 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     private readonly BodyBatch _frettingHand, _pickingHand;
     /// <summary>What the hands press and hold (fingertip pads, the pick): drawn before them, seen through them.</summary>
     private readonly CapsuleBatch _handMarks;
+    /// <summary>The tremolo arm and its bridge's hint: drawn before the picking hand and, the arm, again after it.</summary>
+    private readonly CapsuleBatch _barBatch;
+    private readonly FlatBatch _barPlate;
     /// <summary>The pick: flat, among the strings (they hide what of it is behind them).</summary>
     private readonly FlatBatch _pickShape;
     private readonly TextBatch _text;
@@ -62,6 +66,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         _frettingHand = new BodyBatch(renderer);
         _pickingHand = new BodyBatch(renderer);
         _handMarks = new CapsuleBatch(renderer, 96);
+        _barBatch = new CapsuleBatch(renderer, 32);
+        _barPlate = new FlatBatch(renderer, 4);
         _pickShape = new FlatBatch(renderer, 32);
         _text = new TextBatch(renderer, font);
         _hud = new ChartHud(_text);
@@ -80,6 +86,9 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// <summary>Where the neck's frets lie (<see cref="NeckGeometry.Frets"/>).</summary>
     private FretScale _fretScale = FretScale.Classic;
     private int _strings = 6;
+    /// <summary>The chart's tremolo bar (drawn as a line of its own: <see cref="DrawBarLine"/>).</summary>
+    private GuitarChart? _barOf;
+    private GuitarBar _bar = GuitarBar.None;
     private int RowOf(int s, int strings) => Options.LowStringOnTop ? strings - 1 - s : s;
     /// <summary>The height of string <paramref name="s"/> at <paramref name="x"/>: the strings fan out toward the bridge.</summary>
     private float StringY(int s, int strings, float x) => _shape.RowY(RowOf(s, strings), Mirror * x);
@@ -107,6 +116,11 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         target.Begin(width, height, Background);
 
         _strings = chart.Strings;
+        if (!ReferenceEquals(_barOf, chart))
+        {
+            (_barOf, _bar) = (chart, chart.Part.Bar);
+            PlanBarLine(chart);
+        }
         _shape = new NeckGeometry(Options.Neck, StringGap, BaseY, chart.Strings, Options.Facing);
         _fretScale = _shape.Frets;
         _face = _shape.Face;
@@ -139,6 +153,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         {
             DrawChords(chart, time);
             DrawNotes(chart, time);
+            DrawBarLine(time);
             DrawHands(chart);
             if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
         }
@@ -147,10 +162,17 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         // What the hands hold and press first: it shows through them.
         _pickShape.Draw(_viewProj);
         _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
+        _barPlate.Draw(_viewProj);
+        _barBatch.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
         // The picking hand, at the strings or on the neck to tap.
         // It plays among the strings: a string in front of it is drawn over it again, so a plucking fingertip is seen
         // to reach in behind its string (and from the other side the hand is seen to be behind the strings).
-        if (DrawHand(_pickingHand, _handPresence, height, leaveDepth: true)) _stringsOver.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
+        if (DrawHand(_pickingHand, _handPresence, height, leaveDepth: true))
+        {
+            // (The tremolo arm again: where it is in front of the hand that holds it, it is seen in front.)
+            _barBatch.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
+            _stringsOver.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
+        }
         DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
         DrawHud(chart, time);
@@ -215,6 +237,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         _frettingHand.Dispose();
         _pickingHand.Dispose();
         _handMarks.Dispose();
+        _barBatch.Dispose();
+        _barPlate.Dispose();
         _pickShape.Dispose();
         _text.Dispose();
         _shapes.Dispose();

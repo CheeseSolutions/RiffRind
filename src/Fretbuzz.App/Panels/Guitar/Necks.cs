@@ -19,6 +19,9 @@ internal static class Necks
         return shape with { ScaleLengthMm = neck.ScaleLengthMm, FretWidening = neck.FretWidening };
     }
 
+    /// <summary>The tremolo arm the neck's gear names in <see cref="TremoloArmShape.All"/> (an unknown one: the first).</summary>
+    public static int ArmIndex(NeckSettings neck) => Math.Max(0, Array.FindIndex(TremoloArmShape.All, a => a.Id == neck.TremoloArm));
+
     /// <summary>The neck's settings with the measures of <paramref name="shape"/> (a flat board's radius: 0).</summary>
     public static NeckSettings Measures(NeckSettings neck, NeckShape shape) => neck with
     {

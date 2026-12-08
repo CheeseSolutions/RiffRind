@@ -75,6 +75,7 @@ internal static class Links
         // Fret-hand taps are counted with the others (the index has no count of their own).
         "P10.1" or "P10.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "taps", nameof(Technique.Tap), 6, "{n} tapped notes")),
         "P10.3" => b => b.CheckOut(View, Plain(id), Sweeps(b)),
+        "P10.4" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "bar", SongFacts.Count.Bar, 2, "{n} uses of the bar")),
         "T5.2" or "T5.9" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "major", "major")),
         "T5.4" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "minorpenta", "minor pentatonic")),
         "T5.5" => b => b.CheckOut(T5.ScaleView, Plain(id), Find.Scale(b, "naturalminor", "natural minor")),

@@ -1,4 +1,5 @@
 using Fretbuzz.Charts.Guitar;
+using Fretbuzz.Charts.Guitar.Hands;
 using Fretbuzz.Songs.Guitar;
 using Fretbuzz.Charts;
 using Fretbuzz.Play;
@@ -148,6 +149,53 @@ public class DetectionPlanTests
         Assert.True(c.Groups[2].Unpitched);
         Assert.Equal([2, 2], c.GroupOfNote[2..4]);
         Assert.True(c.Groups[3].Unpitched);
+    }
+
+    [Fact]
+    public void The_bar_widens_the_attack_and_is_checked_where_it_arrives()
+    {
+        // Tuning E A D G B E. A held G at the 7th (62), dived a whole step from 1.3 to 1.5 s and held there;
+        // then a pre-dived B (59), struck a half step down.
+        var bar = new GuitarBar([[new(1.3, 0), new(1.5, -2), new(2.0, -2)], [new(3.0, -1), new(3.5, 0)]]);
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Bar = bar,
+            Notes = [new GuitarNote(1.0, 3, 7) { Sustain = 1.0 }, new GuitarNote(3.0, 4, 0) { Sustain = 0.4 }] };
+        var c = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal([62], c.Groups[0].Midis);
+        Assert.Equal([58], c.Groups[1].Midis);
+        Assert.Equal((0.0, 0.0), DetectionPlan.BendRange(c, 0));
+        // (Struck down, it may already be on its way back.)
+        var (low, high) = DetectionPlan.BendRange(c, 1);
+        Assert.True(low <= 0 && high > 0, $"{low}..{high}");
+        var hold = Assert.Single(c.Holds, h => h.Note == 0);
+        Assert.Equal((HoldKind.Bar, 60.0, 1.53), (hold.Kind, hold.Midi, Math.Round(hold.Time, 2)));
+    }
+
+    [Fact]
+    public void The_hand_reaches_for_the_bar_over_a_ringing_note_and_holds_it_while_picking()
+    {
+        // A ringing chord dipped with nothing struck while the bar moves: time to reach. Then eighths, each dipped
+        // as it is picked: the hand holds the bar and plays on.
+        var dips = new List<BendPoint[]> { new BendPoint[] { new(1.5, 0), new(1.75, -1), new(2.0, 0) } };
+        var notes = new List<GuitarNote> { new(1.0, 3, 7) { Sustain = 1.5 }, new(1.0, 4, 8) { Sustain = 1.5 } };
+        for (var k = 0; k < 8; k++)
+        {
+            var t = 4.0 + k * 0.25;
+            notes.Add(new GuitarNote(t, 4, 8) { Stroke = k % 2 == 0 ? Stroke.Down : Stroke.Up });
+            dips.Add([new(t, 0), new(t + 0.06, -1), new(t + 0.15, 0)]);
+        }
+        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Bar = new GuitarBar(dips), Notes = notes };
+        var c = new GuitarChart(new Song { Parts = [track] }, track);
+        Assert.Equal([BarGrip.Reach, BarGrip.Hold], c.Plucking.BarVisits.Select(v => v.How));
+        var (reach, hold) = (c.Plucking.BarVisits[0], c.Plucking.BarVisits[1]);
+        Assert.True(reach.Leave > 1.0 && reach.Back < 4.0, $"{reach}");
+        Assert.Equal((1, 8), (hold.FirstUse, hold.LastUse));
+        var pose = new PluckPose();
+        c.Plucking.At(1.75, ref pose);
+        Assert.True(pose.Bar > 0.9 && pose.BarHold < 0.1 && pose.BarPush < -0.5, $"{pose.Bar} {pose.BarHold} {pose.BarPush}");
+        c.Plucking.At(4.8, ref pose);
+        Assert.True(pose.Bar < 0.1 && pose.BarHold > 0.9, $"{pose.Bar} {pose.BarHold}");
+        c.Plucking.At(9.0, ref pose);
+        Assert.True(pose.Bar == 0 && pose.BarHold == 0 && pose.BarShown == 0, $"{pose.Bar} {pose.BarHold} {pose.BarShown}");
     }
 
     [Fact]

@@ -1,8 +1,11 @@
 using Fretbuzz.Songs;
+using Fretbuzz.Songs.Guitar;
 
 namespace Fretbuzz.Charts;
 
-public enum HoldKind : byte { Sustain, Bend, Slide, Tie }
+/// <summary>Why a pitch is checked: a note held, a bend arrived, a slide's end, a tie's continuation, the tremolo bar
+/// arrived (and staying).</summary>
+public enum HoldKind : byte { Sustain, Bend, Slide, Tie, Bar }
 
 /// <summary>
 /// A pitch that must sound at <see cref="Time"/> (chart seconds) after note <see cref="Note"/>'s attack (M9 stage 4).
@@ -15,9 +18,10 @@ public sealed record NoteHold(int Note, double Time, double Midi, int Group, int
 public static class DetectionPlan
 {
     /// <summary>
-    /// How far a group's attack may sound from its <see cref="NoteGroup.Midis"/> because of bends (semitones): a
-    /// bend may be on its way up during the attack (up to the bend's top), a pre-bend may be picked unbent and pushed
-    /// up at once (down to the fretted pitch). (0, 0) without bends.
+    /// How far a group's attack may sound from its <see cref="NoteGroup.Midis"/> because of bends and the bar
+    /// (semitones): a bend may be on its way up during the attack (up to the bend's top), a pre-bend may be picked
+    /// unbent and pushed up at once (down to the fretted pitch); the bar may move either way while the note starts
+    /// (over <see cref="BarAttack"/>), and a pre-dive may be struck before the bar is down. (0, 0) without either.
     /// </summary>
     public static (double Low, double High) BendRange(Chart chart, int group)
     {
@@ -25,14 +29,33 @@ public static class DetectionPlan
         var g = chart.Groups[group];
         for (var i = g.First; i < g.First + g.Count; i++)
         {
-            if (chart.GroupOfNote[i] != group || chart.Sounds[i].Bend is not { Length: > 0 }) continue;
+            if (chart.GroupOfNote[i] != group) continue;
             var n = chart.Sounds[i];
-            var pre = Math.Round(n.PreBend);
-            low = Math.Min(low, -pre);
-            high = Math.Max(high, n.MaxBend - pre);
+            if (n.Bend is { Length: > 0 })
+            {
+                var pre = Math.Round(n.PreBend);
+                low = Math.Min(low, -pre);
+                high = Math.Max(high, n.MaxBend - pre);
+            }
+            if (n.Bar is { Length: > 0 } bar)
+            {
+                // (The attack's pitch has the bar at the attack, rounded: the rest is the bar's way from there.)
+                var struck = Math.Round(GuitarBar.Along(bar, n.Time));
+                foreach (var b in bar)
+                    if (b.Time <= n.Time + BarAttack) (low, high) = (Math.Min(low, b.Semitones - struck), Math.Max(high, b.Semitones - struck));
+                var after = GuitarBar.Along(bar, n.Time + BarAttack) - struck;
+                (low, high) = (Math.Min(low, Math.Min(after, -struck)), Math.Max(high, Math.Max(after, -struck)));
+            }
         }
         return (low, high);
     }
+
+    /// <summary>How long after the attack the bar's move still counts as the attack's (seconds).</summary>
+    private const double BarAttack = 0.1;
+    /// <summary>A bar or a bend that arrives at a value and stays this long is checked there (seconds).</summary>
+    private const double Stays = 0.06;
+    /// <summary>A sustained note is checked where the bar moves less than this around the check, semitones.</summary>
+    private const double BarSteady = 0.3;
 
     /// <summary>
     /// Attack groups and holds of a part's notes (in play order): the group of each note, the holds in time order,
@@ -98,24 +121,51 @@ public static class DetectionPlan
                 Add(Math.Max(n.Time + 0.1, end - 0.03), glide, HoldKind.Slide);
             else if (n.Bend is { Length: > 0 } bend && n.MaxBend > 0)
             {
-                // Where the bend arrives and stays: a point whose value holds for at least 60 ms.
                 var added = 0;
-                for (var k = 0; k < bend.Length && added < 4; k++)
+                foreach (var b in Arrivals(bend, n.Time, end))
                 {
-                    var b = bend[k];
-                    if (b.Time < n.Time + 0.05 || b.Time > end + 0.02) continue;
-                    if (k > 0 && Math.Abs(bend[k - 1].Semitones - b.Semitones) < 0.01) continue;   // not an arrival
-                    var stays = k + 1 >= bend.Length ? end - b.Time : Math.Abs(bend[k + 1].Semitones - b.Semitones) < 0.01 ? (k + 2 < bend.Length ? bend[k + 2].Time : end) - b.Time : bend[k + 1].Time - b.Time;
-                    if (stays < 0.06) continue;
-                    Add(b.Time + 0.03, pitch + b.Semitones, HoldKind.Bend);
-                    added++;
+                    if (added++ >= 4) break;
+                    Add(b.Time + 0.03, pitch + b.Semitones + Bar(n, b.Time + 0.03), HoldKind.Bend);
+                }
+            }
+            else if (n.Bar is { Length: > 0 } bar && Arrivals(bar, n.Time, end).Any())
+            {
+                var added = 0;
+                foreach (var b in Arrivals(bar, n.Time, end))
+                {
+                    if (added++ >= 4) break;
+                    Add(b.Time + 0.03, pitch + b.Semitones, HoldKind.Bar);
                 }
             }
             else if (n.Length >= 0.4 && !n.Is(NoteTraits.TrailsOff))
-                Add(n.Time + Math.Clamp(n.Length * 0.75, 0.25, n.Length - 0.1), pitch, HoldKind.Sustain);
+            {
+                var at = n.Time + Math.Clamp(n.Length * 0.75, 0.25, n.Length - 0.1);
+                // (Where the bar is on its way, the pitch isn't one to check.)
+                if (n.Bar is not { } moving || Math.Abs(Bar(n, at - 0.05) - Bar(n, at + 0.05)) < BarSteady)
+                    Add(at, pitch + Bar(n, at), HoldKind.Sustain);
+            }
             count[i] = holds.Count - before;
         }
         holds.Sort((a, b) => a.Time.CompareTo(b.Time));
         return ([.. groups], of, [.. holds], count);
+    }
+
+    /// <summary>The bar's offset over note <paramref name="n"/> at <paramref name="time"/> (0 without one).</summary>
+    private static double Bar(in PartNote n, double time) => n.Bar is { } bar ? GuitarBar.Along(bar, time) : 0;
+
+    /// <summary>
+    /// Where a curve over a note (a bend, the bar) arrives at a value and stays: a point whose value holds for at
+    /// least <see cref="Stays"/>, from 50 ms after the attack (<paramref name="start"/>) to the note's end.
+    /// </summary>
+    private static IEnumerable<BendPoint> Arrivals(BendPoint[] curve, double start, double end)
+    {
+        for (var k = 0; k < curve.Length; k++)
+        {
+            var b = curve[k];
+            if (b.Time < start + 0.05 || b.Time > end + 0.02) continue;
+            if (k > 0 && Math.Abs(curve[k - 1].Semitones - b.Semitones) < 0.01) continue;   // not an arrival
+            var stays = k + 1 >= curve.Length ? end - b.Time : Math.Abs(curve[k + 1].Semitones - b.Semitones) < 0.01 ? (k + 2 < curve.Length ? curve[k + 2].Time : end) - b.Time : curve[k + 1].Time - b.Time;
+            if (stays >= Stays) yield return b;
+        }
     }
 }

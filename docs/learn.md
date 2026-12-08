@@ -305,7 +305,7 @@ Ids: **T** = theory, **P** = playing technique. ~"Try" is the hands-on part; "Li
 | P10.1 | Tapping | The picking hand's finger on the neck, with pull-offs | A tapped triplet arpeggio | Taps |
 | P10.2 | Fret-hand tapping | Hammer-ons from nowhere | Drills | `FretHandTap` |
 | P10.3 | Sweep picking | One stroke across strings, muting each | Three-string sweeps | Sweeps (arpeggio + one-direction strokes) |
-| P10.4 | Whammy and dives | If the guitar has a bar | — | — (no chart flag) |
+| P10.4 | Whammy and dives | If the guitar has a bar (a Watch step: the ghost hand reaches for it and holds it) | — | Uses of the bar (Guitar Pro tabs; `Count.Bar`) |
 
 **P11 Fingerstyle** (since Fingering 2 the ghost hand plays with its fingers and marks p, i, m, a: `docs/fingering.md` §9)
 
@@ -640,7 +640,8 @@ and they will go through the lessons together). **Nothing heard by ear.** With L
   phrygian dominant, melodic minor), T10 (3NPS shapes joined, arpeggios over backing chords, a try with the 3rd of
   each chord on the downbeat, one box vs following the changes, reading a whole song with the labels off), P10
   (tapping, fret-hand tapping, three-string sweeps, whammy: charts don't mark the bar, so it is Reads and a Listen with
-  bends standing in for dives, saying so), P11 (p-i-m-a, Travis picking, pinch; ghost hands off, they only hold a
+  bends standing in for dives, saying so; since 2026-12-07 the bar comes from Guitar Pro tabs and the lesson uses it,
+  `docs/whammy.md`), P11 (p-i-m-a, Travis picking, pinch; ghost hands off, they only hold a
   pick), E4.1 (transcribing: a riff from the player's songs that have audio opens in practice at 70 % with the notes
   hidden, `LessonView.HideNotes`; the score still counts; the pause menu's "Show the notes" compares). Stage 6 is on
   the path. Chord-kind quizzes answered by playing stay with `ChordQuality.Common` (what the listener can hear); the
@@ -671,7 +672,7 @@ and they will go through the lessons together). **Nothing heard by ear.** With L
 - **Stills**: `tools/Fretbuzz.Shots --only learn [--lesson T8]` runs the app with `FRETBUZZ_STILLS` (every step with a
   figure, one still each, scratch configuration) and writes `learn/*.png` + `learn.html`.
 - Not done: links for P8.3 (tapped harmonics), down-picking and alternate picking (charts don't mark them), fret-hand
-  taps apart from taps (the index counts them together), P10.4/P11 (no chart flag); a try for tapped harmonics; ghost
+  taps apart from taps (the index counts them together), P11 (no chart flag); a try for tapped harmonics; ghost
   hands for fingerstyle; the bend meter's limits and the take measurements are first guesses until measured on the
   user's takes.
 

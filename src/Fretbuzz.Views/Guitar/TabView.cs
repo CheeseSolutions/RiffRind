@@ -59,6 +59,7 @@ public sealed class TabView : IChartView
         DrawChordNames(chart);
         DrawScales(chart);
         DrawNotes(chart, _marks);
+        DrawBar(chart.Part.Bar);
         DrawSections(chart);
         DrawGutter(_marks);
         _shapes.Line(_playX, _chordY - _gap * 0.3f, _playX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, Playhead);
@@ -90,6 +91,57 @@ public sealed class TabView : IChartView
         _pps = Math.Max(40, Options.TabSpeed) * _gap / 24f;
         _left = _gap * 1.6f;
         _playX = Math.Max(_left + _gap * 2, width * 0.2f);
+    }
+
+    /// <summary>A use of the bar this soon after the last one goes on under its "w/bar".</summary>
+    private const double BarLabelGap = 1.0;
+
+    /// <summary>
+    /// The tremolo bar as tab writes it: "w/bar" and a line over the staff that follows the bar, down for a dive and
+    /// up when pulled (each use's line its own shape: a dip's V, a dive held, a shake's wave, a pre-dive starting low),
+    /// with how far it goes at its deepest (-1, +½).
+    /// </summary>
+    private void DrawBar(GuitarBar bar)
+    {
+        if (!bar.Any) return;
+        var from = TimeAt(_left);
+        var to = TimeAt(_width);
+        var baseY = _markY + _gap * 0.45f;
+        var reach = _gap * 0.5f;
+        var thick = Math.Max(1.5f, _gap * 0.07f);
+        var px = _gap * 0.55f;
+        for (var u = Math.Max(0, bar.UseAt(from)); u < bar.Uses.Length; u++)
+        {
+            var use = bar.Uses[u];
+            if (use.Start > to) break;
+            if (use.End < from) continue;
+            var past = Past(use.End);
+            var color = Fade(ViewColors.Bar, past);
+            float Y(double semitones) => baseY - reach * MathF.Tanh((float)semitones / 4);
+            // As finely as a pixel or two; a quick dip is a few pixels wide.
+            var count = Math.Clamp((int)((X(use.End) - X(use.Start)) / 3), 4, 200);
+            float lx = X(use.Start), ly = baseY;
+            for (var k = 1; k <= count; k++)
+            {
+                var t = use.Start + (use.End - use.Start) * k / count;
+                float x = X(t), y = Y(bar.At(t));
+                if (x >= _left && lx >= _left) _shapes.Line(lx, ly, x, y, thick, color);
+                (lx, ly) = (x, y);
+            }
+            var depth = use.Depth;
+            var deepest = use.Start;
+            for (var i = use.First; i <= use.Last; i++)
+                if (Math.Abs(bar.Points[i].Semitones - depth) < 1e-6) { deepest = bar.Points[i].Time; break; }
+            var dx = X(deepest);
+            if (dx >= _left) _text.AddCentered(NoteMarks.BarSteps(depth), dx + px * 0.9f, Y(depth) + (depth < 0 ? px * 0.55f : -px * 0.55f), px, color, face: 1);
+            if (u == 0 || use.Start - bar.Uses[u - 1].End > BarLabelGap)
+            {
+                var label = "w/bar";
+                var w = _text.Font.Width(label, px, 0);
+                var lxText = X(use.Start) - w - _gap * 0.2f;
+                if (lxText >= _left) _text.Add(label, lxText, baseY - px * 0.6f, px, Fade(Dim, past));
+            }
+        }
     }
 
     private float X(double t) => _playX + (float)(t - _now) * _pps;

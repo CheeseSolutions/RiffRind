@@ -84,6 +84,7 @@ internal sealed class GuitarViewsPanel : IPartViews
             _neckOf = neck;
             _options.Neck = Necks.Shape(neck);
             _options.Frets = neck.Frets;
+            _options.TremoloArm = TremoloArmShape.All[Necks.ArmIndex(neck)];
         }
         if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;
         _settingsOf = view;

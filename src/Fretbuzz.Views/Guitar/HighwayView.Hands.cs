@@ -52,6 +52,10 @@ public sealed partial class HighwayView
     /// (seconds of the song): a free finger drifts, it doesn't dart.</summary>
     private const float FreeFollows = 0.6f;
     private const double FingerLag = 0.08;
+    /// <summary>The picking hand comes into the picture (for a palm mute, for the tremolo bar) no nearer to the
+    /// fretting hand than this: from that hand's fingertip or knuckle nearest the bridge to the pick (world units
+    /// along the neck). [EST: by stills, the two hands' fingers clear of each other.]</summary>
+    private const float HandsApart = 1.6f;
     private float _fingerFollow = 1;
     private readonly FingerAngles[] _fingerAngles = new FingerAngles[4];
     /// <summary>A pull-off's flick at its height: how far across toward the floor the fingertip is (strings) and how
@@ -516,6 +520,9 @@ public sealed partial class HighwayView
         _frettingHand.Clear();
         _pickingHand.Clear();
         _handMarks.Clear();
+        _barBatch.Clear();
+        _barPlate.Clear();
+        BarGrip = null;
         _tapping = 0;
         _pickShape.Clear();
         _heelPress = 0;
@@ -537,7 +544,17 @@ public sealed partial class HighwayView
         // A palm mute: the hand comes down, its heel on the strings toward the bridge; it comes a little into the
         // picture for it, so that one sees the heel lie on them.
         var mute = (float)Easing.Smooth(_pickPose.Mute) * (1 - onNeck);
-        var pickX = _camX + Mirror * (_halfView - 1.0f - MuteIn * mute);
+        // (And for the tremolo bar: its bridge shows at the picture's edge.)
+        var barIn = BarIn * (float)Easing.Smooth(_pickPose.BarShown) * (1 - onNeck);
+        // (Never onto the fretting hand: in a narrow picture it stays beside it, and the bridge is past the edge.)
+        var comesIn = MathF.Max(MuteIn * mute, barIn);
+        if (_frettingThere)
+        {
+            var most = Mirror * HandKnuckles.X;
+            for (var f = 0; f < 4; f++) most = MathF.Max(most, Mirror * _handTips[f].X);
+            comesIn = MathF.Min(comesIn, MathF.Max(0, _halfView - 1.0f - HandsApart - (most - Mirror * _camX)));
+        }
+        var pickX = _camX + Mirror * (_halfView - 1.0f - comesIn);
         var pickY = RowHeight(_pickPose.Row, n, pickX);
         // The forearm follows the pick slowly: single notes are picked from the wrist, a strum swings the arm.
         _wristRow = float.IsNaN(_wristRow) ? _pickPose.Row : float.Lerp(_wristRow, _pickPose.Row, _wristFollow);
@@ -555,6 +572,9 @@ public sealed partial class HighwayView
         }
         // (Which way the low strings are; a single string has no fan to tell by.)
         var bass = new Vector3(0, n > 1 ? MathF.Sign(RowHeight(0, n, pickX) - RowHeight(n - 1, n, pickX)) : Options.LowStringOnTop ? 1 : -1, 0);
+        // The tremolo bar: where it rests; the hand that reaches for it or holds it swings it and closes on it.
+        PlaceBar(n, pickX, bass);
+        _barReach = (float)Easing.Smooth(_pickPose.Bar) * (1 - onNeck);
         var heel = DrawPickingHand(bass, _pickPose, (wristY - pickY) * (1 - _pickPose.Arm) * (1 - onNeck), mute, scrape);
         // Playing with the fingers the hand is another one: over the strings, a finger at each. One hand: between
         // the two ways its posture turns from the one into the other.
@@ -563,6 +583,7 @@ public sealed partial class HighwayView
             DrawPluckingHand(n, bass, _pickPose, pickX - Mirror * PluckInside);
             _pickPlace = HandPlacement.Lerp(_pluckPlace, _pickPlace, (float)Easing.Smooth(_pickPose.Pick));
         }
+        DrawBar(_pickPose.BarShown);
         if (Options.PluckMarks) DrawPluckMarks(n, pickX, onNeck);
         // Where the hand plays its strings (for the strings it pushes aside, drawn next frame like the heel's).
         _pluckAlong = onNeck > 0.5f ? 0 : Mirror * pickX;
@@ -580,7 +601,7 @@ public sealed partial class HighwayView
         // Tapping: the picking hand comes onto the neck from the bridge's side, pointing along it toward the nut, its
         // index reaching out to the tapped note, and goes back to the strings afterwards. It is one hand: on its way
         // its posture turns from the picking hand's into the tapping hand's and back.
-        if (_tapping <= 0.01f) { Emit(_pickingHand, _pickPlace); return; }
+        if (_tapping <= 0.01f) { Emit(_pickingHand, _pickPlace); CheckBar(); return; }
         var press = tap.Press * onNeck;
         var tipX = Mirror * tapAlong + (1 - onNeck) * (pickX - Mirror * tapAlong); // it comes in from the bridge's side
         var tipY = RowHeight(Math.Clamp(tap.String + FlickReach * tap.Flick, 0, n - 0.5f), n, tipX);

@@ -89,9 +89,27 @@ finger past the frame as far as the hand reaches (no hop 12 → 13 → 12), and 
 between the braced and the open hand while the thumb's brace comes or goes (it flipped in one frame).
 `docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Seen by the user in play: "Looks great!"
 
+**The tremolo bar** built on `whammy` (2026-12-07), asked for and planned with the user (the bar from Guitar Pro
+tabs in every view; the picking hand reaches for it or holds it while it plays, with a pick and with the fingers;
+the bar drawn like the hands, only where it is used, at the bridge; test songs the user downloaded):
+`docs/whammy.md`. One curve per part (`GuitarBar`), heard by the synth, drawn on the highway and the tab, judged,
+counted for Learn (P10.4 uses it). GP3 files carry no bar (alphaTab drops it). **Seen in stills only; not heard, not
+played, not judged against a take.**
+The bar's look took four rounds with the user (a stick; an arm held upright; the arm along the strings; fingertips on
+it), then a redesign they asked for (2026-12-07): a real arm (`TremoloArm`: Stratocaster or Floyd Rose by a gear
+setting, sourced sizes, a hint of a bridge) and one grip for hold and reach (`TakeBar`, `HandSolver.Wrap`), measured
+by `Shots --check` three ways, all 0 on the three songs. **Stills only.**
+
 **One-frame spasms of the fretting hand** fixed on `hand-flickers` and merged into `main` (2026-12-08, at the user's request: "Looks better"), reported by the user
 from the look screen's technique cycle (the heavy bend worst): the bracing thumb's pull is bounded and each grip
 keeps its own fit, a shift is done by when its first finger comes down (pre-bends), a barre's finger stands up
 slowly, and a free finger keeps its place in the hand through a shift. Demo: 7 → 0 twitches, 21 → 10 joint snaps;
 Hurricane: 37 → 35, 93 → 86, a pressing finger out of reach in 157 → 3 frames, off-fret 0. `docs/ghost-hands.md`
 (last section) has the causes and the table. Seen by the user in the technique cycle; what else was not said.
+
+**The tremolo bar merged into `main`** (2026-12-08, at the user's request: "For now this is fine"; mentions of the
+branch `whammy` and of "unmerged" above are history). Since the redesign: the picking hand stays clear of the
+fretting hand when it comes into the picture, the demo shows the dive and the dips while picking as two passages,
+and on the highway the bar is a teal gauge on the floor beside the played frets (notes and tails no longer move with
+it). Seen by the user in the look screen's technique cycle; the gauge in stills only on Claude's side, nothing
+heard, not judged against a take. Open: the bar's position at the hand ("we can deal with that later"), GP3 bars.

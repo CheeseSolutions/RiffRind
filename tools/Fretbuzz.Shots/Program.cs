@@ -20,7 +20,8 @@ using Fretbuzz.Views;
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --song <file> [--track <name>] --at 57.2,57.4 [--low-bottom] [--toward] [--widening 0..1]
 //     stills of a song of the player's at those moments (seconds, as played), with the base look: song-<time>.png.
 //     --check instead of --at: the whole part drawn, listing where a ghost finger was bent out of shape.
-//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture.
+//     --at 57:59:0.1 is a run from 57 to 59 s every 0.1 s; --close cuts the strings at the hand from a larger picture (--close picking: at the picking hand);
+//     --tab draws the technical tab instead (tab-<time>.png).
 //   dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] --only keys
 //     the keyboard's view of its demo song (Fretbuzz.Charts.Keyboard.KeyboardDemo), plain, judged, with keys held and
 //     waited for: keys-<scene>.png and keys.html.
@@ -132,6 +133,8 @@ if (Value("--song") is { } songPath)
     // --widening 0..1: how far the frets are drawn wider than the neck's own (1 the classic highway, 0 a real neck, the default).
     if (Value("--widening") is { } widening) look = look with { Neck = look.Neck with { FretWidening = float.Parse(widening) } };
     look.Apply(options);
+    // (--floyd: a Floyd Rose's tremolo arm instead of a Stratocaster's.)
+    if (args.Contains("--floyd")) options.TremoloArm = Fretbuzz.Views.Guitar.TremoloArmShape.Floyd;
     // (Fingered for the neck that is drawn, as the game does for a gear's.)
     // (--fingers: the part played with the fingers, as chosen under "Played with" on the Songs screen.)
     // (Through the game's own way to a chart, so that what a player's gear changes is in what is measured here.)
@@ -159,6 +162,20 @@ if (Value("--song") is { } songPath)
         highway.Dispose();
         return;
     }
+    // --tab: the technical tab at those moments instead (tab-<time>.png).
+    if (args.Contains("--tab"))
+    {
+        var tab = new TabView(window.Renderer, font) { Options = options };
+        foreach (var time in moments)
+        {
+            tab.Draw(target, width, height, played, time, technical: true);
+            var file = Path.Combine(folder, $"tab-{time:000.00}.png");
+            Png.Write(file, target.ReadPixels(), width, height);
+            Console.WriteLine(file);
+        }
+        highway.Dispose();
+        return;
+    }
     var close = args.Contains("--close");
     var last = double.NegativeInfinity;
     foreach (var time in moments)
@@ -169,7 +186,9 @@ if (Value("--song") is { } songPath)
         highway.Draw(target, w, h, played, time);
         last = time;
         var pixels = target.ReadPixels();
-        if (close) (pixels, w, h) = Cut(pixels, w, h, new Crop(0.1f, 0.4f, 0.6f, 0.6f));
+        // (--close picking: the picking hand's end of the picture, on the side the bridge is.)
+        var bridgeLeft = args.Contains("--left");
+        if (close) (pixels, w, h) = Cut(pixels, w, h, args.Contains("picking") ? new Crop(bridgeLeft ? 0f : 0.5f, 0.4f, 0.5f, 0.6f) : new Crop(0.1f, 0.4f, 0.6f, 0.6f));
         var file = Path.Combine(folder, $"song-{time:000.00}.png");
         Png.Write(file, pixels, w, h);
         Console.WriteLine(file);

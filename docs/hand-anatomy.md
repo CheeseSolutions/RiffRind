@@ -82,6 +82,10 @@ is a pure function of the other fingers' angles.
   complexity of classical guitar playing*). `HandMotion.Strike` is 35 ms.
 - **Release, don't lift**: idle fingers of trained players stay 5 to 13 mm over their fret **[EST]** (teaching
   literature and video, no measured table found). Free fingers hover about 10 mm, idle ones about 17 mm.
+- **Holding a rod** (the tremolo arm): the rod lies in the crook of curled fingers, across the first bone's pad, not
+  at the fingertips. `HandSolver.Wrap` closes a finger round a rod: each bone in turn, from the knuckle, bends from
+  open until its pad's side lies on the rod, within the joint's range; `HandSolver.Gap` measures surface to surface.
+  It needs the finger to cross the rod (tested up to 50° from square) and the rod near the crook (`docs/whammy.md`).
 - **Hammer-on**: the finger falls from the knuckle, accelerating into the string, from 10 to 15 mm **[EST]**.
 - **Pull-off**: the tip pulls the string sideways toward the floor and lets it snap off, by curling; it is a pluck.
 

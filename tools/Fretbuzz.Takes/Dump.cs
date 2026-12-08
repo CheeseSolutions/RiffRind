@@ -80,6 +80,10 @@ internal static class Dump
                 o.WriteLine($"note {i} s{chart.Notes[i].String} f{chart.Notes[i].Fret} finger {fg.Fingers[i]} tap {fg.Tapped[i]} chart {fg.FromChart[i]} held {F(fg.HeldFrom[i])}..{F(fg.HeldUntil[i])} lies {fg.LiesFrom[i]}-{fg.LiesTo[i]} hand {chart.HandAt(chart.Notes[i].Time)?.Fret.ToString(C) ?? "-"}");
             o.WriteLine("positions " + string.Join(' ', fg.Positions.ToArray().Select(p => $"{F(p.Time)}:{p.Fret}")));
             foreach (var e in chart.Plucking.Attacks) o.WriteLine($"pick {e}");
+            // (The tremolo bar, where the part has one: its uses and how the hand works them.)
+            foreach (var u in track.Bar.Uses) o.WriteLine($"bar {u}");
+            foreach (var v in chart.Plucking.BarVisits) o.WriteLine($"barhand {v}");
+            var barred = track.Bar.Any;
             var pose = new HandPose();
             var pick = new PluckPose();
             var plucked = chart.Plucking.Attacks.Any(a => a.With != PluckWith.Pick);
@@ -101,6 +105,7 @@ internal static class Dump
                     line.Append(" | ").Append(F(pick.Home));
                     for (var f = 0; f < 4; f++) line.Append(' ').Append(F(pick[f].String)).Append(' ').Append(F(pick[f].Touch)).Append(' ').Append(F(pick[f].Pull));
                 }
+                if (barred) line.Append(" | ").Append(F(pick.Bar)).Append(' ').Append(F(pick.BarHold)).Append(' ').Append(F(pick.BarPush)).Append(' ').Append(F(pick.BarShown));
                 o.WriteLine(line);
             }
         }

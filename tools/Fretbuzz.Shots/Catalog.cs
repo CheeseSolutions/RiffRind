@@ -106,6 +106,11 @@ internal static class Catalog
         Run("doublebend", "Two strings bent together", 69.0, 70.2);
         RunWith(d with { StringSet = "9-42" }, "heavybend", "The same on a 9-42 set", 66.2);
         Run("accents", "A ghost note, an ordinary stroke, an accent: the string just before it is let go, and ringing", 72.985, 73.2, 73.485, 73.7, 73.985, 74.2);
+        // The tremolo bar (docs/whammy.md): held while the pick plays, then reached for and dived.
+        Run("bar", "The tremolo bar: the hand on it for a dive", 78.3, 79.0, 79.6, 80.7);
+        RunWith(d with { Facing = NeckFacing.Toward }, "bar", "The same from the other side", 79.6);
+        Run("barpick", "The tremolo bar held under the ring and little finger while picking", 83.2, 83.72);
+        RunWith(d with { Facing = NeckFacing.Toward }, "barpick", "The same from the other side", 83.72);
         // The finger numbers without the hands: mid-fret, from the fingering plan.
         RunWith(d with { Hands = false }, "chord", "Finger numbers, no hands", 1.5);
         RunWith(d with { Hands = false }, "barre", "Finger numbers, no hands", 5.5);

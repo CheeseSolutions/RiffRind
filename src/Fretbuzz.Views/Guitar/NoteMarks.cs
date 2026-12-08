@@ -22,6 +22,19 @@ internal static class NoteMarks
     };
 
     /// <summary>
+    /// How far the tremolo bar goes, in the guitarist's words: steps with their sign, as tab writes it (-½, -1, -6,
+    /// +1). Rounded to half steps; "" at rest.
+    /// </summary>
+    public static string BarSteps(double semitones)
+    {
+        var halves = (int)Math.Round(Math.Abs(semitones));
+        if (halves == 0) return "";
+        var sign = semitones < 0 ? "-" : "+";
+        var (whole, half) = (halves / 2, halves % 2 == 1);
+        return sign + (whole == 0 ? "½" : half ? $"{whole}½" : whole.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
     /// The tab's mark for an onset's techniques other than the spans (P.M., let ring), bends, vibrato and tremolo,
     /// which it draws itself.
     /// </summary>

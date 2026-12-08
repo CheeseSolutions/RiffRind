@@ -233,6 +233,64 @@ public sealed class HandSolverTests
         Assert.Equal(Hand.KnuckleAt(3).X * 1.07f, large.KnuckleAt(3).X, 3);
         Assert.Equal(Hand.PalmLength * 1.07f, large.PalmLength, 3);
     }
+
+    /// <summary>Where a rod lies in finger <paramref name="f"/>'s crook: against the pad of its first bone, a
+    /// centimetre before the middle joint, with the finger curled as a loose fist's.</summary>
+    private static Vector3 Crook(in FingerAxes axes, int f, float radius)
+    {
+        Span<Vector3> joints = stackalloc Vector3[4];
+        HandAnatomy.Bend(axes, Hand.Bones(f), 1, new() { Knuckle = 1.0f, Middle = 1.3f, End = 0.9f }, joints);
+        var bone = Vector3.Normalize(joints[1] - joints[0]);
+        var (along, toward) = HandAnatomy.Plane(axes, 0);
+        var pad = Vector3.Normalize(toward - Vector3.Dot(toward, bone) * bone);
+        return joints[1] - bone * 10 + pad * (Hand.Bones(f).AtMiddle + radius);
+    }
+
+    [Theory]
+    [InlineData(2.4f)]
+    [InlineData(3f)]
+    public void A_finger_closes_round_a_rod_in_its_crook(float radius)
+    {
+        var random = new Random(7);
+        foreach (var frame in new[] { Right, Left })
+            for (var f = 0; f < 4; f++)
+            {
+                var axes = Hand.Axes(frame, f, HandAnatomy.RestCup);
+                var (along, toward) = HandAnatomy.Plane(axes, 0);
+                var normal = Vector3.Cross(along, toward);
+                for (var n = 0; n < 60; n++)
+                {
+                    // The rod across the finger, or up to 50 degrees aslant, in the crook or up to 6 mm from it.
+                    var slant = n == 0 ? 0 : (random.NextSingle() - 0.5f) * 1.75f;
+                    var tilt = n == 0 ? Vector3.Zero : (along * (random.NextSingle() - 0.5f) + toward * (random.NextSingle() - 0.5f));
+                    var direction = Vector3.Normalize(normal * MathF.Cos(slant) + (tilt.LengthSquared() > 0 ? Vector3.Normalize(tilt) : along) * MathF.Sin(slant));
+                    var on = Crook(axes, f, radius) + (n == 0 ? Vector3.Zero : (along * (random.NextSingle() - 0.5f) + toward * (random.NextSingle() - 0.5f)) * 12);
+                    var angles = HandSolver.Wrap(Hand, f, axes, 1, on, direction, radius, 0, out var gap);
+                    InRange(f, angles, back: 0);
+                    Assert.True(gap > -0.6f, $"finger {f} is {-gap} mm in the rod ({n})");
+                    Assert.True(gap < 0.6f, $"finger {f} is {gap} mm off the rod ({n})");
+                }
+            }
+    }
+
+    [Fact]
+    public void A_finger_stays_open_for_a_rod_it_cannot_hold()
+    {
+        for (var f = 0; f < 4; f++)
+        {
+            var axes = Hand.Axes(Right, f, HandAnatomy.RestCup);
+            var (along, toward) = HandAnatomy.Plane(axes, 0);
+            var normal = Vector3.Cross(along, toward);
+            // Out of reach ahead; behind the hand's back.
+            var ahead = HandSolver.Wrap(Hand, f, axes, 1, axes.Knuckle + along * 150 + toward * 20, normal, 2.4f, 0, out var far);
+            InRange(f, ahead, back: 0);
+            Assert.True(far > 30, $"{far}");
+            var behind = HandSolver.Wrap(Hand, f, axes, 1, axes.Knuckle + along * 30 - toward * 40, normal, 2.4f, 0, out var back);
+            InRange(f, behind, back: 0);
+            Assert.True(back > 10, $"{back}");
+            Assert.True(behind.Knuckle <= 0, $"{behind.Knuckle}");
+        }
+    }
 }
 
 public sealed class LeastSquaresTests

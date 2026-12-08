@@ -59,6 +59,14 @@ public struct PluckPose
     public readonly int TapFinger => Pick > 0.5f ? 1 : 0;
     /// <summary>1: a finger comes to rest on the next lower string after its note (<see cref="PluckStyle.RestStrokes"/>).</summary>
     public float RestStroke;
+    /// <summary>1: the hand has left the strings and holds the tremolo bar in its fist (<see cref="BarGrip.Reach"/>).</summary>
+    public float Bar;
+    /// <summary>1: some of the hand's fingers hold the bar while it plays on (<see cref="BarGrip.Hold"/>).</summary>
+    public float BarHold;
+    /// <summary>Where the hand has the bar: semitones, negative pushed down (a dive), positive pulled up.</summary>
+    public float BarPush;
+    /// <summary>1: the bar is in the picture (it comes in before the hand goes for it and leaves after).</summary>
+    public float BarShown;
 
     /// <summary>Finger 0 (thumb) to 3 (ring).</summary>
     [System.Diagnostics.CodeAnalysis.UnscopedRef]
@@ -165,6 +173,7 @@ public sealed partial class Plucking
         pose.RestStroke = Style.RestStrokes ? 1 : 0;
         Picked(time, ref pose);
         Played(time, ref pose);
+        BarAt(time, ref pose);
         // Where the hand is: its set of fingers moves across the strings with what they play (a guitarist's
         // index, middle and ring on three neighbouring strings, moved down for a chord on inner strings; a bassist's
         // hand goes with every string change). The thumb's notes don't move it.

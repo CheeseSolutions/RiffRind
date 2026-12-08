@@ -4,11 +4,105 @@ namespace Fretbuzz.Body;
 
 /// <summary>
 /// What a digit can be asked to do, each answered in joint angles a hand can take (<see cref="HandAnatomy"/>'s
-/// ranges): put its tip somewhere (<see cref="Touch"/>), go along with its neighbours (<see cref="Follow"/>), or, a
+/// ranges): put its tip somewhere (<see cref="Touch"/>), close round a rod (<see cref="Wrap"/>), go along with its neighbours (<see cref="Follow"/>), or, a
 /// thumb, put its tip against something (<see cref="Oppose"/>). Pure geometry; nothing here knows an instrument.
 /// </summary>
 public static class HandSolver
 {
+    /// <summary>
+    /// A finger closed round a rod (a point <paramref name="on"/> its axis, the axis' <paramref name="direction"/>,
+    /// its <paramref name="radius"/>), as a hand holds a bar: each bone in turn, from the knuckle, is bent from open
+    /// until its pad's side lies against the rod (a bone the rod lies beyond points past it at that distance, so
+    /// that the next one can close on it), as far as its joint turns. A rod at the finger's back, or out of its
+    /// reach, leaves the finger as near as its joints get it.
+    /// <paramref name="gap"/>: how far the nearest bone's surface is from the rod's (0: it holds it; negative: it
+    /// is in it).
+    /// </summary>
+    public static FingerAngles Wrap(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 on, Vector3 direction, float radius,
+        float spread, out float gap)
+    {
+        ref readonly var bones = ref hand.Bones(f);
+        direction = Vector3.Normalize(direction);
+        Span<float> lengths = [bones.Proximal * scale, bones.Middle * scale, bones.Distal * scale];
+        Span<float> depths = [bones.AtKnuckle * scale, bones.AtMiddle * scale, bones.AtEnd * scale, bones.AtTip * scale];
+        ReadOnlySpan<float> least = [-HandAnatomy.KnuckleBack, 0, 0], most = [HandAnatomy.KnuckleBend, HandAnatomy.MiddleBend, HandAnatomy.EndBend];
+        Span<Vector3> joints = stackalloc Vector3[4];
+        Span<float> turns = stackalloc float[3];
+        var axesCopy = axes;
+        // How far bone j's pad is from the rod with its joint turned by `turn` (the bones before it as found): along
+        // the bone and, but for the last, on past its end.
+        float Clear(Span<float> turns, Span<Vector3> joints, Span<float> lengths, Span<float> depths, in DigitBones bones, int j, float turn)
+        {
+            turns[j] = turn;
+            for (var k = j + 1; k < 3; k++) turns[k] = 0;
+            HandAnatomy.Bend(axesCopy, bones, scale, new() { Spread = spread, Knuckle = turns[0], Middle = turns[1], End = turns[2] }, joints);
+            var past = j < 2 ? WrapPast : 1;
+            var far = FromLine(joints[j], joints[j] + (joints[j + 1] - joints[j]) * past, on, direction, out var share);
+            return far - radius - float.Lerp(depths[j], depths[j + 1], MathF.Min(share * past, 1));
+        }
+        for (var j = 0; j < 3; j++)
+        {
+            // From open: the first turn at which the bone meets the rod, else the turn that brings it nearest.
+            float before = least[j], clearBefore = Clear(turns, joints, lengths, depths, bones, j, before), best = before, bestClear = clearBefore;
+            var found = clearBefore <= 0;
+            for (var step = 1; step <= WrapSteps && !found; step++)
+            {
+                var turn = float.Lerp(least[j], most[j], step / (float)WrapSteps);
+                var clear = Clear(turns, joints, lengths, depths, bones, j, turn);
+                if (clear <= 0)
+                {
+                    float lo = before, hi = turn;
+                    for (var i = 0; i < 14; i++)
+                    {
+                        var mid = (lo + hi) / 2;
+                        if (Clear(turns, joints, lengths, depths, bones, j, mid) > 0) lo = mid; else hi = mid;
+                    }
+                    (best, found) = (lo, true);
+                }
+                else if (clear < bestClear) (best, bestClear) = (turn, clear);
+                (before, clearBefore) = (turn, clear);
+            }
+            turns[j] = best;
+        }
+        var angles = new FingerAngles { Spread = spread, Knuckle = turns[0], Middle = turns[1], End = turns[2] };
+        gap = Gap(hand, f, axes, scale, angles, on, direction, radius);
+        return angles;
+    }
+
+    /// <summary>How many turns of a joint are tried to find where its bone meets the rod, and how many of its lengths
+    /// past its end a bone is taken to go on for a rod that lies beyond it.</summary>
+    private const int WrapSteps = 24;
+    private const float WrapPast = 3f;
+
+    /// <summary>How far the nearest bone's surface of a finger bent by <paramref name="angles"/> is from the surface of
+    /// a rod (a point on its axis, the axis' direction, its radius): negative when the finger is in it.</summary>
+    public static float Gap(HandAnatomy hand, int f, in FingerAxes axes, float scale, in FingerAngles angles, Vector3 on, Vector3 direction, float radius)
+    {
+        ref readonly var bones = ref hand.Bones(f);
+        Span<Vector3> joints = stackalloc Vector3[4];
+        HandAnatomy.Bend(axes, bones, scale, angles, joints);
+        Span<float> depths = [bones.AtKnuckle * scale, bones.AtMiddle * scale, bones.AtEnd * scale, bones.AtTip * scale];
+        var gap = float.PositiveInfinity;
+        for (var j = 0; j < 3; j++)
+        {
+            var far = FromLine(joints[j], joints[j + 1], on, direction, out var share);
+            gap = MathF.Min(gap, far - radius - float.Lerp(depths[j], depths[j + 1], share));
+        }
+        return gap;
+    }
+
+    /// <summary>How far the stretch from <paramref name="a"/> to <paramref name="b"/> is from a line (a point on it, its
+    /// unit direction) at their nearest, and where along the stretch that is (0 at a, 1 at b).</summary>
+    public static float FromLine(Vector3 a, Vector3 b, Vector3 on, Vector3 direction, out float share)
+    {
+        Vector3 stretch = b - a, from = a - on;
+        float aa = Vector3.Dot(stretch, stretch), ab = Vector3.Dot(stretch, direction), ad = Vector3.Dot(stretch, from), bd = Vector3.Dot(direction, from);
+        var denominator = aa - ab * ab;
+        share = denominator > 1e-9f ? Math.Clamp((ab * bd - ad) / denominator, 0, 1) : 0;
+        var off = from + stretch * share;
+        return (off - direction * Vector3.Dot(off, direction)).Length();
+    }
+
     /// <summary>
     /// A finger with nothing on its tip bent toward <paramref name="tip"/> as nearly as its joints get it there (its
     /// two outer joints bending together), and the tip's place in the plane the finger bends in

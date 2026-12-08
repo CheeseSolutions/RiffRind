@@ -15,6 +15,8 @@ public sealed class ViewOptions
     public float NoteSpeed { get; set; } = 9f;
     /// <summary>The neck's shape: how the strings fan out toward the bridge and the board's radius.</summary>
     public NeckShape Neck { get; set; } = NeckShape.LesPaul;
+    /// <summary>The tremolo arm the ghost guitar has, where a part uses one.</summary>
+    public TremoloArmShape TremoloArm { get; set; } = TremoloArmShape.Strat;
     /// <summary>How large the ghost hands are, in average hands (1: about 187 mm from the wrist to the middle fingertip).</summary>
     public float HandSize { get; set; } = 1f;
     /// <summary>How many frets the highway's neck has (a chart that goes higher gets more).</summary>

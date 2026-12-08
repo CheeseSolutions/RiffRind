@@ -96,7 +96,12 @@ public sealed partial class HighwayView
         var knuckle = new Vector3(x, knuckleY, LineZ(x, knuckleY)) + away * (PluckKnuckles * (1 - MutedLower * pose.Mute) * scale);
         var frame = new PalmFrame(default, forward, across, volar, scale);
         frame = frame with { Wrist = knuckle - frame.Direction(_hand.KnuckleAt(0)) * scale };
+        // The tremolo arm: held while the others pluck, under the little finger (Jeff Beck's way); reached for, the
+        // hand goes to it and all four close on it.
+        var barHold = pose.BarHold * (1 - pose.Pick);
+        var barGrip = MathF.Max(barHold, _barReach);
         var posture = new HandPosture { Cup = HandAnatomy.RestCup };
+        if (barGrip > 0.001f && pose.Pick < 0.5f) frame = TakeBar(frame, posture.Cup, knuckle, 3, barHold, out _);
         float force = pose.Force, rests = pose.RestStroke;
         Vector3 Tip(in PluckFinger finger, float atX, float radius, float toward) => PluckTip(finger, atX, radius, toward, force, rests, strings);
         Vector3 On(in PluckFinger finger, float atX)
@@ -119,6 +124,7 @@ public sealed partial class HighwayView
         // (The ring finger only where the passage doesn't have it pluck: the plan's.)
         posture.Ring = FingerAngles.Lerp(posture.Ring, braced, pose.RingBraced);
         posture.Little = FingerAngles.Lerp(posture.Little, braced, pose.Braced);
+        if (barGrip > 0.001f && pose.Pick < 0.5f) GripBar(frame, ref posture, new(0, _barReach, _barReach, barGrip));
         // The thumb: ahead of the fingers, on the bass strings.
         var thumbX = frame.At(_hand.KnuckleAt(0)).X - Mirror * (ThumbAhead * scale);
         _pluckAt[0] = On(pose.Thumb, thumbX);
@@ -133,7 +139,8 @@ public sealed partial class HighwayView
         static float Holds(in PluckFinger finger) => (float)Easing.Smooth(MathF.Max(finger.Touch, finger.Pull)) * (1 - finger.Strike) * (1 - finger.Anchor);
         _pluckPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), HandPlacement.PalmOpacity * 0.8f, default, default)
         {
-            Grips = new(Holds(pose.Index), Holds(pose.Middle), Holds(pose.Ring) * (1 - pose.RingBraced), 0), ThumbGrips = Holds(pose.Thumb),
+            Grips = Vector4.Max(new(Holds(pose.Index), Holds(pose.Middle), Holds(pose.Ring) * (1 - pose.RingBraced), 0), pose.Pick < 0.5f ? _barGrips : default),
+            ThumbGrips = Holds(pose.Thumb),
         };
     }
 
@@ -310,6 +317,10 @@ public sealed partial class HighwayView
         var pivot = MathF.Abs(wristX) > 1e-3f ? Math.Clamp(wristBehind / (_face * wristX), -WristTurn, WristTurn) : 0;
         Turn(Quaternion.CreateFromAxisAngle(Front, pivot) * Quaternion.CreateFromAxisAngle(forward, pose.Swing * StrokeRoll * pose.Force), 1);
 
+        // The tremolo arm in the hand: held while it plays, or reached for.
+        var barHold = pose.BarHold * (1 - pose.Hybrid) * pose.Pick;
+        var barGrip = MathF.Max(barHold, _barReach);
+
         // A palm mute: the hand turns down about the grip, toward the bridge, until its heel lies on the strings.
         // (For a pinch harmonic the thumb is nearly at the point: little of the pick shows.)
         var shows = float.Lerp(PickShows, PickPinched, pose.Pinch) * unit;
@@ -348,11 +359,18 @@ public sealed partial class HighwayView
 
         // Thumb and index hold the pick a little off the string. Places in the hand, in millimetres from the grip.
         Vector3 At(float ahead, float up, float aside) => grip + (forward * ahead + back * up + across * aside) * scale;
+        var posture = new HandPosture { Cup = float.Lerp(HandAnatomy.RestCup, 0.8f, mute) };
+        var frame = new PalmFrame(At(wristAt.X, wristAt.Y, wristAt.Z), forward, across, -back, scale);
+        if (barGrip > 0.001f)
+        {
+            // Held, the arm is swung in under the ring and the little finger; reached for, the hand goes to where it is.
+            frame = TakeBar(frame, posture.Cup, grip, 2, barHold, out var carry);
+            (_pick, grip) = (_pick + carry, grip + carry);
+            (forward, across, back) = (frame.Forward, frame.Across, -frame.Volar);
+        }
         // (No pick in a hand that plays with its fingers.)
         if (pose.Pick > 0.5f) DrawPick(off, toBridge, scale);
 
-        var frame = new PalmFrame(At(wristAt.X, wristAt.Y, wristAt.Z), forward, across, -back, scale);
-        var posture = new HandPosture { Cup = float.Lerp(HandAnatomy.RestCup, 0.8f, mute) };
         // Curled closer for a palm mute, looser while the hand rests.
         var curl = 0.25f * mute - 0.2f * pose.Rest;
         // The index curled, its last bone under the pick on the high strings' side; the other fingers curl loosely
@@ -372,11 +390,14 @@ public sealed partial class HighwayView
                 HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, tip, out var plucking, default, finger.Touch);
                 posture[f] = FingerAngles.Lerp(posture[f], plucking, pose.Hybrid);
             }
+        // The tremolo arm: held while the pick plays, in the crook of the ring and the little finger (Van Halen's
+        // way); reached for, the middle finger closes on it too (thumb and index keep the pick).
+        if (barGrip > 0.001f) GripBar(frame, ref posture, new(0, _barReach, barGrip, barGrip));
         // The thumb, nearly straight, flat over the pick from the low strings' side.
         HandSolver.Oppose(_hand, frame, At(4, 1, -6), out posture.Thumb);
         // The forearm comes from the elbow, which the strokes don't move: it keeps its line while the hand turns about
         // the pick and rolls, so the wrist is seen to bend (quick strokes are the wrist's).
-        _pickPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), HandPlacement.PalmOpacity * 0.8f, default, default);
+        _pickPlace = new(frame, posture, frame.Wrist + arm * (ArmShown * 1.3f * scale), HandPlacement.PalmOpacity * 0.8f, default, default) { Grips = _barGrips };
         var heel = Heel(forward, back, across);
         return heel;
     }
