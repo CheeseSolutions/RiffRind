@@ -35,6 +35,7 @@ VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell
 and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,
 string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
 **The tremolo bar** is merged (`docs/whammy.md`: a real arm, Strat or Floyd by a gear setting, and a measured grip; `Shots --check`'s three bar counts must stay 0; seen in stills only, not heard or played).
+**The UI face-lift** is merged (`docs/ui-facelift.md`: the Tolex look, rows / tool rows / list tools / page tabs / confirm dialogs, the recorder and the folder browser; seen in stills only, nothing clicked or heard).
 **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
@@ -76,4 +77,4 @@ stills; `QUICK=1` skips pictures and hand checks). And by subject:
 heard by ear (effects, synth, Learn sounds, the keyboard's voice); the picking hand, fingerstyle and the classical
 style unseen in play; keyboard: `docs/keyboard.md` and `docs/keyboard-hands.md` §7 (MIDI devices, pedal, lessons, a
 default tone, the PIG dataset was not downloaded); detection in quick passages, dyads and chord notes; the visual
-pass (`docs/P2-ui-pass.md` proposals wait for the user); PLAN §9b and §9c.
+pass (`docs/P2-ui-pass.md` proposals wait for the user; the face-lift's leftovers: `docs/ui-facelift.md` "Not done"); PLAN §9b and §9c.
