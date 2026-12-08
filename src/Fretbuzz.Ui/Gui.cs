@@ -125,6 +125,8 @@ public sealed partial class Gui
     public bool FocusVisible => Input.Device != NavDevice.Pointer;
     /// <summary>A text field is being edited: keys are text, and other controllers should stay quiet.</summary>
     public bool WantsText => _editing != 0;
+    /// <summary>Whether the text field called <paramref name="label"/> (in the current id scope) is being typed into: its text isn't final yet.</summary>
+    public bool Typing(ReadOnlySpan<char> label) => _editing != 0 && _editing == Id(label);
     /// <summary>A text field has the focus or is being edited: typed characters are asked for (one starts the typing).</summary>
     public bool AcceptsText => _editing != 0 || _textFocused;
     /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>

@@ -18,7 +18,7 @@ namespace Fretbuzz.App.Panels;
 internal sealed class Pedalboard
 {
     private const float KnobW = 74, KnobH = 84, SelectorH = 56, Strip = 30, Pad = 10, NameH = 34, SwitchH = 76;
-    private const float Jack = 28, PedalGap = 30, RowGap = 44, MinWidth = 164, HeadWidth = 250;
+    private const float Jack = 56, PedalGap = 56, RowGap = 44, MinWidth = 164, HeadWidth = 250;
     private static readonly string[] PluginModes = ["Thread", "Callback"];
 
     private enum Kind { Effect, Head, Native, Missing }
@@ -79,6 +79,7 @@ internal sealed class Pedalboard
         var height = Layout(width);
         var origin = ui.Reserve(height + 8);
         DrawCables(ui, origin, width);
+        DrawInserts(ui, origin, width);
         for (var i = 0; i < _pedals.Length; i++)
         {
             var p = _pedals[i];
@@ -232,6 +233,36 @@ internal sealed class Pedalboard
             ui.TextIn(new RectF(o.X, o.Y + _rows[0] + 12, width, small * 1.4f), T("tone.board.empty"), ui.Theme.TextDim, TextStyle.Body, Align.Center);
         }
     }
+
+    /// <summary>
+    /// A plus on every cable: where the signal comes in, between two pedals (in the middle of the run back when the
+    /// next one starts a new row) and where it leaves. It opens the effects; the one picked goes in right there.
+    /// </summary>
+    private void DrawInserts(Gui ui, RectF o, float width)
+    {
+        if (Count == 0)
+        {
+            Insert(ui, 0, o.X + width / 2, o.Y + _rows[0] - InsertSize);
+            return;
+        }
+        for (var k = 0; k <= Count; k++)
+        {
+            float x, y;
+            if (k == 0) (x, y) = (o.X + Item(0).X / 2, o.Y + JackY(Item(0)));
+            else if (k == Count) (x, y) = (o.X + Item(k - 1).X + Item(k - 1).W + PedalGap / 2, o.Y + JackY(Item(k - 1)));
+            else if (Item(k - 1).Row == Item(k).Row) (x, y) = (o.X + (Item(k - 1).X + Item(k - 1).W + Item(k).X) / 2, o.Y + JackY(Item(k)));
+            else (x, y) = (o.X + width / 2, o.Y + Item(k - 1).Y + _rows[Item(k - 1).Row] + RowGap / 2);
+            Insert(ui, k, x, y);
+        }
+    }
+
+    private void Insert(Gui ui, int at, float x, float y)
+    {
+        ui.PushId(at);
+        if (ui.IconButton(new RectF(x - InsertSize / 2, y - InsertSize / 2, InsertSize, InsertSize), Icon.Plus, "insert")) OpenAdd(at);
+        ui.PopId();
+    }
+    private const float InsertSize = 24;
 
     /// <summary>A straight piece of cable from (x0, y0) to (x1, y1), across or down.</summary>
     private static void Wire(Gui ui, float x0, float y0, float x1, float y1)
@@ -500,7 +531,8 @@ internal sealed class Pedalboard
     // ---- Pickers ---------------------------------------------------------------------------------------------------
 
     /// <summary>Adds an effect, a C# plugin or a CLAP/VST3 plugin at the end of the chain.</summary>
-    public void OpenAdd()
+    /// <summary>Opens the list of effects and plugins; the one picked goes into the chain at <paramref name="at"/> (the end by default).</summary>
+    public void OpenAdd(int at = ToneEditor.AtEnd)
     {
         var effects = EffectCatalog.All;
         var plugins = _edit.PluginTypes;
@@ -514,9 +546,9 @@ internal sealed class Pedalboard
         _shell.Screens.Push(new PickerScreen(_shell, T("tone.add"), items, (i, _) =>
         {
             if (i < 0) return;
-            if (i < effects.Count) _edit.Add(effects[i]);
-            else if (i < effects.Count + plugins.Count) _edit.Add(plugins[i - effects.Count]);
-            else _edit.Add(natives[i - effects.Count - plugins.Count]);
+            if (i < effects.Count) _edit.Add(effects[i], at);
+            else if (i < effects.Count + plugins.Count) _edit.Add(plugins[i - effects.Count], at);
+            else _edit.Add(natives[i - effects.Count - plugins.Count], at);
         }));
     }
 

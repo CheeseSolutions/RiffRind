@@ -43,6 +43,18 @@ public sealed class ToneEditorTests : IDisposable
     }
 
     [Fact]
+    public void An_effect_goes_in_where_it_is_put()
+    {
+        Assert.Equal(0, _edit.Add(Effect("overdrive")));
+        Assert.Equal(1, _edit.Add(Effect("reverb")));
+        Assert.Equal(1, _edit.Add(Effect("compressor"), 1)); // between the two
+        Assert.Equal(0, _edit.Add(Effect("eq"), 0)); // before the first
+        Assert.Equal(4, _edit.Add(Effect("delay"), 99)); // past the end: at the end
+        Assert.Equal(["eq", "overdrive", "compressor", "reverb", "delay"], Types);
+        Assert.Equal(5, _edit.Chain.Blocks.Select(b => b.Id).Distinct().Count());
+    }
+
+    [Fact]
     public void A_stored_tone_never_keeps_a_hosts_wiring()
     {
         var wired = new BlockSpec { Id = "p", Type = BlockTypes.Plugin, Plugin = "a/b", Wiring = new BlockWiring(Bridge: 3) };
