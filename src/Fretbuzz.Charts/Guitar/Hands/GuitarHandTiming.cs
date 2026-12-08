@@ -15,13 +15,16 @@ internal static class GuitarHandTiming
 
     /// <summary>When the hand moves from one position to the <paramref name="next"/>: a move like any other
     /// (<see cref="Move"/>), from when the hand is done where it is (<see cref="HandShift.Free"/>; never before the
-    /// last note it plays there has been touched) to just before the first note there. With less time than it needs
-    /// it arrives with the note (<see cref="Hurried"/>).</summary>
+    /// last note it plays there has been touched) to just before the first note there (or before a finger that comes
+    /// down ahead of it: <see cref="HandShift.By"/>). With less time than it needs it arrives with the note
+    /// (<see cref="Hurried"/>).</summary>
     public static (double From, double To) ShiftOver(in HandShift last, in HandShift next)
     {
         var free = Math.Max(last.Time, Math.Min(next.Free + Touch, next.Time));
         var quickest = Travel(next.Fret - last.Fret, 0);
-        var due = Math.Max(next.Time - Strike, Math.Min(free + quickest, next.Time - Hurried));
+        // (Wanted ahead of its first note (HandShift.By), it is there as early as it can be, by the note at the latest.)
+        var by = Math.Max(next.By, Math.Min(free + quickest + Strike, next.Time));
+        var due = Math.Max(by - Strike, Math.Min(free + quickest, by - Hurried));
         return Move(free, due, quickest);
     }
 

@@ -895,3 +895,39 @@ thumb hooks fully and the forearm turns as far as it may (`BendTurnMost`), with 
 and back in the 0.1 s before the index plays the 12th fret. It stands out because the bend 0.4 s before it (17th
 fret, past the heel: `Grip.High`) is made without the turn. The user: "makes perfect sense"; left as it is.
 
+
+### One-frame spasms in the look screen's demo (2026-12-08; numbers and stills, not seen in play)
+
+Reported by the user from the technique cycle ("quite awful hand flickers", the heavy bend worst). Traced frame by
+frame with `Shots --song demo --check --joints --trace` (the demo is a song for the checks now). Five causes, each
+fixed where it arose:
+
+- **Heavy bend, 65.6 s and 67.7 s; double-stop bend, 71.7 s** (the whole hand turned 17° and back within three
+  frames). The bracing thumb's pull on the palm grew with its distance without end, so for a thumb place out of
+  reach the fit had several answers about as good (thumb nearer, fingers millimetres short) and went from one to
+  another. The pull is bounded (`ThumbPullMost`), and between two grips the open and the braced fit each go on from
+  their own answer of the moment before (`PalmSample.FitBraced`). A rule that let the fingers' reach decide first
+  was tried and dropped: with the bound it changed nothing in the demo and added four twitches on Hurricane.
+- **Pre-bend, 12.57 s** (fingers leapt 1.5 frets in two frames). A pre-bent note's finger is down 0.42 s ahead of
+  the note, the shift was timed to the note. A shift says by when the hand is needed (`HandShift.By`).
+- **Barre let go, 8.2 s** (the index flat, then arched two frames later). A finger that lay across strings stands
+  up over `Roll`, as it rolls on.
+- **Shift into the fingerstyle chord, 50.7 s** (the hand turned 12° one way and 12° the other in ten frames). A free
+  finger was held to the edge of the frets the hand has under it: the middle shared the index's fret with the ring
+  two frets up, and the palm's fit strained for it (cost 6 → 48) and snapped back. A finger that doesn't press has
+  its fret counted from where the hand is as it comes down or lets go (`FingerPose.Frame`) and rides along; the
+  clamp to the hand's frets is gone. A waiting finger no longer reaches ahead of a shift: it arrives with the hand.
+
+| | demo, `main` | demo, now | Hurricane, `main` | Hurricane, now |
+|---|---|---|---|---|
+| twitches | 7 | 0 | 37 | 35 |
+| frames where a joint snaps | 21 | 10 | 93 | 86 |
+| passages (frames) where a pressing finger can't reach | 4 | 0 | 6 (157) | 3 (3) |
+| frames where the bracing thumb misses its place (worst) | 178 | 221 (0.58) | 314 (0.36) | 366 (0.43) |
+| jerks | | 93 | 1104 | 1127 |
+| off-fret | 0 | 0 | 0 | 0 |
+
+The price: the thumb gives up its place a little more often, and Hurricane has 23 more jerks, all in the plan's
+shifts (free fingers go with a hurried hand now; `Takes --fingering --check` lists them as finger jumps at 178.2
+and 179.2, where the hand itself goes three frets in two frames). The demo's ten snaps left are fingers coming down
+on their strings over `Strike` (35 ms), one way. Open: whether that landing reads as a tick; hurried shifts.

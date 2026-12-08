@@ -123,7 +123,8 @@ var charts = new Dictionary<(int Strings, bool Fingers, float Scale, string? Set
 if (Value("--song") is { } songPath)
 {
     // (lesson:<id>[:<step>]: a lesson's exercise, its first Watch step or step number <step>, on a standard guitar.)
-    var song = songPath.StartsWith("lesson:") ? LessonSong(songPath)
+    // (demo: the look screen's demo, Fretbuzz.Charts.DemoChart.)
+    var song = songPath == "demo" ? DemoChart.Build() : songPath.StartsWith("lesson:") ? LessonSong(songPath)
         : Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(songPath);
     var track = song.GuitarParts().FirstOrDefault(t => t.Name == Value("--track")) ?? song.GuitarParts()[0];
     // (--toward: the neck facing the player, the mirror image in depth: the hands are in front of the strings.)

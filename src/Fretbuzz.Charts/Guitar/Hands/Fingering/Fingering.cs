@@ -10,6 +10,9 @@ public readonly record struct HandShift(double Time, int Fret)
 {
     /// <summary>From when the hand may go there: the last thing it plays where it was before (or a slide's start).</summary>
     public double Free { get; init; } = double.NegativeInfinity;
+    /// <summary>By when the hand has to be there: its first note there, or earlier where a finger comes down ahead
+    /// of that note (a pre-bend's, <see cref="HandIntent.PreBendDown"/>). The hand is there as early as it can be.</summary>
+    public double By { get; init; } = Time;
 }
 
 /// <summary>
