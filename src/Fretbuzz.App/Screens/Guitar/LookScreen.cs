@@ -177,6 +177,8 @@ internal sealed class LookScreen : IScreen
         ui.EndDisabled();
         ui.EndGroup();
         ui.BeginGroup(_shell.T("look.group.notes"));
+        var glow = p.View.Glow;
+        if (ui.Toggle(_shell.T("look.glow"), ref glow)) settings.Set(p with { View = p.View with { Glow = glow } });
         var numbers = view.ShowFretNumbersOnNotes;
         if (ui.Toggle(_shell.T("settings.fretnumbers"), ref numbers)) Set(view with { ShowFretNumbersOnNotes = numbers });
         var speed = p.View.NoteSpeed;

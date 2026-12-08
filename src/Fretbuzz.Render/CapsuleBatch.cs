@@ -17,7 +17,7 @@ public sealed class CapsuleBatch : IDisposable
     private const int Around = 14, Stacks = 4;
     private readonly GL _gl;
     private readonly uint _program, _vao, _mesh, _instances;
-    private readonly int _uViewProj, _uEye, _uRim;
+    private readonly int _uViewProj, _uRim;
     private readonly Lighting _lighting;
     private readonly float[] _data;
     private readonly int _max, _vertices;
@@ -54,21 +54,19 @@ public sealed class CapsuleBatch : IDisposable
             }
             """, "#version 330 core\n" + Lighting.Glsl + """
             in vec3 vNormal; in vec3 vWorld; in vec4 vColor;
-            uniform vec3 uEye; uniform vec2 uRim; // strength, power
+            uniform vec2 uRim; // strength, power
             out vec4 color;
             void main() {
                 if (vColor.a < 0.004) discard; // faded out: it hides nothing behind it either
                 vec3 n = normalize(vNormal);
-                float facing = max(dot(n, normalize(uEye - vWorld)), 0.0);
-                float rim = pow(1.0 - facing, uRim.y);
+                float rim = Rim(n, vWorld, uRim.y);
                 float l = Diffuse(n, 0.55, 0.45);
                 float fog = Fog(-vWorld.z);
                 float a = clamp(vColor.a * (1.0 + uRim.x * rim), 0.0, 1.0) * Faded(fog);
-                color = vec4(mix(vColor.rgb * l + rim * 0.25, uFogColor, fog), a);
+                color = vec4(Fogged(vColor.rgb * l + rim * 0.25, fog), a);
             }
             """);
         _uViewProj = gl.GetUniformLocation(_program, "uViewProj");
-        _uEye = gl.GetUniformLocation(_program, "uEye");
         _lighting = new Lighting(gl, _program);
         _uRim = gl.GetUniformLocation(_program, "uRim");
 
@@ -135,7 +133,7 @@ public sealed class CapsuleBatch : IDisposable
     /// Draws the segments as one translucent body over what is already in the picture (which hides the parts behind it).
     /// <paramref name="rim"/>: how much more opaque the body is at its outline than where it faces the camera.
     /// </summary>
-    public void Draw(Matrix4x4 viewProj, Vector3 eye, Vector3 light, float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.6f)
+    public void Draw(in Scene scene, float rim = 1.6f)
     {
         if (_count == 0) return;
         _gl.Enable(EnableCap.DepthTest);
@@ -143,9 +141,9 @@ public sealed class CapsuleBatch : IDisposable
         _gl.Enable(EnableCap.CullFace);
         _gl.CullFace(TriangleFace.Back);
         _gl.UseProgram(_program);
+        var viewProj = scene.ViewProj;
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11);
-        _gl.Uniform3(_uEye, eye.X, eye.Y, eye.Z);
-        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
+        _lighting.Set(_gl, scene);
         _gl.Uniform2(_uRim, rim, 2.2f);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));

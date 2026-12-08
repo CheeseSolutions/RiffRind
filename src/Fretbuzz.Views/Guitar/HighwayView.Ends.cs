@@ -16,7 +16,7 @@ public sealed partial class HighwayView
     /// <summary>The headstock's tuner posts: the first one past the nut, the space between two, and how steeply the
     /// strings fan out to them (height per unit along: the same for all, so they never cross).</summary>
     private const float FirstPost = 0.4f, PostStep = 0.38f, PostFan = 0.09f;
-    private static readonly Vector4 HeadstockColor = new(0.13f, 0.11f, 0.11f, 1), Metal = new(0.74f, 0.74f, 0.78f, 1);
+    private static readonly Vector4 HeadstockColor = ViewColors.Headstock, Metal = ViewColors.Metal;
 
     /// <summary>Where the board ends and how far the strings are drawn this frame (along the neck; set by <see cref="Draw"/>).
     /// The bridge isn't drawn: it lies at <see cref="FretScale.Bridge"/>, well past the picture, and a bent string runs
@@ -67,7 +67,7 @@ public sealed partial class HighwayView
         for (var row = 0; row < strings; row++)
         {
             var p = Post(row, strings);
-            _opaque.Add(new Vector3(Mirror * p.X, p.Y, face + 0.03f), new Vector3(0.06f, 0.06f, 0.03f), Metal, shape: BoxShape.Disc);
+            _opaque.Add(new Vector3(Mirror * p.X, p.Y, face + 0.03f), new Vector3(0.06f, 0.06f, 0.03f), Metal, shape: BoxShape.Disc, surface: Surfaces.Steel);
         }
     }
 
@@ -82,7 +82,7 @@ public sealed partial class HighwayView
             var u = (i + 0.5f) / Strips;
             float low = low0 + (low1 - low0) * u, high = high0 + (high1 - high0) * u;
             _opaque.Add(new Vector3(Mirror * (along0 + step * (i + 0.5f)), (low + high) / 2, z),
-                new Vector3(MathF.Abs(step) / 2 + 0.002f, (high - low) / 2, 0.04f), color);
+                new Vector3(MathF.Abs(step) / 2 + 0.002f, (high - low) / 2, 0.04f), color, surface: Surfaces.Lacquer());
         }
     }
 }

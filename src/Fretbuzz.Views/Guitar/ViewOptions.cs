@@ -54,6 +54,8 @@ public sealed class ViewOptions
     public bool Ringing { get; set; } = true;
     /// <summary>Highway: bends and vibrato pull the string aside.</summary>
     public bool StringBends { get; set; } = true;
+    /// <summary>Notes throw light around themselves (near the line, sounding, along their tails).</summary>
+    public bool Glow { get; set; } = true;
     /// <summary>Highway: a fretted string is pressed down to the board behind its fret wire.</summary>
     public bool StringPress { get; set; } = true;
     /// <summary>

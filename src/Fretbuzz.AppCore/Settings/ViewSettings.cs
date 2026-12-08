@@ -24,6 +24,8 @@ public sealed record ViewSettings
     /// <summary>World units per second the notes travel; higher spreads them out.</summary>
     public float NoteSpeed { get; set; } = 9f;
     public TheoryLabels Theory { get; set; } = TheoryLabels.NamesAndNumerals;
+    /// <summary>Notes throw light around themselves: near the line, while they sound, along their tails (off: a calmer picture, and less for the graphics card to do).</summary>
+    public bool Glow { get; set; } = true;
     /// <summary>No notes, only the instrument and the beat (a lesson's transcribing by ear; never saved).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HideNotes { get; set; }

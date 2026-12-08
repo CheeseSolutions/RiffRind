@@ -28,30 +28,37 @@ public sealed partial class HighwayView
         var half = Length / 2 + 0.5f;
         var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
         var neckHalf = _neckHalf = _fretScale.Wire(frets) / 2 + 0.25f;
-        _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
+        _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), ViewColors.Lane);
+        // (A rail along each edge: the lane is a thing with an end, not a patch of the backdrop.)
+        foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+            _opaque.Add(new Vector3(neckCenter + side * neckHalf, -0.024f, mid), new Vector3(0.012f, 0.008f, half), ViewColors.LaneRail, shape: BoxShape.RodZ, surface: Surfaces.Steel);
         for (var f = 0; f <= frets; f++)
         {
-            var c = f == 0 ? new Vector4(0.75f, 0.72f, 0.62f, 1) : f % 12 == 0 ? new Vector4(0.6f, 0.6f, 0.7f, 1) : new Vector4(0.32f, 0.32f, 0.4f, 1);
+            var c = f == 0 ? ViewColors.NutLane : f % 12 == 0 ? ViewColors.OctaveFretLane : ViewColors.FretLane;
             _opaque.Add(new Vector3(FretLineX(f), -0.02f, mid), new Vector3(f == 0 ? 0.05f : 0.015f, 0.012f, half), c);
         }
         // The fret markers: a faint lane on the usual frets all the way down the highway.
         foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
-            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(_fretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(_fretScale.Width(f) / 2 - 0.02f, 0.004f, half), ViewColors.MarkerLane);
         }
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
         // inlays (two on the octaves), and every wire standing up as a fret bar on the board's side of the strings, with the inlays
         // between the strings as on a real fretboard.
         float near = (BoardNear + (Options.Hands ? HandBoard : 0)) * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
-        Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
+        Vector4 wood = ViewColors.Wood, wire = ViewColors.Wire, bone = ViewColors.Bone, inlay = ViewColors.Inlay;
         // The board in front, from the nut to its end past the last fret.
-        _opaque.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, -0.03f, boardZ), new Vector3((_boardEnd + 0.05f) / 2, 0.03f, boardHalf), wood);
+        _opaque.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, -0.03f, boardZ), new Vector3((_boardEnd + 0.05f) / 2, 0.03f, boardHalf), wood, surface: Surfaces.Board);
+        // Its binding along the edge under the strings, and the strings' and the hand's shadow on it there.
+        _opaque.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, -0.028f, BoardFar - 0.012f), new Vector3((_boardEnd + 0.05f) / 2, 0.03f, 0.012f), ViewColors.Binding, surface: Surfaces.Bone);
+        _translucent.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, 0.0015f, 0.1f), new Vector3((_boardEnd + 0.05f) / 2, 0.001f, 0.22f), ViewColors.Shadow, shape: BoxShape.FloorSoft,
+            surface: Surfaces.Soft(feather: 1, round: 0));
         for (var f = 0; f <= frets; f++)
         {
             var w = f == 0 ? 0.05f : 0.022f;
-            _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire);
+            _opaque.Add(new Vector3(FretLineX(f), 0.008f, boardZ), new Vector3(w, 0.014f, boardHalf), f == 0 ? bone : wire, shape: BoxShape.RodZ, surface: f == 0 ? Surfaces.Bone : Surfaces.Steel);
             // (Seen through the neck the wires pass in front of the strings: slimmer, so the strings read.)
             FretBar(FretLineX(f), chart.Strings, w * (f == 0 || _face < 0 ? 0.7f : 0.5f), f == 0 ? bone : wire, nut: f == 0);
         }
@@ -67,10 +74,10 @@ public sealed partial class HighwayView
             var size = new Vector3(r, 0.004f, r);
             if (f % 12 == 0)
             {
-                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
-                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+                _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
+                _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
             }
-            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc);
+            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
             if (gaps < 0) continue;
             var dot = MathF.Min(0.065f, 0.09f * w);
             if (f % 12 == 0)
@@ -88,8 +95,10 @@ public sealed partial class HighwayView
         {
             var thick = NeckGeometry.StringHalf(s, chart.Strings);
             var color = StringColor(s, chart.Strings);
-            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _opaque, 0.35f, how: Vibration.Now);
-            if (_handsLaid) DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _stringsOver, 0.35f, how: Vibration.Now);
+            // A string is a round wire in its own colour: the low ones wound, as the instrument's set has them.
+            var made = StringSurface(chart, s, thick);
+            DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _opaque, StringGlow, how: Vibration.Now, surface: made);
+            if (_handsLaid) DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick, thick, color, _stringsOver, StringGlow, how: Vibration.Now, surface: made);
             if (!Rings(s)) continue;
             var blur = color with { W = 0.3f };
             DrawString(s, chart.Strings, pulls[s].X, pulls[s].Y, thick * 0.8f, 0.0005f, blur, _translucent, 0.5f, front: 0.02f, how: Vibration.Above);
@@ -105,12 +114,12 @@ public sealed partial class HighwayView
     /// fret long (shorter where it rings), each at its depth on the curve.
     /// </summary>
     private void DrawString(int s, int strings, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch, float glow,
-        float front = 0, Vibration how = Vibration.None)
+        float front = 0, Vibration how = Vibration.None, Surface surface = default)
     {
         var row = RowOf(s, strings);
         // From its tuner post to the nut, then a fret at a time, and past the board's end out of the picture.
         var post = Post(row, strings);
-        StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0));
+        StringPiece(post.X, post.Y, 0, _shape.RowY(row, 0), thick, deep, color, batch, glow, front, _shape.ArchZ(_shape.RowY(row, 0), 0), surface: surface);
         var prev = 0f;
         var presses = PressesOf(s);
         Span<float> corners = stackalloc float[2 + PressesPerString + HeelCorners.Length];
@@ -133,10 +142,10 @@ public sealed partial class HighwayView
             for (var i = 0; i < count; i++)
             {
                 if (corners[i] <= prev) continue;
-                StringSpan(s, row, prev, corners[i], finger, lift, thick, deep, color, batch, glow, front, how);
+                StringSpan(s, row, prev, corners[i], finger, lift, thick, deep, color, batch, glow, front, how, surface);
                 prev = corners[i];
             }
-            StringSpan(s, row, prev, next, finger, lift, thick, deep, color, batch, glow, front, how);
+            StringSpan(s, row, prev, next, finger, lift, thick, deep, color, batch, glow, front, how, surface);
             prev = next;
         }
     }
@@ -144,11 +153,11 @@ public sealed partial class HighwayView
     /// <summary>A stretch of string <paramref name="s"/> between two places along the neck: one straight piece where it is
     /// still, short ones where it rings (broken where the ring starts and at a harmonic's node, so the corners are sharp).</summary>
     private void StringSpan(int s, int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch,
-        float glow, float front, Vibration how)
+        float glow, float front, Vibration how, Surface surface)
     {
         if (how == Vibration.None || !Rings(s) || along1 <= _rings[s].Start)
         {
-            if (how is Vibration.None or Vibration.Now) StringPiece(s, row, along0, along1, finger, lift, thick, deep, color, batch, glow, front, how);
+            if (how is Vibration.None or Vibration.Now) StringPiece(s, row, along0, along1, finger, lift, thick, deep, color, batch, glow, front, how, surface);
             return;
         }
         ref readonly var ring = ref _rings[s];
@@ -156,7 +165,7 @@ public sealed partial class HighwayView
         if (start > along0)
         {
             // The still part before the ring: only the string itself, the blur has nothing to show there.
-            if (how == Vibration.Now) StringPiece(s, row, along0, start, finger, lift, thick, deep, color, batch, glow, front, how);
+            if (how == Vibration.Now) StringPiece(s, row, along0, start, finger, lift, thick, deep, color, batch, glow, front, how, surface);
             along0 = start;
         }
         var node = ring.Node;
@@ -164,14 +173,14 @@ public sealed partial class HighwayView
         {
             var end = MathF.Min(along1, along0 + RingPiece);
             if (node > along0 && node < end) end = node;
-            StringPiece(s, row, along0, end, finger, lift, thick, deep, color, batch, glow, front, how);
+            StringPiece(s, row, along0, end, finger, lift, thick, deep, color, batch, glow, front, how, surface);
             along0 = end;
         }
     }
 
     /// <summary>A straight piece of string <paramref name="s"/> on row <paramref name="row"/> between two places along the neck (from the nut).</summary>
     private void StringPiece(int s, int row, float along0, float along1, float finger, float lift, float thick, float deep, Vector4 color, BoxBatch batch,
-        float glow, float front, Vibration how)
+        float glow, float front, Vibration how, Surface surface)
     {
         float y0 = _shape.RowY(row, along0) + Pushed(along0, finger, lift) + Vibrated(s, along0, how) + Plucked(s, along0),
             y1 = _shape.RowY(row, along1) + Pushed(along1, finger, lift) + Vibrated(s, along1, how) + Plucked(s, along1);
@@ -179,13 +188,13 @@ public sealed partial class HighwayView
         // Pressed down toward the board where a finger holds it (the board's side is the facing's).
         float d0 = PressDepth(s, along0), d1 = PressDepth(s, along1);
         StringPiece(along0, y0, along1, y1, thick, deep, color, batch, glow, front + _face * (d0 + d1) / 2, _shape.ArchZ(y, (along0 + along1) / 2),
-            along1 > along0 ? _face * (d1 - d0) / (along1 - along0) : 0);
+            along1 > along0 ? _face * (d1 - d0) / (along1 - along0) : 0, surface);
     }
 
     /// <summary>A straight piece of string from (along0, y0) to (along1, y1) at depth <paramref name="z"/> in its
     /// middle, running <paramref name="depthSlope"/> deeper per unit along the neck.</summary>
     private void StringPiece(float along0, float y0, float along1, float y1, float thick, float deep, Vector4 color, BoxBatch batch, float glow, float front, float z,
-        float depthSlope = 0)
+        float depthSlope = 0, Surface surface = default)
     {
         var half = (along1 - along0) / 2;
         if (half <= 0) return;
@@ -195,8 +204,16 @@ public sealed partial class HighwayView
         // The slope is per unit along the neck; a left-handed neck runs the other way in x. A tilted box is thinner
         // across its path: thicken it back (the slopes are gentle, this only matters at the first fret).
         batch.Add(new Vector3(Mirror * along, y, z + front), new Vector3(half + thick * MathF.Abs(slope), thick * MathF.Sqrt(1 + slope * slope), deep),
-            color, glow: glow, slopeY: Mirror * slope, slopeXZ: Mirror * depthSlope);
+            color, glow: glow, slopeY: Mirror * slope, slopeXZ: Mirror * depthSlope, shape: surface.Radius > 0 ? BoxShape.RodX : BoxShape.Box, surface: surface);
     }
+
+    /// <summary>How much a string at the now line shines of itself (it is a place to look for, not only a wire).</summary>
+    private const float StringGlow = 0.18f;
+
+    /// <summary>What string <paramref name="s"/> is: plain steel, or wound where the instrument's set has a wound string
+    /// (the windings are drawn several times a real string's size, like the string itself).</summary>
+    private static Surface StringSurface(GuitarChart chart, int s, float thick) =>
+        chart.Forces.Set.Strings is var wires && (uint)s < (uint)wires.Length && wires[s].Wound ? Surfaces.Wound(1 / (thick * 1.1f)) : Surfaces.Steel;
 
     /// <summary>How far a string pushed <paramref name="lift"/> at <paramref name="finger"/> is lifted at <paramref name="along"/>:
     /// straight from the nut to the finger and from the finger to the bridge.</summary>
@@ -220,7 +237,8 @@ public sealed partial class HighwayView
             {
                 float y0 = prev + half * 2 * k, y1 = y0 + 2 * half;
                 float z0 = nut ? LineZ(x, y0) : _shape.WireZ(y0, along), z1 = nut ? LineZ(x, y1) : _shape.WireZ(y1, along);
-                _opaque.Add(new Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(halfWidth, half, nut ? 0.03f : NeckGeometry.WireHalf), color, slopeZ: (z1 - z0) / (y1 - y0));
+                _opaque.Add(new Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2), new Vector3(halfWidth, half, nut ? 0.03f : NeckGeometry.WireHalf), color, slopeZ: (z1 - z0) / (y1 - y0),
+                    shape: BoxShape.RodY, surface: nut ? Surfaces.Bone : Surfaces.Steel);
             }
             prev = next;
         }
@@ -317,7 +335,7 @@ public sealed partial class HighwayView
     /// <summary>A round inlay between the strings: in the board's face where the neck faces the player; seen through
     /// the neck it stands just behind the strings instead (in front of them it would cover the notes).</summary>
     private void Dot(float x, float y, float r, Vector4 color) =>
-        _opaque.Add(new Vector3(x, y, _face < 0 ? _shape.BoardZ(y, Mirror * x) : LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc);
+        _opaque.Add(new Vector3(x, y, _face < 0 ? _shape.BoardZ(y, Mirror * x) : LineZ(x, y) - 0.03f), new Vector3(r, r, 0.004f), color, shape: BoxShape.Disc, surface: Surfaces.Pearl);
 
     private void DrawHandPositions(GuitarChart chart, double time)
     {
@@ -336,7 +354,10 @@ public sealed partial class HighwayView
             var x0 = FretLineX(h.Fret - 1);
             var x1 = FretLineX(h.Fret - 1 + Math.Max(1, h.Width));
             _translucent.Add(new Vector3((x0 + x1) / 2, -0.012f, (z0 + z1) / 2), new Vector3(MathF.Abs(x1 - x0) / 2, 0.004f, (z0 - z1) / 2),
-                new Vector4(0.35f, 0.55f, 1f, 0.16f));
+                ViewColors.HandZone);
+            // (Its two sides drawn crisp: where the hand's frets end is read from far up the lane.)
+            _translucent.Add(new Vector3(x0, -0.008f, (z0 + z1) / 2), new Vector3(0.014f, 0.002f, (z0 - z1) / 2), ViewColors.HandZoneEdge);
+            _translucent.Add(new Vector3(x1, -0.008f, (z0 + z1) / 2), new Vector3(0.014f, 0.002f, (z0 - z1) / 2), ViewColors.HandZoneEdge);
         }
     }
 
@@ -439,12 +460,11 @@ public sealed partial class HighwayView
             if (b.Time < time - 0.15) continue;
             var z = Z(b.Time, time);
             var down = b.IsDownbeat;
-            _opaque.Add(new Vector3(_neckCenter, -0.018f, z), new Vector3(_neckHalf, 0.006f, down ? 0.04f : 0.015f),
-                down ? new Vector4(0.42f, 0.42f, 0.52f, 1) : new Vector4(0.22f, 0.22f, 0.28f, 1));
+            LaneScene.Beat(_opaque, _neckCenter, _neckHalf, -0.018f, z, down);
             if (down && b.Time > time && Project(new Vector3(FretLineX(0) - Mirror * 0.7f, 0, z), out var p, out var scale))
             {
                 b.Measure.TryFormat(_buffer, out var n);
-                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(16 * scale, 8, 22) * _textScale, new Vector4(0.6f, 0.6f, 0.7f, 0.9f));
+                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(16 * scale, 8, 22) * _textScale, ViewColors.BarNumber, edge: true);
             }
         }
     }
@@ -458,7 +478,7 @@ public sealed partial class HighwayView
             var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);
             f.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(13 * scale, 9, 26) * _textScale,
-                inHand ? new Vector4(1, 1, 1, 1) : new Vector4(0.72f, 0.7f, 0.68f, 1), face: inHand ? 1 : 0);
+                inHand ? new Vector4(1, 1, 1, 1) : ViewColors.FretNumber, face: inHand ? 1 : 0, edge: true);
         }
     }
 }
