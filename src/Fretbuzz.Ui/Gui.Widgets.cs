@@ -108,9 +108,10 @@ public sealed partial class Gui
     /// A button; true in the frame it is activated. <paramref name="primary"/>: the one thing a screen is there for
     /// (Play, Start, Next), filled in the accent colour; at most one per screen.
     /// </summary>
-    public bool Button(ReadOnlySpan<char> label, bool primary = false)
+    /// <param name="danger">It deletes or loses something: red type, and at the far end of a row of actions.</param>
+    public bool Button(ReadOnlySpan<char> label, bool primary = false, bool danger = false)
     {
-        var rect = Reserve();
+        var rect = ReserveAction(MathF.Ceiling(TextWidth(Visible(label), primary ? TextStyle.Heading : TextStyle.Body)) + 2 * ActionPadding, danger);
         var i = Interact(Id(label), rect);
         if (primary && !Disabled)
         {
@@ -123,10 +124,124 @@ public sealed partial class Gui
             return i.Activated;
         }
         ControlBox(rect, i);
-        TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Center);
+        TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text, TextStyle.Body, Align.Center);
         FocusMark(rect, i);
         return i.Activated;
     }
+
+    // ---- Actions, links and values: what a wide button used to stand for ------------------------------------------
+
+    /// <summary>
+    /// Starts a row of actions in the column: the buttons put into it are as wide as their words, from the left, the
+    /// one a screen is there for first; a destructive one (<c>danger</c>) stands apart at the right end.
+    /// </summary>
+    public void BeginActions(float height = -1)
+    {
+        var area = Reserve(height);
+        Push(new Layout { Area = area, Cursor = area.X, Gap = Theme.Gap, Horizontal = true, Natural = true, Scroll = Current.Scroll, View = Current.View });
+    }
+
+    public void EndActions() => Pop(horizontal: true);
+
+    /// <summary>The next place: in a row of actions <paramref name="width"/> units wide (at its end when <paramref name="atEnd"/>), else as the layout gives it.</summary>
+    private RectF ReserveAction(float width, bool atEnd)
+    {
+        if (!Current.Natural) return Reserve();
+        (_naturalWidth, _naturalAtEnd) = (Math.Max(width, ActionLeast), atEnd);
+        var rect = Reserve();
+        _naturalWidth = 0;
+        return rect;
+    }
+    private float _naturalWidth;
+    private bool _naturalAtEnd;
+    private const float ActionPadding = 18, ActionLeast = 40;
+
+    /// <summary>
+    /// A button that is its icon: in a row of actions a square, else the place the layout gives. <paramref name="name"/>
+    /// says what it does (its id; what a screen reader or a tooltip would say). True in the frame it is activated.
+    /// </summary>
+    public bool IconButton(Icon icon, ReadOnlySpan<char> name, bool danger = false) => IconButton(ReserveAction(Theme.RowHeight, danger), icon, name, danger);
+
+    /// <summary>An icon button at <paramref name="rect"/>.</summary>
+    public bool IconButton(RectF rect, Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    {
+        var i = Interact(Id(name), rect);
+        ControlBox(rect, i);
+        var size = MathF.Min(IconButtonGlyph, MathF.Min(rect.W, rect.H) - 8);
+        Icon(icon, new RectF(rect.CenterX - size / 2, rect.CenterY - size / 2, size, size), Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text);
+        FocusMark(rect, i);
+        return i.Activated;
+    }
+    private const float IconButtonGlyph = 20;
+
+    /// <summary>
+    /// The tools under a list of things the user owns, the same everywhere: add, copy, move up and down, and delete
+    /// at the far end. <paramref name="shown"/> are the ones this list has, <paramref name="enabled"/> the ones that
+    /// apply to the chosen row now. Returns the one pressed (<see cref="ListTool.None"/>: none).
+    /// </summary>
+    public ListTool ListTools(ListTool shown, ListTool enabled)
+    {
+        var pressed = ListTool.None;
+        BeginActions();
+        Tool(ListTool.Add, Ui.Icon.Plus, "list.add");
+        Tool(ListTool.Copy, Ui.Icon.Copy, "list.copy");
+        Tool(ListTool.Edit, Ui.Icon.Pencil, "list.edit");
+        Tool(ListTool.Up, Ui.Icon.ChevronUp, "list.up");
+        Tool(ListTool.Down, Ui.Icon.ChevronDown, "list.down");
+        Tool(ListTool.Delete, Ui.Icon.Trash2, "list.delete");
+        EndActions();
+        return pressed;
+
+        void Tool(ListTool tool, Icon icon, string name)
+        {
+            if ((shown & tool) == 0) return;
+            BeginDisabled((enabled & tool) == 0);
+            if (IconButton(icon, name, danger: tool == ListTool.Delete)) pressed = tool;
+            EndDisabled();
+        }
+    }
+
+    /// <summary>
+    /// A setting whose value is chosen somewhere else (a list of its own): the label, the value as it is now and an
+    /// arrow. True when it is activated: open that place.
+    /// </summary>
+    public bool ValueRow(ReadOnlySpan<char> label, ReadOnlySpan<char> value)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var area = SettingRow(rect, label, i);
+        TextIn(area with { W = area.W - RowArrow - 6 }, value, Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Right);
+        Icon(Ui.Icon.ChevronRight, new RectF(area.Right - RowArrow, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.TextDim);
+        return i.Activated;
+    }
+
+    /// <summary>
+    /// A row that does something: what it is about on the left, the deed as a button of its words' width on the
+    /// right (the whole row is the button). True when it is activated.
+    /// </summary>
+    public bool ActionRow(ReadOnlySpan<char> label, ReadOnlySpan<char> action, bool danger = false)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var width = MathF.Ceiling(TextWidth(action)) + 2 * ActionPadding;
+        var area = SettingRow(rect, label, i, width);
+        var box = new RectF(area.Right - width, area.CenterY - SegmentHeight / 2, width, SegmentHeight);
+        Draw.Rect(Px(box), i.Held ? Theme.ControlActive : Theme.ControlHover, Theme.Radius * Unit);
+        Draw.Border(Px(box), Theme.Border, Line, Theme.Radius * Unit);
+        TextIn(box, action, Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text, TextStyle.Body, Align.Center);
+        return i.Activated;
+    }
+
+    /// <summary>A row that leads to another screen: its name and an arrow. True when it is activated.</summary>
+    public bool LinkRow(ReadOnlySpan<char> label)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var area = SettingRow(rect, label, i, RowArrow);
+        Icon(Ui.Icon.ChevronRight, new RectF(area.Right - RowArrow, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.TextDim);
+        return i.Activated;
+    }
+    private const float RowArrow = 18;
 
     /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
     /// <param name="valueWidth">How wide the value is when it is a small one (a switch): the label gets the rest. 0: the row's two columns.</param>

@@ -33,6 +33,8 @@ look|look|
 keys-look|keyslook|
 gear|gear|
 settings|settings|
+settings-display|settings|down
+settings-library|settings|down,down,down,down
 details|details|
 setup|setup|
 setup-latency|latency|

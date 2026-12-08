@@ -273,6 +273,22 @@ public sealed partial class Gui
     }
     private const float GroupTitleHeight = 40;
 
+    /// <summary>
+    /// A note about the setting above it (or about the group): small and dim, wrapped, starting where the labels
+    /// start. In a group it stands inside the card with its row; elsewhere it is a small dim paragraph.
+    /// </summary>
+    public void Note(ReadOnlySpan<char> text)
+    {
+        if (!Current.Flat) { Paragraph(text, TextStyle.Small, dim: true); return; }
+        var width = Current.Area.W - 2 * Theme.Padding;
+        var height = ParagraphHeight(text, width, TextStyle.Small);
+        var rect = Reserve(height + NoteBelow);
+        BeginPanel(new RectF(rect.X + Theme.Padding, rect.Y, width, height));
+        Paragraph(text, TextStyle.Small, dim: true);
+        EndPanel();
+    }
+    private const float NoteBelow = 10;
+
     public void EndGroup()
     {
         var group = Current;

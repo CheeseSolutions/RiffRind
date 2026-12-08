@@ -28,7 +28,7 @@ internal sealed class SettingsScreen : IScreen
     public SettingsScreen(ShellContext shell)
     {
         _shell = shell;
-        _audio = new AudioSection(shell);
+        _audio = new AudioSection(shell) { TestOnChange = true };
         _folder = new TextBuffer(shell.App.Settings.Machine.RecordFolder, 512);
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
     }
@@ -67,7 +67,7 @@ internal sealed class SettingsScreen : IScreen
         {
             case 0:
                 _audio.Draw(ui);
-                if (ui.Button(T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
+                if (ui.LinkRow(T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
                 break;
             case 1: DrawDisplay(ui); break;
             case 2: DrawPlaying(ui); break;
@@ -83,14 +83,15 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawDisplay(Gui ui)
     {
-        ui.Label(T("settings.display"), TextStyle.Heading);
+        ui.BeginGroup(T("settings.display"));
         var m = M;
         var scale = 0;
         for (var i = 1; i < Scales.Length; i++) if (Math.Abs(Scales[i] - m.UiScale) < Math.Abs(Scales[scale] - m.UiScale)) scale = i;
         if (ui.Choice(T("settings.scale"), ref scale, ScaleNames)) Now(Stored with { UiScale = Scales[scale] });
-        DrawTheme(ui, m);
         var fullscreen = m.Fullscreen;
         if (ui.Toggle(T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
+        DrawTheme(ui, m);
+        ui.EndGroup();
     }
 
     /// <summary>The look: the built-in theme or a file of the themes folder, changed as it is chosen.</summary>
@@ -105,8 +106,8 @@ internal sealed class SettingsScreen : IScreen
         var theme = m.Theme == ThemeLibrary.BuiltIn ? 0 : Math.Max(0, Array.IndexOf(_themeNames, m.Theme, 1)); // a file that went away shows as the built-in one
         if (ui.Choice(T("settings.theme"), ref theme, _themeNames)) Now(Stored with { Theme = theme == 0 ? ThemeLibrary.BuiltIn : themes.Names[theme - 1] });
         if (themes.Problems.Count > 0)
-            ui.Label(T("settings.theme.problems", ("count", themes.Problems.Count), ("first", themes.Problems[0])), TextStyle.Small, dim: true);
-        if (ui.Button(T("settings.theme.export")))
+            ui.Note(T("settings.theme.problems", ("count", themes.Problems.Count), ("first", themes.Problems[0])));
+        if (ui.ActionRow(T("settings.theme.own"), T("settings.theme.export.short")))
         {
             if (themes.Export(ui.Theme, T("settings.theme.mine")) is { } name)
             {
@@ -119,15 +120,16 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawPlaying(Gui ui)
     {
-        ui.Label(T("settings.playing"), TextStyle.Heading);
+        ui.BeginGroup(T("settings.playing"));
         var tuner = M.TunerBeforeSongs;
         if (ui.Toggle(T("settings.tunerbefore"), ref tuner)) Now(Stored with { TunerBeforeSongs = tuner });
-        ui.Label(T("settings.playing.help"), TextStyle.Small, dim: true);
+        ui.Note(T("settings.playing.help"));
+        ui.EndGroup();
     }
 
     private void DrawRecording(Gui ui)
     {
-        ui.Label(T("record.title"), TextStyle.Heading);
+        ui.BeginGroup(T("record.title"));
         var m = M;
         ui.BeginDisabled(App.Recording.IsRecording);
         var mode = (int)m.RecordMode;
@@ -142,13 +144,16 @@ internal sealed class SettingsScreen : IScreen
             _folderSeen = m.RecordingFolder;
             _goesTo = T("record.goes", ("folder", _folderSeen));
         }
-        ui.Label(_goesTo, TextStyle.Small, dim: true);
+        ui.Note(_goesTo);
+        ui.EndGroup();
     }
 
     private void DrawLibrary(Gui ui)
     {
-        ui.Label(T("settings.library"), TextStyle.Heading);
-        if (ui.Button(T("settings.songfolders"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
+        ui.BeginGroup(T("settings.group.songs"));
+        if (ui.LinkRow(T("settings.songfolders"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
+        ui.EndGroup();
+        ui.BeginGroup(T("settings.group.plugins"));
         var catalog = App.NativePlugins;
         var (done, total) = catalog.Progress;
         var errors = catalog.Scanning ? 0 : catalog.Errors.Count;
@@ -159,15 +164,15 @@ internal sealed class SettingsScreen : IScreen
             _plugins = catalog.Scanning ? T("settings.plugins.scanning", ("done", done), ("total", total))
                 : T("settings.plugins.found", ("n", now.Item4)) + (errors > 0 ? " · " + T("settings.plugins.failed", ("n", errors)) : "");
         }
-        ui.Label(_plugins, TextStyle.Small, dim: true);
-        ui.BeginRow([0, 0]);
         ui.BeginDisabled(catalog.Scanning);
-        if (ui.Button(T("settings.plugins.rescan"))) catalog.Rescan(full: true);
+        if (ui.ActionRow(_plugins, T("settings.plugins.rescan.short"))) catalog.Rescan(full: true);
         ui.EndDisabled();
-        if (ui.Button(T("settings.plugins.folder")) && FileManager.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
-        ui.EndRow();
-        if (ui.Button(T("settings.setup"))) _shell.Screens.Push(new SetupScreen(_shell));
-        if (ui.Button(T("settings.details"))) _shell.Screens.Push(new DetailsScreen(_shell));
+        if (ui.ActionRow(T("settings.plugins.folder.row"), T("settings.open")) && FileManager.OpenFolder(App.Plugins.Folder) is { } error) ui.Toast(error, ToastKind.Error);
+        ui.EndGroup();
+        ui.BeginGroup(T("settings.group.app"));
+        if (ui.LinkRow(T("settings.setup"))) _shell.Screens.Push(new SetupScreen(_shell));
+        if (ui.LinkRow(T("settings.details"))) _shell.Screens.Push(new DetailsScreen(_shell));
+        ui.EndGroup();
         ui.Space(8);
     }
 }

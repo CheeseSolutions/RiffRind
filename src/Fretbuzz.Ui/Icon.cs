@@ -5,6 +5,10 @@ namespace Fretbuzz.Ui;
 /// (third_party/lucide, ISC): a name here is the file's name there, PascalCase for kebab-case (Trash2 is
 /// trash-2.svg). After adding one: scripts/icons.sh draws the atlas again.
 /// </summary>
+/// <summary>The tools of a list of things the user owns (<see cref="Gui.ListTools"/>).</summary>
+[Flags]
+public enum ListTool { None = 0, Add = 1, Copy = 2, Edit = 4, Up = 8, Down = 16, Delete = 32 }
+
 public enum Icon
 {
     None,

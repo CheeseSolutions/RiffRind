@@ -31,6 +31,8 @@ public sealed partial class Gui
         public bool Horizontal;
         /// <summary>A group's column: its setting rows have no boxes of their own, a hairline parts them.</summary>
         public bool Flat;
+        /// <summary>A row of actions: each takes the width it needs, from the left; a destructive one stands at the right end.</summary>
+        public bool Natural;
         public int WidthStart, WidthCount, Index, Scroll;
         public RectF View;
         public uint Id;
@@ -300,6 +302,18 @@ public sealed partial class Gui
             return rect;
         }
         var width = l.Index < l.WidthCount ? _widths[l.WidthStart + l.Index] : Math.Max(0, l.Area.Right - l.Cursor);
+        if (l.Natural && _naturalWidth > 0)
+        {
+            width = Math.Min(_naturalWidth, Math.Max(0, l.Area.Right - l.Cursor));
+            if (_naturalAtEnd)
+            {
+                // Apart from the others: at the row's right end.
+                var end = new RectF(Math.Max(l.Cursor, l.Area.Right - width), l.Area.Y, width, l.Area.H);
+                l.Area = l.Area with { W = Math.Max(0, end.X - l.Gap - l.Area.X) };
+                l.Index++;
+                return end;
+            }
+        }
         l.Index++;
         var cell = new RectF(l.Cursor, l.Area.Y, width, l.Area.H);
         l.Cursor += width + l.Gap;
