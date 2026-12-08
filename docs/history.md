@@ -153,5 +153,5 @@ keys), wood, wound strings, pearl and felt, one `Gem`, verdict effects shared by
 the keyboard's keys, case and lanes, words with a dark edge, `ViewSettings.Glow`. Before it, with no picture
 changed: the scene's colours in `ViewColors`, one `Scene` for the lit batches, and the graphics card's own time
 (`GpuTime`, `Shots --gpu`), which showed that the highway with the ghost hands already took 10 to 12 ms at 1080p and
-33 to 45 ms at 4K before this round; the look adds 1 to 2 %. Seen in stills only; not seen in motion, not played.
-Unmerged.
+33 to 45 ms at 4K before this round; the look adds 1 to 2 %. Seen in stills only on Claude's side. The user (2026-12-08): "Looks good", enough for now; the leftovers stay in
+`docs/highway-look.md` "Not done". Unmerged.
