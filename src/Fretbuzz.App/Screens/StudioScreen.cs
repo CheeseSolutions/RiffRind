@@ -81,7 +81,7 @@ internal sealed class StudioScreen : IScreen
         App.Tones.Audition(tone?.Name); // also after a screen above (a picker) is gone
         if (tone is not null && (tone.Name != _focused || !ReferenceEquals(seats, _seatsSeen))) Describe(tone, seats);
 
-        ui.PageHeader(T("studio.title"), Icon.SlidersVertical);
+        ui.PageHeader(T("studio.title"));
         var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.25f, 290, 380));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));

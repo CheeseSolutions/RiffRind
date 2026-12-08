@@ -39,7 +39,12 @@ internal sealed class SongsScreen : IScreen
     private readonly int[] _progressOf = [-1, -1, -1, -1];
     private int _progressVersion;
     private readonly string[] _progress = ["", "", "", ""];
-    private string _line1 = "", _line2 = "", _line3 = "", _count = "", _tonesLabel = "";
+    private string _line1 = "", _count = "", _tonesLabel = "";
+    /// <summary>What a fact shows while it isn't known (a song's tempo before it was read).</summary>
+    private const string NoFact = "–";
+    private string _factLength = NoFact, _factTempo = NoFact, _factParts = NoFact, _factFrom = NoFact;
+    /// <summary>The header's tools, a song's row with its cover, and the chosen song's cover and facts (units).</summary>
+    private const float SearchWidth = 300, ImportWidth = 170, SongRow = 56, CoverSize = 44, CoverInset = 6, DetailCover = 128, FactHeight = 50;
     private (int Done, int Total, bool Scanning, int Shown) _countOf = (-1, -1, false, -1);
     private double _rested;
     private SongLoad? _loading;
@@ -65,48 +70,49 @@ internal sealed class SongsScreen : IScreen
     {
         Refresh();
         var seats = App.Settings.Roster.Seats;
-        ui.PageHeader(T("songs.title"), Icon.Library);
-        var content = ui.Page;
-        var listWidth = MathF.Round(content.W * 0.56f);
+        var header = ui.PageHeader(T("songs.title"));
         var theme = ui.Theme;
+        // In the header: how many songs, the search and the way to more songs.
+        DrawCount(ui, header with { W = Math.Max(0, header.W - SearchWidth - ImportWidth - 2 * theme.Gap) });
+        var tools = new RectF(header.Right - SearchWidth - ImportWidth - theme.Gap, header.CenterY - theme.RowHeight / 2, SearchWidth + ImportWidth + theme.Gap, theme.RowHeight);
+        ui.BeginPanel(tools);
+        ui.BeginRow([SearchWidth, ImportWidth]);
+        ui.SearchField(ui.Reserve(), T("songs.search"), _filter, T("songs.search.hint"));
+        if (ui.Button(T("songs.import"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
+        ui.EndRow();
+        ui.EndPanel();
 
+        var content = ui.Page;
+        var listWidth = MathF.Round(content.W * 0.58f);
         ui.BeginPanel(new RectF(content.X, content.Y, listWidth, content.H));
-        ui.TextField(T("songs.search"), _filter, search: true);
         ui.BeginRow([0, 0]);
         ui.Choice(T("songs.sort"), ref _sort, _sorts);
         ui.Choice(T("songs.filter"), ref _tuningFilter, _filters);
         ui.EndRow();
         ui.Space(4);
         var activated = -1;
-        var below = theme.RowHeight + theme.Gap;
         _listId = ui.Id("songs");
-        if (_shown.Count == 0)
-        {
-            DrawEmpty(ui);
-            ui.Space(Math.Max(0, ui.Remaining - below));
-        }
+        if (_shown.Count == 0) DrawEmpty(ui);
         else
         {
             ui.FocusByDefault();
-            var range = ui.BeginList("songs", _shown.Count, ref _selected, Math.Max(theme.RowHeight * 2, ui.Remaining - below));
+            var range = ui.BeginList("songs", _shown.Count, ref _selected, Math.Max(SongRow * 2, ui.Remaining), SongRow);
             Span<char> length = stackalloc char[12];
             for (var i = range.First; i < range.End; i++)
             {
                 var song = _shown[i];
                 if (ui.ListRow(i, out var row)) activated = i;
-                var split = MathF.Round(row.W * 0.5f);
-                ui.TextIn(new RectF(row.X, row.Y, split - 12, row.H), song.Title, theme.Text);
-                ui.TextIn(new RectF(row.X + split, row.Y, row.W - split - 56, row.H), song.Artist, theme.TextDim);
+                // The cover, the title over the artist, the length.
+                var cover = new RectF(row.X - CoverInset, row.CenterY - CoverSize / 2, CoverSize, CoverSize);
+                ui.Cover(cover, _shell.Art.Of(song), song.Artist.Length > 0 ? song.Artist : song.Title, lit: i == _selected);
+                var text = new RectF(cover.Right + 14, row.Y, row.Right - 60 - cover.Right - 14, row.H);
+                ui.TextIn(text with { Y = row.Y + 7, H = row.H / 2 - 5 }, song.Title, theme.Text, i == _selected ? TextStyle.Emphasis : TextStyle.Body);
+                ui.TextIn(text with { Y = row.CenterY, H = row.H / 2 - 6 }, song.Artist, theme.TextDim, TextStyle.Small);
                 length.TryWrite($"{new ClockTime(song.Length)}", out var n);
                 ui.TextIn(new RectF(row.Right - 56, row.Y, 56, row.H), length[..n], theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.EndList();
         }
-        ui.BeginRow([0, 200]);
-        DrawCount(ui);
-        if (_shown.Count == 0) ui.FocusByDefault();
-        if (ui.Button(T("songs.import"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
-        ui.EndRow();
         ui.EndPanel();
         if (activated >= 0) ui.FocusNext(); // into the song's panel
 
@@ -129,11 +135,23 @@ internal sealed class SongsScreen : IScreen
     private void DrawSong(Gui ui, LibraryEntry song, IReadOnlyList<Seat> seats)
     {
         var theme = ui.Theme;
-        ui.Label(song.Title, TextStyle.Heading);
-        ui.Label(song.Artist);
-        ui.Label(_line1, TextStyle.Small, dim: true);
-        ui.Label(_line2, TextStyle.Small, dim: true);
-        if (_line3.Length > 0) ui.Label(_line3, TextStyle.Small, dim: true);
+        // The cover with the song's name beside it, standing on the cover's foot.
+        var top = ui.Reserve(DetailCover);
+        ui.Cover(top with { W = DetailCover }, _shell.Art.Of(song), song.Artist.Length > 0 ? song.Artist : song.Title, lit: true);
+        var names = new RectF(top.X + DetailCover + 16, top.Y, top.W - DetailCover - 16, top.H);
+        var titleHeight = theme.TitleSize * 1.15f;
+        var lines = titleHeight + theme.BodySize * 1.5f + (_line1.Length > 0 ? theme.SmallSize * 1.5f : 0);
+        var y = names.Bottom - lines;
+        ui.TextIn(new RectF(names.X, y, names.W, titleHeight), song.Title, theme.Text, TextStyle.Title);
+        ui.TextIn(new RectF(names.X, y + titleHeight, names.W, theme.BodySize * 1.5f), song.Artist, theme.Text);
+        if (_line1.Length > 0) ui.TextIn(new RectF(names.X, y + titleHeight + theme.BodySize * 1.5f, names.W, theme.SmallSize * 1.5f), _line1, theme.TextDim, TextStyle.Small);
+        ui.Space(6);
+        ui.BeginRow([0, 0, 0, 0], FactHeight);
+        ui.Fact(T("songs.fact.length"), _factLength);
+        ui.Fact(T("songs.fact.tempo"), _factTempo);
+        ui.Fact(T("songs.fact.parts"), _factParts);
+        ui.Fact(T("songs.fact.from"), _factFrom);
+        ui.EndRow();
         for (var w = 0; w < Math.Min(2, song.Warnings.Count); w++)
             ui.TextIn(ui.Reserve(theme.SmallSize * 1.4f), song.Warnings[w], theme.Warn, TextStyle.Small);
         ui.Space(8);
@@ -271,7 +289,7 @@ internal sealed class SongsScreen : IScreen
             if (_song is { } song)
             {
                 var bpm = song.Tempos.Count > 0 ? song.Tempos[song.Tempos.Count / 2].Bpm : 0;
-                _line3 = (bpm > 0 ? $"{bpm:0} BPM · " : "") + T("songs.sections", ("n", song.Sections.Count));
+                _factTempo = bpm > 0 ? T("songs.fact.bpm", ("bpm", bpm)) : NoFact;
             }
         }
         _preview.Update(_song);
@@ -301,7 +319,7 @@ internal sealed class SongsScreen : IScreen
             _rested = 0;
             _loading = null;
             _song = null;
-            _line3 = "";
+            _factTempo = NoFact;
         }
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
@@ -318,7 +336,9 @@ internal sealed class SongsScreen : IScreen
         _partNames = [.. entry.Parts.Select(PartName)];
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
-        _line2 = T("songs.line", ("format", entry.Format), ("length", Format.Clock(entry.Length)), ("parts", entry.Parts.Count));
+        _factLength = Format.Clock(entry.Length);
+        _factFrom = _shell.FormatName(entry.Format);
+        _factParts = entry.Parts.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
     }
 
     private void DrawEmpty(Gui ui)
@@ -328,7 +348,7 @@ internal sealed class SongsScreen : IScreen
         ui.Label(AppPaths.DefaultSongsFolder);
     }
 
-    private void DrawCount(Gui ui)
+    private void DrawCount(Gui ui, RectF rect)
     {
         var library = App.Songs;
         var (done, total) = library.Progress;
@@ -338,6 +358,6 @@ internal sealed class SongsScreen : IScreen
             _countOf = now;
             _count = library.Scanning ? T("songs.scanning", ("done", done), ("total", total)) : T("songs.count", ("n", _shown.Count));
         }
-        ui.TextIn(ui.Reserve(), _count, ui.Theme.TextDim, TextStyle.Small);
+        ui.TextIn(rect, _count, ui.Theme.TextDim, TextStyle.Small);
     }
 }

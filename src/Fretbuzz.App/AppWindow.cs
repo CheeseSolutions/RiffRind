@@ -68,10 +68,11 @@ internal static class AppWindow
             IgnorePointer = options.TakesPictures,
         };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
+        var art = new AlbumArt(app.Songs, app.Settings.Paths.ArtDirectory, window.Renderer) { Immediate = options.TakesPictures };
         var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
         themes.Update(app.Settings.Machine.Theme, 0);
         ui.Theme = themes.Current;
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes };
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes, Art = art };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
@@ -144,6 +145,7 @@ internal static class AppWindow
         AppLoop.Run(options, window, keys, () => new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), app.Update, dt =>
         {
             app.Update();
+            art.Update();
             shell.Update(dt);
             notices.Update();
             var machine = app.Settings.Machine;
@@ -247,6 +249,7 @@ internal static class AppWindow
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
         UiAssets.Release(window.Renderer, ui);
+        art.Release();
         foreach (var guitar in guitars) guitar.Dispose();
     }
 

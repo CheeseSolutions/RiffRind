@@ -53,7 +53,7 @@ internal sealed class ReferenceScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        ui.PageHeader(_shell.T("reference.title"), Icon.BookOpen);
+        ui.PageHeader(_shell.T("reference.title"));
         var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.3f, 280, 400));
         var audition = _shell.App.Audition;

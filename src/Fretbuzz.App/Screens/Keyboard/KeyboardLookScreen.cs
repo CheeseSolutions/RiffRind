@@ -61,7 +61,7 @@ internal sealed class KeyboardLookScreen : IScreen
         if (_passage > 0) (from, to) = (KeyboardDemo.Scenes[_passage - 1].Start - LeadIn, KeyboardDemo.Scenes[_passage - 1].Start - LeadIn + Shown);
         if (double.IsNaN(_time) || _time < from || _time >= to) _time = from;
 
-        ui.PageHeader(_shell.T("keyslook.title"), Icon.Piano);
+        ui.PageHeader(_shell.T("keyslook.title"));
         var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));

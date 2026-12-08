@@ -56,7 +56,7 @@ internal sealed class TunerScreen : IScreen
             for (var k = seats.Count; k < _panels.Length; k++) _panels[k].Tuner.Active = false;
         }
         var theme = ui.Theme;
-        ui.PageHeader(T("tuner.title"), Icon.Gauge);
+        ui.PageHeader(T("tuner.title"));
         var content = ui.Page;
         var count = Math.Max(1, seats.Count);
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);

@@ -56,6 +56,9 @@ public sealed partial class Gui
     /// <paramref name="keyStep"/> until Confirm or Back lets go; the pointer drags it up and down, the wheel turns it.
     /// <paramref name="arc"/> colours the lit part of the scale. True when it changed.
     /// </summary>
+    /// <summary>A knob's scale: where it starts (degrees, counter-clockwise from 3 o'clock: 7 o'clock), how far it turns, and its stroke (units).</summary>
+    private const float KnobFrom = 225, KnobSweep = 270, KnobScaleGap = 5, KnobScaleWidth = 3;
+
     public bool Knob(RectF rect, ReadOnlySpan<char> label, ref float value, float keyStep, ReadOnlySpan<char> text, Vector4 arc)
     {
         var id = Id(label);
@@ -97,23 +100,25 @@ public sealed partial class Gui
         var d = Math.Max(12, Math.Min(rect.W - 22, rect.H - 2 * small - 14));
         var cx = rect.CenterX;
         var cy = rect.Y + 2 + small + 6 + d / 2;
-        // The scale: dots from 7 to 5 o'clock, lit up to the value.
-        const int dots = 21;
-        var ring = d / 2 + 5;
+        // The scale: an arc from 7 to 5 o'clock, lit up to the value.
         var lit = Disabled ? Theme.TextDisabled : grabbed ? Theme.Accent : arc;
-        for (var k = 0; k < dots; k++)
-        {
-            var f = k / (float)(dots - 1);
-            var a = (225 - 270 * f) * MathF.PI / 180;
-            var on = f <= value + 1e-4f;
-            Dot(cx + MathF.Cos(a) * ring, cy - MathF.Sin(a) * ring, on ? 3.2f : 2.4f, on ? lit : Theme.GearShade);
-        }
-        // The cap with a pointer line (dots along the radius: the draw list has no lines).
-        Dot(cx, cy, d, i.Hovered || (i.Focused && FocusVisible) ? Theme.KnobRimLit : Theme.KnobRim);
-        Dot(cx, cy, d - 4, Theme.KnobFace);
-        var angle = (225 - 270 * value) * MathF.PI / 180;
-        for (var r = 0.2f; r <= 0.76f; r += 0.08f)
-            Dot(cx + MathF.Cos(angle) * d / 2 * r, cy - MathF.Sin(angle) * d / 2 * r, Math.Max(2.5f, d * 0.07f), Disabled ? Theme.TextDisabled : Theme.KnobMark);
+        float pcx = cx * Unit, pcy = cy * Unit;
+        var ring = (d / 2 + KnobScaleGap) * Unit;
+        var stroke = MathF.Max(2, MathF.Round(KnobScaleWidth * Unit));
+        var degrees = KnobFrom - KnobSweep * value;
+        Draw.Arc(pcx, pcy, ring, KnobFrom - KnobSweep, KnobFrom, Theme.GearShade, stroke);
+        if (value > 0.004f) Draw.Arc(pcx, pcy, ring, degrees, KnobFrom, lit, stroke);
+        // The cap: its shadow on the enclosure, a rim, a face lit from above, and the pointer.
+        var cap = Px(new RectF(cx - d / 2, cy - d / 2, d, d));
+        Draw.Shadow(cap, Theme.Shadow, cap.W / 2, 6 * Unit, 0, 3 * Unit);
+        var rim = i.Hovered || (i.Focused && FocusVisible) ? Theme.KnobRimLit : Theme.KnobRim;
+        Draw.Gradient(cap, Theme.Lighter(rim, 0.2f), Theme.Darker(rim, 0.25f), cap.W / 2);
+        var face = Px(new RectF(cx - d / 2 + 2.5f, cy - d / 2 + 2.5f, d - 5, d - 5));
+        Draw.Gradient(face, Theme.Lighter(Theme.KnobFace, 0.14f), Theme.KnobFace, face.W / 2);
+        var angle = degrees * MathF.PI / 180;
+        float ux = MathF.Cos(angle), uy = -MathF.Sin(angle), reach = d / 2 * Unit;
+        Draw.Line(pcx + ux * reach * 0.3f, pcy + uy * reach * 0.3f, pcx + ux * reach * 0.8f, pcy + uy * reach * 0.8f,
+            Disabled ? Theme.TextDisabled : Theme.KnobMark, MathF.Max(2, MathF.Round(d * 0.08f * Unit)));
         FocusMark(rect, i);
         return changed;
     }
@@ -133,10 +138,13 @@ public sealed partial class Gui
         var d = Math.Max(16, Math.Min(rect.W - 8, rect.H - ledSize - 14));
         var cy = rect.Y + ledSize + 10 + d / 2;
         var metal = i.Held ? Theme.MetalHeld : i.Hovered || (i.Focused && FocusVisible) ? Theme.MetalLit : Theme.Metal;
-        Dot(cx, cy + 2, d, Theme.GearShade); // its shadow
-        Dot(cx, cy, d, metal);
-        Dot(cx, cy, d * 0.72f, Theme.Darker(metal, 0.18f));
-        Dot(cx, cy, d * 0.56f, metal);
+        // The nut on the enclosure, then the button, lit from above (pressed: lower, darker).
+        var nut = Px(new RectF(cx - d / 2, cy - d / 2, d, d));
+        Draw.Shadow(nut, Theme.Shadow, nut.W / 2, 8 * Unit, 0, 3 * Unit);
+        Draw.Gradient(nut, Theme.Lighter(metal, 0.25f), Theme.Darker(metal, 0.3f), nut.W / 2);
+        Dot(cx, cy, d * 0.74f, Theme.Darker(metal, 0.45f));
+        var button = Px(new RectF(cx - d * 0.31f, cy - d * 0.31f + (i.Held ? 1 : 0), d * 0.62f, d * 0.62f));
+        Draw.Gradient(button, Theme.Lighter(metal, i.Held ? 0.05f : 0.3f), Theme.Darker(metal, 0.15f), button.W / 2);
         FocusMark(rect, i);
         return i.Activated;
     }

@@ -27,6 +27,8 @@ public sealed record AppPaths(string ConfigDirectory)
     public string IrsDirectory => Path.Combine(ConfigDirectory, "irs");
     /// <summary>C# plugins (see <see cref="Fretbuzz.Plugins.PluginLibrary"/>).</summary>
     public string PluginsDirectory => Path.Combine(ConfigDirectory, "plugins");
+    /// <summary>Songs' covers as their files hold them, kept so a list doesn't open every archive again; safe to delete.</summary>
+    public string ArtDirectory => Path.Combine(ConfigDirectory, "art");
     /// <summary>Themes of the player's own, one JSON file each (the app's look; read by the UI layer).</summary>
     public string ThemesDirectory => Path.Combine(ConfigDirectory, "themes");
     public string SongLibraryCache => Path.Combine(ConfigDirectory, "library.json");

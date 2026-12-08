@@ -251,6 +251,35 @@ public sealed partial class Gui
         var changed = step != 0 && count > 1;
         if (changed) index = Around(index, step, count);
 
+        // A few short options are all shown, the chosen one lit: a click takes the one under it.
+        var total = 2 * SegmentInset;
+        if (count is >= 2 and <= MaxSegments)
+            for (var k = 0; k < count; k++) total += MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding;
+        if (count is >= 2 and <= MaxSegments && total <= area.W)
+        {
+            var box = new RectF(area.Right - total, area.CenterY - SegmentHeight / 2, total, SegmentHeight);
+            Draw.Rect(Px(box), Theme.Inset, Theme.Radius * Unit);
+            Draw.Border(Px(box), Theme.Border, Line, Theme.Radius * Unit);
+            var x = box.X + SegmentInset;
+            var picked = -1;
+            for (var k = 0; k < count; k++)
+            {
+                var segment = new RectF(x, box.Y + SegmentInset, MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding, box.H - 2 * SegmentInset);
+                if (i.Activated && i.ByPointer && _pointer.X >= segment.X && _pointer.X < segment.Right) picked = k;
+                if (k == index) Draw.Rect(Px(segment), Disabled ? Theme.ControlActive : Theme.Accent, MathF.Max(0, Theme.Radius - 1) * Unit);
+                TextIn(segment, options[k], Disabled ? Theme.TextDisabled : k == index ? Theme.OnAccent : Theme.Text, TextStyle.Body, Align.Center);
+                x = segment.Right;
+            }
+            if (i.Activated && i.ByPointer && count > 1)
+            {
+                // (The step of a click was taken above: the click names its option instead; one beside them steps on.)
+                var before = Around(index, -step, count);
+                index = picked >= 0 ? picked : index;
+                return index != before;
+            }
+            return changed;
+        }
+
         var color = Disabled ? Theme.TextDisabled : Theme.TextDim;
         const float arrow = 24;
         TextIn(new RectF(area.X, area.Y, arrow, area.H), "<", color, TextStyle.Body, Align.Center);
@@ -260,11 +289,16 @@ public sealed partial class Gui
         return changed;
     }
 
+    /// <summary>A choice shows its options side by side when there are at most this many and they fit; their box and padding.</summary>
+    private const int MaxSegments = 5;
+    private const float SegmentHeight = 30, SegmentPadding = 14, SegmentInset = 3;
+
     /// <summary>The system clipboard, for copying out of a text field and pasting into it (null: neither).</summary>
     public IClipboard? Clipboard { get; set; }
 
     /// <summary>The caret shows for half of this (seconds), then hides for the other half.</summary>
     private const float CaretBlinkSeconds = 1.06f;
+    private const float SearchIconRoom = 36;
     private const float TextBoxHeight = 28, TextBoxRadius = 4, TextBoxPadding = 8, CaretWidth = 1.5f, CaretHeight = 18;
 
     /// <summary>
@@ -280,14 +314,23 @@ public sealed partial class Gui
     /// <paramref name="placeholder"/> shows while the field is empty. A <paramref name="search"/> field is the
     /// screen's search: Ctrl+F goes to it from anywhere on the screen. True when the text changed.
     /// </summary>
-    public bool TextField(ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder = default, bool search = false)
+    public bool TextField(ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder = default, bool search = false) =>
+        TextBox(Reserve(), label, text, placeholder, search, alone: false);
+
+    /// <summary>
+    /// A screen's search field on its own at <paramref name="rect"/> (a page's header): a magnifier, the placeholder,
+    /// no label beside it (<paramref name="label"/> names it). Ctrl+F goes to it. True when the text changed.
+    /// </summary>
+    public bool SearchField(RectF rect, ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder) =>
+        TextBox(rect, label, text, placeholder, search: true, alone: true);
+
+    private bool TextBox(RectF rect, ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder, bool search, bool alone)
     {
-        var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
-        var area = SettingRow(rect, label, i);
-        var box = new RectF(area.X, area.CenterY - TextBoxHeight / 2, area.W, TextBoxHeight);
-        var inner = box.Inset(TextBoxPadding, 0);
+        var area = alone ? rect : SettingRow(rect, label, i);
+        var box = alone ? rect : new RectF(area.X, area.CenterY - TextBoxHeight / 2, area.W, TextBoxHeight);
+        var inner = alone ? new RectF(box.X + SearchIconRoom, box.Y, box.W - SearchIconRoom - TextBoxPadding, box.H) : box.Inset(TextBoxPadding, 0);
         ref var state = ref State(id);
         var changed = false;
         var editing = _editing == id;
@@ -335,7 +378,8 @@ public sealed partial class Gui
         if (editing) _editingSeen = true;
 
         Draw.Rect(Px(box), Theme.Inset, Theme.Radius * Unit);
-        Draw.Border(Px(box), editing ? Theme.Accent : Theme.Border, Line, Theme.Radius * Unit);
+        Draw.Border(Px(box), editing || (alone && i.Focused && FocusVisible) ? Theme.Accent : Theme.Border, Line, Theme.Radius * Unit);
+        if (alone) Icon(Ui.Icon.Search, new RectF(box.X + 10, box.CenterY - 9, 18, 18), Theme.TextDim);
         var color = Disabled ? Theme.TextDisabled : Theme.Text;
         if (!editing)
         {
@@ -536,6 +580,13 @@ public sealed partial class Gui
             }
             if (i.Activated) activated = !i.ByPointer ? selected : pointed == state.Value ? pointed : -1;
             if (movedByKeys) ScrollIntoView(ref state, selected * rowHeight, (selected + 1) * rowHeight, rect.H);
+            else if (selected != state.Selected && !(i.Hovered && Input.PointerPressed))
+            {
+                // Chosen by the screen (the song played last, a new search): shown at once, with rows around it.
+                ScrollIntoView(ref state, (selected - 2) * rowHeight, (selected + 3) * rowHeight, rect.H);
+                state.Offset = state.Target = Math.Max(0, state.Target);
+            }
+            state.Selected = selected;
         }
         Scroll(ref state, rect, count * rowHeight, rowHeight);
         _list = new ListContext

@@ -91,7 +91,7 @@ internal sealed class SetupScreen : IScreen
         }
         _instrument.Update();
 
-        ui.PageHeader(_only is null ? _shell.T("setup.title") : _heading, Icon.Plug);
+        ui.PageHeader(_only is null ? _shell.T("setup.title") : _heading);
         ui.BeginPanel(ui.Column(760));
         if (_only is null) ui.Label(_heading, TextStyle.Heading);
         var footer = ui.Theme.RowHeight + ui.Theme.Gap;

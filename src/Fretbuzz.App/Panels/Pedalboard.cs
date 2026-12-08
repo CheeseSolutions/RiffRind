@@ -241,8 +241,9 @@ internal sealed class Pedalboard
     private static void Wire(Gui ui, float x0, float y0, float x1, float y1)
     {
         const float thick = 6;
-        var r = new RectF(Math.Min(x0, x1) - thick / 2, Math.Min(y0, y1) - thick / 2, Math.Abs(x1 - x0) + thick, Math.Abs(y1 - y0) + thick);
-        ui.Draw.Rect(ui.Px(r), ui.Theme.Cable, thick / 2 * ui.Unit);
+        var r = ui.Px(new RectF(Math.Min(x0, x1) - thick / 2, Math.Min(y0, y1) - thick / 2, Math.Abs(x1 - x0) + thick, Math.Abs(y1 - y0) + thick));
+        ui.Draw.Shadow(r, ui.Theme.Shadow, thick / 2 * ui.Unit, 6 * ui.Unit, 0, 3 * ui.Unit);
+        ui.Draw.Rect(r, ui.Theme.Cable, thick / 2 * ui.Unit);
     }
 
     /// <summary>The plugs where the cables go in and out, over the enclosures.</summary>
@@ -362,9 +363,23 @@ internal sealed class Pedalboard
         var enclosure = theme.EffectColor(p.Type, p.Family);
         var color = on ? enclosure : Theme.Darker(enclosure, 0.4f);
         var radius = 10 * ui.Unit;
-        ui.Draw.Rect(ui.Px(r with { Y = r.Y + 4 }), theme.GearShade, radius); // shadow
-        ui.Draw.Rect(ui.Px(r), color, radius);
-        ui.Draw.Border(ui.Px(r), p.Kind == Kind.Head ? theme.Trim with { W = on ? 0.9f : 0.4f } : Theme.Lighter(color, 0.22f), MathF.Max(1, MathF.Round(1.5f * ui.Unit)), radius);
+        // The enclosure: its shadow on the board, paint lit from above, an edge, and a line of light under the top edge.
+        var box = ui.Px(r);
+        ui.Draw.Shadow(box, theme.Shadow, radius, 22 * ui.Unit, 0, 10 * ui.Unit);
+        ui.Draw.Gradient(box, Theme.Lighter(color, 0.1f), Theme.Darker(color, 0.22f), radius);
+        ui.Draw.Border(box, p.Kind == Kind.Head ? theme.Trim with { W = on ? 0.9f : 0.4f } : Theme.Darker(color, 0.45f), MathF.Max(1, MathF.Round(1.5f * ui.Unit)), radius);
+        if (p.Kind != Kind.Head)
+        {
+            var edge = MathF.Max(1, MathF.Round(1.5f * ui.Unit));
+            ui.Draw.Line(box.X + radius, box.Y + edge * 1.5f, box.Right - radius, box.Y + edge * 1.5f, Theme.Lighter(color, 0.45f) with { W = 0.55f }, edge);
+            // Four screws.
+            const float screw = 7, inset = 11;
+            foreach (var (sx, sy) in stackalloc[] { (r.X + inset, r.Y + inset), (r.Right - inset, r.Y + inset), (r.X + inset, r.Bottom - inset), (r.Right - inset, r.Bottom - inset) })
+            {
+                ui.Dot(sx, sy, screw, Theme.Darker(color, 0.5f));
+                ui.Dot(sx, sy - 0.5f, screw - 2, theme.Metal with { W = on ? 0.9f : 0.5f });
+            }
+        }
         var y = r.Y + Pad;
         switch (p.Kind)
         {

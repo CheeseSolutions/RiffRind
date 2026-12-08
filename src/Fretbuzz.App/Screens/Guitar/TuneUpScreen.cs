@@ -62,7 +62,7 @@ internal sealed class TuneUpScreen : IScreen
     {
         if (active) _shell.InstrumentsBusy = true;
         var theme = ui.Theme;
-        ui.PageHeader(_shell.T("tuneup.title"), Icon.Gauge);
+        ui.PageHeader(_shell.T("tuneup.title"));
         var content = ui.Page;
         var count = _needs.Count;
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);

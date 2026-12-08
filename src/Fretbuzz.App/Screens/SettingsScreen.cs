@@ -51,7 +51,7 @@ internal sealed class SettingsScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
-        ui.PageHeader(T("settings.title"), Icon.Settings);
+        ui.PageHeader(T("settings.title"));
         var (sections, body) = ui.Split(0.2f, 200, 250);
         ui.BeginPanel(sections);
         for (var k = 0; k < Sections.Length; k++)

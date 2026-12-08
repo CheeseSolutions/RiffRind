@@ -3,7 +3,8 @@ using System.Numerics;
 
 namespace Fretbuzz.Ui;
 
-public enum TextStyle { Body, Small, Heading, Title }
+/// <summary>Body: running text and controls. Small: notes. Emphasis: body in bold (a name, a value that matters). Heading, Title: display type.</summary>
+public enum TextStyle { Body, Small, Heading, Title, Emphasis }
 
 /// <summary>How text is set: the font's face, the room after each letter as a part of the size, capitals.</summary>
 public readonly record struct TextLook(int Face, float Tracking, bool Capitals);
@@ -168,5 +169,5 @@ public sealed record Theme
     /// <summary>How a style's text is set.</summary>
     public TextLook Look(TextStyle style) => style is TextStyle.Heading or TextStyle.Title
         ? DisplayFace ? new(Render.Font.Display, DisplayTracking, DisplayCapitals) : new(1, 0, false)
-        : default;
+        : style == TextStyle.Emphasis ? new(1, 0, false) : default;
 }

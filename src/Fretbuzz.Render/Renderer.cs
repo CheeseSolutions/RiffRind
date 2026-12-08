@@ -52,8 +52,8 @@ public sealed class Renderer
 /// </summary>
 public sealed record Picture(byte[] Pixels, int Width, int Height, int Channels)
 {
-    /// <summary>Decodes a PNG or JPEG as colour; null when it is neither, or broken.</summary>
-    public static Picture? Decode(ReadOnlySpan<byte> file) => Decode(file, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+    /// <summary>Decodes a PNG, a JPEG or a DDS (DXT1, DXT3, DXT5: what games keep covers in) as colour; null when it is none of them, or broken.</summary>
+    public static Picture? Decode(ReadOnlySpan<byte> file) => Dds.Is(file) ? Dds.Decode(file) : Decode(file, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
 
     /// <summary>Decodes a PNG or JPEG as one channel (its grey value): a mask, as the icon atlas is.</summary>
     public static Picture? DecodeMask(ReadOnlySpan<byte> file) => Decode(file, StbImageSharp.ColorComponents.Grey);

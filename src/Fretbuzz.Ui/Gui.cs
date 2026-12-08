@@ -52,6 +52,8 @@ public sealed partial class Gui
         /// <summary>A card's height as it was laid out last.</summary>
         public float Extent;
         public int Value;
+        /// <summary>The row a list had selected when it was drawn last.</summary>
+        public int Selected;
         public long Frame;
     }
 

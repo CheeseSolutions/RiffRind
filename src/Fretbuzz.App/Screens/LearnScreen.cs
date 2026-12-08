@@ -47,7 +47,7 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         }
 
         var theme = ui.Theme;
-        ui.PageHeader(shell.T("learnui.title"), Icon.GraduationCap);
+        ui.PageHeader(shell.T("learnui.title"));
         var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.27f, 260, 380));
         var middle = MathF.Round(Math.Clamp(content.W * 0.33f, 300, 460));

@@ -41,7 +41,7 @@ internal sealed class SongDetailsScreen : IScreen
         _entry = entry;
         _title = ShellContext.TitleOf(entry);
         var album = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year}) · " : $"{entry.Album} · ";
-        _subtitle = $"{album}{entry.Format} · {Path.GetFileName(entry.Path)}";
+        _subtitle = $"{album}{shell.FormatName(entry.Format)} · {Path.GetFileName(entry.Path)}";
     }
 
     private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
@@ -49,7 +49,7 @@ internal sealed class SongDetailsScreen : IScreen
     public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
-        ui.PageHeader(_title, Icon.Music);
+        ui.PageHeader(_title);
         var column = ui.Column(900);
         ui.BeginPanel(column);
         ui.Label(_subtitle, TextStyle.Small, dim: true);

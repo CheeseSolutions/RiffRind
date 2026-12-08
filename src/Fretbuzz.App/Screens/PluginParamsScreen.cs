@@ -54,7 +54,7 @@ internal sealed class PluginParamsScreen : IScreen
         var index = chain.Blocks.FindIndex(b => b.Id == _block);
         var block = index >= 0 ? chain.Blocks[index] : null;
         var instance = block is null ? null : _edit.NativeOf(block);
-        ui.PageHeader(block is null ? "" : _edit.TitleOf(block), Icon.SlidersVertical);
+        ui.PageHeader(block is null ? "" : _edit.TitleOf(block));
         ui.BeginPanel(ui.Column(760));
         if (instance is null)
         {

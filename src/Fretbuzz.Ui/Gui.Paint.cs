@@ -40,10 +40,10 @@ public sealed partial class Gui
     }
 
     /// <summary>
-    /// A page's header: its icon and title on the left, a rule of the panel's cream under it. Call it first: from then
+    /// A page's header: the way back and the title on the left, a rule of the panel's cream under it. Call it first: from then
     /// on <see cref="Page"/> is the body below. Returns the header's right part, free for a status or a search field.
     /// </summary>
-    public RectF PageHeader(ReadOnlySpan<char> title, Icon icon = Ui.Icon.None)
+    public RectF PageHeader(ReadOnlySpan<char> title, bool back = true)
     {
         var margin = Theme.PageMargin;
         var band = new RectF(0, 0, Width, Theme.HeaderHeight);
@@ -51,11 +51,17 @@ public sealed partial class Gui
         Draw.Gradient(Px(band), Theme.Surface, Theme.Background);
         Draw.Rect(Px(band) with { Y = MathF.Round(band.Bottom * Unit) - rule, H = rule }, Theme.Panel);
         var x = margin;
-        var line = band with { H = band.H - 3 }; // above the rule: the icon and the title share its middle
-        if (icon != Ui.Icon.None)
+        var line = band with { H = band.H - 3 }; // above the rule: the button and the title share its middle
+        if (back)
         {
-            Icon(icon, new RectF(x, line.CenterY - 13, 26, 26), Theme.Accent);
-            x += 26 + 12;
+            // The way back, for the pointer (the keys have Back).
+            var button = new RectF(x, line.CenterY - HeaderButton / 2, HeaderButton, HeaderButton);
+            var hovered = _disabled == 0 && Hit(button);
+            Draw.Rect(Px(button), hovered ? Theme.ControlHover : Theme.Control, Theme.Radius * Unit);
+            Draw.Border(Px(button), Theme.Border, Line, Theme.Radius * Unit);
+            Icon(Ui.Icon.ChevronLeft, button.Inset(8, 8), Theme.Text);
+            if (hovered && Input.PointerPressed) Input.Push(NavAction.Back, NavDevice.Pointer);
+            x += HeaderButton + 16;
         }
         var width = TextWidth(title, TextStyle.Title) + 2;
         TextIn(new RectF(x, band.Y, Math.Min(width, Width - x - margin), band.H - 3), title, Theme.Text, TextStyle.Title);
@@ -63,6 +69,58 @@ public sealed partial class Gui
         x += width + margin;
         return new RectF(x, band.Y, Math.Max(0, Width - margin - x), band.H - 3);
     }
+
+    private const float HeaderButton = 36;
+
+    /// <summary>
+    /// A song's cover in <paramref name="rect"/>; without <paramref name="art"/> (none, or not there yet) a tile with
+    /// the first letters of <paramref name="name"/> (the artist), <paramref name="lit"/> for the chosen song.
+    /// </summary>
+    public void Cover(RectF rect, TextureHandle art, ReadOnlySpan<char> name, bool lit = false)
+    {
+        var r = Px(rect);
+        r = new RectF(MathF.Round(r.X), MathF.Round(r.Y), MathF.Round(r.W), MathF.Round(r.H));
+        var radius = MathF.Max(0, Theme.Radius - 1) * Unit;
+        if (art.IsValid)
+        {
+            Draw.Image(art, r, DrawList.NoTint, radius);
+            return;
+        }
+        Draw.Gradient(r, lit ? Theme.ControlActive : Theme.ControlHover, Theme.Control, radius);
+        Draw.Border(r, Theme.Hairline, Line, radius);
+        // Up to two words' first letters.
+        Span<char> letters = stackalloc char[2];
+        var count = 0;
+        var start = true;
+        foreach (var c in name)
+        {
+            if (start && char.IsLetterOrDigit(c) && count < letters.Length) letters[count++] = c;
+            start = !char.IsLetterOrDigit(c) && c != '\'';
+        }
+        if (count == 0) return;
+        var look = Theme.Look(TextStyle.Heading);
+        var px = MathF.Round(r.H * 0.4f);
+        var width = Measure(letters[..count], px, look);
+        Set(letters[..count], MathF.Round(r.CenterX - width / 2), TextTop(r.CenterY, px, look), px, lit ? Theme.Accent : Theme.TextDisabled, look);
+    }
+
+    /// <summary>
+    /// A fact as a tile in a row of them: what it is, small and in capitals, over its value. The way a screen says
+    /// "Length 1:28" without gluing the two into a sentence.
+    /// </summary>
+    public void Fact(ReadOnlySpan<char> name, ReadOnlySpan<char> value)
+    {
+        var rect = Reserve();
+        Draw.Rect(Px(rect), Theme.Inset, Theme.Radius * Unit);
+        var inner = rect.Inset(10, 0);
+        var small = MathF.Round(FactNameSize * Unit);
+        var r = Px(inner);
+        Draw.PushClip(r);
+        Draw.Text(name, MathF.Round(r.X), TextTop(r.Y + r.H * 0.3f, small, new TextLook(0, 0, true)), small, Theme.TextDim, 0, FactNameTracking * small, upper: true);
+        Draw.PopClip();
+        TextIn(new RectF(inner.X, rect.Y + rect.H * 0.42f, inner.W, rect.H * 0.5f), value, Theme.Text, TextStyle.Emphasis);
+    }
+    private const float FactNameSize = 11.5f, FactNameTracking = 0.08f;
 
     /// <summary>
     /// Where a menu's type starts from the window's left edge: the banner's name, the entries' words and what a screen

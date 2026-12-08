@@ -21,6 +21,13 @@ public interface ISongFormat
     /// <see cref="SongImportBlockedException"/> when the user has to set something up first.
     /// </summary>
     List<Song> Import(string path, List<string> warnings);
+
+    /// <summary>
+    /// The cover of song <paramref name="index"/> of <paramref name="path"/> as the file holds it (the bytes of a
+    /// PNG, JPEG or DDS picture), or null: the format has none, this song has none, or it can't be read now.
+    /// Never throws for a file it can't read: a cover is an extra.
+    /// </summary>
+    byte[]? Art(string path, int index) => null;
 }
 
 /// <summary>Picking the format for a file from the formats the app offers.</summary>

@@ -84,7 +84,7 @@ internal sealed class SongTonesScreen : IScreen
     {
         UpdateListening();
         var theme = ui.Theme;
-        ui.PageHeader(_shell.T("tones.title"), Icon.SlidersVertical);
+        ui.PageHeader(_shell.T("tones.title"));
         ui.BeginPanel(ui.Column(820));
         ui.Label(_title, TextStyle.Heading);
         ui.Label(_shell.T(_tones.Count > 0 ? "tones.help" : "tones.none"), TextStyle.Small, dim: true);

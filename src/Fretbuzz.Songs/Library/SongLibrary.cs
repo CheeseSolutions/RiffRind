@@ -228,6 +228,9 @@ public sealed class SongLibrary
         Warnings = [.. warnings],
     };
 
+    /// <summary>An entry's cover as its file holds it (<see cref="ISongFormat.Art"/>), or null. Reads the file: not for the UI thread.</summary>
+    public byte[]? Art(LibraryEntry entry) => entry.BuiltIn ? null : _formats.FormatOf(entry.Path)?.Art(entry.Path, entry.Index);
+
     /// <summary>Imports an entry's song (for playing it), on the music the user added to it if there is any.</summary>
     public Song Open(LibraryEntry entry) =>
         entry.BuiltIn ? OpenChart(entry) : AddedAudioFile.Apply(OpenChart(entry), entry.Path, AddedAudioFile.Load(entry.Path, entry.Index));

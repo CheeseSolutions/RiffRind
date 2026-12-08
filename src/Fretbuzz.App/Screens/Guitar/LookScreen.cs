@@ -78,7 +78,7 @@ internal sealed class LookScreen : IScreen
         }
         if (_time < from || _time >= to) _time = from;
 
-        ui.PageHeader(_shell.T("look.title"), Icon.Eye);
+        ui.PageHeader(_shell.T("look.title"));
         var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));

@@ -27,7 +27,7 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
     public void Draw(Gui ui, bool active)
     {
         Refresh();
-        ui.PageHeader(title, Icon.List);
+        ui.PageHeader(title);
         ui.BeginPanel(ui.Column(760));
         ui.TextField(shell.T("songs.search"), _filter, search: true);
         var picked = -2;
