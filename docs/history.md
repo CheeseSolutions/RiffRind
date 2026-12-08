@@ -106,3 +106,10 @@ keeps its own fit, a shift is done by when its first finger comes down (pre-bend
 slowly, and a free finger keeps its place in the hand through a shift. Demo: 7 → 0 twitches, 21 → 10 joint snaps;
 Hurricane: 37 → 35, 93 → 86, a pressing finger out of reach in 157 → 3 frames, off-fret 0. `docs/ghost-hands.md`
 (last section) has the causes and the table. Seen by the user in the technique cycle; what else was not said.
+
+**The tremolo bar merged into `main`** (2026-12-08, at the user's request: "For now this is fine"; mentions of the
+branch `whammy` and of "unmerged" above are history). Since the redesign: the picking hand stays clear of the
+fretting hand when it comes into the picture, the demo shows the dive and the dips while picking as two passages,
+and on the highway the bar is a teal gauge on the floor beside the played frets (notes and tails no longer move with
+it). Seen by the user in the look screen's technique cycle; the gauge in stills only on Claude's side, nothing
+heard, not judged against a take. Open: the bar's position at the hand ("we can deal with that later"), GP3 bars.
