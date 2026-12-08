@@ -142,4 +142,5 @@ keyboard's second view, V steps Lanes → Staff → Staff + lanes, real glyphs f
 atlas, `ScrollAxis` and `Onset.BeamsWith` shared with the tab, `KeyboardViewSettings.Mode`/`StaffSpeed`,
 `InstrumentUi.NextView`/`StripHeight`. Seen in stills and in the Look page's screenshots; not seen in play, and
 V was not pressed on a keyboard seat. Ties, the source's note values and rests, voices and pedal marks are not
-written yet.
+written yet. The user: "looks good"; Profiles names both rows (Guitar view, Keyboard view). Merged into `main`
+2026-12-08.

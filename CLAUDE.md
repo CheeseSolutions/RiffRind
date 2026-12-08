@@ -36,7 +36,7 @@ and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for gui
 string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
 **The tremolo bar** is merged (`docs/whammy.md`: a real arm, Strat or Floyd by a gear setting, and a measured grip; `Shots --check`'s three bar counts must stay 0; seen in stills only, not heard or played).
 **The UI face-lift** is merged (`docs/ui-facelift.md`: the Tolex look, rows / tool rows / list tools / page tabs / confirm dialogs, the recorder and the folder browser; seen in stills only, nothing clicked or heard).
-**The keyboard staff** is on branch `keyboard-staff`, unmerged (`docs/keyboard.md` "The staff": sheet music as the keyboard's second view, V steps Lanes / Staff / both, glyphs from Bravura; seen in stills and Look screenshots only, not in play).
+**The keyboard staff** is merged (`docs/keyboard.md` "The staff": sheet music as the keyboard's second view, V steps Lanes / Staff / both, glyphs from Bravura; the user: "looks good"; ties, the source's note values and rests, voices and pedal marks not written yet).
 **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
