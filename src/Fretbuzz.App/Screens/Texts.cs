@@ -707,6 +707,7 @@ internal static class Texts
         ["view.keys.lane"] = "Lanes",
         ["view.keys.staff"] = "Staff",
         ["view.keys.both"] = "Staff + lanes",
+        ["profiles.guitarview"] = "Guitar view",
         ["profiles.keyboardview"] = "Keyboard view",
         ["keyslook.staffspeed"] = "Staff speed",
         ["profiles.theory.off"] = "Off",

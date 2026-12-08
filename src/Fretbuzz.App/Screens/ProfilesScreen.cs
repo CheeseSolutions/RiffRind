@@ -100,14 +100,14 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         var view = p.View.Guitar;
         void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
         var mode = (int)view.Mode;
-        if (ui.Choice(shell.T("settings.view"), ref mode, _viewNames)) Set(view with { Mode = (ViewMode)mode });
-        var keysMode = (int)p.View.Keyboard.Mode;
-        if (ui.Choice(shell.T("profiles.keyboardview"), ref keysMode, _keyboardViewNames))
-            settings.Set(p with { View = p.View.WithKeyboard(k => k with { Mode = (KeyboardViewMode)keysMode }) });
+        if (ui.Choice(shell.T("profiles.guitarview"), ref mode, _viewNames)) Set(view with { Mode = (ViewMode)mode });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
         var fingers = view.ShowFingers;
         if (ui.Toggle(shell.T("profiles.fingers"), ref fingers)) Set(view with { ShowFingers = fingers });
+        var keysMode = (int)p.View.Keyboard.Mode;
+        if (ui.Choice(shell.T("profiles.keyboardview"), ref keysMode, _keyboardViewNames))
+            settings.Set(p with { View = p.View.WithKeyboard(k => k with { Mode = (KeyboardViewMode)keysMode }) });
         var theory = (int)p.View.Theory;
         if (ui.Choice(shell.T("profiles.theory"), ref theory, _theoryNames)) settings.Set(p with { View = p.View with { Theory = (TheoryLabels)theory } });
         // The highway's own settings, with a preview: handedness, facing, hands, strings; and the neck of the gear played.
