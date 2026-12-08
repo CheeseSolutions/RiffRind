@@ -50,6 +50,14 @@ String colours are not a theme's (they follow the colour-blind setting).
 
 A colour literal in `Fretbuzz.Ui`, `App/Screens` or `App/Panels` fails `ThemeTests.Colours_are_the_themes_alone`.
 
+### Proof against `before-ui` (`scripts/prove.sh compare ui-facelift before-ui`)
+
+The dump, the fingering and keyboard listings, the hand checks, the effect hashes and the synth are the same. All
+562 stills differ, by 3 to 324 pixels each (median 97): the edges of bold text, because the font atlas was packed
+again with the new glyphs. Enlarged side by side the text reads the same. Menu sheets: the same, plus the new Theme
+rows in Settings and, in Studio, the speaker's inner cone and the pedals' shadows a shade lighter (two near-equal
+literals became one token each).
+
 ## 3. Still to do
 
 1. The pick, then its tokens as the built-in theme, and the display face (an OFL font) in the atlas.
