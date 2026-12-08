@@ -6,8 +6,8 @@ namespace Fretbuzz.Music;
 /// </summary>
 public static class Harmony
 {
-    private static readonly int[] Natural = Scale.Major.Intervals; // C D E F G A B
-    private const string Letters = "CDEFGAB";
+    private static readonly int[] Natural = Spelling.Naturals;
+    private const string Letters = Spelling.Letters;
 
     /// <summary>The key's scale as semitones above the tonic: major or natural minor.</summary>
     public static int[] ScaleOf(MusicalKey key) => Scale.Of(key).Intervals;
@@ -45,7 +45,11 @@ public static class Harmony
     /// <paramref name="quality"/>, a minor chord a tritone up is the raised fourth's (C♯m in G major, ♯iv). A note
     /// that would need two accidentals is spelled plainly.
     /// </summary>
-    public static string Spell(MusicalKey key, int pitchClass, bool signs = true, ChordQuality? quality = null)
+    public static string Spell(MusicalKey key, int pitchClass, bool signs = true, ChordQuality? quality = null) =>
+        SpellingOf(key, pitchClass, quality).Name(signs);
+
+    /// <summary><see cref="Spell"/> as a letter and its accidental, for whoever places the note (a staff) instead of naming it.</summary>
+    public static Spelling SpellingOf(MusicalKey key, int pitchClass, ChordQuality? quality = null)
     {
         var pc = (pitchClass % 12 + 12) % 12;
         var (degree, shift, _) = key.DegreeOf(pc, quality);
@@ -53,9 +57,8 @@ public static class Harmony
         // The scale note's accidental, moved by the shift.
         var accidentals = scaleNote.Length == 1 ? 0 : scaleNote[1] == '#' ? scaleNote.Length - 1 : -(scaleNote.Length - 1);
         accidentals += shift;
-        if (Math.Abs(accidentals) > 1) return Notes.PitchClass(pc, !key.Minor, signs);
-        var mark = accidentals switch { < 0 => signs ? "♭" : "b", > 0 => signs ? "♯" : "#", _ => "" };
-        return scaleNote[0] + mark;
+        if (Math.Abs(accidentals) > 1) return Spelling.Plain(pc, flats: !key.Minor);
+        return new Spelling(Letters.IndexOf(scaleNote[0]), accidentals);
     }
 
     /// <summary>

@@ -12,6 +12,7 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class ProfilesScreen(ShellContext shell) : IScreen
 {
+    private readonly string[] _keyboardViewNames = Keyboard.KeyboardLookScreen.ModeNames(shell);
     private readonly string[] _viewNames = [shell.T("view.mode.highway"), shell.T("view.mode.tab"), shell.T("view.mode.technical"), shell.T("view.mode.both")];
     private readonly string[] _theoryNames = [shell.T("profiles.theory.off"), shell.T("profiles.theory.names"), shell.T("profiles.theory.degrees")];
     private readonly string[] _strictnessNames = [shell.T("strictness.lenient"), shell.T("strictness.normal"), shell.T("strictness.strict")];
@@ -100,6 +101,9 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         void Set(GuitarViewSettings next) => settings.Set(p with { View = p.View with { Guitar = next } });
         var mode = (int)view.Mode;
         if (ui.Choice(shell.T("settings.view"), ref mode, _viewNames)) Set(view with { Mode = (ViewMode)mode });
+        var keysMode = (int)p.View.Keyboard.Mode;
+        if (ui.Choice(shell.T("profiles.keyboardview"), ref keysMode, _keyboardViewNames))
+            settings.Set(p with { View = p.View.WithKeyboard(k => k with { Mode = (KeyboardViewMode)keysMode }) });
         var tabSpeed = view.TabSpeed;
         if (ui.Slider(shell.T("settings.tabspeed"), ref tabSpeed, 80, 600, 10, "0")) Set(view with { TabSpeed = tabSpeed });
         var fingers = view.ShowFingers;

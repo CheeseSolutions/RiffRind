@@ -11,6 +11,8 @@ public sealed class KeyboardViewOptions
 {
     /// <summary>World units per second the notes travel; higher spreads them out.</summary>
     public float NoteSpeed { get; set; } = 9f;
+    /// <summary>The staff's scroll speed: pixels per second at a staff space of 10 pixels (the staff scales with the view).</summary>
+    public float StaffSpeed { get; set; } = 200f;
     /// <summary>Scales by name under the section.</summary>
     public bool Theory { get; set; } = true;
     /// <summary>The notes aren't drawn (an exercise by ear): the keyboard, the beats and the verdicts stay.</summary>

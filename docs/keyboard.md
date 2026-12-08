@@ -15,7 +15,8 @@ Decisions: the sound is made in the engine ([ADR 0023](adr/0023-note-sources.md)
 - It **sounds**: a built-in electric piano in the engine, through the seat's tone like a guitar.
 - It is **judged**: playing a song, practice, wait mode, score and progress work as for a guitar, from the key
   events instead of from listening.
-- It has a **view**: the keyboard across the now line, a bar per note coming down its key's lane.
+- It has **views**: the keyboard across the now line, a bar per note coming down its key's lane; or the
+  music on a grand staff (sheet music) scrolling past a now line; or the staff as a strip over the lanes.
 - **Songs**: "Keyboard demo" in the song list (when a gear is a keyboard), and `.mid` / `.midi` files in the song
   folders. A keyboard can also play any other part by its pitches (a guitar's lead shown on keys).
 
@@ -44,7 +45,7 @@ instead of 96; there is no way to play harder or softer otherwise). The keys cou
 
 They are notes only while something is played (the Play screen, a lesson's try, the setup's keyboard step, a
 keyboard's page on the Gear screen) and no text field has the focus; in the menus they are letters. While they are
-notes, the Play screen's `V` shortcut is a note too (its hint still says "V: Next view"); Space, Esc, the arrows,
+notes, the Play screen's `V` shortcut is a note too (the view is then chosen in Profiles or on the Look page); Space, Esc, the arrows,
 `-` and `=` work as before. Holding a key doesn't repeat it. When the capture ends, every held note is let go.
 
 ## How it is built
@@ -129,7 +130,45 @@ gear, which is a guitar's clean chain: choose or make a tone without an amp for 
 - The HUD (section, key, passage, score) is `ChartHud`, shared with the highway.
 
 Stills: `tools/Fretbuzz.Shots [folder] --only keys` (the demo's passages, judged, keys held, waiting, notes hidden,
-88 keys; `keys.html`), and `--only keys --song <file> [--track <name>] --at 3,12.5` for a song.
+88 keys, each also as a staff, `staff-*.png`, and the staff as a strip; `keys.html`), and
+`--only keys --song <file> [--track <name>] --at 3,12.5 [--staff]` for a song.
+
+### The staff (`StaffView`, 2026-12-08)
+
+Asked for by the user ("the guitar has multiple views but the piano only has the note highway"); decided with them:
+a **scrolling** grand staff (no pages), **V** steps Lanes → Staff → Staff + lanes, **real glyphs** from a SMuFL
+music font (Bravura, SIL OFL, `third_party/fonts`). Profiles has "Keyboard view"; the keyboard's Look page has the
+view and the staff's speed, with the preview drawn as chosen (`KeyboardViewSettings.Mode`, `StaffSpeed`).
+
+- **What is written where** (`Charts/Keyboard/KeyStaves`, built once per chart): the right hand's notes on the
+  treble staff, the left hand's on the bass staff (`KeyHands`: the source's hands where it has them, else the
+  planned split). Each note is spelled in the key of its bar (`ChartTheory.KeyAt`, `Harmony.SpellingOf`) and gets
+  the accidental the bar needs (`Music.Notation.BarAccidentals`: the key signature, then what the bar wrote before
+  on that line or space). Each staff's rhythm is `Rhythm.Build` on its own notes: the rule the technical tab uses.
+- **The rules of the staff** are in `Music/Notation/Staff`: a note's step and place (middle C is the ledger line
+  under the treble staff and over the bass staff), the clefs' lines, the order and places of a key signature's
+  sharps and flats. One table of letters for the whole of Music: `Spelling` (`Harmony` and `Notes` use it).
+- **Drawn** (`Views/Keyboard/StaffView`): five lines per staff, the brace, clefs, key and time signature in the
+  gutter (as they are at the now line); bar lines (a little ahead of their downbeat, so a note on the beat stands
+  after it), bar numbers, a new key or time signature before the bar line where it starts; noteheads by value,
+  ledger lines, accidentals (side by side in a chord when they would touch), dots, stems (down from the middle line
+  up), flags, level beams per beat (`Onset.BeamsWith`, shared with the tab), rests. Section names and the source's
+  chord names over the staff. Notes are in their hand's colour; verdicts and the note to play as on the tab
+  (`NoteLook`). The time axis is the tab's (`Views/ScrollAxis`).
+- **The font**: the atlas bakes the SMuFL codepoints from Bravura by their em (`Font.MusicEm`; a staff is one em
+  high), `TextBatch.Music` draws one with its pen on the staff line it belongs to. The 2D UI draws no music.
+
+**Not yet** (the first round):
+- No ties: a note held over a bar line is cut at it (as on the technical tab); tied notes of a guitar part are
+  written once.
+- Note values are read off the beat grid from the seconds, not from the file: Guitar Pro and MusicXML values, tuplets,
+  rests between notes and voices are dropped by the importers. A note lasts until the next one on its staff, so a
+  rest inside a bar shows as a longer note.
+- One voice per staff; the stems of a chord go one way.
+- No pedal marks, dynamics, articulations or fingerings on the staff; no clef changes (a high left hand is written
+  with ledger lines on the bass staff).
+- A note an octave or more off the staff has ledger lines, no 8va.
+- On the computer's keys, V is a note (the lower row's V): the view is chosen in Profiles or on the Look page.
 
 ### MIDI files (`Formats.Midi`)
 
@@ -183,7 +222,8 @@ plays one on the built-in keys into a WAV.
 - Hands and fingering: built and merged 2026-12-03, seen by the user in two songs ([keyboard-hands.md](keyboard-hands.md), its section 7 for what is open). No keyboard lessons (the context and builder exist); the Learn index skips
   keyboard parts.
 - A keyboard seat on the screens made for guitars: the tuner says there is nothing to tune; the setup's latency
-  test "with the guitar" still offers itself; the Play screen's view hint. (Look has a keyboard page since the keyboard hands.)
+  test "with the guitar" still offers itself. (Look has a keyboard page since the keyboard hands; V steps the
+  keyboard's own views since the staff.)
 - No default tone for keys; DI recordings of a keyboard seat are silent (the processed file has the sound).
 - Importers: Rock Band's `REAL_KEYS` (piano staves in Guitar Pro and MusicXML are read since the keyboard hands).
 - Two keyboards on one computer keyboard: the device plays into the first seat that names it.

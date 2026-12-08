@@ -17,7 +17,7 @@ namespace Fretbuzz.Views.Guitar;
 public sealed class TabView : IChartView
 {
     private static readonly Vector4 White = ViewColors.Text, Dim = ViewColors.Dim, Mark = ViewColors.Mark, BendColor = ViewColors.Bend,
-        Line = new(0.42f, 0.42f, 0.5f, 1), Playhead = new(1f, 1f, 1f, 0.8f);
+        Line = new(0.42f, 0.42f, 0.5f, 1);
 
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
@@ -26,8 +26,8 @@ public sealed class TabView : IChartView
 
     // Layout of the current frame (pixels).
     private int _width, _height, _strings;
-    private float _gap, _pps, _playX, _left, _sectionY, _chordY, _markY, _staffTop, _staffBottom, _stemTop, _fretPx;
-    private double _now;
+    private float _gap, _left, _sectionY, _chordY, _markY, _staffTop, _staffBottom, _stemTop, _fretPx;
+    private ScrollAxis _axis;
     private bool _technical;
     /// <summary>The marks of the chart being drawn, worked out when it changes.</summary>
     private TabMarks? _marks;
@@ -62,7 +62,7 @@ public sealed class TabView : IChartView
         DrawBar(chart.Part.Bar);
         DrawSections(chart);
         DrawGutter(_marks);
-        _shapes.Line(_playX, _chordY - _gap * 0.3f, _playX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, Playhead);
+        _shapes.Line(_axis.NowX, _chordY - _gap * 0.3f, _axis.NowX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, ScrollAxis.NowLine);
 
         _shapes.Flush(width, height);
         _text.Flush(width, height);
@@ -73,7 +73,6 @@ public sealed class TabView : IChartView
     {
         _width = width;
         _height = height;
-        _now = time;
         _technical = technical;
         _strings = chart.Strings;
         // Lanes in string gaps: section, chord names, marks (3.6) + staff + rhythm (3.2) or a margin (1).
@@ -88,9 +87,8 @@ public sealed class TabView : IChartView
         _staffBottom = _staffTop + (_strings - 1) * _gap;
         _stemTop = _staffBottom + _gap * 0.75f;
         _fretPx = _gap * 0.82f;
-        _pps = Math.Max(40, Options.TabSpeed) * _gap / 24f;
         _left = _gap * 1.6f;
-        _playX = Math.Max(_left + _gap * 2, width * 0.2f);
+        _axis = new ScrollAxis(time, ScrollAxis.NowLineX(width, _left, _gap * 2), Math.Max(40, Options.TabSpeed) * _gap / 24f);
     }
 
     /// <summary>A use of the bar this soon after the last one goes on under its "w/bar".</summary>
@@ -144,11 +142,11 @@ public sealed class TabView : IChartView
         }
     }
 
-    private float X(double t) => _playX + (float)(t - _now) * _pps;
-    private double TimeAt(float x) => _now + (x - _playX) / _pps;
+    private float X(double t) => _axis.X(t);
+    private double TimeAt(float x) => _axis.TimeAt(x);
     private float StringY(int s) => _staffTop + (Options.LowStringOnTop ? s : _strings - 1 - s) * _gap;
-    private bool Past(double t) => t < _now - 0.03;
-    private static Vector4 Fade(Vector4 c, bool past) => past ? c with { W = c.W * 0.4f } : c;
+    private bool Past(double t) => _axis.Past(t);
+    private static Vector4 Fade(Vector4 c, bool past) => ScrollAxis.Fade(c, past);
 
     // ---------------- grid ----------------
 
@@ -206,7 +204,7 @@ public sealed class TabView : IChartView
     {
         var from = TimeAt(_left);
         var to = TimeAt(_width);
-        var current = chart.SectionAt(_now);
+        var current = chart.SectionAt(_axis.Now);
         for (var i = Math.Max(0, current); i < chart.Sections.Length; i++)
         {
             var section = chart.Sections[i];
@@ -356,7 +354,7 @@ public sealed class TabView : IChartView
         if (x + half < _left) return;
         var patch = _bg;
         var labelColor = Fade(note.Has(Technique.Ghost) ? color with { W = 0.75f } : color, past);
-        var look = NoteLook.Of(Results, chart, i, _now);
+        var look = NoteLook.Of(Results, chart, i, _axis.Now);
         if (look.Judged)
         {
             labelColor = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
@@ -467,8 +465,8 @@ public sealed class TabView : IChartView
             if (o.Dotted) _shapes.Rect(x + _gap * 0.22f, bottom - _gap * 0.55f, _gap * 0.14f, _gap * 0.14f, c);
             var beams = o.Beams;
             if (beams == 0) continue;
-            var prev = k > 0 && Partner(onsets[k - 1], o);
-            var nextOk = k + 1 < onsets.Length && Partner(o, onsets[k + 1]);
+            var prev = k > 0 && onsets[k - 1].BeamsWith(o);
+            var nextOk = k + 1 < onsets.Length && o.BeamsWith(onsets[k + 1]);
             if (nextOk)
             {
                 var nb = onsets[k + 1].Beams;
@@ -490,8 +488,6 @@ public sealed class TabView : IChartView
                     _shapes.Line(x, bottom - b * beamGap, x + _gap * 0.4f, bottom - b * beamGap - _gap * 0.45f, stem, c);
         }
     }
-
-    private static bool Partner(in Onset a, in Onset b) => !a.IsRest && !b.IsRest && a.Beat == b.Beat && a.Beams > 0 && b.Beams > 0;
 
     private void Rest(in Onset o, float x, Vector4 c)
     {
