@@ -17,10 +17,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class ReferenceScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
 
     public enum Page { Chords, Scales, Intervals, Keys }
 
@@ -57,13 +53,13 @@ internal sealed class ReferenceScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
+        ui.PageHeader(_shell.T("reference.title"));
         var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.3f, 280, 400));
         var audition = _shell.App.Audition;
         if (!audition.Playing) _playing = null;
 
         ui.BeginPanel(new RectF(content.X, content.Y, left, content.H));
-        ui.Label(_shell.T("reference.title"), TextStyle.Title);
         ui.FocusByDefault();
         ui.Choice(_shell.T("reference.page"), ref _page, _pages);
         ui.Space(8);
@@ -117,7 +113,7 @@ internal sealed class ReferenceScreen : IScreen
             y += h + 24;
         }
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (active && ui.Back())
         {
             audition.Stop();

@@ -5,7 +5,7 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 ## Non-negotiables
 - **Lowest possible audio latency drives every decision.** Target ≤ 10 ms round trip, excluding the output device's own latency.
 - The audio thread never allocates, locks, logs or does I/O. Analysis (tuner, note detection) runs off the audio thread.
-- Dependencies are **permissive only** (MIT/BSD/Apache/zlib/MPL). Fonts may also be SIL OFL (user's decision, 2026-11-16). GPL projects are reference only. The project itself is MIT.
+- Dependencies are **permissive only** (MIT/BSD/Apache/zlib/MPL). Fonts may also be SIL OFL (user's decision, 2026-11-16). Art and icons may also be CC0 or CC-BY with credits (user's decision, 2026-12-08; `docs/ui-assets.md`). GPL projects are reference only. The project itself is MIT.
 - .NET 10 on CoreCLR (JIT + ReadyToRun) so C# plugins can load. Whether the DSP core is managed, an isolated NativeAOT lib or native is decided by spike S1.
 - Platforms: Linux (primary dev machine: Fedora, PipeWire), Windows, macOS (stub only, no hardware).
 - Instruments are data (string count, tuning): 4–8 strings, bass, left-handed.

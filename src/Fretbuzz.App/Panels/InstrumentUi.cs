@@ -65,6 +65,40 @@ internal static class InstrumentUi
         _ => new Screens.Guitar.LookScreen(shell, profileId, gearId),
     };
 
+    /// <summary>The kinds of instrument that have a look page, in the order of its tabs.</summary>
+    private static readonly InstrumentKind[] LookKinds = [InstrumentKind.Guitar, InstrumentKind.Keyboard];
+    private static string[]? _lookTabs;
+
+    /// <summary>
+    /// The top every look page shares: one title, and the instruments as tabs (the highway of each is one page of
+    /// the same place). Choosing another tab puts that instrument's page in this one's stead.
+    /// </summary>
+    /// <param name="gearId">The gear the page was opened for, whatever its kind (<see cref="LookGear"/> finds each page's own).</param>
+    public static void LookHeader(Gui ui, ShellContext shell, InstrumentKind shown, string profileId, string? gearId)
+    {
+        ui.PageHeader(shell.T("look.title"));
+        _lookTabs ??= [.. LookKinds.Select(k => shell.T(k == InstrumentKind.Keyboard ? "look.tab.keyboard" : "look.tab.guitar"))];
+        var index = Math.Max(0, Array.IndexOf(LookKinds, shown));
+        if (!ui.PageTabs("look", ref index, _lookTabs) || LookKinds[index] == shown) return;
+        shell.Screens.Pop();
+        shell.Screens.Push(LookScreen(LookKinds[index], shell, profileId, gearId));
+    }
+
+    /// <summary>
+    /// The gear a look page of <paramref name="kind"/> shows: the one asked for when it is of that kind, else the
+    /// profile's own of that kind (the one it is seated with first); null when it has none.
+    /// </summary>
+    public static string? LookGear(InstrumentKind kind, ShellContext shell, string profileId, string? gearId)
+    {
+        var settings = shell.App.Settings;
+        if (gearId is not null && settings.Machine.FindGear(gearId) is { } asked && asked.Instrument.Kind == kind) return gearId;
+        foreach (var seat in settings.Roster.Seats)
+            if (seat.Profile.Id == profileId && seat.Gear.Instrument.Kind == kind) return seat.Gear.Id;
+        foreach (var gear in settings.Machine.Gears)
+            if (gear.Profile == profileId && gear.Instrument.Kind == kind) return gear.Id;
+        return null;
+    }
+
     public static IGearSection GearSection(InstrumentKind kind, ShellContext shell) => kind switch
     {
         InstrumentKind.Guitar => new GuitarGearSection(shell),

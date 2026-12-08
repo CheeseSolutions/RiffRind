@@ -16,10 +16,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class LessonScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private const float FooterHeight = 44;
     /// <summary>The share of the width the words take beside a figure.</summary>
     private const float TextShare = 0.42f, QuizTextShare = 0.46f, LinksTextShare = 0.34f;
@@ -146,7 +142,7 @@ internal sealed class LessonScreen : IScreen
         ui.EndRow();
         ui.EndPanel();
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.List);
         if (!active || !ui.Back()) return;
         if (_session.Running) _session.Run!.Stop();
         else _shell.Screens.Pop();

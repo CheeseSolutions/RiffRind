@@ -17,6 +17,29 @@ public sealed class RocksmithPsarcFormat(Func<(RocksmithKeys? Keys, string? Erro
         try { return RocksmithImporter.Import(path, k, warnings); }
         catch (MissingKeyException e) { throw new SongImportBlockedException(e.Message); }
     }
+
+    /// <summary>
+    /// The album art an archive of one song carries (gfxassets/album_art/…_256.dds; the largest there is). An archive
+    /// of several songs (songs.psarc) gives none yet: which picture is whose is in the manifests.
+    /// </summary>
+    public byte[]? Art(string path, int index)
+    {
+        if (keys().Keys is not { } k) return null;
+        try
+        {
+            using var archive = PsarcArchive.Open(path, k.Psarc);
+            PsarcArchive.Entry? best = null;
+            var count = 0;
+            foreach (var entry in archive.Entries)
+            {
+                if (!entry.Name.Contains("album_art/", StringComparison.OrdinalIgnoreCase) || !entry.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase)) continue;
+                if (entry.Name.EndsWith("_256.dds", StringComparison.OrdinalIgnoreCase)) count++;
+                if (best is null || entry.Length > best.Length) best = entry;
+            }
+            return best is not null && count <= 1 ? archive.Read(best) : null;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or MissingKeyException or UnauthorizedAccessException or NotSupportedException) { return null; }
+    }
 }
 
 /// <summary>A Rocksmith CDLC project folder: one song, one XML file per arrangement.</summary>

@@ -134,23 +134,28 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
         Store(next);
     }
 
-    private int Append(BlockSpec block)
+    /// <summary>The place every new block goes through: at <paramref name="at"/> in the chain (past its end, or negative: at the end). Returns where it is.</summary>
+    private int Place(BlockSpec block, int at)
     {
         var next = ToneService.Clone(Chain);
-        next.Blocks.Add(block);
+        if (at < 0 || at > next.Blocks.Count) at = next.Blocks.Count;
+        next.Blocks.Insert(at, block);
         Replace(next);
-        return next.Blocks.Count - 1;
+        return at;
     }
 
-    /// <summary>Adds a built-in effect at the end; returns its position.</summary>
-    public int Add(EffectInfo effect) => Append(new BlockSpec { Id = NewId(Chain, effect.Type), Type = effect.Type });
+    /// <summary>Where a new block goes when no place is named: the end of the chain.</summary>
+    public const int AtEnd = -1;
 
-    /// <summary>Adds a C# plugin at the end; returns its position.</summary>
-    public int Add(PluginType plugin) => Append(new BlockSpec { Id = NewId(Chain, plugin.Info.Id), Type = BlockTypes.Plugin, Plugin = plugin.Key });
+    /// <summary>Adds a built-in effect at <paramref name="at"/> (the end by default); returns its position.</summary>
+    public int Add(EffectInfo effect, int at = AtEnd) => Place(new BlockSpec { Id = NewId(Chain, effect.Type), Type = effect.Type }, at);
 
-    /// <summary>Adds a CLAP/VST3 plugin at the end; returns its position.</summary>
-    public int Add(NativeEntry plugin) =>
-        Append(new BlockSpec { Id = NewId(Chain, "native"), Type = BlockTypes.Native, Plugin = plugin.Key, Resource = plugin.Path });
+    /// <summary>Adds a C# plugin at <paramref name="at"/> (the end by default); returns its position.</summary>
+    public int Add(PluginType plugin, int at = AtEnd) => Place(new BlockSpec { Id = NewId(Chain, plugin.Info.Id), Type = BlockTypes.Plugin, Plugin = plugin.Key }, at);
+
+    /// <summary>Adds a CLAP/VST3 plugin at <paramref name="at"/> (the end by default); returns its position.</summary>
+    public int Add(NativeEntry plugin, int at = AtEnd) =>
+        Place(new BlockSpec { Id = NewId(Chain, "native"), Type = BlockTypes.Native, Plugin = plugin.Key, Resource = plugin.Path }, at);
 
     public void Remove(int index)
     {

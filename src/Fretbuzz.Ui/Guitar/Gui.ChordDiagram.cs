@@ -115,6 +115,6 @@ public sealed partial class Gui
         if (px < 7) return; // too small to read
         ReadOnlySpan<char> digit = [(char)('0' + finger)];
         var r = Px(cell);
-        Draw.Text(digit, MathF.Round(r.CenterX - Font.Width(digit, px, 1) / 2), MathF.Round(r.CenterY - px * 0.62f), px, Theme.Background, 1);
+        Draw.Text(digit, MathF.Round(r.CenterX - Font.Width(digit, px, 1) / 2), TextTop(r.CenterY, px, 1), px, Theme.Background, 1);
     }
 }

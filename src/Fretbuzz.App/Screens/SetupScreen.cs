@@ -18,10 +18,6 @@ internal sealed class SetupScreen : IScreen
 {
     internal enum Step { Sound, Latency, Instrument, Songs }
 
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     private readonly string[] _stepTitles;
 
     private readonly ShellContext _shell;
@@ -95,13 +91,9 @@ internal sealed class SetupScreen : IScreen
         }
         _instrument.Update();
 
+        ui.PageHeader(_only is null ? _shell.T("setup.title") : _heading);
         ui.BeginPanel(ui.Column(760));
-        if (_only is null)
-        {
-            ui.Label(_shell.T("setup.title"), TextStyle.Title);
-            ui.Label(_heading, TextStyle.Heading);
-        }
-        else ui.Label(_heading, TextStyle.Title);
+        if (_only is null) ui.Label(_heading, TextStyle.Heading);
         var footer = ui.Theme.RowHeight + ui.Theme.Gap;
         ui.BeginScroll("setup", ui.Remaining - footer);
         switch (_step)
@@ -124,7 +116,7 @@ internal sealed class SetupScreen : IScreen
         ui.EndDisabled();
         ui.EndRow();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
 
         if (active && ui.Back())
         {
@@ -311,8 +303,12 @@ internal sealed class SetupScreen : IScreen
             ui.EndRow();
             ui.PopId();
             if (!remove) continue;
-            var at = i;
-            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] }); // the library rescans by itself
+            var gone = machine.SongFolders[i];
+            _shell.Confirm(_shell.T("setup.songs.remove.ask", ("folder", gone)), _shell.T("setup.songs.remove.lost"), _shell.T("setup.songs.remove"), () =>
+            {
+                var now = App.Settings.Machine;
+                _audio.Now(now with { SongFolders = [.. now.SongFolders.Where(f => f != gone)] }); // the library rescans by itself
+            });
             break;
         }
         ui.BeginRow([0, 120]);
@@ -331,7 +327,9 @@ internal sealed class SetupScreen : IScreen
         }
         ui.Label(_songs, TextStyle.Heading);
         ui.BeginDisabled(library.Scanning);
+        ui.BeginActions();
         if (ui.Button(_shell.T("songs.rescan"))) library.Rescan();
+        ui.EndActions();
         ui.EndDisabled();
     }
 

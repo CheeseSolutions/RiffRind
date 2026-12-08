@@ -28,7 +28,7 @@ internal sealed record StartOptions
     public bool FrameStats { get; private init; }
     /// <summary>FRETBUZZ_SCREENSHOT=file.ppm saves one frame (after 2.5 s, or once the scripted keys are through) and quits.</summary>
     public string? Screenshot { get; private init; }
-    /// <summary>FRETBUZZ_KEYS=down,down,enter presses those keys, one after the other (hold:&lt;scan&gt; keeps a key down by its place).</summary>
+    /// <summary>FRETBUZZ_KEYS=down,ctrl+shift+left,text:abc,enter presses those keys, one after the other (<see cref="ScriptedKey"/>).</summary>
     public string[] Keys { get; private init; } = [];
     /// <summary>FRETBUZZ_STILLS=&lt;folder&gt;[;&lt;lesson id prefix&gt;]: every lesson step with a figure, one still each, then quit.</summary>
     public string? Stills { get; private init; }

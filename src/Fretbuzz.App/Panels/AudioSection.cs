@@ -99,10 +99,11 @@ internal sealed class AudioSection
     {
         if (_draft is not { } draft) return;
         // Another output: the test sound says by itself whether it is the right one (where that is asked for).
-        if (TestOnChange && draft.OutputDevice.Length > 0 && draft.OutputDevice != App.Settings.Machine.OutputDevice) _testWhenRunning = 0.6f;
+        if (TestOnChange && draft.OutputDevice.Length > 0 && draft.OutputDevice != App.Settings.Machine.OutputDevice && App.Session.Song is null) _testWhenRunning = AfterRestartSeconds;
         App.Settings.Set(draft);
         _draft = null;
         _heard = null;
+        _asked = false; // (the answer was about the output before)
     }
 
     // ---- "Is this the right output?" -----------------------------------------------------------------------------
@@ -138,22 +139,39 @@ internal sealed class AudioSection
     }
 
     /// <summary>
-    /// The rows that answer "is this the right output?": a button that plays a short chime, the output's level,
-    /// and after the chime the question whether it was heard, with what to check when it wasn't.
+    /// The rows that answer "is this the right output?" after the speaker beside the output played its chime: the
+    /// output's level, and the question whether it was heard, with what to check when it wasn't.
     /// </summary>
     public void DrawSoundCheck(Gui ui)
     {
-        var engine = App.Engine;
+        DrawOutputLevel(ui);
+        DrawHeard(ui);
+    }
+
+    /// <summary>The test ends by itself; one asked for while the audio was restarting starts once it runs.</summary>
+    private void UpdateTest()
+    {
         if (_test is { } playing && (playing.Ended || playing.Error is not null)) StopTest();
-        if (_testWhenRunning >= 0 && engine.IsRunning && _draft is null && (_testWhenRunning -= _shell.Dt) < 0)
+        if (_testWhenRunning >= 0 && App.Engine.IsRunning && _draft is null && (_testWhenRunning -= _shell.Dt) < 0)
         {
             _testWhenRunning = -1;
             StartTest();
         }
-        ui.BeginDisabled(!CanTest || _test is not null);
-        if (ui.Button(_shell.T(_test is not null ? "sound.test.playing" : "sound.test"))) StartTest();
-        ui.EndDisabled();
-        DrawOutputLevel(ui);
+    }
+
+    /// <summary>Plays the test now, or once a change that is still waiting has restarted the audio (it would cut the sound off).</summary>
+    private void AskForTest()
+    {
+        if (_draft is null) StartTest();
+        else _testWhenRunning = AfterRestartSeconds;
+    }
+
+    /// <summary>How long after the audio runs on a new output the test sound starts by itself.</summary>
+    private const float AfterRestartSeconds = 0.6f;
+
+    /// <summary>After the chime: was it heard, and what to check when it wasn't.</summary>
+    private void DrawHeard(Gui ui)
+    {
         if (!_asked) return;
         if (_heard is null)
         {
@@ -186,7 +204,7 @@ internal sealed class AudioSection
     public void Draw(Gui ui, bool levels = true)
     {
         DrawOutput(ui, choice: false);
-        DrawDetails(ui, output: true);
+        DrawDetails(ui, output: true, test: levels);
         if (levels) DrawLevels(ui);
     }
 
@@ -203,15 +221,28 @@ internal sealed class AudioSection
     {
         var m = Shown;
         var output = Math.Max(0, Array.IndexOf(_outputIds, m.OutputDevice));
-        if (ui.Choice(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
+        UpdateTest();
+        // Beside the output: hear whether it is the right one, and look for devices again.
+        ui.BeginToolRow(2);
+        if (ui.Dropdown(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
+        ui.BeginDisabled(!App.Engine.IsRunning || _test is not null || _testWhenRunning >= 0);
+        if (ui.RowTool(Icon.Volume2, "test"))
+        {
+            if (App.Session.Song is not null) ui.Toast(_shell.T("sound.test.song"), ToastKind.Warning);
+            else AskForTest();
+        }
+        ui.EndDisabled();
+        if (ui.RowTool(Icon.RefreshCw, "refresh")) App.Engine.RefreshDevices();
+        ui.EndToolRow();
     }
 
     /// <summary>On/off, the audio system, the buffer, looking for devices again, crackles; with <paramref name="output"/> the output too.</summary>
-    public void DrawDetails(Gui ui, bool output = false)
+    public void DrawDetails(Gui ui, bool output = false, bool test = false)
     {
         var engine = App.Engine;
         var m = Shown;
         var on = engine.Started;
+        ui.BeginGroup(_shell.T("settings.group.device"));
         ui.BeginDisabled(!m.IsConfigured && !on);
         if (ui.Toggle(_shell.T("settings.audio.on"), ref on))
         {
@@ -236,7 +267,9 @@ internal sealed class AudioSection
             var shared = m.AllowSharedMode;
             if (ui.Toggle(_shell.T("settings.shared"), ref shared)) Later(m with { AllowSharedMode = shared });
         }
-        if (ui.Button(_shell.T("settings.devices.refresh"))) engine.RefreshDevices();
+        if (test) DrawOutputLevel(ui);
+        ui.EndGroup();
+        if (test) DrawHeard(ui);
         DrawHealth(ui);
     }
 
@@ -244,13 +277,14 @@ internal sealed class AudioSection
     private void DrawLevels(Gui ui)
     {
         var m = Shown;
+        ui.BeginGroup(_shell.T("settings.group.levels"));
         var volume = m.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) Now(Stored with { OutputVolumeDb = volume });
         var songVolume = m.SongVolumeDb;
         if (ui.Slider(_shell.T("settings.songvolume"), ref songVolume, -40, 6, 1, "0", " dB")) Now(Stored with { SongVolumeDb = songVolume });
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
-        DrawSoundCheck(ui);
+        ui.EndGroup();
     }
 
     private void DrawStatus(Gui ui)

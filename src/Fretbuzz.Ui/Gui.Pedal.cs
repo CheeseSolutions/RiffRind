@@ -56,18 +56,18 @@ public sealed partial class Gui
     /// <paramref name="keyStep"/> until Confirm or Back lets go; the pointer drags it up and down, the wheel turns it.
     /// <paramref name="arc"/> colours the lit part of the scale. True when it changed.
     /// </summary>
+    /// <summary>A knob's scale: where it starts (degrees, counter-clockwise from 3 o'clock: 7 o'clock), how far it turns, and its stroke (units).</summary>
+    private const float KnobFrom = 225, KnobSweep = 270, KnobScaleGap = 5, KnobScaleWidth = 3;
+
     public bool Knob(RectF rect, ReadOnlySpan<char> label, ref float value, float keyStep, ReadOnlySpan<char> text, Vector4 arc)
     {
         var id = Id(label);
         var i = Interact(id, rect);
         var next = value;
-        if (_adjusting == id && !i.Focused) _adjusting = 0;
-        if (i.Activated && !i.ByPointer) _adjusting = _adjusting == id ? 0 : id;
-        var grabbed = _adjusting == id;
+        var grabbed = Grabbed(id, i);
         if (grabbed)
         {
-            // A controller that doesn't repeat (the guitar) turns in larger steps.
-            var move = Input.Device == NavDevice.Guitar ? Math.Max(keyStep, 1 / 24f) : keyStep;
+            var move = KeyStep(keyStep, 1);
             if (Input.Take(NavAction.Up)) next += move;
             if (Input.Take(NavAction.Right)) next += move;
             if (Input.Take(NavAction.Down)) next -= move;
@@ -100,23 +100,25 @@ public sealed partial class Gui
         var d = Math.Max(12, Math.Min(rect.W - 22, rect.H - 2 * small - 14));
         var cx = rect.CenterX;
         var cy = rect.Y + 2 + small + 6 + d / 2;
-        // The scale: dots from 7 to 5 o'clock, lit up to the value.
-        const int dots = 21;
-        var ring = d / 2 + 5;
+        // The scale: an arc from 7 to 5 o'clock, lit up to the value.
         var lit = Disabled ? Theme.TextDisabled : grabbed ? Theme.Accent : arc;
-        for (var k = 0; k < dots; k++)
-        {
-            var f = k / (float)(dots - 1);
-            var a = (225 - 270 * f) * MathF.PI / 180;
-            var on = f <= value + 1e-4f;
-            Dot(cx + MathF.Cos(a) * ring, cy - MathF.Sin(a) * ring, on ? 3.2f : 2.4f, on ? lit : new Vector4(0, 0, 0, 0.35f));
-        }
-        // The cap with a pointer line (dots along the radius: the draw list has no lines).
-        Dot(cx, cy, d, i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.92f, 0.92f, 0.94f, 1) : new Vector4(0.78f, 0.79f, 0.82f, 1));
-        Dot(cx, cy, d - 4, new Vector4(0.09f, 0.09f, 0.1f, 1));
-        var angle = (225 - 270 * value) * MathF.PI / 180;
-        for (var r = 0.2f; r <= 0.76f; r += 0.08f)
-            Dot(cx + MathF.Cos(angle) * d / 2 * r, cy - MathF.Sin(angle) * d / 2 * r, Math.Max(2.5f, d * 0.07f), Disabled ? Theme.TextDisabled : new Vector4(0.95f, 0.95f, 0.95f, 1));
+        float pcx = cx * Unit, pcy = cy * Unit;
+        var ring = (d / 2 + KnobScaleGap) * Unit;
+        var stroke = MathF.Max(2, MathF.Round(KnobScaleWidth * Unit));
+        var degrees = KnobFrom - KnobSweep * value;
+        Draw.Arc(pcx, pcy, ring, KnobFrom - KnobSweep, KnobFrom, Theme.GearShade, stroke);
+        if (value > 0.004f) Draw.Arc(pcx, pcy, ring, degrees, KnobFrom, lit, stroke);
+        // The cap: its shadow on the enclosure, a rim, a face lit from above, and the pointer.
+        var cap = Px(new RectF(cx - d / 2, cy - d / 2, d, d));
+        Draw.Shadow(cap, Theme.Shadow, cap.W / 2, 6 * Unit, 0, 3 * Unit);
+        var rim = i.Hovered || (i.Focused && FocusVisible) ? Theme.KnobRimLit : Theme.KnobRim;
+        Draw.Gradient(cap, Theme.Lighter(rim, 0.2f), Theme.Darker(rim, 0.25f), cap.W / 2);
+        var face = Px(new RectF(cx - d / 2 + 2.5f, cy - d / 2 + 2.5f, d - 5, d - 5));
+        Draw.Gradient(face, Theme.Lighter(Theme.KnobFace, 0.14f), Theme.KnobFace, face.W / 2);
+        var angle = degrees * MathF.PI / 180;
+        float ux = MathF.Cos(angle), uy = -MathF.Sin(angle), reach = d / 2 * Unit;
+        Draw.Line(pcx + ux * reach * 0.3f, pcy + uy * reach * 0.3f, pcx + ux * reach * 0.8f, pcy + uy * reach * 0.8f,
+            Disabled ? Theme.TextDisabled : Theme.KnobMark, MathF.Max(2, MathF.Round(d * 0.08f * Unit)));
         FocusMark(rect, i);
         return changed;
     }
@@ -132,14 +134,17 @@ public sealed partial class Gui
         const float ledSize = 10;
         var ledY = rect.Y + 4 + ledSize / 2;
         if (on && !Disabled) Dot(cx, ledY, ledSize * 2.2f, led with { W = 0.25f });
-        Dot(cx, ledY, ledSize, on && !Disabled ? led : new Vector4(0.12f, 0.05f, 0.05f, 1));
+        Dot(cx, ledY, ledSize, on && !Disabled ? led : Theme.LedOff);
         var d = Math.Max(16, Math.Min(rect.W - 8, rect.H - ledSize - 14));
         var cy = rect.Y + ledSize + 10 + d / 2;
-        var metal = i.Held ? new Vector4(0.55f, 0.56f, 0.6f, 1) : i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.9f, 0.91f, 0.94f, 1) : new Vector4(0.74f, 0.75f, 0.79f, 1);
-        Dot(cx, cy + 2, d, new Vector4(0, 0, 0, 0.35f)); // its shadow
-        Dot(cx, cy, d, metal);
-        Dot(cx, cy, d * 0.72f, Vector4.Lerp(metal, new Vector4(0, 0, 0, 1), 0.18f));
-        Dot(cx, cy, d * 0.56f, metal);
+        var metal = i.Held ? Theme.MetalHeld : i.Hovered || (i.Focused && FocusVisible) ? Theme.MetalLit : Theme.Metal;
+        // The nut on the enclosure, then the button, lit from above (pressed: lower, darker).
+        var nut = Px(new RectF(cx - d / 2, cy - d / 2, d, d));
+        Draw.Shadow(nut, Theme.Shadow, nut.W / 2, 8 * Unit, 0, 3 * Unit);
+        Draw.Gradient(nut, Theme.Lighter(metal, 0.25f), Theme.Darker(metal, 0.3f), nut.W / 2);
+        Dot(cx, cy, d * 0.74f, Theme.Darker(metal, 0.45f));
+        var button = Px(new RectF(cx - d * 0.31f, cy - d * 0.31f + (i.Held ? 1 : 0), d * 0.62f, d * 0.62f));
+        Draw.Gradient(button, Theme.Lighter(metal, i.Held ? 0.05f : 0.3f), Theme.Darker(metal, 0.15f), button.W / 2);
         FocusMark(rect, i);
         return i.Activated;
     }
@@ -155,21 +160,20 @@ public sealed partial class Gui
         var changed = false;
         if (i.Activated && count > 1)
         {
-            var step = i.ByPointer && _pointer.X < rect.CenterX ? -1 : 1;
-            index = ((index + step) % count + count) % count;
+            index = Around(index, StepOf(i, rect), count);
             changed = true;
         }
         var small = Theme.SmallSize * 1.3f;
         TextIn(new RectF(rect.X, rect.Y + 2, rect.W, small), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small, Align.Center);
         var window = new RectF(rect.X + 6, rect.Y + small + 6, rect.W - 12, Math.Max(16, rect.H - small - 20));
-        Draw.Rect(Px(window), i.Hovered || (i.Focused && FocusVisible) ? new Vector4(0.16f, 0.16f, 0.18f, 1) : new Vector4(0.08f, 0.08f, 0.09f, 1), 4 * Unit);
+        Draw.Rect(Px(window), i.Hovered || (i.Focused && FocusVisible) ? Theme.ReadoutLit : Theme.Readout, 4 * Unit);
         if (index >= 0 && index < count)
-            TextIn(window.Inset(4, 0), options[index], Disabled ? Theme.TextDisabled : new Vector4(1, 0.86f, 0.55f, 1), TextStyle.Small, Align.Center);
+            TextIn(window.Inset(4, 0), options[index], Disabled ? Theme.TextDisabled : Theme.ReadoutText, TextStyle.Small, Align.Center);
         if (count is > 1 and <= 12)
         {
             const float spacing = 8;
             var x0 = rect.CenterX - (count - 1) * spacing / 2;
-            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.Text : new Vector4(0, 0, 0, 0.4f));
+            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.Text : Theme.GearShade);
         }
         FocusMark(rect, i);
         return changed;

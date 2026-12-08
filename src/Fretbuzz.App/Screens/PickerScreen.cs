@@ -17,7 +17,6 @@ internal readonly record struct PickItem(string Text, string Detail = "");
 internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyList<PickItem> items, Action<int, string> pick,
     Func<string, PickItem?>? typed = null, int selected = 0) : IScreen
 {
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly TextBuffer _filter = new(512);
     private readonly List<int> _shown = [];
@@ -28,9 +27,9 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
     public void Draw(Gui ui, bool active)
     {
         Refresh();
+        ui.PageHeader(title);
         ui.BeginPanel(ui.Column(760));
-        ui.Label(title, TextStyle.Title);
-        ui.TextField(shell.T("songs.search"), _filter);
+        ui.TextField(shell.T("songs.search"), _filter, search: true);
         var picked = -2;
         var offset = _typed is null ? 0 : 1;
         var count = _shown.Count + offset;
@@ -50,7 +49,7 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
             ui.EndList();
         }
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.List);
         if (picked > -2)
         {
             shell.Screens.Pop();

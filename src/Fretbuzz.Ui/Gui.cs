@@ -29,6 +29,12 @@ public sealed partial class Gui
         public RectF Area;
         public float Cursor, Gap, ContentStart;
         public bool Horizontal;
+        /// <summary>A group's column: its setting rows have no boxes of their own, a hairline parts them.</summary>
+        public bool Flat;
+        /// <summary>A row of actions: each takes the width it needs, from the left; a destructive one stands at the right end.</summary>
+        public bool Natural;
+        /// <summary>A row with tools at its end: its control leaves Left and Right to the way between them.</summary>
+        public bool Tools;
         public int WidthStart, WidthCount, Index, Scroll;
         public RectF View;
         public uint Id;
@@ -45,7 +51,15 @@ public sealed partial class Gui
     {
         public uint Id;
         public float Offset, Content;
+        /// <summary>Where a scrolled view is going (<see cref="Offset"/> eases to it).</summary>
+        public float Target;
+        /// <summary>The offset a scroll area's content was laid out at this frame (<see cref="Offset"/> moves on at its end).</summary>
+        public float Laid;
+        /// <summary>A card's height as it was laid out last.</summary>
+        public float Extent;
         public int Value;
+        /// <summary>The row a list had selected when it was drawn last.</summary>
+        public int Selected;
         public long Frame;
     }
 
@@ -58,7 +72,8 @@ public sealed partial class Gui
     private int _layoutDepth, _widthCount, _focusableCount, _idDepth, _clipDepth, _disabled, _disabledDepth;
     private long _frame;
     private uint _focus, _active, _defaultFocus, _editing, _adjusting;
-    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark;
+    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark, _textFocused;
+    private float _caretTime;
     private Vector2 _pointer;
     private float _dt;
 
@@ -85,7 +100,20 @@ public sealed partial class Gui
     /// <summary>The screen without the hint bar at the bottom.</summary>
     public RectF Content => new(0, 0, Width, Height - Theme.HintBarHeight);
     /// <summary>Where a screen lays itself out: <see cref="Content"/> inside the screens' margins.</summary>
-    public RectF Page => Content.Inset(24, 20);
+    public RectF Page
+    {
+        get
+        {
+            var content = Content;
+            var top = (_headerHeight > 0 ? _headerHeight + Theme.PageMargin * 0.7f : 20) + _pageTabs;
+            var side = _headerHeight > 0 ? Theme.PageMargin : 24;
+            return new RectF(content.X + side, content.Y + top, content.W - 2 * side, content.H - top - 20);
+        }
+    }
+    /// <summary>The height of the header drawn this frame (<see cref="PageHeader"/>, <see cref="Banner"/>); 0 without one.</summary>
+    private float _headerHeight;
+    /// <summary>The height <see cref="PageTabs"/> took from the top of <see cref="Page"/> this frame.</summary>
+    private float _pageTabs;
 
     /// <summary>A column of at most <paramref name="maxWidth"/> centred on <see cref="Page"/> (a list, a form).</summary>
     public RectF Column(float maxWidth)
@@ -101,6 +129,16 @@ public sealed partial class Gui
     public bool FocusVisible => Input.Device != NavDevice.Pointer;
     /// <summary>A text field is being edited: keys are text, and other controllers should stay quiet.</summary>
     public bool WantsText => _editing != 0;
+    /// <summary>Whether the text field called <paramref name="label"/> (in the current id scope) is being typed into: its text isn't final yet.</summary>
+    public bool Typing(ReadOnlySpan<char> label) => _editing != 0 && _editing == Id(label);
+    /// <summary>A text field has the focus or is being edited: typed characters are asked for (one starts the typing).</summary>
+    public bool AcceptsText => _editing != 0 || _textFocused;
+    /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>
+    public RectF TextArea { get; private set; }
+    /// <summary>The icon atlas as a texture (<see cref="IconAtlas"/>); without one no icon is drawn (tests, tools).</summary>
+    public TextureHandle Icons { get; set; }
+    /// <summary>Whether things move by themselves (a blinking caret, transitions). Off for stills that are compared, and for who asks for less motion.</summary>
+    public bool Animate { get; set; } = true;
 
     /// <summary>
     /// Starts a frame for a framebuffer of <paramref name="widthPx"/>×<paramref name="heightPx"/> pixels.
@@ -117,8 +155,10 @@ public sealed partial class Gui
         Input.BeginFrame(typing: _editing != 0);
         _pointer = Input.Pointer * pointerScale / Unit;
         _layoutDepth = _widthCount = _focusableCount = _idDepth = _clipDepth = _disabled = _disabledDepth = 0;
-        _focusSeen = _defaultNext = _editingSeen = false;
+        _focusSeen = _defaultNext = _editingSeen = _textFocused = false;
         _defaultFocus = 0;
+        _headerHeight = 0;
+        _pageTabs = 0;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>
@@ -194,7 +234,7 @@ public sealed partial class Gui
     {
         if (frame)
         {
-            Draw.Rect(Px(area), Theme.Surface, Theme.Radius * Unit);
+            PanelBox(area);
             area = area.Inset(Theme.Padding);
         }
         var inside = _layoutDepth > 0; // a panel inside a scroll area scrolls with it
@@ -223,6 +263,34 @@ public sealed partial class Gui
     public void EndRow() => Pop(horizontal: true);
 
     /// <summary>
+    /// Starts a row of one control and <paramref name="tools"/> small icon buttons at its end (<see cref="RowTool"/>):
+    /// what is done to the thing the control chooses stands right beside it (test this output, look for devices
+    /// again, add / edit / delete a tuning). In a group the row stays one of its flat rows.
+    /// </summary>
+    public void BeginToolRow(int tools)
+    {
+        var flat = Current.Flat;
+        var area = Reserve();
+        if (flat) Draw.Rect(Px(new RectF(area.X, area.Y, area.W, 0)) with { H = Line }, Theme.Hairline);
+        var start = _widthCount;
+        var room = tools * RowToolSize + (flat ? RowToolEdge : 0);
+        _widths[_widthCount++] = Math.Max(0, area.W - room);
+        for (var k = 0; k < tools; k++) _widths[_widthCount++] = RowToolSize;
+        Push(new Layout { Area = area, Cursor = area.X, Gap = 0, Horizontal = true, Flat = flat, Tools = true, WidthStart = start, WidthCount = tools + 1, Scroll = Current.Scroll, View = Current.View });
+    }
+
+    /// <summary>One of a tool row's icon buttons; <paramref name="name"/> says what it does. True when activated.</summary>
+    public bool RowTool(Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    {
+        var cell = Reserve();
+        return IconButton(new RectF(cell.X + RowToolGap, cell.CenterY - RowToolButton / 2, RowToolButton, RowToolButton), icon, name, danger);
+    }
+
+    public void EndToolRow() => Pop(horizontal: true);
+    /// <summary>A row tool's cell and its button (units), the gap before it, and the room kept at a group's edge.</summary>
+    private const float RowToolSize = 38, RowToolButton = 32, RowToolGap = 6, RowToolEdge = 8;
+
+    /// <summary>
     /// Starts a column of <paramref name="height"/> units that scrolls when its content is taller. The focused
     /// widget is kept in view; the wheel and the scrollbar scroll too.
     /// </summary>
@@ -232,10 +300,16 @@ public sealed partial class Gui
         var widgetId = Id(id);
         var state = StateIndex(widgetId);
         PushClip(view);
-        var offset = _states[state].Offset;
+        var offset = _states[state].Laid = _states[state].Offset;
+        // Room for the scrollbar only while there is one: what fits reaches the view's right edge, as everything
+        // around it does. (By the last frame's content; once there, the room stays until a row's height is to spare,
+        // so text that wraps differently in the narrower column can't make it come and go.)
+        ref var scrolled = ref _states[state];
+        var bar = scrolled.Value != 0 ? scrolled.Content > view.H - Theme.RowHeight : scrolled.Content > view.H + 0.5f;
+        scrolled.Value = bar ? 1 : 0;
         Push(new Layout
         {
-            Area = new RectF(view.X, view.Y, view.W - Theme.ScrollbarWidth - Theme.Gap, 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
+            Area = new RectF(view.X, view.Y, view.W - (bar ? Theme.ScrollbarWidth + Theme.Gap : 0), 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
             Gap = Theme.Gap, Scroll = state, View = view, Id = widgetId,
         });
     }
@@ -246,12 +320,8 @@ public sealed partial class Gui
         Pop(horizontal: false);
         ref var state = ref _states[l.Scroll];
         state.Content = Math.Max(0, l.Cursor - l.Gap - l.ContentStart);
-        if (Hit(l.View) && Input.Wheel != 0)
-        {
-            state.Offset -= Input.Wheel * Theme.RowHeight * 1.5f;
-            Input.Wheel = 0;
-        }
-        Scrollbar(l.Id + 1, new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state.Offset, state.Content, l.View.H);
+        Scroll(ref state, l.View, state.Content, Theme.RowHeight);
+        Scrollbar(Part(l.Id, ScrollbarPart), new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state, state.Content, l.View.H);
         PopClip();
     }
 
@@ -267,6 +337,18 @@ public sealed partial class Gui
             return rect;
         }
         var width = l.Index < l.WidthCount ? _widths[l.WidthStart + l.Index] : Math.Max(0, l.Area.Right - l.Cursor);
+        if (l.Natural && _naturalWidth > 0)
+        {
+            width = Math.Min(_naturalWidth, Math.Max(0, l.Area.Right - l.Cursor));
+            if (_naturalAtEnd)
+            {
+                // Apart from the others: at the row's right end.
+                var end = new RectF(Math.Max(l.Cursor, l.Area.Right - width), l.Area.Y, width, l.Area.H);
+                l.Area = l.Area with { W = Math.Max(0, end.X - l.Gap - l.Area.X) };
+                l.Index++;
+                return end;
+            }
+        }
         l.Index++;
         var cell = new RectF(l.Cursor, l.Area.Y, width, l.Area.H);
         l.Cursor += width + l.Gap;
@@ -399,8 +481,8 @@ public sealed partial class Gui
         if (f.Scroll < 0) return;
         // Scroll it into view.
         ref var state = ref _states[f.Scroll];
-        if (f.Rect.Y < f.View.Y) state.Offset -= f.View.Y - f.Rect.Y;
-        else if (f.Rect.Bottom > f.View.Bottom) state.Offset += f.Rect.Bottom - f.View.Bottom;
+        var top = f.Rect.Y - f.View.Y + state.Laid; // where it is in the content
+        ScrollIntoView(ref state, top, top + f.Rect.H, f.View.H);
     }
 
     /// <summary>The focusable nearest to <paramref name="from"/> in direction (dx, dy), or <paramref name="from"/> itself.</summary>
@@ -431,7 +513,22 @@ public sealed partial class Gui
 
     /// <summary>Width of <paramref name="text"/> in units.</summary>
     public float TextWidth(ReadOnlySpan<char> text, TextStyle style = TextStyle.Body) =>
-        Font.Width(text, MathF.Round(Theme.Size(style) * Unit), Theme.Face(style)) / Unit;
+        Measure(text, MathF.Round(Theme.Size(style) * Unit), Theme.Look(style)) / Unit;
+
+    /// <summary>Pixels <paramref name="text"/> takes at <paramref name="px"/>, set as <paramref name="look"/>.</summary>
+    private float Measure(ReadOnlySpan<char> text, float px, TextLook look) => Font.Width(text, px, look.Face, look.Tracking * px, look.Capitals);
+
+    /// <summary>
+    /// The top (pixels) of a line of <paramref name="px"/> whose letters are centred on <paramref name="center"/>: the
+    /// one place text is centred vertically (<see cref="Font.Middle"/>).
+    /// </summary>
+    private float TextTop(float center, float px, TextLook look) => MathF.Round(center - Font.Middle(look.Face, px, look.Capitals));
+
+    /// <summary>As <see cref="TextTop(float, float, TextLook)"/>, for text a screen sets itself with <see cref="DrawList.Text"/>.</summary>
+    public float TextTop(float center, float px, int face = 0) => TextTop(center, px, new TextLook(face, 0, false));
+
+    private void Set(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, TextLook look) =>
+        Draw.Text(text, x, y, px, color, look.Face, look.Tracking * px, look.Capitals);
 
     /// <summary>
     /// A line of text inside <paramref name="rect"/>, centred vertically. Text that is too long ends in "..." where
@@ -441,30 +538,40 @@ public sealed partial class Gui
     {
         if (text.IsEmpty) return;
         var px = MathF.Round(Theme.Size(style) * Unit);
-        var face = Theme.Face(style);
-        var width = Font.Width(text, px, face);
+        var look = Theme.Look(style);
+        var width = Measure(text, px, look);
         var r = Px(rect);
-        var y = MathF.Round(r.CenterY - px * 0.62f);
+        var y = TextTop(r.CenterY, px, look);
         if (width <= r.W)
         {
             var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };
-            Draw.Text(text, MathF.Round(x), y, px, color, face);
+            Set(text, MathF.Round(x), y, px, color, look);
             return;
         }
         // The longest beginning that fits together with the dots.
         const string dots = "...";
-        var room = r.W - Font.Width(dots, px, face);
+        var room = r.W - Measure(dots, px, look);
         int low = 0, high = text.Length;
         while (low < high)
         {
             var mid = (low + high + 1) / 2;
-            if (Font.Width(text[..mid], px, face) <= room) low = mid; else high = mid - 1;
+            if (Measure(text[..mid], px, look) <= room) low = mid; else high = mid - 1;
         }
         var shown = text[..low].TrimEnd();
         Draw.PushClip(r);
-        Draw.Text(shown, MathF.Round(r.X), y, px, color, face);
-        Draw.Text(dots, MathF.Round(r.X + Font.Width(shown, px, face)), y, px, color, face);
+        Set(shown, MathF.Round(r.X), y, px, color, look);
+        Set(dots, MathF.Round(r.X + Measure(shown, px, look)), y, px, color, look);
         Draw.PopClip();
+    }
+
+    /// <summary>An icon in <paramref name="color"/>, as large as fits <paramref name="rect"/> and centred in it.</summary>
+    public void Icon(Icon icon, RectF rect, Vector4 color)
+    {
+        if (icon == Ui.Icon.None) return;
+        var side = Math.Min(rect.W, rect.H);
+        var square = Px(new RectF(rect.CenterX - side / 2, rect.CenterY - side / 2, side, side));
+        // (On whole pixels: an icon's strokes are thin.)
+        Draw.Mask(Icons, new RectF(MathF.Round(square.X), MathF.Round(square.Y), MathF.Round(square.W), MathF.Round(square.H)), IconAtlas.CellOf(icon), color);
     }
 
     /// <summary>The background of a control in its current state.</summary>
@@ -474,25 +581,5 @@ public sealed partial class Gui
     private void FocusMark(RectF rect, in Interaction i)
     {
         if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Accent, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
-    }
-
-    /// <summary>
-    /// A scrollbar on <paramref name="track"/> for <paramref name="content"/> units seen through <paramref name="view"/>
-    /// units; keeps <paramref name="offset"/> in range. Dragging on the track scrolls.
-    /// </summary>
-    private void Scrollbar(uint id, RectF track, ref float offset, float content, float view)
-    {
-        var max = Math.Max(0, content - view);
-        if (max > 0)
-        {
-            var thumb = Math.Max(24, track.H * view / content);
-            if (Hit(track) && Input.PointerPressed) _active = id;
-            if (_active == id && Input.PointerDown && track.H > thumb) offset = (_pointer.Y - track.Y - thumb / 2) / (track.H - thumb) * max;
-            offset = Math.Clamp(offset, 0, max);
-            Draw.Rect(Px(track), Theme.Inset, track.W * Unit / 2);
-            var at = track.Y + (track.H - thumb) * offset / max;
-            Draw.Rect(Px(new RectF(track.X, at, track.W, thumb)), _active == id ? Theme.TextDim : Theme.ControlActive, track.W * Unit / 2);
-        }
-        else offset = 0;
     }
 }

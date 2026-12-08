@@ -12,6 +12,7 @@
     <PackageVersion Include="ppy.SDL3-CS" Version="2026.1002.1" />        <!-- MIT (SDL: zlib) -->
     <PackageVersion Include="Silk.NET.OpenGL" Version="2.22.0" />         <!-- MIT -->
     <PackageVersion Include="StbTrueTypeSharp" Version="1.26.13" />       <!-- MIT / Unlicense -->
+    <PackageVersion Include="StbImageSharp" Version="2.30.15" />          <!-- public domain (Unlicense): PNG and JPEG decoding -->
     <PackageVersion Include="System.Numerics.Tensors" Version="10.0.15" />   <!-- MIT: TensorPrimitives (vectorized span math) -->
   </ItemGroup>
   <ItemGroup Label="Analyzers">

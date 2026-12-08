@@ -36,10 +36,21 @@ internal static class AppWindow
         }
     }
 
-    /// <summary>The window with the screens. <see cref="StartOptions.Screen"/> is one of: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</summary>
+    /// <summary>The names <see cref="StartOptions.Screen"/> takes (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson,
+    /// reference:&lt;page&gt; a page). songdetails, songtones, sync, play, practice and pause are of the last song played;
+    /// tunings, tuningedit and intonation are of the first seat.</summary>
+    public static readonly string[] StartScreens =
+    [
+        "songs", "learn", "reference", "settings", "details", "studio", "tuner", "tunings", "tuningedit", "intonation", "profiles", "gear",
+        "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause", "folder",
+    ];
+
+    /// <summary>The window with the screens, starting on <see cref="StartOptions.Screen"/> (one of <see cref="StartScreens"/>) instead of the main menu.</summary>
     public static void Run(AppHost app, StartOptions options)
     {
         var startScreen = options.Screen;
+        if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
+            throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
         using var window = new GameWindow("Fretbuzz", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
@@ -47,7 +58,9 @@ internal static class AppWindow
         ui.Strings.Add(Texts.English);
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
-        ui.Clipboard = static () => GameWindow.ClipboardText;
+        UiAssets.Load(window.Renderer, ui);
+        ui.Clipboard = new WindowClipboard();
+        ui.Animate = !options.TakesPictures;
         var screens = new ScreenStack();
         var pcKeys = new Keyboard.PcKeyboard();
         var events = new Events(ui.Input, pcKeys)
@@ -55,7 +68,11 @@ internal static class AppWindow
             IgnorePointer = options.TakesPictures,
         };
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek };
+        var art = new AlbumArt(app.Songs, app.Settings.Paths.ArtDirectory, window.Renderer) { Immediate = options.TakesPictures };
+        var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
+        themes.Update(app.Settings.Machine.Theme, 0);
+        ui.Theme = themes.Current;
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes, Art = art };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
@@ -78,7 +95,15 @@ internal static class AppWindow
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen == "studio") screens.Push(new StudioScreen(shell));
-        if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
+        if (startScreen == "folder") // (the folder browser, for its still)
+             screens.Push(new FolderScreen(shell, shell.T("record.folder.browse"), shell.App.Settings.Machine.RecordingFolder, _ => { }));
+        if (startScreen is "tuner" or "tunings" or "tuningedit" or "intonation") screens.Push(new TunerScreen(shell));
+        if (startScreen is "tunings" or "tuningedit" or "intonation" && app.Settings.Roster.Seats is [var first, ..])
+        {
+            if (startScreen == "tunings") Panels.Pickers.Tuning(shell, first.Gear.Id, sameInstrument: false);
+            if (startScreen == "tuningedit") screens.Push(new TuningEditScreen(shell, first.Gear.Id, app.Settings.Machine.TuningOf(first.Gear), editing: false));
+            if (startScreen == "intonation") screens.Push(new IntonationScreen(shell, 0));
+        }
         if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
         if (startScreen == "gear") screens.Push(new GearScreen(shell));
         if (startScreen == "look")
@@ -99,7 +124,10 @@ internal static class AppWindow
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
             screens.Push(new SetupScreen(shell));
-        var openLast = startScreen is "play" or "practice";
+        // (A practice run opens paused: that is the pause screen.)
+        var openLast = startScreen is "play" or "practice" or "pause";
+        var tonesOfLast = startScreen == "songtones";
+        SongLoad? tonesLoad = null;
         var detailsOfLast = startScreen == "songdetails";
         var syncOfLast = startScreen == "sync";
 
@@ -116,10 +144,10 @@ internal static class AppWindow
         var fullscreen = false;
         IReadOnlyList<int>? namedStrings = null; // the open strings the hint bar's names are for
         string[]? stringNames = null;
-        var background = ui.Theme.Background;
-        AppLoop.Run(options, window, keys, new Vector3(background.X, background.Y, background.Z), app.Update, dt =>
+        AppLoop.Run(options, window, keys, () => new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), app.Update, dt =>
         {
             app.Update();
+            art.Update();
             shell.Update(dt);
             notices.Update();
             var machine = app.Settings.Machine;
@@ -132,13 +160,24 @@ internal static class AppWindow
             if (openLast && shell.LastSong is { } last)
             {
                 openLast = false;
-                shell.Open(last, practice: startScreen == "practice");
+                shell.Open(last, practice: startScreen is "practice" or "pause");
             }
 
             if (detailsOfLast && shell.LastSong is { } shown)
             {
                 detailsOfLast = false;
                 screens.Push(new SongDetailsScreen(shell, shown, app.LoadSong(shown)));
+            }
+
+            if (tonesOfLast && shell.LastSong is { } toned)
+            {
+                tonesLoad ??= app.LoadSong(toned);
+                if (tonesLoad.Finished(out var song, out _))
+                {
+                    tonesOfLast = false;
+                    screens.Push(new SongsScreen(shell));
+                    screens.Push(new SongTonesScreen(shell, toned, song, song is { Parts: [var part, ..] } ? [part] : []));
+                }
             }
 
             if (syncOfLast && shell.LastSong is { } synced)
@@ -155,7 +194,7 @@ internal static class AppWindow
             shell.InstrumentsBusy = false;
             var seconds = Environment.TickCount64 / 1000.0;
             if (!listen) wake.Rest(seconds);
-            else if (ui.Input.KeyPressed(Key.G))
+            else if (ui.Input.KeyPressed(Key.G, KeyMods.None) && !ui.AcceptsText)
             {
                 wake.Toggle(seconds);
                 ui.Toast(ui.Strings[wake.Awake ? "toast.guitar.awake" : "toast.guitar.asleep"], ToastKind.Info, wake.Awake ? 3 : 6);
@@ -189,7 +228,8 @@ internal static class AppWindow
             var palette = app.Settings.Roster.Seats.Count == 0 ? ShellContext.PaletteOf(app.Settings.Profiles[0]) : StringPalette.Standard;
             foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
-            if (!ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = ui.Theme with { Strings = palette };
+            // The theme is live: another one chosen, or its file saved, shows in this frame.
+            if (themes.Update(app.Settings.Machine.Theme, dt) || !ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = themes.Current with { Strings = palette };
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);
             if (asleep)
@@ -199,13 +239,25 @@ internal static class AppWindow
                 ui.TextIn(bar, ui.Strings["guitar.asleep"], ui.Theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.End();
-            window.TextInput = ui.WantsText; // characters only while a text field is typed into
+            window.TextInput = ui.AcceptsText; // characters only at a text field
+            if (ui.WantsText)
+            {
+                var px = (float)Math.Max(1, window.Size.W) / w;
+                window.SetTextArea(ui.TextArea.X * px, ui.TextArea.Y * px, ui.TextArea.W * px, ui.TextArea.H * px);
+            }
             renderer.Draw(ui.Draw, w, h);
         }, () => shell.Quit || stills is { Done: true }, stills is null ? null : stills.Next);
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
+        UiAssets.Release(window.Renderer, ui);
+        art.Release();
         foreach (var guitar in guitars) guitar.Dispose();
+    }
+
+    private sealed class WindowClipboard : IClipboard
+    {
+        public string Text { get => GameWindow.ClipboardText; set => GameWindow.ClipboardText = value; }
     }
 
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>

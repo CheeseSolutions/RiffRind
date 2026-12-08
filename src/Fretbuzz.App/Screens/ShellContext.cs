@@ -39,6 +39,10 @@ internal sealed class ShellContext
     public ScreenStack Screens { get; }
     public GameWindow Window { get; }
     public Font Font { get; }
+    /// <summary>The songs' covers.</summary>
+    public required AlbumArt Art { get; init; }
+    /// <summary>The themes to choose from; the chosen one is <see cref="MachineSettings.Theme"/>.</summary>
+    public required ThemeLibrary Themes { get; init; }
     /// <summary>Key presses with the time they happened (latency tests tap with a key).</summary>
     public KeyTimes Keys { get; }
     /// <summary>The computer's keyboard as a note device.</summary>
@@ -70,6 +74,14 @@ internal sealed class ShellContext
     /// <summary>An instrument's name on screen.</summary>
     public string Name(Music.Instrument instrument) => T("instrument." + instrument.Id);
     /// <summary>A part's role on screen ("Lead", "Rhythm"...).</summary>
+    /// <summary>
+    /// Asks before something is deleted or lost: <paramref name="title"/> says what happens ("Delete the profile
+    /// Anna?"), <paramref name="body"/> what goes with it, <paramref name="deed"/> names the button that does it.
+    /// </summary>
+    public void Confirm(string title, string body, string deed, Action confirmed) => Screens.Push(new ConfirmScreen(this, title, body, deed, confirmed));
+
+    /// <summary>What a song's file format is called ("Guitar Pro" for <see cref="Songs.SongInfo.Format"/> "guitarpro").</summary>
+    public string FormatName(string format) => T("format." + format);
     public string Name(Songs.PartRole role) => T("role." + role.ToString().ToLowerInvariant());
     /// <summary>The instruments' names in the order of <see cref="Music.Instrument"/>, for a choice.</summary>
     public string[] InstrumentNames => [.. Music.Instrument.All.Select(Name)];

@@ -62,16 +62,16 @@ internal sealed class TuneUpScreen : IScreen
     {
         if (active) _shell.InstrumentsBusy = true;
         var theme = ui.Theme;
+        ui.PageHeader(_shell.T("tuneup.title"));
         var content = ui.Page;
         var count = _needs.Count;
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);
         var total = column * count + 24 * (count - 1);
         var left = content.X + (content.W - total) / 2;
         var footer = theme.RowHeight + theme.Gap;
-        var head = theme.TitleSize * 1.5f + theme.SmallSize * 1.6f;
+        var head = theme.SmallSize * 1.6f;
 
         ui.BeginPanel(new RectF(left, content.Y, total, head));
-        ui.Label(_shell.T("tuneup.title"), TextStyle.Title);
         ui.Label(_shell.T("tuneup.help"), TextStyle.Small, dim: true);
         ui.EndPanel();
         var all = true;

@@ -23,7 +23,11 @@ public sealed unsafe class GameWindow : IDisposable
     public static long TicksNs => (long)SDL_GetTicksNS();
 
     /// <summary>The text on the system clipboard (empty if there is none).</summary>
-    public static string ClipboardText => SDL_GetClipboardText() ?? "";
+    public static string ClipboardText
+    {
+        get => SDL_GetClipboardText() ?? "";
+        set => SDL_SetClipboardText(value);
+    }
 
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
     /// <param name="hidden">Never shown: a graphics context for drawing into <see cref="RenderTarget"/>s (tools).</param>
@@ -108,6 +112,9 @@ public sealed unsafe class GameWindow : IDisposable
                     text = text[used..];
                 }
                 break;
+            case SDL_EventType.SDL_EVENT_TEXT_EDITING:
+                handler.Handle(new InputEvent { Kind = InputKind.Composition, Text = e.edit.GetText() ?? "", TimeNs = (long)e.edit.timestamp });
+                break;
             case SDL_EventType.SDL_EVENT_KEY_DOWN:
             case SDL_EventType.SDL_EVENT_KEY_UP:
                 var mod = e.key.mod;
@@ -138,6 +145,17 @@ public sealed unsafe class GameWindow : IDisposable
         }
     }
     private bool _textInput;
+
+    /// <summary>Where text is typed, in the window's logical units: an input method puts its window beside it.</summary>
+    public void SetTextArea(float x, float y, float width, float height)
+    {
+        var area = (X: (int)x, Y: (int)y, W: Math.Max(1, (int)width), H: Math.Max(1, (int)height));
+        if (area == _textArea) return;
+        _textArea = area;
+        var rect = new SDL_Rect { x = area.X, y = area.Y, w = area.W, h = area.H };
+        SDL_SetTextInputArea(_window, &rect, 0);
+    }
+    private (int X, int Y, int W, int H) _textArea;
 
     /// <summary>SDL's scancodes are USB usage ids: letters from 4, digits 1..9, 0 from 30, punctuation as listed.</summary>
     private static Scan Map(SDL_Scancode s) => (int)s switch

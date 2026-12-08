@@ -16,16 +16,12 @@ namespace Fretbuzz.App.Screens.Keyboard;
 /// </summary>
 internal sealed class KeyboardLookScreen : IScreen
 {
-    private static readonly NavHint[] Hints =
-    [
-        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
-    ];
     /// <summary>A passage alone is shown from this long before it, for this long (seconds).</summary>
     private const double LeadIn = 1.5, Shown = 7.5;
 
     private readonly ShellContext _shell;
     private readonly string _profileId;
-    private readonly string? _gearId;
+    private readonly string? _gearId, _asked;
     private readonly KeyboardViewsPanel _views;
     private readonly string[] _passages, _sizes;
     private Chart? _chart;
@@ -36,7 +32,8 @@ internal sealed class KeyboardLookScreen : IScreen
     /// <param name="gearId">The keyboard whose keys are shown (the computer's letters); null: none in particular.</param>
     public KeyboardLookScreen(ShellContext shell, string profileId, string? gearId)
     {
-        (_shell, _profileId, _gearId) = (shell, profileId, gearId);
+        (_shell, _profileId, _asked) = (shell, profileId, gearId);
+        _gearId = Panels.InstrumentUi.LookGear(InstrumentKind.Keyboard, shell, profileId, gearId);
         _views = new KeyboardViewsPanel(shell);
         _passages = [shell.T("look.passage.all"), .. KeyboardDemo.Scenes.Select(s => shell.T("keyslook.passage." + s.Id))];
         _sizes = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
@@ -65,10 +62,9 @@ internal sealed class KeyboardLookScreen : IScreen
         if (_passage > 0) (from, to) = (KeyboardDemo.Scenes[_passage - 1].Start - LeadIn, KeyboardDemo.Scenes[_passage - 1].Start - LeadIn + Shown);
         if (double.IsNaN(_time) || _time < from || _time >= to) _time = from;
 
-        var content = ui.Page;
-        var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 340, 480));
-        ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
-        ui.Label(_shell.T("keyslook.title"), TextStyle.Title);
+        Panels.InstrumentUi.LookHeader(ui, _shell, InstrumentKind.Keyboard, _profileId, _asked);
+        var (side, preview) = ui.Split(0.36f, 340, 480);
+        ui.BeginPanel(side);
         ui.FocusByDefault();
         if (ui.Choice(_shell.T("look.passage"), ref _passage, _passages)) _time = double.NaN;
         ui.Space(8);
@@ -76,24 +72,26 @@ internal sealed class KeyboardLookScreen : IScreen
         var view = profile.View;
         var keys = view.Keyboard;
         void Set(KeyboardViewSettings changed) => settings.Set(profile with { View = view with { Keyboard = changed } });
+        ui.BeginGroup(_shell.T("keyslook.group.hands"));
         var hands = keys.GhostHands;
         if (ui.Toggle(_shell.T("keyslook.hands"), ref hands)) Set(keys with { GhostHands = hands });
         var numbers = keys.FingerNumbers;
         if (ui.Toggle(_shell.T("look.fingernumbers"), ref numbers)) Set(keys with { FingerNumbers = numbers });
         var size = (int)(profile.Hand ?? HandSize.Medium);
         if (ui.Dropdown(_shell.T("look.reach"), ref size, _sizes)) settings.Set(profile with { Hand = (HandSize)size });
-        ui.Paragraph(_shell.T("keyslook.hands.help"), TextStyle.Small, dim: true);
-        ui.Space(8);
+        ui.Note(_shell.T("keyslook.hands.help"));
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("keyslook.group.labels"));
         var octaves = keys.OctaveNames;
         if (ui.Toggle(_shell.T("keyslook.octaves"), ref octaves)) Set(keys with { OctaveNames = octaves });
         var letters = keys.KeyLetters;
         if (ui.Toggle(_shell.T("keyslook.letters"), ref letters)) Set(keys with { KeyLetters = letters });
+        ui.EndGroup();
         ui.EndPanel();
 
-        var preview = new RectF(content.X + leftWidth + 24, content.Y, content.W - leftWidth - 24, content.H);
         _views.Draw(ui, ui.Px(preview), _chart, _time, profile, gear);
 
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Form);
         if (active && ui.Back()) _shell.Screens.Pop();
     }
 }

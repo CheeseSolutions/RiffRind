@@ -29,7 +29,7 @@ public sealed partial class Gui
         var layout = new FretboardLayout(area, neck, strings, frets, mirrored, lowStringOnTop, gap, peg, staggered);
 
         var wood = Disabled ? Theme.Inset : Theme.Control;
-        var wire = Disabled ? Theme.Control : Theme.TextDisabled;
+        var wire = Disabled ? Theme.Control : Theme.TextDim;
         var headstock = mirrored ? new RectF(neck.Right - 6, area.Y - 4, head + 6, area.H + 8) : new RectF(area.X, area.Y - 4, head + 6, area.H + 8);
         Draw.Rect(Px(headstock), Theme.Inset, Math.Min(gap * 0.6f, 14) * Unit);
         Draw.Rect(Px(neck), wood);
@@ -45,7 +45,7 @@ public sealed partial class Gui
             foreach (var y in ys)
             {
                 var r = Px(new RectF(x - dot / 2, y - dot / 2, dot, dot));
-                Draw.Rect(r, Theme.Inset, r.W / 2);
+                Draw.Rect(r, Disabled ? Theme.Inset : Theme.Border, r.W / 2);
             }
         }
 
@@ -67,6 +67,9 @@ public sealed partial class Gui
     /// and puts a glow around it; <paramref name="ringing"/> (0–1) widens the glow, as if it were sounding. The
     /// colour's alpha scales the whole string (lower it to push strings back).
     /// </summary>
+    /// <summary>How strongly a string that isn't lit shows its colour: plain to see on the board, the lit one still stands out.</summary>
+    private const float StringAtRest = 0.75f;
+
     public void FretboardString(in FretboardLayout layout, int s, Vector4 color, float lit = 0, float ringing = 0)
     {
         var y = layout.StringY(s);
@@ -81,7 +84,7 @@ public sealed partial class Gui
             Draw.Rect(g, color with { W = color.W * 0.3f * lit }, g.H / 2);
         }
         var r = Px(new RectF(a, y - thick / 2, b - a, thick));
-        Draw.Rect(r with { H = MathF.Max(1, r.H) }, color with { W = color.W * (0.35f + 0.65f * lit) });
+        Draw.Rect(r with { H = MathF.Max(1, r.H) }, color with { W = color.W * (StringAtRest + (1 - StringAtRest) * lit) });
     }
 
     /// <summary>
@@ -99,9 +102,9 @@ public sealed partial class Gui
         else
         {
             Draw.Rect(px, Theme.Surface, px.W / 2);
-            Draw.Border(px, color with { W = 0.6f }, MathF.Max(1, MathF.Round(1.5f * Unit)), px.W / 2);
+            Draw.Border(px, color, MathF.Max(1, MathF.Round(1.5f * Unit)), px.W / 2);
         }
-        TextIn(cell, name, lit ? Theme.Background : Theme.TextDim, TextStyle.Small, Align.Center);
+        TextIn(cell, name, lit ? Theme.Background : Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small, Align.Center);
         if (mark.IsEmpty) return;
         TextIn(layout.MarkCell(s), mark, markColor, TextStyle.Body, Align.Center);
     }

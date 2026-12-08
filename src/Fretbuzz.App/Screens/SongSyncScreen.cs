@@ -134,7 +134,7 @@ internal sealed class SongSyncScreen : IScreen
         if (ui.Slider(T("pause.position"), ref at, 0, Math.Max(duration, 0.01f), 0.5f, 2, text[..n])) edit.Seek(at);
         var click = edit.Click;
         if (ui.Toggle(T("sync.click"), ref click)) edit.Click = click;
-        if (ui.Button(T("sync.remove"))) edit.RemoveAudio();
+        if (ui.Button(T("sync.remove"))) _shell.Confirm(T("sync.remove.ask"), T("sync.remove.lost"), T("sync.remove"), edit.RemoveAudio);
         ui.EndDisabled();
         if (ui.Button(T("sync.done"))) leave = true;
         ui.EndRow();
@@ -170,7 +170,7 @@ internal sealed class SongSyncScreen : IScreen
         if (ui.Button(_removeLabel)) edit.RemovePoint(bar);
         ui.EndDisabled();
         ui.BeginDisabled(edit.Map.IsIdentity);
-        if (ui.Button(T("sync.clear"))) edit.Clear();
+        if (ui.Button(T("sync.clear"))) _shell.Confirm(T("sync.clear.ask"), T("sync.clear.lost"), T("sync.clear"), edit.Clear);
         ui.EndDisabled();
         ui.EndDisabled();
         ui.EndRow();

@@ -17,9 +17,10 @@ public sealed partial class Gui
     /// Confirm or a click picks and Back closes. Left and Right step through the options without opening it, as a
     /// <see cref="Choice"/> does. True when it changed.
     /// </summary>
-    public bool Dropdown(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
+    public bool Dropdown(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options) => DropdownIn(Reserve(), label, ref index, options);
+
+    private bool DropdownIn(RectF rect, ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
     {
-        var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
         var area = SettingRow(rect, label, i);
@@ -53,12 +54,12 @@ public sealed partial class Gui
         else
         {
             var step = 0;
-            if (i.Focused)
+            if (i.Focused && !Current.Tools) // (beside tools, Left and Right lead to them)
             {
                 if (Input.Take(NavAction.Left)) step--;
                 if (Input.Take(NavAction.Right)) step++;
             }
-            if (step != 0 && count > 1) index = ((index + step) % count + count) % count;
+            if (step != 0 && count > 1) index = Around(index, step, count);
             if (i.Activated && count > 0) OpenPopup(id, area, rect, index, options);
         }
 
@@ -112,7 +113,7 @@ public sealed partial class Gui
         var inside = Input.PointerInside && _popupRect.Contains(_pointer.X, _pointer.Y);
         if (inside && Input.Wheel != 0)
         {
-            _popupFirst = Math.Clamp(_popupFirst - (int)MathF.Round(Input.Wheel), 0, Math.Max(0, count - _popupVisible));
+            _popupFirst = Math.Clamp(_popupFirst - (int)MathF.Round(Input.Wheel * WheelRows), 0, Math.Max(0, count - _popupVisible));
             Input.Wheel = 0;
         }
 

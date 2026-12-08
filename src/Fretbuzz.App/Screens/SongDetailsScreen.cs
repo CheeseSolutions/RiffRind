@@ -18,7 +18,6 @@ namespace Fretbuzz.App.Screens;
 /// </summary>
 internal sealed class SongDetailsScreen : IScreen
 {
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly ShellContext _shell;
     private readonly LibraryEntry _entry;
@@ -42,7 +41,7 @@ internal sealed class SongDetailsScreen : IScreen
         _entry = entry;
         _title = ShellContext.TitleOf(entry);
         var album = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year}) · " : $"{entry.Album} · ";
-        _subtitle = $"{album}{entry.Format} · {Path.GetFileName(entry.Path)}";
+        _subtitle = $"{album}{shell.FormatName(entry.Format)} · {Path.GetFileName(entry.Path)}";
     }
 
     private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
@@ -50,9 +49,9 @@ internal sealed class SongDetailsScreen : IScreen
     public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
+        ui.PageHeader(_title);
         var column = ui.Column(900);
         ui.BeginPanel(column);
-        ui.Label(_title, TextStyle.Title);
         ui.Label(_subtitle, TextStyle.Small, dim: true);
         ui.Space(4);
         if (_song is { } song)
@@ -73,7 +72,7 @@ internal sealed class SongDetailsScreen : IScreen
         else if (_error is not null) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), $"{T("songs.failed")}: {_error}", ui.Theme.Bad);
         else ui.Label(T("songs.loading"), dim: true);
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.Read);
         if (active && (ui.Back() || ui.Input.Take(NavAction.Confirm))) _shell.Screens.Pop();
     }
 

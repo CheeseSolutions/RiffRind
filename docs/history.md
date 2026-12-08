@@ -113,3 +113,23 @@ fretting hand when it comes into the picture, the demo shows the dive and the di
 and on the highway the bar is a teal gauge on the floor beside the played frets (notes and tails no longer move with
 it). Seen by the user in the look screen's technique cycle; the gauge in stills only on Claude's side, nothing
 heard, not judged against a take. Open: the bar's position at the hand ("we can deal with that later"), GP3 bars.
+
+**UI face-lift, first half** (branch `ui-facelift`, 2026-12-08, unmerged; `docs/ui-facelift.md`). Built: a contact
+sheet of every menu screen (`scripts/screens.sh`), text fields that edit as a system's own (selection, words,
+clipboard, undo, the pointer, IME drawn), one scrolling rule, a draw list with gradients, shadows, lines, arcs and
+picture parts, PNG loading, 66 Lucide icons in one atlas, glyphs for Latin Extended-A, and the theme as live JSON
+files with every menu colour a token. Three mockup directions were published for the user to pick from. The screens
+themselves look as before: the restyle waits for the pick. Seen in stills only, on Claude's side; nothing was tried
+by hand (mouse feel, IME, clipboard on Windows and macOS, high-DPI).
+
+**UI face-lift, round 2** (branch `ui-facelift`, 2026-12-08, unmerged; `docs/ui-facelift.md` "Round 2"). After the
+user's screen-by-screen review: value, link and action rows instead of wide buttons, list tools under every list of
+the user's own things, a question before every delete, tabs. Settings (test sound under Output), Gear (no "Played
+by"), Profiles (the user's order), Studio (tone list, a plus on every cable, name typed in place), Tuner (arc
+gauge), Learn (course tabs, progress, facts), Looks in groups. Seen in stills only; nothing clicked or heard.
+
+**UI face-lift, round 3** (2026-12-08, same branch; `docs/ui-facelift.md` "Round 3"). The user: the deed beside its
+thing. Tool rows (test sound and device refresh as icons by the output), long choices as dropdowns, page tabs
+(Ctrl+Tab), Songs' search over its list, Studio as Tones and Recorder (takes played back and repeated; the record
+button that could not be stopped fixed), no "Plays on", the tuner's tuning as a dropdown with its tools, one Highway
+look with instrument tabs. Stills only; the playback unheard.

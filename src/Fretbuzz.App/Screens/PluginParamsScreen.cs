@@ -52,10 +52,10 @@ internal sealed class PluginParamsScreen : IScreen
         App.Tones.Audition(_edit.Name);
         var chain = _edit.Chain;
         var index = chain.Blocks.FindIndex(b => b.Id == _block);
-        ui.BeginPanel(ui.Column(760));
         var block = index >= 0 ? chain.Blocks[index] : null;
         var instance = block is null ? null : _edit.NativeOf(block);
-        ui.Label(block is null ? "" : _edit.TitleOf(block), TextStyle.Title);
+        ui.PageHeader(block is null ? "" : _edit.TitleOf(block));
+        ui.BeginPanel(ui.Column(760));
         if (instance is null)
         {
             ui.Label(T(_edit.Scanning ? "tone.native.scanning" : "tone.plugin.missing"), dim: true);
@@ -76,7 +76,7 @@ internal sealed class PluginParamsScreen : IScreen
         ui.EndDisabled();
         if (ui.Button(T("tone.block.defaults"))) _edit.ResetParams(index);
         ui.EndRow();
-        if (_visible > 16 && ReferenceEquals(instance, _seen)) ui.TextField(T("songs.search"), _filter);
+        if (_visible > 16 && ReferenceEquals(instance, _seen)) ui.TextField(T("songs.search"), _filter, search: true);
         Refresh(instance);
         ui.BeginScroll("params", ui.Remaining);
         ui.FocusByDefault();

@@ -16,7 +16,6 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
 {
     private enum Tone { Text, Dim, Good, Warn }
     private const int MaxListed = 40;
-    private static readonly NavHint[] Hints = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
 
     private readonly List<(string Text, Tone Tone)> _engine = [], _songs = [], _plugins = [], _files = [];
     private float _age = 1;
@@ -30,43 +29,51 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
             _age = 0;
             Rebuild();
         }
+        ui.PageHeader(shell.T("details.title"));
         ui.BeginPanel(ui.Column(900));
-        ui.Label(shell.T("details.title"), TextStyle.Title);
         ui.BeginScroll("details", ui.Remaining);
 
         ui.Label(shell.T("details.engine"), TextStyle.Heading);
         Lines(ui, _engine);
         ui.FocusByDefault();
         ui.BeginDisabled(!app.Engine.IsRunning);
+        ui.BeginActions();
         if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.ResetStats();
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.songs"), TextStyle.Heading);
         Lines(ui, _songs);
         ui.BeginDisabled(app.Songs.Scanning);
+        ui.BeginActions();
         if (ui.Button(shell.T("details.songs.full")))
         {
             _keys = null;
             app.Songs.Rescan(full: true);
         }
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.plugins"), TextStyle.Heading);
         Lines(ui, _plugins);
         ui.BeginDisabled(app.NativePlugins.Scanning);
+        ui.BeginActions();
         if (ui.Button(shell.T("settings.plugins.rescan"))) app.NativePlugins.Rescan(full: true);
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.files"), TextStyle.Heading);
         Lines(ui, _files);
+        ui.BeginActions();
         if (ui.Button(shell.T("details.files.open")) && FileManager.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
+        ui.EndActions();
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
-        ui.HintBar(Hints);
+        ui.HintBar(NavHints.List);
         if (active && ui.Back()) shell.Screens.Pop();
     }
 

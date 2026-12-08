@@ -28,6 +28,8 @@ internal sealed class TunerPanel : IDisposable
     private Tuning? _chordTuning;
     private IReadOnlyList<ChordFingering> _fingerings = [];
     private double _strobe, _pulse;
+    /// <summary>How strongly the other strings show while one is being tuned.</summary>
+    private const float OtherStrings = 0.65f;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
 
@@ -68,9 +70,9 @@ internal sealed class TunerPanel : IDisposable
         var theme = ui.Theme;
         var cents = _tuner.Cents;
         _tuner.Check(_shell.Dt);
-        var color = !_tuner.Live ? theme.TextDisabled : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
-        DrawReadout(ui, ui.Reserve(104), tuning, _tuner.Chromatic, color);
-        DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
+        var color = !_tuner.Live ? theme.TextDim : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
+        DrawReadout(ui, ui.Reserve(92), tuning, _tuner.Chromatic, color);
+        DrawGauge(ui, ui.Reserve(GaugeHeight), _tuner.Live, cents, color);
         DrawStrobe(ui, ui.Reserve(36), _tuner.Live && _tuner.Reading.Refined, cents);
         ui.Space(6);
         DrawGuitar(ui, tuning, color);
@@ -116,11 +118,11 @@ internal sealed class TunerPanel : IDisposable
         var flats = !chromatic && tuning.PrefersFlats;
         var r = ui.Px(area);
         var px = MathF.Round(84 * ui.Unit);
-        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, MathF.Round(r.CenterY - px * 0.62f), px, color, 1);
+        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, ui.TextTop(r.CenterY, px, 1), px, color, 1);
         var side = new RectF(area.X + 130, area.Y, area.W - 130, area.H);
         if (!reading.HasPitch)
         {
-            ui.TextIn(side with { Y = side.Y + 22, H = 28 }, T("tuner.play"), theme.TextDim);
+            ui.TextIn(side with { Y = side.Y + 22, H = 28 }, T("tuner.play"), theme.Text);
             if (reading.Rms is > 0 and < 0.003) ui.TextIn(side with { Y = side.Y + 50, H = 22 }, T("tuner.quiet"), theme.TextDim, TextStyle.Small);
             return;
         }
@@ -135,26 +137,54 @@ internal sealed class TunerPanel : IDisposable
         ui.TextIn(side with { Y = side.Y + 72, H = 22 }, text[..n], theme.TextDim, TextStyle.Small);
     }
 
-    /// <summary>A needle on a ±50 cent scale, with the in-tune zone in the middle.</summary>
-    private static void DrawNeedle(Gui ui, RectF r, bool live, double cents, Vector4 color)
+    /// <summary>
+    /// The gauge: a needle over an arc of ±50 cents, as on a meter with its pivot below the glass. Ticks every 5
+    /// cents, the in-tune zone in the middle; without a note the needle rests at the flat end.
+    /// </summary>
+    private void DrawGauge(Gui ui, RectF r, bool live, double cents, Vector4 color)
     {
         var theme = ui.Theme;
-        float X(double c) => r.X + (float)(r.W * (Math.Clamp(c, -50, 50) + 50) / 100);
-        ui.Draw.Rect(ui.Px(r), theme.Inset, theme.Radius * ui.Unit);
-        var zone = X(-TunerSession.InTuneCents);
-        ui.Draw.Rect(ui.Px(new RectF(zone, r.Y, Math.Max(2, X(TunerSession.InTuneCents) - zone), r.H)), theme.Good with { W = 0.3f });
+        var unit = ui.Unit;
+        var box = ui.Px(r);
+        ui.Draw.Rect(box, theme.Inset, theme.Radius * unit);
+        ui.Draw.Border(box, theme.Hairline, MathF.Max(1, MathF.Round(unit)), theme.Radius * unit);
+        // The needle follows the reading like a real one: quickly, without jumping.
+        var target = live ? (float)Math.Clamp(cents, -GaugeCents, GaugeCents) : -GaugeCents;
+        _needle += (target - _needle) * (1 - MathF.Exp(-_shell.Dt * NeedleSpeed));
+        var width = MathF.Min(r.W - 2 * GaugeMargin, GaugeWidth);
+        var radius = width / 2 / MathF.Sin(GaugeHalf * MathF.PI / 180);
+        float cx = r.CenterX * unit, top = (r.Y + GaugeLabels) * unit, R = radius * unit, cy = top + R;
+        static float Angle(float c) => 90 - c * GaugeHalf / GaugeCents; // degrees, counter-clockwise from 3 o'clock: flat is left
+        (float X, float Y) At(float c, float distance)
+        {
+            var a = Angle(c) * MathF.PI / 180;
+            return (cx + MathF.Cos(a) * distance, cy - MathF.Sin(a) * distance);
+        }
+        ui.Draw.PushClip(box);
+        var line = MathF.Max(1, MathF.Round(unit));
+        ui.Draw.Arc(cx, cy, R - 4 * unit, Angle((float)TunerSession.InTuneCents), Angle(-(float)TunerSession.InTuneCents), theme.Good with { W = 0.55f }, 8 * unit);
+        ui.Draw.Arc(cx, cy, R, Angle(GaugeCents), Angle(-GaugeCents), theme.TextDim, 2 * line);
         for (var c = -50; c <= 50; c += 5)
         {
-            var length = c % 25 == 0 ? 18 : c % 10 == 0 ? 12 : 7;
-            var thick = c == 0 ? 2f : 1f;
-            ui.Draw.Rect(ui.Px(new RectF(X(c) - thick / 2, r.Bottom - length, thick, length)), theme.TextDisabled);
+            var length = (c % 25 == 0 ? 18 : c % 10 == 0 ? 12 : 7) * unit;
+            var (x0, y0) = At(c, R);
+            var (x1, y1) = At(c, R - length);
+            ui.Draw.Line(x0, y0, x1, y1, c == 0 ? theme.Text : theme.TextDim, c % 25 == 0 ? 2 * line : line);
             if (c % 25 != 0) continue;
-            var label = new RectF(Math.Clamp(X(c) - 20, r.X + 4, r.Right - 44), r.Y + 4, 40, 16);
-            ui.TextIn(label, NeedleLabels[(c + 50) / 25], theme.TextDisabled, TextStyle.Small, c == -50 ? Align.Left : c == 50 ? Align.Right : Align.Center);
+            var (lx, ly) = At(c, R + 13 * unit);
+            ui.TextIn(new RectF(lx / unit - 24, ly / unit - 9, 48, 18), NeedleLabels[(c + 50) / 25], theme.TextDim, TextStyle.Small, Align.Center);
         }
-        if (!live) return;
-        ui.Draw.Rect(ui.Px(new RectF(X(cents) - 2, r.Y + 2, 4, r.H - 4)), color, 2 * ui.Unit);
+        // The needle, from below the glass, with its shadow.
+        var (nx, ny) = At(_needle, R - 6 * unit);
+        var (bx, by) = At(_needle, R - (r.H - GaugeLabels) * unit - 20 * unit);
+        ui.Draw.Line(bx + 2 * unit, by + 3 * unit, nx + 2 * unit, ny + 3 * unit, theme.Shadow, 4 * unit);
+        ui.Draw.Line(bx, by, nx, ny, live ? color : theme.TextDisabled, 3 * unit);
+        ui.Draw.PopClip();
     }
+    private float _needle = -GaugeCents;
+    /// <summary>The scale's reach (cents), half its angle (degrees), its widest (units), the room for its labels and its sides, and how fast the needle follows (1/s).</summary>
+    private const float GaugeCents = 50, GaugeHalf = 28, GaugeWidth = 560, GaugeLabels = 34, GaugeMargin = 28, NeedleSpeed = 16;
+    public const float GaugeHeight = 140;
 
     /// <summary>
     /// The strobe: stripes drift right when sharp and left when flat, faster the further off, and stand still when
@@ -167,7 +197,7 @@ internal sealed class TunerPanel : IDisposable
         if (live) _strobe = (_strobe + Math.Clamp(cents, -50, 50) * 12 * _shell.Dt) % (2 * stripe);
         if (_strobe < 0) _strobe += 2 * stripe;
         ui.Draw.Rect(ui.Px(r), theme.Inset, theme.Radius * ui.Unit);
-        var color = !live ? theme.Control : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : theme.Warn;
+        var color = !live ? theme.Border : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : theme.Warn;
         ui.Draw.PushClip(ui.Px(r));
         for (var x = r.X - 2 * stripe + (float)_strobe; x < r.Right; x += 2 * stripe)
             ui.Draw.Rect(ui.Px(new RectF(x, r.Y, stripe, r.H)), color with { W = 0.8f });
@@ -203,7 +233,7 @@ internal sealed class TunerPanel : IDisposable
         {
             var c = theme.Strings.Color(i, n);
             if (i == active) ui.FretboardString(neck, i, c, 1, heard ? ringing : waiting * 0.6f);
-            else ui.FretboardString(neck, i, active is null ? c : c with { W = 0.5f });
+            else ui.FretboardString(neck, i, active is null ? c : c with { W = OtherStrings });
         }
         for (var i = 0; i < n; i++)
         {

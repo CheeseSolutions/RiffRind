@@ -12,6 +12,20 @@ public enum ToastKind { Info, Good, Warning, Error }
 /// <summary>An entry of the hint bar: what <see cref="Action"/> does on this screen (<see cref="Text"/> is a string table key).</summary>
 public readonly record struct NavHint(NavAction Action, string Text);
 
+/// <summary>The hint bars most screens share: a screen with keys of its own writes its own array.</summary>
+public static class NavHints
+{
+    /// <summary>A form: rows to move between, values to change, things to select.</summary>
+    public static readonly NavHint[] Form =
+    [
+        new(NavAction.Up, "ui.hint.move"), new(NavAction.Left, "ui.hint.change"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back"),
+    ];
+    /// <summary>A list to choose from.</summary>
+    public static readonly NavHint[] List = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Confirm, "ui.hint.select"), new(NavAction.Back, "ui.hint.back")];
+    /// <summary>Something to read.</summary>
+    public static readonly NavHint[] Read = [new(NavAction.Up, "ui.hint.move"), new(NavAction.Back, "ui.hint.back")];
+}
+
 public sealed partial class Gui
 {
     // ---- Text ----------------------------------------------------------------------------------------------------
@@ -85,7 +99,7 @@ public sealed partial class Gui
     public void Separator()
     {
         var rect = Reserve(1);
-        Draw.Rect(Px(rect) with { H = MathF.Max(1, MathF.Round(Unit)) }, Theme.Control);
+        Draw.Rect(Px(rect) with { H = Line }, Theme.Hairline);
     }
 
     // ---- Controls ------------------------------------------------------------------------------------------------
@@ -94,35 +108,177 @@ public sealed partial class Gui
     /// A button; true in the frame it is activated. <paramref name="primary"/>: the one thing a screen is there for
     /// (Play, Start, Next), filled in the accent colour; at most one per screen.
     /// </summary>
-    public bool Button(ReadOnlySpan<char> label, bool primary = false)
+    /// <param name="danger">It deletes or loses something: red type, and at the far end of a row of actions.</param>
+    public bool Button(ReadOnlySpan<char> label, bool primary = false, bool danger = false)
     {
-        var rect = Reserve();
+        var rect = ReserveAction(MathF.Ceiling(TextWidth(Visible(label), primary ? TextStyle.Heading : TextStyle.Body)) + 2 * ActionPadding, danger);
         var i = Interact(Id(label), rect);
         if (primary && !Disabled)
         {
             var accent = Theme.Accent;
-            var fill = i.Held ? Vector4.Lerp(accent, Theme.Background, 0.25f) : i.Hovered || (i.Focused && FocusVisible) ? Vector4.Lerp(accent, Theme.Text, 0.18f) : Vector4.Lerp(accent, Theme.Background, 0.12f);
-            Draw.Rect(Px(rect), fill, Theme.Radius * Unit);
-            TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Theme.Background, TextStyle.Body, Align.Center);
+            var fill = i.Held ? Vector4.Lerp(accent, Theme.Background, 0.25f) : i.Hovered || (i.Focused && FocusVisible) ? Theme.Lighter(accent, 0.08f) : Vector4.Lerp(accent, Theme.Background, 0.18f);
+            Draw.Shadow(Px(rect), accent with { W = 0.35f }, Theme.Radius * Unit, blur: 10 * Unit, dy: 4 * Unit);
+            Draw.Gradient(Px(rect), Theme.Lighter(fill, 0.1f), fill, Theme.Radius * Unit);
+            TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Theme.OnAccent, TextStyle.Heading, Align.Center);
             if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Text, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
             return i.Activated;
         }
-        Draw.Rect(Px(rect), Fill(i), Theme.Radius * Unit);
-        TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Center);
+        ControlBox(rect, i);
+        TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text, TextStyle.Body, Align.Center);
         FocusMark(rect, i);
         return i.Activated;
     }
 
-    /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
-    private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i)
+    // ---- Actions, links and values: what a wide button used to stand for ------------------------------------------
+
+    /// <summary>
+    /// Starts a row of actions in the column: the buttons put into it are as wide as their words, from the left, the
+    /// one a screen is there for first; a destructive one (<c>danger</c>) stands apart at the right end.
+    /// </summary>
+    public void BeginActions(float height = -1)
     {
-        Draw.Rect(Px(rect), Fill(i), Theme.Radius * Unit);
+        var area = Reserve(height);
+        Push(new Layout { Area = area, Cursor = area.X, Gap = Theme.Gap, Horizontal = true, Natural = true, Scroll = Current.Scroll, View = Current.View });
+    }
+
+    public void EndActions() => Pop(horizontal: true);
+
+    /// <summary>The next place: in a row of actions <paramref name="width"/> units wide (at its end when <paramref name="atEnd"/>), else as the layout gives it.</summary>
+    private RectF ReserveAction(float width, bool atEnd)
+    {
+        if (!Current.Natural) return Reserve();
+        (_naturalWidth, _naturalAtEnd) = (Math.Max(width, ActionLeast), atEnd);
+        var rect = Reserve();
+        _naturalWidth = 0;
+        return rect;
+    }
+    private float _naturalWidth;
+    private bool _naturalAtEnd;
+    private const float ActionPadding = 18, ActionLeast = 40;
+
+    /// <summary>
+    /// A button that is its icon: in a row of actions a square, else the place the layout gives. <paramref name="name"/>
+    /// says what it does (its id; what a screen reader or a tooltip would say). True in the frame it is activated.
+    /// </summary>
+    public bool IconButton(Icon icon, ReadOnlySpan<char> name, bool danger = false) => IconButton(ReserveAction(Theme.RowHeight, danger), icon, name, danger);
+
+    /// <summary>An icon button at <paramref name="rect"/>.</summary>
+    public bool IconButton(RectF rect, Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    {
+        var i = Interact(Id(name), rect);
+        ControlBox(rect, i);
+        var size = MathF.Min(IconButtonGlyph, MathF.Min(rect.W, rect.H) - 8);
+        Icon(icon, new RectF(rect.CenterX - size / 2, rect.CenterY - size / 2, size, size), Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text);
+        FocusMark(rect, i);
+        return i.Activated;
+    }
+    private const float IconButtonGlyph = 20;
+
+    /// <summary>
+    /// The tools under a list of things the user owns, the same everywhere: add, copy, move up and down, and delete
+    /// at the far end. <paramref name="shown"/> are the ones this list has, <paramref name="enabled"/> the ones that
+    /// apply to the chosen row now. Returns the one pressed (<see cref="ListTool.None"/>: none).
+    /// </summary>
+    public ListTool ListTools(ListTool shown, ListTool enabled)
+    {
+        var pressed = ListTool.None;
+        BeginActions();
+        Tool(ListTool.Add, Ui.Icon.Plus, "list.add");
+        Tool(ListTool.Copy, Ui.Icon.Copy, "list.copy");
+        Tool(ListTool.Edit, Ui.Icon.Pencil, "list.edit");
+        Tool(ListTool.Up, Ui.Icon.ChevronUp, "list.up");
+        Tool(ListTool.Down, Ui.Icon.ChevronDown, "list.down");
+        Tool(ListTool.Star, Ui.Icon.Star, "list.star");
+        Tool(ListTool.Delete, Ui.Icon.Trash2, "list.delete");
+        EndActions();
+        return pressed;
+
+        void Tool(ListTool tool, Icon icon, string name)
+        {
+            if ((shown & tool) == 0) return;
+            BeginDisabled((enabled & tool) == 0);
+            if (IconButton(icon, name, danger: tool == ListTool.Delete)) pressed = tool;
+            EndDisabled();
+        }
+    }
+
+    /// <summary>
+    /// A setting whose value is chosen somewhere else (a list of its own): the label, the value as it is now and an
+    /// arrow. True when it is activated: open that place.
+    /// </summary>
+    public bool ValueRow(ReadOnlySpan<char> label, ReadOnlySpan<char> value)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var area = SettingRow(rect, label, i);
+        TextIn(area with { W = area.W - RowArrow - 6 }, value, Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Right);
+        Icon(Ui.Icon.ChevronRight, new RectF(area.Right - RowArrow, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.TextDim);
+        return i.Activated;
+    }
+
+    /// <summary>
+    /// A row that does something: what it is about on the left, the deed as a button of its words' width on the
+    /// right (the whole row is the button). True when it is activated.
+    /// </summary>
+    public bool ActionRow(ReadOnlySpan<char> label, ReadOnlySpan<char> action, bool danger = false)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var width = MathF.Ceiling(TextWidth(action)) + 2 * ActionPadding;
+        var area = SettingRow(rect, label, i, width);
+        var box = new RectF(area.Right - width, area.CenterY - SegmentHeight / 2, width, SegmentHeight);
+        Draw.Rect(Px(box), i.Held ? Theme.ControlActive : Theme.ControlHover, Theme.Radius * Unit);
+        Draw.Border(Px(box), Theme.Border, Line, Theme.Radius * Unit);
+        TextIn(box, action, Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text, TextStyle.Body, Align.Center);
+        return i.Activated;
+    }
+
+    /// <summary>A row that leads to another screen: its name and an arrow. True when it is activated.</summary>
+    public bool LinkRow(ReadOnlySpan<char> label)
+    {
+        var rect = Reserve();
+        var i = Interact(Id(label), rect);
+        var area = SettingRow(rect, label, i, RowArrow);
+        Icon(Ui.Icon.ChevronRight, new RectF(area.Right - RowArrow, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.TextDim);
+        return i.Activated;
+    }
+    private const float RowArrow = 18;
+
+    /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
+    /// <param name="valueWidth">How wide the value is when it is a small one (a switch): the label gets the rest. 0: the row's two columns.</param>
+    private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i, float valueWidth = 0)
+    {
+        if (Current.Flat)
+        {
+            var r = Px(rect);
+            if (i.Held || i.Hovered || (i.Focused && FocusVisible)) Draw.Rect(r, Fill(i));
+            Draw.Rect(new RectF(r.X, r.Y, r.W, Line), Theme.Hairline);
+        }
+        else ControlBox(rect, i);
+        var (name, value) = RowColumns(rect);
+        if (valueWidth > 0 && valueWidth < value.W)
+        {
+            name = name with { W = name.W + value.W - valueWidth };
+            value = new RectF(value.Right - valueWidth, value.Y, valueWidth, value.H);
+        }
+        TextIn(name, Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
+        FocusMark(rect, i);
+        return value;
+    }
+
+    /// <summary>
+    /// The two columns of a row: its label's and its value's. Everything that is a row uses these (settings, meters),
+    /// so labels start under each other and values too.
+    /// </summary>
+    private (RectF Label, RectF Value) RowColumns(RectF rect)
+    {
         var inner = rect.Inset(Theme.Padding, 0);
         var split = MathF.Round(inner.W * 0.42f);
-        TextIn(new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
-        FocusMark(rect, i);
-        return new RectF(inner.X + split, inner.Y, inner.W - split, inner.H);
+        return (new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), new RectF(inner.X + split, inner.Y, inner.W - split, inner.H));
     }
+
+    /// <summary>The room for "On" or "Off" beside a switch.</summary>
+    private const float ToggleWordRoom = 56;
 
     /// <summary>An on/off setting; true when it changed.</summary>
     public bool Toggle(ReadOnlySpan<char> label, ref bool value)
@@ -130,10 +286,11 @@ public sealed partial class Gui
         var rect = Reserve();
         var i = Interact(Id(label), rect);
         if (i.Activated) value = !value;
-        var area = SettingRow(rect, label, i);
         float w = 44, h = 22;
+        var area = SettingRow(rect, label, i, w + ToggleWordRoom);
         var track = new RectF(area.Right - w, area.CenterY - h / 2, w, h);
         Draw.Rect(Px(track), value ? Theme.Accent : Theme.Inset, h * Unit / 2);
+        if (!value) Draw.Border(Px(track), Theme.Border, Line, h * Unit / 2);
         var knob = new RectF(value ? track.Right - h + 3 : track.X + 3, track.Y + 3, h - 6, h - 6);
         Draw.Rect(Px(knob), Disabled ? Theme.TextDisabled : Theme.Text, knob.H * Unit / 2);
         TextIn(new RectF(area.X, area.Y, area.W - w - Theme.Gap, area.H), Strings[value ? "ui.on" : "ui.off"], Disabled ? Theme.TextDisabled : Theme.TextDim, TextStyle.Body, Align.Right);
@@ -177,15 +334,13 @@ public sealed partial class Gui
         var track = new RectF(area.X, area.CenterY - 3, Math.Max(1, area.W - valueWidth - Theme.Gap), 6);
         var next = value;
         // Confirm switches to adjusting, where Up and Down change the value: for controllers without left and right.
-        if (_adjusting == id && !i.Focused) _adjusting = 0;
-        if (i.Activated && !i.ByPointer) _adjusting = _adjusting == id ? 0 : id;
+        var grabbed = Grabbed(id, i);
         if (i.Focused)
         {
-            // A controller that doesn't repeat (the guitar) moves in larger steps.
-            var move = Input.Device == NavDevice.Guitar ? Math.Max(keyStep, MathF.Round((max - min) / 24 / step) * step) : keyStep;
+            var move = KeyStep(keyStep, max - min);
             if (Input.Take(NavAction.Left)) next -= move;
             if (Input.Take(NavAction.Right)) next += move;
-            if (_adjusting == id)
+            if (grabbed)
             {
                 if (Input.Take(NavAction.Up)) next += move;
                 if (Input.Take(NavAction.Down)) next -= move;
@@ -209,24 +364,55 @@ public sealed partial class Gui
     }
 
     /// <summary>
-    /// One of a few options: Left and Right (or Confirm, or a click on an arrow) step through them, around the end.
-    /// True when it changed.
+    /// One of a few options, all shown side by side when they fit (Left and Right step through them, a click takes
+    /// one); when they are many or long, a <see cref="Dropdown"/>. True when it changed.
     /// </summary>
     public bool Choice(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
     {
         var rect = Reserve();
+        var count = options.Count;
+        // A few short options are all shown, the chosen one lit: a click takes the one under it. More, or longer
+        // ones, are a list to pick from: every option is seen before one is taken.
+        var total = 2 * SegmentInset;
+        if (count is >= 2 and <= MaxSegments)
+            for (var k = 0; k < count; k++) total += MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding;
+        if (count > MaxSegments || (count >= 2 && total > RowColumns(rect).Value.W)) return DropdownIn(rect, label, ref index, options);
         var i = Interact(Id(label), rect);
         var area = SettingRow(rect, label, i);
-        var count = options.Count;
         var step = 0;
         if (i.Focused)
         {
             if (Input.Take(NavAction.Left)) step--;
             if (Input.Take(NavAction.Right)) step++;
         }
-        if (i.Activated) step += i.ByPointer && _pointer.X < area.CenterX ? -1 : 1;
+        if (i.Activated) step += StepOf(i, area);
         var changed = step != 0 && count > 1;
-        if (changed) index = ((index + step) % count + count) % count;
+        if (changed) index = Around(index, step, count);
+
+        if (count is >= 2 and <= MaxSegments && total <= area.W)
+        {
+            var box = new RectF(area.Right - total, area.CenterY - SegmentHeight / 2, total, SegmentHeight);
+            Draw.Rect(Px(box), Theme.Inset, Theme.Radius * Unit);
+            Draw.Border(Px(box), Theme.Border, Line, Theme.Radius * Unit);
+            var x = box.X + SegmentInset;
+            var picked = -1;
+            for (var k = 0; k < count; k++)
+            {
+                var segment = new RectF(x, box.Y + SegmentInset, MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding, box.H - 2 * SegmentInset);
+                if (i.Activated && i.ByPointer && _pointer.X >= segment.X && _pointer.X < segment.Right) picked = k;
+                if (k == index) Draw.Rect(Px(segment), Disabled ? Theme.ControlActive : Theme.Accent, MathF.Max(0, Theme.Radius - 1) * Unit);
+                TextIn(segment, options[k], Disabled ? Theme.TextDisabled : k == index ? Theme.OnAccent : Theme.Text, TextStyle.Body, Align.Center);
+                x = segment.Right;
+            }
+            if (i.Activated && i.ByPointer && count > 1)
+            {
+                // (The step of a click was taken above: the click names its option instead; one beside them steps on.)
+                var before = Around(index, -step, count);
+                index = picked >= 0 ? picked : index;
+                return index != before;
+            }
+            return changed;
+        }
 
         var color = Disabled ? Theme.TextDisabled : Theme.TextDim;
         const float arrow = 24;
@@ -237,55 +423,205 @@ public sealed partial class Gui
         return changed;
     }
 
-    /// <summary>Reads the system clipboard, for pasting into a text field with Ctrl+V (null: no pasting).</summary>
-    public Func<string>? Clipboard { get; set; }
+    /// <summary>A choice shows its options side by side when there are at most this many and they fit; their box and padding.</summary>
+    private const int MaxSegments = 5;
+    private const float SegmentHeight = 30, SegmentPadding = 14, SegmentInset = 3;
+
+    /// <summary>The system clipboard, for copying out of a text field and pasting into it (null: neither).</summary>
+    public IClipboard? Clipboard { get; set; }
+
+    /// <summary>The caret shows for half of this (seconds), then hides for the other half.</summary>
+    private const float CaretBlinkSeconds = 1.06f;
+    private const float SearchIconRoom = 36;
+    private const float TextBoxHeight = 28, TextBoxRadius = 4, TextBoxPadding = 8, CaretWidth = 1.5f, CaretHeight = 18;
 
     /// <summary>
-    /// A line of text to edit. Enter or a click starts typing (Space doesn't: it is a character); Enter, Escape or leaving the field ends it. Ctrl+V pastes. True
-    /// when the text changed.
+    /// A line of text to edit, as a system's own text box edits one (<see cref="TextBuffer"/> has the rules):
+    /// <list type="bullet">
+    /// <item>A click starts typing with the caret where it was clicked; dragging selects, a double-click selects a
+    /// word, a triple-click everything. Enter or a typed character starts with everything selected. (Space doesn't
+    /// start: it presses buttons, and its character can arrive frames after the key.)</item>
+    /// <item>Arrows, Home and End move, with Shift they select, with Ctrl the arrows and the erasing keys go by a
+    /// word. Ctrl+A, C, X, V, Z and Y (or Shift+Z) do what they do everywhere (Command on a Mac).</item>
+    /// <item>Enter or leaving the field ends typing; Escape ends it with the text as it was.</item>
+    /// </list>
+    /// <paramref name="placeholder"/> shows while the field is empty. A <paramref name="search"/> field is the
+    /// screen's search: Ctrl+F goes to it from anywhere on the screen. True when the text changed.
     /// </summary>
-    public bool TextField(ReadOnlySpan<char> label, TextBuffer text)
+    public bool TextField(ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder = default, bool search = false) =>
+        TextBox(Reserve(), label, text, placeholder, search, alone: false);
+
+    /// <summary>
+    /// A screen's search field on its own at <paramref name="rect"/> (a page's header): a magnifier, the placeholder,
+    /// no label beside it (<paramref name="label"/> names it). Ctrl+F goes to it. True when the text changed.
+    /// </summary>
+    public bool SearchField(RectF rect, ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder) =>
+        TextBox(rect, label, text, placeholder, search: true, alone: true);
+
+    private bool TextBox(RectF rect, ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder, bool search, bool alone)
     {
-        var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
-        var area = SettingRow(rect, label, i);
+        var area = alone ? rect : SettingRow(rect, label, i);
+        var box = alone ? rect : new RectF(area.X, area.CenterY - TextBoxHeight / 2, area.W, TextBoxHeight);
+        var inner = alone ? new RectF(box.X + SearchIconRoom, box.Y, box.W - SearchIconRoom - TextBoxPadding, box.H) : box.Inset(TextBoxPadding, 0);
+        ref var state = ref State(id);
         var changed = false;
-        if (_editing == id && !i.Focused) _editing = 0;
-        if (_editing == id)
+        var editing = _editing == id;
+        if (editing && !i.Focused) editing = false;
+        if (search && !editing && _disabled == 0 && Input.KeyPressed(Key.F, KeyPress.Command))
         {
-            foreach (var c in Input.Text) changed |= text.Insert(c);
-            if (Input.KeyPressed(Key.V, KeyMods.Ctrl) && Clipboard?.Invoke() is { } pasted)
-                foreach (var c in pasted) if (!char.IsControl(c)) changed |= text.Insert(c);
-            if (Input.KeyPressed(Key.Backspace)) changed |= text.Remove(before: true);
-            if (Input.KeyPressed(Key.Delete)) changed |= text.Remove(before: false);
-            if (Input.KeyPressed(Key.Left)) text.Cursor = Math.Max(0, text.Cursor - 1);
-            if (Input.KeyPressed(Key.Right)) text.Cursor = Math.Min(text.Length, text.Cursor + 1);
-            if (Input.KeyPressed(Key.Home)) text.Cursor = 0;
-            if (Input.KeyPressed(Key.End)) text.Cursor = text.Length;
-            if (Input.KeyPressed(Key.Enter) || Input.KeyPressed(Key.KeypadEnter) || Input.KeyPressed(Key.Escape)) _editing = 0;
+            _focus = id;
+            _focusSeen = true; // (it was drawn, before it had the focus)
+            editing = StartTyping(text, all: true);
         }
-        else if (i.Activated && (i.ByPointer || !Input.KeyPressed(Key.Space)))
-        {
-            // Enter or a click starts typing, Space doesn't: its character can arrive frames after the key (input
-            // methods deliver text on their own schedule) and would end up in the text.
-            _editing = id;
-            text.Cursor = text.Length;
-        }
-        if (_editing == id) _editingSeen = true;
+        if (i.Focused || editing) _textFocused = true;
 
-        var box = new RectF(area.X, area.CenterY - 14, area.W, 28);
-        Draw.Rect(Px(box), Theme.Inset, 4 * Unit);
-        if (_editing == id) Draw.Border(Px(box), Theme.Accent, MathF.Max(1, MathF.Round(Unit)), 4 * Unit);
-        var inner = box.Inset(8, 0);
-        // Keep the cursor in sight: show the end of the text before it when it is too long.
-        var before = TextWidth(text.Span[..Math.Min(text.Cursor, text.Length)]);
-        var shift = _editing == id ? Math.Max(0, before - inner.W + 2) : 0;
+        // The pointer: a press puts the caret (or selects a word, or all), a drag selects from there.
+        var byKey = false;
+        if (i.Hovered && Input.PointerPressed)
+        {
+            if (!editing) editing = StartTyping(text, all: false);
+            var at = IndexAt(text.Span, _pointer.X - inner.X + state.Offset);
+            switch (Input.PressCount)
+            {
+                case 2: text.SelectWord(at); break;
+                case 3: text.SelectAll(); break;
+                default: text.MoveTo(at); break;
+            }
+            state.Value = Input.PressCount;
+        }
+        else if (i.Held)
+        {
+            if (editing && state.Value <= 1) text.MoveTo(IndexAt(text.Span, _pointer.X - inner.X + state.Offset), select: true);
+            _caretTime = 0;
+        }
+        else if (!editing && i.Activated && !i.ByPointer && !Input.KeyPressed(Key.Space)) editing = byKey = StartTyping(text, all: true);
+        // A character typed at the focused field starts typing too, over what was there.
+        else if (!editing && i.Focused && !Input.Text.IsEmpty && !char.IsWhiteSpace(Input.Text[0])) editing = StartTyping(text, all: true);
+
+        if (editing)
+        {
+            if (!Input.Text.IsEmpty) changed |= text.Insert(Input.Text);
+            // (The key that started the typing is not typed into it: Enter would end it at once.)
+            if (!byKey)
+                foreach (var key in Input.Keys) changed |= TextKey(text, key, ref editing);
+            if (!Input.Text.IsEmpty || Input.Keys.Length > 0) _caretTime = 0;
+        }
+        _editing = editing ? id : _editing == id ? 0 : _editing;
+        if (editing) _editingSeen = true;
+
+        Draw.Rect(Px(box), Theme.Inset, Theme.Radius * Unit);
+        Draw.Border(Px(box), editing || (alone && i.Focused && FocusVisible) ? Theme.Accent : Theme.Border, Line, Theme.Radius * Unit);
+        if (alone) Icon(Ui.Icon.Search, new RectF(box.X + 10, box.CenterY - 9, 18, 18), Theme.TextDim);
+        var color = Disabled ? Theme.TextDisabled : Theme.Text;
+        if (!editing)
+        {
+            // At rest: from its start, ending in dots when it is too long.
+            state.Offset = 0;
+            if (text.Length == 0) TextIn(inner, placeholder, Theme.TextDisabled);
+            else TextIn(inner, text.Span, color);
+            return changed;
+        }
+
+        // Typing: the caret stays in sight, the text scrolls under it.
+        var composing = Input.Composition;
+        var caret = TextWidth(text.Span[..text.Cursor]);
+        var composed = TextWidth(composing);
+        var room = inner.W - CaretWidth;
+        var full = TextWidth(text.Span) + composed;
+        state.Offset = Math.Max(Math.Min(state.Offset, caret), caret + composed - room);
+        state.Offset = Math.Max(0, Math.Min(state.Offset, full - room));
+        var x = inner.X - state.Offset;
         Draw.PushClip(Px(inner));
-        TextIn(new RectF(inner.X - shift, inner.Y, 1e5f, inner.H), text.Span, Disabled ? Theme.TextDisabled : Theme.Text);
-        if (_editing == id) Draw.Rect(Px(new RectF(inner.X - shift + before, inner.CenterY - 9, 1.5f, 18)), Theme.Text);
+        if (text.HasSelection)
+        {
+            float from = TextWidth(text.Span[..text.SelectionStart]), to = TextWidth(text.Span[..text.SelectionEnd]);
+            Draw.Rect(Px(new RectF(x + from, inner.CenterY - CaretHeight / 2 - 1, to - from, CaretHeight + 2)), Theme.Selection, 2 * Unit);
+        }
+        if (text.Length == 0 && composing.IsEmpty) TextIn(inner, placeholder, Theme.TextDisabled);
+        // (Each piece in a box of its own width: nothing here ends in dots.)
+        const float wide = 1e5f;
+        TextIn(new RectF(x, inner.Y, wide, inner.H), text.Span[..text.Cursor], color);
+        if (!composing.IsEmpty)
+        {
+            TextIn(new RectF(x + caret, inner.Y, wide, inner.H), composing, Theme.TextDim);
+            Draw.Rect(Px(new RectF(x + caret, inner.CenterY + CaretHeight / 2, composed, 1)), Theme.TextDim);
+        }
+        TextIn(new RectF(x + caret + composed, inner.Y, wide, inner.H), text.Span[text.Cursor..], color);
+        _caretTime += _dt;
+        if (!Animate || _caretTime % CaretBlinkSeconds < CaretBlinkSeconds / 2)
+            Draw.Rect(Px(new RectF(x + caret + composed, inner.CenterY - CaretHeight / 2, CaretWidth, CaretHeight)), Theme.Text);
         Draw.PopClip();
+        TextArea = Px(box);
         return changed;
+    }
+
+    private bool StartTyping(TextBuffer text, bool all)
+    {
+        text.Keep();
+        if (all) text.SelectAll();
+        _caretTime = 0;
+        return true;
+    }
+
+    /// <summary>One key of a text field being typed into; true when the text changed. Enter and Escape end the typing.</summary>
+    private bool TextKey(TextBuffer text, KeyPress key, ref bool editing)
+    {
+        var select = key.Has(KeyMods.Shift);
+        var word = key.Has(KeyPress.ByWord);
+        var command = key.Has(KeyPress.Command);
+        // (On a Mac, Command with an arrow goes to the line's edge.)
+        var edge = command && !word;
+        switch (key.Key)
+        {
+            case Key.Left when edge: case Key.Home: text.MoveToEdge(-1, select); return false;
+            case Key.Right when edge: case Key.End: text.MoveToEdge(+1, select); return false;
+            case Key.Left: text.Move(-1, word, select); return false;
+            case Key.Right: text.Move(+1, word, select); return false;
+            case Key.Backspace: return text.Delete(-1, word);
+            case Key.Delete: return text.Delete(+1, word);
+            case Key.A when command: text.SelectAll(); return false;
+            case Key.C when command: Copy(text); return false;
+            case Key.X when command: Copy(text); return text.HasSelection && text.Delete(-1);
+            case Key.V when command: return Paste(text);
+            case Key.Z when command && select: case Key.Y when command: return text.Redo();
+            case Key.Z when command: return text.Undo();
+            case Key.Enter or Key.KeypadEnter: editing = false; return false;
+            case Key.Escape: editing = false; return text.Revert();
+            default: return false;
+        }
+    }
+
+    private void Copy(TextBuffer text)
+    {
+        if (text.HasSelection && Clipboard is { } clipboard) clipboard.Text = text.Selected.ToString();
+    }
+
+    private bool Paste(TextBuffer text)
+    {
+        if (Clipboard?.Text is not { Length: > 0 } pasted) return false;
+        // One line, as much of it as the field could hold.
+        Span<char> line = stackalloc char[Math.Min(pasted.Length, text.Capacity)];
+        var count = 0;
+        foreach (var c in pasted)
+            if (!char.IsControl(c) && count < line.Length) line[count++] = c;
+        return text.Insert(line[..count]);
+    }
+
+    /// <summary>The place between two characters of <paramref name="text"/> nearest to <paramref name="x"/> (units from its start).</summary>
+    private int IndexAt(ReadOnlySpan<char> text, float x)
+    {
+        var best = 0;
+        var nearest = MathF.Abs(x);
+        for (var i = 1; i <= text.Length; i++)
+        {
+            if (i < text.Length && char.IsLowSurrogate(text[i])) continue;
+            var distance = MathF.Abs(TextWidth(text[..i]) - x);
+            if (distance >= nearest) break;
+            (best, nearest) = (i, distance);
+        }
+        return best;
     }
 
     /// <summary>Where a peak (linear, 1 = full scale) sits on a <see cref="Meter"/>: −60 dB at the left, 0 dB at the right.</summary>
@@ -312,12 +648,14 @@ public sealed partial class Gui
     /// </summary>
     public void Meter(ReadOnlySpan<char> label, float level, float warn = 0.7f, float bad = 0.9f, float hold = -1)
     {
-        var rect = Reserve(Theme.RowHeight * 0.7f);
-        var split = MathF.Round(rect.W * 0.42f);
-        TextIn(new RectF(rect.X, rect.Y, split - Theme.Gap, rect.H), label, Theme.TextDim);
-        var bar = new RectF(rect.X + split, rect.CenterY - 5, rect.W - split, 10);
+        // (In a group it is a row among the rows, belonging to the setting above it: no hairline parts them.)
+        var rect = Reserve(Current.Flat ? Theme.RowHeight : Theme.RowHeight * 0.7f);
+        var (name, value) = RowColumns(rect);
+        TextIn(name, label, Theme.TextDim);
+        var bar = new RectF(value.X, rect.CenterY - 5, value.W, 10);
         level = Math.Clamp(level, 0, 1);
         Draw.Rect(Px(bar), Theme.Inset, 3 * Unit);
+        Draw.Border(Px(bar), Theme.Hairline, Line, 3 * Unit);
         Draw.Rect(Px(bar with { W = bar.W * level }), level >= bad ? Theme.Bad : level >= warn ? Theme.Warn : Theme.Good, 3 * Unit);
         if (hold >= 0) Draw.Rect(Px(new RectF(bar.X + bar.W * Math.Clamp(hold, 0, 1) - 1, bar.Y - 2, 2, bar.H + 4)), Theme.Text);
     }
@@ -348,7 +686,7 @@ public sealed partial class Gui
         var stateIndex = StateIndex(widgetId);
         ref var state = ref _states[stateIndex];
         if (rowHeight <= 0) rowHeight = Theme.RowHeight;
-        var rows = new RectF(rect.X, rect.Y, rect.W - Theme.ScrollbarWidth - Theme.Gap, rect.H);
+        var rows = new RectF(rect.X, rect.Y, rect.W - ListGutter(count, rowHeight, rect.H), rect.H);
         var page = Math.Max(1, (int)(rect.H / rowHeight) - 1);
         var activated = -1;
         var movedByKeys = false;
@@ -377,18 +715,16 @@ public sealed partial class Gui
                 selected = pointed;
             }
             if (i.Activated) activated = !i.ByPointer ? selected : pointed == state.Value ? pointed : -1;
-            if (movedByKeys) // keep the selection in view
+            if (movedByKeys) ScrollIntoView(ref state, selected * rowHeight, (selected + 1) * rowHeight, rect.H);
+            else if (selected != state.Selected && !(i.Hovered && Input.PointerPressed))
             {
-                if (selected * rowHeight < state.Offset) state.Offset = selected * rowHeight;
-                else if ((selected + 1) * rowHeight > state.Offset + rect.H) state.Offset = (selected + 1) * rowHeight - rect.H;
+                // Chosen by the screen (the song played last, a new search): shown at once, with rows around it.
+                ScrollIntoView(ref state, (selected - 2) * rowHeight, (selected + 3) * rowHeight, rect.H);
+                state.Offset = state.Target = Math.Max(0, state.Target);
             }
-            if (Hit(rect) && Input.Wheel != 0)
-            {
-                state.Offset -= Input.Wheel * rowHeight * 3;
-                Input.Wheel = 0;
-            }
+            state.Selected = selected;
         }
-        state.Offset = Math.Clamp(state.Offset, 0, Math.Max(0, count * rowHeight - rect.H));
+        Scroll(ref state, rect, count * rowHeight, rowHeight);
         _list = new ListContext
         {
             Rect = rect, RowHeight = rowHeight, Offset = state.Offset, Selected = count > 0 ? selected : -1, Activated = activated, State = stateIndex,
@@ -401,6 +737,9 @@ public sealed partial class Gui
         return new ListRange(first, Math.Min(count, (int)MathF.Ceiling((state.Offset + rect.H) / rowHeight)));
     }
 
+    /// <summary>The room a list keeps for its scrollbar: none while all rows fit.</summary>
+    private float ListGutter(int count, float rowHeight, float height) => count * rowHeight > height + 0.5f ? Theme.ScrollbarWidth + Theme.Gap : 0;
+
     /// <summary>
     /// Draws the background of row <paramref name="index"/> and says where its content goes (draw it with
     /// <see cref="TextIn"/>). True when the row was activated.
@@ -408,9 +747,9 @@ public sealed partial class Gui
     public bool ListRow(int index, out RectF content)
     {
         ref readonly var l = ref _list;
-        var row = new RectF(l.Rect.X, l.Rect.Y + index * l.RowHeight - l.Offset, l.Rect.W - Theme.ScrollbarWidth - Theme.Gap, l.RowHeight);
+        var row = new RectF(l.Rect.X, l.Rect.Y + index * l.RowHeight - l.Offset, l.Rect.W - ListGutter(l.Count, l.RowHeight, l.Rect.H), l.RowHeight);
         if (index == l.Selected)
-            Draw.Rect(Px(row), l.Interaction.Focused && FocusVisible ? Theme.Accent with { W = 0.35f } : Theme.ControlActive, Theme.Radius * Unit);
+            SelectedRow(row, l.Interaction.Focused && FocusVisible);
         else if (l.Interaction.Hovered && row.Contains(_pointer.X, _pointer.Y))
             Draw.Rect(Px(row), Theme.Control, Theme.Radius * Unit);
         content = row.Inset(Theme.Padding, 0);
@@ -430,9 +769,8 @@ public sealed partial class Gui
         Pop(horizontal: false);
         ref readonly var l = ref _list;
         var track = new RectF(l.Rect.Right - Theme.ScrollbarWidth, l.Rect.Y, Theme.ScrollbarWidth, l.Rect.H);
-        Scrollbar(l.Id + 1, track, ref _states[l.State].Offset, l.Count * l.RowHeight, l.Rect.H);
-        PopClip();
-        FocusMark(l.Rect, l.Interaction);
+        Scrollbar(Part(l.Id, ScrollbarPart), track, ref _states[l.State], l.Count * l.RowHeight, l.Rect.H);
+        PopClip(); // (the chosen row shows the focus: no frame round the list)
     }
 
     // ---- Toasts --------------------------------------------------------------------------------------------------
@@ -500,7 +838,8 @@ public sealed partial class Gui
     public void HintBar(ReadOnlySpan<NavHint> hints)
     {
         var bar = new RectF(0, Height - Theme.HintBarHeight, Width, Theme.HintBarHeight);
-        Draw.Rect(Px(bar), Theme.Surface);
+        Draw.Rect(Px(bar), Theme.Bar);
+        Draw.Rect(Px(bar) with { H = Line }, Theme.Hairline);
         var x = bar.X + Theme.Padding;
         var guitar = GuitarStrings;
         foreach (var hint in hints)
@@ -515,7 +854,7 @@ public sealed partial class Gui
                 var name = KeyName(hint.Action);
                 var nameWidth = TextWidth(name, TextStyle.Small) + 12;
                 hovered = clickable && Input.PointerInside && new RectF(x, bar.Y, nameWidth + 6 + TextWidth(text, TextStyle.Small), bar.H).Contains(_pointer.X, _pointer.Y);
-                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Control, 4 * Unit);
+                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Hairline, 2 * Unit);
                 TextIn(new RectF(x, bar.Y, nameWidth, bar.H), name, Theme.Text, TextStyle.Small, Align.Center);
                 x += nameWidth + 6;
             }
