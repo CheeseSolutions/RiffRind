@@ -58,7 +58,8 @@ public sealed partial class Gui
     private int _layoutDepth, _widthCount, _focusableCount, _idDepth, _clipDepth, _disabled, _disabledDepth;
     private long _frame;
     private uint _focus, _active, _defaultFocus, _editing, _adjusting;
-    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark;
+    private bool _focusSeen, _defaultNext, _editingSeen, _focusNext, _groupMark, _textFocused;
+    private float _caretTime;
     private Vector2 _pointer;
     private float _dt;
 
@@ -101,6 +102,12 @@ public sealed partial class Gui
     public bool FocusVisible => Input.Device != NavDevice.Pointer;
     /// <summary>A text field is being edited: keys are text, and other controllers should stay quiet.</summary>
     public bool WantsText => _editing != 0;
+    /// <summary>A text field has the focus or is being edited: typed characters are asked for (one starts the typing).</summary>
+    public bool AcceptsText => _editing != 0 || _textFocused;
+    /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>
+    public RectF TextArea { get; private set; }
+    /// <summary>Whether things move by themselves (a blinking caret, transitions). Off for stills that are compared, and for who asks for less motion.</summary>
+    public bool Animate { get; set; } = true;
 
     /// <summary>
     /// Starts a frame for a framebuffer of <paramref name="widthPx"/>×<paramref name="heightPx"/> pixels.
@@ -117,7 +124,7 @@ public sealed partial class Gui
         Input.BeginFrame(typing: _editing != 0);
         _pointer = Input.Pointer * pointerScale / Unit;
         _layoutDepth = _widthCount = _focusableCount = _idDepth = _clipDepth = _disabled = _disabledDepth = 0;
-        _focusSeen = _defaultNext = _editingSeen = false;
+        _focusSeen = _defaultNext = _editingSeen = _textFocused = false;
         _defaultFocus = 0;
     }
 

@@ -273,7 +273,9 @@ public class UiTests
         Key(Render.Key.Enter);
         Screen();
         Assert.True(_ui.WantsText);
-        // Typing, with the cursor moved by Left: the arrow is not navigation now.
+        // Typing, with the cursor moved by Left: the arrow is not navigation now. (Enter selected everything: End
+        // puts the caret behind it first.)
+        Key(Render.Key.End);
         Key(Render.Key.Left);
         Screen();
         _ui.Input.Handle(new InputEvent { Kind = InputKind.Text, Char = new System.Text.Rune('X') });
@@ -628,7 +630,7 @@ public class UiTests
     public void Ctrl_V_pastes_the_clipboard_into_the_field_being_edited()
     {
         var text = new TextBuffer(32);
-        _ui.Clipboard = () => "/tmp/a b.nam\n";
+        _ui.Clipboard = new TextEditingTests.FakeClipboard { Text = "/tmp/a b.nam\n" };
         void Screen() => Frame(ui =>
         {
             ui.BeginPanel(Area);
@@ -923,21 +925,6 @@ public class SupportTests
         Assert.Equal(new RectF(0, 0, 100, 100), list[1].Clip);
         Assert.Throws<InvalidOperationException>(list.PopClip);
     }
-
-    [Fact]
-    public void A_text_buffer_edits_at_its_cursor_and_stops_when_full()
-    {
-        var text = new TextBuffer("abc", capacity: 4);
-        text.Cursor = 1;
-        Assert.True(text.Insert('X'));
-        Assert.False(text.Insert('Y'));
-        Assert.Equal("aXbc", text.ToString());
-        Assert.True(text.Remove(before: false));
-        Assert.Equal("aXc", text.ToString());
-        text.Cursor = 0;
-        Assert.False(text.Remove(before: true));
-    }
-
 
     [Fact]
     public void A_sentences_places_are_filled_by_name_and_format()

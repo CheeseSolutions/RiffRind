@@ -58,7 +58,8 @@ internal static class AppWindow
         ui.Strings.Add(Texts.English);
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
-        ui.Clipboard = static () => GameWindow.ClipboardText;
+        ui.Clipboard = new WindowClipboard();
+        ui.Animate = !options.TakesPictures;
         var screens = new ScreenStack();
         var pcKeys = new Keyboard.PcKeyboard();
         var events = new Events(ui.Input, pcKeys)
@@ -186,7 +187,7 @@ internal static class AppWindow
             shell.InstrumentsBusy = false;
             var seconds = Environment.TickCount64 / 1000.0;
             if (!listen) wake.Rest(seconds);
-            else if (ui.Input.KeyPressed(Key.G))
+            else if (ui.Input.KeyPressed(Key.G, KeyMods.None) && !ui.AcceptsText)
             {
                 wake.Toggle(seconds);
                 ui.Toast(ui.Strings[wake.Awake ? "toast.guitar.awake" : "toast.guitar.asleep"], ToastKind.Info, wake.Awake ? 3 : 6);
@@ -230,13 +231,23 @@ internal static class AppWindow
                 ui.TextIn(bar, ui.Strings["guitar.asleep"], ui.Theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.End();
-            window.TextInput = ui.WantsText; // characters only while a text field is typed into
+            window.TextInput = ui.AcceptsText; // characters only at a text field
+            if (ui.WantsText)
+            {
+                var px = (float)Math.Max(1, window.Size.W) / w;
+                window.SetTextArea(ui.TextArea.X * px, ui.TextArea.Y * px, ui.TextArea.W * px, ui.TextArea.H * px);
+            }
             renderer.Draw(ui.Draw, w, h);
         }, () => shell.Quit || stills is { Done: true }, stills is null ? null : stills.Next);
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
         foreach (var guitar in guitars) guitar.Dispose();
+    }
+
+    private sealed class WindowClipboard : IClipboard
+    {
+        public string Text { get => GameWindow.ClipboardText; set => GameWindow.ClipboardText = value; }
     }
 
     /// <summary>Turns what goes wrong in the background into toasts: the audio failing to start, a device unplugged.</summary>

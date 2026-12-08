@@ -76,7 +76,7 @@ internal sealed class PluginParamsScreen : IScreen
         ui.EndDisabled();
         if (ui.Button(T("tone.block.defaults"))) _edit.ResetParams(index);
         ui.EndRow();
-        if (_visible > 16 && ReferenceEquals(instance, _seen)) ui.TextField(T("songs.search"), _filter);
+        if (_visible > 16 && ReferenceEquals(instance, _seen)) ui.TextField(T("songs.search"), _filter, search: true);
         Refresh(instance);
         ui.BeginScroll("params", ui.Remaining);
         ui.FocusByDefault();

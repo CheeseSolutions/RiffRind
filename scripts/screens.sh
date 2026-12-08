@@ -25,7 +25,7 @@ reference-scales|reference:scales|
 studio|studio|
 tuner|tuner|
 tunings|tunings|
-tunings-search|tunings|text:drop
+tunings-search|tunings|ctrl+f,text:drop c,ctrl+shift+left
 tuning-edit|tuningedit|
 intonation|intonation|
 profiles|profiles|

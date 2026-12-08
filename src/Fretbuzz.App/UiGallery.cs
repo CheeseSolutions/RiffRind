@@ -51,7 +51,7 @@ internal sealed class UiGallery
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             gallery.Draw((float)dt);
             ui.End();
-            window.TextInput = ui.WantsText;
+            window.TextInput = ui.AcceptsText;
             renderer.Draw(ui.Draw, w, h);
         });
     }

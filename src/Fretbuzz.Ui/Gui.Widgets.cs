@@ -237,55 +237,190 @@ public sealed partial class Gui
         return changed;
     }
 
-    /// <summary>Reads the system clipboard, for pasting into a text field with Ctrl+V (null: no pasting).</summary>
-    public Func<string>? Clipboard { get; set; }
+    /// <summary>The system clipboard, for copying out of a text field and pasting into it (null: neither).</summary>
+    public IClipboard? Clipboard { get; set; }
+
+    /// <summary>The caret shows for half of this (seconds), then hides for the other half.</summary>
+    private const float CaretBlinkSeconds = 1.06f;
+    private const float TextBoxHeight = 28, TextBoxRadius = 4, TextBoxPadding = 8, CaretWidth = 1.5f, CaretHeight = 18;
 
     /// <summary>
-    /// A line of text to edit. Enter or a click starts typing (Space doesn't: it is a character); Enter, Escape or leaving the field ends it. Ctrl+V pastes. True
-    /// when the text changed.
+    /// A line of text to edit, as a system's own text box edits one (<see cref="TextBuffer"/> has the rules):
+    /// <list type="bullet">
+    /// <item>A click starts typing with the caret where it was clicked; dragging selects, a double-click selects a
+    /// word, a triple-click everything. Enter or a typed character starts with everything selected. (Space doesn't
+    /// start: it presses buttons, and its character can arrive frames after the key.)</item>
+    /// <item>Arrows, Home and End move, with Shift they select, with Ctrl the arrows and the erasing keys go by a
+    /// word. Ctrl+A, C, X, V, Z and Y (or Shift+Z) do what they do everywhere (Command on a Mac).</item>
+    /// <item>Enter or leaving the field ends typing; Escape ends it with the text as it was.</item>
+    /// </list>
+    /// <paramref name="placeholder"/> shows while the field is empty. A <paramref name="search"/> field is the
+    /// screen's search: Ctrl+F goes to it from anywhere on the screen. True when the text changed.
     /// </summary>
-    public bool TextField(ReadOnlySpan<char> label, TextBuffer text)
+    public bool TextField(ReadOnlySpan<char> label, TextBuffer text, ReadOnlySpan<char> placeholder = default, bool search = false)
     {
         var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
         var area = SettingRow(rect, label, i);
+        var box = new RectF(area.X, area.CenterY - TextBoxHeight / 2, area.W, TextBoxHeight);
+        var inner = box.Inset(TextBoxPadding, 0);
+        ref var state = ref State(id);
         var changed = false;
-        if (_editing == id && !i.Focused) _editing = 0;
-        if (_editing == id)
+        var editing = _editing == id;
+        if (editing && !i.Focused) editing = false;
+        if (search && !editing && _disabled == 0 && Input.KeyPressed(Key.F, KeyPress.Command))
         {
-            foreach (var c in Input.Text) changed |= text.Insert(c);
-            if (Input.KeyPressed(Key.V, KeyMods.Ctrl) && Clipboard?.Invoke() is { } pasted)
-                foreach (var c in pasted) if (!char.IsControl(c)) changed |= text.Insert(c);
-            if (Input.KeyPressed(Key.Backspace)) changed |= text.Remove(before: true);
-            if (Input.KeyPressed(Key.Delete)) changed |= text.Remove(before: false);
-            if (Input.KeyPressed(Key.Left)) text.Cursor = Math.Max(0, text.Cursor - 1);
-            if (Input.KeyPressed(Key.Right)) text.Cursor = Math.Min(text.Length, text.Cursor + 1);
-            if (Input.KeyPressed(Key.Home)) text.Cursor = 0;
-            if (Input.KeyPressed(Key.End)) text.Cursor = text.Length;
-            if (Input.KeyPressed(Key.Enter) || Input.KeyPressed(Key.KeypadEnter) || Input.KeyPressed(Key.Escape)) _editing = 0;
+            _focus = id;
+            _focusSeen = true; // (it was drawn, before it had the focus)
+            editing = StartTyping(text, all: true);
         }
-        else if (i.Activated && (i.ByPointer || !Input.KeyPressed(Key.Space)))
-        {
-            // Enter or a click starts typing, Space doesn't: its character can arrive frames after the key (input
-            // methods deliver text on their own schedule) and would end up in the text.
-            _editing = id;
-            text.Cursor = text.Length;
-        }
-        if (_editing == id) _editingSeen = true;
+        if (i.Focused || editing) _textFocused = true;
 
-        var box = new RectF(area.X, area.CenterY - 14, area.W, 28);
-        Draw.Rect(Px(box), Theme.Inset, 4 * Unit);
-        if (_editing == id) Draw.Border(Px(box), Theme.Accent, MathF.Max(1, MathF.Round(Unit)), 4 * Unit);
-        var inner = box.Inset(8, 0);
-        // Keep the cursor in sight: show the end of the text before it when it is too long.
-        var before = TextWidth(text.Span[..Math.Min(text.Cursor, text.Length)]);
-        var shift = _editing == id ? Math.Max(0, before - inner.W + 2) : 0;
+        // The pointer: a press puts the caret (or selects a word, or all), a drag selects from there.
+        var byKey = false;
+        if (i.Hovered && Input.PointerPressed)
+        {
+            if (!editing) editing = StartTyping(text, all: false);
+            var at = IndexAt(text.Span, _pointer.X - inner.X + state.Offset);
+            switch (Input.PressCount)
+            {
+                case 2: text.SelectWord(at); break;
+                case 3: text.SelectAll(); break;
+                default: text.MoveTo(at); break;
+            }
+            state.Value = Input.PressCount;
+        }
+        else if (i.Held)
+        {
+            if (editing && state.Value <= 1) text.MoveTo(IndexAt(text.Span, _pointer.X - inner.X + state.Offset), select: true);
+            _caretTime = 0;
+        }
+        else if (!editing && i.Activated && !i.ByPointer && !Input.KeyPressed(Key.Space)) editing = byKey = StartTyping(text, all: true);
+        // A character typed at the focused field starts typing too, over what was there.
+        else if (!editing && i.Focused && !Input.Text.IsEmpty && !char.IsWhiteSpace(Input.Text[0])) editing = StartTyping(text, all: true);
+
+        if (editing)
+        {
+            if (!Input.Text.IsEmpty) changed |= text.Insert(Input.Text);
+            // (The key that started the typing is not typed into it: Enter would end it at once.)
+            if (!byKey)
+                foreach (var key in Input.Keys) changed |= TextKey(text, key, ref editing);
+            if (!Input.Text.IsEmpty || Input.Keys.Length > 0) _caretTime = 0;
+        }
+        _editing = editing ? id : _editing == id ? 0 : _editing;
+        if (editing) _editingSeen = true;
+
+        Draw.Rect(Px(box), Theme.Inset, TextBoxRadius * Unit);
+        if (editing) Draw.Border(Px(box), Theme.Accent, MathF.Max(1, MathF.Round(Unit)), TextBoxRadius * Unit);
+        var color = Disabled ? Theme.TextDisabled : Theme.Text;
+        if (!editing)
+        {
+            // At rest: from its start, ending in dots when it is too long.
+            state.Offset = 0;
+            if (text.Length == 0) TextIn(inner, placeholder, Theme.TextDisabled);
+            else TextIn(inner, text.Span, color);
+            return changed;
+        }
+
+        // Typing: the caret stays in sight, the text scrolls under it.
+        var composing = Input.Composition;
+        var caret = TextWidth(text.Span[..text.Cursor]);
+        var composed = TextWidth(composing);
+        var room = inner.W - CaretWidth;
+        var full = TextWidth(text.Span) + composed;
+        state.Offset = Math.Max(Math.Min(state.Offset, caret), caret + composed - room);
+        state.Offset = Math.Max(0, Math.Min(state.Offset, full - room));
+        var x = inner.X - state.Offset;
         Draw.PushClip(Px(inner));
-        TextIn(new RectF(inner.X - shift, inner.Y, 1e5f, inner.H), text.Span, Disabled ? Theme.TextDisabled : Theme.Text);
-        if (_editing == id) Draw.Rect(Px(new RectF(inner.X - shift + before, inner.CenterY - 9, 1.5f, 18)), Theme.Text);
+        if (text.HasSelection)
+        {
+            float from = TextWidth(text.Span[..text.SelectionStart]), to = TextWidth(text.Span[..text.SelectionEnd]);
+            Draw.Rect(Px(new RectF(x + from, inner.CenterY - CaretHeight / 2 - 1, to - from, CaretHeight + 2)), Theme.Selection, 2 * Unit);
+        }
+        if (text.Length == 0 && composing.IsEmpty) TextIn(inner, placeholder, Theme.TextDisabled);
+        // (Each piece in a box of its own width: nothing here ends in dots.)
+        const float wide = 1e5f;
+        TextIn(new RectF(x, inner.Y, wide, inner.H), text.Span[..text.Cursor], color);
+        if (!composing.IsEmpty)
+        {
+            TextIn(new RectF(x + caret, inner.Y, wide, inner.H), composing, Theme.TextDim);
+            Draw.Rect(Px(new RectF(x + caret, inner.CenterY + CaretHeight / 2, composed, 1)), Theme.TextDim);
+        }
+        TextIn(new RectF(x + caret + composed, inner.Y, wide, inner.H), text.Span[text.Cursor..], color);
+        _caretTime += _dt;
+        if (!Animate || _caretTime % CaretBlinkSeconds < CaretBlinkSeconds / 2)
+            Draw.Rect(Px(new RectF(x + caret + composed, inner.CenterY - CaretHeight / 2, CaretWidth, CaretHeight)), Theme.Text);
         Draw.PopClip();
+        TextArea = Px(box);
         return changed;
+    }
+
+    private bool StartTyping(TextBuffer text, bool all)
+    {
+        text.Keep();
+        if (all) text.SelectAll();
+        _caretTime = 0;
+        return true;
+    }
+
+    /// <summary>One key of a text field being typed into; true when the text changed. Enter and Escape end the typing.</summary>
+    private bool TextKey(TextBuffer text, KeyPress key, ref bool editing)
+    {
+        var select = key.Has(KeyMods.Shift);
+        var word = key.Has(KeyPress.ByWord);
+        var command = key.Has(KeyPress.Command);
+        // (On a Mac, Command with an arrow goes to the line's edge.)
+        var edge = command && !word;
+        switch (key.Key)
+        {
+            case Key.Left when edge: case Key.Home: text.MoveToEdge(-1, select); return false;
+            case Key.Right when edge: case Key.End: text.MoveToEdge(+1, select); return false;
+            case Key.Left: text.Move(-1, word, select); return false;
+            case Key.Right: text.Move(+1, word, select); return false;
+            case Key.Backspace: return text.Delete(-1, word);
+            case Key.Delete: return text.Delete(+1, word);
+            case Key.A when command: text.SelectAll(); return false;
+            case Key.C when command: Copy(text); return false;
+            case Key.X when command: Copy(text); return text.HasSelection && text.Delete(-1);
+            case Key.V when command: return Paste(text);
+            case Key.Z when command && select: case Key.Y when command: return text.Redo();
+            case Key.Z when command: return text.Undo();
+            case Key.Enter or Key.KeypadEnter: editing = false; return false;
+            case Key.Escape: editing = false; return text.Revert();
+            default: return false;
+        }
+    }
+
+    private void Copy(TextBuffer text)
+    {
+        if (text.HasSelection && Clipboard is { } clipboard) clipboard.Text = text.Selected.ToString();
+    }
+
+    private bool Paste(TextBuffer text)
+    {
+        if (Clipboard?.Text is not { Length: > 0 } pasted) return false;
+        // One line, as much of it as the field could hold.
+        Span<char> line = stackalloc char[Math.Min(pasted.Length, text.Capacity)];
+        var count = 0;
+        foreach (var c in pasted)
+            if (!char.IsControl(c) && count < line.Length) line[count++] = c;
+        return text.Insert(line[..count]);
+    }
+
+    /// <summary>The place between two characters of <paramref name="text"/> nearest to <paramref name="x"/> (units from its start).</summary>
+    private int IndexAt(ReadOnlySpan<char> text, float x)
+    {
+        var best = 0;
+        var nearest = MathF.Abs(x);
+        for (var i = 1; i <= text.Length; i++)
+        {
+            if (i < text.Length && char.IsLowSurrogate(text[i])) continue;
+            var distance = MathF.Abs(TextWidth(text[..i]) - x);
+            if (distance >= nearest) break;
+            (best, nearest) = (i, distance);
+        }
+        return best;
     }
 
     /// <summary>Where a peak (linear, 1 = full scale) sits on a <see cref="Meter"/>: −60 dB at the left, 0 dB at the right.</summary>

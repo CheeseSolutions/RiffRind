@@ -36,6 +36,8 @@ public enum InputKind
     KeyDown, KeyUp,
     /// <summary>One typed character (<see cref="InputEvent.Char"/>), after the keyboard layout and input method.</summary>
     Text,
+    /// <summary>An input method is composing <see cref="InputEvent.Text"/>: shown at the caret, not typed yet (empty: it stopped).</summary>
+    Composition,
     PointerMove, PointerDown, PointerUp,
     /// <summary>The wheel moved by (<see cref="InputEvent.X"/>, <see cref="InputEvent.Y"/>) steps; y &gt; 0 is away from the user.</summary>
     Wheel,
@@ -56,6 +58,8 @@ public readonly struct InputEvent
     public float X { get; init; }
     public float Y { get; init; }
     public Rune Char { get; init; }
+    /// <summary>The text being composed (<see cref="InputKind.Composition"/>).</summary>
+    public string? Text { get; init; }
     /// <summary>When it happened, on the clock of <see cref="GameWindow.TicksNs"/>; 0 when the system didn't say.</summary>
     public long TimeNs { get; init; }
 }

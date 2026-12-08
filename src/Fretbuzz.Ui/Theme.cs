@@ -24,6 +24,8 @@ public sealed record Theme
     public Vector4 Inset { get; init; } = new(0.09f, 0.095f, 0.11f, 1);
     /// <summary>Focus, selection and the filled part of a value.</summary>
     public Vector4 Accent { get; init; } = new(0.36f, 0.62f, 0.98f, 1);
+    /// <summary>Behind selected text.</summary>
+    public Vector4 Selection { get; init; } = new(0.36f, 0.62f, 0.98f, 0.45f);
     public Vector4 Text { get; init; } = new(0.93f, 0.94f, 0.96f, 1);
     public Vector4 TextDim { get; init; } = new(0.62f, 0.64f, 0.70f, 1);
     public Vector4 TextDisabled { get; init; } = new(0.40f, 0.42f, 0.46f, 1);
