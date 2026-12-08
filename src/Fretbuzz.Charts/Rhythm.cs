@@ -14,6 +14,9 @@ public readonly record struct Onset(double Time, int FirstNote, int Count, doubl
     public bool IsRest => FirstNote < 0;
     /// <summary>Beams (8th: 1, 16th: 2, 32nd: 3), 0 for quarter and longer.</summary>
     public int Beams => Value <= 0.126 ? (int)Math.Round(Math.Log2(0.25 / Value)) : 0;
+
+    /// <summary>Whether this onset and <paramref name="next"/> share a beam: both are beamed notes in the same beat.</summary>
+    public bool BeamsWith(in Onset next) => !IsRest && !next.IsRest && Beat == next.Beat && Beams > 0 && next.Beams > 0;
 }
 
 internal static class Rhythm

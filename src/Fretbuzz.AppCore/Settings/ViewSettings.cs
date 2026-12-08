@@ -2,6 +2,9 @@ namespace Fretbuzz.AppCore;
 
 public enum ViewMode { Highway, Tab, TechnicalTab, HighwayAndTab }
 
+/// <summary>What a keyboard player sees: the lanes, the staff (sheet music), or the staff as a strip over the lanes.</summary>
+public enum KeyboardViewMode { Lane, Staff, LaneAndStaff }
+
 /// <summary>
 /// What the views say about the music: nothing, chord names and keys, or those and each chord's degree in the key
 /// (Roman numerals), for learning what a progression is.
@@ -27,11 +30,13 @@ public sealed record ViewSettings
     /// <summary>The highway and the tab.</summary>
     public GuitarViewSettings Guitar { get; set; } = new();
 
-    /// <summary>The keyboard's lanes.</summary>
+    /// <summary>The keyboard's lanes and staff.</summary>
     public KeyboardViewSettings Keyboard { get; set; } = new();
 
     /// <summary>With the guitar's views changed by <paramref name="change"/>.</summary>
     public ViewSettings WithGuitar(Func<GuitarViewSettings, GuitarViewSettings> change) => this with { Guitar = change(Guitar) };
+    /// <summary>With the keyboard's views changed by <paramref name="change"/>.</summary>
+    public ViewSettings WithKeyboard(Func<KeyboardViewSettings, KeyboardViewSettings> change) => this with { Keyboard = change(Keyboard) };
 
     /// <summary>Repairs what a hand-edited file put out of range.</summary>
     internal ViewSettings Normalized() => this with
@@ -39,13 +44,16 @@ public sealed record ViewSettings
         NoteSpeed = float.IsFinite(NoteSpeed) ? Math.Clamp(NoteSpeed, 4, 20) : 9,
         Theory = Enum.IsDefined(Theory) ? Theory : TheoryLabels.NamesAndNumerals,
         Guitar = (Guitar ?? new()).Normalized(),
-        Keyboard = Keyboard ?? new(),
+        Keyboard = (Keyboard ?? new()).Normalized(),
     };
 }
 
 /// <summary>How a player wants to see a chart on a keyboard. The screens turn it into <c>Fretbuzz.Views.Keyboard.KeyboardViewOptions</c>.</summary>
 public sealed record KeyboardViewSettings
 {
+    public KeyboardViewMode Mode { get; set; } = KeyboardViewMode.Lane;
+    /// <summary>Staff scroll speed in pixels per second at a 10-pixel staff space (the staff scales with the view).</summary>
+    public float StaffSpeed { get; set; } = 200f;
     /// <summary>The octave's number on every C.</summary>
     public bool OctaveNames { get; set; } = true;
     /// <summary>Played on the computer's keys: each key's letter on the key it plays.</summary>
@@ -54,6 +62,12 @@ public sealed record KeyboardViewSettings
     public bool GhostHands { get; set; } = true;
     /// <summary>Every note's finger (1 the thumb to 5) on its bar and over the ghost fingertips.</summary>
     public bool FingerNumbers { get; set; } = true;
+
+    internal KeyboardViewSettings Normalized() => this with
+    {
+        StaffSpeed = float.IsFinite(StaffSpeed) ? Math.Clamp(StaffSpeed, 80, 600) : 200,
+        Mode = Enum.IsDefined(Mode) ? Mode : KeyboardViewMode.Lane,
+    };
 }
 
 /// <summary>

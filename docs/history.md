@@ -133,3 +133,13 @@ thing. Tool rows (test sound and device refresh as icons by the output), long ch
 (Ctrl+Tab), Songs' search over its list, Studio as Tones and Recorder (takes played back and repeated; the record
 button that could not be stopped fixed), no "Plays on", the tuner's tuning as a dropdown with its tools, one Highway
 look with instrument tabs. Stills only; the playback unheard.
+
+**Keyboard staff** (2026-12-08, branch `keyboard-staff`; `docs/keyboard.md` "The staff"). The user asked why the
+piano had only the note lanes when the guitar has several views. Decided with them: a scrolling grand staff as the
+keyboard's second view, V steps Lanes → Staff → Staff + lanes, real glyphs from Bravura (SMuFL, SIL OFL). Built:
+`Music.Notation` (`Staff`, `BarAccidentals`), `Spelling` (one letter table; `Harmony.SpellingOf`), `KeyStaves`
+(hands to staves, spelled per bar, rhythm by `Rhythm.Build` per staff), `StaffView`, music glyphs in the font
+atlas, `ScrollAxis` and `Onset.BeamsWith` shared with the tab, `KeyboardViewSettings.Mode`/`StaffSpeed`,
+`InstrumentUi.NextView`/`StripHeight`. Seen in stills and in the Look page's screenshots; not seen in play, and
+V was not pressed on a keyboard seat. Ties, the source's note values and rests, voices and pedal marks are not
+written yet.

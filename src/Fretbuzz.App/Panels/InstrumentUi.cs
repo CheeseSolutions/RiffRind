@@ -50,12 +50,31 @@ internal static class InstrumentUi
     public static InstrumentKind ViewsFor(Chart chart, Gear? gear) =>
         gear is { Instrument.Kind: InstrumentKind.Keyboard } ? InstrumentKind.Keyboard : chart.Part.Instrument.Kind;
 
-    public static IPartViews Views(InstrumentKind kind, ShellContext shell, float minTab) => kind switch
+    /// <param name="minStrip">The least height (pixels) of the strip a second view takes when two share the panel (<see cref="StripHeight"/>).</param>
+    public static IPartViews Views(InstrumentKind kind, ShellContext shell, float minStrip) => kind switch
     {
-        InstrumentKind.Guitar => new GuitarViewsPanel(shell, minTab),
-        InstrumentKind.Keyboard => new KeyboardViewsPanel(shell),
+        InstrumentKind.Guitar => new GuitarViewsPanel(shell, minStrip),
+        InstrumentKind.Keyboard => new KeyboardViewsPanel(shell, minStrip),
         _ => throw new NotSupportedException($"No views for instruments of kind {kind}."),
     };
+
+    /// <summary>
+    /// <paramref name="view"/> with the next view of the <paramref name="kind"/> of instrument (the Play screen's V):
+    /// the guitar's highway, tab, technical tab, both; the keyboard's lanes, staff, both.
+    /// </summary>
+    public static ViewSettings NextView(InstrumentKind kind, ViewSettings view) => kind switch
+    {
+        InstrumentKind.Keyboard => view.WithKeyboard(k => k with { Mode = Next(k.Mode) }),
+        _ => view.WithGuitar(g => g with { Mode = Next(g.Mode) }),
+    };
+
+    private static T Next<T>(T mode) where T : struct, Enum => (T)(object)(((int)(object)mode + 1) % Enum.GetValues<T>().Length);
+
+    /// <summary>
+    /// How high the strip under (or over) a view is when two share a panel (the tab with the highway, the staff with
+    /// the lanes): about a third of it, at least <paramref name="least"/> pixels and at most 420.
+    /// </summary>
+    public static float StripHeight(float height, float least) => MathF.Round(Math.Clamp(height * 0.36f, least, 420));
 
     /// <summary>The page where a player sets how an instrument's chart looks, with a preview: the profile's view
     /// and, for a guitar, the gear's neck.</summary>

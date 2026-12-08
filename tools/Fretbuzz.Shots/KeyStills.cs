@@ -13,7 +13,7 @@ using Fretbuzz.Views.Keyboard;
 /// <summary>
 /// Stills of the keyboard's view (docs/keyboard.md): every passage of its demo song as it comes, then the same view
 /// with what playing adds: verdicts, keys held down with the computer keys' letters, a note the song waits for, the
-/// notes hidden, a grand piano's 88 keys.
+/// notes hidden, a grand piano's 88 keys; and the staff view (sheet music) of the same moments.
 /// </summary>
 internal static class KeyStills
 {
@@ -24,15 +24,16 @@ internal static class KeyStills
     }
 
     /// <summary>A song's part (by name, else its first) in the keyboard's view at <paramref name="times"/>: a guitar's part is shown by its pitches.</summary>
-    public static void WriteSong(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height, Fretbuzz.Songs.Song song, string? partName, double[] times)
+    /// <remarks>With <paramref name="staff"/>, the staff view instead (staff-song-&lt;time&gt;.png).</remarks>
+    public static void WriteSong(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height, Fretbuzz.Songs.Song song, string? partName, double[] times, bool staff = false)
     {
-        using var view = new KeyboardView(renderer, font) { Options = Options() };
+        using Fretbuzz.Views.IChartView view = staff ? new StaffView(renderer, font) { Options = Options() } : new KeyboardView(renderer, font) { Options = Options() };
         var part = song.Parts.FirstOrDefault(p => p.Name == partName) ?? song.Parts[0];
         var chart = ChartFactory.Make(song, part);
         foreach (var time in times)
         {
             view.Draw(target, width, height, chart, time);
-            var name = Path.Combine(folder, FormattableString.Invariant($"keys-song-{time:0.00}.png"));
+            var name = Path.Combine(folder, FormattableString.Invariant($"{(staff ? "staff" : "keys")}-song-{time:0.00}.png"));
             Png.Write(name, target.ReadPixels(), width, height);
             Console.WriteLine(name);
         }
@@ -57,22 +58,43 @@ internal static class KeyStills
 
     public static void Write(string folder, Renderer renderer, Font font, RenderTarget target, int width, int height)
     {
-        using var view = new KeyboardView(renderer, font);
+        using var lane = new KeyboardView(renderer, font);
+        using var staff = new StaffView(renderer, font);
         var song = KeyboardDemo.Build();
         var chart = ChartFactory.Make(song, song.Parts[0]);
         var page = new StringBuilder("<!doctype html><meta charset=utf-8><title>Fretbuzz keyboard</title><body style='background:#14141a;color:#e6e6ee;font:14px system-ui'>");
         var count = 0;
 
-        void Shoot(string name, string caption, double time, Chart of, KeyboardViewOptions options, NoteResults? results = null)
+        // Each moment in the lane, and (unless it shows only what the lane has) in the staff view, staff-<name>.png.
+        void Shoot(string name, string caption, double time, Chart of, KeyboardViewOptions options, NoteResults? results = null, bool withStaff = true)
         {
-            (view.Options, view.Results) = (options, results);
-            view.Draw(target, width, height, of, time);
-            Png.Write(Path.Combine(folder, $"keys-{name}.png"), target.ReadPixels(), width, height);
-            page.Append($"<figure style='display:inline-block;margin:6px'><a href='keys-{name}.png'><img src='keys-{name}.png' width={width / 2}></a><figcaption>{WebUtility.HtmlEncode(caption)}</figcaption></figure>");
-            count++;
+            (lane.Options, lane.Results) = (options, results);
+            Picture(lane, $"keys-{name}", caption, width, height);
+            if (!withStaff) return;
+            (staff.Options, staff.Results) = (options, results);
+            Picture(staff, $"staff-{name}", $"Staff: {caption}", width, height);
+
+            void Picture(Fretbuzz.Views.IChartView view, string file, string text, int w, int h)
+            {
+                view.Draw(target, w, h, of, time);
+                Png.Write(Path.Combine(folder, $"{file}.png"), target.ReadPixels(), w, h);
+                page.Append($"<figure style='display:inline-block;margin:6px'><a href='{file}.png'><img src='{file}.png' width={w / 2}></a><figcaption>{WebUtility.HtmlEncode(text)}</figcaption></figure>");
+                count++;
+            }
         }
 
         foreach (var scene in KeyboardDemo.Scenes) Shoot(scene.Id, scene.Name, scene.Still, chart, Options());
+
+        // The staff as a strip over the lane (a third of the view, as the split draws it).
+        {
+            var stripHeight = Math.Max(120, height * 36 / 100);
+            staff.Options = Options();
+            staff.Results = null;
+            staff.Draw(target, width, stripHeight, chart, KeyboardDemo.SceneOf("hands").Still);
+            Png.Write(Path.Combine(folder, "staff-strip.png"), target.ReadPixels(), width, stripHeight);
+            page.Append($"<figure style='display:inline-block;margin:6px'><a href='staff-strip.png'><img src='staff-strip.png' width={width / 2}></a><figcaption>Staff as a strip</figcaption></figure>");
+            count++;
+        }
 
         // Played: every note before the moment judged, every fifth one missed, the latest a little late.
         {
@@ -99,7 +121,7 @@ internal static class KeyStills
             for (var k = 0; k < upper.Length; k++) letters[60 + k] = upper[k];
             var options = Options();
             (options.Pressed, options.KeyLabel, options.Include) = (keys, pitch => letters[pitch], (48, 76));
-            Shoot("held", "Keys held (a chord and a soft wrong key), the computer keys' letters", time, chart, options);
+            Shoot("held", "Keys held (a chord and a soft wrong key), the computer keys' letters", time, chart, options, withStaff: false);
         }
 
         // Waiting for a chord, one key of it struck wrong a moment ago.

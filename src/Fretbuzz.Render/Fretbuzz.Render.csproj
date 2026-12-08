@@ -21,5 +21,8 @@
     <!-- Oswald SemiBold (SIL OFL 1.1, unmodified): the display face of the menus' titles and headings. -->
     <None Include="../../third_party/fonts/Oswald*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/fonts/OFL-Oswald.txt" Link="fonts/OFL-Oswald.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bravura (SIL OFL 1.1, unmodified, Reserved Font Name "Bravura"): the music symbols of the staff (SMuFL). -->
+    <None Include="../../third_party/fonts/Bravura.otf" Link="fonts/Bravura.otf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../third_party/fonts/OFL-Bravura.txt" Link="fonts/OFL-Bravura.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

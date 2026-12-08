@@ -268,6 +268,21 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_profile_keeps_its_keyboard_view_and_a_hand_edited_one_is_repaired()
+    {
+        var store = new SettingsStore(_paths);
+        store.AddGear("cable", 0);
+        var profile = store.Roster.Seats[0].Profile;
+        Assert.Equal(KeyboardViewMode.Lane, profile.View.Keyboard.Mode);
+        store.Set(profile with { View = profile.View.WithKeyboard(k => k with { Mode = KeyboardViewMode.LaneAndStaff, StaffSpeed = 5000 }) });
+        var view = Reloaded(store).Roster.Seats[0].Profile.View.Keyboard;
+        Assert.Equal((KeyboardViewMode.LaneAndStaff, 600f), (view.Mode, view.StaffSpeed));
+        profile = store.Roster.Seats[0].Profile;
+        store.Set(profile with { View = profile.View.WithKeyboard(k => k with { Mode = (KeyboardViewMode)9 }) });
+        Assert.Equal(KeyboardViewMode.Lane, Reloaded(store).Roster.Seats[0].Profile.View.Keyboard.Mode);
+    }
+
+    [Fact]
     public void A_neck_has_real_frets_and_is_as_long_as_its_instrument()
     {
         // The default: a real neck's spacing, a Les Paul's 24.75".

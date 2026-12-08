@@ -9,8 +9,8 @@ using Fretbuzz.Ui;
 namespace Fretbuzz.App.Screens.Keyboard;
 
 /// <summary>
-/// How a chart looks on the keyboard (docs/keyboard-hands.md): on the left a profile's own choices (ghost hands,
-/// finger numbers, the hand's size, what is written on the keys), on the right the keyboard itself playing its demo
+/// How a chart looks on the keyboard (docs/keyboard-hands.md): on the left a profile's own choices (the lanes or the
+/// staff, ghost hands, finger numbers, the hand's size, what is written on the keys), on the right the keyboard itself playing its demo
 /// (<see cref="KeyboardDemo"/>), so every change shows at once. The guitar's <c>LookScreen</c> for keys; opened from
 /// Profiles and from a keyboard's page on the Gear screen.
 /// </summary>
@@ -23,7 +23,7 @@ internal sealed class KeyboardLookScreen : IScreen
     private readonly string _profileId;
     private readonly string? _gearId, _asked;
     private readonly KeyboardViewsPanel _views;
-    private readonly string[] _passages, _sizes;
+    private readonly string[] _passages, _sizes, _modes;
     private Chart? _chart;
     private PlayedBy? _played;
     private int _passage;
@@ -37,7 +37,11 @@ internal sealed class KeyboardLookScreen : IScreen
         _views = new KeyboardViewsPanel(shell);
         _passages = [shell.T("look.passage.all"), .. KeyboardDemo.Scenes.Select(s => shell.T("keyslook.passage." + s.Id))];
         _sizes = [shell.T("look.reach.small"), shell.T("look.reach.medium"), shell.T("look.reach.large")];
+        _modes = ModeNames(shell);
     }
+
+    /// <summary>The names of the keyboard's views, in <see cref="KeyboardViewMode"/>'s order.</summary>
+    public static string[] ModeNames(ShellContext shell) => [shell.T("view.keys.lane"), shell.T("view.keys.staff"), shell.T("view.keys.both")];
 
     public void Leave() => _views.Dispose();
 
@@ -72,6 +76,12 @@ internal sealed class KeyboardLookScreen : IScreen
         var view = profile.View;
         var keys = view.Keyboard;
         void Set(KeyboardViewSettings changed) => settings.Set(profile with { View = view with { Keyboard = changed } });
+        ui.BeginGroup(_shell.T("keyslook.group.view"));
+        var mode = (int)keys.Mode;
+        if (ui.Choice(_shell.T("settings.view"), ref mode, _modes)) Set(keys with { Mode = (KeyboardViewMode)mode });
+        var speed = keys.StaffSpeed;
+        if (keys.Mode != KeyboardViewMode.Lane && ui.Slider(_shell.T("keyslook.staffspeed"), ref speed, 80, 600, 10, "0")) Set(keys with { StaffSpeed = speed });
+        ui.EndGroup();
         ui.BeginGroup(_shell.T("keyslook.group.hands"));
         var hands = keys.GhostHands;
         if (ui.Toggle(_shell.T("keyslook.hands"), ref hands)) Set(keys with { GhostHands = hands });

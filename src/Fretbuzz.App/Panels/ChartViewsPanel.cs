@@ -14,7 +14,7 @@ namespace Fretbuzz.App.Panels;
 /// screen one. The views of a kind of instrument are made when a chart is first drawn with them
 /// (<see cref="InstrumentUi.ViewsFor"/>).
 /// </summary>
-internal sealed class ChartViewsPanel(ShellContext shell, float minTab = 120) : IDisposable
+internal sealed class ChartViewsPanel(ShellContext shell, float minStrip = 120) : IDisposable
 {
     private readonly List<(InstrumentKind Kind, IPartViews Views)> _views = [];
     private NoteResults? _results;
@@ -37,7 +37,7 @@ internal sealed class ChartViewsPanel(ShellContext shell, float minTab = 120) : 
     private IPartViews ViewsOf(InstrumentKind kind)
     {
         foreach (var (k, views) in _views) if (k == kind) return views;
-        var made = InstrumentUi.Views(kind, shell, minTab);
+        var made = InstrumentUi.Views(kind, shell, minStrip);
         made.Results = _results;
         _views.Add((kind, made));
         return made;

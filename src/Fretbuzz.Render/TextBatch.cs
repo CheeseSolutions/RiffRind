@@ -59,12 +59,30 @@ public sealed class TextBatch : IDisposable
         foreach (var c in text)
         {
             if (!Font.Quad(face, c, ref pen, out var q) || c == ' ' || _quads >= _maxQuads) continue;
-            float x0 = x + q.x0 * scale, x1 = x + q.x1 * scale, y0 = baseline + q.y0 * scale, y1 = baseline + q.y1 * scale;
-            var v = _verts.AsSpan(_quads++ * VerticesPerQuad * FloatsPerVertex, VerticesPerQuad * FloatsPerVertex);
-            Vertex(v, 0, x0, y0, q.s0, q.t0, color); Vertex(v, 1, x1, y0, q.s1, q.t0, color); Vertex(v, 2, x1, y1, q.s1, q.t1, color);
-            Vertex(v, 3, x0, y0, q.s0, q.t0, color); Vertex(v, 4, x1, y1, q.s1, q.t1, color); Vertex(v, 5, x0, y1, q.s0, q.t1, color);
+            Put(q, x + q.x0 * scale, baseline + q.y0 * scale, x + q.x1 * scale, baseline + q.y1 * scale, color);
         }
         return pen * scale;
+    }
+
+    /// <summary>
+    /// Music symbol <paramref name="codepoint"/> (SMuFL) with its pen at (x, <paramref name="baseline"/>), on a staff
+    /// whose em (its height) is <paramref name="em"/> pixels. Returns its advance.
+    /// </summary>
+    public float Music(int codepoint, float x, float baseline, float em, Vector4 color)
+    {
+        float pen = 0;
+        if (!Font.Quad(0, codepoint, ref pen, out var q) || _quads >= _maxQuads) return 0;
+        var scale = em / Font.MusicEm;
+        Put(q, x + q.x0 * scale, baseline + q.y0 * scale, x + q.x1 * scale, baseline + q.y1 * scale, color);
+        return pen * scale;
+    }
+
+    /// <summary>Queues glyph <paramref name="q"/>'s texels over the rectangle (x0, y0)–(x1, y1).</summary>
+    private void Put(in StbTrueTypeSharp.StbTrueType.stbtt_aligned_quad q, float x0, float y0, float x1, float y1, Vector4 color)
+    {
+        var v = _verts.AsSpan(_quads++ * VerticesPerQuad * FloatsPerVertex, VerticesPerQuad * FloatsPerVertex);
+        Vertex(v, 0, x0, y0, q.s0, q.t0, color); Vertex(v, 1, x1, y0, q.s1, q.t0, color); Vertex(v, 2, x1, y1, q.s1, q.t1, color);
+        Vertex(v, 3, x0, y0, q.s0, q.t0, color); Vertex(v, 4, x1, y1, q.s1, q.t1, color); Vertex(v, 5, x0, y1, q.s0, q.t1, color);
     }
 
     /// <summary>Text centered on (x, y).</summary>

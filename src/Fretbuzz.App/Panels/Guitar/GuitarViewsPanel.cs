@@ -59,7 +59,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         var tabHeight = view.Guitar.Mode switch
         {
             ViewMode.Highway => 0,
-            ViewMode.HighwayAndTab => MathF.Round(Math.Clamp(pixels.H * 0.36f, _minTab, 420)),
+            ViewMode.HighwayAndTab => InstrumentUi.StripHeight(pixels.H, _minTab),
             _ => pixels.H,
         };
         var highway = new RectF(pixels.X, pixels.Y, pixels.W, pixels.H - tabHeight);

@@ -20,7 +20,6 @@ namespace Fretbuzz.App.Screens;
 internal sealed class PlayScreen : IScreen
 {
     private const float BarHeight = 52, HeadHeight = 26, LyricsHeight = 34;
-    private static readonly int Modes = Enum.GetValues<ViewMode>().Length;
 
     /// <summary>One player's part of the screen.</summary>
     internal sealed class Player(ShellContext shell, int index, PlayDetection detection) : IDisposable
@@ -159,10 +158,11 @@ internal sealed class PlayScreen : IScreen
         if (ui.Input.KeyPressed(Key.V))
             for (var k = 0; k < count; k++)
             {
-                // Everyone's view steps on (who wants another one sets it in their profile).
+                // Everyone's view steps on, each the views of what they play (who wants another one sets it in their profile).
                 if (k >= app.Settings.Roster.Players.Count && k > 0) break;
                 var profile = app.Settings.Roster.ProfileOf(k);
-                app.Settings.Set(profile with { View = profile.View.WithGuitar(g => g with { Mode = (ViewMode)(((int)g.Mode + 1) % Modes) }) });
+                var kind = Panels.InstrumentUi.ViewsFor(session.Parts[k].Chart, app.Settings.Roster.GearOf(k));
+                app.Settings.Set(profile with { View = Panels.InstrumentUi.NextView(kind, profile.View) });
             }
         if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
         if (ui.Input.KeyPressed(Key.Equals)) _run.StepSpeed(1);

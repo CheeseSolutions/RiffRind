@@ -11,6 +11,7 @@ when its licence page was read and its link is recorded here; nothing unverified
 | Lucide icons, 66 of them | every icon of the menus | lucide.dev, npm `lucide-static` 1.89.0 | ISC (parts MIT, from Feather) | `third_party/lucide`, drawn into `assets/ui/icons.png` |
 | Noto Sans, Noto Sans Math | all text, symbols | see `third_party/README.md` | SIL OFL | `third_party/fonts` |
 | Oswald SemiBold | titles and headings of the menus | github.com/googlefonts/OswaldFont | SIL OFL | `third_party/fonts` |
+| Bravura (Steinberg) | the keyboard's staff: clefs, noteheads, rests, accidentals (SMuFL) | github.com/steinbergmedia/bravura | SIL OFL (Reserved Font Name "Bravura") | `third_party/fonts` |
 
 ## Backlog (nothing here is downloaded; candidates are unverified until marked)
 

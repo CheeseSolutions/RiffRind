@@ -113,6 +113,24 @@ public class TextAlignmentTests
     }
 
     [Fact]
+    public void Music_symbols_are_baked_by_their_em()
+    {
+        using var font = new Font();
+        const float em = 40; // a staff 40 pixels high: a space is 10
+        // A black notehead (U+E0A4) is a space high and sits on its line; the G clef (U+E050) reaches far above
+        // its G line and a little below the staff; whole-bar rests and flats are there too.
+        var head = font.MusicBox(0xE0A4, em);
+        Assert.InRange(head.Y1 - head.Y0, 9, 11.5f);
+        Assert.InRange((head.Y0 + head.Y1) / 2, -1, 1);
+        Assert.InRange(font.MusicWidth(0xE0A4, em), 10, 14);
+        var clef = font.MusicBox(0xE050, em);
+        Assert.InRange(-clef.Y0, 40, 60);
+        Assert.InRange(clef.Y1, 15, 30);
+        Assert.True(font.MusicBox(0xE4E3, em).Y1 > font.MusicBox(0xE4E3, em).Y0);
+        Assert.True(font.MusicBox(0xE260, em).Y1 > font.MusicBox(0xE260, em).Y0);
+    }
+
+    [Fact]
     public void A_full_atlas_says_so_and_starts_again()
     {
         using var font = new Font();

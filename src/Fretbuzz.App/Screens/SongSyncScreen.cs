@@ -60,7 +60,7 @@ internal sealed class SongSyncScreen : IScreen
         _entry = entry;
         _loading = loading;
         _title = $"{shell.T("sync.title")}: {ShellContext.TitleOf(entry)}";
-        _views = new ChartViewsPanel(shell, minTab: 100);
+        _views = new ChartViewsPanel(shell, minStrip: 100);
         _scopes = [shell.T("sync.scope.all"), shell.T("sync.scope.on"), shell.T("sync.scope.bar")];
     }
 

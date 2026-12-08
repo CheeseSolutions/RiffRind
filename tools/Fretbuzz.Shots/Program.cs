@@ -102,7 +102,8 @@ if (only == "anatomy")
 }
 if (only == "keys")
 {
-    // (--song <file> --at 3,12.5: a song of the player's in the keyboard's view at those moments, keys-song-<time>.png.)
+    // (--song <file> --at 3,12.5: a song of the player's in the keyboard's view at those moments, keys-song-<time>.png;
+    // with --staff in the staff view, staff-song-<time>.png.)
     // (--check [--song <file>]: the demo's or the song's ghost hands measured, each hand by itself.)
     if (args.Contains("--check"))
     {
@@ -114,7 +115,7 @@ if (only == "keys")
     if (Value("--song") is not null || Value("--at") is not null)
         KeyStills.WriteSong(folder, window.Renderer, font, target, width, height,
             Value("--song") is { } keysSong ? Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(keysSong) : Fretbuzz.Charts.Keyboard.KeyboardDemo.Build(), Value("--track"),
-            [.. (Value("--at") ?? "5").Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))]);
+            [.. (Value("--at") ?? "5").Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))], staff: args.Contains("--staff"));
     else KeyStills.Write(folder, window.Renderer, font, target, width, height);
     return;
 }
