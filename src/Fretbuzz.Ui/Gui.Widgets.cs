@@ -129,7 +129,8 @@ public sealed partial class Gui
     }
 
     /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
-    private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i)
+    /// <param name="valueWidth">How wide the value is when it is a small one (a switch): the label gets the rest. 0: the row's two columns.</param>
+    private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i, float valueWidth = 0)
     {
         if (Current.Flat)
         {
@@ -139,6 +140,11 @@ public sealed partial class Gui
         }
         else ControlBox(rect, i);
         var (name, value) = RowColumns(rect);
+        if (valueWidth > 0 && valueWidth < value.W)
+        {
+            name = name with { W = name.W + value.W - valueWidth };
+            value = new RectF(value.Right - valueWidth, value.Y, valueWidth, value.H);
+        }
         TextIn(name, Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
         FocusMark(rect, i);
         return value;
@@ -155,16 +161,20 @@ public sealed partial class Gui
         return (new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), new RectF(inner.X + split, inner.Y, inner.W - split, inner.H));
     }
 
+    /// <summary>The room for "On" or "Off" beside a switch.</summary>
+    private const float ToggleWordRoom = 56;
+
     /// <summary>An on/off setting; true when it changed.</summary>
     public bool Toggle(ReadOnlySpan<char> label, ref bool value)
     {
         var rect = Reserve();
         var i = Interact(Id(label), rect);
         if (i.Activated) value = !value;
-        var area = SettingRow(rect, label, i);
         float w = 44, h = 22;
+        var area = SettingRow(rect, label, i, w + ToggleWordRoom);
         var track = new RectF(area.Right - w, area.CenterY - h / 2, w, h);
         Draw.Rect(Px(track), value ? Theme.Accent : Theme.Inset, h * Unit / 2);
+        if (!value) Draw.Border(Px(track), Theme.Border, Line, h * Unit / 2);
         var knob = new RectF(value ? track.Right - h + 3 : track.X + 3, track.Y + 3, h - 6, h - 6);
         Draw.Rect(Px(knob), Disabled ? Theme.TextDisabled : Theme.Text, knob.H * Unit / 2);
         TextIn(new RectF(area.X, area.Y, area.W - w - Theme.Gap, area.H), Strings[value ? "ui.on" : "ui.off"], Disabled ? Theme.TextDisabled : Theme.TextDim, TextStyle.Body, Align.Right);

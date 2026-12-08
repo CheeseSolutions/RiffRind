@@ -82,19 +82,9 @@ public sealed record Theme
     public Vector4 Trim { get; init; } = new(0.86f, 0.72f, 0.42f, 1);
     /// <summary>Lettering on an enclosure.</summary>
     public Vector4 GearText { get; init; } = new(1, 1, 1, 1);
-    /// <summary>An amp's or a cabinet's covering, and the blackest parts (pickups, a speaker's surround).</summary>
-    public Vector4 Tolex { get; init; } = new(0.11f, 0.11f, 0.12f, 1);
-    public Vector4 GearBlack { get; init; } = new(0.05f, 0.05f, 0.06f, 1);
+    /// <summary>A cabinet's grill cloth and its weave.</summary>
     public Vector4 GrillCloth { get; init; } = new(0.2f, 0.18f, 0.15f, 1);
     public Vector4 GrillWeave { get; init; } = new(0.1f, 0.09f, 0.08f, 1);
-    public Vector4 SpeakerRim { get; init; } = new(0.24f, 0.24f, 0.26f, 1);
-    public Vector4 SpeakerCone { get; init; } = new(0.09f, 0.09f, 0.10f, 1);
-    /// <summary>The light on a dust cap and other glints.</summary>
-    public Vector4 Glint { get; init; } = new(1, 1, 1, 0.12f);
-    /// <summary>The drawn guitar: a sunburst's middle and edge, and its neck.</summary>
-    public Vector4 Sunburst { get; init; } = new(0.90f, 0.52f, 0.16f, 1);
-    public Vector4 SunburstEdge { get; init; } = new(0.30f, 0.09f, 0.04f, 1);
-    public Vector4 Wood { get; init; } = new(0.24f, 0.14f, 0.08f, 1);
     /// <summary>The shadow a card, a dialog or a glowing button casts.</summary>
     public Vector4 Shadow { get; init; } = new(0, 0, 0, 0.55f);
 

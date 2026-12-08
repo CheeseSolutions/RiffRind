@@ -155,6 +155,9 @@ public sealed partial class Gui
     /// An entry of a menu set in display type, <paramref name="size"/> units high, with what it leads to said beside
     /// it. The one under the focus or the pointer stands on the chosen row's bar. True when it is activated.
     /// </summary>
+    /// <summary>How far a menu entry's note is from the disabled colour to the dim one while its entry isn't chosen (it lights with it).</summary>
+    private const float MenuAboutRest = 0.4f;
+
     public bool MenuItem(ReadOnlySpan<char> label, ReadOnlySpan<char> about, float size)
     {
         var rect = Reserve(MathF.Round(size * 1.32f));
@@ -173,7 +176,7 @@ public sealed partial class Gui
         var after = x + Measure(Visible(label), px, look) + MathF.Round(18 * Unit);
         var baseline = top + Font.Ascent(look.Face, px);
         Draw.PushClip(r);
-        Draw.Text(about, after, MathF.Round(baseline - Font.Ascent(0, small)), small, chosen ? Theme.Text : Theme.TextDim);
+        Draw.Text(about, after, MathF.Round(baseline - Font.Ascent(0, small)), small, chosen ? Theme.Text : Vector4.Lerp(Theme.TextDisabled, Theme.TextDim, MenuAboutRest));
         Draw.PopClip();
         return i.Activated;
     }
@@ -218,8 +221,9 @@ public sealed partial class Gui
     /// <summary>
     /// Starts a card in the column: a framed group as high as what is put into it, with a rule of
     /// <paramref name="mark"/> along its top (a player's colour). Its height is the one it had in the last frame.
+    /// A <paramref name="flat"/> card's setting rows reach its edges and are parted by hairlines (as a group's).
     /// </summary>
-    public void BeginCard(ReadOnlySpan<char> id, Vector4 mark)
+    public void BeginCard(ReadOnlySpan<char> id, Vector4 mark, bool flat = false)
     {
         var key = Id(id);
         var top = Reserve(0);
@@ -229,17 +233,20 @@ public sealed partial class Gui
         if (height > 0)
         {
             PanelBox(box);
-            if (mark.W > 0) Draw.Rect(Px(box with { H = 4 }), mark, Corners.Top(Theme.Radius * Unit));
+            if (mark.W > 0) Draw.Rect(Px(box with { H = CardMark }), mark, Corners.Top(Theme.Radius * Unit));
         }
-        var pad = Theme.Padding;
-        Push(new Layout { Area = new RectF(top.X + pad, top.Y + pad + 4, top.W - 2 * pad, 1e6f), Cursor = top.Y + pad + 4, Gap = Theme.Gap, Scroll = Current.Scroll, View = Current.View, Id = key });
+        var pad = flat ? 0 : Theme.Padding;
+        Push(new Layout { Area = new RectF(top.X + pad, top.Y + pad + CardMark, top.W - 2 * pad, 1e6f), Cursor = top.Y + pad + CardMark, Gap = flat ? 0 : Theme.Gap, Flat = flat, Scroll = Current.Scroll, View = Current.View, Id = key });
     }
+
+    private const float CardMark = 4;
 
     public void EndCard()
     {
         var card = Current;
         Pop(horizontal: false);
-        var height = card.Cursor - card.Gap - (card.Area.Y - Theme.Padding - 4) + Theme.Padding;
+        var pad = card.Flat ? 0 : Theme.Padding;
+        var height = card.Cursor - card.Gap - (card.Area.Y - pad - CardMark) + pad;
         State(card.Id).Extent = height;
         Reserve(height);
     }

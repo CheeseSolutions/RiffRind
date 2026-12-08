@@ -28,6 +28,8 @@ internal sealed class TunerPanel : IDisposable
     private Tuning? _chordTuning;
     private IReadOnlyList<ChordFingering> _fingerings = [];
     private double _strobe, _pulse;
+    /// <summary>How strongly the other strings show while one is being tuned.</summary>
+    private const float OtherStrings = 0.65f;
     private Tuning? _tuningSeen;
     private string[] _stringNames = [];
 
@@ -68,7 +70,7 @@ internal sealed class TunerPanel : IDisposable
         var theme = ui.Theme;
         var cents = _tuner.Cents;
         _tuner.Check(_shell.Dt);
-        var color = !_tuner.Live ? theme.TextDisabled : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
+        var color = !_tuner.Live ? theme.TextDim : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : Math.Abs(cents) <= 5 ? theme.Warn : theme.Bad;
         DrawReadout(ui, ui.Reserve(104), tuning, _tuner.Chromatic, color);
         DrawNeedle(ui, ui.Reserve(56), _tuner.Live, cents, color);
         DrawStrobe(ui, ui.Reserve(36), _tuner.Live && _tuner.Reading.Refined, cents);
@@ -120,7 +122,7 @@ internal sealed class TunerPanel : IDisposable
         var side = new RectF(area.X + 130, area.Y, area.W - 130, area.H);
         if (!reading.HasPitch)
         {
-            ui.TextIn(side with { Y = side.Y + 22, H = 28 }, T("tuner.play"), theme.TextDim);
+            ui.TextIn(side with { Y = side.Y + 22, H = 28 }, T("tuner.play"), theme.Text);
             if (reading.Rms is > 0 and < 0.003) ui.TextIn(side with { Y = side.Y + 50, H = 22 }, T("tuner.quiet"), theme.TextDim, TextStyle.Small);
             return;
         }
@@ -147,10 +149,10 @@ internal sealed class TunerPanel : IDisposable
         {
             var length = c % 25 == 0 ? 18 : c % 10 == 0 ? 12 : 7;
             var thick = c == 0 ? 2f : 1f;
-            ui.Draw.Rect(ui.Px(new RectF(X(c) - thick / 2, r.Bottom - length, thick, length)), theme.TextDisabled);
+            ui.Draw.Rect(ui.Px(new RectF(X(c) - thick / 2, r.Bottom - length, thick, length)), theme.TextDim);
             if (c % 25 != 0) continue;
             var label = new RectF(Math.Clamp(X(c) - 20, r.X + 4, r.Right - 44), r.Y + 4, 40, 16);
-            ui.TextIn(label, NeedleLabels[(c + 50) / 25], theme.TextDisabled, TextStyle.Small, c == -50 ? Align.Left : c == 50 ? Align.Right : Align.Center);
+            ui.TextIn(label, NeedleLabels[(c + 50) / 25], theme.TextDim, TextStyle.Small, c == -50 ? Align.Left : c == 50 ? Align.Right : Align.Center);
         }
         if (!live) return;
         ui.Draw.Rect(ui.Px(new RectF(X(cents) - 2, r.Y + 2, 4, r.H - 4)), color, 2 * ui.Unit);
@@ -167,7 +169,7 @@ internal sealed class TunerPanel : IDisposable
         if (live) _strobe = (_strobe + Math.Clamp(cents, -50, 50) * 12 * _shell.Dt) % (2 * stripe);
         if (_strobe < 0) _strobe += 2 * stripe;
         ui.Draw.Rect(ui.Px(r), theme.Inset, theme.Radius * ui.Unit);
-        var color = !live ? theme.Control : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : theme.Warn;
+        var color = !live ? theme.Border : Math.Abs(cents) <= TunerSession.InTuneCents ? theme.Good : theme.Warn;
         ui.Draw.PushClip(ui.Px(r));
         for (var x = r.X - 2 * stripe + (float)_strobe; x < r.Right; x += 2 * stripe)
             ui.Draw.Rect(ui.Px(new RectF(x, r.Y, stripe, r.H)), color with { W = 0.8f });
@@ -203,7 +205,7 @@ internal sealed class TunerPanel : IDisposable
         {
             var c = theme.Strings.Color(i, n);
             if (i == active) ui.FretboardString(neck, i, c, 1, heard ? ringing : waiting * 0.6f);
-            else ui.FretboardString(neck, i, active is null ? c : c with { W = 0.5f });
+            else ui.FretboardString(neck, i, active is null ? c : c with { W = OtherStrings });
         }
         for (var i = 0; i < n; i++)
         {

@@ -157,6 +157,21 @@ hinting and no gamma correction: light text on black is a little thinner than a 
   the header, setup and details in the settings' navigation, the seat card (name in display type, instrument and
   tone as tiles, a segmented meter, a dashed "Add a player"). The amp, cab and guitar drawings are not relit.
 
+### After the user's look (2026-12-08)
+
+- "Studio looks pretty good now, with the exception of the instrument and the output, maybe just get rid of them
+  for good": the drawn guitar and speaker are gone (their theme tokens and texts too); the cable comes in at the
+  board's left edge and leaves at its right.
+- "The little subtitles next to the main button could be a bit more faint and only highlight when hovered": a menu
+  entry's note rests between the disabled and the dim colour and lights with its entry.
+- "The who plays section is a bit too bulky": a seat is one flat card (`BeginCard(flat: true)`): "Seat n" and a
+  small Remove on one line, then Player, Instrument, Tone and the level as rows parted by hairlines.
+- "An accessibility problem regarding contrast in some places" (the tuner): strings at rest show 75 % of their
+  colour (were 35 %), pegs have full-colour rings and cream names, frets and the needle's scale are the dim text
+  colour (were the disabled one), inlays and the idle strobe are the border grey, the idle readout is dim, not
+  disabled. A switch that is off has an edge, and its label takes the row's width ("Mute the output while tuning"
+  was cut). No measured contrast ratios yet: a test over the theme's pairs would be the next step.
+
 ## 5. Not checked
 
 By stills only, on Claude's side: every screen. Album art: seen in the Songs still only (Rocksmith archives of one

@@ -21,6 +21,9 @@ internal sealed class SeatsPanel(ShellContext shell)
     private IReadOnlyList<Seat>? _seatsSeen;
     private string[] _profileNames = [];
     private string[] _toneNames = [];
+    private readonly string[] _seatNames = [.. Enumerable.Range(1, EngineAbi.MaxInputs).Select(n => shell.T("seats.seat", ("n", n)))];
+    /// <summary>A seat's first line (which seat, the way out of it) and its button (units).</summary>
+    private const float HeadHeight = 36, RemoveWidth = 76;
     // Per player: the instruments to choose from (null first: none) and their names.
     private readonly Gear?[][] _gears = new Gear?[EngineAbi.MaxInputs][];
     private readonly string[][] _gearNames = new string[EngineAbi.MaxInputs][];
@@ -55,8 +58,14 @@ internal sealed class SeatsPanel(ShellContext shell)
             var seat = k < seats.Count ? seats[k] : null;
             ui.PushId(k);
             ui.Space(4);
-            // A card each, under the player's colour, as the views and the tuner show it.
-            ui.BeginCard("seat", theme.SeatColor(k));
+            // A card each, under the player's colour, as the views and the tuner show it: which seat and the way
+            // out of it on one line, then the choices as rows.
+            ui.BeginCard("seat", theme.SeatColor(k), flat: true);
+            var head = ui.Reserve(HeadHeight);
+            ui.TextIn(head.Inset(theme.Padding, 0), _seatNames[k], theme.SeatColor(k), TextStyle.Heading);
+            ui.BeginDisabled(frozen || players.Count < 2);
+            if (ui.Button(new RectF(head.Right - RemoveWidth - 8, head.CenterY - 13, RemoveWidth, 26), shell.T("seats.remove"), TextStyle.Small)) settings.Roster.RemovePlayer(player.Id);
+            ui.EndDisabled();
 
             ui.BeginDisabled(frozen);
             var profile = 0;
@@ -79,10 +88,8 @@ internal sealed class SeatsPanel(ShellContext shell)
                 var connected = app.Engine.IsRunning && seat.Index < status.InputCount;
                 ui.LevelMeter(shell.T("seats.level"), ref _peaks[k], connected ? status.Inputs[seat.Index].Peak : 0);
             }
-            else ui.Label(shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), TextStyle.Small, dim: true);
-            ui.BeginDisabled(frozen || players.Count < 2);
-            if (ui.Button(shell.T("seats.remove"))) settings.Roster.RemovePlayer(player.Id);
-            ui.EndDisabled();
+            else ui.TextIn(ui.Reserve(theme.RowHeight * 0.8f).Inset(theme.Padding, 0), shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), theme.TextDim, TextStyle.Small);
+            ui.Space(6);
             ui.EndCard();
             ui.PopId();
         }
