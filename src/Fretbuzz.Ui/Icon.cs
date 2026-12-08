@@ -7,7 +7,7 @@ namespace Fretbuzz.Ui;
 /// </summary>
 /// <summary>The tools of a list of things the user owns (<see cref="Gui.ListTools"/>).</summary>
 [Flags]
-public enum ListTool { None = 0, Add = 1, Copy = 2, Edit = 4, Up = 8, Down = 16, Delete = 32 }
+public enum ListTool { None = 0, Add = 1, Copy = 2, Edit = 4, Up = 8, Down = 16, Delete = 32, Star = 64 }
 
 public enum Icon
 {

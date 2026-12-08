@@ -23,6 +23,7 @@ learn|learn|
 reference-chords|reference:chords|
 reference-scales|reference:scales|
 studio|studio|
+studio-recorder|studio|ctrl+tab
 tuner|tuner|
 tunings|tunings|
 tunings-search|tunings|ctrl+f,text:drop c,ctrl+shift+left

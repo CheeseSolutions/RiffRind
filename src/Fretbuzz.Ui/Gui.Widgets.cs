@@ -188,6 +188,7 @@ public sealed partial class Gui
         Tool(ListTool.Edit, Ui.Icon.Pencil, "list.edit");
         Tool(ListTool.Up, Ui.Icon.ChevronUp, "list.up");
         Tool(ListTool.Down, Ui.Icon.ChevronDown, "list.down");
+        Tool(ListTool.Star, Ui.Icon.Star, "list.star");
         Tool(ListTool.Delete, Ui.Icon.Trash2, "list.delete");
         EndActions();
         return pressed;

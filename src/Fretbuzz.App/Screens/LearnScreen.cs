@@ -78,15 +78,12 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         ui.EndRow();
         ui.EndPanel();
 
-        var page = ui.Page;
-        ui.BeginPanel(page with { H = 40 });
-        if (ui.Tabs("courses", ref _course, _tabs)) (_unit, _lesson) = (0, 0);
-        ui.EndPanel();
+        if (ui.PageTabs("courses", ref _course, _tabs)) (_unit, _lesson) = (0, 0);
         _course = Math.Clamp(_course, 0, courses.Count - 1);
         var units = courses[_course].Units;
         _unit = Math.Clamp(_unit, 0, units.Count - 1);
 
-        var content = new RectF(page.X, page.Y + 40 + theme.Gap, page.W, page.H - 40 - theme.Gap);
+        var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.27f, 260, 380));
         var middle = MathF.Round(Math.Clamp(content.W * 0.33f, 300, 460));
 

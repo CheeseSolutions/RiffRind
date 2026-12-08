@@ -105,13 +105,15 @@ public sealed partial class Gui
         get
         {
             var content = Content;
-            var top = _headerHeight > 0 ? _headerHeight + Theme.PageMargin * 0.7f : 20;
+            var top = (_headerHeight > 0 ? _headerHeight + Theme.PageMargin * 0.7f : 20) + _pageTabs;
             var side = _headerHeight > 0 ? Theme.PageMargin : 24;
             return new RectF(content.X + side, content.Y + top, content.W - 2 * side, content.H - top - 20);
         }
     }
     /// <summary>The height of the header drawn this frame (<see cref="PageHeader"/>, <see cref="Banner"/>); 0 without one.</summary>
     private float _headerHeight;
+    /// <summary>The height <see cref="PageTabs"/> took from the top of <see cref="Page"/> this frame.</summary>
+    private float _pageTabs;
 
     /// <summary>A column of at most <paramref name="maxWidth"/> centred on <see cref="Page"/> (a list, a form).</summary>
     public RectF Column(float maxWidth)
@@ -156,6 +158,7 @@ public sealed partial class Gui
         _focusSeen = _defaultNext = _editingSeen = _textFocused = false;
         _defaultFocus = 0;
         _headerHeight = 0;
+        _pageTabs = 0;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>

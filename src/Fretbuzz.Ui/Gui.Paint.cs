@@ -287,6 +287,30 @@ public sealed partial class Gui
     }
     private const float TabHeight = 40, TabPadding = 20, TabMark = 3;
 
+    /// <summary>
+    /// A screen's parts as tabs across the top of <see cref="Page"/>, which is below them afterwards (call it after
+    /// the header, before laying the page out). Ctrl+Tab steps through them. True when <paramref name="index"/> changed.
+    /// </summary>
+    public bool PageTabs(ReadOnlySpan<char> id, ref int index, IReadOnlyList<string> names)
+    {
+        var page = Page;
+        BeginPanel(page with { H = TabHeight });
+        var changed = Tabs(id, ref index, names);
+        EndPanel();
+        // From anywhere on the page: Ctrl+Tab is the next part, Ctrl+Shift+Tab the one before, around.
+        if (_disabled == 0 && !WantsText && names.Count > 1)
+        {
+            var step = Input.KeyPressed(Key.Tab, KeyPress.Command) ? 1 : Input.KeyPressed(Key.Tab, KeyPress.Command | KeyMods.Shift) ? -1 : 0;
+            if (step != 0)
+            {
+                index = (index + step + names.Count) % names.Count;
+                changed = true;
+            }
+        }
+        _pageTabs = TabHeight + Theme.Gap;
+        return changed;
+    }
+
     /// <summary>A thin bar of how much is done (0 to 1) along the foot of <paramref name="rect"/>: a row's progress.</summary>
     public void ProgressLine(RectF rect, float done)
     {

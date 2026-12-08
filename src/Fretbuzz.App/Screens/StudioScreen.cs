@@ -23,16 +23,17 @@ internal sealed class StudioScreen : IScreen
     private readonly ToneEditor _edit;
     private readonly Pedalboard _board;
     private readonly TextBuffer _name = new(64);
-    private readonly string[] _modes;
-    private readonly string _recordStart, _recordStop, _recordIdle, _nameLabel;
+    private readonly RecorderPanel _recorder;
+    private readonly string[] _pages;
+    private readonly string _nameLabel, _defaultKind;
+    private int _page;
+    private const int RecorderPage = 1;
     private string[] _kinds = [];
-    private readonly string[] _useLabels = new string[EngineAbi.MaxInputs];
     private IReadOnlyList<Tone> _tones = [];
     private string[] _names = [];
     private int _version = -1, _selected;
-    private string _focused = "\0", _recordLine = "";
+    private string _focused = "\0";
     private IReadOnlyList<Seat>? _seatsSeen;
-    private TakeResult? _lastOf;
     private uint _listId;
     private bool _positioned;
     private float _load, _peak;
@@ -43,10 +44,9 @@ internal sealed class StudioScreen : IScreen
         var app = shell.App;
         _edit = app.EditTone();
         _board = new Pedalboard(shell, _edit);
-        _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
-        _recordStart = shell.T("record.start.short");
-        _recordStop = shell.T("record.stop");
-        _recordIdle = $"{shell.T("record.idle")}##record";
+        _recorder = new RecorderPanel(shell);
+        _pages = [shell.T("studio.page.tones"), shell.T("studio.page.recorder")];
+        _defaultKind = shell.T("studio.kind.default");
         _nameLabel = shell.T("studio.name");
     }
 
@@ -54,7 +54,11 @@ internal sealed class StudioScreen : IScreen
     private ToneLibrary Library => App.Tones.Library;
     private string T(string key, params (string Name, object Value)[] args) => _shell.T(key, args);
 
-    public void Leave() => App.Tones.Audition(null);
+    public void Leave()
+    {
+        App.Tones.Audition(null);
+        _recorder.Leave();
+    }
 
     public void Draw(Gui ui, bool active)
     {
@@ -84,6 +88,15 @@ internal sealed class StudioScreen : IScreen
         if (tone is not null && (tone.Name != _focused || !ReferenceEquals(seats, _seatsSeen))) Describe(tone, seats);
 
         ui.PageHeader(T("studio.title"));
+        // Two things happen here, each on its page: making tones, and recording what is played.
+        if (ui.PageTabs("studio", ref _page, _pages) && _page == RecorderPage) _recorder.Enter();
+        if (_page == RecorderPage)
+        {
+            _recorder.Draw(ui);
+            ui.HintBar(Hints);
+            if (active && ui.Back()) _shell.Screens.Pop();
+            return;
+        }
         var (side, board) = ui.Split(0.27f, 300, 380);
         ui.BeginPanel(side);
         DrawLibrary(ui, tone, seats);
@@ -129,7 +142,6 @@ internal sealed class StudioScreen : IScreen
         _focused = tone.Name;
         _seatsSeen = seats;
         _edit.Name = tone.Name;
-        foreach (var seat in seats) _useLabels[seat.Index] = $"{seat.Gear.Name}##use{seat.Index}";
     }
 
     /// <summary>The tones as a list with its tools, who plays the chosen one, and the recorder.</summary>
@@ -139,20 +151,27 @@ internal sealed class StudioScreen : IScreen
         var theme = ui.Theme;
         ui.Label(T(seats.Count > 0 ? "studio.help" : "studio.help.noseat"), TextStyle.Small, dim: true);
         _listId = ui.Id("tones");
-        // Below the list: its tools, "Plays on" (a row per seat and the default) and the recorder.
-        var below = theme.RowHeight + theme.Gap + GroupHeight(theme, seats.Count + 1) + theme.Gap + GroupHeight(theme, 2) + RecordNotes(theme);
+        var below = theme.RowHeight + theme.Gap;
         ui.FocusByDefault();
         var range = ui.BeginList("tones", _tones.Count, ref _selected, Math.Max(theme.RowHeight * 3, ui.Remaining - below));
         for (var i = range.First; i < range.End; i++)
         {
             ui.ListRow(i, out var row);
             ui.TextIn(row with { W = row.W - KindWidth }, _names[i], theme.Text);
-            ui.TextIn(new RectF(row.Right - KindWidth, row.Y, KindWidth, row.H), _kinds[i], theme.TextDim, TextStyle.Small, Align.Right);
+            var standard = string.Equals(settings.Machine.DefaultTone, _names[i], StringComparison.OrdinalIgnoreCase);
+            ui.TextIn(new RectF(row.Right - KindWidth, row.Y, KindWidth, row.H), standard ? _defaultKind : _kinds[i], standard ? theme.Text : theme.TextDim, TextStyle.Small, Align.Right);
         }
         ui.EndList();
         var own = tone is not null && Library.IsUser(tone.Name);
-        switch (ui.ListTools(ListTool.Add | ListTool.Copy | ListTool.Delete, ListTool.Add | (tone is null ? 0 : ListTool.Copy) | (own ? ListTool.Delete : 0)))
+        // (The star makes it the default: what an instrument without a tone of its own plays.)
+        var isDefault = tone is not null && string.Equals(settings.Machine.DefaultTone, tone.Name, StringComparison.OrdinalIgnoreCase);
+        switch (ui.ListTools(ListTool.Add | ListTool.Copy | ListTool.Star | ListTool.Delete,
+            ListTool.Add | (tone is null ? 0 : ListTool.Copy) | (tone is null || isDefault ? 0 : ListTool.Star) | (own ? ListTool.Delete : 0)))
         {
+            case ListTool.Star when tone is not null:
+                settings.Set(settings.Machine with { DefaultTone = tone.Name });
+                ui.Toast(T("studio.default.now", ("name", tone.Name)), ToastKind.Good);
+                break;
             case ListTool.Add:
                 var created = Library.FreeName(T("studio.new.name"));
                 Library.Set(new Tone(created, new ChainSpec()));
@@ -173,24 +192,6 @@ internal sealed class StudioScreen : IScreen
                     T(reset ? "studio.reset.short" : "studio.delete"), () => App.Tones.Delete(name));
                 break;
         }
-        if (tone is null) return;
-
-        // Whose tone it is outside songs: a switch per instrument that is played, and the default.
-        ui.BeginGroup(T("studio.plays"));
-        foreach (var seat in seats)
-        {
-            var uses = string.Equals(App.Tones.ToneOf(seat.Gear), tone.Name, StringComparison.OrdinalIgnoreCase);
-            var byDefault = uses && seat.Gear.Tone.Length == 0;
-            ui.BeginDisabled(byDefault); // (it plays it as the default: nothing to switch off here)
-            if (ui.Toggle(_useLabels[seat.Index], ref uses)) settings.Set(seat.Gear with { Tone = uses ? tone.Name : "" });
-            ui.EndDisabled();
-        }
-        var isDefault = string.Equals(settings.Machine.DefaultTone, tone.Name, StringComparison.OrdinalIgnoreCase);
-        ui.BeginDisabled(isDefault); // (a default is replaced by choosing another, not switched off)
-        if (ui.Toggle(T("studio.default"), ref isDefault) && isDefault) settings.Set(settings.Machine with { DefaultTone = tone.Name });
-        ui.EndDisabled();
-        ui.EndGroup();
-        DrawRecord(ui);
     }
 
     /// <summary>How high a group of <paramref name="rows"/> rows stands (its title and the rows).</summary>
@@ -223,46 +224,5 @@ internal sealed class StudioScreen : IScreen
         _load += 0.1f * (s.CallbackP99Us / period - _load);
         _peak = Math.Max(s.CallbackMaxUs / period, _peak * 0.995f);
         ui.Meter(T("tone.dsp"), _load, warn: 0.5f, bad: 0.7f, hold: _peak);
-    }
-
-    /// <summary>The recorder: what is recorded, and one row that starts and stops (the time runs on it).</summary>
-    private void DrawRecord(Gui ui)
-    {
-        var theme = ui.Theme;
-        var take = App.Recording;
-        var recording = take.IsRecording;
-        var machine = App.Settings.Machine;
-        ui.BeginGroup(T("record.title"));
-        ui.BeginDisabled(recording);
-        var mode = (int)machine.RecordMode;
-        if (ui.Dropdown(T("record.mode"), ref mode, _modes)) App.Settings.Set(machine with { RecordMode = (RecordMode)mode });
-        ui.EndDisabled();
-        Span<char> text = stackalloc char[48];
-        var n = 0;
-        if (recording) text.TryWrite($"REC  {new ClockTime(take.Seconds, Tenths: true)}", out n);
-        ui.BeginDisabled(!recording && (!App.Engine.IsRunning || App.Settings.Roster.Seats.Count == 0));
-        if (ui.ActionRow(recording ? text[..n] : _recordIdle, recording ? _recordStop : _recordStart, danger: recording))
-        {
-            if (recording) take.Stop();
-            else take.Start();
-        }
-        ui.EndDisabled();
-        ui.EndGroup();
-        if (take.WriteError is { } error && recording) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), error, theme.Bad, TextStyle.Small);
-        else if (take.Problem is { } problem) ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), _shell.Say(problem), theme.Warn, TextStyle.Small);
-        else if (!recording && take.Last is { } last)
-        {
-            if (!ReferenceEquals(last, _lastOf))
-            {
-                _lastOf = last;
-                _recordLine = T("record.last", ("time", Format.Clock(last.Seconds, tenths: true)), ("files", string.Join(", ", last.Files.Select(Path.GetFileName))))
-                    + (last.DroppedFrames > 0 ? " " + T("record.dropped", ("n", last.DroppedFrames)) : "");
-            }
-            // The last take, and the way to its folder.
-            ui.BeginRow([0, 64], theme.SmallSize * 2f);
-            ui.TextIn(ui.Reserve(), _recordLine, theme.TextDim, TextStyle.Small);
-            if (ui.Button(ui.Reserve(), T("settings.open"), TextStyle.Small) && FileManager.OpenFolder(machine.RecordingFolder) is { } failed) ui.Toast(failed, ToastKind.Error);
-            ui.EndRow();
-        }
     }
 }

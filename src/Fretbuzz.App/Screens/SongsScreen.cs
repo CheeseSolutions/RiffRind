@@ -44,7 +44,7 @@ internal sealed class SongsScreen : IScreen
     private const string NoFact = "–";
     private string _factLength = NoFact, _factTempo = NoFact, _factParts = NoFact, _factFrom = NoFact;
     /// <summary>The header's tools, a song's row with its cover, and the chosen song's cover and facts (units).</summary>
-    private const float SearchWidth = 300, ImportWidth = 170, SongRow = 56, CoverSize = 44, CoverInset = 6, DetailCover = 128, FactHeight = 50;
+    private const float ImportWidth = 170, SongRow = 56, CoverSize = 44, CoverInset = 6, DetailCover = 128, FactHeight = 50;
     private (int Done, int Total, bool Scanning, int Shown) _countOf = (-1, -1, false, -1);
     private double _rested;
     private SongLoad? _loading;
@@ -72,19 +72,16 @@ internal sealed class SongsScreen : IScreen
         var seats = App.Settings.Roster.Seats;
         var header = ui.PageHeader(T("songs.title"));
         var theme = ui.Theme;
-        // In the header: how many songs, the search and the way to more songs.
-        DrawCount(ui, header with { W = Math.Max(0, header.W - SearchWidth - ImportWidth - 2 * theme.Gap) });
-        var tools = new RectF(header.Right - SearchWidth - ImportWidth - theme.Gap, header.CenterY - theme.RowHeight / 2, SearchWidth + ImportWidth + theme.Gap, theme.RowHeight);
-        ui.BeginPanel(tools);
-        ui.BeginRow([SearchWidth, ImportWidth]);
-        ui.SearchField(ui.Reserve(), T("songs.search"), _filter, T("songs.search.hint"));
-        if (ui.Button(T("songs.import"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
-        ui.EndRow();
-        ui.EndPanel();
+        DrawCount(ui, header);
 
         var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.58f);
         ui.BeginPanel(new RectF(content.X, content.Y, listWidth, content.H));
+        // Over the list, what works on it: the search, the way to more songs, the order and what is shown.
+        ui.BeginRow([0, ImportWidth]);
+        ui.SearchField(ui.Reserve(), T("songs.search"), _filter, T("songs.search.hint"));
+        if (ui.Button(T("songs.import"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
+        ui.EndRow();
         ui.BeginRow([0, 0]);
         ui.Choice(T("songs.sort"), ref _sort, _sorts);
         ui.Choice(T("songs.filter"), ref _tuningFilter, _filters);
