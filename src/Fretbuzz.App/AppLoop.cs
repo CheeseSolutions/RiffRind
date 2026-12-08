@@ -6,8 +6,8 @@ namespace Fretbuzz.App;
 
 /// <summary>
 /// The frame loop: events, one frame, present, until the window closes. The switches for development are
-/// <see cref="StartOptions"/>'s: scripted keys are pressed one every 100 ms from 0.5 s on, to bring a screen into a
-/// state for a screenshot.
+/// <see cref="StartOptions"/>'s: scripted keys (<see cref="ScriptedKey"/>) are pressed one every 100 ms from 0.5 s on,
+/// to bring a screen into a state for a screenshot.
 /// </summary>
 internal static class AppLoop
 {
@@ -20,10 +20,7 @@ internal static class AppLoop
     {
         var frameStats = options.FrameStats;
         var screenshot = options.Screenshot;
-        // (hold:<Scan> presses a key by its place and keeps it down: a note key held for a screenshot.)
-        (Key Key, Scan Scan, bool Hold)[] keys = [.. options.Keys.Select(name => name.StartsWith("hold:", StringComparison.OrdinalIgnoreCase)
-                ? (Enum.TryParse<Key>(name[5..], true, out var k) ? k : default, Enum.Parse<Scan>(name[5..], ignoreCase: true), true)
-                : (Enum.Parse<Key>(name, ignoreCase: true), Scan.None, false))];
+        var keys = ScriptedKey.Parse(options.Keys);
         var pressed = 0;
         var clock = Stopwatch.StartNew();
         double last = 0, nextFrame = 0, drawMax = 0, drawSum = 0, frameMax = 0;
@@ -35,9 +32,7 @@ internal static class AppLoop
             last = now;
             if (pressed < keys.Length && now >= 500 + pressed * 100)
             {
-                var (key, scan, hold) = keys[pressed++];
-                events.Handle(new InputEvent { Kind = InputKind.KeyDown, Key = key, Scan = scan });
-                if (!hold) events.Handle(new InputEvent { Kind = InputKind.KeyUp, Key = key, Scan = scan });
+                keys[pressed++].Press(events);
             }
             if (!window.BeginFrame(clear))
             {

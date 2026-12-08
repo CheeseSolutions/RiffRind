@@ -36,10 +36,21 @@ internal static class AppWindow
         }
     }
 
-    /// <summary>The window with the screens. <see cref="StartOptions.Screen"/> is one of: songs, learn (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson), reference[:&lt;page&gt;], settings, details, studio, tuner, profiles, gear, setup, latency, guitar, folders, songdetails or sync (of the last song), play or practice (the last song) instead of the main menu.</summary>
+    /// <summary>The names <see cref="StartOptions.Screen"/> takes (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson,
+    /// reference:&lt;page&gt; a page). songdetails, songtones, sync, play, practice and pause are of the last song played;
+    /// tunings, tuningedit and intonation are of the first seat.</summary>
+    public static readonly string[] StartScreens =
+    [
+        "songs", "learn", "reference", "settings", "details", "studio", "tuner", "tunings", "tuningedit", "intonation", "profiles", "gear",
+        "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause",
+    ];
+
+    /// <summary>The window with the screens, starting on <see cref="StartOptions.Screen"/> (one of <see cref="StartScreens"/>) instead of the main menu.</summary>
     public static void Run(AppHost app, StartOptions options)
     {
         var startScreen = options.Screen;
+        if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
+            throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
         using var window = new GameWindow("Fretbuzz", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
@@ -78,7 +89,13 @@ internal static class AppWindow
         if (startScreen is "settings" or "details") screens.Push(new SettingsScreen(shell));
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen == "studio") screens.Push(new StudioScreen(shell));
-        if (startScreen == "tuner") screens.Push(new TunerScreen(shell));
+        if (startScreen is "tuner" or "tunings" or "tuningedit" or "intonation") screens.Push(new TunerScreen(shell));
+        if (startScreen is "tunings" or "tuningedit" or "intonation" && app.Settings.Roster.Seats is [var first, ..])
+        {
+            if (startScreen == "tunings") Panels.Pickers.Tuning(shell, first.Gear.Id, sameInstrument: false);
+            if (startScreen == "tuningedit") screens.Push(new TuningEditScreen(shell, first.Gear.Id, app.Settings.Machine.TuningOf(first.Gear), editing: false));
+            if (startScreen == "intonation") screens.Push(new IntonationScreen(shell, 0));
+        }
         if (startScreen == "profiles") screens.Push(new ProfilesScreen(shell));
         if (startScreen == "gear") screens.Push(new GearScreen(shell));
         if (startScreen == "look")
@@ -99,7 +116,10 @@ internal static class AppWindow
         var machineAtStart = app.Settings.Machine;
         if (startScreen == "setup" || (startScreen is null && !machineAtStart.SetupDone && !machineAtStart.IsConfigured))
             screens.Push(new SetupScreen(shell));
-        var openLast = startScreen is "play" or "practice";
+        // (A practice run opens paused: that is the pause screen.)
+        var openLast = startScreen is "play" or "practice" or "pause";
+        var tonesOfLast = startScreen == "songtones";
+        SongLoad? tonesLoad = null;
         var detailsOfLast = startScreen == "songdetails";
         var syncOfLast = startScreen == "sync";
 
@@ -132,13 +152,24 @@ internal static class AppWindow
             if (openLast && shell.LastSong is { } last)
             {
                 openLast = false;
-                shell.Open(last, practice: startScreen == "practice");
+                shell.Open(last, practice: startScreen is "practice" or "pause");
             }
 
             if (detailsOfLast && shell.LastSong is { } shown)
             {
                 detailsOfLast = false;
                 screens.Push(new SongDetailsScreen(shell, shown, app.LoadSong(shown)));
+            }
+
+            if (tonesOfLast && shell.LastSong is { } toned)
+            {
+                tonesLoad ??= app.LoadSong(toned);
+                if (tonesLoad.Finished(out var song, out _))
+                {
+                    tonesOfLast = false;
+                    screens.Push(new SongsScreen(shell));
+                    screens.Push(new SongTonesScreen(shell, toned, song, song is { Parts: [var part, ..] } ? [part] : []));
+                }
             }
 
             if (syncOfLast && shell.LastSong is { } synced)
