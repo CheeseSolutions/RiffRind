@@ -201,7 +201,9 @@ internal sealed class SongsScreen : IScreen
             ui.Space(4);
             ui.Label(T("songs.noaudio"), TextStyle.Small, dim: true);
         }
-        if (!song.BuiltIn && (!song.HasAudio || song.AudioAdded) && ui.Button(T(song.AudioAdded ? "songs.music.edit" : "songs.music.add")))
+        // Where the song's own things are: its music, its tones, what is in it.
+        ui.BeginGroup(T("songs.group"));
+        if (!song.BuiltIn && (!song.HasAudio || song.AudioAdded) && ui.LinkRow(T(song.AudioAdded ? "songs.music.edit" : "songs.music.add")))
         {
             _preview.Stop();
             _shell.Screens.Push(new SongSyncScreen(_shell, song, App.LoadChart(song)));
@@ -211,15 +213,16 @@ internal sealed class SongsScreen : IScreen
             CountTones(song, loaded, seats);
             if (_tonesOpen >= 0)
             {
-                if (_tonesOpen > 0) ui.TextIn(ui.Reserve(theme.SmallSize * 1.4f), _tonesLabel, theme.Warn, TextStyle.Small);
-                if (ui.Button(T("songs.tones")))
+                if (ui.LinkRow(T("songs.tones")))
                 {
                     _preview.Stop(); // the tones are listened to on their own (a covered list doesn't update its preview)
                     _shell.Screens.Push(new SongTonesScreen(_shell, song, loaded, Tracks(loaded, seats)));
                 }
+                if (_tonesOpen > 0) ui.Note(_tonesLabel);
             }
         }
-        if (ui.Button(T("songs.details"))) _shell.Screens.Push(new SongDetailsScreen(_shell, song, App.LoadSong(song)));
+        if (ui.LinkRow(T("songs.details"))) _shell.Screens.Push(new SongDetailsScreen(_shell, song, App.LoadSong(song)));
+        ui.EndGroup();
         ui.EndScroll();
     }
 

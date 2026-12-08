@@ -303,8 +303,12 @@ internal sealed class SetupScreen : IScreen
             ui.EndRow();
             ui.PopId();
             if (!remove) continue;
-            var at = i;
-            _audio.Now(machine with { SongFolders = [.. machine.SongFolders.Where((_, k) => k != at)] }); // the library rescans by itself
+            var gone = machine.SongFolders[i];
+            _shell.Confirm(_shell.T("setup.songs.remove.ask", ("folder", gone)), _shell.T("setup.songs.remove.lost"), _shell.T("setup.songs.remove"), () =>
+            {
+                var now = App.Settings.Machine;
+                _audio.Now(now with { SongFolders = [.. now.SongFolders.Where(f => f != gone)] }); // the library rescans by itself
+            });
             break;
         }
         ui.BeginRow([0, 120]);
@@ -323,7 +327,9 @@ internal sealed class SetupScreen : IScreen
         }
         ui.Label(_songs, TextStyle.Heading);
         ui.BeginDisabled(library.Scanning);
+        ui.BeginActions();
         if (ui.Button(_shell.T("songs.rescan"))) library.Rescan();
+        ui.EndActions();
         ui.EndDisabled();
     }
 

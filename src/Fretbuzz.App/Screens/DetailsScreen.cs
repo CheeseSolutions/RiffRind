@@ -37,31 +37,39 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         Lines(ui, _engine);
         ui.FocusByDefault();
         ui.BeginDisabled(!app.Engine.IsRunning);
+        ui.BeginActions();
         if (ui.Button(shell.T("settings.glitches.reset"))) app.Engine.ResetStats();
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.songs"), TextStyle.Heading);
         Lines(ui, _songs);
         ui.BeginDisabled(app.Songs.Scanning);
+        ui.BeginActions();
         if (ui.Button(shell.T("details.songs.full")))
         {
             _keys = null;
             app.Songs.Rescan(full: true);
         }
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.plugins"), TextStyle.Heading);
         Lines(ui, _plugins);
         ui.BeginDisabled(app.NativePlugins.Scanning);
+        ui.BeginActions();
         if (ui.Button(shell.T("settings.plugins.rescan"))) app.NativePlugins.Rescan(full: true);
+        ui.EndActions();
         ui.EndDisabled();
 
         ui.Space(8);
         ui.Label(shell.T("details.files"), TextStyle.Heading);
         Lines(ui, _files);
+        ui.BeginActions();
         if (ui.Button(shell.T("details.files.open")) && FileManager.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
+        ui.EndActions();
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();

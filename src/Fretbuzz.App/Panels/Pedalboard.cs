@@ -298,11 +298,11 @@ internal sealed class Pedalboard
         var total = 3 * small + reset + 3 * gap;
         var x = r.X + (r.W - total) / 2;
         ui.BeginDisabled(index == 0);
-        var left = ui.Button(new RectF(x, r.Y, small, r.H), "◀##left", TextStyle.Small);
+        var left = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronLeft, "left");
         ui.EndDisabled();
         x += small + gap;
         ui.BeginDisabled(index == chain.Blocks.Count - 1);
-        var right = ui.Button(new RectF(x, r.Y, small, r.H), "▶##right", TextStyle.Small);
+        var right = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronRight, "right");
         ui.EndDisabled();
         x += small + gap;
         var hasParams = _pedals[index].Info is { Params.Length: > 0 } || _pedals[index].Kind == Kind.Native;
@@ -310,7 +310,7 @@ internal sealed class Pedalboard
         if (ui.Button(new RectF(x, r.Y, reset, r.H), _reset, TextStyle.Small)) _edit.ResetParams(index);
         ui.EndDisabled();
         x += reset + gap;
-        var remove = ui.Button(new RectF(x, r.Y, small, r.H), "×##remove", TextStyle.Small);
+        var remove = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.X, "remove");
         if (left) { _edit.Move(index, index - 1); return true; }
         if (right) { _edit.Move(index, index + 1); return true; }
         if (remove) { _edit.Remove(index); return true; }
