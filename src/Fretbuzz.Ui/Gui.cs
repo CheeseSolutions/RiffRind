@@ -33,6 +33,8 @@ public sealed partial class Gui
         public bool Flat;
         /// <summary>A row of actions: each takes the width it needs, from the left; a destructive one stands at the right end.</summary>
         public bool Natural;
+        /// <summary>A row with tools at its end: its control leaves Left and Right to the way between them.</summary>
+        public bool Tools;
         public int WidthStart, WidthCount, Index, Scroll;
         public RectF View;
         public uint Id;
@@ -256,6 +258,34 @@ public sealed partial class Gui
     }
 
     public void EndRow() => Pop(horizontal: true);
+
+    /// <summary>
+    /// Starts a row of one control and <paramref name="tools"/> small icon buttons at its end (<see cref="RowTool"/>):
+    /// what is done to the thing the control chooses stands right beside it (test this output, look for devices
+    /// again, add / edit / delete a tuning). In a group the row stays one of its flat rows.
+    /// </summary>
+    public void BeginToolRow(int tools)
+    {
+        var flat = Current.Flat;
+        var area = Reserve();
+        if (flat) Draw.Rect(Px(new RectF(area.X, area.Y, area.W, 0)) with { H = Line }, Theme.Hairline);
+        var start = _widthCount;
+        var room = tools * RowToolSize + (flat ? RowToolEdge : 0);
+        _widths[_widthCount++] = Math.Max(0, area.W - room);
+        for (var k = 0; k < tools; k++) _widths[_widthCount++] = RowToolSize;
+        Push(new Layout { Area = area, Cursor = area.X, Gap = 0, Horizontal = true, Flat = flat, Tools = true, WidthStart = start, WidthCount = tools + 1, Scroll = Current.Scroll, View = Current.View });
+    }
+
+    /// <summary>One of a tool row's icon buttons; <paramref name="name"/> says what it does. True when activated.</summary>
+    public bool RowTool(Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    {
+        var cell = Reserve();
+        return IconButton(new RectF(cell.X + RowToolGap, cell.CenterY - RowToolButton / 2, RowToolButton, RowToolButton), icon, name, danger);
+    }
+
+    public void EndToolRow() => Pop(horizontal: true);
+    /// <summary>A row tool's cell and its button (units), the gap before it, and the room kept at a group's edge.</summary>
+    private const float RowToolSize = 38, RowToolButton = 32, RowToolGap = 6, RowToolEdge = 8;
 
     /// <summary>
     /// Starts a column of <paramref name="height"/> units that scrolls when its content is taller. The focused

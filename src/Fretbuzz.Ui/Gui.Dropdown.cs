@@ -53,7 +53,7 @@ public sealed partial class Gui
         else
         {
             var step = 0;
-            if (i.Focused)
+            if (i.Focused && !Current.Tools) // (beside tools, Left and Right lead to them)
             {
                 if (Input.Take(NavAction.Left)) step--;
                 if (Input.Take(NavAction.Right)) step++;
