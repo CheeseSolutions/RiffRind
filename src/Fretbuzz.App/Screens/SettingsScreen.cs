@@ -66,7 +66,6 @@ internal sealed class SettingsScreen : IScreen
         switch (_section)
         {
             case 0:
-                ui.Label(T("settings.audio"), TextStyle.Heading);
                 _audio.Draw(ui);
                 if (ui.Button(T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
                 break;

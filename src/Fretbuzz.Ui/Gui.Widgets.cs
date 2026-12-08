@@ -131,7 +131,13 @@ public sealed partial class Gui
     /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
     private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i)
     {
-        ControlBox(rect, i);
+        if (Current.Flat)
+        {
+            var r = Px(rect);
+            if (i.Held || i.Hovered || (i.Focused && FocusVisible)) Draw.Rect(r, Fill(i));
+            Draw.Rect(new RectF(r.X, r.Y, r.W, Line), Theme.Hairline);
+        }
+        else ControlBox(rect, i);
         var (name, value) = RowColumns(rect);
         TextIn(name, Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
         FocusMark(rect, i);

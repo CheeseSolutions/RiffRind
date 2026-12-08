@@ -109,6 +109,8 @@ internal static class Texts
 
         ["songs.title"] = "Songs",
         ["songs.search"] = "Search",
+        ["settings.group.device"] = "Device",
+        ["settings.group.levels"] = "Levels",
         ["songs.search.hint"] = "Title, artist or album",
         ["songs.fact.length"] = "Length",
         ["songs.fact.tempo"] = "Tempo",

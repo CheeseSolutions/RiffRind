@@ -244,6 +244,37 @@ public sealed partial class Gui
         Reserve(height);
     }
 
+    /// <summary>
+    /// Starts a group of settings in the column: one framed card under <paramref name="title"/>, its rows parted by
+    /// hairlines instead of standing in boxes of their own. For setting rows (toggles, choices, sliders, fields,
+    /// meters); buttons and notes go between groups. Its height is the one it had in the last frame.
+    /// </summary>
+    public void BeginGroup(ReadOnlySpan<char> title)
+    {
+        var key = Id(title);
+        var top = Reserve(0);
+        Current.Cursor -= Current.Gap; // (nothing was put there)
+        var height = State(key).Extent;
+        if (height > 0)
+        {
+            var box = Px(top with { H = height });
+            Draw.Gradient(box, Theme.Lighter(Theme.Control, 0.02f), Theme.Darker(Theme.Control, 0.1f), Theme.Radius * Unit);
+            Draw.Border(box, Theme.Border, Line, Theme.Radius * Unit);
+        }
+        Push(new Layout { Area = top with { H = 1e6f }, Cursor = top.Y, Gap = 0, Flat = true, Scroll = Current.Scroll, View = Current.View, Id = key });
+        TextIn(Reserve(GroupTitleHeight).Inset(Theme.Padding, 0), Visible(title), Theme.TextDim, TextStyle.Heading);
+    }
+    private const float GroupTitleHeight = 40;
+
+    public void EndGroup()
+    {
+        var group = Current;
+        Pop(horizontal: false);
+        var height = group.Cursor - group.Area.Y;
+        State(group.Id).Extent = height;
+        Reserve(height);
+    }
+
     /// <summary>The body split in a list's column on the left and the rest: the one list + detail layout.</summary>
     public (RectF List, RectF Detail) Split(float part, float least, float most)
     {

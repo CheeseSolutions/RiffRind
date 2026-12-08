@@ -141,7 +141,7 @@ internal sealed class AudioSection
     /// The rows that answer "is this the right output?": a button that plays a short chime, the output's level,
     /// and after the chime the question whether it was heard, with what to check when it wasn't.
     /// </summary>
-    public void DrawSoundCheck(Gui ui)
+    public void DrawSoundCheck(Gui ui, bool level = true)
     {
         var engine = App.Engine;
         if (_test is { } playing && (playing.Ended || playing.Error is not null)) StopTest();
@@ -153,7 +153,7 @@ internal sealed class AudioSection
         ui.BeginDisabled(!CanTest || _test is not null);
         if (ui.Button(_shell.T(_test is not null ? "sound.test.playing" : "sound.test"))) StartTest();
         ui.EndDisabled();
-        DrawOutputLevel(ui);
+        if (level) DrawOutputLevel(ui);
         if (!_asked) return;
         if (_heard is null)
         {
@@ -212,6 +212,7 @@ internal sealed class AudioSection
         var engine = App.Engine;
         var m = Shown;
         var on = engine.Started;
+        ui.BeginGroup(_shell.T("settings.group.device"));
         ui.BeginDisabled(!m.IsConfigured && !on);
         if (ui.Toggle(_shell.T("settings.audio.on"), ref on))
         {
@@ -236,6 +237,7 @@ internal sealed class AudioSection
             var shared = m.AllowSharedMode;
             if (ui.Toggle(_shell.T("settings.shared"), ref shared)) Later(m with { AllowSharedMode = shared });
         }
+        ui.EndGroup();
         if (ui.Button(_shell.T("settings.devices.refresh"))) engine.RefreshDevices();
         DrawHealth(ui);
     }
@@ -244,13 +246,16 @@ internal sealed class AudioSection
     private void DrawLevels(Gui ui)
     {
         var m = Shown;
+        ui.BeginGroup(_shell.T("settings.group.levels"));
         var volume = m.OutputVolumeDb;
         if (ui.Slider(_shell.T("settings.volume"), ref volume, -60, 12, 0.5f, "0.0", " dB")) Now(Stored with { OutputVolumeDb = volume });
         var songVolume = m.SongVolumeDb;
         if (ui.Slider(_shell.T("settings.songvolume"), ref songVolume, -40, 6, 1, "0", " dB")) Now(Stored with { SongVolumeDb = songVolume });
         var mute = m.Mute;
         if (ui.Toggle(_shell.T("settings.mute"), ref mute)) Now(Stored with { Mute = mute });
-        DrawSoundCheck(ui);
+        DrawOutputLevel(ui);
+        ui.EndGroup();
+        DrawSoundCheck(ui, level: false);
     }
 
     private void DrawStatus(Gui ui)

@@ -69,8 +69,10 @@ literals became one token each).
 3. The screens, batch by batch, each with a before/after sheet: main menu and seats; songs, picker, details,
    tones; settings (tabs), profiles, gear, details; studio and the pedalboard relit; tuner, tunings, intonation;
    learn, reference, lesson chrome, setup, the pause overlay. `docs/P2-ui-pass.md`'s proposals go in here.
-4. Album art from `.psarc` (a DXT1/DXT5 decoder, thumbnails cached, decoded off the main thread).
-5. Leftovers: the knob's pointer and scale as `Line` and `Arc` (still rows of dots), the two glyph layout copies
+4. (Done, see "Closer to the mockup" below: album art.) Open there: covers for archives of several songs
+   (songs.psarc gives none: which picture is whose is in the manifests), covers of other formats (a `cover.jpg`
+   beside a Guitar Pro file), covers on the details and pause screens.
+5. Leftovers: the two glyph layout copies
    (`DrawListRenderer`, `TextBatch`), the `WidgetState` table's fixed 128 slots, hard-coded English in
    `ProfilesScreen` and `Gui.KeyName`, a `THIRD-PARTY-NOTICES` file and a Credits page.
 6. An ADR amending 0012 once the look is picked.
@@ -133,8 +135,32 @@ within a pixel so letters keep their distances. Layout is unchanged (the same ad
 atlas. When the atlas fills (many sizes, after scale or window changes) it starts again on the next frame. No
 hinting and no gamma correction: light text on black is a little thinner than a browser draws it.
 
+### Closer to the mockup (the user, 2026-12-08: "there's still differences from the mockup. Including album art and pedalboard work")
+
+- **Album art.** `ISongFormat.Art(path, index)` gives a song's cover as its file holds it; Rocksmith archives give
+  the largest `album_art/*.dds`. `Render/Dds.cs` decodes DXT1, DXT3 (alpha read as opaque) and DXT5 behind
+  `Picture.Decode`. `App/AlbumArt.cs` keeps the files in `art/` of the configuration (by path and file time; a
+  `.none` file marks a song without one), decodes off the UI thread, makes at most 3 textures a frame and keeps 160.
+  `Gui.Cover` draws it, or a tile with the artist's initials.
+- **Songs.** The count, the search (`Gui.SearchField`: magnifier, placeholder) and "Import songs" are in the header;
+  rows are two lines with the cover; the chosen song has its cover, its title in display type and four
+  `Gui.Fact` tiles (length, tempo, parts, from). Formats are worded (`format.*`, `ShellContext.FormatName`). A list
+  now shows a selection the screen chose (the song played last was off screen before).
+- **Widgets.** A `Choice` of at most 5 options that fit shows them side by side, the chosen one lit (a click takes
+  the one under it; keys as before). `PageHeader` has a way back for the pointer instead of an icon.
+  `TextStyle.Emphasis` is body in bold. `BeginGroup`/`EndGroup`: setting rows in one card, parted by hairlines
+  (the audio settings' "Device" and "Levels"; the other sections still have boxed rows).
+- **Pedalboard.** Knobs: the scale is two arcs, the cap has a shadow and a lit face, the pointer is a line.
+  Switches, enclosures (gradient, edge, top light, screws) and cables have shadows.
+- **Still different from the mockup:** sort as chips and "Show" as a dropdown, the tuning pill in a row, part
+  rows with a player's colour bar, the big PLAY button, descriptions under setting labels, the status as a pill in
+  the header, setup and details in the settings' navigation, the seat card (name in display type, instrument and
+  tone as tiles, a segmented meter, a dashed "Add a player"). The amp, cab and guitar drawings are not relit.
+
 ## 5. Not checked
 
-By stills only, on Claude's side: every screen. Not checkable there and not yet tried by the user: how the mouse
+By stills only, on Claude's side: every screen. Album art: seen in the Songs still only (Rocksmith archives of one
+song); the background loading, the 160-texture limit and scrolling through the library were not run by hand.
+The segmented choice's clicks and the header's back button were not clicked. Not checkable there and not yet tried by the user: how the mouse
 feels in text fields and scrollbars, IME composition, the clipboard on Windows and macOS, the Mac's modifier keys,
 high-DPI. The mockups cover the main menu, Songs and Settings in three directions; Studio is not mocked.

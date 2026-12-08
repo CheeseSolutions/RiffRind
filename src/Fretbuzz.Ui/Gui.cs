@@ -29,6 +29,8 @@ public sealed partial class Gui
         public RectF Area;
         public float Cursor, Gap, ContentStart;
         public bool Horizontal;
+        /// <summary>A group's column: its setting rows have no boxes of their own, a hairline parts them.</summary>
+        public bool Flat;
         public int WidthStart, WidthCount, Index, Scroll;
         public RectF View;
         public uint Id;
