@@ -34,10 +34,10 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         }
 
         var theme = ui.Theme;
+        ui.PageHeader(shell.T("profiles.title"), Icon.Users);
         var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.34f, 300, 440));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
-        ui.Label(shell.T("profiles.title"), TextStyle.Title);
         ui.Label(shell.T("profiles.help"), TextStyle.Small, dim: true);
         _listId = ui.Id("profiles");
         var activated = -1;

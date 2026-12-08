@@ -29,8 +29,8 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
             _age = 0;
             Rebuild();
         }
+        ui.PageHeader(shell.T("details.title"), Icon.Info);
         ui.BeginPanel(ui.Column(900));
-        ui.Label(shell.T("details.title"), TextStyle.Title);
         ui.BeginScroll("details", ui.Remaining);
 
         ui.Label(shell.T("details.engine"), TextStyle.Heading);

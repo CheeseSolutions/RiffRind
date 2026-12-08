@@ -49,10 +49,10 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             || _toneVersion != App.Tones.Library.Version) Describe(gear, gears, seats);
 
         var theme = ui.Theme;
+        ui.PageHeader(T("gear.title"), Icon.Plug);
         var content = ui.Page;
         var leftWidth = MathF.Round(Math.Clamp(content.W * 0.36f, 320, 460));
         ui.BeginPanel(new RectF(content.X, content.Y, leftWidth, content.H));
-        ui.Label(T("gear.title"), TextStyle.Title);
         ui.Label(T("gear.help"), TextStyle.Small, dim: true);
         _listId = ui.Id("gears");
         var activated = -1;

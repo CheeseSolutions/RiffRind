@@ -5,7 +5,7 @@ namespace Fretbuzz.Render;
 
 /// <summary>
 /// Fonts packed into one texture atlas at startup (stb_truetype, 2×2 oversampling, mipmapped): ASCII, Latin-1
-/// and a few symbols. Faces: 0 regular, 1 bold. Arrows, accidentals and shapes come from a symbols font (the text
+/// and a few symbols. Faces: 0 regular, 1 bold, 2 display (<see cref="Display"/>: titles and headings of the menus). Arrows, accidentals and shapes come from a symbols font (the text
 /// font has none) and look the same in every face. Lookup never allocates. Measuring needs no graphics
 /// context (tests lay text out without a window); the texture is created when the first batch draws with the font.
 /// </summary>
@@ -33,16 +33,18 @@ public sealed unsafe class Font : IDisposable
     private readonly StbTrueType.stbtt_packedchar[][] _glyphs; // [face * Ranges + range][index]
     private readonly float[] _ascent;
     public int Faces { get; }
+    /// <summary>The display face of the default fonts.</summary>
+    public const int Display = 2;
 
     public static string DefaultFolder => Path.Combine(AppContext.BaseDirectory, "fonts");
 
     /// <param name="files">
-    /// TrueType files, one per face; none: Noto Sans regular and bold from <see cref="DefaultFolder"/>. The symbols
+    /// TrueType files, one per face; none: Noto Sans regular and bold and Oswald SemiBold from <see cref="DefaultFolder"/>. The symbols
     /// come from Noto Sans Math in <see cref="DefaultFolder"/>.
     /// </param>
     public Font(params string[] files)
     {
-        if (files.Length == 0) files = [Path.Combine(DefaultFolder, "NotoSans-Regular.ttf"), Path.Combine(DefaultFolder, "NotoSans-Bold.ttf")];
+        if (files.Length == 0) files = [Path.Combine(DefaultFolder, "NotoSans-Regular.ttf"), Path.Combine(DefaultFolder, "NotoSans-Bold.ttf"), Path.Combine(DefaultFolder, "Oswald-SemiBold.ttf")];
         Faces = files.Length;
         _glyphs = new StbTrueType.stbtt_packedchar[Faces * Ranges.Length][];
         _ascent = new float[Faces];
@@ -144,6 +146,17 @@ public sealed unsafe class Font : IDisposable
         float pen = 0;
         foreach (var c in text) Quad(face, c, ref pen, out _);
         return pen * px / BakedPx;
+    }
+
+    /// <summary>
+    /// The width of text set as <see cref="DrawList.Text"/> sets it with these: <paramref name="tracking"/> pixels
+    /// after every character, in capitals when <paramref name="upper"/>.
+    /// </summary>
+    public float Width(ReadOnlySpan<char> text, float px, int face, float tracking, bool upper)
+    {
+        float pen = 0;
+        foreach (var c in text) Quad(face, upper ? char.ToUpperInvariant(c) : c, ref pen, out _);
+        return pen * px / BakedPx + tracking * text.Length;
     }
 
     /// <summary>Frees the texture; call while the window's context still exists.</summary>

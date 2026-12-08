@@ -53,13 +53,13 @@ internal sealed class ReferenceScreen : IScreen
 
     public void Draw(Gui ui, bool active)
     {
+        ui.PageHeader(_shell.T("reference.title"), Icon.BookOpen);
         var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.3f, 280, 400));
         var audition = _shell.App.Audition;
         if (!audition.Playing) _playing = null;
 
         ui.BeginPanel(new RectF(content.X, content.Y, left, content.H));
-        ui.Label(_shell.T("reference.title"), TextStyle.Title);
         ui.FocusByDefault();
         ui.Choice(_shell.T("reference.page"), ref _page, _pages);
         ui.Space(8);

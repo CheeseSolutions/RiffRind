@@ -17,5 +17,8 @@
     <!-- Noto Sans (SIL OFL 1.1, unmodified; fonts may be OFL, see PLAN §1). -->
     <None Include="../../third_party/fonts/NotoSans*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/fonts/OFL.txt" Link="fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Oswald SemiBold (SIL OFL 1.1, unmodified): the display face of the menus' titles and headings. -->
+    <None Include="../../third_party/fonts/Oswald*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../third_party/fonts/OFL-Oswald.txt" Link="fonts/OFL-Oswald.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

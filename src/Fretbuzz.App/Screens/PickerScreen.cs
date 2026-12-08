@@ -27,8 +27,8 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
     public void Draw(Gui ui, bool active)
     {
         Refresh();
+        ui.PageHeader(title, Icon.List);
         ui.BeginPanel(ui.Column(760));
-        ui.Label(title, TextStyle.Title);
         ui.TextField(shell.T("songs.search"), _filter, search: true);
         var picked = -2;
         var offset = _typed is null ? 0 : 1;

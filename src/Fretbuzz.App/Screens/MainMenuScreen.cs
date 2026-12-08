@@ -19,32 +19,41 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
     private string _status = "";
     private (EngineState, bool, int, int, string?) _statusOf = ((EngineState)(-1), false, 0, 0, null);
 
+    private const string AppName = "Fretbuzz";
+    /// <summary>The large entries' type size, how far they stand in from the window's edge, and the players' column.</summary>
+    private const float EntrySize = 46, MenuInset = 20, SeatsWidth = 400, LinkGap = 30;
+
     public void Draw(Gui ui, bool active)
     {
+        DrawStatus(ui, ui.Banner(AppName));
         var content = ui.Page;
-        var left = Math.Min(520, content.W * 0.5f);
-        ui.BeginPanel(new RectF(content.X + Math.Max(0, content.W * 0.06f), content.Y + content.H * 0.06f, left, content.H * 0.94f));
-        ui.Label("Fretbuzz", TextStyle.Title);
-        DrawStatus(ui);
-        ui.Space(20);
+        var seats = Math.Min(SeatsWidth, content.W * 0.4f);
+        var menu = content with { X = content.X - ui.Theme.PageMargin + MenuInset, W = content.W - seats - ui.Theme.ColumnGap * 2 + ui.Theme.PageMargin - MenuInset };
+        // What the app is for, large; where it is set up, small, along the bottom.
+        ui.BeginPanel(menu);
         ui.FocusByDefault();
-        if (ui.Button(shell.T("menu.play"), primary: true)) shell.Screens.Push(new SongsScreen(shell));
-        if (ui.Button(shell.T("menu.learn"))) shell.Screens.Push(new LearnScreen(shell));
-        if (ui.Button(shell.T("menu.studio"))) shell.Screens.Push(new StudioScreen(shell));
-        if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
-        if (ui.Button(shell.T("menu.profiles"))) shell.Screens.Push(new ProfilesScreen(shell));
-        if (ui.Button(shell.T("menu.gear"))) shell.Screens.Push(new GearScreen(shell));
-        if (ui.Button(shell.T("menu.settings"))) shell.Screens.Push(new SettingsScreen(shell));
-        if (ui.Button(shell.T("menu.quit"))) shell.Quit = true;
+        if (ui.MenuItem(shell.T("menu.play"), shell.T("menu.play.about"), EntrySize)) shell.Screens.Push(new SongsScreen(shell));
+        if (ui.MenuItem(shell.T("menu.learn"), shell.T("menu.learn.about"), EntrySize)) shell.Screens.Push(new LearnScreen(shell));
+        if (ui.MenuItem(shell.T("menu.studio"), shell.T("menu.studio.about"), EntrySize)) shell.Screens.Push(new StudioScreen(shell));
+        if (ui.MenuItem(shell.T("menu.tuner"), shell.T("menu.tuner.about"), EntrySize)) shell.Screens.Push(new TunerScreen(shell));
+        ui.Space(Math.Max(0, ui.Remaining - ui.Theme.RowHeight - ui.Theme.Gap));
+        float Link(string key) => MathF.Ceiling(ui.TextWidth(shell.T(key), TextStyle.Heading)) + LinkGap;
+        ui.BeginRow([22, Link("menu.profiles"), Link("menu.gear"), Link("menu.settings"), Link("menu.quit")]);
+        ui.Reserve();
+        if (ui.LinkButton(shell.T("menu.profiles"))) shell.Screens.Push(new ProfilesScreen(shell));
+        if (ui.LinkButton(shell.T("menu.gear"))) shell.Screens.Push(new GearScreen(shell));
+        if (ui.LinkButton(shell.T("menu.settings"))) shell.Screens.Push(new SettingsScreen(shell));
+        if (ui.LinkButton(shell.T("menu.quit"))) shell.Quit = true;
+        ui.EndRow();
         ui.EndPanel();
 
-        var x = content.X + Math.Max(0, content.W * 0.06f) + left + 32;
-        _seats.Draw(ui, new RectF(x, content.Y + content.H * 0.06f, Math.Min(420, content.Right - x), content.H * 0.94f));
+        _seats.Draw(ui, new RectF(content.Right - seats, content.Y, seats, content.H));
         ui.HintBar(Hints);
         if (active) ui.Back(); // nowhere to go back to
     }
 
-    private void DrawStatus(Gui ui)
+    /// <summary>The audio's state on the banner: a light and the sentence.</summary>
+    private void DrawStatus(Gui ui, RectF banner)
     {
         var engine = shell.App.Engine;
         ref readonly var s = ref engine.Status;
@@ -56,7 +65,13 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
                 : engine.Error is { } error ? $"{shell.T("menu.audio.failed")}: {error}"
                 : shell.T("menu.audio.off");
         }
-        var rect = ui.Reserve(ui.Theme.SmallSize * 1.6f);
-        ui.TextIn(rect, _status, engine.IsRunning ? ui.Theme.Good : engine.Error is not null ? ui.Theme.Bad : ui.Theme.Warn, TextStyle.Small);
+        var theme = ui.Theme;
+        var width = Math.Min(banner.W - 26, ui.TextWidth(_status, TextStyle.Small) + 2);
+        var text = new RectF(banner.Right - width, banner.Y, width, banner.H);
+        ui.TextIn(text, _status, theme.PanelText, TextStyle.Small);
+        // (Dark on the cream panel: the light's colour is read against its rim.)
+        var light = engine.IsRunning ? theme.Good : engine.Error is not null ? theme.Bad : theme.Warn;
+        ui.Dot(text.X - 16, text.CenterY, 14, theme.PanelText);
+        ui.Dot(text.X - 16, text.CenterY, 10, Theme.Darker(light, 0.25f));
     }
 }

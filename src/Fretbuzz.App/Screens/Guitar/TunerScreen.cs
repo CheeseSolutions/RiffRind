@@ -56,6 +56,7 @@ internal sealed class TunerScreen : IScreen
             for (var k = seats.Count; k < _panels.Length; k++) _panels[k].Tuner.Active = false;
         }
         var theme = ui.Theme;
+        ui.PageHeader(T("tuner.title"), Icon.Gauge);
         var content = ui.Page;
         var count = Math.Max(1, seats.Count);
         var column = Math.Min(820, (content.W - 24 * (count - 1)) / count);
@@ -63,10 +64,7 @@ internal sealed class TunerScreen : IScreen
         var left = content.X + (content.W - total) / 2;
         var footer = theme.RowHeight + 3 * theme.Gap;
 
-        ui.BeginPanel(new RectF(left, content.Y, total, theme.TitleSize * 1.5f));
-        ui.Label(T("tuner.title"), TextStyle.Title);
-        ui.EndPanel();
-        var top = content.Y + theme.TitleSize * 1.5f + theme.Gap;
+        var top = content.Y;
         if (seats.Count == 0)
         {
             ui.BeginPanel(new RectF(left, top, total, content.Bottom - top - footer));

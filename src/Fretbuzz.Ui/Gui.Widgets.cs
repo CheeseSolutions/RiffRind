@@ -99,7 +99,7 @@ public sealed partial class Gui
     public void Separator()
     {
         var rect = Reserve(1);
-        Draw.Rect(Px(rect) with { H = MathF.Max(1, MathF.Round(Unit)) }, Theme.Control);
+        Draw.Rect(Px(rect) with { H = Line }, Theme.Hairline);
     }
 
     // ---- Controls ------------------------------------------------------------------------------------------------
@@ -115,13 +115,14 @@ public sealed partial class Gui
         if (primary && !Disabled)
         {
             var accent = Theme.Accent;
-            var fill = i.Held ? Vector4.Lerp(accent, Theme.Background, 0.25f) : i.Hovered || (i.Focused && FocusVisible) ? Vector4.Lerp(accent, Theme.Text, 0.18f) : Vector4.Lerp(accent, Theme.Background, 0.12f);
-            Draw.Rect(Px(rect), fill, Theme.Radius * Unit);
-            TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Theme.Background, TextStyle.Body, Align.Center);
+            var fill = i.Held ? Vector4.Lerp(accent, Theme.Background, 0.25f) : i.Hovered || (i.Focused && FocusVisible) ? Theme.Lighter(accent, 0.08f) : Vector4.Lerp(accent, Theme.Background, 0.18f);
+            Draw.Shadow(Px(rect), accent with { W = 0.35f }, Theme.Radius * Unit, blur: 10 * Unit, dy: 4 * Unit);
+            Draw.Gradient(Px(rect), Theme.Lighter(fill, 0.1f), fill, Theme.Radius * Unit);
+            TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Theme.OnAccent, TextStyle.Heading, Align.Center);
             if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Text, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
             return i.Activated;
         }
-        Draw.Rect(Px(rect), Fill(i), Theme.Radius * Unit);
+        ControlBox(rect, i);
         TextIn(rect.Inset(Theme.Padding, 0), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Center);
         FocusMark(rect, i);
         return i.Activated;
@@ -130,7 +131,7 @@ public sealed partial class Gui
     /// <summary>The frame every setting row shares: a background, the label on the left; returns where the value goes.</summary>
     private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i)
     {
-        Draw.Rect(Px(rect), Fill(i), Theme.Radius * Unit);
+        ControlBox(rect, i);
         var inner = rect.Inset(Theme.Padding, 0);
         var split = MathF.Round(inner.W * 0.42f);
         TextIn(new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
@@ -323,8 +324,8 @@ public sealed partial class Gui
         _editing = editing ? id : _editing == id ? 0 : _editing;
         if (editing) _editingSeen = true;
 
-        Draw.Rect(Px(box), Theme.Inset, TextBoxRadius * Unit);
-        if (editing) Draw.Border(Px(box), Theme.Accent, MathF.Max(1, MathF.Round(Unit)), TextBoxRadius * Unit);
+        Draw.Rect(Px(box), Theme.Inset, Theme.Radius * Unit);
+        Draw.Border(Px(box), editing ? Theme.Accent : Theme.Border, Line, Theme.Radius * Unit);
         var color = Disabled ? Theme.TextDisabled : Theme.Text;
         if (!editing)
         {
@@ -548,7 +549,7 @@ public sealed partial class Gui
         ref readonly var l = ref _list;
         var row = new RectF(l.Rect.X, l.Rect.Y + index * l.RowHeight - l.Offset, l.Rect.W - Theme.ScrollbarWidth - Theme.Gap, l.RowHeight);
         if (index == l.Selected)
-            Draw.Rect(Px(row), l.Interaction.Focused && FocusVisible ? Theme.Accent with { W = 0.35f } : Theme.ControlActive, Theme.Radius * Unit);
+            SelectedRow(row, l.Interaction.Focused && FocusVisible);
         else if (l.Interaction.Hovered && row.Contains(_pointer.X, _pointer.Y))
             Draw.Rect(Px(row), Theme.Control, Theme.Radius * Unit);
         content = row.Inset(Theme.Padding, 0);
@@ -569,8 +570,7 @@ public sealed partial class Gui
         ref readonly var l = ref _list;
         var track = new RectF(l.Rect.Right - Theme.ScrollbarWidth, l.Rect.Y, Theme.ScrollbarWidth, l.Rect.H);
         Scrollbar(Part(l.Id, ScrollbarPart), track, ref _states[l.State], l.Count * l.RowHeight, l.Rect.H);
-        PopClip();
-        FocusMark(l.Rect, l.Interaction);
+        PopClip(); // (the chosen row shows the focus: no frame round the list)
     }
 
     // ---- Toasts --------------------------------------------------------------------------------------------------
@@ -638,7 +638,8 @@ public sealed partial class Gui
     public void HintBar(ReadOnlySpan<NavHint> hints)
     {
         var bar = new RectF(0, Height - Theme.HintBarHeight, Width, Theme.HintBarHeight);
-        Draw.Rect(Px(bar), Theme.Surface);
+        Draw.Rect(Px(bar), Theme.Bar);
+        Draw.Rect(Px(bar) with { H = Line }, Theme.Hairline);
         var x = bar.X + Theme.Padding;
         var guitar = GuitarStrings;
         foreach (var hint in hints)
@@ -653,7 +654,7 @@ public sealed partial class Gui
                 var name = KeyName(hint.Action);
                 var nameWidth = TextWidth(name, TextStyle.Small) + 12;
                 hovered = clickable && Input.PointerInside && new RectF(x, bar.Y, nameWidth + 6 + TextWidth(text, TextStyle.Small), bar.H).Contains(_pointer.X, _pointer.Y);
-                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Control, 4 * Unit);
+                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Hairline, 2 * Unit);
                 TextIn(new RectF(x, bar.Y, nameWidth, bar.H), name, Theme.Text, TextStyle.Small, Align.Center);
                 x += nameWidth + 6;
             }

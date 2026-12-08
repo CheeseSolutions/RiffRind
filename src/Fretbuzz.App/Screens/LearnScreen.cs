@@ -47,13 +47,13 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         }
 
         var theme = ui.Theme;
+        ui.PageHeader(shell.T("learnui.title"), Icon.GraduationCap);
         var content = ui.Page;
         var left = MathF.Round(Math.Clamp(content.W * 0.27f, 260, 380));
         var middle = MathF.Round(Math.Clamp(content.W * 0.33f, 300, 460));
 
         // The units, grouped by course.
         ui.BeginPanel(new RectF(content.X, content.Y, left, content.H));
-        ui.Label(shell.T("learnui.title"), TextStyle.Title);
         ui.FocusByDefault();
         if (next is not null && ui.Button($"{shell.T("learnui.continue")}: {T(next.Title)}", primary: true)) Open(next);
         if (ui.Button(shell.T("reference.title"))) shell.Screens.Push(new ReferenceScreen(shell));

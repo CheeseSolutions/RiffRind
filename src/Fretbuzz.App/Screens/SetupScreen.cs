@@ -91,13 +91,9 @@ internal sealed class SetupScreen : IScreen
         }
         _instrument.Update();
 
+        ui.PageHeader(_only is null ? _shell.T("setup.title") : _heading, Icon.Plug);
         ui.BeginPanel(ui.Column(760));
-        if (_only is null)
-        {
-            ui.Label(_shell.T("setup.title"), TextStyle.Title);
-            ui.Label(_heading, TextStyle.Heading);
-        }
-        else ui.Label(_heading, TextStyle.Title);
+        if (_only is null) ui.Label(_heading, TextStyle.Heading);
         var footer = ui.Theme.RowHeight + ui.Theme.Gap;
         ui.BeginScroll("setup", ui.Remaining - footer);
         switch (_step)

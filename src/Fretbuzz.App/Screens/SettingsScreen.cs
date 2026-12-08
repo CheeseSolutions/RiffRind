@@ -41,19 +41,41 @@ internal sealed class SettingsScreen : IScreen
 
     public void Leave() => _audio.Flush();
 
+    /// <summary>The page's sections, one shown at a time.</summary>
+    private static readonly (Icon Icon, string Name)[] Sections =
+    [
+        (Icon.Volume2, "settings.audio"), (Icon.Monitor, "settings.display"), (Icon.Play, "settings.playing"), (Icon.CircleDot, "record.title"),
+        (Icon.Folder, "settings.library"),
+    ];
+    private int _section;
+
     public void Draw(Gui ui, bool active)
     {
-        ui.BeginPanel(ui.Column(760));
-        ui.Label(T("settings.title"), TextStyle.Title);
+        ui.PageHeader(T("settings.title"), Icon.Settings);
+        var (sections, body) = ui.Split(0.2f, 200, 250);
+        ui.BeginPanel(sections);
+        for (var k = 0; k < Sections.Length; k++)
+        {
+            if (k == _section) ui.FocusByDefault();
+            if (ui.NavItem(Sections[k].Icon, T(Sections[k].Name), k == _section)) _section = k;
+        }
+        ui.EndPanel();
+        ui.BeginPanel(body, frame: true);
         ui.BeginScroll("settings", ui.Remaining);
-        ui.Label(T("settings.audio"), TextStyle.Heading);
-        ui.FocusByDefault();
-        _audio.Draw(ui);
-        if (ui.Button(T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
-        DrawDisplay(ui);
-        DrawPlaying(ui);
-        DrawRecording(ui);
-        DrawLibrary(ui);
+        ui.PushId(_section); // (each section scrolls and focuses on its own)
+        switch (_section)
+        {
+            case 0:
+                ui.Label(T("settings.audio"), TextStyle.Heading);
+                _audio.Draw(ui);
+                if (ui.Button(T("settings.latency"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Latency));
+                break;
+            case 1: DrawDisplay(ui); break;
+            case 2: DrawPlaying(ui); break;
+            case 3: DrawRecording(ui); break;
+            default: DrawLibrary(ui); break;
+        }
+        ui.PopId();
         ui.EndScroll();
         ui.EndPanel();
         ui.HintBar(NavHints.Form);
@@ -62,7 +84,6 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawDisplay(Gui ui)
     {
-        ui.Space(8);
         ui.Label(T("settings.display"), TextStyle.Heading);
         var m = M;
         var scale = 0;
@@ -99,7 +120,6 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawPlaying(Gui ui)
     {
-        ui.Space(8);
         ui.Label(T("settings.playing"), TextStyle.Heading);
         var tuner = M.TunerBeforeSongs;
         if (ui.Toggle(T("settings.tunerbefore"), ref tuner)) Now(Stored with { TunerBeforeSongs = tuner });
@@ -108,7 +128,6 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawRecording(Gui ui)
     {
-        ui.Space(8);
         ui.Label(T("record.title"), TextStyle.Heading);
         var m = M;
         ui.BeginDisabled(App.Recording.IsRecording);
@@ -129,7 +148,6 @@ internal sealed class SettingsScreen : IScreen
 
     private void DrawLibrary(Gui ui)
     {
-        ui.Space(8);
         ui.Label(T("settings.library"), TextStyle.Heading);
         if (ui.Button(T("settings.songfolders"))) _shell.Screens.Push(new SetupScreen(_shell, SetupScreen.Step.Songs));
         var catalog = App.NativePlugins;

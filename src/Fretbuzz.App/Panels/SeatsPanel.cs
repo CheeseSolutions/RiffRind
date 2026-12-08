@@ -54,10 +54,9 @@ internal sealed class SeatsPanel(ShellContext shell)
             var player = players[k];
             var seat = k < seats.Count ? seats[k] : null;
             ui.PushId(k);
-            ui.Space(10);
-            // The player's colour, as the views and the tuner show it.
-            var rule = ui.Reserve(4);
-            ui.Draw.Rect(ui.Px(rule with { W = Math.Min(rule.W, 64) }), theme.SeatColor(k), 2 * ui.Unit);
+            ui.Space(4);
+            // A card each, under the player's colour, as the views and the tuner show it.
+            ui.BeginCard("seat", theme.SeatColor(k));
 
             ui.BeginDisabled(frozen);
             var profile = 0;
@@ -84,6 +83,7 @@ internal sealed class SeatsPanel(ShellContext shell)
             ui.BeginDisabled(frozen || players.Count < 2);
             if (ui.Button(shell.T("seats.remove"))) settings.Roster.RemovePlayer(player.Id);
             ui.EndDisabled();
+            ui.EndCard();
             ui.PopId();
         }
         ui.Space(10);

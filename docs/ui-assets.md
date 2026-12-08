@@ -9,15 +9,15 @@ when its licence page was read and its link is recorded here; nothing unverified
 | Asset | Used for | Source | Licence | Where |
 | --- | --- | --- | --- | --- |
 | Lucide icons, 66 of them | every icon of the menus | lucide.dev, npm `lucide-static` 1.89.0 | ISC (parts MIT, from Feather) | `third_party/lucide`, drawn into `assets/ui/icons.png` |
-| Fonts | all text | see `third_party/README.md` | SIL OFL | `third_party/fonts` |
+| Noto Sans, Noto Sans Math | all text, symbols | see `third_party/README.md` | SIL OFL | `third_party/fonts` |
+| Oswald SemiBold | titles and headings of the menus | github.com/googlefonts/OswaldFont | SIL OFL | `third_party/fonts` |
 
 ## Backlog (nothing here is downloaded; candidates are unverified until marked)
 
 | Asset | Where it would show | Candidate source | Licence expected | Status |
 | --- | --- | --- | --- | --- |
-| A display face for titles | page headers, the main menu | Barlow Condensed, Oswald or Outfit (by the picked mockup) | SIL OFL | waits for the pick |
 | Backdrop materials: tolex, grill cloth, wood, brushed metal, leather | page backgrounds, amp and cab panels, the pedalboard's floor | ambientCG, Poly Haven textures | CC0 | to verify per texture |
-| A room or stage backdrop | behind the main menu | Poly Haven HDRIs or a render of our own | CC0 | to verify |
+| A studio or stage backdrop (the user, 2026-12-08: the black page "would be easy to replace with a studio") | behind the main menu, then every page | Poly Haven HDRIs or a render of our own | CC0 | to verify |
 | Amp heads, combos, cabinets (generic, unbranded) | Studio, tone choosers, song tones | Sketchfab or Poly Haven models; otherwise drawn in code as now | CC0 or CC-BY | to search; many models copy real trade dress and are out |
 | Pedal enclosures (generic) | the pedalboard | models as above, or code with textures | CC0 or CC-BY | to search |
 | Guitars, a bass, a keyboard (generic shapes) | Gear, profiles, setup | models as above | CC0 or CC-BY | to search; body shapes of real makers are a trade-dress risk |

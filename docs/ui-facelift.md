@@ -12,7 +12,8 @@ The asset backlog for a later, Rocksmith-like look with imagery is `docs/ui-asse
 - HTML mockups first, then the app.
 - Allowed assets: a permissive icon set, CC0 art, CC-BY art with credits, another OFL font.
 
-**Waiting for the user:** which mockup direction (A Backline, B Console, C Tolex). Its tokens go into §4.
+**Picked: C "Tolex"** (2026-12-08): "by far the best and has the most potential. Background would be easy to
+replace with a studio, good colour contrast". Its tokens are §4.
 
 ## 2. What is built
 
@@ -60,9 +61,9 @@ literals became one token each).
 
 ## 3. Still to do
 
-1. The pick, then its tokens as the built-in theme, and the display face (an OFL font) in the atlas.
-2. Chrome and widgets: one page frame (header with icon and title, body, hint bar), one list + detail skeleton
-   (the split is copied in Gear, Profiles, Studio, Songs, Learn, Reference, Look), tabs, a modal dialog with a red
+1. (Done: the pick, its tokens, the display face.)
+2. Chrome and widgets. Done: the page header, sections. Open: the list + detail split is still computed in each
+   of Gear, Profiles, Studio, Songs, Learn, Reference, Look (`Gui.Split` exists, only Settings uses it); a modal dialog with a red
    destructive action, tooltips, icon buttons, cards, a labelled fact, progress. Motion: one easing helper, screen
    transitions, a "reduce motion" setting, off while stills are taken.
 3. The screens, batch by batch, each with a before/after sheet: main menu and seats; songs, picker, details,
@@ -74,9 +75,34 @@ literals became one token each).
    `ProfilesScreen` and `Gui.KeyName`, a `THIRD-PARTY-NOTICES` file and a Credits page.
 6. An ADR amending 0012 once the look is picked.
 
-## 4. The picked direction's tokens
+## 4. The look: "Tolex"
 
-(Empty until the user picks.)
+Black with cream type, one red accent, square corners, and an amp's cream control panel where the app's name
+stands. The built-in theme (`Theme.Dark`) holds it; a theme file can change every value.
+
+| Token | Value | For |
+| --- | --- | --- |
+| `Background`, `Surface`, `Control`, `Inset` | `#0B0B0B`, `#151515`, `#1C1C1C`, `#060606` | the page, panels, buttons and rows, tracks and text boxes |
+| `Border`, `Hairline`, `Bar` | `#454545`, `#2A2A2A`, `#000000` | edges, lines between rows and key caps, the hint bar |
+| `Text`, `TextDim`, `TextDisabled` | `#F4EFE3`, `#B0AA9C`, `#5E5A52` | cream type |
+| `Accent`, `Selected`, `OnAccent` | `#E0382D`, `#3A1512`, `#FFFFFF` | focus, values, the primary button; behind the chosen row; text on red |
+| `Panel`, `PanelShade`, `PanelText` | `#F4EFE3`, `#DDD6C6`, `#141414` | the main menu's strip and the rule under every header |
+| `Good`, `Warn`, `Bad` | `#5CD17A`, `#F2A33A`, `#FF6B5E` | states |
+| `Radius` | 3 | corners |
+| `BodySize`, `SmallSize`, `HeadingSize`, `TitleSize` | 17, 14, 21, 36 | type |
+| `DisplayFace`, `DisplayCapitals`, `DisplayTracking` | true, true, 0.04 | titles and headings in Oswald SemiBold, capitals, set wide |
+| `HeaderHeight`, `BannerHeight`, `PageMargin`, `ColumnGap` | 60, 76, 28, 24 | the page frame |
+
+Body text stays Noto Sans (the mockup had IBM Plex Sans): the in-game views share the font and their stills.
+
+How things are painted has one home, `Gui.Paint.cs`: a control's box (lit from above, an edge), a framed panel
+(shadow, edge), the chosen row (the accent's bar at the left, fading right), `PageHeader` (icon, title, the cream
+rule; `Page` is the body below it), `Banner` (the main menu's strip), `Split` (list + detail), `MenuItem`,
+`LinkButton`, `NavItem` (a page's sections), `BeginCard`/`EndCard`.
+
+Screens so far: every screen has the header; the main menu is the mockup's (large entries, the lesser ones along
+the bottom, players as cards under their colour); Settings shows one section at a time, chosen at the left. Sheets:
+`scripts/screens.sh sheet before tolex`.
 
 ## 5. Not checked
 

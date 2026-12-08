@@ -128,10 +128,13 @@ public sealed class DrawListRenderer : IDisposable
                     var scale = c.Px / Font.BakedPx;
                     var baseline = c.Rect.Y + _font.Ascent(c.Face, c.Px);
                     float pen = 0;
+                    var tracked = 0f;
                     foreach (var ch in list.TextOf(c))
                     {
+                        var at = c.Rect.X + tracked;
+                        tracked += c.Tracking;
                         if (!_font.Quad(c.Face, ch, ref pen, out var q) || ch == ' ') continue;
-                        var glyph = new RectF(c.Rect.X + q.x0 * scale, baseline + q.y0 * scale, (q.x1 - q.x0) * scale, (q.y1 - q.y0) * scale);
+                        var glyph = new RectF(at + q.x0 * scale, baseline + q.y0 * scale, (q.x1 - q.x0) * scale, (q.y1 - q.y0) * scale);
                         Box(quads++, glyph, q.s0, q.t0, q.s1, q.t1, c, AsText, margin: 0);
                     }
                     break;

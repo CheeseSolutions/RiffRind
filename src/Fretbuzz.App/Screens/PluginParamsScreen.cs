@@ -52,10 +52,10 @@ internal sealed class PluginParamsScreen : IScreen
         App.Tones.Audition(_edit.Name);
         var chain = _edit.Chain;
         var index = chain.Blocks.FindIndex(b => b.Id == _block);
-        ui.BeginPanel(ui.Column(760));
         var block = index >= 0 ? chain.Blocks[index] : null;
         var instance = block is null ? null : _edit.NativeOf(block);
-        ui.Label(block is null ? "" : _edit.TitleOf(block), TextStyle.Title);
+        ui.PageHeader(block is null ? "" : _edit.TitleOf(block), Icon.SlidersVertical);
+        ui.BeginPanel(ui.Column(760));
         if (instance is null)
         {
             ui.Label(T(_edit.Scanning ? "tone.native.scanning" : "tone.plugin.missing"), dim: true);

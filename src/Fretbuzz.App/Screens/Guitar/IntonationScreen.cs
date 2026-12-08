@@ -59,8 +59,8 @@ internal sealed class IntonationScreen : IScreen
         if (_check.Update()) Describe();
 
         var theme = ui.Theme;
+        ui.PageHeader(_title, Icon.Gauge);
         ui.BeginPanel(ui.Column(820));
-        ui.Label(_title, TextStyle.Title);
         ui.Label(T("intonation.help"), TextStyle.Small, dim: true);
         ui.Space(8);
         ui.TextIn(ui.Reserve(theme.HeadingSize * 1.6f), _prompt, Done ? theme.Good : theme.Text, TextStyle.Heading);

@@ -65,15 +65,13 @@ internal sealed class SongsScreen : IScreen
     {
         Refresh();
         var seats = App.Settings.Roster.Seats;
+        ui.PageHeader(T("songs.title"), Icon.Library);
         var content = ui.Page;
         var listWidth = MathF.Round(content.W * 0.56f);
         var theme = ui.Theme;
 
         ui.BeginPanel(new RectF(content.X, content.Y, listWidth, content.H));
-        ui.BeginRow([200, 0], 44);
-        ui.TextIn(ui.Reserve(), T("songs.title"), theme.Text, TextStyle.Title);
         ui.TextField(T("songs.search"), _filter, search: true);
-        ui.EndRow();
         ui.BeginRow([0, 0]);
         ui.Choice(T("songs.sort"), ref _sort, _sorts);
         ui.Choice(T("songs.filter"), ref _tuningFilter, _filters);

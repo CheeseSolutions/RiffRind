@@ -53,6 +53,8 @@ public struct DrawCommand
     /// <summary>Text: font size in pixels.</summary>
     public float Px;
     public int Face;
+    /// <summary>Text: pixels after every character.</summary>
+    public float Tracking;
     internal int TextStart, TextLength;
     public TextureHandle Texture;
     /// <summary>Image and Mask: the part of the texture drawn, in 0..1 from its top left.</summary>
@@ -172,16 +174,20 @@ public sealed class DrawList
     }
 
     /// <summary>A line of text with its top-left corner at (x, y), <paramref name="px"/> pixels high.</summary>
-    public void Text(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0)
+    /// <param name="tracking">Pixels of room after every character (display type set wide).</param>
+    /// <param name="upper">In capitals.</param>
+    public void Text(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, int face = 0, float tracking = 0, bool upper = false)
     {
         if (text.IsEmpty || color.W <= 0) return;
         if (_charCount + text.Length > _chars.Length) Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _charCount + text.Length));
-        text.CopyTo(_chars.AsSpan(_charCount));
+        if (upper) text.ToUpperInvariant(_chars.AsSpan(_charCount, text.Length));
+        else text.CopyTo(_chars.AsSpan(_charCount));
         ref var c = ref Add(DrawKind.Text);
         c.Rect = new RectF(x, y, 0, px);
         c.Color = c.Color2 = color;
         c.Px = px;
         c.Face = face;
+        c.Tracking = tracking;
         c.TextStart = _charCount;
         c.TextLength = text.Length;
         _charCount += text.Length;

@@ -49,6 +49,8 @@ public sealed partial class Gui
         public float Target;
         /// <summary>The offset a scroll area's content was laid out at this frame (<see cref="Offset"/> moves on at its end).</summary>
         public float Laid;
+        /// <summary>A card's height as it was laid out last.</summary>
+        public float Extent;
         public int Value;
         public long Frame;
     }
@@ -90,7 +92,18 @@ public sealed partial class Gui
     /// <summary>The screen without the hint bar at the bottom.</summary>
     public RectF Content => new(0, 0, Width, Height - Theme.HintBarHeight);
     /// <summary>Where a screen lays itself out: <see cref="Content"/> inside the screens' margins.</summary>
-    public RectF Page => Content.Inset(24, 20);
+    public RectF Page
+    {
+        get
+        {
+            var content = Content;
+            var top = _headerHeight > 0 ? _headerHeight + Theme.PageMargin * 0.7f : 20;
+            var side = _headerHeight > 0 ? Theme.PageMargin : 24;
+            return new RectF(content.X + side, content.Y + top, content.W - 2 * side, content.H - top - 20);
+        }
+    }
+    /// <summary>The height of the header drawn this frame (<see cref="PageHeader"/>, <see cref="Banner"/>); 0 without one.</summary>
+    private float _headerHeight;
 
     /// <summary>A column of at most <paramref name="maxWidth"/> centred on <see cref="Page"/> (a list, a form).</summary>
     public RectF Column(float maxWidth)
@@ -132,6 +145,7 @@ public sealed partial class Gui
         _layoutDepth = _widthCount = _focusableCount = _idDepth = _clipDepth = _disabled = _disabledDepth = 0;
         _focusSeen = _defaultNext = _editingSeen = _textFocused = false;
         _defaultFocus = 0;
+        _headerHeight = 0;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>
@@ -207,7 +221,7 @@ public sealed partial class Gui
     {
         if (frame)
         {
-            Draw.Rect(Px(area), Theme.Surface, Theme.Radius * Unit);
+            PanelBox(area);
             area = area.Inset(Theme.Padding);
         }
         var inside = _layoutDepth > 0; // a panel inside a scroll area scrolls with it
@@ -440,7 +454,13 @@ public sealed partial class Gui
 
     /// <summary>Width of <paramref name="text"/> in units.</summary>
     public float TextWidth(ReadOnlySpan<char> text, TextStyle style = TextStyle.Body) =>
-        Font.Width(text, MathF.Round(Theme.Size(style) * Unit), Theme.Face(style)) / Unit;
+        Measure(text, MathF.Round(Theme.Size(style) * Unit), Theme.Look(style)) / Unit;
+
+    /// <summary>Pixels <paramref name="text"/> takes at <paramref name="px"/>, set as <paramref name="look"/>.</summary>
+    private float Measure(ReadOnlySpan<char> text, float px, TextLook look) => Font.Width(text, px, look.Face, look.Tracking * px, look.Capitals);
+
+    private void Set(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, TextLook look) =>
+        Draw.Text(text, x, y, px, color, look.Face, look.Tracking * px, look.Capitals);
 
     /// <summary>
     /// A line of text inside <paramref name="rect"/>, centred vertically. Text that is too long ends in "..." where
@@ -450,29 +470,29 @@ public sealed partial class Gui
     {
         if (text.IsEmpty) return;
         var px = MathF.Round(Theme.Size(style) * Unit);
-        var face = Theme.Face(style);
-        var width = Font.Width(text, px, face);
+        var look = Theme.Look(style);
+        var width = Measure(text, px, look);
         var r = Px(rect);
         var y = MathF.Round(r.CenterY - px * 0.62f);
         if (width <= r.W)
         {
             var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };
-            Draw.Text(text, MathF.Round(x), y, px, color, face);
+            Set(text, MathF.Round(x), y, px, color, look);
             return;
         }
         // The longest beginning that fits together with the dots.
         const string dots = "...";
-        var room = r.W - Font.Width(dots, px, face);
+        var room = r.W - Measure(dots, px, look);
         int low = 0, high = text.Length;
         while (low < high)
         {
             var mid = (low + high + 1) / 2;
-            if (Font.Width(text[..mid], px, face) <= room) low = mid; else high = mid - 1;
+            if (Measure(text[..mid], px, look) <= room) low = mid; else high = mid - 1;
         }
         var shown = text[..low].TrimEnd();
         Draw.PushClip(r);
-        Draw.Text(shown, MathF.Round(r.X), y, px, color, face);
-        Draw.Text(dots, MathF.Round(r.X + Font.Width(shown, px, face)), y, px, color, face);
+        Set(shown, MathF.Round(r.X), y, px, color, look);
+        Set(dots, MathF.Round(r.X + Measure(shown, px, look)), y, px, color, look);
         Draw.PopClip();
     }
 

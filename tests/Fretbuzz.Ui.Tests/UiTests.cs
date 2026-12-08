@@ -419,7 +419,7 @@ public class UiTests
         var view = _ui.Px(new RectF(100, 100, 400, 100));
         var marks = 0;
         foreach (var c in _ui.Draw.Commands)
-            if (c.Kind == DrawKind.Rect && c.Stroke > 0) { marks++; Assert.True(c.Rect.Y >= view.Y && c.Rect.Bottom <= view.Bottom); }
+            if (c.Kind == DrawKind.Rect && c.Stroke > 0 && c.Color == _ui.Theme.Accent) { marks++; Assert.True(c.Rect.Y >= view.Y && c.Rect.Bottom <= view.Bottom); }
         Assert.Equal(1, marks);
     }
 

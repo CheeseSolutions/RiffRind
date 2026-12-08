@@ -49,9 +49,9 @@ internal sealed class SongDetailsScreen : IScreen
     public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out _song, out _error)) _loading = null;
+        ui.PageHeader(_title, Icon.Music);
         var column = ui.Column(900);
         ui.BeginPanel(column);
-        ui.Label(_title, TextStyle.Title);
         ui.Label(_subtitle, TextStyle.Small, dim: true);
         ui.Space(4);
         if (_song is { } song)

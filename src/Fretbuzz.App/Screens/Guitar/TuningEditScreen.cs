@@ -49,8 +49,8 @@ internal sealed class TuningEditScreen : IScreen
             _valid = name.Length > 0 && !_clash;
         }
 
+        ui.PageHeader(_shell.T("tuner.custom.title"), Icon.Pencil);
         ui.BeginPanel(ui.Column(760));
-        ui.Label(_shell.T("tuner.custom.title"), TextStyle.Title);
         ui.BeginScroll("tuning", ui.Remaining);
         ui.FocusByDefault();
         ui.TextField(_shell.T("tuner.custom.name"), _name);

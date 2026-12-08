@@ -27,6 +27,10 @@ internal static class Texts
         ["menu.audio.failed"] = "Audio could not start",
         ["menu.audio.on"] = "Audio is on · {khz:0.#} kHz · {frames} frames",
         ["menu.tuner"] = "Tuner",
+        ["menu.play.about"] = "Your songs, on the highway or as tab",
+        ["menu.learn.about"] = "Lessons from the first note on",
+        ["menu.studio.about"] = "Tones, amps and effects",
+        ["menu.tuner.about"] = "Tune up and set the intonation",
 
         ["picker.none"] = "Nothing matches.",
 

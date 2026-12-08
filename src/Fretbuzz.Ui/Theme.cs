@@ -5,33 +5,52 @@ namespace Fretbuzz.Ui;
 
 public enum TextStyle { Body, Small, Heading, Title }
 
+/// <summary>How text is set: the font's face, the room after each letter as a part of the size, capitals.</summary>
+public readonly record struct TextLook(int Face, float Tracking, bool Capitals);
+
 /// <summary>
-/// The look: flat and dark, colour only where it means something (focus and selection, good / warning / bad, the
+/// The look ("Tolex", docs/ui-facelift.md §4): black with cream type, one red accent, square corners, an amp's cream
+/// control panel where a title stands; colour otherwise only where it means something (good / warning / bad, the
 /// strings). Sizes are in layout units (<see cref="Gui.ReferenceHeight"/> of them make the window's height at scale 1).
 /// </summary>
 public sealed record Theme
 {
     public static Theme Dark { get; } = new();
 
-    public Vector4 Background { get; init; } = new(0.07f, 0.075f, 0.09f, 1);
+    private static Vector4 Hex(uint rgb, float alpha = 1) => new((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
+
+    public Vector4 Background { get; init; } = Hex(0x0B0B0B);
     /// <summary>Panels.</summary>
-    public Vector4 Surface { get; init; } = new(0.115f, 0.12f, 0.14f, 1);
+    public Vector4 Surface { get; init; } = Hex(0x151515);
     /// <summary>Buttons and setting rows: idle, under the pointer, held down.</summary>
-    public Vector4 Control { get; init; } = new(0.17f, 0.18f, 0.21f, 1);
-    public Vector4 ControlHover { get; init; } = new(0.22f, 0.23f, 0.27f, 1);
-    public Vector4 ControlActive { get; init; } = new(0.27f, 0.29f, 0.34f, 1);
+    public Vector4 Control { get; init; } = Hex(0x1C1C1C);
+    public Vector4 ControlHover { get; init; } = Hex(0x282828);
+    public Vector4 ControlActive { get; init; } = Hex(0x353535);
     /// <summary>Tracks and other insets inside a control.</summary>
-    public Vector4 Inset { get; init; } = new(0.09f, 0.095f, 0.11f, 1);
+    public Vector4 Inset { get; init; } = Hex(0x060606);
     /// <summary>Focus, selection and the filled part of a value.</summary>
-    public Vector4 Accent { get; init; } = new(0.36f, 0.62f, 0.98f, 1);
+    public Vector4 Accent { get; init; } = Hex(0xE0382D);
     /// <summary>Behind selected text.</summary>
-    public Vector4 Selection { get; init; } = new(0.36f, 0.62f, 0.98f, 0.45f);
-    public Vector4 Text { get; init; } = new(0.93f, 0.94f, 0.96f, 1);
-    public Vector4 TextDim { get; init; } = new(0.62f, 0.64f, 0.70f, 1);
-    public Vector4 TextDisabled { get; init; } = new(0.40f, 0.42f, 0.46f, 1);
-    public Vector4 Good { get; init; } = new(0.36f, 0.82f, 0.48f, 1);
-    public Vector4 Warn { get; init; } = new(0.96f, 0.76f, 0.26f, 1);
-    public Vector4 Bad { get; init; } = new(0.94f, 0.36f, 0.34f, 1);
+    public Vector4 Selection { get; init; } = Hex(0xE0382D, 0.45f);
+    public Vector4 Text { get; init; } = Hex(0xF4EFE3);
+    public Vector4 TextDim { get; init; } = Hex(0xB0AA9C);
+    public Vector4 TextDisabled { get; init; } = Hex(0x5E5A52);
+    public Vector4 Good { get; init; } = Hex(0x5CD17A);
+    public Vector4 Warn { get; init; } = Hex(0xF2A33A);
+    public Vector4 Bad { get; init; } = Hex(0xFF6B5E);
+    /// <summary>The edge of a control or a panel, and the thin line between rows.</summary>
+    public Vector4 Border { get; init; } = Hex(0x454545);
+    public Vector4 Hairline { get; init; } = Hex(0x2A2A2A);
+    /// <summary>The hint bar.</summary>
+    public Vector4 Bar { get; init; } = Hex(0x000000);
+    /// <summary>Behind the chosen row of a list or a menu: the accent, deep.</summary>
+    public Vector4 Selected { get; init; } = Hex(0x3A1512);
+    /// <summary>Text on the accent colour.</summary>
+    public Vector4 OnAccent { get; init; } = Hex(0xFFFFFF);
+    /// <summary>The amp's control panel: the strip a title stands on and the rule under a page's header (from its top to its bottom), and what is written on it.</summary>
+    public Vector4 Panel { get; init; } = Hex(0xF4EFE3);
+    public Vector4 PanelShade { get; init; } = Hex(0xDDD6C6);
+    public Vector4 PanelText { get; init; } = Hex(0x141414);
     /// <summary>Over the screen behind a dialog or an overlay.</summary>
     public Vector4 Scrim { get; init; } = new(0, 0, 0, 0.6f);
 
@@ -120,20 +139,34 @@ public sealed record Theme
     public float RowHeight { get; init; } = 40;
     public float Gap { get; init; } = 8;
     public float Padding { get; init; } = 14;
-    public float Radius { get; init; } = 6;
+    public float Radius { get; init; } = 3;
     public float FocusWidth { get; init; } = 2;
     public float ScrollbarWidth { get; init; } = 8;
-    public float HintBarHeight { get; init; } = 36;
-    public float BodySize { get; init; } = 18;
+    /// <summary>A page's header: the title's band above the body, and the strip the main menu's name stands on.</summary>
+    public float HeaderHeight { get; init; } = 60;
+    public float BannerHeight { get; init; } = 76;
+    /// <summary>The margins of a page's body, and the room between its columns.</summary>
+    public float PageMargin { get; init; } = 28;
+    public float ColumnGap { get; init; } = 24;
+    public float HintBarHeight { get; init; } = 38;
+    public float BodySize { get; init; } = 17;
     public float SmallSize { get; init; } = 14;
-    public float HeadingSize { get; init; } = 24;
-    public float TitleSize { get; init; } = 40;
+    public float HeadingSize { get; init; } = 21;
+    public float TitleSize { get; init; } = 36;
 
     public float Size(TextStyle style) => style switch
     {
         TextStyle.Small => SmallSize, TextStyle.Heading => HeadingSize, TextStyle.Title => TitleSize, _ => BodySize,
     };
 
-    /// <summary>Headings and titles are bold (font face 1).</summary>
-    public static int Face(TextStyle style) => style is TextStyle.Heading or TextStyle.Title ? 1 : 0;
+    /// <summary>Titles and headings are set in the display face (else in bold), in capitals, with room between the letters.</summary>
+    public bool DisplayFace { get; init; } = true;
+    public bool DisplayCapitals { get; init; } = true;
+    /// <summary>The room after each letter of display type, as a part of its size.</summary>
+    public float DisplayTracking { get; init; } = 0.04f;
+
+    /// <summary>How a style's text is set.</summary>
+    public TextLook Look(TextStyle style) => style is TextStyle.Heading or TextStyle.Title
+        ? DisplayFace ? new(Render.Font.Display, DisplayTracking, DisplayCapitals) : new(1, 0, false)
+        : default;
 }

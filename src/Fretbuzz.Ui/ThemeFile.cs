@@ -18,7 +18,7 @@ public static class ThemeFile
         .Where(p => p.CanWrite && Kind(p.PropertyType) is not null).ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
 
     private static string? Kind(Type type) =>
-        type == typeof(Vector4) ? "colour" : type == typeof(float) ? "number" : type == typeof(IReadOnlyList<Vector4>) ? "colours"
+        type == typeof(Vector4) ? "colour" : type == typeof(float) ? "number" : type == typeof(bool) ? "true or false" : type == typeof(IReadOnlyList<Vector4>) ? "colours"
         : type == typeof(IReadOnlyDictionary<string, Vector4>) ? "named colours" : null;
 
     /// <summary>
@@ -56,6 +56,7 @@ public static class ThemeFile
     private static object? Value(JsonElement json, Type type, object? current)
     {
         if (type == typeof(float)) return json.ValueKind == JsonValueKind.Number && json.TryGetSingle(out var number) && float.IsFinite(number) ? number : null;
+        if (type == typeof(bool)) return json.ValueKind is JsonValueKind.True or JsonValueKind.False ? json.GetBoolean() : null;
         if (type == typeof(Vector4)) return Color(json);
         if (type == typeof(IReadOnlyList<Vector4>))
         {
@@ -109,6 +110,7 @@ public static class ThemeFile
             {
                 switch (token.GetValue(theme))
                 {
+                    case bool flag: json.WriteBoolean(token.Name, flag); break;
                     case float number: json.WriteNumber(token.Name, MathF.Round(number, 3)); break;
                     case Vector4 color: json.WriteString(token.Name, Color(color)); break;
                     case IReadOnlyList<Vector4> colors:
