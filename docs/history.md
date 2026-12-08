@@ -89,9 +89,9 @@ finger past the frame as far as the hand reaches (no hop 12 → 13 → 12), and 
 between the braced and the open hand while the thumb's brace comes or goes (it flipped in one frame).
 `docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Seen by the user in play: "Looks great!"
 
-**One-frame spasms of the fretting hand** fixed on `hand-flickers` (2026-12-08, unmerged), reported by the user
+**One-frame spasms of the fretting hand** fixed on `hand-flickers` and merged into `main` (2026-12-08, at the user's request: "Looks better"), reported by the user
 from the look screen's technique cycle (the heavy bend worst): the bracing thumb's pull is bounded and each grip
 keeps its own fit, a shift is done by when its first finger comes down (pre-bends), a barre's finger stands up
 slowly, and a free finger keeps its place in the hand through a shift. Demo: 7 → 0 twitches, 21 → 10 joint snaps;
 Hurricane: 37 → 35, 93 → 86, a pressing finger out of reach in 157 → 3 frames, off-fret 0. `docs/ghost-hands.md`
-(last section) has the causes and the table. **Numbers and a few stills only; not seen in play.**
+(last section) has the causes and the table. Seen by the user in the technique cycle; what else was not said.
