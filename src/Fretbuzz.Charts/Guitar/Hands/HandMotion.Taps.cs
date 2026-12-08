@@ -59,7 +59,7 @@ public sealed partial class HandMotion
         if (v < _visits.Length && time > _visits[v].Leave)
         {
             ref readonly var visit = ref _visits[v];
-            Finger(_taps, _tapLeaving, time, ref tap, null);
+            Finger(_taps, _tapLeaving, null, time, ref tap, null);
             ref readonly var first = ref _taps[visit.First];
             ref readonly var last = ref _taps[visit.Last];
             if (time < first.Start) tap = new FingerPose { Fret = first.Fret, String = first.String, Pick = first.Pick };

@@ -457,17 +457,20 @@ public class HandMotionTests
         var waiting = At(chart, 1.5)[2];
         Assert.Equal(7, waiting.Fret, 1);
         Assert.Equal(0, waiting.Press, 2);
-        // Over its next place before it has to come down.
-        var ready = At(chart, 1.9)[2];
-        Assert.Equal(8, ready.Fret, 1);
-        Assert.Equal(2, ready.String, 1);
-        // The way there takes its time: no step of it is a dash.
-        var last = At(chart, 1.3)[2];
+        // Over its next string before it has to come down, and over its fret as the hand gets there: it has its
+        // place in the hand (three frets from the index), and the hand takes it along.
+        var ready = At(chart, 1.9);
+        Assert.Equal(2, ready[2].String, 1);
+        Assert.Equal(ready.Position + 2, ready[2].Fret, 1);
+        Assert.Equal(8, At(chart, 1.96)[2].Fret, 1);
+        // The way there takes its time: no step of it is a dash (within the hand: the hand's shift is the hand's).
+        var (last, lastIn) = (At(chart, 1.3)[2], At(chart, 1.3)[2].Fret - At(chart, 1.3).Position);
         for (var t = 1.3; t < 2; t += 0.005)
         {
-            var pose = At(chart, t)[2];
-            Assert.True(MathF.Abs(pose.Fret - last.Fret) < 0.1f && MathF.Abs(pose.String - last.String) < 0.1f, $"{t}");
-            last = pose;
+            var hand = At(chart, t);
+            var (pose, inHand) = (hand[2], hand[2].Fret - hand.Position);
+            Assert.True(MathF.Abs(inHand - lastIn) < 0.1f && MathF.Abs(pose.String - last.String) < 0.1f, $"{t}");
+            (last, lastIn) = (pose, inHand);
         }
     }
 
