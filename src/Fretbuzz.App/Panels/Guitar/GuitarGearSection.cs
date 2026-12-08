@@ -8,14 +8,20 @@ namespace Fretbuzz.App.Panels.Guitar;
 /// <summary>A guitar's or bass's own setup on the Gear screen: its tuning, its neck on the highway, its calibration for note detection.</summary>
 internal sealed class GuitarGearSection(ShellContext shell) : IGearSection
 {
-    private string _tuning = "", _calibration = "";
+    private string _calibration = "";
+    private List<Music.Guitar.Tuning> _tunings = [];
+    private string[] _tuningNames = [];
+    private int _tuning;
 
     private string T(string key, params (string Name, object Value)[] args) => shell.T(key, args);
 
     public void Describe(Gear gear)
     {
         var tuning = shell.App.Settings.Machine.TuningOf(gear);
-        _tuning = T("gear.tuning.value", ("name", tuning.Name), ("notes", tuning.Describe(tuning.PrefersFlats, signs: true)));
+        // (The instrument is chosen above: its own tunings.)
+        _tunings = [.. shell.App.Settings.Machine.Tunings.Where(t => t.Instrument == gear.Instrument)];
+        _tuningNames = [.. _tunings.Select(t => T("gear.tuning.value", ("name", t.Name), ("notes", t.Describe(t.PrefersFlats, signs: true))))];
+        _tuning = Math.Max(0, _tunings.FindIndex(t => t.Id == tuning.Id));
         _calibration = gear.Guitar.Calibration is { } c
             ? T("settings.guitars.calibrated", ("date", c.Measured), ("cents", c.TuningOffsetCents), ("noise", 20 * Math.Log10(Math.Max(1e-9, c.NoiseRms))), ("plucks", c.Plucks.Count))
             : T("gear.calibration.none");
@@ -25,7 +31,8 @@ internal sealed class GuitarGearSection(ShellContext shell) : IGearSection
     {
         var settings = shell.App.Settings;
         ui.BeginGroup(T("gear.group.guitar"));
-        if (ui.ValueRow(T("tuner.tuning"), _tuning)) Pickers.Tuning(shell, gear.Id, sameInstrument: true);
+        var tuning = _tuning;
+        if (ui.Dropdown(T("tuner.tuning"), ref tuning, _tuningNames) && tuning < _tunings.Count) settings.Set(gear.WithTuning(_tunings[tuning]));
         // Its neck on the highway, with a preview in the view of whoever plays it.
         if (ui.LinkRow(T("gear.neck")))
             shell.Screens.Push(new LookScreen(shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));

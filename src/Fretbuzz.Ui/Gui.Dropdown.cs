@@ -17,9 +17,10 @@ public sealed partial class Gui
     /// Confirm or a click picks and Back closes. Left and Right step through the options without opening it, as a
     /// <see cref="Choice"/> does. True when it changed.
     /// </summary>
-    public bool Dropdown(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
+    public bool Dropdown(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options) => DropdownIn(Reserve(), label, ref index, options);
+
+    private bool DropdownIn(RectF rect, ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
     {
-        var rect = Reserve();
         var id = Id(label);
         var i = Interact(id, rect);
         var area = SettingRow(rect, label, i);

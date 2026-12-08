@@ -86,7 +86,7 @@ internal static class Texts
         ["tuner.custom.name"] = "Name",
         ["tuner.custom.instrument"] = "Instrument",
         ["tuner.custom.strings"] = "Strings",
-        ["tuner.custom.order"] = "The lowest string first:",
+        ["tuner.custom.order"] = "Strings, the lowest first",
         ["tuner.custom.clash"] = "A custom tuning with this name exists.",
         ["tuner.custom.save"] = "Save",
         ["tuner.custom.cancel"] = "Cancel",

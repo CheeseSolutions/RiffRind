@@ -966,6 +966,54 @@ public class UiTests
     }
 
     [Fact]
+    public void Right_from_a_dropdown_in_a_tool_row_reaches_its_tools()
+    {
+        string[] outputs = ["Speakers", "Headphones"];
+        var index = 0;
+        bool test = false, refresh = false;
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            ui.BeginToolRow(2);
+            ui.Dropdown("Output", ref index, outputs);
+            test |= ui.RowTool(Icon.Volume2, "test");
+            refresh |= ui.RowTool(Icon.RefreshCw, "refresh");
+            ui.EndToolRow();
+            ui.EndPanel();
+        }
+        Frame(Body);
+        Key(Render.Key.Right);
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.Equal(0, index); // (Right went to the tool: it didn't step the output)
+        Assert.True(test && !refresh);
+    }
+
+    [Fact]
+    public void A_choice_with_too_many_options_is_a_dropdown_and_page_tabs_step_with_ctrl_tab()
+    {
+        string[] notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G"], pages = ["Tones", "Recorder"];
+        int note = 0, page = 0;
+        void Body(Gui ui)
+        {
+            ui.PageHeader("Studio");
+            ui.PageTabs("pages", ref page, pages);
+            ui.BeginPanel(ui.Page);
+            ui.Choice("Note", ref note, notes);
+            ui.EndPanel();
+        }
+        Frame(Body);
+        Find("▾"); // the dropdown's arrow
+        Key(Render.Key.Tab, KeyPress.Command);
+        Frame(Body);
+        Assert.Equal(1, page);
+        Key(Render.Key.Tab, KeyPress.Command);
+        Frame(Body);
+        Assert.Equal(0, page);
+    }
+
+    [Fact]
     public void Tabs_move_with_left_and_right_and_stop_at_the_ends()
     {
         string[] names = ["Theory", "Technique", "Ear"];

@@ -52,6 +52,7 @@ internal sealed class TuningEditScreen : IScreen
         ui.PageHeader(_shell.T("tuner.custom.title"));
         ui.BeginPanel(ui.Column(760));
         ui.BeginScroll("tuning", ui.Remaining);
+        ui.BeginGroup(_shell.T("tuner.tuning"));
         ui.FocusByDefault();
         ui.TextField(_shell.T("tuner.custom.name"), _name);
         ui.Choice(_shell.T("tuner.custom.instrument"), ref _instrument, _instruments);
@@ -61,7 +62,8 @@ internal sealed class TuningEditScreen : IScreen
             while (_strings.Count < count) _strings.Insert(0, Math.Max(Lowest, _strings[0] - 5)); // a new low string, a fourth down
             while (_strings.Count > count) _strings.RemoveAt(0);
         }
-        ui.Label(_shell.T("tuner.custom.order"), TextStyle.Small, dim: true);
+        ui.EndGroup();
+        ui.BeginGroup(_shell.T("tuner.custom.order"));
         for (var i = 0; i < _strings.Count; i++)
         {
             ui.PushId(i);
@@ -69,13 +71,14 @@ internal sealed class TuningEditScreen : IScreen
             if (ui.Choice(_labels[_strings.Count - i - 1], ref note, NoteNames)) _strings[i] = Lowest + note;
             ui.PopId();
         }
+        ui.EndGroup();
         if (_clash) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("tuner.custom.clash"), ui.Theme.Warn);
-        ui.BeginRow([0, 0]);
+        ui.BeginActions(44);
         ui.BeginDisabled(!_valid);
-        var save = ui.Button(_shell.T("tuner.custom.save"));
+        var save = ui.Button(_shell.T("tuner.custom.save"), primary: true);
         ui.EndDisabled();
         var cancel = ui.Button(_shell.T("tuner.custom.cancel"));
-        ui.EndRow();
+        ui.EndActions();
         ui.EndScroll();
         ui.EndPanel();
         ui.HintBar(NavHints.Form);

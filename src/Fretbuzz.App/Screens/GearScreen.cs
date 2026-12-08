@@ -28,7 +28,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     private IReadOnlyList<DeviceInfo>? _devicesSeen;
     private IReadOnlyList<Seat>? _seatsSeen;
     private int _toneVersion = -1;
-    private string _focused = "\0", _tone = "", _state = "";
+    private string _focused = "\0", _state = "";
+    private string[] _toneNames = [];
+    private int _tone;
     // The focused gear's own setup, drawn by its kind of instrument.
     private IGearSection? _section;
     private InstrumentKind? _sectionOf;
@@ -134,7 +136,9 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
         _section!.Describe(gear);
-        _tone = gear.Tone.Length == 0 ? shell.DefaultToneChoice : App.Tones.ToneOf(gear);
+        var tones = App.Tones.Library.All;
+        _toneNames = [shell.DefaultToneChoice, .. tones.Select(t => t.Name)];
+        _tone = gear.Tone.Length == 0 ? 0 : 1 + Math.Max(0, tones.ToList().FindIndex(t => string.Equals(t.Name, gear.Tone, StringComparison.OrdinalIgnoreCase)));
     }
 
     private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
@@ -153,7 +157,8 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var instrument = gear.Instrument.Index;
         if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
             settings.Set(gear.WithInstrument(Instrument.All[instrument]));
-        if (ui.ValueRow(T("gear.tone"), _tone)) OpenTones(gear);
+        var tone = _tone;
+        if (ui.Dropdown(T("gear.tone"), ref tone, _toneNames)) settings.Set(gear with { Tone = tone == 0 ? "" : _toneNames[tone] });
         ui.EndGroup();
         if (Instruments.Of(gear).ListenedTo)
         {
@@ -170,7 +175,11 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
     {
         var settings = App.Settings;
         var device = Math.Max(0, Array.IndexOf(_inputIds, gear.Audio.Device));
-        if (ui.Choice(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
+        // (Beside the inputs: look for them again, after plugging one in.)
+        ui.BeginToolRow(1);
+        if (ui.Dropdown(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
+        if (ui.RowTool(Icon.RefreshCw, "refresh")) App.Engine.RefreshDevices();
+        ui.EndToolRow();
         if (_channels.Length > 1)
         {
             var channel = Math.Clamp(gear.Audio.Channel, 0, _channels.Length - 1);
@@ -184,18 +193,5 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         }
         var gain = gear.Audio.GainDb;
         if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));
-    }
-
-    private void OpenTones(Gear gear)
-    {
-        var settings = App.Settings;
-        var tones = App.Tones.Library.All;
-        PickItem[] items = [new(shell.DefaultToneChoice), .. tones.Select(t => new PickItem(t.Name))];
-        var id = gear.Id;
-        var selected = gear.Tone.Length == 0 ? 0 : 1 + Math.Max(0, tones.ToList().FindIndex(t => string.Equals(t.Name, gear.Tone, StringComparison.OrdinalIgnoreCase)));
-        shell.Screens.Push(new PickerScreen(shell, T("gear.tone"), items, (i, _) =>
-        {
-            if (i >= 0 && settings.Machine.FindGear(id) is { } g) settings.Set(g with { Tone = i == 0 ? "" : tones[i - 1].Name });
-        }, selected: selected));
     }
 }

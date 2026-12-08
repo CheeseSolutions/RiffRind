@@ -34,7 +34,7 @@ internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
         var settings = shell.App.Settings;
         ui.BeginGroup(T("gear.group.keyboard"));
         var device = Math.Max(0, Array.IndexOf(_deviceIds, gear.Keys.Device));
-        if (ui.Choice(T("keys.device"), ref device, _deviceNames)) settings.Set(gear.OnDevice(_deviceIds[device]));
+        if (ui.Dropdown(T("keys.device"), ref device, _deviceNames)) settings.Set(gear.OnDevice(_deviceIds[device]));
         // How the keys look to whoever plays this keyboard: ghost hands, finger numbers.
         if (ui.LinkRow(T("keys.look")))
             shell.Screens.Push(InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));

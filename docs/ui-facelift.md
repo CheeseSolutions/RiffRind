@@ -203,7 +203,39 @@ Profiles has no Accessibility group; Lesson, Pause, Intonation, Song tones and t
 (most stand in rows already; the pause menu is a menu). No test of the confirm dialog (it lives in App, which has
 no test project); the new rows, actions, list tools and tabs are tested in `UiTests`.
 
+### Round 3: the deed beside its thing (2026-12-08)
+
+The user, after round 2 ("much better", Learn and Studio "miles better"): put what is done to a thing right beside
+it, as an icon; make long choices dropdowns; no rows that only hold a button. "Apply this philosophy."
+
+- **Tool rows** (`Gui.BeginToolRow`, `RowTool`): a control with icon buttons at its end; Left and Right lead to them.
+  Used for: the output (speaker = test sound, refresh = look for devices again; "Test sound" and "Look for devices
+  again" rows are gone, in Setup too), a gear's input (refresh), the tuner's tuning (new, edit, delete).
+- **A choice that doesn't fit as segments is a dropdown** (one place: `Gui.Choice`): no more "< value >" rows.
+- **Page tabs** (`Gui.PageTabs`; Ctrl+Tab / Ctrl+Shift+Tab from anywhere): Learn's courses, Studio's pages, the looks.
+- **Songs**: search and import stand over the list they work on.
+- **Studio** is two pages. *Tones*: the list and the board; "Plays on" is gone (a gear's tone is chosen on the gear
+  and on the seat), the default tone is the star among the list's tools and is marked in the list. *Recorder*: the
+  time, one Record / Stop button, what is recorded; the takes in the folder, newest first, played back (Enter or
+  the play button), repeated, deleted after a question (`AppCore.TakePlayback`).
+  The bug "I can't immediately stop recording": the row's id came from its words, which changed every tenth of a
+  second with the running time, so a click never ended on the id it began on. The button keeps one id now.
+- **Tuner**: mute and reference A on top; per seat the tuning as a dropdown with new / edit / delete beside it (edit
+  and delete for the player's own tunings; edit is where one is renamed), then the gauge; chromatic and intonation
+  below. The tuning editor is in groups, Save and Cancel at their words' width.
+- **Highway look** is one place with a tab per instrument (`InstrumentUi.LookHeader`; each page finds the
+  profile's gear of its kind). Profiles has one link to it.
+- **Gear**: tone, input, tuning and the keyboard's device are dropdowns.
+
+Not done: the readout is still above the gauge, not in it (the tuner scrolls at 720 units high); the tuning
+dropdown has no search (the picker had one; `Pickers.Tuning` is now used by the `tunings` still only).
+
 ## 5. Not checked
+
+Round 3, by stills only: the take playback was never heard (nor the repeat), the star, the tool rows' buttons and
+Ctrl+Tab were not pressed by hand; the record button's fix is by reading the code, not by recording.
+
+
 
 Round 2, by stills only: nothing was clicked or typed by hand. In particular the plus on a cable and the list
 tools with a pointer, renaming a tone by typing, the "Plays on" switches, moving a profile, every confirm dialog,

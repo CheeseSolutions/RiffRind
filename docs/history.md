@@ -127,3 +127,9 @@ user's screen-by-screen review: value, link and action rows instead of wide butt
 the user's own things, a question before every delete, tabs. Settings (test sound under Output), Gear (no "Played
 by"), Profiles (the user's order), Studio (tone list, a plus on every cable, name typed in place), Tuner (arc
 gauge), Learn (course tabs, progress, facts), Looks in groups. Seen in stills only; nothing clicked or heard.
+
+**UI face-lift, round 3** (2026-12-08, same branch; `docs/ui-facelift.md` "Round 3"). The user: the deed beside its
+thing. Tool rows (test sound and device refresh as icons by the output), long choices as dropdowns, page tabs
+(Ctrl+Tab), Songs' search over its list, Studio as Tones and Recorder (takes played back and repeated; the record
+button that could not be stopped fixed), no "Plays on", the tuner's tuning as a dropdown with its tools, one Highway
+look with instrument tabs. Stills only; the playback unheard.

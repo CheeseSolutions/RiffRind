@@ -364,15 +364,21 @@ public sealed partial class Gui
     }
 
     /// <summary>
-    /// One of a few options: Left and Right (or Confirm, or a click on an arrow) step through them, around the end.
-    /// True when it changed.
+    /// One of a few options, all shown side by side when they fit (Left and Right step through them, a click takes
+    /// one); when they are many or long, a <see cref="Dropdown"/>. True when it changed.
     /// </summary>
     public bool Choice(ReadOnlySpan<char> label, ref int index, IReadOnlyList<string> options)
     {
         var rect = Reserve();
+        var count = options.Count;
+        // A few short options are all shown, the chosen one lit: a click takes the one under it. More, or longer
+        // ones, are a list to pick from: every option is seen before one is taken.
+        var total = 2 * SegmentInset;
+        if (count is >= 2 and <= MaxSegments)
+            for (var k = 0; k < count; k++) total += MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding;
+        if (count > MaxSegments || (count >= 2 && total > RowColumns(rect).Value.W)) return DropdownIn(rect, label, ref index, options);
         var i = Interact(Id(label), rect);
         var area = SettingRow(rect, label, i);
-        var count = options.Count;
         var step = 0;
         if (i.Focused)
         {
@@ -383,10 +389,6 @@ public sealed partial class Gui
         var changed = step != 0 && count > 1;
         if (changed) index = Around(index, step, count);
 
-        // A few short options are all shown, the chosen one lit: a click takes the one under it.
-        var total = 2 * SegmentInset;
-        if (count is >= 2 and <= MaxSegments)
-            for (var k = 0; k < count; k++) total += MathF.Ceiling(TextWidth(options[k])) + 2 * SegmentPadding;
         if (count is >= 2 and <= MaxSegments && total <= area.W)
         {
             var box = new RectF(area.Right - total, area.CenterY - SegmentHeight / 2, total, SegmentHeight);
