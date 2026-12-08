@@ -51,7 +51,7 @@ internal sealed class TunerScreen : IScreen
             {
                 var tuning = machine.TuningOf(seat.Gear);
                 _titles[seat.Index] = $"{seat.Gear.Name} · {seat.Profile.Name}";
-                _labels[seat.Index] = $"{tuning.Name} ({tuning.Describe(tuning.PrefersFlats, signs: true)})##tuning";
+                _labels[seat.Index] = _shell.T("gear.tuning.value", ("name", tuning.Name), ("notes", tuning.Describe(tuning.PrefersFlats, signs: true)));
             }
             for (var k = seats.Count; k < _panels.Length; k++) _panels[k].Tuner.Active = false;
         }
@@ -92,22 +92,30 @@ internal sealed class TunerScreen : IScreen
             panel.Draw(ui);
             ui.Space(8);
             if (k == 0) ui.FocusByDefault();
-            if (ui.Button(_labels[k])) OpenTunings(seat, panel);
-            var tuning = machine.TuningOf(seat.Gear);
-            ui.BeginRow([0, 0, 0]);
-            if (ui.Button(T("tuner.custom.new"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
-            ui.BeginDisabled(!tuning.IsCustom);
-            if (ui.Button(T("tuner.custom.edit"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
-            if (ui.Button(T("tuner.custom.delete")))
-            {
-                settings.Set(machine.WithoutCustomTuning(tuning.Name));
-                panel.Tuner.LockedString = null;
-            }
-            ui.EndDisabled();
-            ui.EndRow();
+            ui.BeginGroup(T("tuner.tuning"));
+            if (ui.ValueRow(T("tuner.tuning.row"), _labels[k])) OpenTunings(seat, panel);
             var chromatic = panel.Tuner.Chromatic;
             if (ui.Toggle(T("tuner.chromatic"), ref chromatic)) panel.Tuner.Chromatic = chromatic;
-            if (ui.Button(T("intonation.open.button"))) _shell.Screens.Push(new IntonationScreen(_shell, k));
+            if (ui.LinkRow(T("intonation.open.button"))) _shell.Screens.Push(new IntonationScreen(_shell, k));
+            ui.EndGroup();
+            // Tunings of the player's own: a new one from this one; the chosen one, when it is one of theirs, changed or deleted.
+            var tuning = machine.TuningOf(seat.Gear);
+            ui.BeginActions();
+            if (ui.Button(T("tuner.custom.new"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
+            if (tuning.IsCustom)
+            {
+                if (ui.Button(T("tuner.custom.edit"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
+                if (ui.Button(T("tuner.custom.delete"), danger: true))
+                {
+                    var name = tuning.Name;
+                    _shell.Confirm(_shell.T("tuner.custom.delete.ask", ("name", name)), T("tuner.custom.delete.lost"), T("tuner.custom.delete.short"), () =>
+                    {
+                        settings.Set(settings.Machine.WithoutCustomTuning(name));
+                        panel.Tuner.LockedString = null;
+                    });
+                }
+            }
+            ui.EndActions();
             ui.EndScroll();
             ui.EndPanel();
             ui.PopId();
