@@ -286,8 +286,7 @@ public sealed partial class KeyboardView : IHandProbe
             var h = i == 0 ? first : 1 - first;
             var presence = _hand2[h].Presence;
             if (presence <= 0.004f) continue;
-            _bodies[h].Draw(_lane.ViewProj, _lane.Eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, LaneCamera.Fov,
-                Length * 0.55f, Length, Background, within: HandWithin, trunk: HandTrunk);
+            _bodies[h].Draw(_scene, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, LaneCamera.Fov, within: HandWithin, trunk: HandTrunk);
         }
     }
 

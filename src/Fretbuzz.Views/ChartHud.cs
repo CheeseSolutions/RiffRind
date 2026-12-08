@@ -17,7 +17,7 @@ internal sealed class ChartHud(TextBatch text)
     private const float FirstLine = 58, LineHeight = 28;
     /// <summary>How long the latest verdict's word shows above the now line.</summary>
     public const double VerdictWord = 0.6;
-    private static readonly Vector4 DimText = new(0.7f, 0.7f, 0.78f, 1);
+    private static readonly Vector4 DimText = ViewColors.HudDim;
 
     private readonly char[] _buffer = new char[128];
     private string[] _phraseDetails = [];
@@ -117,7 +117,7 @@ internal sealed class ChartHud(TextBatch text)
         Span<char> percent = stackalloc char[16], notes = stackalloc char[16];
         if (!(100 * r.Accuracy).TryFormat(percent, out var p, "0", System.Globalization.CultureInfo.InvariantCulture) || !r.Judged.TryFormat(notes, out var j)) return;
         var m = ViewTexts.Fill(_buffer, texts.Score, "percent", percent[..p], "notes", notes[..j]);
-        text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, new Vector4(0.75f, 0.75f, 0.82f, 1));
+        text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, ViewColors.HudScore);
     }
 
     /// <summary>The latest verdict's word rising from <paramref name="at"/> (pixels): a miss, or how early or late a hit was.</summary>

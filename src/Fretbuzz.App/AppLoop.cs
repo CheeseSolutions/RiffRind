@@ -19,6 +19,7 @@ internal static class AppLoop
     public static void Run(StartOptions options, GameWindow window, IWindowEvents events, Func<Vector3> clear, Action idle, Action<double> frame, Func<bool>? quit = null, Func<string?>? capture = null)
     {
         var frameStats = options.FrameStats;
+        Fretbuzz.Render.GpuTime.Measure = frameStats;
         var screenshot = options.Screenshot;
         var keys = ScriptedKey.Parse(options.Keys);
         var pressed = 0;
@@ -62,7 +63,9 @@ internal static class AppLoop
             frameMax = Math.Max(frameMax, dt);
             if (++frames % 120 == 0)
             {
-                Console.WriteLine($"frames: draw avg {drawSum / 120:0.00} ms max {drawMax:0.00} ms, frame max {frameMax:0.0} ms");
+                // (The graphics card's own time for the views' pictures: the draw time above is only the calls'.)
+                var (targets, gpuAverage, gpuMax) = Fretbuzz.Render.GpuTime.Take();
+                Console.WriteLine($"frames: draw avg {drawSum / 120:0.00} ms max {drawMax:0.00} ms, frame max {frameMax:0.0} ms; views on the graphics card: avg {gpuAverage:0.00} ms max {gpuMax:0.00} ms ({targets / 120.0:0.0} a frame)");
                 drawMax = drawSum = frameMax = 0;
             }
         }

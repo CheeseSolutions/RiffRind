@@ -27,7 +27,7 @@ public sealed class BodyBatch : IDisposable
     public const int MaxSegments = 32, MaxGroups = 8;
     private readonly GL _gl;
     private readonly uint _program, _vao;
-    private readonly int _uCount, _uA, _uB, _uAlpha, _uNail, _uSide, _uShape, _uViewProj, _uInverse, _uEye, _uBounds, _uColor, _uBlend, _uRim, _uPixel, _uStretch;
+    private readonly int _uCount, _uA, _uB, _uAlpha, _uNail, _uSide, _uShape, _uViewProj, _uInverse, _uBounds, _uColor, _uBlend, _uRim, _uPixel, _uStretch;
     private readonly Lighting _lighting;
     private readonly float[] _a = new float[MaxSegments * 4], _b = new float[MaxSegments * 4], _alpha = new float[MaxSegments * 4], _nail = new float[MaxSegments * 4];
     private readonly float[] _side = new float[MaxSegments * 4], _shape = new float[MaxSegments * 4];
@@ -59,7 +59,7 @@ public sealed class BodyBatch : IDisposable
             uniform vec4 uSide[MAX];  // the direction a bone is broader in, and by how much (1 - depth / breadth); a slab's third corner
             uniform vec4 uShape[MAX]; // group, waist, -, kind (0 a bone, 1 a slab)
             uniform mat4 uViewProj; uniform mat4 uInverse;
-            uniform vec3 uEye; uniform vec4 uBounds; // a sphere around the body
+            uniform vec4 uBounds; // a sphere around the body
             uniform vec4 uColor; uniform vec3 uBlend; uniform vec2 uRim; // blend: within a group, within the trunk, a group into the trunk
             uniform float uPixel; // a pixel's width per unit of distance
             uniform vec3 uStretch; // along x: about this centre, by one over this; and how far a step of the walk goes
@@ -182,7 +182,7 @@ public sealed class BodyBatch : IDisposable
         int U(string name) => gl.GetUniformLocation(_program, name);
         _uCount = U("uCount"); _uA = U("uA"); _uB = U("uB"); _uAlpha = U("uAlpha"); _uNail = U("uNail");
         _uSide = U("uSide"); _uShape = U("uShape"); _uStretch = U("uStretch");
-        _uViewProj = U("uViewProj"); _uInverse = U("uInverse"); _uEye = U("uEye");
+        _uViewProj = U("uViewProj"); _uInverse = U("uInverse");
         _uBounds = U("uBounds"); _uColor = U("uColor"); _uBlend = U("uBlend");
         _lighting = new Lighting(gl, _program); _uRim = U("uRim"); _uPixel = U("uPixel");
         _vao = gl.GenVertexArray();
@@ -255,9 +255,10 @@ public sealed class BodyBatch : IDisposable
     /// depth buffer holds the body's surface alone (nearest everywhere else), so that what is drawn next with a depth
     /// test shows only on the body, and only where it is in front of it (strings a fingertip reaches behind).
     /// </summary>
-    public void Draw(Matrix4x4 viewProj, Vector3 eye, Vector3 light, Vector4 color, float blend, int height, float fov,
-        float fogStart, float fogEnd, Vector3 fogColor, float rim = 1.4f, float within = 1, float trunk = 1, bool leaveDepth = false)
+    public void Draw(in Scene scene, Vector4 color, float blend, int height, float fov,
+        float rim = 1.4f, float within = 1, float trunk = 1, bool leaveDepth = false)
     {
+        var viewProj = scene.ViewProj;
         if (_count == 0 || !Matrix4x4.Invert(viewProj, out var inverse)) return;
         Vector3 min = _min with { X = _stretchCentre + (_min.X - _stretchCentre) * _stretch }, max = _max with { X = _stretchCentre + (_max.X - _stretchCentre) * _stretch };
         var center = (min + max) / 2;
@@ -284,12 +285,11 @@ public sealed class BodyBatch : IDisposable
         _gl.Uniform3(_uStretch, _stretchCentre, 1 / _stretch, 0.9f * MathF.Min(1, _stretch) / _steep);
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11);
         _gl.UniformMatrix4(_uInverse, 1, false, in inverse.M11);
-        _gl.Uniform3(_uEye, eye.X, eye.Y, eye.Z);
         _gl.Uniform4(_uBounds, center.X, center.Y, center.Z, radius);
         _gl.Uniform4(_uColor, color.X, color.Y, color.Z, color.W);
         blend = MathF.Max(blend, 1e-4f);
         _gl.Uniform3(_uBlend, MathF.Max(blend * within, 1e-4f), MathF.Max(blend * trunk, 1e-4f), blend);
-        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
+        _lighting.Set(_gl, scene);
         _gl.Uniform2(_uRim, rim, 2.2f);
         _gl.Uniform1(_uPixel, 2 * MathF.Tan(fov / 2) / Math.Max(1, height));
         _gl.BindVertexArray(_vao);

@@ -43,9 +43,9 @@ public sealed partial class HighwayView
             // The edges tilt with the strings they run along (the strings fan out).
             float slope0 = StringSlope(minS, chart.Strings, cx), slope1 = StringSlope(maxS, chart.Strings, cx);
             var (lowSlope, highSlope) = y0 <= y1 ? (slope0, slope1) : (slope1, slope0);
-            _translucent.Add(center, half, dense ? new Vector4(0.85f, 0.85f, 1f, 0.22f) : new Vector4(0.9f, 0.9f, 1f, 0.1f), slopeY: (lowSlope + highSlope) / 2);
+            _translucent.Add(center, half, dense ? ViewColors.ChordPaneDense : ViewColors.ChordPane, slopeY: (lowSlope + highSlope) / 2);
             // Frame edges, each at its string's depth.
-            var edge = new Vector4(0.9f, 0.9f, 1f, 1f);
+            var edge = ViewColors.ChordEdge;
             var low = center.Y - half.Y;
             var high = center.Y + half.Y;
             _opaque.Add(new Vector3(cx, low, z + LineZ(cx, low)), new Vector3(half.X, 0.012f, 0.05f), edge, glow: 0.4f, slopeY: lowSlope);

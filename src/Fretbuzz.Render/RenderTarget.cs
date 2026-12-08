@@ -11,6 +11,11 @@ public sealed class RenderTarget : IDisposable
     private readonly GL _gl;
     private readonly int _samples;
     private uint _msFbo, _msColor, _msDepth, _fbo, _texture;
+    // The graphics card's own time for what is drawn into the target (GpuTime): two queries taken in turn, each read
+    // a frame later, when its result is there without waiting for it.
+    private readonly uint[] _queries = new uint[2];
+    private int _query;
+    private bool _timing;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -37,6 +42,10 @@ public sealed class RenderTarget : IDisposable
         _gl.Viewport(0, 0, (uint)width, (uint)height);
         _gl.ClearColor(clear.X, clear.Y, clear.Z, 1);
         _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        if (!GpuTime.Measure) return;
+        if (_queries[0] == 0) (_queries[0], _queries[1]) = (_gl.GenQuery(), _gl.GenQuery());
+        _gl.BeginQuery(QueryTarget.TimeElapsed, _queries[_query]);
+        _timing = true;
     }
 
     /// <summary>Resolves the samples into <see cref="Texture"/> and binds the window's framebuffer again.</summary>
@@ -46,6 +55,24 @@ public sealed class RenderTarget : IDisposable
         _gl.BindFramebuffer(FramebufferTarget.DrawFramebuffer, _fbo);
         _gl.BlitFramebuffer(0, 0, Width, Height, 0, 0, Width, Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        if (!_timing) return;
+        _timing = false;
+        _gl.EndQuery(QueryTarget.TimeElapsed);
+        _query ^= 1;
+        // (The other query is last frame's: done by now, or it is left for the next frame.)
+        _gl.GetQueryObject(_queries[_query], QueryObjectParameterName.ResultAvailable, out int ready);
+        if (ready == 0) return;
+        _gl.GetQueryObject(_queries[_query], QueryObjectParameterName.Result, out ulong nanoseconds);
+        GpuTime.Add(nanoseconds / 1e6);
+    }
+
+    /// <summary>Waits for everything drawn so far and returns how long the last <see cref="Begin"/> to <see cref="End"/>
+    /// took the graphics card, in milliseconds (tools: this stalls the frame); 0 when <see cref="GpuTime.Measure"/> is off.</summary>
+    public double LastGpuMs()
+    {
+        if (_queries[0] == 0) return 0;
+        _gl.GetQueryObject(_queries[_query ^ 1], QueryObjectParameterName.Result, out ulong nanoseconds); // waits
+        return nanoseconds / 1e6;
     }
 
     private void Create(int width, int height)
@@ -100,5 +127,38 @@ public sealed class RenderTarget : IDisposable
         return flipped;
     }
 
-    public void Dispose() => Release();
+    public void Dispose()
+    {
+        Release();
+        if (_queries[0] == 0) return;
+        _gl.DeleteQuery(_queries[0]);
+        _gl.DeleteQuery(_queries[1]);
+        _queries[0] = _queries[1] = 0;
+    }
+}
+
+/// <summary>
+/// How long the graphics card itself takes to draw the render targets (the views' pictures): the time a frame's draw
+/// calls take on the CPU says nothing of it. Off unless <see cref="Measure"/> is set (FRETBUZZ_FRAME_STATS, tools).
+/// </summary>
+public static class GpuTime
+{
+    public static bool Measure { get; set; }
+    private static double _sum, _max;
+    private static int _count;
+
+    internal static void Add(double ms)
+    {
+        _sum += ms;
+        _max = Math.Max(_max, ms);
+        _count++;
+    }
+
+    /// <summary>The targets drawn since the last call: how many, their average and their longest time (ms).</summary>
+    public static (int Targets, double Average, double Max) Take()
+    {
+        var taken = (_count, _count > 0 ? _sum / _count : 0, _max);
+        (_sum, _max, _count) = (0, 0, 0);
+        return taken;
+    }
 }

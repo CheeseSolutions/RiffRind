@@ -130,7 +130,7 @@ public sealed class BoxBatch : IDisposable
     /// Draws the boxes. Opaque batches write depth; <paramref name="translucent"/> ones blend and only test it
     /// (draw them after the opaque ones).
     /// </summary>
-    public void Draw(Matrix4x4 viewProj, Vector3 light, float fogStart, float fogEnd, Vector3 fogColor, bool translucent = false)
+    public void Draw(in Scene scene, bool translucent = false)
     {
         if (_count == 0) return;
         _gl.Enable(EnableCap.DepthTest);
@@ -147,8 +147,9 @@ public sealed class BoxBatch : IDisposable
             _gl.Enable(EnableCap.SampleAlphaToCoverage);
         }
         _gl.UseProgram(_program);
+        var viewProj = scene.ViewProj;
         _gl.UniformMatrix4(_uViewProj, 1, false, in viewProj.M11); // the 16 floats, row-major, from the first one
-        _lighting.Set(_gl, light, fogStart, fogEnd, fogColor);
+        _lighting.Set(_gl, scene);
         _gl.Uniform1(_uOpaque, translucent ? 0 : 1);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _instances);
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _data.AsSpan(0, _count * Floats));

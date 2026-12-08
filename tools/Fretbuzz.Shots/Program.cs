@@ -186,6 +186,19 @@ if (Value("--song") is { } songPath)
         int w = close ? width * 2 : width, h = close ? height * 2 : height;
         highway.Draw(target, w, h, played, time);
         last = time;
+        // (--gpu: how long the graphics card takes over this picture, the average of 20 draws of it.)
+        if (args.Contains("--gpu"))
+        {
+            GpuTime.Measure = true;
+            var sum = 0.0;
+            for (var k = 0; k < 20; k++)
+            {
+                highway.Draw(target, w, h, played, time);
+                sum += target.LastGpuMs();
+            }
+            GpuTime.Measure = false;
+            Console.WriteLine($"{sum / 20:0.00} ms on the graphics card ({w} x {h}, on this machine)");
+        }
         var pixels = target.ReadPixels();
         // (--close picking: the picking hand's end of the picture, on the side the bridge is.)
         var bridgeLeft = args.Contains("--left");

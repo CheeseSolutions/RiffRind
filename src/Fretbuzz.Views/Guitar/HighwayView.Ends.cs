@@ -16,7 +16,7 @@ public sealed partial class HighwayView
     /// <summary>The headstock's tuner posts: the first one past the nut, the space between two, and how steeply the
     /// strings fan out to them (height per unit along: the same for all, so they never cross).</summary>
     private const float FirstPost = 0.4f, PostStep = 0.38f, PostFan = 0.09f;
-    private static readonly Vector4 HeadstockColor = new(0.13f, 0.11f, 0.11f, 1), Metal = new(0.74f, 0.74f, 0.78f, 1);
+    private static readonly Vector4 HeadstockColor = ViewColors.Headstock, Metal = ViewColors.Metal;
 
     /// <summary>Where the board ends and how far the strings are drawn this frame (along the neck; set by <see cref="Draw"/>).
     /// The bridge isn't drawn: it lies at <see cref="FretScale.Bridge"/>, well past the picture, and a bent string runs

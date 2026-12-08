@@ -28,4 +28,27 @@ public static class ViewColors
         FingerDigit = new(0.04f, 0.04f, 0.06f, 1f);
     /// <summary>Muted (dead) notes.</summary>
     public static readonly Vector4 Muted = new(0.55f, 0.55f, 0.6f, 1);
+
+    // ---------------- the scene: what the notes travel over and arrive at ----------------
+
+    /// <summary>The lane the notes travel down (both instruments), a keyboard's black keys' lanes and the line between two octaves.</summary>
+    public static readonly Vector4 Lane = new(0.085f, 0.085f, 0.11f, 1), KeyLane = new(0.085f, 0.085f, 0.105f, 1),
+        BlackKeyLane = new(0.06f, 0.06f, 0.075f, 1), OctaveLine = new(0.2f, 0.2f, 0.26f, 1);
+    /// <summary>A bar's first beat and its other beats across the lane, and the bar's number beside it.</summary>
+    public static readonly Vector4 Downbeat = new(0.42f, 0.42f, 0.52f, 1), Beat = new(0.22f, 0.22f, 0.28f, 1), BarNumber = new(0.6f, 0.6f, 0.7f, 0.9f);
+    /// <summary>The frets' lines down the lane: the nut's, an octave's, any other; and the lanes of the frets with markers.</summary>
+    public static readonly Vector4 NutLane = new(0.75f, 0.72f, 0.62f, 1), OctaveFretLane = new(0.6f, 0.6f, 0.7f, 1), FretLane = new(0.32f, 0.32f, 0.4f, 1),
+        MarkerLane = new(0.11f, 0.11f, 0.145f, 1);
+    /// <summary>The neck: its board, fret wires, nut, inlays, headstock and tuner posts.</summary>
+    public static readonly Vector4 Wood = new(0.2f, 0.125f, 0.085f, 1), Wire = new(0.78f, 0.78f, 0.82f, 1), Bone = new(0.9f, 0.87f, 0.76f, 1),
+        Inlay = new(0.86f, 0.86f, 0.9f, 1), Headstock = new(0.13f, 0.11f, 0.11f, 1), Metal = new(0.74f, 0.74f, 0.78f, 1);
+    /// <summary>Where the hand is to be on the neck, down the lane; the fret numbers under the board (the hand's own frets in <see cref="Text"/>).</summary>
+    public static readonly Vector4 HandZone = new(0.35f, 0.55f, 1f, 0.16f), FretNumber = new(0.72f, 0.7f, 0.68f, 1);
+    /// <summary>A chord's frame: its pane (a strummed-again chord's is denser) and its edges.</summary>
+    public static readonly Vector4 ChordPane = new(0.9f, 0.9f, 1f, 0.1f), ChordPaneDense = new(0.85f, 0.85f, 1f, 0.22f), ChordEdge = new(0.9f, 0.9f, 1f, 1f);
+    /// <summary>The line the notes arrive at on a keyboard, the keyboard's case, and the words on white and on black keys.</summary>
+    public static readonly Vector4 HitLine = new(0.75f, 0.75f, 0.82f, 1), KeyCase = new(0.03f, 0.03f, 0.04f, 1),
+        InkOnWhite = new(0.08f, 0.08f, 0.1f, 1), InkOnBlack = new(0.9f, 0.9f, 0.92f, 1);
+    /// <summary>The words over the picture that aren't the title: details, what comes next, the score's small print.</summary>
+    public static readonly Vector4 HudDim = new(0.7f, 0.7f, 0.78f, 1), HudScore = new(0.75f, 0.75f, 0.82f, 1);
 }

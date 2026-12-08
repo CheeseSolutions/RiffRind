@@ -28,24 +28,24 @@ public sealed partial class HighwayView
         var half = Length / 2 + 0.5f;
         var neckCenter = _neckCenter = (FretLineX(0) + FretLineX(frets)) / 2;
         var neckHalf = _neckHalf = _fretScale.Wire(frets) / 2 + 0.25f;
-        _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), new Vector4(0.085f, 0.085f, 0.11f, 1));
+        _opaque.Add(new Vector3(neckCenter, -0.08f, mid), new Vector3(neckHalf, 0.05f, half), ViewColors.Lane);
         for (var f = 0; f <= frets; f++)
         {
-            var c = f == 0 ? new Vector4(0.75f, 0.72f, 0.62f, 1) : f % 12 == 0 ? new Vector4(0.6f, 0.6f, 0.7f, 1) : new Vector4(0.32f, 0.32f, 0.4f, 1);
+            var c = f == 0 ? ViewColors.NutLane : f % 12 == 0 ? ViewColors.OctaveFretLane : ViewColors.FretLane;
             _opaque.Add(new Vector3(FretLineX(f), -0.02f, mid), new Vector3(f == 0 ? 0.05f : 0.015f, 0.012f, half), c);
         }
         // The fret markers: a faint lane on the usual frets all the way down the highway.
         foreach (var f in MarkerFrets)
         {
             if (f > frets) break;
-            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(_fretScale.Width(f) / 2 - 0.02f, 0.004f, half), new Vector4(0.11f, 0.11f, 0.145f, 1));
+            _opaque.Add(new Vector3(FretX(f), -0.028f, mid), new Vector3(_fretScale.Width(f) / 2 - 0.02f, 0.004f, half), ViewColors.MarkerLane);
         }
         // Where the hand is looked for, the neck itself: a fretboard in front of the strings with its fret wires and
         // inlays (two on the octaves), and every wire standing up as a fret bar on the board's side of the strings, with the inlays
         // between the strings as on a real fretboard.
         float near = (BoardNear + (Options.Hands ? HandBoard : 0)) * _zoom, markerZ = MarkerZ * _zoom;
         float boardZ = (near + BoardFar) / 2, boardHalf = (near - BoardFar) / 2;
-        Vector4 wood = new(0.2f, 0.125f, 0.085f, 1), wire = new(0.78f, 0.78f, 0.82f, 1), bone = new(0.9f, 0.87f, 0.76f, 1), inlay = new(0.86f, 0.86f, 0.9f, 1);
+        Vector4 wood = ViewColors.Wood, wire = ViewColors.Wire, bone = ViewColors.Bone, inlay = ViewColors.Inlay;
         // The board in front, from the nut to its end past the last fret.
         _opaque.Add(new Vector3(Mirror * (_boardEnd - 0.05f) / 2, -0.03f, boardZ), new Vector3((_boardEnd + 0.05f) / 2, 0.03f, boardHalf), wood);
         for (var f = 0; f <= frets; f++)
@@ -336,7 +336,7 @@ public sealed partial class HighwayView
             var x0 = FretLineX(h.Fret - 1);
             var x1 = FretLineX(h.Fret - 1 + Math.Max(1, h.Width));
             _translucent.Add(new Vector3((x0 + x1) / 2, -0.012f, (z0 + z1) / 2), new Vector3(MathF.Abs(x1 - x0) / 2, 0.004f, (z0 - z1) / 2),
-                new Vector4(0.35f, 0.55f, 1f, 0.16f));
+                ViewColors.HandZone);
         }
     }
 
@@ -458,7 +458,7 @@ public sealed partial class HighwayView
             var inHand = hand is { } h && f >= h.Fret && f < h.Fret + Math.Max(1, h.Width);
             f.TryFormat(_buffer, out var n);
             _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(13 * scale, 9, 26) * _textScale,
-                inHand ? new Vector4(1, 1, 1, 1) : new Vector4(0.72f, 0.7f, 0.68f, 1), face: inHand ? 1 : 0);
+                inHand ? new Vector4(1, 1, 1, 1) : ViewColors.FretNumber, face: inHand ? 1 : 0);
         }
     }
 }

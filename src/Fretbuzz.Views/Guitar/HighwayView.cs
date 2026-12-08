@@ -25,7 +25,6 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// The closest still keeps the strings and the labels above the notes clear of the picture's middle.</summary>
     private const float FrameMargin = 0.55f, MinZoom = 0.6f, MaxZoom = 3f;
     private static readonly Vector3 Background = ViewColors.Background;
-    private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>The strings once more, for over the picking hand where they are in front of it (<see cref="Draw"/>).</summary>
@@ -51,6 +50,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// <summary>Where bends and vibrato push the strings at the now line this frame (the strings and the fingers on them).</summary>
     private Vector2[] _pulls = new Vector2[8];
     private Matrix4x4 _viewProj;
+    /// <summary>The camera, the light and the fog this frame (<see cref="LaneScene"/>).</summary>
+    private Scene _scene;
     private int _width, _height;
     private float _textScale;
 
@@ -157,21 +158,21 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
             DrawHands(chart);
             if (!_handsLaid && Options.FingerNumbers) ChartFingerLabels(chart, time);
         }
-        _opaque.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
-        _translucent.Draw(_viewProj, Light, Length * 0.55f, Length, Background, translucent: true);
+        _opaque.Draw(_scene);
+        _translucent.Draw(_scene, translucent: true);
         // What the hands hold and press first: it shows through them.
         _pickShape.Draw(_viewProj);
-        _handMarks.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
+        _handMarks.Draw(_scene, rim: 0);
         _barPlate.Draw(_viewProj);
-        _barBatch.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
+        _barBatch.Draw(_scene, rim: 0);
         // The picking hand, at the strings or on the neck to tap.
         // It plays among the strings: a string in front of it is drawn over it again, so a plucking fingertip is seen
         // to reach in behind its string (and from the other side the hand is seen to be behind the strings).
         if (DrawHand(_pickingHand, _handPresence, height, leaveDepth: true))
         {
             // (The tremolo arm again: where it is in front of the hand that holds it, it is seen in front.)
-            _barBatch.Draw(_viewProj, _eye, Light, Length * 0.55f, Length, Background, rim: 0);
-            _stringsOver.Draw(_viewProj, Light, Length * 0.55f, Length, Background);
+            _barBatch.Draw(_scene, rim: 0);
+            _stringsOver.Draw(_scene);
         }
         DrawHand(_frettingHand, _handPresence, height);
         DrawFretNumbers(chart, time);
@@ -186,7 +187,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     private bool DrawHand(BodyBatch hand, float presence, int height, bool leaveDepth = false)
     {
         if (presence <= 0.004f) return false;
-        hand.Draw(_viewProj, _eye, Light, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, Length * 0.55f, Length, Background, within: HandWithin, trunk: HandTrunk, leaveDepth: leaveDepth);
+        hand.Draw(_scene, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, within: HandWithin, trunk: HandTrunk, leaveDepth: leaveDepth);
         return true;
     }
 
@@ -222,6 +223,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
         _lane.Look(_camX, zoom, aspect, Options.Hands ? HandRoom * zoom : 0);
         (_eye, _viewProj) = (_lane.Eye, _lane.ViewProj);
+        _scene = LaneScene.Of(_lane, Length);
     }
 
     /// <summary>Half the picture's width at the strings for a zoom: from the strings' depth in front of the camera.</summary>

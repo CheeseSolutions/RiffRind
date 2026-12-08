@@ -42,14 +42,15 @@ public sealed partial class KeyboardView : IChartView
     /// <summary>How far the camera looks down past the now line, per unit of key length: the keys' near ends stay in the picture.</summary>
     private const float LookDown = 1.05f;
     private static readonly Vector3 Background = ViewColors.Background;
-    private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f));
-    private static readonly Vector4 Floor = new(0.085f, 0.085f, 0.105f, 1), BlackLane = new(0.06f, 0.06f, 0.075f, 1), OctaveLine = new(0.2f, 0.2f, 0.26f, 1);
+    private static readonly Vector4 Floor = ViewColors.KeyLane, BlackLane = ViewColors.BlackKeyLane, OctaveLine = ViewColors.OctaveLine;
 
     private readonly BoxBatch _opaque, _translucent;
     private readonly TextBatch _text;
     private readonly ChartHud _hud;
     private readonly char[] _buffer = new char[32];
     private LaneCamera _lane;
+    /// <summary>The camera, the light and the fog this frame (<see cref="LaneScene"/>).</summary>
+    private Scene _scene;
     private int _width, _height;
     private float _textScale;
 
@@ -94,6 +95,7 @@ public sealed partial class KeyboardView : IChartView
         target.Begin(width, height, Background);
         Prepare(chart);
         Frame((float)width / Math.Max(1, height));
+        _scene = LaneScene.Of(_lane, Length);
 
         _opaque.Clear();
         _translucent.Clear();
@@ -105,8 +107,8 @@ public sealed partial class KeyboardView : IChartView
         LayoutHands(chart, time);
         DrawNotes(chart, time);
         DrawKeys();
-        _opaque.Draw(_lane.ViewProj, Light, Length * 0.55f, Length, Background);
-        _translucent.Draw(_lane.ViewProj, Light, Length * 0.55f, Length, Background, translucent: true);
+        _opaque.Draw(_scene);
+        _translucent.Draw(_scene, translucent: true);
         DrawHandBodies(height);
         DrawKeyNames();
         DrawFingertipNumbers();
@@ -349,8 +351,8 @@ public sealed partial class KeyboardView : IChartView
         }
         // The edge the notes arrive at, and the keyboard's body under and behind the keys.
         var halfBoard = (float)_keys.Width * _unit / 2;
-        _opaque.Add(new Vector3(0, 0.012f, -0.012f), new Vector3(halfBoard, 0.012f, 0.012f), new Vector4(0.75f, 0.75f, 0.82f, 1), glow: 0.4f);
-        _opaque.Add(new Vector3(0, -(WhiteHeight + Travel) * _unit - 0.02f, WhiteLength * _unit / 2 + 0.01f), new Vector3(halfBoard + 0.04f, 0.02f, WhiteLength * _unit / 2 + 0.03f), new Vector4(0.03f, 0.03f, 0.04f, 1));
+        _opaque.Add(new Vector3(0, 0.012f, -0.012f), new Vector3(halfBoard, 0.012f, 0.012f), ViewColors.HitLine, glow: 0.4f);
+        _opaque.Add(new Vector3(0, -(WhiteHeight + Travel) * _unit - 0.02f, WhiteLength * _unit / 2 + 0.01f), new Vector3(halfBoard + 0.04f, 0.02f, WhiteLength * _unit / 2 + 0.03f), ViewColors.KeyCase);
     }
 
     /// <summary>Words on the keys' near ends: the computer key that plays each, the octave on every C.</summary>
@@ -368,7 +370,7 @@ public sealed partial class KeyboardView : IChartView
             var top = (black ? BlackRise * _unit : 0) - ((Options.Pressed?.IsDown(pitch) ?? false) ? Travel * _unit : 0);
             if (!_lane.Project(new Vector3(X(pitch), top + 0.002f, length * 0.82f), _width, _height, out var p, out var scale)) continue;
             var px = Math.Clamp(_unit * 34 * scale, 8, 22) * _textScale;
-            var ink = black ? new Vector4(0.9f, 0.9f, 0.92f, 1) : new Vector4(0.08f, 0.08f, 0.1f, 1);
+            var ink = black ? ViewColors.InkOnBlack : ViewColors.InkOnWhite;
             if (word is { Length: > 0 }) _text.AddCentered(word, p.X, p.Y, px, ink, face: 1);
             else _text.AddCentered(octave, p.X, p.Y, px * 0.85f, ink with { W = 0.7f });
         }

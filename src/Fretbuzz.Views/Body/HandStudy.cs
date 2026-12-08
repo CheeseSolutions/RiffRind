@@ -40,9 +40,9 @@ public sealed class HandStudy(Renderer renderer) : IDisposable
         const float fov = MathF.PI * 34 / 180;
         var viewProj = Matrix4x4.CreateLookAt(eye, new Vector3(0, 5, 0), side == "tips" ? -Vector3.UnitZ : Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(fov, (float)width / Math.Max(1, height), 10f, 2000f);
-        target.Begin(width, height, new Vector3(0.045f, 0.045f, 0.06f));
-        _body.Draw(viewProj, eye, Vector3.Normalize(new Vector3(0.25f, 1f, 0.7f)), new Vector4(0.78f, 0.86f, 1, 0.34f), Blend, height, fov, 5000, 6000, default,
-            within: Within, trunk: Trunk);
+        target.Begin(width, height, ViewColors.Background);
+        // (No fog: it starts far behind the hand.)
+        _body.Draw(new Scene(viewProj, eye, LaneScene.Light, 5000, 6000, default), ViewColors.Hand, Blend, height, fov, within: Within, trunk: Trunk);
         target.End();
     }
 
