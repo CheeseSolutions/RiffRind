@@ -3,6 +3,11 @@
        Depends on Fretbuzz.Render only; needs no graphics context, so layout and focus are tested without a window.
        Nothing allocates per frame once the buffers have grown. -->
   <ItemGroup>
+    <!-- The icon atlas (drawn by scripts/icons.sh from Lucide's icons, ISC: third_party/lucide). -->
+    <None Include="../../assets/ui/*.png" LinkBase="assets/ui" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../third_party/lucide/LICENSE" Link="assets/ui/LUCIDE-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Fretbuzz.Ui.Tests" />
     <ProjectReference Include="../Fretbuzz.Render/Fretbuzz.Render.csproj" />
   </ItemGroup>

@@ -3,20 +3,23 @@ using Silk.NET.OpenGL;
 namespace Fretbuzz.Render;
 
 /// <summary>
-/// Draws a <see cref="DrawList"/> in its order with one shader: rounded rectangles and outlines are computed per
-/// pixel (smooth edges without multisampling), text comes from the font atlas. Consecutive commands with the same
-/// clip rectangle and texture become one draw call. Buffers are preallocated.
+/// Draws a <see cref="DrawList"/> in its order with one shader: rectangles, outlines, shadows, lines and arcs are
+/// computed per pixel (smooth edges without multisampling), text comes from the font atlas, images and icons from
+/// their textures. Consecutive commands with the same clip rectangle and texture become one draw call. Buffers are
+/// preallocated, and grow when a screen draws more than any before it.
 /// </summary>
 public sealed class DrawListRenderer : IDisposable
 {
-    private const int FloatsPerVertex = 15, VerticesPerQuad = 6, QuadFloats = FloatsPerVertex * VerticesPerQuad;
+    private const int FloatsPerVertex = 19, VerticesPerQuad = 6, QuadFloats = FloatsPerVertex * VerticesPerQuad;
+    // What the shader draws a quad as.
+    private const float AsRect = 0, AsText = 1, AsImage = 2, AsMask = 3, AsArc = 4;
     private readonly GL _gl;
     private readonly Font _font;
     private readonly uint _program, _vao, _vbo, _atlas;
     private readonly int _uScreen;
-    private readonly float[] _verts;
-    private readonly int _maxQuads;
-    private readonly (int First, int Quads, RectF Clip, uint Texture)[] _runs = new (int, int, RectF, uint)[512];
+    private float[] _verts;
+    private int _maxQuads;
+    private (int First, int Quads, RectF Clip, uint Texture)[] _runs = new (int, int, RectF, uint)[512];
 
     public DrawListRenderer(Renderer renderer, Font font, int maxQuads = 16384)
     {
@@ -28,28 +31,47 @@ public sealed class DrawListRenderer : IDisposable
         _program = Shaders.Program(gl, """
             #version 330 core
             layout(location = 0) in vec2 aPos; layout(location = 1) in vec2 aUv; layout(location = 2) in vec4 aColor;
-            layout(location = 3) in vec4 aBox;   // position relative to the rectangle's center, half size
-            layout(location = 4) in vec3 aShape; // corner radius, outline thickness, kind (0 rectangle, 1 text, 2 image)
+            layout(location = 3) in vec4 aBox;   // position relative to the shape's centre (before turning), half size
+            layout(location = 4) in vec4 aRadii; // corner radii: top left, top right, bottom right, bottom left (arc: middle angle, half its angle)
+            layout(location = 5) in vec3 aShape; // outline thickness, kind (0 rectangle, 1 text, 2 image, 3 mask, 4 arc), soft edge
             uniform vec2 uScreen;
-            out vec2 vUv; out vec4 vColor; out vec4 vBox; out vec3 vShape;
+            out vec2 vUv; out vec4 vColor; out vec4 vBox; out vec4 vRadii; out vec3 vShape;
             void main() {
-                vUv = aUv; vColor = aColor; vBox = aBox; vShape = aShape;
+                vUv = aUv; vColor = aColor; vBox = aBox; vRadii = aRadii; vShape = aShape;
                 gl_Position = vec4(aPos / uScreen * vec2(2, -2) + vec2(-1, 1), 0, 1);
             }
             """, """
             #version 330 core
-            in vec2 vUv; in vec4 vColor; in vec4 vBox; in vec3 vShape;
+            in vec2 vUv; in vec4 vColor; in vec4 vBox; in vec4 vRadii; in vec3 vShape;
             uniform sampler2D uTex;
             out vec4 color;
             void main() {
-                if (vShape.z < 0.5) {
-                    vec2 q = abs(vBox.xy) - vBox.zw + vShape.x;
-                    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vShape.x; // distance to the edge, negative inside
-                    float a = clamp(0.5 - d, 0.0, 1.0);
-                    if (vShape.y > 0.0) a *= clamp(0.5 + d + vShape.y, 0.0, 1.0);
+                float kind = vShape.y;
+                if (kind > 0.5 && kind < 1.5) { color = vec4(vColor.rgb, vColor.a * texture(uTex, vUv).r); return; }
+                float d; // distance to the shape's edge, negative inside
+                if (kind > 3.5) {
+                    // An arc: turned so that its middle points up, then mirrored: one end to measure to.
+                    float t = 1.5707963 - vRadii.x;
+                    vec2 p = vec2(vBox.x, -vBox.y);
+                    p = vec2(cos(t) * p.x - sin(t) * p.y, sin(t) * p.x + cos(t) * p.y);
+                    p.x = abs(p.x);
+                    vec2 sc = vec2(sin(vRadii.y), cos(vRadii.y));
+                    float ra = vBox.z - vShape.x * 0.5;
+                    d = (sc.y * p.x > sc.x * p.y ? length(p - sc * ra) : abs(length(p) - ra)) - vShape.x * 0.5;
+                    color = vec4(vColor.rgb, vColor.a * clamp(0.5 - d, 0.0, 1.0));
+                    return;
+                }
+                vec2 side = step(0.0, vBox.xy);
+                float r = mix(mix(vRadii.x, vRadii.y, side.x), mix(vRadii.w, vRadii.z, side.x), side.y);
+                vec2 q = abs(vBox.xy) - vBox.zw + r;
+                d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+                float a = vShape.z > 0.0 ? 1.0 - smoothstep(-vShape.z, vShape.z, d) : clamp(0.5 - d, 0.0, 1.0);
+                if (kind < 0.5) {
+                    if (vShape.x > 0.0) a *= clamp(0.5 + d + vShape.x, 0.0, 1.0);
                     color = vec4(vColor.rgb, vColor.a * a);
-                } else if (vShape.z < 1.5) color = vec4(vColor.rgb, vColor.a * texture(uTex, vUv).r);
-                else color = vColor * texture(uTex, vUv);
+                }
+                else if (kind < 2.5) color = vColor * texture(uTex, vUv) * vec4(1.0, 1.0, 1.0, a);
+                else color = vec4(vColor.rgb, vColor.a * texture(uTex, vUv).r * a);
             }
             """);
         _uScreen = gl.GetUniformLocation(_program, "uScreen");
@@ -58,7 +80,7 @@ public sealed class DrawListRenderer : IDisposable
         _vbo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _verts, BufferUsageARB.StreamDraw); // allocates the storage
-        uint[] sizes = [2, 2, 4, 4, 3];
+        uint[] sizes = [2, 2, 4, 4, 4, 3];
         var offset = 0;
         for (uint a = 0; a < sizes.Length; a++)
         {
@@ -76,23 +98,31 @@ public sealed class DrawListRenderer : IDisposable
         var runs = 0;
         foreach (ref readonly var c in list.Commands)
         {
-            // A rectangle draws with any texture bound; text and images need theirs.
-            var texture = c.Kind switch { DrawKind.Text => _atlas, DrawKind.Image => c.Texture.Id, _ => 0u };
+            // Shapes draw with any texture bound; text, images and masks need theirs.
+            var texture = c.Kind switch { DrawKind.Text => _atlas, DrawKind.Image or DrawKind.Mask => c.Texture.Id, _ => 0u };
             if (runs == 0 || _runs[runs - 1].Clip != c.Clip || (texture != 0 && _runs[runs - 1].Texture != 0 && _runs[runs - 1].Texture != texture))
             {
-                if (runs == _runs.Length) break;
+                if (runs == _runs.Length) Array.Resize(ref _runs, runs * 2);
                 _runs[runs++] = (quads, 0, c.Clip, texture);
             }
+            // (Room for this command, grown before a reference into the runs is taken.)
+            var needs = c.Kind == DrawKind.Text ? c.TextLength : 1;
+            if (quads + needs > _maxQuads) Grow(quads + needs);
             ref var run = ref _runs[runs - 1];
             if (texture != 0) run.Texture = texture;
             var before = quads;
             switch (c.Kind)
             {
                 case DrawKind.Rect:
-                    if (quads < _maxQuads) Box(quads++, c.Rect, 0, 0, 1, 1, c, 0, margin: 1);
+                    Box(quads++, c.Rect, 0, 0, 1, 1, c, AsRect, margin: 1 + c.Soft);
+                    break;
+                case DrawKind.Arc:
+                    Box(quads++, c.Rect, 0, 0, 1, 1, c, AsArc, margin: 1);
                     break;
                 case DrawKind.Image:
-                    if (quads < _maxQuads) Box(quads++, c.Rect, 0, 1, 1, 0, c, 2, margin: 0); // textures are bottom row first
+                case DrawKind.Mask:
+                    // (Textures are bottom row first; a part is given from the top left.)
+                    Box(quads++, c.Rect, c.Uv.X, 1 - c.Uv.Y, c.Uv.Right, 1 - c.Uv.Bottom, c, c.Kind == DrawKind.Image ? AsImage : AsMask, margin: 0);
                     break;
                 case DrawKind.Text:
                     var scale = c.Px / Font.BakedPx;
@@ -100,9 +130,9 @@ public sealed class DrawListRenderer : IDisposable
                     float pen = 0;
                     foreach (var ch in list.TextOf(c))
                     {
-                        if (!_font.Quad(c.Face, ch, ref pen, out var q) || ch == ' ' || quads >= _maxQuads) continue;
+                        if (!_font.Quad(c.Face, ch, ref pen, out var q) || ch == ' ') continue;
                         var glyph = new RectF(c.Rect.X + q.x0 * scale, baseline + q.y0 * scale, (q.x1 - q.x0) * scale, (q.y1 - q.y0) * scale);
-                        Box(quads++, glyph, q.s0, q.t0, q.s1, q.t1, c, 1, margin: 0);
+                        Box(quads++, glyph, q.s0, q.t0, q.s1, q.t1, c, AsText, margin: 0);
                     }
                     break;
             }
@@ -119,6 +149,12 @@ public sealed class DrawListRenderer : IDisposable
         _gl.Uniform2(_uScreen, (float)width, height);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        if (_stored != _maxQuads)
+        {
+            // The list outgrew the buffer on the card: a new one of the new size.
+            _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, _verts, BufferUsageARB.StreamDraw);
+            _stored = _maxQuads;
+        }
         _gl.BufferSubData<float>(BufferTargetARB.ArrayBuffer, 0, _verts.AsSpan(0, quads * QuadFloats));
         _gl.BindVertexArray(_vao);
         for (var r = 0; r < runs; r++)
@@ -136,22 +172,49 @@ public sealed class DrawListRenderer : IDisposable
         _gl.Disable(EnableCap.ScissorTest);
     }
 
-    /// <summary>One quad over <paramref name="rect"/>, grown by <paramref name="margin"/> pixels so smooth edges have room.</summary>
+    private int _stored;
+
+    /// <summary>Room for at least <paramref name="quads"/> quads (a screen that draws more than any before it).</summary>
+    private void Grow(int quads)
+    {
+        _maxQuads = Math.Max(quads, _maxQuads * 2);
+        Array.Resize(ref _verts, _maxQuads * QuadFloats);
+    }
+
+    /// <summary>
+    /// One quad over <paramref name="rect"/>, grown by <paramref name="margin"/> pixels so smooth and soft edges
+    /// have room, and turned by the command's rotation.
+    /// </summary>
     private void Box(int quad, RectF rect, float u0, float v0, float u1, float v1, in DrawCommand c, float kind, float margin)
     {
         var v = _verts.AsSpan(quad * QuadFloats, QuadFloats);
-        float x0 = rect.X - margin, y0 = rect.Y - margin, x1 = rect.Right + margin, y1 = rect.Bottom + margin;
-        Vertex(v, 0, x0, y0, u0, v0, rect, c, kind); Vertex(v, 1, x1, y0, u1, v0, rect, c, kind); Vertex(v, 2, x1, y1, u1, v1, rect, c, kind);
-        Vertex(v, 3, x0, y0, u0, v0, rect, c, kind); Vertex(v, 4, x1, y1, u1, v1, rect, c, kind); Vertex(v, 5, x0, y1, u0, v1, rect, c, kind);
+        float hw = rect.W / 2 + margin, hh = rect.H / 2 + margin;
+        Vertex(v, 0, -hw, -hh, u0, v0, rect, c, kind); Vertex(v, 1, hw, -hh, u1, v0, rect, c, kind); Vertex(v, 2, hw, hh, u1, v1, rect, c, kind);
+        Vertex(v, 3, -hw, -hh, u0, v0, rect, c, kind); Vertex(v, 4, hw, hh, u1, v1, rect, c, kind); Vertex(v, 5, -hw, hh, u0, v1, rect, c, kind);
     }
 
-    private static void Vertex(Span<float> v, int i, float x, float y, float u, float t, RectF rect, in DrawCommand c, float kind)
+    /// <summary>A corner at (<paramref name="lx"/>, <paramref name="ly"/>) from the rectangle's centre, before turning.</summary>
+    private static void Vertex(Span<float> v, int i, float lx, float ly, float u, float t, RectF rect, in DrawCommand c, float kind)
     {
         var o = v.Slice(i * FloatsPerVertex, FloatsPerVertex);
-        o[0] = x; o[1] = y; o[2] = u; o[3] = t;
-        o[4] = c.Color.X; o[5] = c.Color.Y; o[6] = c.Color.Z; o[7] = c.Color.W;
-        o[8] = x - rect.CenterX; o[9] = y - rect.CenterY; o[10] = rect.W / 2; o[11] = rect.H / 2;
-        o[12] = c.Radius; o[13] = c.Stroke; o[14] = kind;
+        float x = lx, y = ly;
+        if (c.Rotation != 0)
+        {
+            var (sin, cos) = MathF.SinCos(c.Rotation);
+            (x, y) = (lx * cos - ly * sin, lx * sin + ly * cos);
+        }
+        o[0] = rect.CenterX + x; o[1] = rect.CenterY + y; o[2] = u; o[3] = t;
+        // A gradient: the first colour at the top (or left), the second at the bottom (or right).
+        var color = (c.Sideways ? lx : ly) < 0 ? c.Color : c.Color2;
+        o[4] = color.X; o[5] = color.Y; o[6] = color.Z; o[7] = color.W;
+        o[8] = lx; o[9] = ly; o[10] = rect.W / 2; o[11] = rect.H / 2;
+        if (kind == AsArc)
+        {
+            const float radians = MathF.PI / 180;
+            o[12] = (c.FromAngle + c.ToAngle) / 2 * radians; o[13] = (c.ToAngle - c.FromAngle) / 2 * radians; o[14] = o[15] = 0;
+        }
+        else { o[12] = c.Corners.TopLeft; o[13] = c.Corners.TopRight; o[14] = c.Corners.BottomRight; o[15] = c.Corners.BottomLeft; }
+        o[16] = c.Stroke; o[17] = kind; o[18] = c.Soft;
     }
 
     public void Dispose()

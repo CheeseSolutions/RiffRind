@@ -58,6 +58,7 @@ internal static class AppWindow
         ui.Strings.Add(Texts.English);
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
+        UiAssets.Load(window.Renderer, ui);
         ui.Clipboard = new WindowClipboard();
         ui.Animate = !options.TakesPictures;
         var screens = new ScreenStack();
@@ -242,6 +243,7 @@ internal static class AppWindow
 
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
+        UiAssets.Release(window.Renderer, ui);
         foreach (var guitar in guitars) guitar.Dispose();
     }
 

@@ -110,6 +110,8 @@ public sealed partial class Gui
     public bool AcceptsText => _editing != 0 || _textFocused;
     /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>
     public RectF TextArea { get; private set; }
+    /// <summary>The icon atlas as a texture (<see cref="IconAtlas"/>); without one no icon is drawn (tests, tools).</summary>
+    public TextureHandle Icons { get; set; }
     /// <summary>Whether things move by themselves (a blinking caret, transitions). Off for stills that are compared, and for who asks for less motion.</summary>
     public bool Animate { get; set; } = true;
 
@@ -472,6 +474,16 @@ public sealed partial class Gui
         Draw.Text(shown, MathF.Round(r.X), y, px, color, face);
         Draw.Text(dots, MathF.Round(r.X + Font.Width(shown, px, face)), y, px, color, face);
         Draw.PopClip();
+    }
+
+    /// <summary>An icon in <paramref name="color"/>, as large as fits <paramref name="rect"/> and centred in it.</summary>
+    public void Icon(Icon icon, RectF rect, Vector4 color)
+    {
+        if (icon == Ui.Icon.None) return;
+        var side = Math.Min(rect.W, rect.H);
+        var square = Px(new RectF(rect.CenterX - side / 2, rect.CenterY - side / 2, side, side));
+        // (On whole pixels: an icon's strokes are thin.)
+        Draw.Mask(Icons, new RectF(MathF.Round(square.X), MathF.Round(square.Y), MathF.Round(square.W), MathF.Round(square.H)), IconAtlas.CellOf(icon), color);
     }
 
     /// <summary>The background of a control in its current state.</summary>

@@ -15,6 +15,8 @@ internal sealed class UiGallery
     private static readonly float[] ScaleValues = [0.75f, 1, 1.25f, 1.5f, 2];
     private static readonly string[] Palettes = ["Standard", "Colour-blind"];
     private static readonly string[] Views = ["Highway", "Tab", "Technical tab", "Highway + tab"];
+    private static readonly string[] Pages = ["Lists and chords", "Drawing and icons"];
+    private static readonly Icon[] AllIcons = [.. Enum.GetValues<Icon>().Where(i => i != Icon.None)];
     /// <summary>Worked out, not drawn by hand: the first fingering of each chord in standard tuning (the barre A is the second).</summary>
     private static readonly (string Name, Fretbuzz.Music.Guitar.ChordFingering Fingering)[] Chords =
     [
@@ -31,7 +33,7 @@ internal sealed class UiGallery
     private readonly string[] _songs = [.. Enumerable.Range(1, 10_000).Select(i => $"Song number {i}")];
     private readonly string[] _artists = [.. Enumerable.Range(1, 10_000).Select(i => $"Artist {(i * 7919) % 97 + 1}")];
     private readonly TextBuffer _name = new("Player 1", 32);
-    private int _scale = 1, _palette, _view, _song;
+    private int _scale = 1, _palette, _view, _song, _page;
     private float _volume = -6, _speed = 12, _time;
     private bool _mute, _detection = true, _leftHanded;
     private readonly bool[] _options = new bool[8];
@@ -43,8 +45,10 @@ internal sealed class UiGallery
         using var window = new GameWindow("Fretbuzz widget gallery", 1280, 720, options.Vsync);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Gui(font);
-        var gallery = new UiGallery(ui);
+        var ui = new Gui(font) { Animate = !options.TakesPictures };
+        UiAssets.Load(window.Renderer, ui);
+        // --screen drawing opens on the page of what the draw list draws.
+        var gallery = new UiGallery(ui) { _page = options.Screen == "drawing" ? 1 : 0 };
         AppLoop.Run(options, window, ui.Input, new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
         {
             var (w, h) = window.FramebufferSize;
@@ -54,6 +58,7 @@ internal sealed class UiGallery
             window.TextInput = ui.AcceptsText;
             renderer.Draw(ui.Draw, w, h);
         });
+        UiAssets.Release(window.Renderer, ui);
     }
 
     private void Draw(float dt)
@@ -74,6 +79,7 @@ internal sealed class UiGallery
         if (ui.Button("Warning toast")) ui.Toast("The input is clipping.", ToastKind.Warning);
         if (ui.Button("Error toast")) ui.Toast("The audio device was unplugged.", ToastKind.Error, 6);
         ui.EndRow();
+        ui.Choice("On the right", ref _page, Pages);
         if (ui.Choice("UI scale", ref _scale, Scales)) ui.Scale = ScaleValues[_scale];
         if (ui.Choice("String colours", ref _palette, Palettes))
             ui.Theme = ui.Theme with { Strings = _palette == 0 ? StringPalette.Standard : StringPalette.ColorBlind };
@@ -101,7 +107,17 @@ internal sealed class UiGallery
         ui.EndScroll();
         ui.EndPanel();
 
-        ui.BeginPanel(new RectF(content.X + half + 24, content.Y, half, content.H), frame: true);
+        if (_page == 1) DrawDrawing(new RectF(content.X + half + 24, content.Y, half, content.H));
+        else DrawLists(new RectF(content.X + half + 24, content.Y, half, content.H));
+
+        ui.HintBar(Hints);
+        if (ui.Back()) ui.Toast("Back: a screen would close here.");
+    }
+
+    private void DrawLists(RectF area)
+    {
+        var ui = _ui;
+        ui.BeginPanel(area, frame: true);
         ui.Label("A list of 10,000 rows", TextStyle.Heading);
         var range = ui.BeginList("songs", _songs.Length, ref _song, ui.Remaining - 70 - 190);
         for (var i = range.First; i < range.End; i++)
@@ -123,8 +139,68 @@ internal sealed class UiGallery
         for (var s = 0; s < 6; s++) ui.Draw.Rect(ui.Px(ui.Reserve()), ui.Theme.Strings.Color(s, 6), 4 * ui.Unit);
         ui.EndRow();
         ui.EndPanel();
+    }
 
-        ui.HintBar(Hints);
-        if (ui.Back()) ui.Toast("Back: a screen would close here.");
+    /// <summary>What the draw list draws beyond flat rectangles: shadows, gradients, corners, lines, arcs and the icons.</summary>
+    private void DrawDrawing(RectF area)
+    {
+        var ui = _ui;
+        var theme = ui.Theme;
+        var u = ui.Unit;
+        ui.BeginPanel(area, frame: true);
+        ui.Label("Shadows, gradients, corners", TextStyle.Heading);
+        var row = ui.Reserve(110);
+        var w = (row.W - 2 * 20) / 3;
+        // A card: its shadow first, then a gradient from a lighter top, a header with only the top corners round.
+        var card = new RectF(row.X + 6, row.Y + 6, w - 12, row.H - 26);
+        ui.Draw.Shadow(ui.Px(card), new Vector4(0, 0, 0, 0.55f), 10 * u, blur: 14 * u, dy: 8 * u);
+        ui.Draw.Gradient(ui.Px(card), theme.ControlHover, theme.Surface, 10 * u);
+        ui.Draw.Rect(ui.Px(card with { H = 26 }), theme.Accent, Corners.Top(10 * u));
+        ui.Draw.Border(ui.Px(card), theme.ControlActive, MathF.Max(1, MathF.Round(u)), 10 * u);
+        ui.TextIn(card with { H = 26 }, "A card", theme.Background, TextStyle.Small, Align.Center);
+        // A button with a glow of its own colour under it.
+        var glow = new RectF(row.X + w + 20 + 6, row.Y + 24, w - 12, 44);
+        ui.Draw.Shadow(ui.Px(glow), theme.Accent with { W = 0.45f }, 8 * u, blur: 12 * u, dy: 6 * u);
+        ui.Draw.Gradient(ui.Px(glow), Vector4.Lerp(theme.Accent, Vector4.One, 0.25f), theme.Accent, 8 * u);
+        ui.TextIn(glow, "Play", theme.Background, TextStyle.Heading, Align.Center);
+        // One round corner each, and a sideways gradient.
+        var corners = new RectF(row.X + 2 * (w + 20) + 6, row.Y + 12, w - 12, 70);
+        ui.Draw.Gradient(ui.Px(corners), theme.Good, theme.Warn, new Corners(28 * u, 4 * u, 28 * u, 4 * u), sideways: true);
+
+        ui.Label("Lines and arcs", TextStyle.Heading);
+        row = ui.Reserve(110);
+        // A knob as arcs and a line: the scale, its lit part, the cap and the pointer.
+        var value = 0.5f + 0.4f * MathF.Sin(_time);
+        float cx = (row.X + 60) * u, cy = (row.Y + 58) * u, r = 40 * u;
+        ui.Draw.Arc(cx, cy, r, -45, 225, theme.Inset, 6 * u);
+        ui.Draw.Arc(cx, cy, r, 225 - 270 * value, 225, theme.Accent, 6 * u);
+        ui.Draw.Shadow(new RectF(cx - 28 * u, cy - 28 * u, 56 * u, 56 * u), new Vector4(0, 0, 0, 0.5f), 28 * u, blur: 6 * u, dy: 4 * u);
+        ui.Draw.Gradient(new RectF(cx - 28 * u, cy - 28 * u, 56 * u, 56 * u), theme.ControlActive, theme.Control, 28 * u);
+        var angle = (225 - 270 * value) * MathF.PI / 180;
+        ui.Draw.Line(cx + MathF.Cos(angle) * 8 * u, cy - MathF.Sin(angle) * 8 * u, cx + MathF.Cos(angle) * 23 * u, cy - MathF.Sin(angle) * 23 * u, theme.Text, 3 * u);
+        // Lines at angles, thin and thick: their edges stay smooth.
+        for (var k = 0; k < 9; k++)
+        {
+            var x = (row.X + 150 + k * 30) * u;
+            ui.Draw.Line(x, (row.Y + 96) * u, x + (k - 2) * 12 * u, (row.Y + 14) * u, theme.Strings.Color(k % 6, 6), (1 + k * 0.6f) * u);
+        }
+
+        ui.Label("Icons (Lucide), at three sizes", TextStyle.Heading);
+        var grid = ui.Reserve(ui.Remaining);
+        const int perRow = 14;
+        var cell = grid.W / perRow;
+        ui.Draw.PushClip(ui.Px(grid));
+        for (var i = 0; i < AllIcons.Length; i++)
+            ui.Icon(AllIcons[i], new RectF(grid.X + i % perRow * cell, grid.Y + i / perRow * cell, cell, cell).Inset((cell - 24) / 2, (cell - 24) / 2), theme.Text);
+        var below = grid.Y + ((AllIcons.Length + perRow - 1) / perRow) * cell + 8;
+        float at = grid.X;
+        foreach (var size in (ReadOnlySpan<float>)[16, 20, 32, 48])
+        {
+            ui.Icon(Icon.Guitar, new RectF(at, below, size, size), theme.Accent);
+            ui.Icon(Icon.Settings, new RectF(at + size + 8, below, size, size), theme.TextDim);
+            at += 2 * size + 28;
+        }
+        ui.Draw.PopClip();
+        ui.EndPanel();
     }
 }
