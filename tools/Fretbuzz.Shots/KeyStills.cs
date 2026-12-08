@@ -39,6 +39,15 @@ internal static class KeyStills
         }
     }
 
+    /// <summary>What a frame of a part costs before and after a step in the song (<see cref="Fretbuzz.Shots.Jumps"/>).</summary>
+    public static void Jumps(Renderer renderer, Font font, RenderTarget target, int width, int height, Fretbuzz.Songs.Song song, string? partName, double[] times)
+    {
+        using var view = new KeyboardView(renderer, font) { Options = Options(), HandsOverFrames = true };
+        var part = song.Parts.FirstOrDefault(p => p.Name == partName) ?? song.Parts[0];
+        var chart = ChartFactory.Make(song, part);
+        Fretbuzz.Shots.Jumps.Run(t => view.Draw(target, width, height, chart, t), times);
+    }
+
     /// <summary>A part's ghost hands measured over the whole song, the left hand then the right (<see cref="Fretbuzz.Shots.HandCheck"/>).</summary>
     public static void Check(string[] args, Renderer renderer, Font font, RenderTarget target, Fretbuzz.Songs.Song song, string? partName)
     {

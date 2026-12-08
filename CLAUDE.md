@@ -61,7 +61,7 @@ stills; `QUICK=1` skips pictures and hand checks). And by subject:
 - Detection: `tests/Fretbuzz.Detection.Tests` (`FRETBUZZ_UPDATE_BASELINE=1` after a deliberate change, commit the baseline).
 - Fingering: `tools/Fretbuzz.Takes --fingering --sample tools/fingering-sample.txt --score`, `--lint`, `--check`, `--motion`, `--holds`, `--load`.
 - Hands: `tools/Fretbuzz.Shots --only anatomy|frets|hands|facing|keys|learn`, `--song <file> --check` (out of shape,
-  **off-fret must stay 0**, jerks, twitches, snaps), `--flicks`, `--at t1,t2`. Look at small barres in stills
+  **off-fret must stay 0**, jerks, twitches, snaps), `--flicks`, `--at t1,t2`, `--jumps` (a frame's cost after a step in the song: no frame far above one of the song playing on). Look at small barres in stills
   (`--song <Hurricane> --at 171.55,173.78`), and at the user's exact moment before calling a hand fault fixed.
 - Keyboard: `tools/Fretbuzz.Takes --keys <file|demo> --fingering [--list] [--score] [--lint]`, `--keys --sample tools/keys-fingering-sample.txt --fingering`.
 - Screens: `FRETBUZZ_SCREENSHOT=<file>` (writes a PPM) with `--screen <name>` and `--config <scratch folder>`;

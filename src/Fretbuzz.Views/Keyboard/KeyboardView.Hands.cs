@@ -38,6 +38,8 @@ public sealed partial class KeyboardView : IHandProbe
         public readonly float[] Presses = new float[KeyFinger.Count], Bends = new float[4 * KeyFinger.Count + 4];
         public Vector3 Knuckles, Across, Solved;
         public float Strain, OffPlace, Unreached, SolvedCost, CaughtUp;
+        /// <summary>How much of itself the hand is back in the picture after its places were worked out (0 to 1).</summary>
+        public float Back = 1;
 
         public void Forget() => Array.Fill(Index, long.MinValue);
     }
@@ -61,6 +63,16 @@ public sealed partial class KeyboardView : IHandProbe
     private const float HandTint = 0.32f;
     private readonly HandState[] _hand2 = [new(KeyHand.Left), new(KeyHand.Right)];
     private KeyHands? _hands;
+    /// <summary>
+    /// The hands' places around a new time in the song are worked out over a few frames, the hands out of the picture
+    /// until then (<see cref="PalmPath.Allowance"/>): for a song being played. Off: all in the frame that asks, for a
+    /// still.
+    /// </summary>
+    public bool HandsOverFrames { get; set; }
+    /// <summary>How many of the palms' places a frame works out beside those the song playing on asks for, both
+    /// hands' together (one costs about a third of a millisecond here). [EST]</summary>
+    private const int PalmCatchUp = 12;
+    private double _handsTime = double.NaN;
     private HandAnatomy _anatomy = HandAnatomy.Medium;
     private readonly float[] _ghostDown = new float[Play.Keyboard.KeyState.Keys];
     private readonly Vector3[] _joints = new Vector3[HandAnatomy.Joints];
@@ -94,15 +106,48 @@ public sealed partial class KeyboardView : IHandProbe
             _anatomy = new HandAnatomy(Options.HandSize);
             foreach (var state in _hand2) state.Forget();
         }
+        var passed = PalmPath.Since(_handsTime, time).Passed;
+        _handsTime = time;
+        // (A step's worth for each hand that plays, and the catching up shared between them.)
+        var allowed = PalmPath.Allowance(2 * passed, PalmCatchUp, HandsOverFrames);
         for (var h = 0; h < _hand2.Length; h++)
         {
             var state = _hand2[h];
             if (!hands.Motion.Plays(state.Hand)) continue;
+            // (No more this frame: the hand stays out of the picture until its window is whole.)
+            if (!KnowPalms(state, hands.Motion, time, ref allowed)) { state.Back = 0; continue; }
             hands.Motion.At(time, state.Hand, ref state.Pose);
-            state.Presence = state.Pose.Presence;
+            state.Back = MathF.Min(1, state.Back + PalmPath.BackAFrame);
+            state.Presence = state.Pose.Presence * state.Back;
             if (state.Presence <= 0.004f) continue;
             Lay(state, _bodies[h], hands.Motion, time);
         }
+    }
+
+    /// <summary>Works out a hand's palm places of the moments around <paramref name="time"/> that are not known yet,
+    /// <paramref name="allowed"/> of them at most. False: some are still to do.</summary>
+    private bool KnowPalms(HandState state, KeyHandMotion motion, double time, ref int allowed)
+    {
+        var (from, to) = PalmPath.Around(time);
+        Span<Vector3> tips = stackalloc Vector3[KeyFinger.Count];
+        Span<float> claims = stackalloc float[KeyFinger.Count];
+        for (var k = from; k <= to; k++)
+        {
+            var slot = (int)((k % Ring + Ring) % Ring);
+            if (state.Index[slot] == k) continue;
+            if (allowed-- <= 0) return false;
+            state.Index[slot] = k;
+            motion.At(k * PalmPath.Step, state.Hand, ref state.Sample);
+            ref var pose = ref state.Sample;
+            state.There[slot] = pose.Presence > 0;
+            if (!state.There[slot]) continue;
+            Tips(pose, tips, claims);
+            state.Place[slot] = Solve(state, pose, tips, claims, out _);
+            var firmest = 0f;
+            for (var d = 0; d < KeyFinger.Count; d++) firmest = MathF.Max(firmest, pose[d].Press);
+            state.Press[slot] = firmest;
+        }
+        return true;
     }
 
     private void Lay(HandState state, BodyBatch body, KeyHandMotion motion, double time)
@@ -114,7 +159,7 @@ public sealed partial class KeyboardView : IHandProbe
 
         // The palm: on the path planned through its places of the moments around; this moment's own for the probe.
         var own = Solve(state, pose, tips, claims, out state.SolvedCost);
-        var moments = new PalmMoments(this, state, motion);
+        var moments = new PalmMoments(state);
         var place = PalmPath.Planned(ref moments, time, PalmPath.Near) ?? own;
         var fit = Fit(state, pose, tips, claims);
         // A path that smooth is behind where the hand leaps: as far toward this moment's own place as the pressing
@@ -251,31 +296,14 @@ public sealed partial class KeyboardView : IHandProbe
         return fit.Place(x);
     }
 
-    /// <summary>The palm's places of the song's moments, each solved once and kept while the window is over it.</summary>
-    private struct PalmMoments(KeyboardView view, HandState state, KeyHandMotion motion) : IPalmMoments
+    /// <summary>The palm's places of the song's moments around now, as <see cref="KnowPalms"/> worked them out.</summary>
+    private readonly struct PalmMoments(HandState state) : IPalmMoments
     {
-        public readonly bool At(long index, out Vector4 place, out float press)
+        public bool At(long index, out Vector4 place, out float press)
         {
             var slot = (int)((index % Ring + Ring) % Ring);
-            if (state.Index[slot] != index)
-            {
-                state.Index[slot] = index;
-                motion.At(index * PalmPath.Step, state.Hand, ref state.Sample);
-                ref var pose = ref state.Sample;
-                state.There[slot] = pose.Presence > 0;
-                if (state.There[slot])
-                {
-                    Span<Vector3> tips = stackalloc Vector3[KeyFinger.Count];
-                    Span<float> claims = stackalloc float[KeyFinger.Count];
-                    view.Tips(pose, tips, claims);
-                    state.Place[slot] = view.Solve(state, pose, tips, claims, out _);
-                    var firmest = 0f;
-                    for (var d = 0; d < KeyFinger.Count; d++) firmest = MathF.Max(firmest, pose[d].Press);
-                    state.Press[slot] = firmest;
-                }
-            }
             (place, press) = (state.Place[slot], state.Press[slot]);
-            return state.There[slot];
+            return state.Index[slot] == index && state.There[slot];
         }
     }
 

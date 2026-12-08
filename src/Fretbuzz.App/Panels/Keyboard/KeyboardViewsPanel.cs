@@ -40,7 +40,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
         var renderer = shell.Window.Renderer;
         _target = new RenderTarget(renderer, samples: 4);
         _staffTarget = new RenderTarget(renderer, samples: 4);
-        _view = new KeyboardView(renderer, shell.Font) { Options = _options };
+        _view = new KeyboardView(renderer, shell.Font) { Options = _options, HandsOverFrames = shell.Ui.Animate };
         _staff = new StaffView(renderer, shell.Font) { Options = _options };
         _minStaff = minStaff;
         _letterOf = pitch => (uint)pitch < (uint)_letters.Length ? _letters[pitch] : null;

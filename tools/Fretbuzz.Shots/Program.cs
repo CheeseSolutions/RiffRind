@@ -111,6 +111,13 @@ if (only == "keys")
         KeyStills.Check(args, window.Renderer, font, target, checkedSong, Value("--track"));
         return;
     }
+    // (--jumps [--song <file>] --at 30,60: what a frame costs before and after a step of 5 s, Jumps.)
+    if (args.Contains("--jumps"))
+    {
+        var jumpSong = Value("--song") is { } jumpFile ? Fretbuzz.Formats.All.StandardFormats.Songs(Fretbuzz.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(jumpFile) : Fretbuzz.Charts.Keyboard.KeyboardDemo.Build();
+        KeyStills.Jumps(window.Renderer, font, target, width, height, jumpSong, Value("--track"), [.. (Value("--at") ?? "5").Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))]);
+        return;
+    }
     // (--at alone: the demo at those moments.)
     if (Value("--song") is not null || Value("--at") is not null)
         KeyStills.WriteSong(folder, window.Renderer, font, target, width, height,
@@ -174,6 +181,16 @@ if (Value("--song") is { } songPath)
             Png.Write(file, target.ReadPixels(), width, height);
             Console.WriteLine(file);
         }
+        highway.Dispose();
+        return;
+    }
+    // --jumps: what a frame costs the processor while the song plays on, and in the frames after a step (--at: from where).
+    if (args.Contains("--jumps"))
+    {
+        // (--no-hands: without the ghost hands. --at-once: the hands worked out in the frame of the step, as for a still.)
+        if (args.Contains("--no-hands")) options.Hands = false;
+        highway.HandsOverFrames = !args.Contains("--at-once");
+        Fretbuzz.Shots.Jumps.Run(t => highway.Draw(target, width, height, played, t), moments);
         highway.Dispose();
         return;
     }

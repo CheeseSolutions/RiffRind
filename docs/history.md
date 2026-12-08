@@ -155,3 +155,11 @@ changed: the scene's colours in `ViewColors`, one `Scene` for the lit batches, a
 (`GpuTime`, `Shots --gpu`), which showed that the highway with the ghost hands already took 10 to 12 ms at 1080p and
 33 to 45 ms at 4K before this round; the look adds 1 to 2 %. Seen in stills only on Claude's side. The user (2026-12-08): "Looks good", enough for now; the leftovers stay in
 `docs/highway-look.md` "Not done". Merged into `main` 2026-12-08.
+
+**Stepping through a song lagged** (2026-12-08, branch `seek-lag`; `docs/ghost-hands.md` "A step in the song").
+Reported by the user in Hurricane. After a step the ghost hands worked out the whole window of the palm's path in
+one frame (61 fits: 40 to 110 ms on the highway, 40 ms in the keyboard's view, more in Debug; a held arrow key did
+it at every key repeat, wait mode at every note waited for). Now a few a frame, the hand out of the picture until
+its window is whole (about 0.3 s) and the places kept across a step; worst frame after a step 15 ms. Stills ask for
+all at once: the proof is the same (574 stills, hand checks). `Shots --jumps` measures it. Not seen in play on
+Claude's side.

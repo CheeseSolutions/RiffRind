@@ -895,6 +895,38 @@ thumb hooks fully and the forearm turns as far as it may (`BendTurnMost`), with 
 and back in the 0.1 s before the index plays the 12th fret. It stands out because the bend 0.4 s before it (17th
 fret, past the heel: `Grip.High`) is made without the turn. The user: "makes perfect sense"; left as it is.
 
+### A step in the song (2026-12-08)
+
+Reported by the user: the picture lags badly when stepping through a song with the arrow keys (Hurricane). The
+cause was the path's window. It is planned through 61 of the palm's places (±0.75 s, 25 ms apart), each a fit of
+its own, kept while the song plays on, so a frame of the song playing on works out one or two. After a step none
+is known and the frame worked out all 61: 40 to 110 ms on the highway and about 40 ms in the keyboard's view
+(Release, this machine; 95 to 300 ms in a Debug build), against 1 to 6 ms playing on and 0.6 ms without hands.
+An arrow key held down steps at every key repeat, so every frame was one of those. Wait mode paid the same at
+every note it waited for (it steps back to the note), and a stretch that repeats at every round.
+
+- **Over frames** (`PalmPath.Allowance`, the views' `HandsOverFrames`): a frame works out the places the song
+  playing on asks for and a few more (4 on the highway, 12 in the keyboard's view for both hands). Until a hand's
+  window is whole it is out of the picture (the highway presses the strings from the chart meanwhile, as it does
+  without hands), then it comes back over 4 frames: about 0.3 s after a step at 60 frames a second. The worst frame
+  after a step is 15 ms on the highway (Hurricane, 43 s) and 7 ms in the keyboard's view (Für Elise).
+- **Stills ask for everything at once** (the default of the views; the app's panels turn `HandsOverFrames` on unless
+  it takes pictures, as `Gui.Animate` says): the proof's 574 stills and both hand checks are the same.
+- **The places are kept across a step** on the highway in a song being played, as the keyboard's view already
+  did: they are cleared when the chart or the hand's size changes, not when the time does. A step back to a note
+  waited for, or a small step in a stretch that repeats, finds its places: no cost and the hand stays (`--jumps`:
+  1 ms after a step of −0.1 s). A still clears them at every jump as before (kept there too, 90 of the proof's
+  stills changed: the same chart drawn again with another facing or neck found the places of the look before. In
+  the app a look changed while a song plays has always had up to 0.75 s of such places).
+- **A clock a hair behind is not a jump** (`PalmPath.Since`): a song that was just set to a time can come back a
+  few microseconds before it, which counted as going back.
+- Measured by `tools/Fretbuzz.Shots --song <file> --jumps --at 30,170` (`--only keys` for the keyboard's view;
+  `--at-once` the old way, `--no-hands` without).
+
+Not done: not seen in play on Claude's side. A fit still costs 1 to 3.5 ms on the highway, which is what makes
+the hand take 0.3 s to come back; a cheaper fit, or the places worked out off the UI's thread, would bring it
+back sooner. The catch-up counts ([EST]) were set on one machine.
+
 ## The bar (2026-12-07)
 
 The picking hand works the tremolo bar: reached for between strokes (its fist round the bar's end), or held by some

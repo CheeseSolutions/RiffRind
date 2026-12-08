@@ -29,6 +29,35 @@ internal static class PalmPath
     /// (millimetres of hand: what a finger makes up for by reaching), tightened over at most this many rounds. [EST]</summary>
     public const float Near = 3f;
     private const int Rounds = 6;
+    /// <summary>The song going on by this much or more between two frames, or going back, is a jump (a step in the
+    /// song, a loop's start): none of the palm's places around the new time are known (seconds of the song).</summary>
+    public const double Jump = 0.25;
+    /// <summary>A hand that was out of the picture while its places were worked out (<see cref="Allowance"/>) comes
+    /// back by this much of itself a frame. [EST]</summary>
+    public const float BackAFrame = 0.25f;
+
+    /// <summary>The moments the path at <paramref name="time"/> is planned through (<see cref="Window"/>), first and last.</summary>
+    public static (long From, long To) Around(double time) => ((long)Math.Ceiling((time - Window) / Step), (long)Math.Floor((time + Window) / Step));
+
+    /// <summary>The song's time since the frame before as the hands take it (0: a jump, <see cref="Jump"/>). A clock
+    /// that was just set may be a hair behind where it was set to: the song stands then, it did not go back.</summary>
+    public static (double Passed, bool Jumped) Since(double before, double time) =>
+        (time - before) switch
+        {
+            >= 0 and < Jump and var passed => (passed, false),
+            < 0 and > -Step => (0, false),
+            _ => (0, true),
+        };
+
+    /// <summary>
+    /// How many of the palm's places a frame may work out, the song having gone on by <paramref name="passed"/>:
+    /// those the song playing on asks for and <paramref name="catchUp"/> more. After a jump a whole window of them is
+    /// unknown, and working them all out in one frame holds the picture up (tools/Fretbuzz.Shots --jumps): they are
+    /// worked out over the next frames instead, the hand out of the picture until its window is whole.
+    /// <paramref name="overFrames"/> false: all at once (a still).
+    /// </summary>
+    public static int Allowance(double passed, int catchUp, bool overFrames) =>
+        overFrames ? catchUp + (int)Math.Ceiling(passed / Step) : int.MaxValue;
 
     /// <summary>
     /// The palm's place at <paramref name="time"/> on a path planned through its places of the moments around
@@ -38,7 +67,7 @@ internal static class PalmPath
     /// </summary>
     public static Vector4? Planned<T>(ref T moments, double time, float near) where T : IPalmMoments, allows ref struct
     {
-        long k0 = (long)Math.Ceiling((time - Window) / Step), k1 = (long)Math.Floor((time + Window) / Step);
+        var (k0, k1) = Around(time);
         var n = (int)(k1 - k0 + 1);
         if (n < 4) return null;
         Span<float> a = stackalloc float[n * n], weight = stackalloc float[n], press = stackalloc float[n];

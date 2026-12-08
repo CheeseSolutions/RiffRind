@@ -36,7 +36,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         var renderer = shell.Window.Renderer;
         _highwayTarget = new RenderTarget(renderer, samples: 4);
         _tabTarget = new RenderTarget(renderer, samples: 4);
-        _highway = new HighwayView(renderer, shell.Font) { Options = _options };
+        _highway = new HighwayView(renderer, shell.Font) { Options = _options, HandsOverFrames = shell.Ui.Animate };
         _tab = new TabView(renderer, shell.Font) { Options = _options };
         _minTab = minTab;
         _options.Texts = shell.ViewTexts;

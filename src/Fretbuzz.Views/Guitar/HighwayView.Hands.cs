@@ -126,6 +126,17 @@ public sealed partial class HighwayView
 
     /// <summary>Whether the hands are in the picture this frame (<see cref="LayoutHands"/>).</summary>
     private bool _handsLaid;
+    /// <summary>
+    /// The hands' places around a new time in the song are worked out over a few frames, the hands out of the picture
+    /// until then (<see cref="PalmPath.Allowance"/>): for a song being played. Off: all in the frame that asks, for a
+    /// still.
+    /// </summary>
+    public bool HandsOverFrames { get; set; }
+    /// <summary>How many of the palm's places a frame works out beside those the song playing on asks for (one costs
+    /// 1 to 2 ms here). [EST]</summary>
+    private const int PalmCatchUp = 4;
+    /// <summary>How much of itself the hand is back in the picture after its places were worked out (0 to 1).</summary>
+    private float _handsBack = 1;
     /// <summary>The space between a relaxed hand's fingertips (along the highway's neck, where the hand is), and a
     /// fretting fingertip's radius.</summary>
     private float TipGap => KnuckleGap * FrettingScale * _handStretch * 1.2f;
@@ -144,20 +155,32 @@ public sealed partial class HighwayView
     {
         _handsLaid = false;
         // (A jump in time, back or far ahead: no catching up, the hands are where they are.)
-        var passed = time - _handsTime;
-        var jumped = passed is not (>= 0 and < 0.25) || !ReferenceEquals(chart, _palmsOf);
-        _wristFollow = jumped ? 1 : (float)(1 - Math.Exp(-passed / WristLag));
-        _fingerFollow = jumped ? 1 : (float)(1 - Math.Exp(-passed / FingerLag));
+        var (passed, jumped) = PalmPath.Since(_handsTime, time);
+        // (A hand that was not in the picture has nowhere to come from either.)
+        var afresh = jumped || _handsBack <= 0 || !ReferenceEquals(chart, _palmsOf);
+        _wristFollow = afresh ? 1 : (float)(1 - Math.Exp(-passed / WristLag));
+        _fingerFollow = afresh ? 1 : (float)(1 - Math.Exp(-passed / FingerLag));
         _handsTime = time;
-        if (_hand.Size != Options.HandSize) (_hand, jumped) = (new HandAnatomy(Options.HandSize), true);
-        if (!Options.Hands || chart.Notes.Length == 0) { _frettingThere = false; return; }
-        // The palm's place at the moments around now (kept while the song plays on).
-        if (jumped) Array.Clear(_palms);
+        // The palm's place at the moments around now, kept while they are this chart's and this hand's. In a song being
+        // played across a step too: a step back to a note the song waits for, or a stretch that repeats, finds the
+        // places it had. (A still depends on nothing drawn before it: the same chart may come again with another look.)
+        var others = !ReferenceEquals(chart, _palmsOf) || (jumped && !HandsOverFrames);
+        if (_hand.Size != Options.HandSize) (_hand, others) = (new HandAnatomy(Options.HandSize), true);
+        if (others) Array.Clear(_palms);
         _palmsOf = chart;
-        for (long k = (long)Math.Ceiling((time - PalmPath.Window) / PalmPath.Step), to = (long)Math.Floor((time + PalmPath.Window) / PalmPath.Step); k <= to; k++)
+        if (!Options.Hands || chart.Notes.Length == 0) { _frettingThere = false; return; }
+        var allowed = PalmPath.Allowance(passed, PalmCatchUp, HandsOverFrames);
+        var (from, to) = PalmPath.Around(time);
+        for (var k = from; k <= to; k++)
         {
             ref var palm = ref PalmOf(k);
             if (palm.Known && palm.Index == k) continue;
+            // (No more this frame: the hand stays out of the picture until its window is whole.)
+            if (allowed-- <= 0)
+            {
+                (_handsBack, _handPresence, _frettingThere) = (0, 0, false);
+                return;
+            }
             palm = new PalmSample { Known = true, Index = k };
             if (!Lay(chart, k * PalmPath.Step, moment: true)) continue;
             (palm.Rest, palm.Say) = (_laidRest, _laidSay);
@@ -171,6 +194,8 @@ public sealed partial class HighwayView
         StartFrom((long)Math.Floor(time / PalmPath.Step));
         _handsLaid = Lay(chart, time, moment: false);
         if (!_handsLaid) _frettingThere = false;
+        _handsBack = MathF.Min(1, _handsBack + PalmPath.BackAFrame);
+        _handPresence *= _handsBack;
     }
 
     /// <summary>The next fit starts from moment <paramref name="index"/>'s answer, if there is one.</summary>
