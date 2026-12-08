@@ -51,9 +51,10 @@ public sealed partial class Gui
         Draw.Gradient(Px(band), Theme.Surface, Theme.Background);
         Draw.Rect(Px(band) with { Y = MathF.Round(band.Bottom * Unit) - rule, H = rule }, Theme.Panel);
         var x = margin;
+        var line = band with { H = band.H - 3 }; // above the rule: the icon and the title share its middle
         if (icon != Ui.Icon.None)
         {
-            Icon(icon, new RectF(x, band.CenterY - 13, 26, 26), Theme.Accent);
+            Icon(icon, new RectF(x, line.CenterY - 13, 26, 26), Theme.Accent);
             x += 26 + 12;
         }
         var width = TextWidth(title, TextStyle.Title) + 2;
@@ -64,12 +65,19 @@ public sealed partial class Gui
     }
 
     /// <summary>
+    /// Where a menu's type starts from the window's left edge: the banner's name, the entries' words and what a screen
+    /// puts under them stand on this one line. <see cref="MenuTextInset"/> is how far an entry's word is inside its row.
+    /// </summary>
+    public float MenuMargin => Theme.PageMargin + 16;
+    public const float MenuTextInset = 24;
+
+    /// <summary>
     /// The main menu's header: the app's name on the amp's control panel, a strip across the top. As
     /// <see cref="PageHeader"/>: <see cref="Page"/> is below it afterwards; returns the strip's right part.
     /// </summary>
     public RectF Banner(ReadOnlySpan<char> name)
     {
-        var margin = Theme.PageMargin + 16;
+        var margin = MenuMargin;
         var band = new RectF(0, 0, Width, Theme.BannerHeight);
         var r = Px(band);
         Draw.Shadow(r, Theme.Shadow, 0, blur: 18 * Unit, dy: 6 * Unit);
@@ -78,10 +86,11 @@ public sealed partial class Gui
         Draw.Rect(r with { Y = r.Bottom - rule, H = rule }, Theme.Bar);
         var px = MathF.Round(Theme.TitleSize * 1.15f * Unit);
         var look = Theme.Look(TextStyle.Title) with { Tracking = Theme.DisplayTracking * 2 };
-        Set(name, MathF.Round(margin * Unit), MathF.Round(r.CenterY - rule / 2 - px * 0.62f), px, Theme.PanelText, look);
+        Set(name, MathF.Round(margin * Unit), TextTop(r.CenterY - rule / 2, px, look), px, Theme.PanelText, look);
         _headerHeight = band.H;
         var x = margin + Measure(name, px, look) / Unit + margin;
-        return new RectF(x, band.Y, Math.Max(0, Width - margin - x), band.H - 3);
+        // (Its right part ends where the page's body does.)
+        return new RectF(x, band.Y, Math.Max(0, Width - Theme.PageMargin - x), band.H - 3);
     }
 
     /// <summary>
@@ -97,10 +106,17 @@ public sealed partial class Gui
         var look = Theme.Look(TextStyle.Title);
         var px = MathF.Round(size * Unit);
         var r = Px(rect);
-        var x = MathF.Round(r.X + 22 * Unit);
-        Set(Visible(label), x, MathF.Round(r.CenterY - px * 0.62f), px, Disabled ? Theme.TextDisabled : chosen ? Theme.Text : Vector4.Lerp(Theme.TextDim, Theme.Text, 0.45f), look);
-        var after = (x + Measure(Visible(label), px, look)) / Unit + 18;
-        if (!about.IsEmpty) TextIn(new RectF(after, rect.Y + size * 0.16f, Math.Max(0, rect.Right - after), rect.H), about, chosen ? Theme.Text : Theme.TextDim, TextStyle.Small);
+        var x = MathF.Round(r.X + MenuTextInset * Unit);
+        var top = TextTop(r.CenterY, px, look);
+        Set(Visible(label), x, top, px, Disabled ? Theme.TextDisabled : chosen ? Theme.Text : Vector4.Lerp(Theme.TextDim, Theme.Text, 0.45f), look);
+        if (about.IsEmpty) return i.Activated;
+        // What it leads to stands on the label's baseline.
+        var small = MathF.Round(Theme.SmallSize * Unit);
+        var after = x + Measure(Visible(label), px, look) + MathF.Round(18 * Unit);
+        var baseline = top + Font.Ascent(look.Face, px);
+        Draw.PushClip(r);
+        Draw.Text(about, after, MathF.Round(baseline - Font.Ascent(0, small)), small, chosen ? Theme.Text : Theme.TextDim);
+        Draw.PopClip();
         return i.Activated;
     }
 
@@ -132,7 +148,11 @@ public sealed partial class Gui
         if (chosen)
         {
             var width = Math.Min(rect.W, TextWidth(Visible(label), TextStyle.Heading));
-            Draw.Rect(Px(new RectF(rect.X, rect.CenterY + Theme.HeadingSize * 0.62f, width, 3)), Theme.Accent);
+            // Under the word: a fixed step below its baseline.
+            var px = MathF.Round(Theme.HeadingSize * Unit);
+            var look = Theme.Look(TextStyle.Heading);
+            var baseline = TextTop(Px(rect).CenterY, px, look) + Font.Ascent(look.Face, px);
+            Draw.Rect(new RectF(MathF.Round(rect.X * Unit), baseline + MathF.Round(5 * Unit), MathF.Round(width * Unit), MathF.Round(3 * Unit)), Theme.Accent);
         }
         return i.Activated;
     }

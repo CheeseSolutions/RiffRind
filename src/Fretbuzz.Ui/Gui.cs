@@ -260,9 +260,15 @@ public sealed partial class Gui
         var state = StateIndex(widgetId);
         PushClip(view);
         var offset = _states[state].Laid = _states[state].Offset;
+        // Room for the scrollbar only while there is one: what fits reaches the view's right edge, as everything
+        // around it does. (By the last frame's content; once there, the room stays until a row's height is to spare,
+        // so text that wraps differently in the narrower column can't make it come and go.)
+        ref var scrolled = ref _states[state];
+        var bar = scrolled.Value != 0 ? scrolled.Content > view.H - Theme.RowHeight : scrolled.Content > view.H + 0.5f;
+        scrolled.Value = bar ? 1 : 0;
         Push(new Layout
         {
-            Area = new RectF(view.X, view.Y, view.W - Theme.ScrollbarWidth - Theme.Gap, 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
+            Area = new RectF(view.X, view.Y, view.W - (bar ? Theme.ScrollbarWidth + Theme.Gap : 0), 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
             Gap = Theme.Gap, Scroll = state, View = view, Id = widgetId,
         });
     }
@@ -459,6 +465,15 @@ public sealed partial class Gui
     /// <summary>Pixels <paramref name="text"/> takes at <paramref name="px"/>, set as <paramref name="look"/>.</summary>
     private float Measure(ReadOnlySpan<char> text, float px, TextLook look) => Font.Width(text, px, look.Face, look.Tracking * px, look.Capitals);
 
+    /// <summary>
+    /// The top (pixels) of a line of <paramref name="px"/> whose letters are centred on <paramref name="center"/>: the
+    /// one place text is centred vertically (<see cref="Font.Middle"/>).
+    /// </summary>
+    private float TextTop(float center, float px, TextLook look) => MathF.Round(center - Font.Middle(look.Face, px, look.Capitals));
+
+    /// <summary>As <see cref="TextTop(float, float, TextLook)"/>, for text a screen sets itself with <see cref="DrawList.Text"/>.</summary>
+    public float TextTop(float center, float px, int face = 0) => TextTop(center, px, new TextLook(face, 0, false));
+
     private void Set(ReadOnlySpan<char> text, float x, float y, float px, Vector4 color, TextLook look) =>
         Draw.Text(text, x, y, px, color, look.Face, look.Tracking * px, look.Capitals);
 
@@ -473,7 +488,7 @@ public sealed partial class Gui
         var look = Theme.Look(style);
         var width = Measure(text, px, look);
         var r = Px(rect);
-        var y = MathF.Round(r.CenterY - px * 0.62f);
+        var y = TextTop(r.CenterY, px, look);
         if (width <= r.W)
         {
             var x = align switch { Align.Center => r.X + (r.W - width) / 2, Align.Right => r.Right - width, _ => r.X };

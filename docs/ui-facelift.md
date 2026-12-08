@@ -104,6 +104,26 @@ Screens so far: every screen has the header; the main menu is the mockup's (larg
 the bottom, players as cards under their colour); Settings shows one section at a time, chosen at the left. Sheets:
 `scripts/screens.sh sheet before tolex`.
 
+### Alignment (the user, 2026-12-08: "text alignment is awful in general")
+
+The cause was one number: every line was placed at `centre - 0.62 × size`, which suited Noto Sans by eye and put
+Oswald's capitals too high. The rules now, each in one place and tested (`TextAlignmentTests`):
+
+- **Vertical:** `Font.Middle` is where a line's middle is, from the face's own cap height and x-height (capitals:
+  half the cap height; mixed text: between the capitals' and the small letters' middles). `Gui.TextTop` is the
+  only place text is centred; `TextIn`, the banner, menu entries, chord digits and the tuner's note use it.
+- **Baselines:** what stands beside larger type stands on its baseline (a menu entry's description, the rule under
+  a word-only button).
+- **Set wide:** the room after a word's last letter is not part of its width, so centred titles are centred.
+- **Columns:** `RowColumns` gives a row's label and value columns; settings and meters share it.
+- **Edges:** a scroll area or a list keeps room for a scrollbar only while it has one, so what fits reaches the
+  same right edge as the things around it.
+- **The page:** a header's icon and title share the middle of the band above the rule. On the main menu the name,
+  the entries and the small row start on one line (`Gui.MenuMargin`), and the status ends at the body's right edge.
+
+Checked in enlarged stills at 100 % and 150 % scale. Left as it is: forms in a centred column start to the right
+of the header's title, and the tuner's "Mute the output while tuning" label is cut short in its half-width row.
+
 ## 5. Not checked
 
 By stills only, on Claude's side: every screen. Not checkable there and not yet tried by the user: how the mouse

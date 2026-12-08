@@ -116,7 +116,7 @@ internal sealed class TunerPanel : IDisposable
         var flats = !chromatic && tuning.PrefersFlats;
         var r = ui.Px(area);
         var px = MathF.Round(84 * ui.Unit);
-        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, MathF.Round(r.CenterY - px * 0.62f), px, color, 1);
+        ui.Draw.Text(reading.HasPitch ? Notes.PitchClass(_tuner.TargetMidi, flats, signs: true) : "--", r.X, ui.TextTop(r.CenterY, px, 1), px, color, 1);
         var side = new RectF(area.X + 130, area.Y, area.W - 130, area.H);
         if (!reading.HasPitch)
         {

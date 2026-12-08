@@ -32,6 +32,7 @@ public sealed unsafe class Font : IDisposable
     private uint _texture;
     private readonly StbTrueType.stbtt_packedchar[][] _glyphs; // [face * Ranges + range][index]
     private readonly float[] _ascent;
+    private float[] _capHeight = [], _xHeight = [];
     public int Faces { get; }
     /// <summary>The display face of the default fonts.</summary>
     public const int Display = 2;
@@ -48,6 +49,8 @@ public sealed unsafe class Font : IDisposable
         Faces = files.Length;
         _glyphs = new StbTrueType.stbtt_packedchar[Faces * Ranges.Length][];
         _ascent = new float[Faces];
+        _capHeight = new float[Faces];
+        _xHeight = new float[Faces];
         var pixels = new byte[AtlasSize * AtlasSize];
         var context = new StbTrueType.stbtt_pack_context();
         fixed (byte* px = pixels)
@@ -64,7 +67,13 @@ public sealed unsafe class Font : IDisposable
                     StbTrueType.stbtt_InitFont(info, data, 0);
                     int ascent, descent, gap;
                     StbTrueType.stbtt_GetFontVMetrics(info, &ascent, &descent, &gap);
-                    _ascent[f] = ascent * StbTrueType.stbtt_ScaleForPixelHeight(info, BakedPx);
+                    var scale = StbTrueType.stbtt_ScaleForPixelHeight(info, BakedPx);
+                    _ascent[f] = ascent * scale;
+                    int x0, y0, x1, y1;
+                    StbTrueType.stbtt_GetCodepointBox(info, 'H', &x0, &y0, &x1, &y1);
+                    _capHeight[f] = y1 * scale;
+                    StbTrueType.stbtt_GetCodepointBox(info, 'x', &x0, &y0, &x1, &y1);
+                    _xHeight[f] = y1 * scale;
                 }
                 for (var r = 0; r < Ranges.Length; r++)
                 {
@@ -106,6 +115,18 @@ public sealed unsafe class Font : IDisposable
 
     /// <summary>Distance from the top of a line to the baseline, at <paramref name="px"/> pixels.</summary>
     public float Ascent(int face, float px) => _ascent[face] * px / BakedPx;
+
+    /// <summary>The height of a capital letter and of a lower-case x above the baseline, at <paramref name="px"/> pixels.</summary>
+    public float CapHeight(int face, float px) => _capHeight[face] * px / BakedPx;
+    public float XHeight(int face, float px) => _xHeight[face] * px / BakedPx;
+
+    /// <summary>
+    /// The one rule of where a line's middle is, for centring it on something: the distance from the line's top to
+    /// the middle of its letters. Capitals: half their height. Mixed text: between the middle of the capitals and
+    /// the middle of the lower-case letters, so neither looks pushed up or down.
+    /// </summary>
+    public float Middle(int face, float px, bool capitals) =>
+        Ascent(face, px) - (capitals ? CapHeight(face, px) / 2 : (CapHeight(face, px) + XHeight(face, px)) / 4);
 
     private bool Find(int face, int codepoint, out StbTrueType.stbtt_packedchar* glyph)
     {
@@ -156,7 +177,8 @@ public sealed unsafe class Font : IDisposable
     {
         float pen = 0;
         foreach (var c in text) Quad(face, upper ? char.ToUpperInvariant(c) : c, ref pen, out _);
-        return pen * px / BakedPx + tracking * text.Length;
+        // (No room after the last character: a centred word stays in the middle.)
+        return pen * px / BakedPx + tracking * Math.Max(0, text.Length - 1);
     }
 
     /// <summary>Frees the texture; call while the window's context still exists.</summary>

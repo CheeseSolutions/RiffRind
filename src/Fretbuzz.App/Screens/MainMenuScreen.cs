@@ -21,14 +21,16 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
 
     private const string AppName = "Fretbuzz";
     /// <summary>The large entries' type size, how far they stand in from the window's edge, and the players' column.</summary>
-    private const float EntrySize = 46, MenuInset = 20, SeatsWidth = 400, LinkGap = 30;
+    private const float EntrySize = 46, SeatsWidth = 400, LinkGap = 30;
 
     public void Draw(Gui ui, bool active)
     {
         DrawStatus(ui, ui.Banner(AppName));
         var content = ui.Page;
         var seats = Math.Min(SeatsWidth, content.W * 0.4f);
-        var menu = content with { X = content.X - ui.Theme.PageMargin + MenuInset, W = content.W - seats - ui.Theme.ColumnGap * 2 + ui.Theme.PageMargin - MenuInset };
+        // (The entries' rows start left of their words, which stand under the banner's name.)
+        var left = ui.MenuMargin - Gui.MenuTextInset;
+        var menu = content with { X = left, W = content.Right - seats - ui.Theme.ColumnGap * 2 - left };
         // What the app is for, large; where it is set up, small, along the bottom.
         ui.BeginPanel(menu);
         ui.FocusByDefault();
@@ -38,7 +40,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
         if (ui.MenuItem(shell.T("menu.tuner"), shell.T("menu.tuner.about"), EntrySize)) shell.Screens.Push(new TunerScreen(shell));
         ui.Space(Math.Max(0, ui.Remaining - ui.Theme.RowHeight - ui.Theme.Gap));
         float Link(string key) => MathF.Ceiling(ui.TextWidth(shell.T(key), TextStyle.Heading)) + LinkGap;
-        ui.BeginRow([22, Link("menu.profiles"), Link("menu.gear"), Link("menu.settings"), Link("menu.quit")]);
+        ui.BeginRow([Gui.MenuTextInset - ui.Theme.Gap, Link("menu.profiles"), Link("menu.gear"), Link("menu.settings"), Link("menu.quit")]);
         ui.Reserve();
         if (ui.LinkButton(shell.T("menu.profiles"))) shell.Screens.Push(new ProfilesScreen(shell));
         if (ui.LinkButton(shell.T("menu.gear"))) shell.Screens.Push(new GearScreen(shell));

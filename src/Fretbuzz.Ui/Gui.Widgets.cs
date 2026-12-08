@@ -132,11 +132,21 @@ public sealed partial class Gui
     private RectF SettingRow(RectF rect, ReadOnlySpan<char> label, in Interaction i)
     {
         ControlBox(rect, i);
+        var (name, value) = RowColumns(rect);
+        TextIn(name, Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
+        FocusMark(rect, i);
+        return value;
+    }
+
+    /// <summary>
+    /// The two columns of a row: its label's and its value's. Everything that is a row uses these (settings, meters),
+    /// so labels start under each other and values too.
+    /// </summary>
+    private (RectF Label, RectF Value) RowColumns(RectF rect)
+    {
         var inner = rect.Inset(Theme.Padding, 0);
         var split = MathF.Round(inner.W * 0.42f);
-        TextIn(new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text);
-        FocusMark(rect, i);
-        return new RectF(inner.X + split, inner.Y, inner.W - split, inner.H);
+        return (new RectF(inner.X, inner.Y, split - Theme.Gap, inner.H), new RectF(inner.X + split, inner.Y, inner.W - split, inner.H));
     }
 
     /// <summary>An on/off setting; true when it changed.</summary>
@@ -461,9 +471,9 @@ public sealed partial class Gui
     public void Meter(ReadOnlySpan<char> label, float level, float warn = 0.7f, float bad = 0.9f, float hold = -1)
     {
         var rect = Reserve(Theme.RowHeight * 0.7f);
-        var split = MathF.Round(rect.W * 0.42f);
-        TextIn(new RectF(rect.X, rect.Y, split - Theme.Gap, rect.H), label, Theme.TextDim);
-        var bar = new RectF(rect.X + split, rect.CenterY - 5, rect.W - split, 10);
+        var (name, value) = RowColumns(rect);
+        TextIn(name, label, Theme.TextDim);
+        var bar = new RectF(value.X, rect.CenterY - 5, value.W, 10);
         level = Math.Clamp(level, 0, 1);
         Draw.Rect(Px(bar), Theme.Inset, 3 * Unit);
         Draw.Rect(Px(bar with { W = bar.W * level }), level >= bad ? Theme.Bad : level >= warn ? Theme.Warn : Theme.Good, 3 * Unit);
@@ -496,7 +506,7 @@ public sealed partial class Gui
         var stateIndex = StateIndex(widgetId);
         ref var state = ref _states[stateIndex];
         if (rowHeight <= 0) rowHeight = Theme.RowHeight;
-        var rows = new RectF(rect.X, rect.Y, rect.W - Theme.ScrollbarWidth - Theme.Gap, rect.H);
+        var rows = new RectF(rect.X, rect.Y, rect.W - ListGutter(count, rowHeight, rect.H), rect.H);
         var page = Math.Max(1, (int)(rect.H / rowHeight) - 1);
         var activated = -1;
         var movedByKeys = false;
@@ -540,6 +550,9 @@ public sealed partial class Gui
         return new ListRange(first, Math.Min(count, (int)MathF.Ceiling((state.Offset + rect.H) / rowHeight)));
     }
 
+    /// <summary>The room a list keeps for its scrollbar: none while all rows fit.</summary>
+    private float ListGutter(int count, float rowHeight, float height) => count * rowHeight > height + 0.5f ? Theme.ScrollbarWidth + Theme.Gap : 0;
+
     /// <summary>
     /// Draws the background of row <paramref name="index"/> and says where its content goes (draw it with
     /// <see cref="TextIn"/>). True when the row was activated.
@@ -547,7 +560,7 @@ public sealed partial class Gui
     public bool ListRow(int index, out RectF content)
     {
         ref readonly var l = ref _list;
-        var row = new RectF(l.Rect.X, l.Rect.Y + index * l.RowHeight - l.Offset, l.Rect.W - Theme.ScrollbarWidth - Theme.Gap, l.RowHeight);
+        var row = new RectF(l.Rect.X, l.Rect.Y + index * l.RowHeight - l.Offset, l.Rect.W - ListGutter(l.Count, l.RowHeight, l.Rect.H), l.RowHeight);
         if (index == l.Selected)
             SelectedRow(row, l.Interaction.Focused && FocusVisible);
         else if (l.Interaction.Hovered && row.Contains(_pointer.X, _pointer.Y))
