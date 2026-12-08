@@ -61,13 +61,10 @@ public sealed partial class Gui
         var id = Id(label);
         var i = Interact(id, rect);
         var next = value;
-        if (_adjusting == id && !i.Focused) _adjusting = 0;
-        if (i.Activated && !i.ByPointer) _adjusting = _adjusting == id ? 0 : id;
-        var grabbed = _adjusting == id;
+        var grabbed = Grabbed(id, i);
         if (grabbed)
         {
-            // A controller that doesn't repeat (the guitar) turns in larger steps.
-            var move = Input.Device == NavDevice.Guitar ? Math.Max(keyStep, 1 / 24f) : keyStep;
+            var move = KeyStep(keyStep, 1);
             if (Input.Take(NavAction.Up)) next += move;
             if (Input.Take(NavAction.Right)) next += move;
             if (Input.Take(NavAction.Down)) next -= move;
@@ -155,8 +152,7 @@ public sealed partial class Gui
         var changed = false;
         if (i.Activated && count > 1)
         {
-            var step = i.ByPointer && _pointer.X < rect.CenterX ? -1 : 1;
-            index = ((index + step) % count + count) % count;
+            index = Around(index, StepOf(i, rect), count);
             changed = true;
         }
         var small = Theme.SmallSize * 1.3f;

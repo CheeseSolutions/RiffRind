@@ -8,7 +8,7 @@ namespace Fretbuzz.Ui.Tests;
 public class UiTests
 {
     private static readonly Font SharedFont = new(); // metrics only: no graphics context is ever created
-    private readonly Gui _ui = new(SharedFont);
+    private readonly Gui _ui = new(SharedFont) { Animate = false }; // (what eases is tested in ScrollTests)
     private static readonly RectF Area = new(100, 100, 400, 500);
 
     private void Frame(Action<Gui> body, float dt = 1 / 60f)

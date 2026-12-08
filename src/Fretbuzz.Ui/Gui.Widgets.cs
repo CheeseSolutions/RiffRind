@@ -177,15 +177,13 @@ public sealed partial class Gui
         var track = new RectF(area.X, area.CenterY - 3, Math.Max(1, area.W - valueWidth - Theme.Gap), 6);
         var next = value;
         // Confirm switches to adjusting, where Up and Down change the value: for controllers without left and right.
-        if (_adjusting == id && !i.Focused) _adjusting = 0;
-        if (i.Activated && !i.ByPointer) _adjusting = _adjusting == id ? 0 : id;
+        var grabbed = Grabbed(id, i);
         if (i.Focused)
         {
-            // A controller that doesn't repeat (the guitar) moves in larger steps.
-            var move = Input.Device == NavDevice.Guitar ? Math.Max(keyStep, MathF.Round((max - min) / 24 / step) * step) : keyStep;
+            var move = KeyStep(keyStep, max - min);
             if (Input.Take(NavAction.Left)) next -= move;
             if (Input.Take(NavAction.Right)) next += move;
-            if (_adjusting == id)
+            if (grabbed)
             {
                 if (Input.Take(NavAction.Up)) next += move;
                 if (Input.Take(NavAction.Down)) next -= move;
@@ -224,9 +222,9 @@ public sealed partial class Gui
             if (Input.Take(NavAction.Left)) step--;
             if (Input.Take(NavAction.Right)) step++;
         }
-        if (i.Activated) step += i.ByPointer && _pointer.X < area.CenterX ? -1 : 1;
+        if (i.Activated) step += StepOf(i, area);
         var changed = step != 0 && count > 1;
-        if (changed) index = ((index + step) % count + count) % count;
+        if (changed) index = Around(index, step, count);
 
         var color = Disabled ? Theme.TextDisabled : Theme.TextDim;
         const float arrow = 24;
@@ -512,18 +510,9 @@ public sealed partial class Gui
                 selected = pointed;
             }
             if (i.Activated) activated = !i.ByPointer ? selected : pointed == state.Value ? pointed : -1;
-            if (movedByKeys) // keep the selection in view
-            {
-                if (selected * rowHeight < state.Offset) state.Offset = selected * rowHeight;
-                else if ((selected + 1) * rowHeight > state.Offset + rect.H) state.Offset = (selected + 1) * rowHeight - rect.H;
-            }
-            if (Hit(rect) && Input.Wheel != 0)
-            {
-                state.Offset -= Input.Wheel * rowHeight * 3;
-                Input.Wheel = 0;
-            }
+            if (movedByKeys) ScrollIntoView(ref state, selected * rowHeight, (selected + 1) * rowHeight, rect.H);
         }
-        state.Offset = Math.Clamp(state.Offset, 0, Math.Max(0, count * rowHeight - rect.H));
+        Scroll(ref state, rect, count * rowHeight, rowHeight);
         _list = new ListContext
         {
             Rect = rect, RowHeight = rowHeight, Offset = state.Offset, Selected = count > 0 ? selected : -1, Activated = activated, State = stateIndex,
@@ -565,7 +554,7 @@ public sealed partial class Gui
         Pop(horizontal: false);
         ref readonly var l = ref _list;
         var track = new RectF(l.Rect.Right - Theme.ScrollbarWidth, l.Rect.Y, Theme.ScrollbarWidth, l.Rect.H);
-        Scrollbar(l.Id + 1, track, ref _states[l.State].Offset, l.Count * l.RowHeight, l.Rect.H);
+        Scrollbar(Part(l.Id, ScrollbarPart), track, ref _states[l.State], l.Count * l.RowHeight, l.Rect.H);
         PopClip();
         FocusMark(l.Rect, l.Interaction);
     }

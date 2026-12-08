@@ -58,7 +58,7 @@ public sealed partial class Gui
                 if (Input.Take(NavAction.Left)) step--;
                 if (Input.Take(NavAction.Right)) step++;
             }
-            if (step != 0 && count > 1) index = ((index + step) % count + count) % count;
+            if (step != 0 && count > 1) index = Around(index, step, count);
             if (i.Activated && count > 0) OpenPopup(id, area, rect, index, options);
         }
 
@@ -112,7 +112,7 @@ public sealed partial class Gui
         var inside = Input.PointerInside && _popupRect.Contains(_pointer.X, _pointer.Y);
         if (inside && Input.Wheel != 0)
         {
-            _popupFirst = Math.Clamp(_popupFirst - (int)MathF.Round(Input.Wheel), 0, Math.Max(0, count - _popupVisible));
+            _popupFirst = Math.Clamp(_popupFirst - (int)MathF.Round(Input.Wheel * WheelRows), 0, Math.Max(0, count - _popupVisible));
             Input.Wheel = 0;
         }
 

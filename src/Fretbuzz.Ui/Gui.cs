@@ -45,6 +45,10 @@ public sealed partial class Gui
     {
         public uint Id;
         public float Offset, Content;
+        /// <summary>Where a scrolled view is going (<see cref="Offset"/> eases to it).</summary>
+        public float Target;
+        /// <summary>The offset a scroll area's content was laid out at this frame (<see cref="Offset"/> moves on at its end).</summary>
+        public float Laid;
         public int Value;
         public long Frame;
     }
@@ -239,7 +243,7 @@ public sealed partial class Gui
         var widgetId = Id(id);
         var state = StateIndex(widgetId);
         PushClip(view);
-        var offset = _states[state].Offset;
+        var offset = _states[state].Laid = _states[state].Offset;
         Push(new Layout
         {
             Area = new RectF(view.X, view.Y, view.W - Theme.ScrollbarWidth - Theme.Gap, 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
@@ -253,12 +257,8 @@ public sealed partial class Gui
         Pop(horizontal: false);
         ref var state = ref _states[l.Scroll];
         state.Content = Math.Max(0, l.Cursor - l.Gap - l.ContentStart);
-        if (Hit(l.View) && Input.Wheel != 0)
-        {
-            state.Offset -= Input.Wheel * Theme.RowHeight * 1.5f;
-            Input.Wheel = 0;
-        }
-        Scrollbar(l.Id + 1, new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state.Offset, state.Content, l.View.H);
+        Scroll(ref state, l.View, state.Content, Theme.RowHeight);
+        Scrollbar(Part(l.Id, ScrollbarPart), new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state, state.Content, l.View.H);
         PopClip();
     }
 
@@ -406,8 +406,8 @@ public sealed partial class Gui
         if (f.Scroll < 0) return;
         // Scroll it into view.
         ref var state = ref _states[f.Scroll];
-        if (f.Rect.Y < f.View.Y) state.Offset -= f.View.Y - f.Rect.Y;
-        else if (f.Rect.Bottom > f.View.Bottom) state.Offset += f.Rect.Bottom - f.View.Bottom;
+        var top = f.Rect.Y - f.View.Y + state.Laid; // where it is in the content
+        ScrollIntoView(ref state, top, top + f.Rect.H, f.View.H);
     }
 
     /// <summary>The focusable nearest to <paramref name="from"/> in direction (dx, dy), or <paramref name="from"/> itself.</summary>
@@ -481,25 +481,5 @@ public sealed partial class Gui
     private void FocusMark(RectF rect, in Interaction i)
     {
         if (i.Focused && FocusVisible) Draw.Border(Px(rect), Theme.Accent, MathF.Max(1, MathF.Round(Theme.FocusWidth * Unit)), Theme.Radius * Unit);
-    }
-
-    /// <summary>
-    /// A scrollbar on <paramref name="track"/> for <paramref name="content"/> units seen through <paramref name="view"/>
-    /// units; keeps <paramref name="offset"/> in range. Dragging on the track scrolls.
-    /// </summary>
-    private void Scrollbar(uint id, RectF track, ref float offset, float content, float view)
-    {
-        var max = Math.Max(0, content - view);
-        if (max > 0)
-        {
-            var thumb = Math.Max(24, track.H * view / content);
-            if (Hit(track) && Input.PointerPressed) _active = id;
-            if (_active == id && Input.PointerDown && track.H > thumb) offset = (_pointer.Y - track.Y - thumb / 2) / (track.H - thumb) * max;
-            offset = Math.Clamp(offset, 0, max);
-            Draw.Rect(Px(track), Theme.Inset, track.W * Unit / 2);
-            var at = track.Y + (track.H - thumb) * offset / max;
-            Draw.Rect(Px(new RectF(track.X, at, track.W, thumb)), _active == id ? Theme.TextDim : Theme.ControlActive, track.W * Unit / 2);
-        }
-        else offset = 0;
     }
 }
