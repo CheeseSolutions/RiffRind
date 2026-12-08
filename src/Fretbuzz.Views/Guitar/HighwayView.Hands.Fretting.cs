@@ -233,8 +233,9 @@ public sealed partial class HighwayView
                 var from = grip == 1 || braces >= 1 ? _fitFromBraced : _fitFrom;
                 (followed[0], followed[1], followed[2], followed[3]) = (from.X, from.Y, from.Z, from.W);
                 var costFollowed = LeastSquares.Minimize(ref fit, followed, FrettingFit.Residuals, PlacementSteps);
-                // (Kept unless the cold one is clearly better: FitBetter.)
-                if (!FitBetter(cost, fit.Short(into), costFollowed, fit.Short(followed))) { followed.CopyTo(into); cost = costFollowed; }
+                // (Kept unless the cold one is clearly better, the fingers' reach counted over again: one number decides,
+                // so that two answers about as good don't take turns.)
+                if (cost + FitReach * fit.Short(into) >= FitKept * (costFollowed + FitReach * fit.Short(followed))) { followed.CopyTo(into); cost = costFollowed; }
             }
             left = grip == 0 ? cost : float.Lerp(left, cost, braces);
         }

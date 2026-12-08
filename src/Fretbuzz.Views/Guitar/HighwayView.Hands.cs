@@ -183,24 +183,6 @@ public sealed partial class HighwayView
     private const float FitKept = 0.85f;
     /// <summary>In that comparison the fingers' reach (the reach terms' squares) counts this many times more.</summary>
     private const float FitReach = 4f;
-    /// <summary>Two fits' fingers reach as well as each other within this much (the reach terms' squares: a
-    /// millimetre short on one pressing finger is about 1). [EST]</summary>
-    private const float FitReachSame = 1f;
-
-    /// <summary>
-    /// Whether a fit started from a relaxed hand takes the place of the one started from the moment before
-    /// (what each leaves, and how far short its fingers are: <c>FrettingFit.Short</c>). The fingers decide first: a
-    /// fit whose fingers reach worse never does (a hand that jumped to where its thumb sits better and its fingers
-    /// worse, and back within three frames, was the heavy bend's spasm), one whose fingers clearly reach better
-    /// does; between two that reach alike the one the hand has is kept unless the other leaves clearly less
-    /// (<see cref="FitKept"/>).
-    /// </summary>
-    private static bool FitBetter(float cost, float reach, float costKept, float reachKept)
-    {
-        if (reach > reachKept + FitReachSame) return false;
-        if (reach < FitKept * reachKept - FitReachSame) return true;
-        return cost + FitReach * reach < FitKept * (costKept + FitReach * reachKept);
-    }
 
     private ref PalmSample PalmOf(long index) => ref _palms[(int)((index % _palms.Length + _palms.Length) % _palms.Length)];
 
