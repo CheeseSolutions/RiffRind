@@ -884,6 +884,111 @@ public class UiTests
         Assert.False(right.Staggered);
         Assert.True(tight.Staggered && tight.Peg >= 22 && tight.PegX(0) != tight.PegX(1));
     }
+
+    // ---- Rows, actions, list tools, tabs ----------------------------------------------------------------------
+
+    [Fact]
+    public void Buttons_in_a_row_of_actions_are_as_wide_as_their_words_and_a_dangerous_one_stands_at_the_end()
+    {
+        Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.BeginActions();
+            ui.Button("Save");
+            ui.Button("A much longer deed");
+            ui.Button("Delete", danger: true);
+            ui.EndActions();
+            ui.EndPanel();
+        });
+        var save = Find("Save");
+        var longer = Find("A much longer deed");
+        var delete = Find("Delete");
+        Assert.True(save.Rect.X < longer.Rect.X && longer.Rect.X < delete.Rect.X);
+        Assert.True(longer.Rect.X - save.Rect.X < Area.W / 2, "the first button doesn't fill the row");
+        Assert.True(delete.Rect.X > Area.X + Area.W / 2, "the dangerous one is at the far end");
+    }
+
+    [Fact]
+    public void A_value_row_a_link_row_and_an_action_row_are_activated_like_buttons()
+    {
+        bool value = false, link = false, action = false;
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            value |= ui.ValueRow("Tone", "Clean");
+            link |= ui.LinkRow("Highway look");
+            action |= ui.ActionRow("Test sound", "Play");
+            ui.EndPanel();
+        }
+        Frame(Body);
+        Find("Clean");
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.True(value && !link && !action);
+        Key(Render.Key.Down);
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.True(link && !action);
+        Key(Render.Key.Down);
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.True(action);
+    }
+
+    [Fact]
+    public void List_tools_report_the_one_pressed_and_skip_those_that_do_not_apply()
+    {
+        var pressed = ListTool.None;
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            var now = ui.ListTools(ListTool.Add | ListTool.Up | ListTool.Down | ListTool.Delete, ListTool.Add | ListTool.Down | ListTool.Delete);
+            if (now != ListTool.None) pressed = now;
+            ui.EndPanel();
+        }
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.Equal(ListTool.Add, pressed);
+        // Right from Add: Up doesn't apply (the first row), so Down is next, then Delete.
+        Key(Render.Key.Right);
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.Equal(ListTool.Down, pressed);
+        Key(Render.Key.Right);
+        Frame(Body);
+        Key(Render.Key.Enter);
+        Frame(Body);
+        Assert.Equal(ListTool.Delete, pressed);
+    }
+
+    [Fact]
+    public void Tabs_move_with_left_and_right_and_stop_at_the_ends()
+    {
+        string[] names = ["Theory", "Technique", "Ear"];
+        var index = 0;
+        var changed = false;
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            changed = ui.Tabs("courses", ref index, names);
+            ui.EndPanel();
+        }
+        Frame(Body);
+        Key(Render.Key.Right);
+        Frame(Body);
+        Assert.True(changed);
+        Assert.Equal(1, index);
+        Key(Render.Key.Right);
+        Frame(Body);
+        Key(Render.Key.Right);
+        Frame(Body);
+        Assert.Equal(2, index);
+        Assert.False(changed);
+    }
 }
 
 public class SupportTests

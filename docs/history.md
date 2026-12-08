@@ -121,3 +121,9 @@ picture parts, PNG loading, 66 Lucide icons in one atlas, glyphs for Latin Exten
 files with every menu colour a token. Three mockup directions were published for the user to pick from. The screens
 themselves look as before: the restyle waits for the pick. Seen in stills only, on Claude's side; nothing was tried
 by hand (mouse feel, IME, clipboard on Windows and macOS, high-DPI).
+
+**UI face-lift, round 2** (branch `ui-facelift`, 2026-12-08, unmerged; `docs/ui-facelift.md` "Round 2"). After the
+user's screen-by-screen review: value, link and action rows instead of wide buttons, list tools under every list of
+the user's own things, a question before every delete, tabs. Settings (test sound under Output), Gear (no "Played
+by"), Profiles (the user's order), Studio (tone list, a plus on every cable, name typed in place), Tuner (arc
+gauge), Learn (course tabs, progress, facts), Looks in groups. Seen in stills only; nothing clicked or heard.

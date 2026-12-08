@@ -172,7 +172,45 @@ hinting and no gamma correction: light text on black is a little thinner than a 
   disabled. A switch that is off has an edge, and its label takes the row's width ("Mute the output while tuning"
   was cut). No measured contrast ratios yet: a test over the theme's pairs would be the next step.
 
+### Round 2: from parameter dumps to designed screens (2026-12-08)
+
+The user went through every screen: "some parts look like a parameter dump, some places are just janky and
+inconsistent, many places have these WIDE space-filling buttons for no reason other than that was the simplest UI".
+
+**Shared blocks** (`Gui.Widgets.cs`, `Gui.Paint.cs`): a wide button used to stand for three things, now three rows:
+`ValueRow` (a value chosen elsewhere), `LinkRow` (leads to a screen), `ActionRow` (a deed); `BeginActions` gives
+buttons the width of their words, a dangerous one at the far end. `IconButton`; `ListTools` (add, copy, edit, up,
+down, delete: the same strip under every list of the user's own things); `Tabs`; `ProgressLine`;
+`ConfirmScreen` + `ShellContext.Confirm` (Cancel has the focus, Back cancels); `Gui.Typing(label)`.
+
+| Screen | What changed |
+|---|---|
+| Settings | Sections in groups. The test sound is a row under Output with the output's level; it chimes after the output changed, a press while the engine settles is kept, and with a song open the row says why not. |
+| Gear | List tools (add, delete after a question; an auto-found gear's question says it comes back while plugged in). "Played by" is gone: seating is the main menu's. Groups: Gear, Input, Guitar, Note detection. |
+| Profiles | List tools with up and down: the order is the user's (`MachineSettings.ProfileOrder`, `SettingsStore.MoveProfile`; unknown ids follow by number, so p2 is before p10). A deleted profile's progress goes with it. Groups: Profile, View, Judging. |
+| Studio | The tones are a list (built-in / changed / yours) with list tools (new, clone, delete or reset after a question). The name is typed in the board's header and taken when the typing ends. "Plays on": a switch per seated gear and the default. A plus on every cable inserts there (`ToneEditor.Add(…, at)`); the "Add an effect" button is gone. The load is in the board's header, the recorder is one group of two rows. The pedal strip has icons. |
+| Tuner | An arc gauge (±50 cents over 56°, ticks every 5, a needle that follows at 16/s and rests at the flat end) in place of the bar. One group: tuned to, chromatic, intonation. New / Edit / Delete are buttons of their words' width; Edit and Delete show only for a tuning of the user's own, Delete asks. |
+| Learn | Courses are tabs with done/of; the list has that course's units, each with a progress line; lessons have a state icon (done, started, not written) and minutes; the card has facts (takes, best, last) and one Start button of its words' width. Continue and Reference are in the header. |
+| Looks | Groups: Orientation, Hands and fingering, Strings, Theory, Notes; the neck and its Measures; keyboard: Hands, On the keys. |
+| Songs | Music, tones and details are link rows in a group "This song". |
+| Sync, Setup | Removing the music, all sync points or a song folder asks first. |
+| Details, Setup | Buttons of their words' width. |
+
+**Left from the plan:** the tuning tools are under the tuner's group, not in the tuning picker (the picker is a
+shared screen without a toolbar); mute and reference A are still the tuner's bottom row; the recorder's mode is a
+dropdown, not segments; Studio's and Learn's columns don't use `Gui.Split` (three columns, and a framed board);
+Profiles has no Accessibility group; Lesson, Pause, Intonation, Song tones and the setup steps keep their buttons
+(most stand in rows already; the pause menu is a menu). No test of the confirm dialog (it lives in App, which has
+no test project); the new rows, actions, list tools and tabs are tested in `UiTests`.
+
 ## 5. Not checked
+
+Round 2, by stills only: nothing was clicked or typed by hand. In particular the plus on a cable and the list
+tools with a pointer, renaming a tone by typing, the "Plays on" switches, moving a profile, every confirm dialog,
+the gauge's needle with a live guitar, the test sound by ear. `QUICK=1 scripts/prove.sh compare ui-round2
+ui-facelift`: dump, render hashes, synth, fingering and keyboard listings the same.
+
+
 
 By stills only, on Claude's side: every screen. Album art: seen in the Songs still only (Rocksmith archives of one
 song); the background loading, the 160-texture limit and scrolling through the library were not run by hand.
