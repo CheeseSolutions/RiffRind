@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.2.0] - 2026-12-12
+
+### Added
+- RiffRind now runs natively on ARM64 Linux and Windows PCs.
+- RiffRind can be installed and updated through the CheeseSolutions Flatpak repository.
+
+  `flatpak install --user https://cheesesolutions.github.io/flatpak/io.github.CheeseSolutions.RiffRind.flatpakref`. The
+  Flatpak sees plugins in `~/.clap` and `~/.vst3`; plugins installed system-wide are outside its sandbox.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
