@@ -94,6 +94,8 @@ public sealed record AppPaths(string ConfigDirectory)
     {
         var path = typed.Trim().Trim('"');
         if (path.Length == 0) return "";
+        // Windows' GetFullPath lets a NUL through; no file system has one in a name.
+        if (path.Contains('\0')) return null;
         if (path == "~" || path.StartsWith("~/") || path.StartsWith("~\\"))
             path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..];
         try { return Path.GetFullPath(Environment.ExpandEnvironmentVariables(path)); }

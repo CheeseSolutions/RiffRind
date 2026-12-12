@@ -76,7 +76,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         poke(((ClapPlugin)NativePlugins.Get(instance)!).RawPlugin, what);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Scan_lists_the_plugins_and_tells_effects_apart()
     {
         var answer = Request($$"""{"op":"scan","path":{{JsonValue.Create(PluginPath).ToJsonString()}}}""");
@@ -88,7 +88,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.False((bool)plugins[1]!["effect"]!);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Create_reports_parameters_ports_and_latency()
     {
         var id = Create();
@@ -105,7 +105,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.Equal("Invert R", EngineApi.NativeParamText(id, 1, 1));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Runs_in_the_chain_with_parameters_on_the_audio_thread()
     {
         var id = Create();
@@ -124,7 +124,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.Equal(1, PluginInfo(id, 4)); // processing
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Picks_up_parameter_changes_the_plugin_makes_itself()
     {
         var id = Create();
@@ -138,7 +138,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.All(_l, v => Assert.Equal(0.3f, v, 5));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Flushes_parameters_on_the_main_thread_while_audio_isnt_running()
     {
         var id = Create();
@@ -150,7 +150,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.Equal(0, PluginInfo(id, 0));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void State_round_trips_into_a_new_instance()
     {
         var a = Create();
@@ -170,7 +170,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.All(_r, v => Assert.Equal(-0.25f, v, 5));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Main_loop_runs_timers_callbacks_and_latency_changes()
     {
         var id = Create();
@@ -188,7 +188,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.Equal(0, PluginInfo(id, 0));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Rate_changes_reactivate_and_destroying_a_running_instance_is_safe()
     {
         var id = Create();
@@ -207,7 +207,7 @@ public sealed unsafe class ClapHostTests : IDisposable
         Assert.All(_l, v => Assert.Equal(0.1f, v, 5));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Bad_requests_answer_with_an_error()
     {
         Assert.Contains("no plugin", (string?)Request($$"""{"op":"create","format":"clap","path":{{JsonValue.Create(PluginPath).ToJsonString()}},"id":"nope"}""")["error"]);
