@@ -28,13 +28,25 @@
     <PropertyGroup>
       <_EnginePublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'engine'))</_EnginePublishDir>
     </PropertyGroup>
-    <MSBuild Projects="$(MSBuildThisFileDirectory)src/RiffRind.Audio.Engine.Native/RiffRind.Audio.Engine.Native.csproj"
-             Targets="Restore;Publish"
-             Properties="RuntimeIdentifier=$(RuntimeIdentifier);Configuration=$(Configuration);PublishDir=$(_EnginePublishDir);Version=$(Version);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <PropertyGroup>
+      <_EngineProject>$(MSBuildThisFileDirectory)src/RiffRind.Audio.Engine.Native/RiffRind.Audio.Engine.Native.csproj</_EngineProject>
+      <_EngineName Condition="$(RuntimeIdentifier.StartsWith('win'))">riffrind_engine.dll</_EngineName>
+      <_EngineName Condition="$(RuntimeIdentifier.StartsWith('osx'))">libriffrind_engine.dylib</_EngineName>
+      <_EngineName Condition="'$(_EngineName)' == ''">libriffrind_engine.so</_EngineName>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_EnginePublishDir)" />
+    <!-- Restore, then publish in a second call with other global properties (a new evaluation): restored in the same
+         call, the publish would be evaluated before the restore, without the ILCompiler package, and quietly produce
+         a managed riffrind_engine.dll (the first nightly on a fresh checkout did). -->
+    <MSBuild Projects="$(_EngineProject)" Targets="Restore"
+             Properties="RuntimeIdentifier=$(RuntimeIdentifier);Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="$(_EngineProject)" Targets="Publish"
+             Properties="RuntimeIdentifier=$(RuntimeIdentifier);Configuration=$(Configuration);PublishDir=$(_EnginePublishDir);Version=$(Version)" />
+    <!-- A managed publish leaves a deps.json; NativeAOT doesn't. -->
+    <Error Condition="Exists('$(_EnginePublishDir)riffrind_engine.deps.json')" Text="PublishNativeEngine: the engine was published as a managed assembly, not with NativeAOT ($(_EnginePublishDir))." />
+    <Error Condition="!Exists('$(_EnginePublishDir)$(_EngineName)')" Text="PublishNativeEngine: no $(_EngineName) in $(_EnginePublishDir)." />
     <ItemGroup>
-      <_EngineFile Include="$(_EnginePublishDir)*riffrind_engine.*" Exclude="$(_EnginePublishDir)*.dbg;$(_EnginePublishDir)*.pdb;$(_EnginePublishDir)*.lib;$(_EnginePublishDir)*.exp" />
-      <ResolvedFileToPublish Include="@(_EngineFile)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(_EnginePublishDir)$(_EngineName)" RelativePath="$(_EngineName)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
-    <Error Condition="'@(_EngineFile)' == ''" Text="PublishNativeEngine: no riffrind_engine library in $(_EnginePublishDir)." />
   </Target>
 </Project>
