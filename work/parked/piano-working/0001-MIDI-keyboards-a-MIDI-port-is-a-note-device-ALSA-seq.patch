@@ -1,0 +1,1354 @@
+From 151245dacd195222cff6bae4b0bdf6db8a1870b5 Mon Sep 17 00:00:00 2001
+From: Peter Lenkefi <lenkefi.peti@gmail.com>
+Date: Mon, 7 Dec 2026 20:48:55 +0100
+Subject: [PATCH 1/2] MIDI keyboards: a MIDI port is a note device (ALSA
+ sequencer, WinMM), plugged in and out while the app runs
+
+Devices.Midi reads the kernel's sequencer directly on Linux (no libasound) and
+WinMM on Windows; AppCore's MidiDevices adds and removes ports in NoteInputs.
+Music.MidiMessage is the one note-message rule, shared with the MIDI file reader.
+ADR 0025, spike S9 (14 us median from the sequencer to the app's thread).
+The user's CH345 cable loses note messages: open.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CLAUDE.md                                     |   3 +-
+ RiffRind.slnx                                 |   1 +
+ docs/PLAN.md                                  |   4 +-
+ docs/adr/0025-midi-input.md                   |  27 ++
+ docs/history.md                               |   9 +
+ docs/keyboard.md                              |  29 ++-
+ docs/spikes/S9-midi-input.md                  |  41 +++
+ src/RiffRind.App/Program.cs                   |   4 +-
+ src/RiffRind.App/Screens/GearScreen.cs        |   4 +-
+ src/RiffRind.AppCore/AppHost.cs               |   8 +-
+ src/RiffRind.AppCore/RiffRind.AppCore.csproj  |   1 +
+ src/RiffRind.AppCore/Keyboard/MidiDevices.cs  |  41 +++
+ .../RiffRind.Devices.Midi.csproj              |  14 +
+ .../Linux/AlsaSeqInput.cs                     | 141 ++++++++++
+ src/RiffRind.Devices.Midi/Linux/Seq.cs        | 241 ++++++++++++++++++
+ src/RiffRind.Devices.Midi/MidiInput.cs        |  71 ++++++
+ .../Windows/WinMmInput.cs                     | 115 +++++++++
+ src/RiffRind.Formats.Midi/MidiFile.cs         |  14 +-
+ src/RiffRind.Music/MidiMessage.cs             |  34 +++
+ .../MidiDevicesTests.cs                       | 102 ++++++++
+ .../RiffRind.Music.Tests/MidiMessageTests.cs  |  27 ++
+ tools/RiffRind.Probe/RiffRind.Probe.csproj    |   1 +
+ tools/RiffRind.Probe/MidiProbe.cs             |  95 +++++++
+ tools/RiffRind.Probe/Program.cs               |   7 +
+ 24 files changed, 1011 insertions(+), 23 deletions(-)
+ create mode 100644 docs/adr/0025-midi-input.md
+ create mode 100644 docs/spikes/S9-midi-input.md
+ create mode 100644 src/RiffRind.AppCore/Keyboard/MidiDevices.cs
+ create mode 100644 src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj
+ create mode 100644 src/RiffRind.Devices.Midi/Linux/AlsaSeqInput.cs
+ create mode 100644 src/RiffRind.Devices.Midi/Linux/Seq.cs
+ create mode 100644 src/RiffRind.Devices.Midi/MidiInput.cs
+ create mode 100644 src/RiffRind.Devices.Midi/Windows/WinMmInput.cs
+ create mode 100644 src/RiffRind.Music/MidiMessage.cs
+ create mode 100644 tests/RiffRind.AppCore.Tests/MidiDevicesTests.cs
+ create mode 100644 tests/RiffRind.Music.Tests/MidiMessageTests.cs
+ create mode 100644 tools/RiffRind.Probe/MidiProbe.cs
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 2487efa..5913b08 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -34,6 +34,7 @@ NativeAOT library, PipeWire + JACK, WASAPI/ASIO unverified on real Windows), eff
+ VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell and all player screens, detection
+ and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,
+ string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
++**MIDI keyboards** (`Devices.Midi`, ADR 0025, S9) are built on `piano-working`, unmerged; the user's CH345 cable loses note messages (open).
+ **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
+ 
+ **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
+@@ -44,7 +45,7 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
+ `EngineSession`, `ToneService`), `App` (screens draw and word), `Ui`, `Render`, `Audio.Engine*`, `Audio.Devices*`,
+ `Dsp`, `Plugins`, `Formats.*`, `Learn`, `Synth`, `Analysis`. Guitar code is called **Guitar** (bass included), keyboard
+ code **Keyboard**, each in its own namespace and folder per layer; one place per layer asks the kind of instrument
+-(`ChartFactory`, `PartSynth`, AppCore `Instruments`, App `InstrumentUi`).
++(`ChartFactory`, `PartSynth`, AppCore `Instruments`, App `InstrumentUi`). MIDI ports: `Devices.Midi` → AppCore `MidiDevices` → `NoteInputs`.
+ 
+ **Model:** a gear is an instrument on an input (`machine.json`), a profile is a human, a seat is a gear with its
+ profile (seat k = engine input k; `Settings.Roster`). Tones are a named library; song tones and pick/fingers are kept
+diff --git a/RiffRind.slnx b/RiffRind.slnx
+index 2b182c4..4bc21dc 100644
+--- a/RiffRind.slnx
++++ b/RiffRind.slnx
+@@ -8,6 +8,7 @@
+   <Folder Name="/Audio/Devices/">
+     <Project Path="src/RiffRind.Audio.Devices.CoreAudio/RiffRind.Audio.Devices.CoreAudio.csproj" />
+     <Project Path="src/RiffRind.Audio.Devices.Jack/RiffRind.Audio.Devices.Jack.csproj" />
++    <Project Path="src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj" />
+     <Project Path="src/RiffRind.Audio.Devices.PipeWire/RiffRind.Audio.Devices.PipeWire.csproj" />
+     <Project Path="src/RiffRind.Audio.Devices.Windows/RiffRind.Audio.Devices.Windows.csproj" />
+     <Project Path="src/RiffRind.Audio.Devices/RiffRind.Audio.Devices.csproj" />
+diff --git a/docs/PLAN.md b/docs/PLAN.md
+index e27704d..f1197e9 100644
+--- a/docs/PLAN.md
++++ b/docs/PLAN.md
+@@ -238,7 +238,9 @@ riffrind/
+   [ADR 0023](adr/0023-note-sources.md), [S8](spikes/S8-note-source.md)): the instrument, its part, a judge of key
+   events, a sound in the engine (ABI 12: generated inputs and note sources), the view, a demo song, MIDI files, and
+   the computer's keys as a stand-in for the device. Still needed:
+-  - **A MIDI device** (an `INoteDevice`; keyboard.md says what it must do), and then the key-to-sound latency end to end.
++  - **A MIDI device**: built 2026-12-07 ([ADR 0025](adr/0025-midi-input.md), [S9](spikes/S9-midi-input.md)): ALSA
++    sequencer and WinMM, hot-plugging. Still open: the key-to-sound latency end to end, the pedal, CoreMIDI, the
++    user's CH345 cable losing messages.
+   - **In the engine**: events placed inside their block, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), pedal and controllers.
+   - **The keyboard itself**: its lessons, a default tone, event takes. Hands, fingering and a Look page are built
+     (2026-12-03, merged; the user saw the Little Fugue and Für Elise in play: [keyboard-hands.md](keyboard-hands.md); open there:
+diff --git a/docs/adr/0025-midi-input.md b/docs/adr/0025-midi-input.md
+new file mode 100644
+index 0000000..1ae5d5e
+--- /dev/null
++++ b/docs/adr/0025-midi-input.md
+@@ -0,0 +1,27 @@
++# ADR 0025: MIDI devices (ALSA sequencer, WinMM)
++
++- Status: accepted (2026-12-07, planned with the user when a MIDI keyboard arrived), built on `piano-working`.
++  Measured in [S9](../spikes/S9-midi-input.md). It is the device that [keyboard.md](../keyboard.md) left a place for
++  (`INoteDevice`); the sound is [ADR 0023](0023-note-sources.md)'s.
++- Context: a MIDI keyboard's notes have to reach the seat's `NoteInput` with as little delay as the rest of the
++  app, from any port the computer has, and survive the cable being pulled and plugged in again. Dependencies must
++  be permissive.
++
++## Decisions
++
++| Topic | Decision |
++|---|---|
++| Linux: the kernel's sequencer | `/dev/snd/seq` read directly (`Devices.Midi.Linux.Seq`: open, ioctl, read, poll; the struct sizes and request numbers were checked against `asequencer.h` with a C program). Not **libasound**, which is LGPL. Not the **raw MIDI device** (`/dev/snd/midiC*D*`), which one program holds at a time, while the sequencer lets PipeWire's bridge, `aseqdump` and the app read a port together and already decodes the bytes. Not **JACK/PipeWire MIDI** in the engine: it would put the device in the audio callback and the ABI for a gain of under a block, and S9 shows the sequencer's share is microseconds. |
++| One client, one port | The app is the client "RiffRind" with the port "Notes in". An opened device is connected to it, and a thread waits on the sequencer (poll with an eventfd to stop it) and hands each note to its device's sink as it is read (`Monotonic.NowNs()` on arrival). It allocates nothing per event. |
++| Hot-plugging | The client listens to the system's announcements (0:1). A client or port that comes or goes marks the list. `Refresh` (UI thread) reads it again, and AppCore's `MidiDevices` adds and removes `INoteDevice`s in `NoteInputs`, which lets a removed device's keys go. A port that comes back at another address between two looks is followed. |
++| Which ports | Ports that send (read and subscribe-read capability), are not hidden and not the system's, and belong to a device or a program (hardware or application type). The kernel's "Midi Through" is left out. |
++| Ids | `midi:` + the port's name (with its client's name in front when the port's doesn't start with it), with " #2" for a second one of the same name. A gear keeps it. Client numbers change on every replug, names don't. |
++| Windows: WinMM | `midiInOpen` with a function callback, a port's messages decoded by the shared rule. WinMM doesn't announce devices, so the list is read again every 2 s. WinMM gives a port to one program at a time. Checked under Wine 11 only. |
++| macOS | None yet (`NoMidiInput`), like the CoreAudio stub. |
++| One rule for messages | `Music.MidiMessage`: note on, note off, and note on at velocity 0 as a key going up. MIDI files (`Formats.Midi.MidiFile`) and devices both read it. |
++| Pictures | The app opens no MIDI input while it takes screenshots or stills: they show what was asked for, not what is plugged in. |
++
++## Not decided here
++
++The sustain pedal and other controllers (`NoteEvent` has no pedal), MIDI out, notes placed inside their block,
++CoreMIDI.
+diff --git a/docs/history.md b/docs/history.md
+index 1d2b0da..053b986 100644
+--- a/docs/history.md
++++ b/docs/history.md
+@@ -88,3 +88,12 @@ each key's own depth. `docs/keyboard-hands.md` §6 has the cause and the numbers
+ finger past the frame as far as the hand reaches (no hop 12 → 13 → 12), and the fretting hand's fit is turned
+ between the braced and the open hand while the thumb's brace comes or goes (it flipped in one frame).
+ `docs/cleanup-5.md` ("a one-frame jitter") has the trace and the numbers. Seen by the user in play: "Looks great!"
++
++**MIDI keyboards** on `piano-working` (2026-12-07), when the user got a 49-key synth and a USB-MIDI cable: a MIDI
++port is a note device (`Devices.Midi`: Linux reads the kernel's ALSA sequencer without libasound, Windows WinMM,
++macOS none; AppCore `MidiDevices` adds and removes ports as they are plugged in and out; `Music.MidiMessage` is the
++one rule for note messages, shared with the MIDI file reader). [ADR 0025](adr/0025-midi-input.md),
++[S9](spikes/S9-midi-input.md): the sequencer hands a note on in 14 µs median. Checked: tests (a real sequencer
++loopback, hot-plugging), the prove listings unchanged, WinMM under Wine, the user's keys arriving in
++`Probe midi --monitor` (velocity always 90). **Found:** the cable (CH345) or the keyboard loses note messages;
++open. Not yet played in the app by the user.
+diff --git a/docs/keyboard.md b/docs/keyboard.md
+index 86ec8a8..c236a98 100644
+--- a/docs/keyboard.md
++++ b/docs/keyboard.md
+@@ -79,18 +79,22 @@ Who asks what kind of instrument it is stays as ADR 0019 has it: `ChartFactory`,
+ an audio input, a keyboard reports its notes) and `InstrumentUi.ViewsFor` (a keyboard's player sees any part on
+ keys).
+ 
+-### Replacing the computer's keys with a MIDI keyboard
++### MIDI keyboards (2026-12-07, [ADR 0025](adr/0025-midi-input.md), [S9](spikes/S9-midi-input.md))
+ 
+-`PcKeyboard` is the only class that knows what a computer key is. A MIDI port needs:
++A MIDI port is a note device like the computer's keys: Gear → the keyboard gear → "Played on" lists every port
++that is plugged in, by its name. `Devices.Midi` reads them (Linux: the kernel's ALSA sequencer, Windows: WinMM,
++macOS: none yet). AppCore's `MidiDevices` adds a port to `NoteInputs` when it appears and removes it when it goes
++(a seat playing on it lets its keys go and stands up; plugged in again, it plays again without a restart). Notes
++are handed on from the input's thread as they arrive, so they don't wait for a frame, and they play in the menus
++too (there are no letters to give back).
+ 
+-1. A class implementing `INoteDevice` (`Id`, `Label`, `Start(INoteSink)`, `Stop()`) that calls
+-   `sink.Send(NoteEvent.Down(pitch, velocity, timeNs))` and `NoteEvent.Up(...)` from its own thread, with
+-   `Monotonic.NowNs` (or the driver's timestamp on that clock) as the time. One thread at a time per device.
+-2. `app.Notes.Add(device)` when the port appears and `app.Notes.Remove(id)` when it goes. The Gear screen's
+-   "Played on" lists whatever is added; a gear keeps its device's id.
++Hooking up a keyboard with a 5-pin MIDI socket: its **MIDI OUT** goes to the USB cable's plug that feeds the
++computer (usually marked IN; cheap cables label it either way, so swap the plugs if nothing arrives). The other
++plug isn't used. `aseqdump -l` lists the ports, `aseqdump -p <client:port>` shows the notes, and
++`tools/RiffRind.Probe midi --monitor` shows them as the app gets them. A keyboard with its own speaker sounds too:
++turn it down.
+ 
+-Nothing else changes: the sound, the judge, the view and the settings see `NoteEvent`s. A MIDI device doesn't need
+-the capture rule of the computer's keys (it has no letters to give back), so it plays in the menus too.
++`PcKeyboard` is still the only class that knows what a computer key is; a new keyboard gear starts on it.
+ 
+ ### Judging (`KeyEventJudge`)
+ 
+@@ -178,8 +182,11 @@ plays one on the built-in keys into a WAV.
+ - **By hand and by ear**: everything. The feel of the two rows, the voice, its level against a guitar's tone, the
+   view in motion, wait mode on keys.
+ - The computer's keys are read once a frame (the window's event loop), so a note waits up to a frame; a MIDI device
+-  won't.
+-- No MIDI devices; no sustain pedal or controllers; no instrument plugins.
++  doesn't.
++- MIDI: no sustain pedal or controllers, no MIDI out, no CoreMIDI, real Windows unchecked (Wine only). A new
++  keyboard gear starts on the computer's keys even when a MIDI port is there. The user's cable (a CH345) loses
++  messages (S9): open. A gear's missing port shows by its id ("midi:… (missing)").
++- No instrument plugins.
+ - Hands and fingering: built and merged 2026-12-03, seen by the user in two songs ([keyboard-hands.md](keyboard-hands.md), its section 7 for what is open). No keyboard lessons (the context and builder exist); the Learn index skips
+   keyboard parts.
+ - A keyboard seat on the screens made for guitars: the tuner says there is nothing to tune; the setup's latency
+diff --git a/docs/spikes/S9-midi-input.md b/docs/spikes/S9-midi-input.md
+new file mode 100644
+index 0000000..a52a531
+--- /dev/null
++++ b/docs/spikes/S9-midi-input.md
+@@ -0,0 +1,41 @@
++# S9: a MIDI keyboard's notes into the app
++
++Status: **measured** (2026-12-07). Code: `src/RiffRind.Devices.Midi` ([ADR 0025](../adr/0025-midi-input.md)),
++`tools/RiffRind.Probe midi [--monitor] [--loopback N]`.
++
++## Verdict
++
++The sequencer's share of a key's way in is microseconds: from a note written by one client to the app's thread
++holding it, 14 µs median and under 0.7 ms at worst. What follows is S8's (the engine plays an event at the next
++block: 1.46 ms median at 128 frames). The rest of a key's way is the keyboard's own scan, the 31,250 baud wire
++(about 1 ms a note message) and the USB adapter's polling, none of which the app can change.
++
++## Measured
++
++Fedora, kernel 7.2, PipeWire running (its MIDI bridge is a sequencer client too). `Probe midi --loopback 300`: a
++second sequencer client ("RiffRind probe") makes a port, the app's input finds it by its announcement, opens it,
++and 300 notes are written to it at random gaps of 2 to 12 ms. The delay is from just before the write to the
++moment the app's thread has the note (the time it stamps on it).
++
++| Notes | Min | Median | p95 | p99 | Max |
++|---|---|---|---|---|---|
++| 300 | 8 µs | 14 µs | 77 µs | 201 µs | 694 µs |
++
++The thread is an ordinary one (asked for the highest priority, which Linux ignores without privileges); the tail
++is its scheduling. Not worth a real-time thread at this size.
++
++## The user's keyboard
++
++A synth with 49 keys (29 white) on a USB-MIDI cable with a QinHeng **CH345** chip (ALSA card "CH345", port
++"CH345 MIDI 1"). Seen while the user played (`aseqdump`, `Probe midi --monitor`, and under Wine through WinMM):
++- Every note on has **velocity 90**: the keys don't tell how hard they are struck.
++- It sends Active Sensing (ignored).
++- **Messages go missing:** a key goes down three times with no up in between, and some keys go up that never went
++  down. `aseqdump` (ALSA's own decoding) shows the same, so it happens before the app. Open: the raw bytes
++  (`amidi -a -d`) while single keys are played slowly will tell the cable (the CH345 is known to be buggy) from
++  the keyboard. Until it is settled, a key whose up was lost stays down in the app until it is pressed again.
++
++## Not measured
++
++- **Key to sound, end to end**: it needs a microphone at the keys or a loopback of the keyboard's own sound.
++- Real Windows (only Wine).
+diff --git a/src/RiffRind.App/Program.cs b/src/RiffRind.App/Program.cs
+index e72663f..41fa39b 100644
+--- a/src/RiffRind.App/Program.cs
++++ b/src/RiffRind.App/Program.cs
+@@ -40,5 +40,7 @@ else
+ }
+ 
+ // The application without its screens, then the window with the screens.
+-using var app = new AppHost(engine, paths, SongSources.Formats, StandardFormats.Audio, SongSources.RocksmithFolders, engineNote);
++// MIDI keyboards: not while taking pictures (they show what was asked, not what is plugged in).
++var midi = options.TakesPictures ? null : RiffRind.Devices.Midi.MidiInput.Create(out _);
++using var app = new AppHost(engine, paths, SongSources.Formats, StandardFormats.Audio, SongSources.RocksmithFolders, engineNote, midi);
+ AppWindow.Run(app, options);
+diff --git a/src/RiffRind.App/Screens/GearScreen.cs b/src/RiffRind.App/Screens/GearScreen.cs
+index c94ce1a..9923713 100644
+--- a/src/RiffRind.App/Screens/GearScreen.cs
++++ b/src/RiffRind.App/Screens/GearScreen.cs
+@@ -30,6 +30,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
+     // The focused gear as it shows.
+     private Gear? _gearSeen;
+     private IReadOnlyList<DeviceInfo>? _devicesSeen;
++    private int _noteDevicesSeen = -1; // the roster's DevicesVersion: a MIDI keyboard plugged in or out
+     private IReadOnlyList<Seat>? _seatsSeen;
+     private int _toneVersion = -1;
+     private string _focused = "\0", _toneLabel = "", _state = "";
+@@ -49,7 +50,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
+         var seats = settings.Roster.Seats;
+         _selected = Math.Clamp(_selected, 0, Math.Max(0, gears.Count - 1));
+         var gear = gears.Count > 0 ? gears[_selected] : null;
+-        if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || !ReferenceEquals(seats, _seatsSeen)
++        if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || _noteDevicesSeen != settings.Roster.DevicesVersion || !ReferenceEquals(seats, _seatsSeen)
+             || _toneVersion != App.Tones.Library.Version) Describe(gear, gears, seats);
+ 
+         var theme = ui.Theme;
+@@ -118,6 +119,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
+         var devices = App.Engine.Devices;
+         _gearSeen = gear;
+         _devicesSeen = devices;
++        _noteDevicesSeen = settings.Roster.DevicesVersion;
+         _seatsSeen = seats;
+         _toneVersion = App.Tones.Library.Version;
+         _states = [.. gears.Select(g => State(g, seats, devices))];
+diff --git a/src/RiffRind.AppCore/AppHost.cs b/src/RiffRind.AppCore/AppHost.cs
+index b4ce8c8..96f5da2 100644
+--- a/src/RiffRind.AppCore/AppHost.cs
++++ b/src/RiffRind.AppCore/AppHost.cs
+@@ -20,8 +20,9 @@ public sealed class AppHost : IDisposable
+     /// <param name="decoders">The audio decoders the app offers, likewise.</param>
+     /// <param name="foundSongFolders">Song folders the app finds by itself (e.g. a game's install), besides the default and the user's.</param>
+     /// <param name="engineNote">Why the engine isn't the isolated one, or null.</param>
++    /// <param name="midi">The computer's MIDI inputs (owned from here on); null: none.</param>
+     public AppHost(IEngine engine, AppPaths paths, IReadOnlyList<ISongFormat> formats, AudioDecoders decoders,
+-        Func<IEnumerable<string>>? foundSongFolders = null, string? engineNote = null)
++        Func<IEnumerable<string>>? foundSongFolders = null, string? engineNote = null, Devices.Midi.IMidiInput? midi = null)
+     {
+         Paths = paths;
+         Settings = new SettingsStore(paths);
+@@ -42,6 +43,7 @@ public sealed class AppHost : IDisposable
+         Recording = new TakeRecording(Engine, Settings);
+         Audition = new PartAudition(Engine, seat => seat >= 0 && seat < Settings.Roster.Seats.Count ? Settings.Roster.Seats[seat].Gear.Instrument.Kind : null);
+         Notes = new NoteInputs(Settings, engine);
++        Midi = new MidiDevices(midi ?? new Devices.Midi.NoMidiInput(), Notes);
+         Settings.Changed += OnSettingsChanged;
+     }
+ 
+@@ -86,6 +88,8 @@ public sealed class AppHost : IDisposable
+ 
+     /// <summary>The note devices, and the notes of each seat that plays one (a keyboard).</summary>
+     public NoteInputs Notes { get; }
++    /// <summary>The MIDI ports, added to <see cref="Notes"/> as they come and go.</summary>
++    public MidiDevices Midi { get; }
+ 
+     /// <summary>An editor for tone <paramref name="name"/> of the library (the Studio, a plugin's parameters).</summary>
+     public ToneEditor EditTone(string name = "") => new(Tones, Engine.Engine, Paths) { Name = name };
+@@ -214,6 +218,7 @@ public sealed class AppHost : IDisposable
+     /// <summary>Every frame, drawn or not: engine status, plugin upkeep, auditions, saving settings.</summary>
+     public void Update()
+     {
++        Midi.Update();  // the ports that came or went, before their notes are taken
+         Notes.Update(); // first: what was played since the last frame is judged and drawn in this one
+         Engine.Update();
+         SongTones.Update();
+@@ -226,6 +231,7 @@ public sealed class AppHost : IDisposable
+     public void Dispose()
+     {
+         Notes.Dispose();
++        Midi.Dispose(); // after the devices stopped
+         Recording.Dispose();
+         Audition.Dispose();
+         Session.Dispose();
+diff --git a/src/RiffRind.AppCore/RiffRind.AppCore.csproj b/src/RiffRind.AppCore/RiffRind.AppCore.csproj
+index c53e183..ba6a47b 100644
+--- a/src/RiffRind.AppCore/RiffRind.AppCore.csproj
++++ b/src/RiffRind.AppCore/RiffRind.AppCore.csproj
+@@ -5,6 +5,7 @@
+     <InternalsVisibleTo Include="RiffRind.AppCore.Tests" />
+     <ProjectReference Include="../RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+     <ProjectReference Include="../RiffRind.Plugins/RiffRind.Plugins.csproj" />
++    <ProjectReference Include="../RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj" />
+     <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+     <ProjectReference Include="../RiffRind.Charts/RiffRind.Charts.csproj" />
+     <ProjectReference Include="../RiffRind.Play/RiffRind.Play.csproj" />
+diff --git a/src/RiffRind.AppCore/Keyboard/MidiDevices.cs b/src/RiffRind.AppCore/Keyboard/MidiDevices.cs
+new file mode 100644
+index 0000000..14665c4
+--- /dev/null
++++ b/src/RiffRind.AppCore/Keyboard/MidiDevices.cs
+@@ -0,0 +1,41 @@
++using RiffRind.Devices.Midi;
++using RiffRind.Music;
++
++namespace RiffRind.AppCore;
++
++/// <summary>
++/// The computer's MIDI ports as note devices: one is added to <see cref="NoteInputs"/> when it appears and removed
++/// when it goes (a seat playing on it lets its keys go). The UI thread, every frame before <see cref="NoteInputs.Update"/>.
++/// </summary>
++public sealed class MidiDevices(IMidiInput input, NoteInputs notes) : IDisposable
++{
++    /// <summary>A MIDI port, played into a seat while a gear names it.</summary>
++    private sealed class Device(IMidiInput input, MidiPortInfo port) : INoteDevice
++    {
++        public string Id => port.Id;
++        public string? Label => port.Name;
++        public void Start(INoteSink sink) => input.Open(port.Id, sink);
++        public void Stop() => input.Close(port.Id);
++    }
++
++    private readonly HashSet<string> _added = [];
++    private bool _looked;
++
++    public IReadOnlyList<MidiPortInfo> Ports => input.Ports;
++
++    public void Update()
++    {
++        if (!input.Refresh() && _looked) return;
++        _looked = true;
++        var present = input.Ports.Select(p => p.Id).ToHashSet();
++        foreach (var gone in _added.Where(id => !present.Contains(id)).ToList())
++        {
++            notes.Remove(gone);
++            _added.Remove(gone);
++        }
++        foreach (var port in input.Ports)
++            if (_added.Add(port.Id)) notes.Add(new Device(input, port));
++    }
++
++    public void Dispose() => input.Dispose();
++}
+diff --git a/src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj b/src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj
+new file mode 100644
+index 0000000..c4d161a
+--- /dev/null
++++ b/src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj
+@@ -0,0 +1,14 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <!-- MIDI devices played into the app (docs/keyboard.md, ADR 0025): the ports there are, and their notes as NoteEvents.
++       Linux: the kernel's ALSA sequencer directly (no libasound: it is LGPL). Windows: WinMM. macOS: none yet.
++       Not the audio thread: a device's events arrive on a thread of its own. -->
++  <PropertyGroup>
++    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
++  </PropertyGroup>
++  <ItemGroup>
++    <ProjectReference Include="../RiffRind.Music/RiffRind.Music.csproj" />
++    <ProjectReference Include="../RiffRind.Audio.Engine.Abi/RiffRind.Audio.Engine.Abi.csproj" />
++    <InternalsVisibleTo Include="RiffRind.AppCore.Tests" />
++    <InternalsVisibleTo Include="RiffRind.Probe" />
++  </ItemGroup>
++</Project>
+diff --git a/src/RiffRind.Devices.Midi/Linux/AlsaSeqInput.cs b/src/RiffRind.Devices.Midi/Linux/AlsaSeqInput.cs
+new file mode 100644
+index 0000000..bfe0e84
+--- /dev/null
++++ b/src/RiffRind.Devices.Midi/Linux/AlsaSeqInput.cs
+@@ -0,0 +1,141 @@
++using RiffRind.Audio.Engine;
++using RiffRind.Music;
++
++namespace RiffRind.Devices.Midi.Linux;
++
++/// <summary>
++/// MIDI inputs on Linux: one sequencer client ("RiffRind") with one port that the opened devices are connected to.
++/// A thread waits on the sequencer and hands each note to its device's sink the moment it is read. The system's
++/// announcements (a client or port that came or went) mark the list for <see cref="Refresh"/>.
++/// </summary>
++internal sealed class AlsaSeqInput : IMidiInput
++{
++    /// <summary>A port opened: where its notes go.</summary>
++    private sealed record Route(Seq.Address From, string Id, INoteSink Sink);
++
++    private readonly Seq _seq;
++    private readonly Seq.Wake _wake = new();
++    private readonly Seq.Address _in;
++    private readonly Thread _thread;
++    private volatile bool _stopping;
++    private volatile Route[] _routes = []; // replaced whole by the UI thread, read by the input's
++    private int _changed = 1;                // set by the input's thread on an announcement
++    private Dictionary<string, Seq.Address> _addresses = [];
++
++    public AlsaSeqInput()
++    {
++        _seq = new Seq("RiffRind");
++        _in = _seq.CreatePort("Notes in", input: true);
++        _seq.Connect(new Seq.Address(Seq.SystemClient, Seq.AnnouncePort), _in);
++        _thread = new Thread(Listen) { Name = "MIDI in", IsBackground = true, Priority = ThreadPriority.Highest };
++        _thread.Start();
++    }
++
++    public IReadOnlyList<MidiPortInfo> Ports { get; private set; } = [];
++
++    public bool Refresh()
++    {
++        if (Interlocked.Exchange(ref _changed, 0) == 0) return false;
++        var addresses = new Dictionary<string, Seq.Address>();
++        var ports = new List<MidiPortInfo>();
++        var taken = new HashSet<string>();
++        foreach (var port in _seq.Ports())
++        {
++            if (!Playable(port)) continue;
++            var name = port.Name.StartsWith(port.ClientName, StringComparison.Ordinal) ? port.Name : $"{port.ClientName}: {port.Name}";
++            name = MidiInput.Unique(name, taken);
++            var id = MidiInput.IdOf(name);
++            addresses[id] = port.Addr;
++            ports.Add(new MidiPortInfo(id, name));
++        }
++        _addresses = addresses;
++
++        // A port opened that came back at another address (unplugged and plugged in between two looks): follow it.
++        var routes = _routes;
++        for (var i = 0; i < routes.Length; i++)
++        {
++            if (!addresses.TryGetValue(routes[i].Id, out var now) || now.Equals(routes[i].From)) continue;
++            _seq.Disconnect(routes[i].From, _in);
++            if (_seq.Connect(now, _in)) Reroute(routes[i] with { From = now });
++        }
++
++        if (ports.SequenceEqual(Ports)) return false;
++        Ports = ports;
++        return true;
++    }
++
++    /// <summary>
++    /// A port a player plays into: it sends (can be read and subscribed to), isn't hidden, isn't the system's, and is a
++    /// device's or a program's (not the kernel's "Midi Through", which only passes on what others send it).
++    /// </summary>
++    private static bool Playable(Seq.Port port) =>
++        port.Addr.Client != Seq.SystemClient
++        && (port.Capability & (Seq.Caps.Read | Seq.Caps.SubsRead)) == (Seq.Caps.Read | Seq.Caps.SubsRead)
++        && (port.Capability & Seq.Caps.NoExport) == 0
++        && (port.Type & (Seq.PortType.Hardware | Seq.PortType.Application)) != 0;
++
++    public bool Open(string id, INoteSink sink)
++    {
++        if (!_addresses.TryGetValue(id, out var from)) return false;
++        if (_routes.Any(r => r.Id == id)) Close(id);
++        if (!_seq.Connect(from, _in)) return false;
++        _routes = [.. _routes, new Route(from, id, sink)];
++        return true;
++    }
++
++    public void Close(string id)
++    {
++        foreach (var route in _routes.Where(r => r.Id == id)) _seq.Disconnect(route.From, _in);
++        _routes = [.. _routes.Where(r => r.Id != id)];
++    }
++
++    private void Reroute(Route route) => _routes = [.. _routes.Select(r => r.Id == route.Id ? route : r)];
++
++    /// <summary>The input's thread: waits, reads, hands notes on. Allocates nothing per event.</summary>
++    private void Listen()
++    {
++        var buffer = new byte[Seq.EventSize * 256];
++        while (!_stopping)
++        {
++            if (_seq.Wait(_wake) || _stopping) break;
++            int n;
++            while ((n = _seq.Read(buffer)) > 0)
++            {
++                var now = Monotonic.NowNs();
++                for (var at = 0; at + Seq.EventSize <= n; at += Seq.Length(buffer.AsSpan(at)))
++                    Take(buffer.AsSpan(at, Seq.EventSize), now);
++            }
++        }
++    }
++
++    private void Take(ReadOnlySpan<byte> e, long now)
++    {
++        switch (e[0])
++        {
++            case Seq.NoteOn or Seq.NoteOff:
++            {
++                var from = new Seq.Address(e[12], e[13]);
++                var routes = _routes;
++                for (var i = 0; i < routes.Length; i++)
++                {
++                    if (!routes[i].From.Equals(from)) continue;
++                    var status = e[0] == Seq.NoteOn ? MidiMessage.NoteOn : MidiMessage.NoteOff;
++                    if (MidiMessage.ToNoteEvent(status, e[17], e[18], now) is { } note) routes[i].Sink.Send(note);
++                }
++                break;
++            }
++            case Seq.ClientStart or Seq.ClientExit or Seq.ClientChange or Seq.PortStart or Seq.PortExit or Seq.PortChange:
++                Volatile.Write(ref _changed, 1);
++                break;
++        }
++    }
++
++    public void Dispose()
++    {
++        _stopping = true;
++        _wake.Signal();
++        _thread.Join();
++        _seq.Dispose();
++        _wake.Dispose();
++    }
++}
+diff --git a/src/RiffRind.Devices.Midi/Linux/Seq.cs b/src/RiffRind.Devices.Midi/Linux/Seq.cs
+new file mode 100644
+index 0000000..7ece4ae
+--- /dev/null
++++ b/src/RiffRind.Devices.Midi/Linux/Seq.cs
+@@ -0,0 +1,241 @@
++using System.Runtime.InteropServices;
++using System.Text;
++
++namespace RiffRind.Devices.Midi.Linux;
++
++/// <summary>
++/// A client of the kernel's ALSA sequencer, through <c>/dev/snd/seq</c> itself (include/uapi/sound/asequencer.h; the
++/// sizes and request numbers were checked against the header with a C program). Not libasound: it is LGPL, and the
++/// few calls needed are the kernel's stable ABI. The sequencer lets every client read a port at once (PipeWire's
++/// bridge, aseqdump, us), unlike the raw MIDI device, which one program holds.
++/// </summary>
++internal sealed unsafe partial class Seq : IDisposable
++{
++    public const int EventSize = 28;
++
++    // Event types (snd_seq_event.type).
++    public const byte NoteOn = 6, NoteOff = 7, ClientStart = 60, ClientExit = 61, ClientChange = 62,
++        PortStart = 63, PortExit = 64, PortChange = 65;
++
++    // snd_seq_event.flags: how long the event is.
++    private const byte LengthMask = 0x0C, LengthVariable = 0x04;
++    private const uint ExtMask = 0xC0000000;
++
++    public const byte QueueDirect = 253, AddressSubscribers = 254;
++    public const byte SystemClient = 0, AnnouncePort = 1;
++
++    [Flags]
++    public enum Caps : uint { Read = 0x1, Write = 0x2, SubsRead = 0x20, SubsWrite = 0x40, NoExport = 0x80 }
++
++    [Flags]
++    public enum PortType : uint { MidiGeneric = 0x2, Hardware = 0x10000, Software = 0x20000, Port = 0x80000, Application = 0x100000 }
++
++    // ioctl requests ('S').
++    private const nuint ClientIdRequest = 0x80045301, GetClientInfo = 0xc0bc5310, SetClientInfo = 0x40bc5311,
++        CreatePortRequest = 0xc0a85320, SubscribePort = 0x40505330, UnsubscribePort = 0x40505331,
++        QueryNextClient = 0xc0bc5351, QueryNextPort = 0xc0a85352;
++
++    [StructLayout(LayoutKind.Sequential)]
++    public readonly record struct Address(byte Client, byte Port);
++
++    [StructLayout(LayoutKind.Explicit, Size = 188)]
++    private struct ClientInfo
++    {
++        [FieldOffset(0)] public int Client;
++        [FieldOffset(4)] public int Type;
++        [FieldOffset(8)] public fixed byte Name[64];
++    }
++
++    [StructLayout(LayoutKind.Explicit, Size = 168)]
++    private struct PortInfo
++    {
++        [FieldOffset(0)] public Address Addr;
++        [FieldOffset(2)] public fixed byte Name[64];
++        [FieldOffset(68)] public Caps Capability;
++        [FieldOffset(72)] public PortType Type;
++        [FieldOffset(76)] public int MidiChannels;
++    }
++
++    [StructLayout(LayoutKind.Explicit, Size = 80)]
++    private struct Subscription
++    {
++        [FieldOffset(0)] public Address Sender;
++        [FieldOffset(2)] public Address Dest;
++    }
++
++    private const int OpenReadWrite = 0x2, OpenNonBlocking = 0x800, OpenCloseOnExec = 0x80000;
++    private const short PollIn = 0x1;
++    private const int Again = 11, Interrupted = 4;
++
++    [StructLayout(LayoutKind.Sequential)]
++    private struct PollFd { public int Fd; public short Events, Revents; }
++
++    [LibraryImport("libc", EntryPoint = "open", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
++    private static partial int SysOpen(string path, int flags);
++    [LibraryImport("libc", EntryPoint = "close")] private static partial int SysClose(int fd);
++    [LibraryImport("libc", EntryPoint = "read", SetLastError = true)] private static partial nint SysRead(int fd, byte* buffer, nuint count);
++    [LibraryImport("libc", EntryPoint = "write", SetLastError = true)] private static partial nint SysWrite(int fd, byte* buffer, nuint count);
++    // ioctl is variadic; one pointer argument goes where a fixed one would on x86-64 and arm64 Linux.
++    [LibraryImport("libc", EntryPoint = "ioctl", SetLastError = true)] private static partial int SysIoctl(int fd, nuint request, void* arg);
++    [LibraryImport("libc", EntryPoint = "poll", SetLastError = true)] private static partial int SysPoll(PollFd* fds, nuint count, int timeoutMs);
++    [LibraryImport("libc", EntryPoint = "eventfd", SetLastError = true)] private static partial int SysEventFd(uint initial, int flags);
++
++    private readonly int _fd;
++
++    /// <summary>A new client named <paramref name="name"/>. Throws <see cref="IOException"/> when there is no sequencer.</summary>
++    public Seq(string name)
++    {
++        _fd = SysOpen("/dev/snd/seq", OpenReadWrite | OpenNonBlocking | OpenCloseOnExec);
++        if (_fd < 0) throw new IOException($"the ALSA sequencer (/dev/snd/seq) didn't open: errno {Marshal.GetLastPInvokeError()}");
++        int id;
++        Check(SysIoctl(_fd, ClientIdRequest, &id), "client id");
++        Client = (byte)id;
++        var info = new ClientInfo { Client = id };
++        Check(SysIoctl(_fd, GetClientInfo, &info), "client info");
++        Write(info.Name, 64, name);
++        Check(SysIoctl(_fd, SetClientInfo, &info), "client name");
++    }
++
++    public byte Client { get; }
++
++    /// <summary>A port of ours: one others write into (<paramref name="input"/>) or one others read from.</summary>
++    public Address CreatePort(string name, bool input)
++    {
++        var info = new PortInfo
++        {
++            Addr = new Address(Client, 0),
++            Capability = input ? Caps.Write | Caps.SubsWrite : Caps.Read | Caps.SubsRead,
++            Type = PortType.MidiGeneric | PortType.Application,
++            MidiChannels = 16,
++        };
++        Write(info.Name, 64, name);
++        Check(SysIoctl(_fd, CreatePortRequest, &info), "create port");
++        return info.Addr;
++    }
++
++    /// <summary>What <paramref name="sender"/> sends arrives at <paramref name="dest"/>. False: it can't (gone, refused).</summary>
++    public bool Connect(Address sender, Address dest)
++    {
++        var s = new Subscription { Sender = sender, Dest = dest };
++        return SysIoctl(_fd, SubscribePort, &s) == 0;
++    }
++
++    public bool Disconnect(Address sender, Address dest)
++    {
++        var s = new Subscription { Sender = sender, Dest = dest };
++        return SysIoctl(_fd, UnsubscribePort, &s) == 0;
++    }
++
++    public readonly record struct Port(Address Addr, string ClientName, string Name, Caps Capability, PortType Type);
++
++    /// <summary>Every port of every client but this one.</summary>
++    public List<Port> Ports()
++    {
++        var ports = new List<Port>();
++        var client = new ClientInfo { Client = -1 };
++        while (SysIoctl(_fd, QueryNextClient, &client) == 0)
++        {
++            if (client.Client != Client)
++            {
++                var clientName = Read(client.Name, 64);
++                // (port 255 is "before the first": the kernel counts on from there)
++                var port = new PortInfo { Addr = new Address((byte)client.Client, 255) };
++                while (SysIoctl(_fd, QueryNextPort, &port) == 0)
++                    ports.Add(new Port(port.Addr, clientName, Read(port.Name, 64), port.Capability, port.Type));
++            }
++        }
++        return ports;
++    }
++
++    /// <summary>A note from one of our ports to whoever reads it (tests and the probe play with it).</summary>
++    public void SendNote(Address from, int key, int velocity, bool on, int channel = 0)
++    {
++        var e = stackalloc byte[EventSize];
++        new Span<byte>(e, EventSize).Clear();
++        e[0] = on ? NoteOn : NoteOff;
++        e[3] = QueueDirect;
++        e[12] = from.Client;
++        e[13] = from.Port;
++        e[14] = AddressSubscribers;
++        e[16] = (byte)channel;
++        e[17] = (byte)key;
++        e[18] = (byte)velocity;
++        if (SysWrite(_fd, e, EventSize) != EventSize) throw new IOException($"a sequencer event wasn't written: errno {Marshal.GetLastPInvokeError()}");
++    }
++
++    /// <summary>
++    /// Reads what has arrived into <paramref name="buffer"/> (whole events; nothing waits). Returns the bytes read; 0 when
++    /// there is nothing.
++    /// </summary>
++    public int Read(Span<byte> buffer)
++    {
++        fixed (byte* b = buffer)
++        {
++            var n = SysRead(_fd, b, (nuint)buffer.Length);
++            if (n >= 0) return (int)n;
++            var errno = Marshal.GetLastPInvokeError();
++            if (errno is Again or Interrupted) return 0;
++            throw new IOException($"the sequencer wasn't read: errno {errno}");
++        }
++    }
++
++    /// <summary>How many bytes the event at <paramref name="e"/> takes in what was read (a variable one carries its data after it).</summary>
++    public static int Length(ReadOnlySpan<byte> e)
++    {
++        if ((e[1] & LengthMask) != LengthVariable) return EventSize;
++        var length = BitConverter.ToUInt32(e[16..]) & ~ExtMask;
++        return EventSize + (int)((length + EventSize - 1) / EventSize * EventSize);
++    }
++
++    /// <summary>Waits until the sequencer has something to read or <paramref name="wake"/> is signalled. True: woken.</summary>
++    public bool Wait(Wake wake)
++    {
++        var fds = stackalloc PollFd[2];
++        fds[0] = new PollFd { Fd = _fd, Events = PollIn };
++        fds[1] = new PollFd { Fd = wake.Fd, Events = PollIn };
++        var n = SysPoll(fds, 2, -1);
++        return n > 0 && (fds[1].Revents & PollIn) != 0;
++    }
++
++    /// <summary>An eventfd that ends a <see cref="Wait"/>.</summary>
++    public sealed class Wake : IDisposable
++    {
++        public Wake()
++        {
++            Fd = SysEventFd(0, OpenNonBlocking | OpenCloseOnExec);
++            if (Fd < 0) throw new IOException($"eventfd failed: errno {Marshal.GetLastPInvokeError()}");
++        }
++
++        public int Fd { get; }
++
++        public void Signal()
++        {
++            ulong one = 1;
++            SysWrite(Fd, (byte*)&one, sizeof(ulong));
++        }
++
++        public void Dispose() => SysClose(Fd);
++    }
++
++    public void Dispose() => SysClose(_fd);
++
++    private static void Check(int result, string what)
++    {
++        if (result < 0) throw new IOException($"sequencer {what} failed: errno {Marshal.GetLastPInvokeError()}");
++    }
++
++    private static void Write(byte* field, int size, string text)
++    {
++        var target = new Span<byte>(field, size);
++        target.Clear();
++        var bytes = Encoding.UTF8.GetBytes(text);
++        bytes.AsSpan(0, Math.Min(bytes.Length, size - 1)).CopyTo(target);
++    }
++
++    private static string Read(byte* field, int size)
++    {
++        var span = new ReadOnlySpan<byte>(field, size);
++        var end = span.IndexOf((byte)0);
++        return Encoding.UTF8.GetString(end < 0 ? span : span[..end]).Trim();
++    }
++}
+diff --git a/src/RiffRind.Devices.Midi/MidiInput.cs b/src/RiffRind.Devices.Midi/MidiInput.cs
+new file mode 100644
+index 0000000..0f8c356
+--- /dev/null
++++ b/src/RiffRind.Devices.Midi/MidiInput.cs
+@@ -0,0 +1,71 @@
++using RiffRind.Devices.Midi.Linux;
++using RiffRind.Devices.Midi.Windows;
++using RiffRind.Music;
++
++namespace RiffRind.Devices.Midi;
++
++/// <summary>A MIDI port that can be played into the app.</summary>
++/// <param name="Id">What a gear keeps to find it again: the same after the cable is plugged in again.</param>
++/// <param name="Name">The port's own name, as the screens show it.</param>
++public sealed record MidiPortInfo(string Id, string Name);
++
++/// <summary>
++/// The computer's MIDI inputs: which ports there are, and the notes of the ones opened. <see cref="Refresh"/>,
++/// <see cref="Open"/> and <see cref="Close"/> are the UI thread's; an opened port's notes go to its sink from the
++/// input's own thread, as soon as they arrive.
++/// </summary>
++public interface IMidiInput : IDisposable
++{
++    /// <summary>The ports there are, as of the last <see cref="Refresh"/>.</summary>
++    IReadOnlyList<MidiPortInfo> Ports { get; }
++
++    /// <summary>Looks again when a port may have come or gone. True when <see cref="Ports"/> changed.</summary>
++    bool Refresh();
++
++    /// <summary>From now on the port's notes go to <paramref name="sink"/>. False: it isn't there or can't be opened.</summary>
++    bool Open(string id, INoteSink sink);
++
++    void Close(string id);
++}
++
++public static class MidiInput
++{
++    /// <summary>The computer's MIDI inputs; none (and why, in <paramref name="error"/>) where they can't be read.</summary>
++    public static IMidiInput Create(out string? error)
++    {
++        error = null;
++        try
++        {
++            if (OperatingSystem.IsLinux()) return new AlsaSeqInput();
++            if (OperatingSystem.IsWindows()) return new WinMmInput();
++            error = "MIDI devices aren't read on this system yet";
++        }
++        catch (Exception e) when (e is IOException or DllNotFoundException or EntryPointNotFoundException)
++        {
++            error = e.Message;
++        }
++        return new NoMidiInput();
++    }
++
++    /// <summary>A port's id from its name (and its client's, where ports have one).</summary>
++    internal static string IdOf(string name) => "midi:" + name;
++
++    /// <summary>Names made unique the way ids are (a second cable of the same kind is "… #2").</summary>
++    internal static string Unique(string name, ICollection<string> taken)
++    {
++        var unique = name;
++        for (var n = 2; taken.Contains(unique); n++) unique = $"{name} #{n}";
++        taken.Add(unique);
++        return unique;
++    }
++}
++
++/// <summary>No MIDI inputs (a system they aren't read on, or one that wouldn't open).</summary>
++public sealed class NoMidiInput : IMidiInput
++{
++    public IReadOnlyList<MidiPortInfo> Ports => [];
++    public bool Refresh() => false;
++    public bool Open(string id, INoteSink sink) => false;
++    public void Close(string id) { }
++    public void Dispose() { }
++}
+diff --git a/src/RiffRind.Devices.Midi/Windows/WinMmInput.cs b/src/RiffRind.Devices.Midi/Windows/WinMmInput.cs
+new file mode 100644
+index 0000000..eb996c4
+--- /dev/null
++++ b/src/RiffRind.Devices.Midi/Windows/WinMmInput.cs
+@@ -0,0 +1,115 @@
++using System.Runtime.InteropServices;
++using System.Runtime.Versioning;
++using RiffRind.Audio.Engine;
++using RiffRind.Music;
++
++namespace RiffRind.Devices.Midi.Windows;
++
++/// <summary>
++/// MIDI inputs on Windows: WinMM's, each opened port calling back on WinMM's thread with every message. WinMM doesn't
++/// say when a device comes or goes, so <see cref="Refresh"/> looks every <see cref="LookEvery"/>. A port another
++/// program has open can't be opened (WinMM gives a port to one program).
++/// </summary>
++[SupportedOSPlatform("windows")]
++internal sealed unsafe partial class WinMmInput : IMidiInput
++{
++    private static readonly long LookEvery = 2_000_000_000; // ns
++
++    /// <summary>An opened port: its handle and where its notes go (WinMM's callback finds it by its GC handle).</summary>
++    private sealed class Opened(INoteSink sink)
++    {
++        public readonly INoteSink Sink = sink;
++        public nint Handle;
++        public GCHandle Self;
++    }
++
++    private readonly Dictionary<string, Opened> _opened = [];
++    private Dictionary<string, uint> _numbers = [];
++    private long? _lookedAt;
++
++    public IReadOnlyList<MidiPortInfo> Ports { get; private set; } = [];
++
++    public bool Refresh()
++    {
++        var now = Monotonic.NowNs();
++        if (now - _lookedAt < LookEvery) return false; // (never looked: null, so it looks)
++        _lookedAt = now;
++        var numbers = new Dictionary<string, uint>();
++        var ports = new List<MidiPortInfo>();
++        var taken = new HashSet<string>();
++        var count = midiInGetNumDevs();
++        for (uint i = 0; i < count; i++)
++        {
++            InCaps caps;
++            if (midiInGetDevCapsW(i, &caps, (uint)sizeof(InCaps)) != 0) continue;
++            var name = MidiInput.Unique(new string(caps.Name).TrimEnd('\0').Trim(), taken);
++            var id = MidiInput.IdOf(name);
++            numbers[id] = i;
++            ports.Add(new MidiPortInfo(id, name));
++        }
++        _numbers = numbers;
++        if (ports.SequenceEqual(Ports)) return false;
++        Ports = ports;
++        return true;
++    }
++
++    public bool Open(string id, INoteSink sink)
++    {
++        Close(id);
++        if (!_numbers.TryGetValue(id, out var number)) return false;
++        var opened = new Opened(sink);
++        opened.Self = GCHandle.Alloc(opened);
++        if (midiInOpen(out opened.Handle, number, (nint)(delegate* unmanaged<nint, uint, nint, nint, nint, void>)&OnMessage,
++                GCHandle.ToIntPtr(opened.Self), CallbackFunction) != 0)
++        {
++            opened.Self.Free();
++            return false;
++        }
++        midiInStart(opened.Handle);
++        _opened[id] = opened;
++        return true;
++    }
++
++    public void Close(string id)
++    {
++        if (!_opened.Remove(id, out var opened)) return;
++        midiInStop(opened.Handle);
++        midiInReset(opened.Handle);
++        midiInClose(opened.Handle);
++        opened.Self.Free();
++    }
++
++    public void Dispose()
++    {
++        foreach (var id in _opened.Keys.ToList()) Close(id);
++    }
++
++    [UnmanagedCallersOnly]
++    private static void OnMessage(nint handle, uint message, nint instance, nint param1, nint param2)
++    {
++        if (message != MimData || instance == 0) return;
++        if (GCHandle.FromIntPtr(instance).Target is not Opened opened) return;
++        var data = (uint)param1;
++        if (MidiMessage.ToNoteEvent((int)(data & 0xFF), (int)((data >> 8) & 0x7F), (int)((data >> 16) & 0x7F), Monotonic.NowNs()) is { } note)
++            opened.Sink.Send(note);
++    }
++
++    private const uint CallbackFunction = 0x00030000, MimData = 0x3C3;
++
++    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
++    private struct InCaps
++    {
++        public ushort Manufacturer, Product;
++        public uint DriverVersion;
++        public fixed char Name[32];
++        public uint Support;
++    }
++
++    [LibraryImport("winmm.dll")] private static partial uint midiInGetNumDevs();
++    [LibraryImport("winmm.dll")] private static partial uint midiInGetDevCapsW(nuint device, InCaps* caps, uint size);
++    [LibraryImport("winmm.dll")] private static partial uint midiInOpen(out nint handle, uint device, nint callback, nint instance, uint flags);
++    [LibraryImport("winmm.dll")] private static partial uint midiInStart(nint handle);
++    [LibraryImport("winmm.dll")] private static partial uint midiInStop(nint handle);
++    [LibraryImport("winmm.dll")] private static partial uint midiInReset(nint handle);
++    [LibraryImport("winmm.dll")] private static partial uint midiInClose(nint handle);
++}
+diff --git a/src/RiffRind.Formats.Midi/MidiFile.cs b/src/RiffRind.Formats.Midi/MidiFile.cs
+index 62a3d14..ca40804 100644
+--- a/src/RiffRind.Formats.Midi/MidiFile.cs
++++ b/src/RiffRind.Formats.Midi/MidiFile.cs
+@@ -1,5 +1,6 @@
+ using System.Text;
+ using RiffRind.Songs;
++using RiffRind.Music;
+ 
+ namespace RiffRind.Formats.Midi;
+ 
+@@ -56,14 +57,13 @@ public sealed class MidiFile
+                         break;
+                     default:
+                     {
+-                        var kind = status & 0xF0;
+-                        var channel = status & 0x0F;
++                        var kind = MidiMessage.Kind(status);
++                        var channel = MidiMessage.Channel(status);
+                         var d1 = r.Byte();
+-                        var d2 = kind is 0xC0 or 0xD0 ? (byte)0 : r.Byte();
+-                        if (kind == 0x90 && d2 > 0) track.Events.Add(new MidiNote(tick, true, channel, d1, d2));
+-                        else if (kind == 0x80 || kind == 0x90) track.Events.Add(new MidiNote(tick, false, channel, d1, d2));
+-                        else if (kind == 0xC0) track.Programs.Add(new MidiProgram(tick, channel, d1));
+-                        else if (kind == 0xB0 && d1 == MidiControl.Sustain) track.Controls.Add(new MidiControl(tick, channel, d1, d2));
++                        var d2 = MidiMessage.HasOneDataByte(kind) ? (byte)0 : r.Byte();
++                        if (MidiMessage.IsKeyDown(status, d2) is { } down) track.Events.Add(new MidiNote(tick, down, channel, d1, d2));
++                        else if (kind == MidiMessage.Program) track.Programs.Add(new MidiProgram(tick, channel, d1));
++                        else if (kind == MidiMessage.Control && d1 == MidiControl.Sustain) track.Controls.Add(new MidiControl(tick, channel, d1, d2));
+                         break;
+                     }
+                 }
+diff --git a/src/RiffRind.Music/MidiMessage.cs b/src/RiffRind.Music/MidiMessage.cs
+new file mode 100644
+index 0000000..be35f62
+--- /dev/null
++++ b/src/RiffRind.Music/MidiMessage.cs
+@@ -0,0 +1,34 @@
++namespace RiffRind.Music;
++
++/// <summary>
++/// What a MIDI channel message's status says, the one place it is read: a file's events (Formats.Midi) and a device's
++/// (Devices.Midi) both ask here, so "note on with velocity 0 is a note off" is one rule.
++/// </summary>
++public static class MidiMessage
++{
++    public const int NoteOff = 0x80, NoteOn = 0x90, Control = 0xB0, Program = 0xC0, ChannelPressure = 0xD0;
++
++    /// <summary>The kind of a channel message (its status without the channel).</summary>
++    public static int Kind(int status) => status & 0xF0;
++
++    public static int Channel(int status) => status & 0x0F;
++
++    /// <summary>Whether a message of this kind has one data byte instead of two.</summary>
++    public static bool HasOneDataByte(int kind) => kind is Program or ChannelPressure;
++
++    /// <summary>A key going down (true), up (false), or not a note at all (null).</summary>
++    public static bool? IsKeyDown(int status, int velocity) => Kind(status) switch
++    {
++        NoteOn => velocity > 0,
++        NoteOff => false,
++        _ => null,
++    };
++
++    /// <summary>The note event a message is, or null when it isn't a note (the channel doesn't matter).</summary>
++    public static NoteEvent? ToNoteEvent(int status, int key, int velocity, long timeNs) => IsKeyDown(status, velocity) switch
++    {
++        true => NoteEvent.Down(key & 0x7F, velocity, timeNs),
++        false => NoteEvent.Up(key & 0x7F, timeNs),
++        null => null,
++    };
++}
+diff --git a/tests/RiffRind.AppCore.Tests/MidiDevicesTests.cs b/tests/RiffRind.AppCore.Tests/MidiDevicesTests.cs
+new file mode 100644
+index 0000000..1516662
+--- /dev/null
++++ b/tests/RiffRind.AppCore.Tests/MidiDevicesTests.cs
+@@ -0,0 +1,102 @@
++using RiffRind.AppCore;
++using RiffRind.Devices.Midi;
++using RiffRind.Devices.Midi.Linux;
++using RiffRind.Music;
++
++namespace RiffRind.AppCore.Tests;
++
++public sealed class MidiDevicesTests
++{
++    private readonly AppPaths _paths = new(Path.Combine(Path.GetTempPath(), "riffrind-tests-" + Guid.NewGuid().ToString("N"), "sub"));
++
++    /// <summary>MIDI inputs a test plugs in and out.</summary>
++    private sealed class FakeInput : IMidiInput
++    {
++        private bool _changed = true;
++        public readonly Dictionary<string, INoteSink> Opened = [];
++        public IReadOnlyList<MidiPortInfo> Ports { get; private set; } = [];
++        public void Plug(params MidiPortInfo[] ports) { Ports = ports; _changed = true; }
++        public bool Refresh() { var c = _changed; _changed = false; return c; }
++        public bool Open(string id, INoteSink sink) { if (Ports.All(p => p.Id != id)) return false; Opened[id] = sink; return true; }
++        public void Close(string id) => Opened.Remove(id);
++        public void Dispose() { }
++    }
++
++    private sealed class Heard : INoteSink
++    {
++        public readonly List<NoteEvent> Events = [];
++        public void Send(in NoteEvent e) { lock (Events) Events.Add(e); }
++    }
++
++    private static readonly MidiPortInfo Cable = new("midi:CH345 MIDI 1", "CH345 MIDI 1");
++
++    private static void KeyboardOn(SettingsStore store, string device)
++    {
++        var gear = Instruments.Of(Instrument.Keyboard).NewGear(Instrument.Keyboard).OnDevice(device) with { Id = "keys", Name = "Keyboard" };
++        store.Set(store.Machine with { Gears = [gear] });
++    }
++
++    [Fact]
++    public void A_port_plugged_in_plays_into_its_gear_and_unplugged_lets_its_keys_go()
++    {
++        var store = new SettingsStore(_paths);
++        var notes = new NoteInputs(store);
++        var input = new FakeInput();
++        var midi = new MidiDevices(input, notes);
++        KeyboardOn(store, Cable.Id);
++        void Frame() { midi.Update(); notes.Update(); }
++
++        Frame();
++        Assert.Empty(store.Roster.Seats); // nothing plugged in
++        input.Plug(Cable);
++        Frame();
++        Assert.Single(store.Roster.Seats);
++        Assert.Equal("CH345 MIDI 1", Assert.Single(notes.Devices).Label);
++        var judge = new Heard();
++        notes.Of(0).Add(judge);
++        input.Opened[Cable.Id].Send(NoteEvent.Down(48, 90, 1));
++        Frame();
++        Assert.True(notes.Of(0).Keys.IsDown(48));
++
++        input.Plug(); // pulled out with the key down
++        Frame();
++        Assert.Empty(store.Roster.Seats);
++        Assert.Empty(input.Opened);
++        Assert.False(notes.Of(0).Keys.IsDown(48));
++        Assert.Contains(judge.Events, e => e is { Pitch: 48, On: false });
++
++        input.Plug(Cable); // and back: it plays again
++        Frame();
++        Assert.Single(store.Roster.Seats);
++        Assert.True(input.Opened.ContainsKey(Cable.Id));
++    }
++
++    [Fact]
++    public void Notes_from_a_sequencer_port_arrive_and_the_port_comes_and_goes()
++    {
++        if (!OperatingSystem.IsLinux() || !File.Exists("/dev/snd/seq")) return; // (Linux with ALSA only)
++        using var input = new AlsaSeqInput();
++        IReadOnlyList<MidiPortInfo> WaitFor(Func<IReadOnlyList<MidiPortInfo>, bool> done)
++        {
++            for (var i = 0; i < 200 && !done(input.Ports); i++) { Thread.Sleep(5); input.Refresh(); }
++            return input.Ports;
++        }
++        var name = "Test keys " + Guid.NewGuid().ToString("N")[..6];
++        var heard = new Heard();
++        using (var keys = new Seq("RiffRind test"))
++        {
++            var from = keys.CreatePort(name, input: false);
++            var port = Assert.Single(WaitFor(p => p.Any(x => x.Name.Contains(name))), p => p.Name.Contains(name));
++            Assert.Equal($"RiffRind test: {name}", port.Name);
++            Assert.True(input.Open(port.Id, heard));
++            keys.SendNote(from, 60, 100, on: true, channel: 3);
++            keys.SendNote(from, 60, 0, on: true);  // a note on at velocity 0 lets it go
++            keys.SendNote(from, 62, 1, on: true);
++            keys.SendNote(from, 62, 64, on: false);
++            for (var i = 0; i < 200 && heard.Events.Count < 4; i++) Thread.Sleep(5);
++            lock (heard.Events)
++                Assert.Equal([(60, 100), (60, 0), (62, 1), (62, 0)], heard.Events.Select(e => (e.Pitch, e.Velocity)));
++        }
++        Assert.DoesNotContain(WaitFor(p => p.All(x => !x.Name.Contains(name))), p => p.Name.Contains(name));
++    }
++}
+diff --git a/tests/RiffRind.Music.Tests/MidiMessageTests.cs b/tests/RiffRind.Music.Tests/MidiMessageTests.cs
+new file mode 100644
+index 0000000..3c49489
+--- /dev/null
++++ b/tests/RiffRind.Music.Tests/MidiMessageTests.cs
+@@ -0,0 +1,27 @@
++using RiffRind.Music;
++
++namespace RiffRind.Music.Tests;
++
++public sealed class MidiMessageTests
++{
++    [Theory]
++    [InlineData(0x90, 60, 100, true)]
++    [InlineData(0x9F, 60, 1, true)]    // any channel
++    [InlineData(0x90, 60, 0, false)]   // note on with velocity 0 is a key going up
++    [InlineData(0x80, 60, 64, false)]
++    [InlineData(0x8A, 60, 0, false)]
++    public void Note_messages_are_keys_going_down_or_up(int status, int key, int velocity, bool down)
++    {
++        var e = MidiMessage.ToNoteEvent(status, key, velocity, 123);
++        Assert.NotNull(e);
++        Assert.Equal((key, down, 123L), (e.Value.Pitch, e.Value.On, e.Value.TimeNs));
++        if (down) Assert.Equal(velocity, e.Value.Velocity);
++    }
++
++    [Theory]
++    [InlineData(0xB0, 64, 127)] // the sustain pedal (not read yet)
++    [InlineData(0xC0, 5, 0)]
++    [InlineData(0xE0, 0, 64)]
++    [InlineData(0xA0, 60, 30)]
++    public void Other_messages_are_not_notes(int status, int d1, int d2) => Assert.Null(MidiMessage.ToNoteEvent(status, d1, d2, 0));
++}
+diff --git a/tools/RiffRind.Probe/RiffRind.Probe.csproj b/tools/RiffRind.Probe/RiffRind.Probe.csproj
+index 652f5fa..8fabbab 100644
+--- a/tools/RiffRind.Probe/RiffRind.Probe.csproj
++++ b/tools/RiffRind.Probe/RiffRind.Probe.csproj
+@@ -11,5 +11,6 @@
+     <ProjectReference Include="../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
+     <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+     <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
++    <ProjectReference Include="../../src/RiffRind.Devices.Midi/RiffRind.Devices.Midi.csproj" />
+   </ItemGroup>
+ </Project>
+diff --git a/tools/RiffRind.Probe/MidiProbe.cs b/tools/RiffRind.Probe/MidiProbe.cs
+new file mode 100644
+index 0000000..f8edfa8
+--- /dev/null
++++ b/tools/RiffRind.Probe/MidiProbe.cs
+@@ -0,0 +1,95 @@
++using RiffRind.Audio.Engine;
++using RiffRind.Devices.Midi;
++using RiffRind.Devices.Midi.Linux;
++using RiffRind.Music;
++
++/// <summary>
++/// rrprobe midi [--monitor] [--loopback N]: the MIDI ports there are; with --monitor, the notes played on them as
++/// they arrive; with --loopback, N notes sent from a port of the probe's own to the app's input, timed (Linux: the
++/// sequencer's share of a key's way in, docs/spikes/S9-midi-input.md).
++/// </summary>
++internal static class MidiProbe
++{
++    private sealed class Printer(string port) : INoteSink
++    {
++        private long _last;
++        public void Send(in NoteEvent e)
++        {
++            var gap = _last == 0 ? 0 : (e.TimeNs - _last) / 1e6;
++            _last = e.TimeNs;
++            Console.WriteLine($"{e.TimeNs / 1e9,12:F4} s  (+{gap,8:F1} ms)  {port}  {(e.On ? "down" : "up  ")}  {e.Pitch,3} {PitchName(e.Pitch),-4} velocity {e.Velocity}");
++        }
++    }
++
++    private sealed class Timer : INoteSink
++    {
++        public long Sent;
++        public readonly List<double> Delays = [];
++        public readonly ManualResetEventSlim Arrived = new();
++        public void Send(in NoteEvent e)
++        {
++            if (!e.On) return;
++            Delays.Add((e.TimeNs - Volatile.Read(ref Sent)) / 1e3);
++            Arrived.Set();
++        }
++    }
++
++    private static readonly string[] Names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
++    private static string PitchName(int pitch) => Names[pitch % 12] + (pitch / 12 - 1);
++
++    public static void Run(List<string> a)
++    {
++        using var input = MidiInput.Create(out var error);
++        if (error is not null) Console.WriteLine($"no MIDI: {error}");
++        input.Refresh();
++        Console.WriteLine($"{input.Ports.Count} MIDI port(s):");
++        foreach (var p in input.Ports) Console.WriteLine($"  {p.Id,-40} {p.Name}");
++
++        var loop = a.IndexOf("--loopback");
++        if (loop >= 0)
++        {
++            Loopback(input, loop + 1 < a.Count && int.TryParse(a[loop + 1], out var n) ? n : 200);
++            return;
++        }
++        if (!a.Contains("--monitor")) return;
++
++        Console.WriteLine("Play (Ctrl+C ends). Ports that come later are opened as they appear.");
++        var opened = new HashSet<string>();
++        using var done = new ManualResetEventSlim();
++        Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.Set(); };
++        while (!done.Wait(100))
++        {
++            if (input.Refresh()) Console.WriteLine($"ports now: {string.Join(", ", input.Ports.Select(p => p.Name))}");
++            foreach (var p in input.Ports)
++                if (opened.Add(p.Id)) Console.WriteLine(input.Open(p.Id, new Printer(p.Name)) ? $"listening to {p.Name}" : $"{p.Name} didn't open");
++            opened.IntersectWith(input.Ports.Select(p => p.Id));
++        }
++    }
++
++    private static void Loopback(IMidiInput input, int notes)
++    {
++        if (!OperatingSystem.IsLinux()) { Console.WriteLine("--loopback is Linux's (the sequencer)"); return; }
++        using var keys = new Seq("RiffRind probe");
++        var from = keys.CreatePort("Probe keys", input: false);
++        for (var i = 0; i < 100 && !input.Ports.Any(p => p.Name.Contains("Probe keys")); i++) { Thread.Sleep(10); input.Refresh(); }
++        var port = input.Ports.FirstOrDefault(p => p.Name.Contains("Probe keys")) ?? throw new InvalidOperationException("the probe's port didn't appear");
++        Console.WriteLine($"the probe's port appeared as {port.Id}");
++        var timer = new Timer();
++        if (!input.Open(port.Id, timer)) throw new InvalidOperationException("the probe's port didn't open");
++        var random = new Random(1);
++        for (var i = 0; i < notes; i++)
++        {
++            Thread.Sleep(random.Next(2, 12));
++            timer.Arrived.Reset();
++            Volatile.Write(ref timer.Sent, Monotonic.NowNs());
++            keys.SendNote(from, 60 + i % 12, 100, on: true);
++            if (!timer.Arrived.Wait(1000)) { Console.WriteLine($"note {i} never arrived"); break; }
++            keys.SendNote(from, 60 + i % 12, 0, on: false);
++        }
++        input.Close(port.Id);
++        var d = timer.Delays.Order().ToList();
++        if (d.Count == 0) return;
++        double At(double q) => d[Math.Min(d.Count - 1, (int)(q * d.Count))];
++        Console.WriteLine($"{d.Count} notes, written to read (µs): min {d[0]:F0}  median {At(0.5):F0}  p95 {At(0.95):F0}  p99 {At(0.99):F0}  max {d[^1]:F0}");
++    }
++}
+diff --git a/tools/RiffRind.Probe/Program.cs b/tools/RiffRind.Probe/Program.cs
+index 6807fb6..e5892a3 100644
+--- a/tools/RiffRind.Probe/Program.cs
++++ b/tools/RiffRind.Probe/Program.cs
+@@ -8,6 +8,13 @@ var a = args.ToList();
+ bool Flag(string f) => a.Remove(f);
+ string? Opt(string o) { var i = a.IndexOf(o); if (i < 0 || i + 1 >= a.Count) return null; var v = a[i + 1]; a.RemoveRange(i, 2); return v; }
+ 
++// rrprobe midi [--monitor] [--loopback N]: MIDI ports and their notes (MidiProbe).
++if (a.FirstOrDefault() == "midi")
++{
++    MidiProbe.Run(a);
++    return;
++}
++
+ var native = Flag("--native");
+ var backend = Opt("--backend") is { } name ? Enum.Parse<BackendKind>(name, ignoreCase: true)
+     : Flag("--jack") ? BackendKind.Jack
+-- 
+2.56.0
+

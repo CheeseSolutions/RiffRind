@@ -1,0 +1,99 @@
+From 533f945feb9838bcc43397827c051c54c327f629 Mon Sep 17 00:00:00 2001
+From: Peter Lenkefi <lenkefi.peti@gmail.com>
+Date: Mon, 7 Dec 2026 20:54:21 +0100
+Subject: [PATCH 2/2] S9: the CH345 cable drops the second of two close MIDI
+ messages (raw bytes, three takes with the user)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CLAUDE.md                    |  2 +-
+ docs/PLAN.md                 |  2 +-
+ docs/history.md              |  4 ++--
+ docs/keyboard.md             |  2 +-
+ docs/spikes/S9-midi-input.md | 19 +++++++++++++++----
+ 5 files changed, 20 insertions(+), 9 deletions(-)
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 5913b08..170e092 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -34,7 +34,7 @@ NativeAOT library, PipeWire + JACK, WASAPI/ASIO unverified on real Windows), eff
+ VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell and all player screens, detection
+ and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,
+ string forces) and keyboard (first round: the computer's keys stand in for a MIDI keyboard).
+-**MIDI keyboards** (`Devices.Midi`, ADR 0025, S9) are built on `piano-working`, unmerged; the user's CH345 cable loses note messages (open).
++**MIDI keyboards** (`Devices.Midi`, ADR 0025, S9) are built on `piano-working`, unmerged; the user's CH345 cable drops the second of two close messages (S9): another interface is needed.
+ **Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
+ 
+ **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
+diff --git a/docs/PLAN.md b/docs/PLAN.md
+index f1197e9..8e193cc 100644
+--- a/docs/PLAN.md
++++ b/docs/PLAN.md
+@@ -240,7 +240,7 @@ riffrind/
+   the computer's keys as a stand-in for the device. Still needed:
+   - **A MIDI device**: built 2026-12-07 ([ADR 0025](adr/0025-midi-input.md), [S9](spikes/S9-midi-input.md)): ALSA
+     sequencer and WinMM, hot-plugging. Still open: the key-to-sound latency end to end, the pedal, CoreMIDI, the
+-    user's CH345 cable losing messages.
++    user's CH345 cable drops close messages (S9): another interface is needed.
+   - **In the engine**: events placed inside their block, note events to CLAP/VST3 (CLAP gets parameter events only, VST3's event list is a stub), instrument plugins (filtered out of the catalog today), pedal and controllers.
+   - **The keyboard itself**: its lessons, a default tone, event takes. Hands, fingering and a Look page are built
+     (2026-12-03, merged; the user saw the Little Fugue and Für Elise in play: [keyboard-hands.md](keyboard-hands.md); open there:
+diff --git a/docs/history.md b/docs/history.md
+index 053b986..193b2e2 100644
+--- a/docs/history.md
++++ b/docs/history.md
+@@ -95,5 +95,5 @@ macOS none; AppCore `MidiDevices` adds and removes ports as they are plugged in
+ one rule for note messages, shared with the MIDI file reader). [ADR 0025](adr/0025-midi-input.md),
+ [S9](spikes/S9-midi-input.md): the sequencer hands a note on in 14 µs median. Checked: tests (a real sequencer
+ loopback, hot-plugging), the prove listings unchanged, WinMM under Wine, the user's keys arriving in
+-`Probe midi --monitor` (velocity always 90). **Found:** the cable (CH345) or the keyboard loses note messages;
+-open. Not yet played in the app by the user.
++`Probe midi --monitor` (velocity always 90). **Found** (raw bytes, three takes with the user): the CH345 cable drops the
++second of two close messages (legato: every release lost); another interface is needed. Not yet played in the app by the user.
+diff --git a/docs/keyboard.md b/docs/keyboard.md
+index c236a98..43a9a91 100644
+--- a/docs/keyboard.md
++++ b/docs/keyboard.md
+@@ -185,7 +185,7 @@ plays one on the built-in keys into a WAV.
+   doesn't.
+ - MIDI: no sustain pedal or controllers, no MIDI out, no CoreMIDI, real Windows unchecked (Wine only). A new
+   keyboard gear starts on the computer's keys even when a MIDI port is there. The user's cable (a CH345) loses
+-  messages (S9): open. A gear's missing port shows by its id ("midi:… (missing)").
++  the second of two close messages (S9): it can't be played on; another interface is needed. A gear's missing port shows by its id ("midi:… (missing)").
+ - No instrument plugins.
+ - Hands and fingering: built and merged 2026-12-03, seen by the user in two songs ([keyboard-hands.md](keyboard-hands.md), its section 7 for what is open). No keyboard lessons (the context and builder exist); the Learn index skips
+   keyboard parts.
+diff --git a/docs/spikes/S9-midi-input.md b/docs/spikes/S9-midi-input.md
+index a52a531..7ed7d16 100644
+--- a/docs/spikes/S9-midi-input.md
++++ b/docs/spikes/S9-midi-input.md
+@@ -30,10 +30,21 @@ A synth with 49 keys (29 white) on a USB-MIDI cable with a QinHeng **CH345** chi
+ "CH345 MIDI 1"). Seen while the user played (`aseqdump`, `Probe midi --monitor`, and under Wine through WinMM):
+ - Every note on has **velocity 90**: the keys don't tell how hard they are struck.
+ - It sends Active Sensing (ignored).
+-- **Messages go missing:** a key goes down three times with no up in between, and some keys go up that never went
+-  down. `aseqdump` (ALSA's own decoding) shows the same, so it happens before the app. Open: the raw bytes
+-  (`amidi -a -d`) while single keys are played slowly will tell the cable (the CH345 is known to be buggy) from
+-  the keyboard. Until it is settled, a key whose up was lost stays down in the app until it is pressed again.
++- **The cable loses a message that comes right after another** (raw bytes, `amidi -p hw:5,0,0 -a -d`, 30 s each,
++  the user playing):
++
++  | What was played | Messages | Clean presses | Broken |
++  |---|---|---|---|
++  | Random keys, slowly | 43 | 17 | 6 |
++  | One key at a time, a second apart | 30 | 14 of 14 | 0 |
++  | C to G and back, legato | 40 | 0 | 34: every release lost, every press arrived |
++
++  Every message that arrives is whole (status, key, velocity), so nothing is garbled; whole messages are missing.
++  In legato, a release and the next press go out together, and the release never arrives. `aseqdump` shows the
++  same, so it happens before the app: it is the cable's CH345 chip (the keyboard can't send a press for a key
++  that is already down). Software can't bring the lost messages back, and guessing releases would break chords
++  and holds, so the app doesn't try. **The cable can't be played on**: chords and legato need another interface
++  (a proper USB-MIDI interface, or the keyboard's own USB port if it has one).
+ 
+ ## Not measured
+ 
+-- 
+2.56.0
+
