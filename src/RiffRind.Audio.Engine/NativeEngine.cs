@@ -95,8 +95,9 @@ public sealed unsafe class NativeEngine : IEngine
             error = "this CPU lacks AVX2/FMA, which the native engine needs (ADR 0006)";
             return null;
         }
+        // NativeAOT (.NET 11) names a shared library the platform's way: riffrind_engine.dll, libriffrind_engine.so/.dylib.
         var file = OperatingSystem.IsWindows() ? $"{LibraryName}.dll"
-            : OperatingSystem.IsMacOS() ? $"{LibraryName}.dylib" : $"{LibraryName}.so";
+            : OperatingSystem.IsMacOS() ? $"lib{LibraryName}.dylib" : $"lib{LibraryName}.so";
         var path = Path.Combine(AppContext.BaseDirectory, file);
         if (!File.Exists(path)) { error = $"{file} not found next to the app (run scripts/publish-engine.sh)."; return null; }
         try

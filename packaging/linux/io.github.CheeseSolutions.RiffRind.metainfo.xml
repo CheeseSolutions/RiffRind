@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for the deb, rpm and Flatpak (software centres). `dotnet cheese package` adds the release entry
+     for the version it builds; the summary, description, categories and keywords also feed the desktop file and the
+     other packages (CheeseHub R31). -->
+<component type="desktop-application">
+  <id>io.github.CheeseSolutions.RiffRind</id>
+  <name>RiffRind</name>
+  <summary>A guitar amp and effects rig, and a game that teaches you to play</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.lpeter1997">
+    <name>Peter Lenkefi</name>
+  </developer>
+  <description>
+    <p>
+      Plug your guitar into the computer and RiffRind is your amp, your pedalboard and your teacher. It plays at low
+      latency, follows the notes you play, and shows each song on a scrolling highway with animated hands that show
+      the fingering. Guitar, bass and keyboard.
+    </p>
+    <ul>
+      <li>A tuner, built-in effects, Neural Amp Modeler captures and cabinet impulse responses</li>
+      <li>C# effect plugins with hot reload, and CLAP and VST3 plugins</li>
+      <li>A low-latency audio engine on PipeWire or JACK, WASAPI or ASIO</li>
+      <li>Imports Guitar Pro, MusicXML, MIDI, Rock Band 3 Pro and Rocksmith 2014 songs</li>
+      <li>Note detection with a wait mode, practice loops and slow-down, and a recorder</li>
+      <li>125 lessons and ghost hands that show the fingering</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.CheeseSolutions.RiffRind.desktop</launchable>
+  <url type="homepage">https://github.com/CheeseSolutions/RiffRind</url>
+  <url type="bugtracker">https://github.com/CheeseSolutions/RiffRind/issues</url>
+  <url type="vcs-browser">https://github.com/CheeseSolutions/RiffRind</url>
+  <content_rating type="oars-1.1" />
+  <provides>
+    <binary>riffrind</binary>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">720</display_length>
+  </requires>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Music</category>
+  </categories>
+  <keywords>
+    <keyword>guitar</keyword>
+    <keyword>bass</keyword>
+    <keyword>amp</keyword>
+    <keyword>effects</keyword>
+    <keyword>tuner</keyword>
+    <keyword>practice</keyword>
+    <keyword>lessons</keyword>
+    <keyword>tabs</keyword>
+  </keywords>
+  <releases>
+    <!-- @RELEASES@ -->
+  </releases>
+</component>

@@ -1,23 +1,49 @@
-name: CI
+# CI from CheeseHub's reusable workflow (CheeseHub docs/standards/ci.md, ADR 0014): checks (style, doctor --strict,
+# changelog fragment), tests on Linux and Windows and the publish (with the NativeAOT engine) against cheese.json's
+# size budgets. macOS joins when the CoreAudio backend exists. The hub tag moves with the SDK and tool pins.
+name: ci
 
 on:
   push:
+    branches: [main]
+  # Every PR runs the full CI, docs-only ones too: branch protection requires these checks (CheeseHub D17).
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+# Label events run in a concurrency group of their own, never cancelling or cancelled: a bot that labels a PR as it
+# opens it (Renovate) would otherwise leave a cancelled run as the head commit's newest result, which blocks the merge.
+concurrency:
+  group: ci-${{ github.ref }}${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - run: dotnet build RiffRind.slnx -c Release
-      - run: dotnet test RiffRind.slnx -c Release --no-build
-      - name: Publish the NativeAOT engine (ADR 0001)
-        shell: bash
-        run: scripts/publish-engine.sh
+  ci:
+    # Of the labels, only no-changelog changes what CI does.
+    if: ${{ !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) || github.event.label.name == 'no-changelog' }}
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.20.0
+    with:
+      test-os: '["ubuntu-22.04", "windows-latest"]'
+      size-matrix: '[{ "os": "ubuntu-22.04", "rid": "linux-x64" }, { "os": "windows-latest", "rid": "win-x64" }]'
+      timeout-minutes: 45
+      # One suite per line with its minimum test count (app-ci.yml), a little under the suite's count. The C test
+      # plugins are built on Linux only (tests/plugins), so PluginFormats' floor counts the tests that run anyway.
+      test-suites: |
+        RiffRind.Analysis.Tests 120
+        RiffRind.AppCore.Tests 100
+        RiffRind.Audio.Devices.Tests 45
+        RiffRind.Audio.Engine.Tests 38
+        RiffRind.Audio.PluginFormats.Tests 1
+        RiffRind.Body.Tests 14
+        RiffRind.Charts.Tests 160
+        RiffRind.Detection.Tests 1
+        RiffRind.Dsp.Tests 260
+        RiffRind.Learn.Tests 300
+        RiffRind.Music.Tests 200
+        RiffRind.Play.Tests 40
+        RiffRind.Plugins.Tests 8
+        RiffRind.Sdk.Tests 2
+        RiffRind.Songs.Tests 60
+        RiffRind.Synth.Tests 12
+        RiffRind.Ui.Tests 85
+        RiffRind.Views.Tests 35

@@ -1,0 +1,34 @@
+# Releases from CheeseHub's reusable workflow (CheeseHub docs/guides/release-process.md, ADR 0014). Run by hand: it
+# opens (or updates) the release PR "Release vX.Y.Z" from changes/unreleased/. Merging that PR changes CHANGELOG.md on
+# main, which runs this again and publishes the release: every RID built and packaged, the GitHub release and the
+# manifests. dry_run builds everything and releases nothing. The hub tag moves with the SDK and tool pins.
+# The build matrix is cheese.json's rids (no macOS until CoreAudio exists; arm64 once the repo is public).
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version override (default: computed from changes/unreleased)"
+        required: false
+      dry_run:
+        description: "Dry run: build every RID, release nothing"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+jobs:
+  release:
+    # A called workflow gets no more than this: tags, releases and uploads.
+    permissions:
+      contents: write
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-release.yml@v0.20.0
+    with:
+      version: ${{ inputs.version || '' }}
+      dry-run: ${{ inputs.dry_run || false }}
+      build-matrix: '[{ "os": "ubuntu-22.04", "rid": "linux-x64" }, { "os": "windows-latest", "rid": "win-x64" }]'
+      # Not on winget yet (P6).
+      winget-id: none
+    secrets: inherit

@@ -38,9 +38,9 @@ where `RIFFRIND_GUITARSET` points.
 ## Working with it
 
 ```sh
-dotnet test tests/RiffRind.Detection.Tests                                    # compare with the baseline
-dotnet test tests/RiffRind.Detection.Tests --logger "console;verbosity=detailed"   # see every rate and its change
-RIFFRIND_UPDATE_BASELINE=1 dotnet test tests/RiffRind.Detection.Tests         # accept the new rates
+dotnet test --project tests/RiffRind.Detection.Tests                                  # compare with the baseline
+dotnet test --project tests/RiffRind.Detection.Tests --output detailed        # see every rate and its change
+RIFFRIND_UPDATE_BASELINE=1 dotnet test --project tests/RiffRind.Detection.Tests       # accept the new rates
 ```
 
 - A change to the detection that makes a rate fall by more than the tolerance fails the test and names the rate.

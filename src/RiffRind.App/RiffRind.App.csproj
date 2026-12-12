@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- WinExe: no console window on Windows; the plugin scanner child still answers on redirected stdout. -->
+    <OutputType>WinExe</OutputType>
+    <!-- Exception to the suite's Native AOT (cheese.json): CoreCLR so C# plugins load and reload (ADR 0001, 0007);
+         a self-contained ReadyToRun publish starts fast all the same. The engine is NativeAOT (PublishNativeEngine). -->
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <!-- The isolated engine next to the app (Directory.Build.targets). -->
     <CopyNativeEngine>true</CopyNativeEngine>
     <AssemblyName>riffrind</AssemblyName>

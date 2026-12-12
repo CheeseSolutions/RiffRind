@@ -31,8 +31,12 @@ public sealed unsafe class GameWindow : IDisposable
 
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
     /// <param name="hidden">Never shown: a graphics context for drawing into <see cref="RenderTarget"/>s (tools).</param>
-    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false)
+    /// <param name="app">The app's name, version and id (io.github.CheeseSolutions.RiffRind): the Wayland app id and
+    /// the X11 WM_CLASS, which match the desktop file, so the desktop shows the app's icon and name.</param>
+    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false,
+        (string Name, string Version, string Id)? app = null)
     {
+        if (app is { } meta) SDL_SetAppMetadata(meta.Name, meta.Version, meta.Id);
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException($"SDL_Init: {SDL_GetError()}");
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, 3);

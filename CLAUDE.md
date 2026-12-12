@@ -11,6 +11,18 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Instruments are data (string count, tuning): 4–8 strings, bass, left-handed.
 - Never commit Rocksmith decryption keys. Users provide them.
 
+## CheeseHub (the suite)
+RiffRind follows the CheeseHub standards (`../CheeseHub`, `docs/standards/requirements.md`); its migration checklist is
+`../CheeseHub/work/migrations/riffrind.md`.
+- One change = one branch = one PR into `main` (squash-merged); CI must be green: style (`dotnet format
+  --verify-no-changes --severity warn`), `dotnet cheese doctor --strict`, the tests on Linux and Windows, the publish.
+- A user-visible change adds a fragment: `dotnet cheese changes add --type fixed --summary "..."` (`changes/unreleased/`).
+- Tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform), one suite: `dotnet test --project tests/RiffRind.X.Tests`.
+- Packages: `dotnet cheese package -r linux-x64 --version 0.1.0` (AppImage, deb, rpm, tar.gz, Velopack); a publish for a
+  RID builds the NativeAOT engine for it (`PublishNativeEngine` in `Directory.Build.targets`). Nightlies and releases
+  come from `.github/workflows/nightly.yml` / `release.yml` (the hub's reusable workflows).
+- Exceptions to the suite standards are in `cheese.json` with their reasons (JIT app, analyzer TFM, the MIT Sdk, ...).
+
 ## Code qualities (see `docs/code-quality.md`)
 - One source of truth per rule: search for the existing formula, threshold, curve or table before writing one, and merge copies as soon as you find them.
 - What is drawn, heard and judged reads one model of a note (bend, slide, vibrato, fingering).

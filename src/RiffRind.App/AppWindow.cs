@@ -51,7 +51,7 @@ internal static class AppWindow
         var startScreen = options.Screen;
         if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
             throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
-        using var window = new GameWindow("RiffRind", 1280, 720, options.Vsync);
+        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id));
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
