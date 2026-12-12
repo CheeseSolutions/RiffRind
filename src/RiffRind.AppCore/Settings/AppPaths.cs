@@ -1,28 +1,55 @@
 namespace RiffRind.AppCore;
 
 /// <summary>
-/// Where the app keeps its files. Everything hangs off one configuration folder (~/.config/CheeseHub/RiffRind on
-/// Linux, the suite's place for it), so a test or a second setup can run from another one.
+/// Where the app keeps its files (CheeseHub config-paths.md): settings and small state in <see cref="ConfigDirectory"/>
+/// (~/.config/CheeseHub/RiffRind on Linux), what the player collects (tones, amp models, IRs, plugins, themes) in
+/// <see cref="DataDirectory"/> (~/.local/share/CheeseHub/RiffRind), what the app can build again in
+/// <see cref="CacheDirectory"/> (~/.cache/CheeseHub/RiffRind). <c>RIFFRIND_HOME</c> or <c>CHEESEHUB_HOME</c> moves
+/// them; a test or a second setup (<c>--config</c>) keeps all three in one folder.
 /// </summary>
-public sealed record AppPaths(string ConfigDirectory)
+public sealed record AppPaths(string ConfigDirectory, string DataDirectory, string CacheDirectory)
 {
+    /// <summary>Everything in one folder: <c>--config</c> runs and tests.</summary>
+    public AppPaths(string folder) : this(folder, folder, folder) { }
+
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-    /// <summary>The suite's configuration folder for RiffRind (%APPDATA%\CheeseHub\RiffRind on Windows).</summary>
-    public static string DefaultConfigDirectory => Path.Combine(AppData, "CheeseHub", "RiffRind");
+    public static AppPaths Default { get; } = FromSuite(CheeseSolutions.Platform.AppPaths.For("RiffRind"));
 
-    public static AppPaths Default { get; } = new(DefaultConfigDirectory);
+    private static AppPaths FromSuite(CheeseSolutions.Platform.AppPaths suite) => new(suite.Config, suite.Data, suite.Cache);
+
+    /// <summary>What moved from the config folder (where RiffRind kept everything) to the data folder.</summary>
+    internal static readonly string[] DataEntries = ["tones", "models", "irs", "plugins", "themes"];
+    /// <summary>What moved from the config folder to the cache folder.</summary>
+    internal static readonly string[] CacheEntries = ["art", "takes", "library.json", "learn-index.json", "native-plugins.json"];
 
     /// <summary>
-    /// Moves the folders of the app's old name (Fretbuzz) to the new places, once: a folder moves only when the old
-    /// one exists and the new one doesn't. Only for the default folders: a <c>--config</c> run leaves them alone.
-    /// Returns a line for each folder moved or left behind, for the log.
+    /// The one-time moves, for the default folders only (none while <c>RIFFRIND_HOME</c> or <c>CHEESEHUB_HOME</c> is
+    /// set: the old folders are the player's real ones): the folders of the app's old name (Fretbuzz), then the
+    /// player's files out of the config folder into the data and cache folders. A move happens only where the target
+    /// doesn't exist yet; one that fails leaves everything where it was. Returns a line per move for the log.
     /// </summary>
     public static IReadOnlyList<string> MoveOldFolders()
     {
+        if (CheeseSolutions.Platform.AppPaths.IsRedirected("RiffRind")) return [];
         var notes = new List<string>();
-        MoveOnce(Path.Combine(AppData, "fretbuzz"), DefaultConfigDirectory, notes);
+        MoveOnce(Path.Combine(AppData, "fretbuzz"), Default.ConfigDirectory, notes);
         MoveOnce(Path.Combine(MusicRoot, "Fretbuzz"), MusicFolder, notes);
+        notes.AddRange(Default.SplitConfig());
+        return notes;
+    }
+
+    /// <summary>Moves the data and cache entries out of <see cref="ConfigDirectory"/> (data first: on Windows the cache
+    /// folder is inside the data folder, and a move needs its target not to exist yet).</summary>
+    internal IReadOnlyList<string> SplitConfig()
+    {
+        if (DataDirectory == ConfigDirectory) return [];
+        var notes = new List<string>();
+        foreach (var (target, entries) in new[] { (DataDirectory, DataEntries), (CacheDirectory, CacheEntries) })
+        {
+            var result = CheeseSolutions.Platform.FolderMove.MoveOnce(ConfigDirectory, target, entries);
+            if (result.Note is { } note) notes.Add(note);
+        }
         return notes;
     }
 
@@ -54,23 +81,23 @@ public sealed record AppPaths(string ConfigDirectory)
     public string ProgressFile(string profileId) => Path.Combine(ProgressDirectory, profileId + ".json");
 
     /// <summary>The tone library's own tones, one file each.</summary>
-    public string TonesDirectory => Path.Combine(ConfigDirectory, "tones");
+    public string TonesDirectory => Path.Combine(DataDirectory, "tones");
     /// <summary>Amp models (.nam), looked for recursively.</summary>
-    public string ModelsDirectory => Path.Combine(ConfigDirectory, "models");
+    public string ModelsDirectory => Path.Combine(DataDirectory, "models");
     /// <summary>Cabinet impulse responses (.wav), looked for recursively.</summary>
-    public string IrsDirectory => Path.Combine(ConfigDirectory, "irs");
+    public string IrsDirectory => Path.Combine(DataDirectory, "irs");
     /// <summary>C# plugins (see <see cref="RiffRind.Plugins.PluginLibrary"/>).</summary>
-    public string PluginsDirectory => Path.Combine(ConfigDirectory, "plugins");
+    public string PluginsDirectory => Path.Combine(DataDirectory, "plugins");
     /// <summary>Songs' covers as their files hold them, kept so a list doesn't open every archive again; safe to delete.</summary>
-    public string ArtDirectory => Path.Combine(ConfigDirectory, "art");
+    public string ArtDirectory => Path.Combine(CacheDirectory, "art");
     /// <summary>Themes of the player's own, one JSON file each (the app's look; read by the UI layer).</summary>
-    public string ThemesDirectory => Path.Combine(ConfigDirectory, "themes");
-    public string SongLibraryCache => Path.Combine(ConfigDirectory, "library.json");
+    public string ThemesDirectory => Path.Combine(DataDirectory, "themes");
+    public string SongLibraryCache => Path.Combine(CacheDirectory, "library.json");
     /// <summary>What each song teaches, for lessons' links (docs/learn.md §7).</summary>
-    public string LearnIndexCache => Path.Combine(ConfigDirectory, "learn-index.json");
+    public string LearnIndexCache => Path.Combine(CacheDirectory, "learn-index.json");
     /// <summary>The last lesson try's DI, for playing it back and measuring it (overwritten by the next try).</summary>
-    public string LessonTakeFile => Path.Combine(ConfigDirectory, "takes", "lesson.wav");
-    public string NativePluginCache => Path.Combine(ConfigDirectory, "native-plugins.json");
+    public string LessonTakeFile => Path.Combine(CacheDirectory, "takes", "lesson.wav");
+    public string NativePluginCache => Path.Combine(CacheDirectory, "native-plugins.json");
 
     /// <summary>~/Music/RiffRind (the XDG music folder on Linux): recordings, and songs in <see cref="DefaultSongsFolder"/>.</summary>
     public static string MusicFolder => Path.Combine(MusicRoot, "RiffRind");

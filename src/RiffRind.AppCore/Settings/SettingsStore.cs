@@ -205,6 +205,13 @@ public sealed class SettingsStore
         _machineDirty = true;
     }
 
+    /// <summary>The updater changed <see cref="MachineSettings.Updates"/> in place: saved like any other change.</summary>
+    public void UpdatesChanged()
+    {
+        _machineDirty = true;
+        _save.Changed();
+    }
+
     internal void Touch(MachineSettings previous)
     {
         _save.Changed();

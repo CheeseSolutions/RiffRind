@@ -36,6 +36,9 @@ public sealed record MachineSettings
     /// gears, which are set up again (a Real Tone Cable's by itself).
     /// </summary>
     public int Version { get; set; } = 5;
+    /// <summary>The suite updater's state: checks on or off, a skipped version, nightly builds, What's new
+    /// (CheeseHub updater.md). Changed in place by the updater, saved through <see cref="SettingsStore.UpdatesChanged"/>.</summary>
+    public CheeseSolutions.Updater.UpdateSettings Updates { get; set; } = new();
     public BackendKind Backend { get; set; } = BackendKind.PipeWire;
     /// <summary>Every instrument set up on this computer, plugged in or not (see <see cref="Gear"/>).</summary>
     public IReadOnlyList<Gear> Gears { get; set; } = [];
@@ -241,6 +244,7 @@ public sealed record MachineSettings
             RecordFolder = RecordFolder ?? "",
             SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],
             AvOffsets = AvOffsets ?? new(),
+            Updates = Updates ?? new(),
             Frames = Frames is >= 16 and <= 8192 ? Frames : defaults.Frames,
             UiScale = UiScale is >= 0.5f and <= 3f ? UiScale : defaults.UiScale,
         };

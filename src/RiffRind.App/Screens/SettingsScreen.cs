@@ -45,7 +45,7 @@ internal sealed class SettingsScreen : IScreen
     private static readonly (Icon Icon, string Name)[] Sections =
     [
         (Icon.Volume2, "settings.audio"), (Icon.Monitor, "settings.display"), (Icon.Play, "settings.playing"), (Icon.CircleDot, "record.title"),
-        (Icon.Folder, "settings.library"),
+        (Icon.Folder, "settings.library"), (Icon.Download, "settings.updates"),
     ];
     private int _section;
 
@@ -72,7 +72,8 @@ internal sealed class SettingsScreen : IScreen
             case 1: DrawDisplay(ui); break;
             case 2: DrawPlaying(ui); break;
             case 3: DrawRecording(ui); break;
-            default: DrawLibrary(ui); break;
+            case 4: DrawLibrary(ui); break;
+            default: DrawUpdates(ui); break;
         }
         ui.PopId();
         ui.EndScroll();
@@ -138,6 +139,36 @@ internal sealed class SettingsScreen : IScreen
         var mode = (int)m.RecordMode;
         if (ui.Choice(T("record.mode"), ref mode, _modes)) Now(Stored with { RecordMode = (RecordMode)mode });
         if (_folder.Draw(ui, m.RecordingFolder) is { } folder) Now(Stored with { RecordFolder = folder });
+        ui.EndDisabled();
+        ui.EndGroup();
+    }
+
+    /// <summary>The updater (CheeseHub updater.md): how this copy is updated, checks at start, nightlies, check now.</summary>
+    private void DrawUpdates(Gui ui)
+    {
+        var updates = _shell.Updates;
+        ui.BeginGroup(T("settings.updates"));
+        ui.Note(T(updates.Mode switch
+        {
+            CheeseSolutions.Updater.UpdateMode.InApp => "settings.updates.inapp",
+            CheeseSolutions.Updater.UpdateMode.NoticeOnly => "settings.updates.notice",
+            _ => "settings.updates.none",
+        }, ("name", CheeseApp.Name), ("version", updates.CurrentVersion)));
+        ui.BeginDisabled(!updates.CanCheck);
+        var check = updates.CheckOnStart;
+        if (ui.Toggle(T("settings.updates.check", ("name", CheeseApp.Name)), ref check)) updates.CheckOnStart = check;
+        if (updates.CanChooseNightlies)
+        {
+            var nightly = updates.NightlyBuilds;
+            if (ui.Toggle(T("settings.updates.nightly"), ref nightly)) updates.NightlyBuilds = nightly;
+            ui.Note(T("settings.updates.nightly.help"));
+        }
+        ui.BeginDisabled(updates.Checking || updates.Downloading);
+        var said = updates.Checking ? T("settings.updates.checking")
+            : updates.ReadyOnExit ? T("settings.updates.ready", ("name", CheeseApp.Name))
+            : updates.LastNote ?? T("settings.updates.now.row");
+        if (ui.ActionRow(said, T("settings.updates.now"))) updates.CheckNow();
+        ui.EndDisabled();
         ui.EndDisabled();
         ui.EndGroup();
     }

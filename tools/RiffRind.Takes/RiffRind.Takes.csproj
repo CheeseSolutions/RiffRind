@@ -14,5 +14,6 @@
     <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
     <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
     <ProjectReference Include="../../src/RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+    <PackageReference Include="CheeseSolutions.Platform" />
   </ItemGroup>
 </Project>
