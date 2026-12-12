@@ -190,6 +190,7 @@ public sealed unsafe class PluginTests : IDisposable
         using var library = new PluginLibrary(_folder, watch: false);
         using var host = new PluginHost(_engine, library);
         Install(host, new ChainSpec { Blocks = [new BlockSpec { Id = "l", Type = "plugin", Plugin = "TestFx/leaky", Inline = true }] });
+        Cycle(0.1f); // the effect's first block isn't counted (the runtime's one-time work)
         Cycle(0.1f);
         Cycle(0.1f);
         Assert.True(host.Find(0, "l")!.AllocatedBytes >= 2 * 16 * sizeof(float));
