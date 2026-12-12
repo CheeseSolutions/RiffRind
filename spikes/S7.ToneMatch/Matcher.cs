@@ -306,9 +306,13 @@ sealed class Matcher(float[] di, IReadOnlyList<ScoreNote> notes, Features target
                 log($"  delay: the attacks come again {time:0} ms later (correlation {echoes[peak]:0.00}, elsewhere {median:0.00} ± {spread:0.00})");
                 var candidates = new List<List<Block>>();
                 foreach (var type in new[] { "delay", "tape" })
+                {
                     foreach (var feedback in new[] { 15f, 40f })
+                    {
                         foreach (var mix in new[] { 12f, 25f, 45f })
                             candidates.Add([.. front, Block.Of(type, ("time", time), ("feedback", feedback), ("mix", mix)), .. back]);
+                    }
+                }
                 // The right one leaves nothing of it: neither too little echo there (a peak) nor too much (a dip).
                 double Left(Features f)
                 {
@@ -325,11 +329,20 @@ sealed class Matcher(float[] di, IReadOnlyList<ScoreNote> notes, Features target
                     back = candidates[best].Skip(front.Count).ToList();
                     baseline = results[best];
                 }
-                else log($"  delay: none explains it ({before:0.00} → {Left(results[best].F):0.00} at best)");
+                else
+                {
+                    log($"  delay: none explains it ({before:0.00} → {Left(results[best].F):0.00} at best)");
+                }
             }
-            else log($"  delay: none (the attacks come again with {Math.Max(0, echoes[peak]):0.00} at most, elsewhere {median:0.00} ± {spread:0.00})");
+            else
+            {
+                log($"  delay: none (the attacks come again with {Math.Max(0, echoes[peak]):0.00} at most, elsewhere {median:0.00} ± {spread:0.00})");
+            }
         }
-        if (InMix) log("  reverb: not judged in a mix (the band fills the silence after a note)");
+        if (InMix)
+        {
+            log("  reverb: not judged in a mix (the band fills the silence after a note)");
+        }
         else if (!back.Exists(b => b.Type is "reverb" or "spring"))
         {
             // A reverb lifts everything that is left of a note; the spring goes with the cleaner amps.
@@ -341,14 +354,20 @@ sealed class Matcher(float[] di, IReadOnlyList<ScoreNote> notes, Features target
             }
             double By(Loss l) => l.Echo + l.Repeats;
             var best = Best(candidates, By);
-            if (target.EchoNotes < 3) log("  reverb: no stopped notes to hear it after");
+            if (target.EchoNotes < 3)
+            {
+                log("  reverb: no stopped notes to hear it after");
+            }
             else if (best.Loss.Echo < baseline.Loss.Echo - 1 && By(best.Loss) < By(baseline.Loss) * 0.8)
             {
                 log($"  + {best.Chain[^1]} (tail {baseline.Loss.Echo:0.0} → {best.Loss.Echo:0.0} dB off)");
                 back = best.Chain.Skip(front.Count).ToList();
                 baseline = Evaluate([.. front, .. back]);
             }
-            else log("  reverb: none");
+            else
+            {
+                log("  reverb: none");
+            }
         }
         return back;
     }

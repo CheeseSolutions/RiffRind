@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
 using RiffRind.Dsp.Spectral;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 
 /// <summary>
 /// --compare &lt;take.json&gt;: the synthesized guitar (<see cref="PartSynth"/>) against a real DI take of the same chart,

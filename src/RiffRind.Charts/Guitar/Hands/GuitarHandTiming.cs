@@ -1,9 +1,8 @@
 using RiffRind.Charts.Hands;
 
+using static RiffRind.Charts.Hands.HandTiming;
+
 namespace RiffRind.Charts.Guitar.Hands;
-
-using static HandTiming;
-
 /// <summary>How long a guitarist's fretting hand takes for its ways along and across the strings: the guitar's part
 /// of <see cref="HandTiming"/>, which both the plan's intents (<see cref="HandIntent"/>) and the motion that carries
 /// them out (<see cref="HandMotion"/>) count with. [EST] where no source is named (docs/fingering.md, section 3).</summary>

@@ -1,9 +1,9 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts.Guitar;
-using RiffRind.Charts;
-using RiffRind.Play;
 using System.Numerics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Play;
 using RiffRind.Render;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 

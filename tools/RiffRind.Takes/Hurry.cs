@@ -20,6 +20,7 @@ internal static class Hurry
         var pose = new HandPose();
         var holds = chart.Fingering.Intent.Holds;
         for (var f = 0; f < holds.Length; f++)
+        {
             for (var i = 1; i < holds[f].Length; i++)
             {
                 var (a, b) = (holds[f][i - 1], holds[f][i]);
@@ -41,6 +42,8 @@ internal static class Hurry
                 if (relaxed) continue;
                 moves.Add(new(b.Start, $"finger {f + 1}: fret {a.EndFret} string {a.String:0} -> fret {b.Fret} string {b.String:0}", b.Start - free, Whole(t10, t90), b.Start - Arrived(t10, t90)));
             }
+        }
+
         Summary("finger moves", moves, list);
 
         moves.Clear();
@@ -126,7 +129,9 @@ internal static class Hurry
         Console.WriteLine($"{what}: {moves.Count}, {roomy.Count} with {Roomy:0.0} s or more to make them: {hurried.Count} hurried, {late.Count} arrive within {AtNote * 1000:0} ms of the note"
             + (took.Count > 0 ? $", took {took[took.Count / 2] * 1000:0} ms (median)" : ""));
         if (list)
+        {
             foreach (var m in hurried.Concat(late).Distinct().OrderBy(m => m.Time))
                 Console.WriteLine($"  {m.Time,8:0.000}  {m.What}: had {m.Had:0.00} s, took {m.Took * 1000:0} ms, there {m.Before * 1000:0} ms before");
+        }
     }
 }

@@ -218,7 +218,10 @@ internal unsafe struct Frame32 : IFrame<Frame32>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Frame32 Load(float* p) => new()
     {
-        _a = Vector256.Load(p), _b = Vector256.Load(p + 8), _c = Vector256.Load(p + 16), _d = Vector256.Load(p + 24),
+        _a = Vector256.Load(p),
+        _b = Vector256.Load(p + 8),
+        _c = Vector256.Load(p + 16),
+        _d = Vector256.Load(p + 24),
     };
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -243,6 +246,9 @@ internal unsafe struct Frame32 : IFrame<Frame32>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly Frame32 Map<TOp>(TOp op) where TOp : struct, ILaneOp => new()
     {
-        _a = op.Apply(_a), _b = op.Apply(_b), _c = op.Apply(_c), _d = op.Apply(_d),
+        _a = op.Apply(_a),
+        _b = op.Apply(_b),
+        _c = op.Apply(_c),
+        _d = op.Apply(_d),
     };
 }

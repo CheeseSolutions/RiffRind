@@ -1,9 +1,9 @@
-using RiffRind.Analysis.Guitar;
-using RiffRind.Music.Guitar;
 using System.Text.Json.Serialization;
 using RiffRind.Analysis.Detection;
+using RiffRind.Analysis.Guitar;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 
 namespace RiffRind.AppCore;
 
@@ -99,10 +99,17 @@ public sealed record Gear
     {
         if (instrument == Instrument) return this;
         if (instrument.Kind != Instrument.Kind)
+        {
             return Instruments.Of(instrument).NewGear(instrument) with
             {
-                Id = Id, Name = Name == DefaultName(Instrument) ? DefaultName(instrument) : Name, Tone = Tone, Profile = Profile, Standby = Standby,
+                Id = Id,
+                Name = Name == DefaultName(Instrument) ? DefaultName(instrument) : Name,
+                Tone = Tone,
+                Profile = Profile,
+                Standby = Standby,
             };
+        }
+
         return this with
         {
             Instrument = instrument,

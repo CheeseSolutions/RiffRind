@@ -1,13 +1,13 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Play.Playback;
-using RiffRind.Synth;
-using RiffRind.Charts;
-using RiffRind.Dsp;
 using RiffRind.Audio.Engine;
-using RiffRind.Songs;
-using RiffRind.Songs.Library;
 using RiffRind.Audio.Files;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Dsp;
+using RiffRind.Play.Playback;
+using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+using RiffRind.Songs.Library;
+using RiffRind.Synth;
 
 namespace RiffRind.Play;
 
@@ -59,10 +59,12 @@ public sealed class SongSession : IDisposable
             {
                 _stream ??= _engine.OpenSongStream(48000);
                 if (_stream is not null)
+                {
                     Clock = new SongPlayer(_stream.Stream, () => Decoders.Open(audio), song.Length)
                     {
                         Volume = SampleMath.DbToGain(_settings.SongVolumeDb),
                     };
+                }
             }
             // (Without audio nothing comes before the first note: the clock starts early enough to get ready for it.)
             LeadIn = Clock is null ? Math.Clamp(LoopLeadIn - (song.Parts.Min(p => p.Start) ?? LoopLeadIn), 0, LoopLeadIn) : 0;
@@ -80,6 +82,7 @@ public sealed class SongSession : IDisposable
     {
         var parts = new List<SongPart>();
         if (Song is { } song)
+        {
             for (var k = 0; k < choices.Count; k++)
             {
                 var (index, player) = (choices[k].Part, choices[k].Player ?? PlayedBy.Anyone);
@@ -89,6 +92,8 @@ public sealed class SongSession : IDisposable
                     ?? ChartFactory.Make(song, track, player);
                 parts.Add(new SongPart(k, index, track, chart));
             }
+        }
+
         Parts = parts;
     }
 

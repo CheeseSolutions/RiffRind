@@ -1,11 +1,11 @@
-using RiffRind.Music.Guitar;
+using System.Numerics;
+using RiffRind.Body;
+using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
 using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Charts;
-using RiffRind.Songs;
-using System.Numerics;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
-using RiffRind.Body;
+using RiffRind.Songs;
 using RiffRind.Views.Body;
 
 namespace RiffRind.Views.Guitar;
@@ -380,6 +380,7 @@ public sealed partial class HighwayView
         // Hybrid picking: the middle and ring finger hover over their strings beside the pick ("like spider legs")
         // and pluck toward the palm.
         if (pose.Hybrid > 0.01f)
+        {
             for (var f = 1; f < 3; f++)
             {
                 ref readonly var finger = ref f == 1 ? ref pose.Middle : ref pose.Ring;
@@ -390,6 +391,7 @@ public sealed partial class HighwayView
                 HandSolver.Touch(_hand, f, _hand.Axes(frame, f, posture.Cup), scale, tip, out var plucking, default, finger.Touch);
                 posture[f] = FingerAngles.Lerp(posture[f], plucking, pose.Hybrid);
             }
+        }
         // The tremolo arm: held while the pick plays, in the crook of the ring and the little finger (Van Halen's
         // way); reached for, the middle finger closes on it too (thumb and index keep the pick).
         if (barGrip > 0.001f) GripBar(frame, ref posture, new(0, _barReach, barGrip, barGrip));

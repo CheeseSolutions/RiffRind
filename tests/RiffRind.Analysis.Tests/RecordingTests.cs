@@ -1,8 +1,8 @@
-using RiffRind.Formats.Wav;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using RiffRind.Analysis.Recording;
 using RiffRind.Audio.Engine;
+using RiffRind.Formats.Wav;
 
 namespace RiffRind.Analysis.Tests;
 

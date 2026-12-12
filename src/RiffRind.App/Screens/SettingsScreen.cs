@@ -1,8 +1,8 @@
 using RiffRind.Analysis.Recording;
+using RiffRind.App.Panels;
 using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -114,7 +114,10 @@ internal sealed class SettingsScreen : IScreen
                 Now(Stored with { Theme = name });
                 ui.Toast(T("settings.theme.exported", ("file", themes.FileOf(name))), ToastKind.Good, 8);
             }
-            else ui.Toast(T("settings.theme.unwritable", ("folder", themes.Folder)), ToastKind.Error, 8);
+            else
+            {
+                ui.Toast(T("settings.theme.unwritable", ("folder", themes.Folder)), ToastKind.Error, 8);
+            }
         }
     }
 

@@ -97,7 +97,10 @@ internal sealed class Flicks(int digits)
             }
             if (worst.Size(steps) < floor || worst.Time < from) continue;
             if (moments.Count > 0 && worst.Time - moments[^1].Time < Apart) { if (worst.Size(steps) > moments[^1].Size(steps)) moments[^1] = worst; }
-            else moments.Add(worst);
+            else
+            {
+                moments.Add(worst);
+            }
         }
         moments.Sort((a, b) => b.Size(steps).CompareTo(a.Size(steps)));
         return moments;

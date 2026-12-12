@@ -44,11 +44,11 @@ public static unsafe class SampleCodec
                 for (var i = 0; i < frames; i++, src += stride) dst[i] = (float)*(double*)src;
                 break;
             default:
-            {
-                var scale = (float)(1.0 / (1L << (LowBits(type) - 1)));
-                for (var i = 0; i < frames; i++, src += stride) dst[i] = *(int*)src * scale;
-                break;
-            }
+                {
+                    var scale = (float)(1.0 / (1L << (LowBits(type) - 1)));
+                    for (var i = 0; i < frames; i++, src += stride) dst[i] = *(int*)src * scale;
+                    break;
+                }
         }
     }
 
@@ -74,11 +74,11 @@ public static unsafe class SampleCodec
                 for (var i = 0; i < frames; i++, dst += stride) *(double*)dst = src[i];
                 break;
             default:
-            {
-                var bits = LowBits(type);
-                for (var i = 0; i < frames; i++, dst += stride) *(int*)dst = Quantize(src[i], bits);
-                break;
-            }
+                {
+                    var bits = LowBits(type);
+                    for (var i = 0; i < frames; i++, dst += stride) *(int*)dst = Quantize(src[i], bits);
+                    break;
+                }
         }
     }
 

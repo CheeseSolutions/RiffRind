@@ -53,7 +53,8 @@ public sealed unsafe class WasapiBackend : IAudioBackend
             try { result = work(); }
             catch (Exception e) { error = e; }
             finally { if (hr >= 0) CoUninitialize(); }
-        }) { Name = "RiffRind WASAPI control" };
+        })
+        { Name = "RiffRind WASAPI control" };
         thread.Start();
         thread.Join();
         if (error is not null) throw error;

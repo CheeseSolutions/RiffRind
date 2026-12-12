@@ -19,12 +19,15 @@ public sealed class FftTests
         var n = re.Length;
         double[] outRe = new double[n], outIm = new double[n];
         for (var k = 0; k < n; k++)
+        {
             for (var t = 0; t < n; t++)
             {
                 var a = -2 * Math.PI * k * t / n;
                 outRe[k] += re[t] * Math.Cos(a) - im[t] * Math.Sin(a);
                 outIm[k] += re[t] * Math.Sin(a) + im[t] * Math.Cos(a);
             }
+        }
+
         return (outRe, outIm);
     }
 

@@ -1,5 +1,5 @@
-using RiffRind.App.Screens.Guitar;
 using System.Numerics;
+using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Ui;
@@ -171,7 +171,11 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
                 recording.Stop();
                 if (recording.Last is { } last) ui.Toast(shell.T("pause.record.saved", ("files", string.Join(", ", last.Files.Select(Path.GetFileName)))), ToastKind.Good, 8);
             }
-            else if (recording.Start()) ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
+            else if (recording.Start())
+            {
+                ui.Toast(shell.T("pause.record.running"), ToastKind.Info, 5);
+            }
+
             if (recording.Problem is { } problem) ui.Toast(shell.Say(problem), ToastKind.Warning, 8);
         }
         ui.EndDisabled();

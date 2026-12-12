@@ -230,8 +230,10 @@ public abstract class Effect : IDisposable
         var old = _resource;
         _resource = next is NoResource ? null : next;
         if (old is not null)
+        {
             for (var i = 0; i < _retired.Length; i++)
                 if (Interlocked.CompareExchange(ref _retired[i], old, null) is null) { old = null; break; }
+        }
         // (If all retired slots are full, the old resource is leaked rather than freed on the audio thread.)
         OnResourceChanged();
         Reset();

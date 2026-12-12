@@ -270,11 +270,14 @@ internal sealed partial class KeyFingeringPlanner
         }
         int Fingers(int m) => Enumerable.Range(0, Notes).Aggregate(0, (all, k) => all * 8 + _candidates[m + k][path[m + k]][0]);
         for (var m = 0; m < _moments.Count; m++)
+        {
             if (Key(m) is { } key)
             {
                 if (!seen.TryGetValue(key, out var ways)) seen[key] = ways = [];
                 ways[Fingers(m)] = ways.GetValueOrDefault(Fingers(m)) + 1;
             }
+        }
+
         var votes = new Dictionary<int, int[]>();
         for (var m = 0; m < _moments.Count; m++)
         {

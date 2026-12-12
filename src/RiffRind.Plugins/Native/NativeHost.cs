@@ -81,11 +81,13 @@ public sealed class NativeHost : IDisposable
     public void Release()
     {
         foreach (var (key, instance) in _instances.ToList())
+        {
             if (!_used.Any(u => u.Contains(key)))
             {
                 _instances.Remove(key);
                 Destroy(instance);
             }
+        }
     }
 
     private NativeInstance? Create(int input, BlockSpec block, List<string> errors)

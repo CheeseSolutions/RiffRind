@@ -1,8 +1,8 @@
+using RiffRind.App.Screens;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Screens;
 
 namespace RiffRind.App.Panels;
 
@@ -41,7 +41,9 @@ internal sealed class SeatsPanel(ShellContext shell)
         if (!ReferenceEquals(profiles, _profilesSeen) || profiles.Count != _profileCount || !ReferenceEquals(seats, _seatsSeen)
             || !ReferenceEquals(settings.Machine, _machineSeen) || library.Version != _toneVersion || !ReferenceEquals(players, _playersSeen)
             || settings.Roster.DevicesVersion != _devicesVersion)
+        {
             Describe(settings, seats, players, profiles, library);
+        }
 
         ui.BeginPanel(area);
         ui.Label(shell.T("seats.title"), TextStyle.Heading);
@@ -88,7 +90,11 @@ internal sealed class SeatsPanel(ShellContext shell)
                 var connected = app.Engine.IsRunning && seat.Index < status.InputCount;
                 ui.LevelMeter(shell.T("seats.level"), ref _peaks[k], connected ? status.Inputs[seat.Index].Peak : 0);
             }
-            else ui.TextIn(ui.Reserve(theme.RowHeight * 0.8f).Inset(theme.Padding, 0), shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), theme.TextDim, TextStyle.Small);
+            else
+            {
+                ui.TextIn(ui.Reserve(theme.RowHeight * 0.8f).Inset(theme.Padding, 0), shell.T(_gears[k].Length > 1 ? "seats.guest.how" : "seats.guest.nogear"), theme.TextDim, TextStyle.Small);
+            }
+
             ui.Space(6);
             ui.EndCard();
             ui.PopId();

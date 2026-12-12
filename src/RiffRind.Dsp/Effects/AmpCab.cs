@@ -1,8 +1,8 @@
+using System.Numerics.Tensors;
 using RiffRind.Dsp.Nam;
 using RiffRind.Dsp.Primitives;
 using RiffRind.Dsp.Resampling;
 using RiffRind.Dsp.Spectral;
-using System.Numerics.Tensors;
 
 namespace RiffRind.Dsp.Effects;
 

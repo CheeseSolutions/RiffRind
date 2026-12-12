@@ -34,12 +34,14 @@ public class SpellingTests
     public void Written_names_read_back()
     {
         foreach (var quality in ChordQuality.All)
+        {
             for (var root = 0; root < 12; root++)
             {
                 var chord = new ChordSymbol(root, quality);
                 Assert.Equal(chord, ChordSymbol.Parse(chord.Name()));
                 Assert.Equal(chord, ChordSymbol.Parse(chord.Name(new MusicalKey(root, false))));
             }
+        }
     }
 }
 

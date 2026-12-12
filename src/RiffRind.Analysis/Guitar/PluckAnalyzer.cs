@@ -1,7 +1,6 @@
-using RiffRind.Music;
 using System.Numerics.Tensors;
-
 using RiffRind.Analysis.Detection;
+using RiffRind.Music;
 
 namespace RiffRind.Analysis.Guitar;
 

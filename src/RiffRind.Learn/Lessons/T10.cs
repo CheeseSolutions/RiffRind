@@ -1,7 +1,7 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Learn.Index;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
@@ -46,8 +46,11 @@ internal static class T10
         var seen = new HashSet<int>();
         var list = new List<(int String, int Fret)>();
         for (var s = 0; s < c.Strings; s++)
+        {
             for (var f = lo; f <= hi; f++)
                 if (chord.Quality.Has(c.Pitch(s, f) - chord.Root) && seen.Add(c.Pitch(s, f))) list.Add((s, f));
+        }
+
         return [.. list.OrderBy(x => c.Pitch(x.String, x.Fret))];
     }
 
@@ -89,12 +92,15 @@ internal static class T10
         groups.Hand(0, Math.Max(1, first[0].Fret));
         beat = 0;
         for (var g = 0; g + 2 < first.Count; g++)
+        {
             for (var k = 0; k < 3; k++)
             {
                 var n = first[g + k];
                 groups.Note(beat, n.String, n.Fret, 1 / 3.0, Finger(first, n));
                 beat += 1 / 3.0;
             }
+        }
+
         var last = first[^1];
         groups.Note(Math.Ceiling(beat), last.String, last.Fret, 2, Finger(first, last));
         var two = Harmony.Spell(key, (root + 2) % 12);

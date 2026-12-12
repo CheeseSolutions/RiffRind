@@ -1,8 +1,8 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Learn.Index;
 using RiffRind.Music;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn.Tests;
 
@@ -143,13 +143,17 @@ public sealed class FigureSoundTests
     public void Mark_times_never_outnumber_or_outlast_the_sound()
     {
         foreach (var lesson in Curriculum.All.Where(l => l.Ready))
+        {
             foreach (var step in lesson.Build(C).Steps.OfType<ReadStep>())
+            {
                 if (step.Figure is { MarkTimes: { } times, Sound: { } sound })
                 {
                     var end = sound.GuitarParts()[0].Notes.Max(n => n.Time);
                     Assert.True(times.All(t => t <= end + 1e-6), $"{lesson.Id}: a mark after the sound ends");
                     Assert.True(times.Zip(times.Skip(1)).All(x => x.First < x.Second), $"{lesson.Id}: marks out of order");
                 }
+            }
+        }
     }
 
     [Theory]

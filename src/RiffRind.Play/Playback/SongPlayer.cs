@@ -1,9 +1,9 @@
+using RiffRind.Audio.Engine;
+using RiffRind.Audio.Files;
 using RiffRind.Dsp;
 using RiffRind.Dsp.Resampling;
 using RiffRind.Dsp.Spectral;
-using RiffRind.Audio.Engine;
 using RiffRind.Songs;
-using RiffRind.Audio.Files;
 
 namespace RiffRind.Play.Playback;
 
@@ -118,7 +118,11 @@ public sealed class SongPlayer : IPlaybackClock
             heard = clock.FramesBefore + (age - outputLatencySeconds) * rate;
             heard = Math.Clamp(heard, 0, clock.FramesAfter);
         }
-        else heard = clock.FramesAfter; // paused or the engine stopped: everything mixed has been heard
+        else
+        {
+            heard = clock.FramesAfter; // paused or the engine stopped: everything mixed has been heard
+        }
+
         return (baseFrame + heard * Volatile.Read(ref _playingSpeed)) / rate;
     }
 

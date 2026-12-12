@@ -69,7 +69,12 @@ public static class KeyFingeringReport
     {
         var found = new Dictionary<string, List<double>>
         {
-            [SameFinger] = [], [Leap] = [], [Crossed] = [], [ThumbOnBlack] = [], [TwoOnOne] = [], [Unfingered] = [],
+            [SameFinger] = [],
+            [Leap] = [],
+            [Crossed] = [],
+            [ThumbOnBlack] = [],
+            [TwoOnOne] = [],
+            [Unfingered] = [],
         };
         foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
         {
@@ -90,11 +95,14 @@ public static class KeyFingeringReport
                 if (now.Select(i => plan.Fingers[i]).Distinct().Count() < now.Count) found[TwoOnOne].Add(time);
                 // Within a chord: fingers in the keys' order.
                 for (var a = 0; a < now.Count; a++)
+                {
                     for (var b = a + 1; b < now.Count; b++)
                     {
                         int ka = Key(now[a]), kb = Key(now[b]);
                         if (ka != kb && plan.Fingers[now[a]] != plan.Fingers[now[b]] && (plan.Fingers[now[b]] > plan.Fingers[now[a]]) != (KeyReach.Outward(ka, kb, right) > 0)) found[Crossed].Add(time);
                     }
+                }
+
                 if (m == 0 || now.Count != 1 || moments[m - 1].Count != 1) continue;
                 int before = moments[m - 1][0], note = now[0];
                 // A line: bound notes only (after a rest the hand has moved anyway).

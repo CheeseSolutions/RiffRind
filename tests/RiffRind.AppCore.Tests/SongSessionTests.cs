@@ -1,9 +1,9 @@
 using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Play;
 using RiffRind.Formats.All;
+using RiffRind.Play;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 
 namespace RiffRind.AppCore.Tests;

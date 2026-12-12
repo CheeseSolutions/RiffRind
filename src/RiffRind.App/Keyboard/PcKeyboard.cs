@@ -146,9 +146,18 @@ internal sealed class PcKeyboard : INoteDevice
     {
         >= Scan.A and <= Scan.Z => ((char)('A' + (key - Scan.A))).ToString(),
         >= Scan.D1 and <= Scan.D9 => ((char)('1' + (key - Scan.D1))).ToString(),
-        Scan.D0 => "0", Scan.Comma => ",", Scan.Period => ".", Scan.Semicolon => ";", Scan.Slash => "/",
-        Scan.LeftBracket => "[", Scan.RightBracket => "]", Scan.Minus => "-", Scan.Equals => "=",
-        Scan.Apostrophe => "'", Scan.Backslash => "\\", Scan.Grave => "`",
+        Scan.D0 => "0",
+        Scan.Comma => ",",
+        Scan.Period => ".",
+        Scan.Semicolon => ";",
+        Scan.Slash => "/",
+        Scan.LeftBracket => "[",
+        Scan.RightBracket => "]",
+        Scan.Minus => "-",
+        Scan.Equals => "=",
+        Scan.Apostrophe => "'",
+        Scan.Backslash => "\\",
+        Scan.Grave => "`",
         _ => "",
     };
 }

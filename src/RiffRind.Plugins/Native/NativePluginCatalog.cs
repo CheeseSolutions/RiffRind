@@ -77,11 +77,16 @@ public sealed class NativePluginCatalog
             list.AddRange([System.IO.Path.Combine(common, "CLAP"), System.IO.Path.Combine(local, "Programs", "Common", "CLAP"), System.IO.Path.Combine(common, "VST3")]);
         }
         else if (OperatingSystem.IsMacOS())
+        {
             list.AddRange(["/Library/Audio/Plug-Ins/CLAP", System.IO.Path.Combine(home, "Library/Audio/Plug-Ins/CLAP"),
                            "/Library/Audio/Plug-Ins/VST3", System.IO.Path.Combine(home, "Library/Audio/Plug-Ins/VST3")]);
+        }
         else
+        {
             list.AddRange([System.IO.Path.Combine(home, ".clap"), "/usr/lib/clap", "/usr/lib64/clap", "/usr/local/lib/clap",
                            System.IO.Path.Combine(home, ".vst3"), "/usr/lib/vst3", "/usr/lib64/vst3", "/usr/local/lib/vst3"]);
+        }
+
         if (Environment.GetEnvironmentVariable("CLAP_PATH") is { Length: > 0 } extra)
             list.AddRange(extra.Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries));
         return list.Distinct();
@@ -105,7 +110,10 @@ public sealed class NativePluginCatalog
                 {
                     var plugin = entry.EndsWith(".clap", StringComparison.OrdinalIgnoreCase) || entry.EndsWith(".vst3", StringComparison.OrdinalIgnoreCase);
                     if (plugin) { if (seen.Add(System.IO.Path.GetFullPath(entry))) yield return System.IO.Path.GetFullPath(entry); }
-                    else if (Directory.Exists(entry)) pending.Push(entry);
+                    else if (Directory.Exists(entry))
+                    {
+                        pending.Push(entry);
+                    }
                 }
             }
         }

@@ -1,6 +1,6 @@
-using RiffRind.Ui.Guitar;
 using System.Numerics;
 using RiffRind.Render;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.Ui.Tests;
 

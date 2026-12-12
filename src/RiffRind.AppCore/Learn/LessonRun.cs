@@ -1,12 +1,12 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Play.Playback;
-using RiffRind.Synth;
-using RiffRind.Charts;
-using RiffRind.Play;
 using System.Diagnostics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Play;
+using RiffRind.Play.Playback;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
+using RiffRind.Synth;
 
 namespace RiffRind.AppCore;
 
@@ -134,7 +134,9 @@ public sealed class LessonRun : IDisposable
                 if (backing is not null) AddBacking(samples, rate, backing);
                 Clicks.Mix(samples, rate, 0, beats, ListenClick);
             }))
+        {
             _timer.Restart(); // no audio: the chart moves without sound
+        }
     }
 
     /// <summary>
@@ -182,8 +184,12 @@ public sealed class LessonRun : IDisposable
         _app.BeginPlay();
         var song = new Song
         {
-            Info = _song.Info, Beats = _song.Beats, Tempos = _song.Tempos, TimeSignatures = _song.TimeSignatures,
-            Sections = _song.Sections, Parts = _song.Parts,
+            Info = _song.Info,
+            Beats = _song.Beats,
+            Tempos = _song.Tempos,
+            TimeSignatures = _song.TimeSignatures,
+            Sections = _song.Sections,
+            Parts = _song.Parts,
         };
         // The backing in a try is the synthesized guitar without the tone (the song's audio doesn't go through it).
         var under = Array.Empty<float>();

@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Formats.Rb3;
 using RiffRind.Music;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Songs.Tests;
 
@@ -34,7 +34,10 @@ public sealed class Rb3Tests : IDisposable
             {
                 VarLen(t, at - tick);
                 tick = at;
-                if (e[0] < 0xF0 && e[0] == running) t.Write(e, 1, e.Length - 1);
+                if (e[0] < 0xF0 && e[0] == running)
+                {
+                    t.Write(e, 1, e.Length - 1);
+                }
                 else { t.Write(e); running = e[0] < 0xF0 ? e[0] : (byte)0; }
             }
             VarLen(t, 0); t.Write([0xFF, 0x2F, 0x00]);

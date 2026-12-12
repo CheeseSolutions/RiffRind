@@ -16,7 +16,11 @@ public readonly record struct Spelling(int Letter, int Alter)
     /// <summary>"B♭", "F♯" (with <paramref name="signs"/> off: "Bb", "F#").</summary>
     public string Name(bool signs = true) => Letters[Letter] + Alter switch
     {
-        -2 => signs ? "𝄫" : "bb", -1 => signs ? "♭" : "b", 1 => signs ? "♯" : "#", 2 => signs ? "𝄪" : "##", _ => "",
+        -2 => signs ? "𝄫" : "bb",
+        -1 => signs ? "♭" : "b",
+        1 => signs ? "♯" : "#",
+        2 => signs ? "𝄪" : "##",
+        _ => "",
     };
 
     /// <summary><paramref name="pitchClass"/> without a key: a natural, else a sharp or (with <paramref name="flats"/>) a flat.</summary>

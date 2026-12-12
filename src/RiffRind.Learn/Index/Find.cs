@@ -22,7 +22,8 @@ public static class Find
     {
         var text = b.Shared("link." + id, words);
         return new LinkQuery(id, s => s.CountOf(count) is var n && n >= min ? Math.Min(1, n / (3.0 * min)) : 0,
-            s => text with { Args = [Arg("n", s.CountOf(count))] }, chords) { Topic = [count] };
+            s => text with { Args = [Arg("n", s.CountOf(count))] }, chords)
+        { Topic = [count] };
     }
 
     /// <summary>Chords of a kind (the suffix: "5", "sus4", "dim", …), from <paramref name="min"/> of them.</summary>

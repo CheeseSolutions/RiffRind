@@ -76,7 +76,8 @@ public sealed class AnyInstrumentTests
     {
         var part = new Songs.Guitar.GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new(1, 1, 3) { Sustain = 0.4 }, new(2, 2, 2) { Sustain = 0.4 }, new(3, 3, 0) { Sustain = 0.4 }, new(4, 1, 3) { Sustain = 0.4 }],
         };
         var song = new Song { Parts = [part] };

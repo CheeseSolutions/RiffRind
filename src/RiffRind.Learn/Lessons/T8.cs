@@ -1,8 +1,8 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -47,9 +47,20 @@ internal static class T8
     /// <summary>The kinds, by the words the ear quizzes use for them (shared with E2.2).</summary>
     private static readonly Dictionary<string, string> KindWords = new()
     {
-        ["7"] = "Dominant 7", ["maj7"] = "Major 7", ["m7"] = "Minor 7", ["m7b5"] = "Half-diminished", ["dim7"] = "Diminished 7",
-        ["6"] = "Major 6", ["add9"] = "Add 9", ["sus4"] = "Sus4", ["sus2"] = "Sus2", ["9"] = "Dominant 9", ["m9"] = "Minor 9",
-        ["maj9"] = "Major 9", ["7#9"] = "7♯9", ["7b9"] = "7♭9",
+        ["7"] = "Dominant 7",
+        ["maj7"] = "Major 7",
+        ["m7"] = "Minor 7",
+        ["m7b5"] = "Half-diminished",
+        ["dim7"] = "Diminished 7",
+        ["6"] = "Major 6",
+        ["add9"] = "Add 9",
+        ["sus4"] = "Sus4",
+        ["sus2"] = "Sus2",
+        ["9"] = "Dominant 9",
+        ["m9"] = "Minor 9",
+        ["maj9"] = "Major 9",
+        ["7#9"] = "7♯9",
+        ["7b9"] = "7♭9",
     };
 
     private static Question ByEar(LessonBuilder b, Random random, params string[] kinds) =>

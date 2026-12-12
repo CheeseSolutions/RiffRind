@@ -1,11 +1,11 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
-using RiffRind.Play;
-using RiffRind.Formats.All;
 using RiffRind.Audio.Engine;
+using RiffRind.Charts;
+using RiffRind.Formats.All;
+using RiffRind.Play;
 using RiffRind.Plugins;
 using RiffRind.Plugins.Native;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 
 namespace RiffRind.AppCore.Tests;

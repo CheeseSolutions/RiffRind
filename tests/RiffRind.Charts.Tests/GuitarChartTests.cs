@@ -1,9 +1,9 @@
+using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
 using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
 using RiffRind.Play;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Tests;
 
@@ -84,7 +84,8 @@ public class GuitarChartTests
         // Guitar Pro has no anchors: an open string between fretted notes is drawn where the hand is, not at the nut.
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new(1, 2, 12), new(1.5, 3, 0), new(2, 2, 14)],
         };
         var song = new Song { Parts = [track] };
@@ -157,8 +158,13 @@ public class DetectionPlanTests
         // Tuning E A D G B E. A held G at the 7th (62), dived a whole step from 1.3 to 1.5 s and held there;
         // then a pre-dived B (59), struck a half step down.
         var bar = new GuitarBar([[new(1.3, 0), new(1.5, -2), new(2.0, -2)], [new(3.0, -1), new(3.5, 0)]]);
-        var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Bar = bar,
-            Notes = [new GuitarNote(1.0, 3, 7) { Sustain = 1.0 }, new GuitarNote(3.0, 4, 0) { Sustain = 0.4 }] };
+        var track = new GuitarPart
+        {
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
+            Bar = bar,
+            Notes = [new GuitarNote(1.0, 3, 7) { Sustain = 1.0 }, new GuitarNote(3.0, 4, 0) { Sustain = 0.4 }]
+        };
         var c = new GuitarChart(new Song { Parts = [track] }, track);
         Assert.Equal([62], c.Groups[0].Midis);
         Assert.Equal([58], c.Groups[1].Midis);

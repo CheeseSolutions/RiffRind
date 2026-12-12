@@ -141,7 +141,10 @@ internal static class OggToWem
         var books = (int)Copy(8) + 1;
         for (var i = 0; i < books; i++)
         {
-            if (inline) StripCodebook(r, w);
+            if (inline)
+            {
+                StripCodebook(r, w);
+            }
             else
             {
                 var book = new BitWriter();

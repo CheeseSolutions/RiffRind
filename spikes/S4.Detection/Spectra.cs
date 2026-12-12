@@ -54,9 +54,14 @@ public sealed class Spectra
             if (f > 5000) break;
             var shared = false;
             foreach (var o in others)
+            {
                 if (o != (int)midi)
+                {
                     for (var k = 1; k <= maxHarmonics && !shared; k++)
                         shared = Math.Abs(1200 * Math.Log2(f / (k * Hz(o)))) < 45;
+                }
+            }
+
             if (shared) continue;
             var c = f / BinHz;
             var lo = (int)Math.Min(c - 1, f * Math.Pow(2, -50 / 1200.0) / BinHz);

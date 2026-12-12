@@ -46,12 +46,15 @@ public static class GuitarSet
             var buffer = new float[4096 * ch];
             int n;
             while ((n = reader.Read(buffer)) > 0)
+            {
                 for (var i = 0; i < n; i++)
                 {
                     float sum = 0;
                     for (var c = 0; c < ch; c++) sum += buffer[i * ch + c];
                     all.Add(sum / ch);
                 }
+            }
+
             audio = [.. all];
         }
         var parts = name.Split('_');

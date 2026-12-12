@@ -68,8 +68,11 @@ internal static class LessonStills
         string Token()
         {
             while (at < bytes.Length && (char.IsWhiteSpace((char)bytes[at]) || bytes[at] == '#'))
+            {
                 if (bytes[at] == '#') while (at < bytes.Length && bytes[at] != '\n') at++;
                 else at++;
+            }
+
             var from = at;
             while (at < bytes.Length && !char.IsWhiteSpace((char)bytes[at])) at++;
             return Encoding.ASCII.GetString(bytes, from, at - from);

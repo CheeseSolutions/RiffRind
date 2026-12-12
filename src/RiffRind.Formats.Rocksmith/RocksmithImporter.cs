@@ -1,8 +1,8 @@
-using RiffRind.Songs.Guitar;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using RiffRind.Formats.Psarc;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Formats.Rocksmith;
 
@@ -158,7 +158,12 @@ public static class RocksmithImporter
         var suffix = stem[(stem.LastIndexOf('_') + 1)..].ToLowerInvariant();
         return suffix switch
         {
-            "lead" => "Lead", "rhythm" => "Rhythm", "bass" => "Bass", "combo" => "Combo", "vocals" => "Vocals", "showlights" => "ShowLights",
+            "lead" => "Lead",
+            "rhythm" => "Rhythm",
+            "bass" => "Bass",
+            "combo" => "Combo",
+            "vocals" => "Vocals",
+            "showlights" => "ShowLights",
             _ => suffix.StartsWith("lead", StringComparison.Ordinal) ? "Lead" : suffix.StartsWith("rhythm", StringComparison.Ordinal) ? "Rhythm"
                : suffix.StartsWith("bass", StringComparison.Ordinal) ? "Bass" : "Combo",
         };

@@ -1,12 +1,11 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
 using RiffRind.Analysis.Guitar;
 using RiffRind.Songs;
-
-namespace RiffRind.Analysis.Tests;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 
 using Technique = RiffRind.Songs.Guitar.Technique;
 
+namespace RiffRind.Analysis.Tests;
 /// <summary>The technique meter on the synthesized guitar, whose techniques are known exactly.</summary>
 public sealed class TechniqueMeterTests
 {

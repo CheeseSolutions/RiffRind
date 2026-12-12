@@ -1,8 +1,8 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn.Lessons;
 
@@ -80,6 +80,7 @@ internal static class Common
     {
         var c = chart.Context;
         for (var k = 0; k < bars; k++)
+        {
             for (var i = 0; i < pattern.Length; i++)
             {
                 var beat = (bar + k) * beatsPerBar + pattern[i];
@@ -88,6 +89,7 @@ internal static class Common
                 if (barre && Shape(c, chord, true) is { } shape) chart.Chord(beat, chord.Name(), shape.Frets, shape.Fingers, next - pattern[i], stroke);
                 else chart.Chord(beat, chord, next - pattern[i], stroke);
             }
+        }
     }
 
     /// <summary>The figure of a rhythm: the pattern's notes (beats from the bar's start) over <paramref name="bars"/> bars, with strokes when <paramref name="strokes"/>.</summary>
@@ -95,12 +97,15 @@ internal static class Common
     {
         var notes = new List<RhythmNote>();
         for (var k = 0; k < bars; k++)
+        {
             for (var i = 0; i < pattern.Length; i++)
             {
                 var next = i + 1 < pattern.Length ? pattern[i + 1] : beatsPerBar;
                 var whole = Math.Abs(pattern[i] - Math.Round(pattern[i])) < 1e-6;
                 notes.Add(new RhythmNote(k * beatsPerBar + pattern[i], next - pattern[i], Stroke: strokes ? (whole ? Stroke.Down : Stroke.Up) : Stroke.Unknown));
             }
+        }
+
         return new RhythmFigure(beatsPerBar, bars, notes, subdivision, sound);
     }
 
@@ -160,11 +165,14 @@ internal static class Common
     {
         var chart = b.Guitar.Phrase(bpm, beatsPerBar);
         for (var k = 0; k < bars; k++)
+        {
             for (var i = 0; i < pattern.Length; i++)
             {
                 var next = i + 1 < pattern.Length ? pattern[i + 1] : beatsPerBar;
                 chart.Note(k * beatsPerBar + pattern[i], 0, 0, Math.Min(1.5, next - pattern[i]));
             }
+        }
+
         return chart.Build(b.LessonId, "");
     }
 

@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Guitar;
 
@@ -47,6 +47,7 @@ public static class Arpeggios
         // What the chart holds already (chords and arpeggios alike): nothing is looked for under it.
         var covered = new bool[notes.Length];
         if (useChart)
+        {
             foreach (var span in spans)
             {
                 if (span.Shape < 0 || span.Shape >= shapes.Count) continue;
@@ -56,12 +57,13 @@ public static class Arpeggios
                 for (var i = 0; i < notes.Length; i++)
                     if (notes[i].Time >= span.Start - 0.005 && notes[i].Time <= span.End + 0.005) covered[i] = true;
             }
+        }
 
         var book = new Dictionary<ChordSymbol, IReadOnlyList<ChordFingering>>();
         // The run being gathered: from note `first`, a fret per string (−2: not played yet).
         var frets = new int[strings];
         int first = -1, onsets = 0, singles = 0;
-        double last = double.MinValue;
+        var last = double.MinValue;
         void Restart(int at)
         {
             Array.Fill(frets, -2);

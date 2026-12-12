@@ -1,10 +1,10 @@
-using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
-using RiffRind.Play.Takes;
 using RiffRind.Formats.Wav;
 using RiffRind.Learn;
+using RiffRind.Learn.Guitar;
+using RiffRind.Play.Takes;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 
 namespace RiffRind.AppCore.Tests;
 
@@ -20,7 +20,9 @@ public sealed class LessonTakeTests
         using (var w = new WavWriter(path, 1, Rate)) w.Write([.. new float[(int)(lead * Rate)], .. samples]);
         new TakeSidecar
         {
-            SongPath = "lesson:test", Track = played.Name, SampleRate = Rate,
+            SongPath = "lesson:test",
+            Track = played.Name,
+            SampleRate = Rate,
             Anchors = [(0.0, (long)(lead * Rate)), (10.0, (long)((lead + 10) * Rate))],
         }.Write(TakeSidecar.PathFor(path));
         return path;

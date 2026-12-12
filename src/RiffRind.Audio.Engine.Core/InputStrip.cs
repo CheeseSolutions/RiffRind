@@ -1,7 +1,7 @@
 using System.Numerics.Tensors;
 using RiffRind.Dsp;
-using RiffRind.Dsp.Instruments;
 using RiffRind.Dsp.Effects;
+using RiffRind.Dsp.Instruments;
 
 namespace RiffRind.Audio.Engine.Core;
 
@@ -65,7 +65,10 @@ internal sealed class InputStrip
                 chainL[i] = x;
             }
         }
-        else chainL.Clear();
+        else
+        {
+            chainL.Clear();
+        }
         // A feed plays into the input (after the meters: they show the guitar).
         var feed = Volatile.Read(ref Feed);
         if (feed != 0)
@@ -86,7 +89,11 @@ internal sealed class InputStrip
                 else voice.NoteOff(note.Pitch);
             }
         }
-        else if (voice.Active) voice.AllOff(); // the source is gone: nothing hangs
+        else if (voice.Active)
+        {
+            voice.AllOff(); // the source is gone: nothing hangs
+        }
+
         if (voice.Active)
         {
             played.Clear();

@@ -423,5 +423,6 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
             _outL == null ? null : Pw.FilterGetDspBuffer(_outL, n),
             _outR == null ? null : Pw.FilterGetDspBuffer(_outR, n),
             (int)n, rate, (long)pos->Nsec, periodNs, (long)pos->Position,
-            (pos->ClockFlags & Pw.SpaIoPosition.ClockFlagXrunRecover) != 0);    }
+            (pos->ClockFlags & Pw.SpaIoPosition.ClockFlagXrunRecover) != 0);
+    }
 }

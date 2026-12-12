@@ -61,7 +61,10 @@ public sealed class AudioThreadAllocationAnalyzer : DiagnosticAnalyzer
             return true;
         if (symbol is IMethodSymbol { AssociatedSymbol: IPropertySymbol property } && audioThread is not null &&
             property.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, audioThread)))
+        {
             return true;
+        }
+
         if (effect is null || symbol is not IMethodSymbol method || !method.IsOverride || !AudioMethods.Contains(method.Name)) return false;
         for (var m = method.OverriddenMethod; m is not null; m = m.OverriddenMethod)
             if (SymbolEqualityComparer.Default.Equals(m.ContainingType, effect)) return true;
@@ -73,7 +76,7 @@ public sealed class AudioThreadAllocationAnalyzer : DiagnosticAnalyzer
         var op = context.Operation;
         if (InThrow(op)) return; // the error path: the host stops the plugin anyway
         if (op.Syntax.FirstAncestorOrSelf<AttributeSyntax>() is not null) return; // attributes are metadata, not code
-        string? what = op switch
+        var what = op switch
         {
             IObjectCreationOperation { Type: { IsReferenceType: true } type } => $"'new {type.Name}'",
             ITypeParameterObjectCreationOperation => "'new T()'",

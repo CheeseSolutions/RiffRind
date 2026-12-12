@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Songs;
 using RiffRind.Learn.Index;
+using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.Index.SongFacts;
 using static RiffRind.Learn.Lessons.Common;
 

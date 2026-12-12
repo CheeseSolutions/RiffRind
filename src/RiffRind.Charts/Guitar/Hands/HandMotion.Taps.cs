@@ -1,14 +1,13 @@
 using RiffRind.Charts.Hands;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+
+using static RiffRind.Charts.Guitar.Hands.GuitarHandTiming;
+using static RiffRind.Charts.Hands.HandTiming;
 
 namespace RiffRind.Charts.Guitar.Hands;
-
-using static RiffRind.Charts.Hands.HandTiming;
-using static GuitarHandTiming;
-
 /// <summary>The picking hand's visits to the neck (tapping): planned from the taps and the strokes around them, and
 /// posed with the fretting fingers' machinery (a tapping fingertip is a finger on a fret).</summary>
 public sealed partial class HandMotion
@@ -35,7 +34,11 @@ public sealed partial class HandMotion
         {
             var last = first;
             while (last + 1 < taps.Length && taps[last + 1].Start - taps[last].End <= Idle
-                && GuitarChart.LowerBound(picks, taps[last].Start, static t => t) == GuitarChart.LowerBound(picks, taps[last + 1].Start, static t => t)) last++;
+                && GuitarChart.LowerBound(picks, taps[last].Start, static t => t) == GuitarChart.LowerBound(picks, taps[last + 1].Start, static t => t))
+            {
+                last++;
+            }
+
             var stroke = GuitarChart.LowerBound(picks, taps[first].Start, static t => t);
             var before = stroke > 0 ? picks[stroke - 1] + PickClear : double.MinValue;
             var after = stroke < picks.Length ? picks[stroke] - PickClear : double.MaxValue;

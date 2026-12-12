@@ -160,7 +160,10 @@ public static class WemToOgg
         w.Write((uint)codebookCount - 1, 8);
         for (var i = 0; i < codebookCount; i++)
         {
-            if (library is null) Codebooks.Rebuild(r, w, 0);
+            if (library is null)
+            {
+                Codebooks.Rebuild(r, w, 0);
+            }
             else
             {
                 var id = (int)r.Read(10);
@@ -221,8 +224,10 @@ public static class WemToOgg
                 cascade[j] = high * 8 + low;
             }
             for (var j = 0; j < classifications; j++)
+            {
                 for (var k = 0; k < 8; k++)
                     if ((cascade[j] & (1u << k)) != 0 && Copy(r, w, 8) >= codebookCount) throw new InvalidDataException("invalid residue book");
+            }
         }
 
         var mappingCount = (int)r.Read(6) + 1;
@@ -244,8 +249,11 @@ public static class WemToOgg
             }
             if (Copy(r, w, 2) != 0) throw new InvalidDataException("mapping reserved field nonzero");
             if (submaps > 1)
+            {
                 for (var j = 0; j < info.Channels; j++)
                     if (Copy(r, w, 4) >= submaps) throw new InvalidDataException("mapping mux >= submaps");
+            }
+
             for (var j = 0; j < submaps; j++)
             {
                 Copy(r, w, 8);
@@ -326,7 +334,10 @@ internal sealed record WemInfo
             if (fmtSize != 0x42) throw new InvalidDataException("expected a 0x42 fmt chunk when vorb is missing");
             vorb = fmt + 0x18; // the vorb data lives at the end of fmt
         }
-        else if (fmtSize is not (0x28 or 0x18 or 0x12)) throw new InvalidDataException("bad fmt size");
+        else if (fmtSize is not (0x28 or 0x18 or 0x12))
+        {
+            throw new InvalidDataException("bad fmt size");
+        }
 
         if (U16(f[fmt..]) != 0xFFFF) throw new InvalidDataException("not Wwise Vorbis (codec id)");
         info.Channels = U16(f[(fmt + 2)..]);
@@ -349,7 +360,11 @@ internal sealed record WemInfo
             info.ModPackets = modSignal is not (0x4A or 0x4B or 0x69 or 0x70);
             setupAt = vorb + 0x10;
         }
-        else setupAt = vorb + 0x18;
+        else
+        {
+            setupAt = vorb + 0x18;
+        }
+
         info.SetupPacketOffset = (int)U32(f[setupAt..]);
         info.FirstAudioPacketOffset = (int)U32(f[(setupAt + 4)..]);
         var uidAt = vorbSize is -1 or 0x2A ? vorb + 0x24 : vorb + 0x2C;

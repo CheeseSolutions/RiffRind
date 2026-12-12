@@ -151,7 +151,10 @@ internal sealed unsafe partial class X11Window : PluginWindow
             XNextEvent(_display, e);
             var type = *(int*)e;
             var window = e[4]; // XAnyEvent.window
-            if (type == ClientMessage && window == _window && e[7] == _deleteAtom) _closed = true;   // data.l[0]
+            if (type == ClientMessage && window == _window && e[7] == _deleteAtom)
+            {
+                _closed = true;   // data.l[0]
+            }
             else if (type == ConfigureNotify && e[5] == _window)                                     // XConfigureEvent.window
             {
                 var w = ((int*)e)[14];
@@ -205,8 +208,11 @@ internal sealed unsafe partial class Win32Window : PluginWindow
             {
                 var wc = new WndClassEx
                 {
-                    Size = (uint)sizeof(WndClassEx), WndProc = (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WndProc,
-                    Instance = instance, Cursor = LoadCursorW(0, 32512 /* IDC_ARROW */), ClassName = name,
+                    Size = (uint)sizeof(WndClassEx),
+                    WndProc = (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WndProc,
+                    Instance = instance,
+                    Cursor = LoadCursorW(0, 32512 /* IDC_ARROW */),
+                    ClassName = name,
                 };
                 _class = RegisterClassExW(&wc);
                 if (_class == 0) throw new InvalidOperationException("RegisterClassEx failed");
@@ -215,8 +221,10 @@ internal sealed unsafe partial class Win32Window : PluginWindow
             var rect = new Rect { Right = width, Bottom = height };
             AdjustWindowRectEx(&rect, style, 0, 0);
             fixed (char* t = title)
+            {
                 _hwnd = CreateWindowExW(0, name, t, style, unchecked((int)0x80000000) /* CW_USEDEFAULT */, 0,
                     rect.Right - rect.Left, rect.Bottom - rect.Top, 0, 0, instance, 0);
+            }
         }
         if (_hwnd == 0) throw new InvalidOperationException("CreateWindowEx failed");
         _width = width;

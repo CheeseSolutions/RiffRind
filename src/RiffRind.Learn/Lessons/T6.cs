@@ -34,9 +34,14 @@ internal static class T6
         var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         foreach (var chords in progressions)
+        {
             for (var k = 0; k < times; k++)
+            {
                 foreach (var chord in chords)
                     Strum(chart, bar++, 1, chord, pattern ?? [0, 1, 2, 3]);
+            }
+        }
+
         return chart;
     }
 

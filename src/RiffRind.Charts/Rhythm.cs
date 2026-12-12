@@ -29,6 +29,7 @@ internal static class Rhythm
         double best = 1, bestError = double.MaxValue;
         var dotted = false;
         foreach (var v in Values)
+        {
             foreach (var dot in (ReadOnlySpan<bool>)[false, true])
             {
                 var length = dot ? v * 1.5 : v;
@@ -36,6 +37,8 @@ internal static class Rhythm
                 var error = Math.Abs(Math.Log(Math.Max(whole, 1e-6) / length));
                 if (error < bestError - 1e-9) { best = v; dotted = dot; bestError = error; }
             }
+        }
+
         return (best, dotted);
     }
 
@@ -63,8 +66,11 @@ internal static class Rhythm
             if (bar > lastBar)
             {
                 if (lastBar >= 0)
+                {
                     for (var b = grid.NextBar(lastBar); b >= 0 && b < bar; b = grid.NextBar(b))
                         result.Add(new Onset(beats[b].Time, -1, 0, 1, false, b));
+                }
+
                 var gap = (position - bar) / grid.Denominator(time);
                 if (gap >= 1 / 32.0 - 1e-3)
                 {
@@ -74,7 +80,10 @@ internal static class Rhythm
                 lastBar = bar;
             }
             double end;
-            if (g + 1 < groups.Count) end = grid.Position(groups[g + 1].Time);
+            if (g + 1 < groups.Count)
+            {
+                end = grid.Position(groups[g + 1].Time);
+            }
             else
             {
                 // The last onset lasts as long as it rings (at least a beat).

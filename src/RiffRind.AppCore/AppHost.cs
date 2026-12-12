@@ -1,6 +1,6 @@
-using RiffRind.Play;
-using RiffRind.Audio.Files;
 using RiffRind.Audio.Engine;
+using RiffRind.Audio.Files;
+using RiffRind.Play;
 using RiffRind.Plugins;
 using RiffRind.Plugins.Native;
 using RiffRind.Songs;
@@ -204,8 +204,11 @@ public sealed class AppHost : IDisposable
     public void EndPlay(IReadOnlyList<NoteResults?> results)
     {
         if (Session is { Song: { } song, Entry: { } entry })
+        {
             for (var k = 0; k < results.Count && k < Settings.Roster.Players.Count && k < Session.Parts.Count; k++)
                 if (results[k] is { } r) Progress.Record(Settings.Roster.Players[k].Id, PartKey.Of(entry, Session.Parts[k].Part), song, r, DateTime.Now);
+        }
+
         Session.Clock?.Pause();
         SongTones.Release(); // back to the gears' own tones in the menus
         Session.Speed = 1;

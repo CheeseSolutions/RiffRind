@@ -1,11 +1,11 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
-using RiffRind.Play;
 using System.Diagnostics;
 using System.Numerics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Play;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -412,10 +412,12 @@ public sealed partial class HighwayView
             y -= row;
         }
         if (note.Has(Technique.Tremolo))
+        {
             for (var k = -1; k <= 1; k++)
             {
                 var tx = x + k * size * 0.28f;
                 _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, ViewColors.Mark);
             }
+        }
     }
 }

@@ -213,7 +213,10 @@ public sealed partial class KeyboardView : IHandProbe
                 // A pressing fingertip is on its key whatever the hand had to do for it.
                 if (miss > MustBeOn)
                 {
-                    if (d > 0) HandSolver.Reach(joints[HandAnatomy.Knuckle(d - 1)], wanted, -frame.Volar, _anatomy.Bones(d - 1), scale, joints.Slice(HandAnatomy.Knuckle(d - 1), 4));
+                    if (d > 0)
+                    {
+                        HandSolver.Reach(joints[HandAnatomy.Knuckle(d - 1)], wanted, -frame.Volar, _anatomy.Bones(d - 1), scale, joints.Slice(HandAnatomy.Knuckle(d - 1), 4));
+                    }
                     else
                     {
                         // (The thumb's three bones from its base, as a finger's from its knuckle.)
@@ -255,7 +258,10 @@ public sealed partial class KeyboardView : IHandProbe
         for (var d = 0; d < KeyFinger.Count; d++)
         {
             if (at[d].Press <= 0.3f) continue;
-            if (d > 0) worst = MathF.Max(worst, HandSolver.Miss(_anatomy, d - 1, _anatomy.Axes(frame, d - 1, HandAnatomy.RestCup), 1, tips[d]));
+            if (d > 0)
+            {
+                worst = MathF.Max(worst, HandSolver.Miss(_anatomy, d - 1, _anatomy.Axes(frame, d - 1, HandAnatomy.RestCup), 1, tips[d]));
+            }
             else
             {
                 HandSolver.Oppose(_anatomy, frame, tips[0], out var angles);
@@ -277,7 +283,10 @@ public sealed partial class KeyboardView : IHandProbe
 
     private KeyFit Fit(HandState state, in KeyHandPose pose, ReadOnlySpan<Vector3> tips, ReadOnlySpan<float> claims) => new()
     {
-        Hand = _anatomy, Side = state.Side, Tips = tips, Claims = claims,
+        Hand = _anatomy,
+        Side = state.Side,
+        Tips = tips,
+        Claims = claims,
         // (One hand over the other: the upper one's palm is higher and further in, over the lower one's fingers.)
         // (And a hand that plays further in on its keys is at home further in.)
         Base = new Vector3(pose.Home + state.Side * MiddleFromRow * _anatomy.Size, KnucklesHigh * _anatomy.Size + MathF.Max(0, pose.Over) * OverHigh,

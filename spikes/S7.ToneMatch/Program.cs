@@ -7,7 +7,6 @@
 //                                     a real song: the chart's tone, the chain by ear, and the chart's tone refined by ear
 //   gear                              how much of the library's tone gear the translation covers
 // See docs/spikes/S7-tone-matching.md.
-using RiffRind.Songs.Guitar;
 using System.Globalization;
 using System.Text.Json;
 using RiffRind.Audio.Files;
@@ -15,6 +14,7 @@ using RiffRind.Formats.All;
 using RiffRind.Formats.Rocksmith;
 using RiffRind.Formats.Wav;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -113,7 +113,10 @@ static class Common
     {
         var blocks = chain.Select((b, i) => new Dictionary<string, object>
         {
-            ["Id"] = $"{b.Type}{i + 1}", ["Type"] = b.Type, ["Enabled"] = true, ["Params"] = b.P,
+            ["Id"] = $"{b.Type}{i + 1}",
+            ["Type"] = b.Type,
+            ["Enabled"] = true,
+            ["Params"] = b.P,
         }).ToList();
         var tone = new Dictionary<string, object> { ["Name"] = name, ["Chain"] = new Dictionary<string, object> { ["Blocks"] = blocks } };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

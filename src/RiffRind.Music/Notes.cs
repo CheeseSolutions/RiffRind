@@ -48,7 +48,13 @@ public static class Notes
         if (s.Length < 2) throw new FormatException($"Not a note: '{name}'.");
         var pc = char.ToUpperInvariant(s[0]) switch
         {
-            'C' => 0, 'D' => 2, 'E' => 4, 'F' => 5, 'G' => 7, 'A' => 9, 'B' => 11,
+            'C' => 0,
+            'D' => 2,
+            'E' => 4,
+            'F' => 5,
+            'G' => 7,
+            'A' => 9,
+            'B' => 11,
             _ => throw new FormatException($"Not a note: '{name}'."),
         };
         var i = 1;

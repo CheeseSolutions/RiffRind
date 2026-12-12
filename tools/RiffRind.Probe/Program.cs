@@ -17,7 +17,11 @@ if (native)
 {
     engine = NativeEngine.TryLoad(out var err) ?? throw new InvalidOperationException(err);
 }
-else engine = new InProcessEngine();
+else
+{
+    engine = new InProcessEngine();
+}
+
 Console.WriteLine($"engine: {engine.Mode}, backend {backend}, available={engine.IsBackendAvailable(backend)}");
 
 var command = a.FirstOrDefault(x => x is "list" or "run" or "tune") ?? "list";
@@ -156,11 +160,17 @@ if (measureNotes > 0 && keysInput >= 0 && error is null)
     status = engine.GetStatus();
     var blockMs = status.Frames * 1000.0 / Math.Max(1, status.SampleRate);
     if (delays.Count > 0)
+    {
         Console.WriteLine($"notes: {delays.Count} of {measureNotes} heard; event to the start of its block: min {delays[0]:F2} median {delays[delays.Count / 2]:F2} " +
             $"p95 {delays[(int)(delays.Count * 0.95)]:F2} max {delays[^1]:F2} ms (a block is {blockMs:F2} ms at {status.Frames}@{status.SampleRate}); " +
             $"playback latency {status.PlaybackLatencyFrames} frames = {status.PlaybackLatencyFrames * 1000.0 / Math.Max(1, status.SampleRate):F2} ms; " +
             $"callback p99 {status.CallbackP99Us} us, late {status.LateCallbacks}, xruns {status.BackendXruns}, allocated {status.BytesAllocatedInCallback}");
-    else Console.WriteLine("notes: nothing was heard");
+    }
+    else
+    {
+        Console.WriteLine("notes: nothing was heard");
+    }
+
     seconds = 0;
 }
 

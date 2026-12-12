@@ -1,9 +1,9 @@
-using RiffRind.Songs.Guitar;
 using System.Text;
 using System.Xml.Linq;
 using RiffRind.Formats.Psarc;
 using RiffRind.Formats.Rocksmith;
 using RiffRind.Music;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Songs.Tests;
 

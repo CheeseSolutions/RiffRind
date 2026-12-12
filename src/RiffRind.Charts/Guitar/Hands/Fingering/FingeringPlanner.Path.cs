@@ -30,12 +30,15 @@ public static partial class FingeringPlanner
                     e.From[h] = -1;
                     var best = float.MaxValue;
                     if (previous != null)
+                    {
                         for (var g = 0; g < previous.Holds.Count; g++)
                         {
                             var move = Move(previous, previous.Holds[g], previous.Memory.AsSpan(g * (Fingers + 1), Fingers + 1), e, hold);
                             var cost = previous.Best[g] + move;
                             if (cost < best) (best, e.From[h]) = (cost, g);
                         }
+                    }
+
                     e.Best[h] = own + (previous != null ? best : 0);
                     // Where that leaves the fingers.
                     var memory = e.Memory.AsSpan(h * (Fingers + 1), Fingers + 1);
@@ -51,8 +54,10 @@ public static partial class FingeringPlanner
                         var lies = finger.Fret > 0 && finger.Struck == e.Time && finger.Note >= e.First;
                         finger = new Finger
                         {
-                            Note = i, Struck = e.Time,
-                            String = (sbyte)(lies ? Math.Min(finger.String, note.String) : note.String), To = (sbyte)(lies ? Math.Max(finger.To, note.String) : note.String),
+                            Note = i,
+                            Struck = e.Time,
+                            String = (sbyte)(lies ? Math.Min(finger.String, note.String) : note.String),
+                            To = (sbyte)(lies ? Math.Max(finger.To, note.String) : note.String),
                             Fret = (sbyte)(slides ? note.SlideTarget : note.Fret),
                             Position = hold.Position + (slides ? e.Slide : 0),
                         };
@@ -92,8 +97,10 @@ public static partial class FingeringPlanner
                     var move = n > 0 && e.From[h] >= 0 ? Move(_events[n - 1], _events[n - 1].Holds[e.From[h]], _events[n - 1].Memory.AsSpan(e.From[h] * (Fingers + 1), Fingers + 1), e, hold) : 0;
                     yield return $"    at {hold.Position,2}  {string.Join(" ", hold.Notes.Select((i, k) => $"s{notes[i].String}f{notes[i].Fret}:{hold.Fingers[k]}")),-28} own {hold.Cost,6:0.00}  move {move,6:0.00}  from {(e.From[h] >= 0 ? string.Join("", _events[n - 1].Holds[e.From[h]].Fingers) + "@" + _events[n - 1].Holds[e.From[h]].Position : "-"),-8} sum {e.Best[h]:0.00}";
                     if (n > 0 && ways)
+                    {
                         foreach (var g in Enumerable.Range(0, _events[n - 1].Holds.Count).OrderBy(g => _events[n - 1].Best[g]).Take(5))
                             yield return $"          via {string.Join("", _events[n - 1].Holds[g].Fingers)}@{_events[n - 1].Holds[g].Position}: {_events[n - 1].Best[g]:0.00} + {Move(_events[n - 1], _events[n - 1].Holds[g], _events[n - 1].Memory.AsSpan(g * (Fingers + 1), Fingers + 1), e, hold):0.00}";
+                    }
                 }
             }
         }
@@ -157,16 +164,20 @@ public static partial class FingeringPlanner
             }
             // Letting go of what still rings costs, unless the hand moves on (then nothing can be held).
             else
+            {
                 foreach (var ringing in to.Ring)
                     if (b.FingerOf(ringing) < 0) cost += LetGo;
+            }
             // A shape that moves along the neck keeps its fingers.
             if (Moved(a, to, b)) cost += Reshaped;
             // How many of the notes are the ones the hand was on already (same string, same fret): the more of the shape
             // stays, the less a finger changes its note.
             var common = 0;
             for (var k = 0; k < b.Notes.Length; k++)
+            {
                 for (var j = 0; j < a.Notes.Length; j++)
                     if (notes[a.Notes[j]].String == notes[b.Notes[k]].String && notes[a.Notes[j]].Fret == notes[b.Notes[k]].Fret && notes[a.Notes[j]].SlideTarget <= 0) { common++; break; }
+            }
 
             var step = new Step(shift, chord, formed, dt, common);
             for (var k = 0; k < b.Notes.Length; k++)
@@ -216,9 +227,17 @@ public static partial class FingeringPlanner
             // finger behind it, a pull-off goes to one.
             var led = -1;
             if (lead >= 0)
+            {
                 for (var g = 1; g <= Fingers && led < 0; g++)
+                {
                     if (fingers[g].Fret > 0 && (fingers[g].Note == lead || (Math.Abs(fingers[g].Struck - notes[lead].Time) <= Chart.Together
-                        && notes[lead].String >= fingers[g].String && notes[lead].String <= fingers[g].To && notes[fingers[g].Note].Fret == notes[lead].Fret))) led = g;
+                        && notes[lead].String >= fingers[g].String && notes[lead].String <= fingers[g].To && notes[fingers[g].Note].Fret == notes[lead].Fret)))
+                    {
+                        led = g;
+                    }
+                }
+            }
+
             var joined = false;
             if (led >= 1)
             {
@@ -228,8 +247,11 @@ public static partial class FingeringPlanner
                 if (joined && finger != led) cost += chord && !previous.Has(Technique.LinkNext) ? Guide : BrokenSlide;
                 // A hammered note is a finger coming down: not one that holds another string already.
                 if (note.Has(Technique.HammerOn))
+                {
                     for (var m = 0; m < b.Notes.Length; m++)
                         if (b.Notes[m] < to.First && b.Fingers[m] == finger) cost += BrokenLegato;
+                }
+
                 if (!joined && legato && to.Time - previous.Time < 2 * InPassage)
                 {
                     if (shift != 0) cost += BrokenLegato;
@@ -258,8 +280,8 @@ public static partial class FingeringPlanner
                 int low = note.String, high = note.String;
                 for (var m = k + 1; m < b.Notes.Length; m++)
                     if (b.Fingers[m] == finger) (low, high) = (Math.Min(low, notes[b.Notes[m]].String), Math.Max(high, notes[b.Notes[m]].String));
-                double along = reach.Wire(note.Fret) - reach.Wire(b.Position) - (reach.Wire(was.Fret) - reach.Wire(Math.Max(1, was.Position)));
-                double across = Math.Max(0, Math.Max(low - was.To, was.String - high)) * StringGap;
+                var along = reach.Wire(note.Fret) - reach.Wire(b.Position) - (reach.Wire(was.Fret) - reach.Wire(Math.Max(1, was.Position)));
+                var across = Math.Max(0, Math.Max(low - was.To, was.String - high)) * StringGap;
                 cost += Travel * (float)Math.Min(1, Math.Sqrt(along * along + across * across) / (FingerSpeed * Math.Max(Instant, since)));
                 var beside = was.Fret == note.Fret && across > 0 && across <= StringGap;
                 // One finger hopping to another string in a hurry (in a line of single notes; a chord change moves
@@ -305,7 +327,10 @@ public static partial class FingeringPlanner
                     // (Nor does a finger go over another one beside it in the fret, to the string on its far side.)
                     ref readonly var own = ref fingers[finger];
                     if (apart == 0 && own.Fret == note.Fret && to.Time - own.Struck < InPassage
-                        && Math.Sign(note.String - other.String) * Math.Sign(own.String - other.String) < 0) cost += Crossed * weight;
+                        && Math.Sign(note.String - other.String) * Math.Sign(own.String - other.String) < 0)
+                    {
+                        cost += Crossed * weight;
+                    }
                     // (The hand's frame: while it stays, a fret is one finger's, on whichever string.)
                     // (Not while its note still sounds, which the finger has to stay on; nor after a bend, which
                     // leaves its finger pushed aside.)
@@ -314,7 +339,9 @@ public static partial class FingeringPlanner
                     if (apart == 0 && b.Position == other.Position && (!sameString || g != led)
                         && notes[other.Note].Time + notes[other.Note].Sustain <= to.Time && !notes[other.Note].Has(Technique.LetRing)
                         && (sameString || (notes[other.Note].MaxBend <= 0 && note.MaxBend <= 0)))
+                    {
                         cost += (sameString ? Restruck : SameFret) * weight;
+                    }
                 }
                 if (g != led) continue;
                 // A string keeps its finger when the hand moves along it in a quick change; the same note struck

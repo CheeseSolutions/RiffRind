@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Ui;
 

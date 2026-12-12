@@ -84,11 +84,14 @@ public sealed unsafe class PluginHost : IDisposable
     public void Release()
     {
         foreach (var (key, instance) in _instances.ToList())
+        {
             if (!_used.Any(u => u.Contains(key)))
             {
                 _instances.Remove(key);
                 _orphans.Add(instance);
             }
+        }
+
         if (_orphans.Count == 0) return;
         foreach (var instance in _orphans) BridgeTable.Set(instance.BridgeId, null);
         WaitForWorker();
@@ -120,11 +123,14 @@ public sealed unsafe class PluginHost : IDisposable
             effect = type.Create();
             effect.Prepare(_rate, PluginBridge.MaxFrames);
             if (values is not null)
+            {
                 for (var p = 0; p < type.Info.Params.Count; p++)
                 {
                     var value = values.GetParam(p);
                     if (!float.IsNaN(value)) effect.SetParam(p, value); // a parameter the block doesn't know yet keeps its default
                 }
+            }
+
             return effect;
         }
         catch (Exception e)

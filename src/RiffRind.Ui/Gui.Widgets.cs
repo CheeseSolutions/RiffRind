@@ -1,6 +1,6 @@
-using RiffRind.Ui.Guitar;
 using System.Numerics;
 using RiffRind.Render;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.Ui;
 
@@ -254,7 +254,11 @@ public sealed partial class Gui
             if (i.Held || i.Hovered || (i.Focused && FocusVisible)) Draw.Rect(r, Fill(i));
             Draw.Rect(new RectF(r.X, r.Y, r.W, Line), Theme.Hairline);
         }
-        else ControlBox(rect, i);
+        else
+        {
+            ControlBox(rect, i);
+        }
+
         var (name, value) = RowColumns(rect);
         if (valueWidth > 0 && valueWidth < value.W)
         {
@@ -496,9 +500,15 @@ public sealed partial class Gui
             if (editing && state.Value <= 1) text.MoveTo(IndexAt(text.Span, _pointer.X - inner.X + state.Offset), select: true);
             _caretTime = 0;
         }
-        else if (!editing && i.Activated && !i.ByPointer && !Input.KeyPressed(Key.Space)) editing = byKey = StartTyping(text, all: true);
+        else if (!editing && i.Activated && !i.ByPointer && !Input.KeyPressed(Key.Space))
+        {
+            editing = byKey = StartTyping(text, all: true);
+        }
         // A character typed at the focused field starts typing too, over what was there.
-        else if (!editing && i.Focused && !Input.Text.IsEmpty && !char.IsWhiteSpace(Input.Text[0])) editing = StartTyping(text, all: true);
+        else if (!editing && i.Focused && !Input.Text.IsEmpty && !char.IsWhiteSpace(Input.Text[0]))
+        {
+            editing = StartTyping(text, all: true);
+        }
 
         if (editing)
         {
@@ -715,7 +725,10 @@ public sealed partial class Gui
                 selected = pointed;
             }
             if (i.Activated) activated = !i.ByPointer ? selected : pointed == state.Value ? pointed : -1;
-            if (movedByKeys) ScrollIntoView(ref state, selected * rowHeight, (selected + 1) * rowHeight, rect.H);
+            if (movedByKeys)
+            {
+                ScrollIntoView(ref state, selected * rowHeight, (selected + 1) * rowHeight, rect.H);
+            }
             else if (selected != state.Selected && !(i.Hovered && Input.PointerPressed))
             {
                 // Chosen by the screen (the song played last, a new search): shown at once, with rows around it.
@@ -727,8 +740,15 @@ public sealed partial class Gui
         Scroll(ref state, rect, count * rowHeight, rowHeight);
         _list = new ListContext
         {
-            Rect = rect, RowHeight = rowHeight, Offset = state.Offset, Selected = count > 0 ? selected : -1, Activated = activated, State = stateIndex,
-            Count = count, Id = widgetId, Interaction = i,
+            Rect = rect,
+            RowHeight = rowHeight,
+            Offset = state.Offset,
+            Selected = count > 0 ? selected : -1,
+            Activated = activated,
+            State = stateIndex,
+            Count = count,
+            Id = widgetId,
+            Interaction = i,
         };
         Draw.Rect(Px(rect), Theme.Surface, Theme.Radius * Unit);
         PushClip(rect);
@@ -827,8 +847,11 @@ public sealed partial class Gui
     // Words, not arrows: the bundled font has no arrow glyphs.
     private static string KeyName(NavAction action) => action switch
     {
-        NavAction.Up or NavAction.Down => "Up / Down", NavAction.Left or NavAction.Right => "Left / Right",
-        NavAction.Next or NavAction.Previous => "Tab", NavAction.Confirm => "Enter", _ => "Esc",
+        NavAction.Up or NavAction.Down => "Up / Down",
+        NavAction.Left or NavAction.Right => "Left / Right",
+        NavAction.Next or NavAction.Previous => "Tab",
+        NavAction.Confirm => "Enter",
+        _ => "Esc",
     };
 
     /// <summary>

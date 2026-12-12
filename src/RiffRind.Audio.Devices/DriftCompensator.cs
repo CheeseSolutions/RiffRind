@@ -1,5 +1,5 @@
-using RiffRind.Dsp.Resampling;
 using RiffRind.Audio.Engine;
+using RiffRind.Dsp.Resampling;
 
 namespace RiffRind.Audio.Devices;
 

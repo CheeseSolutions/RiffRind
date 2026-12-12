@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -70,9 +70,12 @@ internal static class P10
             var p = b.Guitar.Phrase(90);
             // The tap rushes, the hammer-on drags.
             for (var k = 0; k < 4; k++)
+            {
                 p.Note(k, s, a.Tap, 0.2, -1, Stroke.Unknown, Technique.Tap)
                     .Note(k + 0.2, s, a.Root, 0.55, 1, Stroke.Unknown, Technique.PullOff)
                     .Note(k + 0.75, s, a.Third, 0.25, 4, Stroke.Unknown, Technique.HammerOn);
+            }
+
             return b.Sound(p);
         }
         return
@@ -239,6 +242,7 @@ internal static class P10
         {
             var p = b.Guitar.Phrase(90);
             for (var k = 0; k < 2; k++)
+            {
                 if (stall)
                 {
                     // The pick stops at each string instead of falling through.
@@ -247,7 +251,12 @@ internal static class P10
                     (int S, int F, Stroke D)[] notes = [(first, shape[0], Stroke.Down), (first + 1, shape[1], Stroke.Down), (first + 2, shape[2], Stroke.Down), (first + 1, shape[1], Stroke.Up), (first, shape[0], Stroke.Up)];
                     for (var i = 0; i < notes.Length; i++) p.Note(k * 2 + at[i], notes[i].S, notes[i].F, 1 / 3.0, -1, notes[i].D);
                 }
-                else Sweep(p, k * 2, shapes[0], ring: ring);
+                else
+                {
+                    Sweep(p, k * 2, shapes[0], ring: ring);
+                }
+            }
+
             return b.Sound(p);
         }
         return

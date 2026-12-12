@@ -48,7 +48,9 @@ public static class MidiImporter
             if (voices.Any(v => v.Named)) warnings.Add("no keyboard instrument in the file: every voice is offered as a part");
         }
         else if (keys.Count < voices.Count)
+        {
             warnings.Add($"left out: {string.Join(", ", voices.Except(keys).Select(v => v.Name).Distinct())}");
+        }
 
         var lastTick = midi.Tracks.SelectMany(t => t.Events).Select(e => e.Tick).DefaultIfEmpty().Max();
         var song = new Song

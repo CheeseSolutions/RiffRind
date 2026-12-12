@@ -69,6 +69,7 @@ public sealed class AnyInstrumentTests
                 Assert.False(step is ReadStep { Figure: not null } or WatchStep or TryStep or ListenStep or ToolStep, $"{lesson.Id}: {step.GetType().Name}");
                 if (step is not QuizStep quiz) continue;
                 for (var seed = 0; seed < 5; seed++)
+                {
                     for (var i = 0; i < quiz.Quiz.Count; i++)
                     {
                         var question = quiz.Quiz.Ask(new Random(seed), i);
@@ -77,6 +78,7 @@ public sealed class AnyInstrumentTests
                         var sound = Assert.IsType<TonePart>(question.Sound!.Parts[0]);
                         Assert.Equal(2, sound.Notes.Count);
                     }
+                }
             }
         }
     }

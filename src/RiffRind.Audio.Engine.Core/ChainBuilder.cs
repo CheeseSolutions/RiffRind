@@ -23,8 +23,11 @@ public static class ChainBuilder
     {
         var reusable = new Dictionary<string, Effect>();
         if (current is not null)
+        {
             for (var i = 0; i < current.Blocks.Count; i++)
                 if (!reusable.TryAdd(current.IdOf(i), current.Blocks[i])) reusable[$"\0dup{i}"] = current.Blocks[i];
+        }
+
         errors = [];
         var blocks = new List<Effect>();
         var ids = new List<string>();

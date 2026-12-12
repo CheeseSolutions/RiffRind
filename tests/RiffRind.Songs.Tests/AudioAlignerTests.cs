@@ -1,9 +1,9 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
-using RiffRind.Songs.Alignment;
+using RiffRind.Audio.Files;
 using RiffRind.Dsp;
 using RiffRind.Songs;
-using RiffRind.Audio.Files;
+using RiffRind.Songs.Alignment;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 
 namespace RiffRind.Songs.Tests;
 
@@ -94,6 +94,7 @@ public class AudioAlignerTests
         var x = new float[(int)((place(song.Length) + 3) * Rate)];
         var random = new Random(7);
         foreach (var track in song.GuitarParts())
+        {
             foreach (var n in track.Notes)
             {
                 var hz = Music.Notes.Frequency(track.Pitch(n) + semitones);
@@ -105,6 +106,8 @@ public class AudioAlignerTests
                     for (var h = 1; h <= 4; h++) x[start + i] += (float)(0.12 / h * envelope * Math.Sin(2 * Math.PI * hz * h * t));
                 }
             }
+        }
+
         foreach (var beat in song.Beats)
         {
             var start = (int)Math.Round(place(beat.Time) * Rate);

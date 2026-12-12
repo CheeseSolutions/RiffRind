@@ -1,6 +1,6 @@
+using RiffRind.Songs;
 using RiffRind.Songs.Guitar;
 using RiffRind.Synth;
-using RiffRind.Songs;
 
 namespace RiffRind.Synth.Tests;
 
@@ -20,8 +20,8 @@ public sealed class PartSynthTests
     {
         var start = (int)(from * Rate);
         const int window = 4800;
-        int best = 0;
-        double bestScore = double.MinValue;
+        var best = 0;
+        var bestScore = double.MinValue;
         for (var lag = Rate / 1500; lag < Rate / 60; lag++)
         {
             double sum = 0;

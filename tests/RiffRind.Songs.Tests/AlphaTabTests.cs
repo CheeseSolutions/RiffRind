@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Formats.GuitarPro;
 using RiffRind.Music;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Songs.Tests;
 

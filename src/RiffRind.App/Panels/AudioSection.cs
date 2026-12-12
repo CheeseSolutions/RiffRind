@@ -1,10 +1,10 @@
-using RiffRind.Play.Playback;
-using RiffRind.Synth;
+using RiffRind.App.Screens;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
+using RiffRind.Play.Playback;
 using RiffRind.Render;
+using RiffRind.Synth;
 using RiffRind.Ui;
-using RiffRind.App.Screens;
 
 namespace RiffRind.App.Panels;
 
@@ -181,7 +181,10 @@ internal sealed class AudioSection
             if (ui.Button(_shell.T("sound.heard.no"))) _heard = false;
             ui.EndRow();
         }
-        else if (_heard == true) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("sound.heard.good"), ui.Theme.Good);
+        else if (_heard == true)
+        {
+            ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("sound.heard.good"), ui.Theme.Good);
+        }
         else
         {
             ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), _shell.T("sound.heard.bad"), ui.Theme.Warn);

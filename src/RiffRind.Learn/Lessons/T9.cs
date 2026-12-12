@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
@@ -378,12 +378,15 @@ internal static class T9
             lick.Hand(at, Math.Max(1, shape.Where(n => n.Fret > 0).Min(n => n.Fret)));
             // Down in threes from the upper root (index 8), then the 7 (index 0) up to the root (index 1).
             for (var g = 8; g >= 3; g--)
+            {
                 for (var k = 0; k < 3; k++)
                 {
                     var n = shape[g - k];
                     lick.Note(at, n.String, n.Fret, 1 / 3.0, T10.Finger(shape, n));
                     at += 1 / 3.0;
                 }
+            }
+
             lick.Note(round * 12 + 6, shape[0].String, shape[0].Fret, 2, T10.Finger(shape, shape[0]));
             lick.Note(round * 12 + 8, shape[1].String, shape[1].Fret, 3, T10.Finger(shape, shape[1]));
             lick.Backing(round * 12, i, 4).Backing(round * 12 + 4, five, 4).Backing(round * 12 + 8, i, 4);

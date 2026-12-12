@@ -2,9 +2,9 @@ using System.Numerics;
 using RiffRind.Body;
 using RiffRind.Views.Body;
 
-namespace RiffRind.Views.Guitar;
-
 using static RiffRind.Views.Body.HandFit;
+
+namespace RiffRind.Views.Guitar;
 
 public sealed partial class HighwayView
 {

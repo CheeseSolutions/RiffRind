@@ -25,8 +25,10 @@ public struct FingerAngles
 
     public static FingerAngles Lerp(in FingerAngles a, in FingerAngles b, float t) => new()
     {
-        Spread = float.Lerp(a.Spread, b.Spread, t), Knuckle = float.Lerp(a.Knuckle, b.Knuckle, t),
-        Middle = float.Lerp(a.Middle, b.Middle, t), End = float.Lerp(a.End, b.End, t),
+        Spread = float.Lerp(a.Spread, b.Spread, t),
+        Knuckle = float.Lerp(a.Knuckle, b.Knuckle, t),
+        Middle = float.Lerp(a.Middle, b.Middle, t),
+        End = float.Lerp(a.End, b.End, t),
     };
 }
 
@@ -39,8 +41,10 @@ public struct ThumbAngles
 
     public static ThumbAngles Lerp(in ThumbAngles a, in ThumbAngles b, float t) => new()
     {
-        Radial = float.Lerp(a.Radial, b.Radial, t), Palmar = float.Lerp(a.Palmar, b.Palmar, t),
-        Knuckle = float.Lerp(a.Knuckle, b.Knuckle, t), End = float.Lerp(a.End, b.End, t),
+        Radial = float.Lerp(a.Radial, b.Radial, t),
+        Palmar = float.Lerp(a.Palmar, b.Palmar, t),
+        Knuckle = float.Lerp(a.Knuckle, b.Knuckle, t),
+        End = float.Lerp(a.End, b.End, t),
     };
 }
 
@@ -58,9 +62,12 @@ public struct HandPosture
 
     public static HandPosture Lerp(in HandPosture a, in HandPosture b, float t) => new()
     {
-        Index = FingerAngles.Lerp(a.Index, b.Index, t), Middle = FingerAngles.Lerp(a.Middle, b.Middle, t),
-        Ring = FingerAngles.Lerp(a.Ring, b.Ring, t), Little = FingerAngles.Lerp(a.Little, b.Little, t),
-        Thumb = ThumbAngles.Lerp(a.Thumb, b.Thumb, t), Cup = float.Lerp(a.Cup, b.Cup, t),
+        Index = FingerAngles.Lerp(a.Index, b.Index, t),
+        Middle = FingerAngles.Lerp(a.Middle, b.Middle, t),
+        Ring = FingerAngles.Lerp(a.Ring, b.Ring, t),
+        Little = FingerAngles.Lerp(a.Little, b.Little, t),
+        Thumb = ThumbAngles.Lerp(a.Thumb, b.Thumb, t),
+        Cup = float.Lerp(a.Cup, b.Cup, t),
     };
 }
 
@@ -185,8 +192,14 @@ public sealed class HandAnatomy
             var a = Average[d];
             _digits[d] = a with
             {
-                Metacarpal = a.Metacarpal * size, Proximal = a.Proximal * size, Middle = a.Middle * size, Distal = a.Distal * size,
-                AtKnuckle = a.AtKnuckle * size, AtMiddle = a.AtMiddle * size, AtEnd = a.AtEnd * size, AtTip = a.AtTip * size,
+                Metacarpal = a.Metacarpal * size,
+                Proximal = a.Proximal * size,
+                Middle = a.Middle * size,
+                Distal = a.Distal * size,
+                AtKnuckle = a.AtKnuckle * size,
+                AtMiddle = a.AtMiddle * size,
+                AtEnd = a.AtEnd * size,
+                AtTip = a.AtTip * size,
             };
             _bases[d] = BasesAt[d] * size;
         }

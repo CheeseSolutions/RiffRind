@@ -1,9 +1,9 @@
-using RiffRind.Songs;
-using RiffRind.Analysis.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Analysis.Detection;
+using RiffRind.Analysis.Guitar;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
+using RiffRind.Songs;
 
 namespace RiffRind.AppCore.Tests;
 
@@ -316,8 +316,11 @@ public sealed class SettingsTests : IDisposable
         var profile = store.Roster.Seats[0].Profile;
         store.Set(profile with
         {
-            Name = "Anna", Strictness = Strictness.Strict, Guitar = profile.Guitar with { ColorBlindStrings = true },
-            View = profile.View.WithGuitar(g => g with { LeftHanded = true, Mode = ViewMode.Tab }), Parts = new() { ["song#0"] = "Bass" },
+            Name = "Anna",
+            Strictness = Strictness.Strict,
+            Guitar = profile.Guitar with { ColorBlindStrings = true },
+            View = profile.View.WithGuitar(g => g with { LeftHanded = true, Mode = ViewMode.Tab }),
+            Parts = new() { ["song#0"] = "Bass" },
         });
         store.Set(store.Machine.FindGear(gear.Id)!.WithCalibration(new GuitarProfile { Name = "cal", NoiseRms = 0.002 }));
         var loaded = Reloaded(store);

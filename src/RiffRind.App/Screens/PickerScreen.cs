@@ -33,7 +33,10 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
         var picked = -2;
         var offset = _typed is null ? 0 : 1;
         var count = _shown.Count + offset;
-        if (count == 0) ui.Label(shell.T("picker.none"), dim: true);
+        if (count == 0)
+        {
+            ui.Label(shell.T("picker.none"), dim: true);
+        }
         else
         {
             ui.FocusByDefault();
@@ -55,7 +58,10 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
             shell.Screens.Pop();
             pick(picked, _filterSeen);
         }
-        else if (active && ui.Back()) shell.Screens.Pop();
+        else if (active && ui.Back())
+        {
+            shell.Screens.Pop();
+        }
     }
 
     private void Refresh()
@@ -65,9 +71,14 @@ internal sealed class PickerScreen(ShellContext shell, string title, IReadOnlyLi
         _filterSeen = _filter.ToString();
         _shown.Clear();
         for (var i = 0; i < items.Count; i++)
+        {
             if (_filterSeen.Length == 0 || items[i].Text.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase)
                 || items[i].Detail.Contains(_filterSeen, StringComparison.OrdinalIgnoreCase))
+            {
                 _shown.Add(i);
+            }
+        }
+
         _typed = _filterSeen.Length > 0 ? typed?.Invoke(_filterSeen) : null;
         _selected = first ? Math.Max(0, _shown.IndexOf(selected)) : 0;
     }

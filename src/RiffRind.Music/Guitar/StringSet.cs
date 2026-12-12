@@ -63,11 +63,14 @@ public readonly record struct StringWire(double Gauge, StringMaterial Material)
     {
         if (gauge <= table[0].Gauge) return table[0].Weight * Squared(gauge / table[0].Gauge);
         for (var i = 1; i < table.Length; i++)
+        {
             if (gauge <= table[i].Gauge)
             {
                 var (a, b) = (table[i - 1], table[i]);
                 return a.Weight + (b.Weight - a.Weight) * (gauge - a.Gauge) / (b.Gauge - a.Gauge);
             }
+        }
+
         return table[^1].Weight * Squared(gauge / table[^1].Gauge);
 
         static double Squared(double x) => x * x;

@@ -21,11 +21,14 @@ public static partial class FingeringPlanner
             var finger = hold.FingerOf(e.Struck[0]);
             int known = 0, other = 0;
             foreach (var key in keys[n])
+            {
                 if (usual.TryGetValue(key, out var most))
                 {
                     known++;
                     if (most != finger) other++;
                 }
+            }
+
             return known == 0 ? 0 : Unlike * other / known;
         }
     }
@@ -67,11 +70,14 @@ public static partial class FingeringPlanner
             }
             var ways = new Dictionary<long, int[]>();
             for (var n = 0; n < _events.Count; n++)
+            {
                 foreach (var key in keys[n])
                 {
                     if (!ways.TryGetValue(key, out var seen)) ways[key] = seen = new int[Fingers + 1];
                     seen[Math.Max(0, (int)_events[n].Holds[path[n]].FingerOf(_events[n].Struck[0]))]++;
                 }
+            }
+
             var usual = new Dictionary<long, sbyte>();
             foreach (var (key, seen) in ways)
                 if (seen.Sum() >= 2 && seen.Count(c => c > 0) >= 2) usual[key] = (sbyte)Array.IndexOf(seen, seen.Max());

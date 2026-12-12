@@ -1,11 +1,10 @@
 using System.Globalization;
-using RiffRind.Songs.Library;
 using RiffRind.Charts;
 using RiffRind.Charts.Keyboard.Hands;
-
 using RiffRind.Music;
 using RiffRind.Songs;
 using RiffRind.Songs.Keyboard;
+using RiffRind.Songs.Library;
 
 /// <summary>
 /// <c>--keys ... --fingering</c>: the keyboard's fingering plan listed and measured (docs/keyboard-hands.md): a
@@ -41,6 +40,7 @@ internal static class KeysFingering
             var motion = new KeyHandMotion(sounds, plan);
             var pose = new KeyHandPose();
             foreach (var time in moments.Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture)))
+            {
                 foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
                 {
                     motion.At(time, hand, ref pose);
@@ -48,6 +48,8 @@ internal static class KeysFingering
                     for (var d = 0; d < 5; d++) line += string.Create(CultureInfo.InvariantCulture, $" | {d + 1}: {(pose[d].Key >= 0 ? Notes.Name(pose[d].Key) : "-")} press {pose[d].Press:0.0} lift {pose[d].Lift:0}");
                     Console.WriteLine(line);
                 }
+            }
+
             foreach (var i in Enumerable.Range(0, sounds.Length).Where(i => sounds[i].End > sounds[i].Time + 2).Take(8))
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  long: {sounds[i].Time:0.00} {sounds[i].Length:0.00} s"));
         }

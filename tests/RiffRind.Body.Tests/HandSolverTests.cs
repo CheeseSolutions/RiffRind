@@ -81,7 +81,10 @@ public sealed class HandSolverTests
                 reached++;
                 Assert.True(Vector3.Distance(joints[3], tip) < 0.03f * Hand.Bones(f).Length, $"finger {f} at {tip}: {Vector3.Distance(joints[3], tip)}");
             }
-            else missed++;
+            else
+            {
+                missed++;
+            }
         }
         Assert.True(reached > 150 && missed > 150, $"{reached} reached, {missed} missed");
     }
@@ -156,6 +159,7 @@ public sealed class HandSolverTests
     {
         // No jump in any joint for a small move of the tip, pressing or not: nothing switches.
         foreach (var press in new[] { 0f, 0.5f, 1f })
+        {
             for (var f = 0; f < 4; f++)
             {
                 var axes = Hand.Axes(Right, f, HandAnatomy.RestCup);
@@ -174,6 +178,7 @@ public sealed class HandSolverTests
                     last = angles;
                 }
             }
+        }
     }
 
     [Fact]
@@ -253,6 +258,7 @@ public sealed class HandSolverTests
     {
         var random = new Random(7);
         foreach (var frame in new[] { Right, Left })
+        {
             for (var f = 0; f < 4; f++)
             {
                 var axes = Hand.Axes(frame, f, HandAnatomy.RestCup);
@@ -271,6 +277,7 @@ public sealed class HandSolverTests
                     Assert.True(gap < 0.6f, $"finger {f} is {gap} mm off the rod ({n})");
                 }
             }
+        }
     }
 
     [Fact]

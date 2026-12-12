@@ -1,5 +1,5 @@
-using RiffRind.App.Screens.Guitar;
 using RiffRind.Analysis.Detection;
+using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Ui;

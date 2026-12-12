@@ -1,6 +1,6 @@
 using System.Numerics;
-using RiffRind.Render;
 using RiffRind.Body;
+using RiffRind.Render;
 
 namespace RiffRind.Views.Body;
 
@@ -101,8 +101,10 @@ internal static class HandBody
         // The forearm, broader than deep, fading out.
         var arm = look.ArmEnd - frame.Wrist;
         if (arm.LengthSquared() > 1e-8f)
+        {
             body.Add(frame.Wrist, wrist.Y * 0.94f * scale, look.ArmEnd, wrist.Y * 1.15f * scale, look.Palm, 0, group: PalmGroup,
                 side: Side(frame.Across, frame.Wrist, look.ArmEnd), broad: wrist.X / wrist.Y);
+        }
     }
 
     /// <summary><paramref name="toward"/> squared to the bone from <paramref name="a"/> to <paramref name="b"/> (none

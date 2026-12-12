@@ -35,7 +35,7 @@ internal sealed class Take
     public static string[] Files(CommandLine command)
     {
         var target = command.Positionals.FirstOrDefault() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "RiffRind", "Takes");
-        string[] files = File.Exists(target) ? [target] : Directory.Exists(target) ? Directory.GetFiles(target, "*.json").Order().ToArray() : [];
+        var files = File.Exists(target) ? [target] : Directory.Exists(target) ? Directory.GetFiles(target, "*.json").Order().ToArray() : [];
         if (files.Length == 0) Console.WriteLine($"No takes in {target}");
         return files;
     }

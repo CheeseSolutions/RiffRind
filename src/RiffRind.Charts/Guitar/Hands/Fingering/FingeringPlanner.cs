@@ -161,11 +161,14 @@ public static partial class FingeringPlanner
                 var shape = held.Shapes[held.Of[i]];
                 heldUntil[i] = Math.Max(heldUntil[i], shape.End);
                 for (var on = 0; on < Math.Min(shape.Frets.Length, shape.Fingers.Length); on++)
+                {
                     if (shape.Fingers[on] == fingers[i] && shape.Frets[on] == notes[i].Fret && !Others(i, on))
                     {
                         liesFrom[i] = (sbyte)Math.Min(liesFrom[i], on);
                         liesTo[i] = (sbyte)Math.Max(liesTo[i], on);
                     }
+                }
+
                 var from = shape.Start;
                 var lead = _before[i];
                 if (lead >= 0 && (notes[lead].Fret != notes[i].Fret || fingers[lead] != fingers[i]))

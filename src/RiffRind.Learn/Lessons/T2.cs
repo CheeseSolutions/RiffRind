@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -20,12 +20,15 @@ internal static class T2
     {
         var chart = b.Guitar.Chart(bpm, beatsPerBar);
         for (var k = 0; k < bars; k++)
+        {
             for (var i = 0; i < pattern.Length; i++)
             {
                 var next = i + 1 < pattern.Length ? pattern[i + 1] : beatsPerBar;
                 var whole = Math.Abs(pattern[i] - Math.Round(pattern[i])) < 1e-6;
                 chart.Note(k * beatsPerBar + pattern[i], s, 0, Math.Min(1.5, next - pattern[i]), stroke: alternate && !whole ? Stroke.Up : Stroke.Down);
             }
+        }
+
         return chart;
     }
 
@@ -199,8 +202,11 @@ internal static class T2
         double[] pushed = [0, 1, 1.5, 2.5, 3.5];
         var chart = b.Guitar.Chart(70);
         for (var bar = 0; bar < 4; bar++)
+        {
             foreach (var p in pushed)
                 chart.Note(bar * 4 + p, 0, 0, 0.5, stroke: Math.Abs(p % 1) > 0.1 ? Stroke.Up : Stroke.Down);
+        }
+
         return
         [
             b.Read("off", "Off the beat",
@@ -226,6 +232,7 @@ internal static class T2
         var s1 = Math.Min(1, c.Highest);
         var five = c.Tuning[0] + 7 - c.Tuning[s1];
         for (var bar = 0; bar < 4; bar++)
+        {
             for (var i = 0; i < swing.Length; i++)
             {
                 var beat = bar * 4 + swing[i];
@@ -233,6 +240,8 @@ internal static class T2
                 shuffle.Note(beat, 0, 0, 0.5, stroke: Stroke.Down);
                 shuffle.Note(beat, s1, fret, 0.5, stroke: Stroke.Down);
             }
+        }
+
         return
         [
             b.Read("three", "Three in a beat",
@@ -263,8 +272,11 @@ internal static class T2
         }
         var chart6 = b.Guitar.Chart(150, 6);
         for (var bar = 0; bar < 6; bar++)
+        {
             for (var k = 0; k < 6; k++)
                 chart6.Note(bar * 6 + k, k % 3 == 0 ? 0 : Math.Min(2, c.Highest), 0, 1, stroke: Stroke.Down);
+        }
+
         return
         [
             b.Read("sig", "How many beats",

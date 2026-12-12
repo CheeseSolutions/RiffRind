@@ -59,7 +59,7 @@ public class TremoloArmTests
         // The whole arm goes with the bridge: it keeps its shape.
         for (var k = 0; k + 1 < TremoloArm.Points; k++)
             Assert.Equal(Vector3.Distance(rest[k], rest[k + 1]), Vector3.Distance(dived[k], dived[k + 1]), 3);
-        Vector3[] raised = Arm(TremoloArmShape.Strat, pitch: -TremoloArm.FullPitch);
+        var raised = Arm(TremoloArmShape.Strat, pitch: -TremoloArm.FullPitch);
         Assert.True(raised[^1].Z > rest[^1].Z + 4);
     }
 

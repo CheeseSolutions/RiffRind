@@ -1,7 +1,7 @@
 
-using RiffRind.Charts.Guitar;
-using RiffRind.Charts;
 using System.Diagnostics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 
 namespace RiffRind.Play;
 
@@ -135,7 +135,11 @@ public sealed class NoteResults
     {
         Judged++;
         if (hit) { Hits++; Streak++; BestStreak = Math.Max(BestStreak, Streak); }
-        else Streak = 0;
+        else
+        {
+            Streak = 0;
+        }
+
         LastAt = at;
         LastHit = hit;
         LastTiming = timing;
@@ -151,6 +155,7 @@ public sealed class NoteResults
     public void ResetFrom(double time)
     {
         for (var i = 0; i < State.Length; i++)
+        {
             if (Chart.Sounds[i].Time >= time - 0.001)
             {
                 State[i] = NoteState.Pending;
@@ -159,6 +164,8 @@ public sealed class NoteResults
                 Technique[i] = NoteState.Pending;
                 _holdsPassed[i] = 0;
             }
+        }
+
         for (var h = 0; h < HoldState.Length; h++)
             if (Chart.Holds[h].Time >= time - 0.001) HoldState[h] = NoteState.Pending;
         LastAt = double.NaN;

@@ -41,6 +41,7 @@ public static class Checks
         // "Wait": practice waiting for the note (ExpectedGroup.Deliberate), which also needs an attack of its own.
         var presets = Enum.GetValues<Strictness>().Select(s => (s.ToString(), DetectionPreset.Of(s), false)).Append(("Wait", DetectionPreset.Normal.Deliberate, true));
         foreach (var (name, preset, struck) in presets)
+        {
             foreach (var (size, isSize) in Sizes)
             {
                 var th = preset.For(size == "single" ? 1 : size == "dyad" ? 2 : 3);
@@ -53,6 +54,8 @@ public static class Checks
                 foreach (var kind in Kinds) Add(kind, [.. ofSize.Where(r => r.Kind == kind)], kind == "pos");
                 Add("pos-quick", [.. ofSize.Where(r => r.Kind == "pos" && r.Gap < 0.18)], true);
             }
+        }
+
         return rates;
     }
 

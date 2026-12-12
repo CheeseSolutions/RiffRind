@@ -1,13 +1,13 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Play;
 using System.Numerics;
+using RiffRind.App.Panels;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
+using RiffRind.Charts.Guitar;
+using RiffRind.Play;
 using RiffRind.Render;
 using RiffRind.Songs;
 using RiffRind.Ui;
 using RiffRind.Views;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -156,6 +156,7 @@ internal sealed class PlayScreen : IScreen
         if (ui.Input.Take(NavAction.Left)) _run.Step(-1);
         if (ui.Input.Take(NavAction.Right)) _run.Step(1);
         if (ui.Input.KeyPressed(Key.V))
+        {
             for (var k = 0; k < count; k++)
             {
                 // Everyone's view steps on, each the views of what they play (who wants another one sets it in their profile).
@@ -164,6 +165,8 @@ internal sealed class PlayScreen : IScreen
                 var kind = Panels.InstrumentUi.ViewsFor(session.Parts[k].Chart, app.Settings.Roster.GearOf(k));
                 app.Settings.Set(profile with { View = Panels.InstrumentUi.NextView(kind, profile.View) });
             }
+        }
+
         if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
         if (ui.Input.KeyPressed(Key.Equals)) _run.StepSpeed(1);
         if (ui.Back() || ui.Input.Take(NavAction.Confirm) || frame.Ended)
@@ -252,8 +255,14 @@ internal sealed class PlayScreen : IScreen
         ui.TextIn(new RectF(inner.Right - 620, inner.Y + 28, 620, 18), _hint, theme.TextDim, TextStyle.Small, Align.Right);
 
         var middle = new RectF(inner.X + third * 1.4f, inner.Y, inner.W - third * 1.4f - 170, 30);
-        if (!session.EngineRunning && session.HasAudio) ui.TextIn(middle, _shell.T("play.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
-        else if (holding) ui.TextIn(middle, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
+        if (!session.EngineRunning && session.HasAudio)
+        {
+            ui.TextIn(middle, _shell.T("play.audio.off"), theme.Warn, TextStyle.Small, Align.Center);
+        }
+        else if (holding)
+        {
+            ui.TextIn(middle, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
+        }
         else if (single is { Detection.Listening: true })
         {
             text.TryWrite($"{single.Detection.Hits} / {single.Detection.Judged} {_shell.T("play.hits")}   {_shell.T("play.streak")} {single.Detection.Streak}", out n);

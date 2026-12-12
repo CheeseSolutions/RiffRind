@@ -24,7 +24,11 @@ public sealed class WavReader : IAudioReader
         {
             Span<byte> header = stackalloc byte[12];
             if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length
-                || !header[..4].SequenceEqual("RIFF"u8) || !header[8..].SequenceEqual("WAVE"u8)) throw new InvalidDataException("not a WAV file");
+                || !header[..4].SequenceEqual("RIFF"u8) || !header[8..].SequenceEqual("WAVE"u8))
+            {
+                throw new InvalidDataException("not a WAV file");
+            }
+
             Span<byte> chunk = stackalloc byte[8];
             var haveFormat = false;
             while (true)
@@ -55,7 +59,10 @@ public sealed class WavReader : IAudioReader
                     Frames = Math.Min(size, stream.Length - _dataStart) / (_bytesPerSample * Channels);
                     return;
                 }
-                else stream.Seek(size + (size & 1), SeekOrigin.Current);
+                else
+                {
+                    stream.Seek(size + (size & 1), SeekOrigin.Current);
+                }
             }
         }
         catch (EndOfStreamException)

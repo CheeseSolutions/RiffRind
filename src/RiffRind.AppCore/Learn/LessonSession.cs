@@ -1,5 +1,5 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Learn;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.AppCore;
 

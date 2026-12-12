@@ -1,8 +1,8 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using RiffRind.Audio.Engine;
 using RiffRind.Audio.Engine.Core;
 using RiffRind.Audio.Engine.InProcess;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 
 namespace RiffRind.Plugins.Tests;
 

@@ -1,11 +1,11 @@
-using RiffRind.Music.Guitar;
+using System.Numerics;
+using RiffRind.Body;
+using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
 using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Charts;
-using RiffRind.Songs;
-using System.Numerics;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
-using RiffRind.Body;
+using RiffRind.Songs;
 using RiffRind.Views.Body;
 
 namespace RiffRind.Views.Guitar;
@@ -92,7 +92,11 @@ public sealed partial class HighwayView
     {
         var other = s + 1 < strings ? s + 1 : s - 1;
         if (other < 0 || !Project(new Vector3(x, StringY(s, strings, x), 0), out var a, out _)
-            || !Project(new Vector3(x, StringY(other, strings, x), 0), out var b, out _)) return 9 * _textScale;
+            || !Project(new Vector3(x, StringY(other, strings, x), 0), out var b, out _))
+        {
+            return 9 * _textScale;
+        }
+
         return Math.Clamp(Vector2.Distance(a, b) * 0.5f, 9 * _textScale, 22 * _textScale);
     }
 

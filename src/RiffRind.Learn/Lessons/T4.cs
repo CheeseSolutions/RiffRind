@@ -1,7 +1,7 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -19,8 +19,11 @@ internal static class T4
         var chart = b.Guitar.Chart(bpm);
         var bar = 0;
         for (var k = 0; k < times; k++)
+        {
             foreach (var name in names)
                 Strum(chart, bar++, 1, Chord(name), [0, 1, 2, 3], barre: barre);
+        }
+
         return chart;
     }
 

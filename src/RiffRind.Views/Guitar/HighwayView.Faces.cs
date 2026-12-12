@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using System.Numerics;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -107,7 +107,11 @@ public sealed partial class HighwayView
         var last = note.Bend is { Length: > 0 } b ? b[^1].Semitones : note.MaxBend;
         var span = note.MaxBend - start;
         if (start > 0 && last < start - 0.25) { up = false; span = start - last; }
-        else if (span < 0.25) return 0; // held pre-bent: the gem's height says it
+        else if (span < 0.25)
+        {
+            return 0; // held pre-bent: the gem's height says it
+        }
+
         return Math.Clamp((int)Math.Round(span), 1, 3);
     }
 
@@ -160,7 +164,11 @@ public sealed partial class HighwayView
                 _shapes.Line(a, cy, b, cy, thick, light);
             }
         }
-        else _shapes.Line(x0, cy, x1, cy, thick, light);
+        else
+        {
+            _shapes.Line(x0, cy, x1, cy, thick, light);
+        }
+
         _shapes.Quad(new(x1 + d * thick, cy), new(x1 - d * s * 0.7f, cy - s * 0.7f), new(x1 - d * s * 0.7f, cy + s * 0.7f), new(x1 - d * s * 0.7f, cy + s * 0.7f), light);
     }
 }

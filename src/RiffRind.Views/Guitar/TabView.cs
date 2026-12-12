@@ -1,10 +1,10 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
-using RiffRind.Play;
 using System.Numerics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Play;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -172,7 +172,9 @@ public sealed class TabView : IChartView
                 _text.Add(_buffer.AsSpan(0, n), x + 3, _staffTop - _gap * 0.62f, _gap * 0.45f, Dim);
             }
             else if (!_technical)
+            {
                 _shapes.Rect(x - 0.5f, _staffTop, 1, _staffBottom - _staffTop, Line with { W = 0.35f });
+            }
         }
         // Time signature changes.
         foreach (var sig in chart.TimeSignatures)
@@ -303,7 +305,10 @@ public sealed class TabView : IChartView
             note.Fret.TryFormat(label[1..], out n);
             if (note.Has(Technique.Harmonic)) { label[0] = '<'; label[n + 1] = '>'; n += 2; }
             else if (note.Has(Technique.Ghost)) { label[0] = '('; label[n + 1] = ')'; n += 2; }
-            else label = label[1..];
+            else
+            {
+                label = label[1..];
+            }
         }
         label = label[..n];
         var w = _text.Font.Width(label, _fretPx, 1);
@@ -434,11 +439,13 @@ public sealed class TabView : IChartView
                     _shapes.Line(vx, vy + (up ? 1 : -1) * _gap * 0.09f, Math.Min(x1, vx + step), vy - (up ? 1 : -1) * _gap * 0.09f, 1.6f, Fade(Mark, past));
             }
             else
+            {
                 for (var k = 0; k < 3; k++)
                 {
                     var tx = x0 + k * _gap * 0.22f;
                     _shapes.Line(tx, vy + _gap * 0.15f, tx + _gap * 0.2f, vy - _gap * 0.15f, 2f, Fade(Mark, past));
                 }
+            }
         }
     }
 
@@ -480,12 +487,16 @@ public sealed class TabView : IChartView
                 var pb = onsets[k - 1].Beams;
                 var x0 = X(onsets[k - 1].Time);
                 for (var b = pb; b < beams; b++)   // shorter than the previous one: a stub back
+                {
                     if (!nextOk || onsets[k + 1].Beams <= b)
                         _shapes.Rect(x - Math.Min(_gap * 0.5f, (x - x0) / 2), bottom - b * beamGap - _gap * 0.16f, Math.Min(_gap * 0.5f, (x - x0) / 2) + stem / 2, _gap * 0.16f, c);
+                }
             }
             if (!prev && !nextOk)   // alone: flags
+            {
                 for (var b = 0; b < beams; b++)
                     _shapes.Line(x, bottom - b * beamGap, x + _gap * 0.4f, bottom - b * beamGap - _gap * 0.45f, stem, c);
+            }
         }
     }
 

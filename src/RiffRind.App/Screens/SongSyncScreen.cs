@@ -1,14 +1,14 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
 using System.Numerics;
+using RiffRind.App.Panels;
 using RiffRind.AppCore;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Ui;
 using RiffRind.Views;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -147,7 +147,11 @@ internal sealed class SongSyncScreen : IScreen
             text.TryWrite($"{T(edit.Reading ? "sync.reading" : "sync.auto.running")} {edit.Progress * 100:0} %##auto", out n);
             ui.Button(text[..n]);
         }
-        else if (ui.Button(T("sync.auto"))) edit.AutoSync();
+        else if (ui.Button(T("sync.auto")))
+        {
+            edit.AutoSync();
+        }
+
         ui.EndDisabled();
         ui.BeginDisabled(!has);
         ui.Choice(T("sync.scope"), ref _scope, _scopes);

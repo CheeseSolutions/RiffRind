@@ -1,5 +1,5 @@
-using RiffRind.AppCore;
 using RiffRind.App.Screens;
+using RiffRind.AppCore;
 using RiffRind.Ui;
 
 namespace RiffRind.App.Panels;

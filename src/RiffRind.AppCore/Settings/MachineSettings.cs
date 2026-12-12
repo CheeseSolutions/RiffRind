@@ -1,9 +1,9 @@
-using RiffRind.Music.Guitar;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RiffRind.Analysis.Recording;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 
 namespace RiffRind.AppCore;
 

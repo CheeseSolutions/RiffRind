@@ -1,5 +1,6 @@
-using RiffRind.App.Panels.Guitar;
 using System.Numerics;
+using RiffRind.App.Panels;
+using RiffRind.App.Panels.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
@@ -7,7 +8,6 @@ using RiffRind.Music.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens.Guitar;
 

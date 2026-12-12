@@ -35,7 +35,13 @@ public static unsafe class Futex
             var ts = new Timespec { Seconds = timeoutMs / 1000, Nanoseconds = timeoutMs % 1000 * 1_000_000L };
             Syscall(SysFutex, address, FutexWaitPrivate, expected, &ts, 0, 0);
         }
-        else if (OperatingSystem.IsWindows()) WaitOnAddress(address, &expected, sizeof(int), (uint)timeoutMs);
-        else Thread.Sleep(1); // macOS: stub (polling)
+        else if (OperatingSystem.IsWindows())
+        {
+            WaitOnAddress(address, &expected, sizeof(int), (uint)timeoutMs);
+        }
+        else
+        {
+            Thread.Sleep(1); // macOS: stub (polling)
+        }
     }
 }

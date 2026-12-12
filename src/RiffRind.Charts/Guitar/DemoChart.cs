@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Guitar;
 
@@ -56,8 +56,12 @@ public static class DemoChart
             if (s + shift < 0) return;
             notes.Add(new GuitarNote(time, s + shift, fret)
             {
-                Sustain = sustain, Techniques = techniques, SlideTo = slideTo, Bend = bend,
-                MaxBend = bend is null ? 0 : bend.Max(b => b.Semitones), Chord = chord,
+                Sustain = sustain,
+                Techniques = techniques,
+                SlideTo = slideTo,
+                Bend = bend,
+                MaxBend = bend is null ? 0 : bend.Max(b => b.Semitones),
+                Chord = chord,
             });
         }
         void Strum(double time, string name, int[] frets, int[] fingers, double sustain, Technique techniques = Technique.None)

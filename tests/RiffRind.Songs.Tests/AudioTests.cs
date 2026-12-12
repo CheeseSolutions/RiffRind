@@ -1,8 +1,8 @@
-using RiffRind.Dsp;
-using RiffRind.Formats.Wem;
-using RiffRind.Formats.All;
 using NVorbis;
 using RiffRind.Audio.Files;
+using RiffRind.Dsp;
+using RiffRind.Formats.All;
+using RiffRind.Formats.Wem;
 
 namespace RiffRind.Songs.Tests;
 

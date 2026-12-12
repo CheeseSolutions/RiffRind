@@ -1,5 +1,5 @@
-using RiffRind.Charts.Guitar;
 using System.Numerics;
+using RiffRind.Charts.Guitar;
 
 namespace RiffRind.Views.Guitar;
 

@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Learn;
 using RiffRind.Music;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.AppCore;
 
@@ -114,7 +114,10 @@ public sealed class QuizRun : IDisposable
     {
         if (State != QuizState.Asking || Current.Answer is not Choose choose) return;
         Chosen = option;
-        if (option == choose.Correct) Answered(true);
+        if (option == choose.Correct)
+        {
+            Answered(true);
+        }
         else
         {
             Missed = true;

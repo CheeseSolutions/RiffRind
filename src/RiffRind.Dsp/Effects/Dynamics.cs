@@ -52,7 +52,11 @@ internal sealed class Gate : Effect
             if (stereo) level = MathF.Max(level, MathF.Abs(right[i]));
             var env = _detector.Next(level);
             if (env >= openAt) { _open = true; _holdLeft = holdSamples; }
-            else if (env < closeAt && _open && --_holdLeft <= 0) _open = false;
+            else if (env < closeAt && _open && --_holdLeft <= 0)
+            {
+                _open = false;
+            }
+
             var target = _open ? 1f : floor;
             _gain += (target > _gain ? _attack : release) * (target - _gain);
             left[i] *= _gain;

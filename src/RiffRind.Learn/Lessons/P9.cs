@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -83,9 +83,14 @@ internal static class P9
         var chart = b.Guitar.Chart(90);
         chart.Hand(0, 5);
         for (var bar = 0; bar < 4; bar++)
+        {
             for (var k = 0; k < frets.Length; k++)
+            {
                 chart.Note(bar * 4 + k * 0.5, s, frets[k], 0.5, frets[k] - 4, Stroke.Down,
                     k % 4 == 0 ? Technique.Accent : k == 7 ? Technique.Staccato : Technique.None);
+            }
+        }
+
         return
         [
             b.Read("what", "Loud, short, long",

@@ -1,6 +1,6 @@
 using RiffRind.Analysis.Recording;
-using RiffRind.AppCore;
 using RiffRind.App.Screens;
+using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Ui;
 
@@ -74,7 +74,10 @@ internal sealed class RecorderPanel
         ui.BeginRow([0], RecordHeight);
         if (ui.Button(recording ? _stop : _start, primary: !recording))
         {
-            if (recording) take.Stop();
+            if (recording)
+            {
+                take.Stop();
+            }
             else
             {
                 _takes.Stop(); // (a take played back would be recorded with the playing)
@@ -109,7 +112,10 @@ internal sealed class RecorderPanel
             _selected = 0;
         }
         ui.EndDisabled();
-        if (_names.Length == 0) ui.Paragraph(T("record.takes.none"), dim: true);
+        if (_names.Length == 0)
+        {
+            ui.Paragraph(T("record.takes.none"), dim: true);
+        }
         else
         {
             var activated = -1;
@@ -135,10 +141,13 @@ internal sealed class RecorderPanel
             ui.Reserve();
             ui.BeginDisabled(recording);
             if (ui.IconButton(ui.Reserve(), Icon.Trash2, "delete", danger: true))
+            {
                 _shell.Confirm(T("record.delete.ask", ("name", _names[_selected])), T("record.delete.lost"), T("record.delete"), () =>
                 {
                     if (!_takes.Delete(chosen)) _shell.Ui.Toast(T("record.delete.failed"), ToastKind.Error);
                 });
+            }
+
             ui.EndDisabled();
             ui.EndRow();
             if (toggle && !recording)

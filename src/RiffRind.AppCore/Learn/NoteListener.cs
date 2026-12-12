@@ -55,7 +55,10 @@ public sealed class NoteListener(EngineSession engine, SettingsStore settings, i
         _quiet = 0;
         Midi = Notes.Midi(reading.Frequency, settings.Machine.ReferenceA);
         var midi = (int)Math.Round(Midi.Value);
-        if (midi == _last) _held += dt;
+        if (midi == _last)
+        {
+            _held += dt;
+        }
         else
         {
             _last = midi;

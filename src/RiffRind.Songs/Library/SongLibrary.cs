@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RiffRind.Music;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Sync;
 
 namespace RiffRind.Songs.Library;
@@ -221,8 +221,15 @@ public sealed class SongLibrary
 
     public static LibraryEntry Summarize(string path, int index, Song song, List<string> warnings) => new()
     {
-        Path = path, Index = index, Format = song.Info.Format, Title = song.Info.Title, Artist = song.Info.Artist,
-        Album = song.Info.Album, Year = song.Info.Year, Length = song.Length, HasAudio = song.Audio is not null,
+        Path = path,
+        Index = index,
+        Format = song.Info.Format,
+        Title = song.Info.Title,
+        Artist = song.Info.Artist,
+        Album = song.Info.Album,
+        Year = song.Info.Year,
+        Length = song.Length,
+        HasAudio = song.Audio is not null,
         AudioAdded = song.Audio is { Added: true },
         Parts = [.. song.Parts.Select(PartSummary.Of)],
         Warnings = [.. warnings],

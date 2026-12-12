@@ -143,6 +143,7 @@ public static class ChordFingerings
         // The hand has to reach it: every pair of fingers no further apart than that pair stretches, on this neck.
         var (strain, splay) = (0.0, 0);
         for (var s = first; s <= last; s++)
+        {
             for (var t = s + 1; t <= last; t++)
             {
                 if (frets[s] <= 0 || frets[t] <= 0 || fingers[s] == fingers[t]) continue;
@@ -150,6 +151,7 @@ public static class ChordFingerings
                 strain = Math.Max(strain, reach.Strain(frets[s], fingers[s], frets[t], fingers[t]));
                 if (Math.Min(fingers[s], fingers[t]) == 3) splay = Math.Max(splay, t - s - SplayFree);
             }
+        }
 
         double cost = Math.Max(0, lowest == int.MaxValue ? 0 : lowest - 1);
         cost += 2.0 * first;
@@ -220,6 +222,7 @@ public static class ChordFingerings
         var left = fretted - (barre ? atLowest : 0);
         if (left > 5 - next) return false;
         for (var fret = barre ? lowest + 1 : lowest; fret < lowest + FretHand.Frets; fret++)
+        {
             for (var s = 0; s < n; s++)
             {
                 if (frets[s] != fret) continue;
@@ -227,6 +230,8 @@ public static class ChordFingerings
                 fingers[s] = next++;
                 left--;
             }
+        }
+
         used = next - 1;
         return true;
     }
@@ -370,7 +375,7 @@ public static class ChordFingerings
             for (var i = 0; i < shapes.Count; i++)
             {
                 if (ways[i].Count == 0) continue;
-                int best = chosen[i];
+                var best = chosen[i];
                 var bestCost = double.MaxValue;
                 for (var w = 0; w < ways[i].Count; w++)
                 {

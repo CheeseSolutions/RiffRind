@@ -24,7 +24,7 @@ public sealed class NeckShapeTests
         var neck = LesPaul;
         var along = Frets.Wire(7);
         float middle = neck.ArchZ(neck.RowY(2.5f, along), along), inner = neck.ArchZ(neck.RowY(2, along), along);
-        float outer = neck.ArchZ(neck.RowY(0, along), along);
+        var outer = neck.ArchZ(neck.RowY(0, along), along);
         Assert.Equal(0, outer, 5);
         Assert.True(middle < inner && inner < outer);
         Assert.Equal(outer, neck.ArchZ(neck.RowY(5, along), along), 5); // symmetric
@@ -72,6 +72,7 @@ public sealed class NeckShapeTests
     public void The_necks_back_is_a_surface_behind_the_board_that_grows_thicker_up_the_neck()
     {
         foreach (var facing in new[] { NeckFacing.Away, NeckFacing.Toward })
+        {
             foreach (var shape in NeckShape.Presets)
             {
                 var neck = new NeckGeometry(shape, 0.2f, 0.14f, 6, facing);
@@ -95,6 +96,7 @@ public sealed class NeckShapeTests
                 // The strings' side of the board is never inside the neck.
                 Assert.True(neck.Within(neck.MiddleY(first), neck.BoardZ(neck.MiddleY(first), first) - neck.Face * 0.01f, first) < 0);
             }
+        }
     }
 
     [Fact]

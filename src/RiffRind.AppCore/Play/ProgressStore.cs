@@ -1,7 +1,7 @@
-using RiffRind.Music;
-using RiffRind.Play;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RiffRind.Music;
+using RiffRind.Play;
 using RiffRind.Songs;
 
 namespace RiffRind.AppCore;
@@ -120,8 +120,8 @@ public sealed class ProgressStore(AppPaths paths)
         var state = results.State;
         int judged = 0, hits = 0;
         var sections = song.SectionsOf(chart.Part);
-        Span<int> sectionJudged = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
-        Span<int> sectionHits = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
+        var sectionJudged = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
+        var sectionHits = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
         sectionJudged.Clear();
         sectionHits.Clear();
         var at = 0;

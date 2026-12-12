@@ -125,7 +125,7 @@ public sealed class HarmonicSpectrum
     public double Strongest(ReadOnlySpan<double> m)
     {
         var hi = Math.Min(m.Length - 1, (int)(MaxPartialHz / BinHz));
-        double max = 1e-12;
+        var max = 1e-12;
         for (var k = (int)(60 / BinHz); k <= hi; k++) max = Math.Max(max, m[k]);
         return max;
     }

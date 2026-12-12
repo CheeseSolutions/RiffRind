@@ -1,5 +1,5 @@
-using RiffRind.Ui.Guitar;
 using RiffRind.Render;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.Ui.Tests;
 

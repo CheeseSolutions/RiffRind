@@ -1,5 +1,5 @@
-using RiffRind.Music;
 using RiffRind.Learn;
+using RiffRind.Music;
 
 namespace RiffRind.AppCore.Tests;
 

@@ -1,5 +1,5 @@
-using RiffRind.Dsp.Spectral;
 using RiffRind.Audio.Files;
+using RiffRind.Dsp.Spectral;
 
 namespace RiffRind.Dsp.Tests;
 

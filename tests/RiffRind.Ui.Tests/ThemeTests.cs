@@ -97,6 +97,7 @@ public class ThemeTests
         var literal = new Regex(@"new Vector4\(|Vector4\.One|Vector4 \w+ = new\(|(?<![\w.])new\((\d|\d\.\d+f?), ?(\d|\d\.\d+f?), ?(\d|\d\.\d+f?), ?(\d|\d\.\d+f?)\)");
         var found = new List<string>();
         foreach (var folder in new[] { "src/RiffRind.Ui", "src/RiffRind.App/Screens", "src/RiffRind.App/Panels" })
+        {
             foreach (var file in Directory.GetFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {
                 if (theirs.Contains(Path.GetFileName(file)) || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
@@ -104,6 +105,8 @@ public class ThemeTests
                 for (var i = 0; i < lines.Length; i++)
                     if (literal.IsMatch(lines[i])) found.Add($"{Path.GetRelativePath(root, file)}:{i + 1}: {lines[i].Trim()}");
             }
+        }
+
         Assert.True(found.Count == 0, "Colours outside the theme:\n" + string.Join("\n", found));
     }
 }

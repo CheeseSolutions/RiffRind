@@ -65,8 +65,14 @@ public static class NativeControl
 
     private static NativePluginInfo Describe(NativePluginDescription d) => new()
     {
-        Format = Name(d.Format), Path = d.Path, Id = d.Id, Name = d.Name, Vendor = d.Vendor, Version = d.Version,
-        Features = d.Features, Effect = d.IsEffect,
+        Format = Name(d.Format),
+        Path = d.Path,
+        Id = d.Id,
+        Name = d.Name,
+        Vendor = d.Vendor,
+        Version = d.Version,
+        Features = d.Features,
+        Effect = d.IsEffect,
     };
 
     private static NativePluginResponse Create(NativePluginRequest request)
@@ -94,15 +100,40 @@ public static class NativeControl
             var q = source[i];
             ps[i] = new NativeParamInfo
             {
-                Index = i, Id = q.Id, Name = q.Name, Module = q.Module, Min = q.Min, Max = q.Max, Default = q.Default,
-                Stepped = q.Stepped, Steps = q.Steps, Unit = q.Unit, Hidden = q.Hidden, ReadOnly = q.ReadOnly, Bypass = q.Bypass,
+                Index = i,
+                Id = q.Id,
+                Name = q.Name,
+                Module = q.Module,
+                Min = q.Min,
+                Max = q.Max,
+                Default = q.Default,
+                Stepped = q.Stepped,
+                Steps = q.Steps,
+                Unit = q.Unit,
+                Hidden = q.Hidden,
+                ReadOnly = q.ReadOnly,
+                Bypass = q.Bypass,
             };
         }
         return new NativeInstanceInfo
         {
-            Instance = id, Format = Name(p.Format), Path = p.Path, Id = p.PluginId, Name = p.Name, Vendor = p.Vendor,
-            InChannels = p.InChannels, OutChannels = p.OutChannels, Latency = p.Latency, Active = p.Active, Rate = p.SampleRate,
-            HasGui = p.HasGui, GuiOpen = p.GuiOpen, Fault = p.Fault, ParamsGen = p.ParamsGen, StateGen = p.StateGen, Params = ps,
+            Instance = id,
+            Format = Name(p.Format),
+            Path = p.Path,
+            Id = p.PluginId,
+            Name = p.Name,
+            Vendor = p.Vendor,
+            InChannels = p.InChannels,
+            OutChannels = p.OutChannels,
+            Latency = p.Latency,
+            Active = p.Active,
+            Rate = p.SampleRate,
+            HasGui = p.HasGui,
+            GuiOpen = p.GuiOpen,
+            Fault = p.Fault,
+            ParamsGen = p.ParamsGen,
+            StateGen = p.StateGen,
+            Params = ps,
         };
     }
 
@@ -124,11 +155,19 @@ public static class NativeControl
     {
         var instances = new List<NativeInstanceStatus>();
         foreach (var (id, p) in NativePlugins.All())
+        {
             instances.Add(new NativeInstanceStatus
             {
-                Instance = id, Latency = p.Latency, Active = p.Active, GuiOpen = p.GuiOpen, Fault = p.Fault,
-                ParamsGen = p.ParamsGen, StateGen = p.StateGen,
+                Instance = id,
+                Latency = p.Latency,
+                Active = p.Active,
+                GuiOpen = p.GuiOpen,
+                Fault = p.Fault,
+                ParamsGen = p.ParamsGen,
+                StateGen = p.StateGen,
             });
+        }
+
         return new NativePluginResponse { Instances = instances, Log = [.. NativeLog.Take()] };
     }
 }

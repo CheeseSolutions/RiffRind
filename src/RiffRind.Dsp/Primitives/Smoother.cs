@@ -36,7 +36,10 @@ public struct Smoother
     public float Advance(int samples)
     {
         if (_remaining == 0) return Value;
-        if (samples >= _remaining) Snap(Target);
+        if (samples >= _remaining)
+        {
+            Snap(Target);
+        }
         else
         {
             _remaining -= samples;

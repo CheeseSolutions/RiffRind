@@ -324,7 +324,10 @@ public static unsafe class EngineCore
             // Until it is taken, or no callback has run for 50 ms (the stream stopped).
             var deadline = Environment.TickCount64 + 250;
             while (Volatile.Read(ref Strips[input].Pending) is not null && Environment.TickCount64 < deadline
-                   && Monotonic.NowNs() - Volatile.Read(ref _lastCallbackNs) < 50_000_000) Thread.Sleep(1);
+                   && Monotonic.NowNs() - Volatile.Read(ref _lastCallbackNs) < 50_000_000)
+            {
+                Thread.Sleep(1);
+            }
             // Taken by the audio thread: done. Still there: the stream stopped meanwhile; take it back.
             if (Interlocked.CompareExchange(ref Strips[input].Pending, null, chain) != chain) return;
         }
@@ -375,7 +378,10 @@ public static unsafe class EngineCore
             inputs = mapped;
             inputCount = engineInputs;
         }
-        else inputCount = capturedCount;
+        else
+        {
+            inputCount = capturedCount;
+        }
 
         if (Volatile.Read(ref _resetRequested) != 0)
         {

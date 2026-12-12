@@ -44,15 +44,21 @@ foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single n
 }
 ChordLevel(test, Tune(dev.Where(f => f.GroupSize >= 3).ToArray()));
 if (streaming)
+{
     foreach (var (label, from) in new[] { ("all", 0.0), ("after 5 s", 5.0), ("after 10 s", 10.0) })
     {
         var l = LevelStats.Levels.Where(x => x.Time >= from).Select(x => x.Level).ToArray();
         Console.WriteLine($"\n== level gate, {label}: {l.Length} played notes; under 0 dB {100.0 * l.Count(x => x < 0) / l.Length:0.00} %, 3 dB {100.0 * l.Count(x => x < 3) / l.Length:0.00} %, 6 dB {100.0 * l.Count(x => x < 6) / l.Length:0.00} %, 10 dB {100.0 * l.Count(x => x < 10) / l.Length:0.00} %");
     }
+}
+
 Console.WriteLine("\n== library presets (RiffRind.Analysis.Detection) on players 03-05");
 foreach (var preset in new[] { Strictness.Lenient, Strictness.Normal, Strictness.Strict })
+{
     foreach (var (label, filter, size) in new (string, Func<Feature, bool>, int)[] { ("single notes", f => f.GroupSize == 1, 1), ("dyads", f => f.GroupSize == 2, 2), ("chord notes", f => f.GroupSize >= 3, 3) })
         Report($"{preset} {label}", test.Where(filter).ToArray(), FromLibrary(DetectionPreset.Of(preset).For(size)));
+}
+
 Diagnose("test comp singles", test.Where(f => f.GroupSize == 1 && f.Style == "comp").ToArray(), Tune(dev.Where(f => f.GroupSize == 1).ToArray()));
 Diagnose("test chords", test.Where(f => f.GroupSize >= 3).ToArray(), Tune(dev.Where(f => f.GroupSize >= 3).ToArray()));
 MpmSingles(test);
@@ -68,12 +74,15 @@ foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("singles"
 }
 Console.WriteLine("\n== operating points (thresholds tuned on players 00-02 for a minimum hit rate; reported on 03-05)");
 foreach (var (label, filter) in new (string, Func<Feature, bool>)[] { ("single notes", f => f.GroupSize == 1), ("dyads", f => f.GroupSize == 2), ("chord notes", f => f.GroupSize >= 3) })
+{
     foreach (var hitFloor in new[] { 0.95, 0.97 })
     {
         var th = Tune(dev.Where(filter).ToArray(), hitFloor);
         Report($"{label} hit≥{hitFloor:P0}", test.Where(filter).ToArray(), th);
         Console.WriteLine($"    {th}");
     }
+}
+
 return;
 
 // ---------------- features ----------------
@@ -109,12 +118,15 @@ static IEnumerable<Feature> StreamExtract(Take take)
         verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set));
         meaning[id++] = (Kind.Positive, 0, -1, set.Length, t);
         foreach (var m in set)
+        {
             foreach (var d in new[] { -2, -1, 1, 2 })
             {
                 if (set.Contains(m + d)) continue;
                 verifier.Expect(new ExpectedGroup(id, S(t), S(group[^1].Time), next, set.Select(x => x == m ? x + d : x).ToArray()));
                 meaning[id++] = (Kind.WrongPitch, d, m + d, set.Length, t);
             }
+        }
+
         var later = t + 0.25;
         if (later + 0.1 < take.Audio.Length / (double)rate && starts.All(x => Math.Abs(x - later) > 0.2))
         {
@@ -238,7 +250,7 @@ static Feature Check(Take take, View v, (double[] M, double Floor)[] frames, dou
     // The nearest detected onset to t, signed.
     var onset = double.MaxValue;
     foreach (var o in onsets) if (Math.Abs(o - t) < Math.Abs(onset)) onset = o - t;
-    double cents = double.NaN;
+    var cents = double.NaN;
     if (size == 1)
     {
         var p = v.Start + pitch.Window <= s.Samples.Length ? pitch.Detect(s.Samples.AsSpan(v.Start, pitch.Window), s.Rate) : default;
@@ -275,23 +287,38 @@ static Thresholds Tune(Feature[] fs, double hitFloor = 0)
     {
         var start = best;
         foreach (var a in Steps(0.0, 2.0, 0.2))
+        {
             foreach (var m in Steps(-1.6, 1.0, 0.1))
                 Consider(start with { Absolute = a, Margin = m });
+        }
+
         start = best;
         foreach (var e in new[] { 0.02, 0.03, 0.04, 0.06 })
+        {
             foreach (var l in new[] { 0.02, 0.04, 0.06, 0.09 })
+            {
                 foreach (var r in Steps(-0.3, 0.8, 0.05).Append(99))
+                {
                     foreach (var mr in Steps(-0.4, 0.3, 0.1).Append(-99))
                         Consider(start with { Early = e, Late = l, Rise = r, MinRise = mr });
+                }
+            }
+        }
+
         start = best;
         foreach (var st in Steps(0.5, 6, 0.25).Append(99))
+        {
             foreach (var ms in Steps(0, 3, 0.25).Prepend(-99))
                 Consider(start with { Strike = st, MinStrike = ms });
+        }
     }
     var coarse = best;
     foreach (var a in Steps(coarse.Absolute - 0.2, coarse.Absolute + 0.2, 0.05))
+    {
         foreach (var m in Steps(coarse.Margin - 0.1, coarse.Margin + 0.1, 0.025))
             Consider(coarse with { Absolute = a, Margin = m });
+    }
+
     return best;
 }
 
@@ -378,7 +405,7 @@ static double[] PartialProfile(View v, int midi)
     for (var h = 1; h <= p.Length; h++)
     {
         var c = h * f0 * Math.Sqrt(1 + 0.0001 * h * h) / v.Spectra.BinHz;
-        double peak = 1e-9;
+        var peak = 1e-9;
         for (var k = (int)(c * 0.985) - 1; k <= (int)(c * 1.015) + 1 && k < v.After.Length; k++) if (k > 0) peak = Math.Max(peak, v.After[k]);
         p[h - 1] = 20 * Math.Log10(peak);
     }

@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Songs;
-using RiffRind.Songs.Sync;
 using System.Numerics.Tensors;
+using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+using RiffRind.Songs.Sync;
 
 namespace RiffRind.Songs.Alignment;
 
@@ -99,12 +99,15 @@ public static class AudioAligner
     {
         var notes = new List<(double Time, int Pitch, float Weight)>();
         foreach (var part in song.Parts)
+        {
             foreach (var n in part.PitchNotes())
             {
                 // A tied note has no attack of its own, a dead one no pitch.
                 if (n.Pitch is not { } pitch || n.TiedFrom >= 0 || n.Is(NoteTraits.Dead)) continue;
                 notes.Add((n.Time, pitch, n.Is(NoteTraits.Soft) ? 0.5f : 1));
             }
+        }
+
         notes.Sort((a, b) => a.Time.CompareTo(b.Time));
         var result = new List<ChartOnset>();
         foreach (var (time, pitch, weight) in notes)
@@ -275,7 +278,7 @@ public static class AudioAligner
             {
                 var cost = Cost(i, j);
                 if (i == 0) { total[j] = cost; came[j] = 0; continue; } // the chart may start anywhere in the recording
-                float best = float.PositiveInfinity;
+                var best = float.PositiveInfinity;
                 byte step = 0;
                 if (j >= 1 && total[(i - 1) * m + j - 1] < best) { best = total[(i - 1) * m + j - 1]; step = 1; }
                 if (j >= 1 && i >= 2)
@@ -320,6 +323,7 @@ public static class AudioAligner
         var chroma = new float[frames * 12];
         var one = new float[12];
         foreach (var part in song.Parts)
+        {
             foreach (var n in part.PitchNotes())
             {
                 if (n.Pitch is not { } pitch || n.Is(NoteTraits.Dead)) continue;
@@ -333,6 +337,8 @@ public static class AudioAligner
                     for (var c = 0; c < 12; c++) chroma[f * 12 + c] += one[c] * Math.Min(1, decay);
                 }
             }
+        }
+
         for (var f = 0; f < frames; f++) Normalize(chroma.AsSpan(f * 12, 12));
         return chroma;
     }
@@ -388,6 +394,7 @@ public static class AudioAligner
             // The tempo stays within a fifth of the rough map's.
             int widestBefore = Math.Max(1, (int)(0.2 * before)), widest = Math.Max(1, (int)(0.2 * now));
             for (var b = 0; b < states; b++)
+            {
                 for (var c = Math.Max(0, b - widest); c <= Math.Min(states - 1, b + widest); c++)
                 {
                     var best = float.NegativeInfinity;
@@ -402,16 +409,23 @@ public static class AudioAligner
                     next[b * states + c] = best + heard[k * states + c];
                     came[(k * states + b) * states + c] = (byte)from;
                 }
+            }
             // Pairs out of reach stay impossible.
             for (var b = 0; b < states; b++)
+            {
                 for (var c = 0; c < states; c++)
                     if (Math.Abs(c - b) > widest) next[b * states + c] = float.NegativeInfinity;
+            }
+
             (score, next) = (next, score);
         }
         int lastB = reach, lastC = reach;
         for (var b = 0; b < states; b++)
+        {
             for (var c = 0; c < states; c++)
                 if (score[b * states + c] > score[lastB * states + lastC]) (lastB, lastC) = (b, c);
+        }
+
         var offsets = new double[cells];
         for (var k = cells - 1; k >= 0; k--)
         {
@@ -493,8 +507,11 @@ public static class AudioAligner
     {
         var sum = 0f;
         foreach (var (note, weight) in onset.Partials)
+        {
             if (note is >= AudioFeatures.LowNote and <= AudioFeatures.HighNote)
                 sum += weight * audio.Onsets[f * AudioFeatures.Notes + note - AudioFeatures.LowNote];
+        }
+
         return sum;
     }
 
@@ -539,7 +556,7 @@ public static class AudioAligner
         if (last - first < 6) return null;
         if (onsets[first].Time > at + 0.25 * width || onsets[last - 1].Time < at - 0.25 * width) return null; // all on one side: a guess
 
-        Span<double> robust = last - first <= 512 ? stackalloc double[last - first] : new double[last - first];
+        var robust = last - first <= 512 ? stackalloc double[last - first] : new double[last - first];
         robust.Fill(1);
         double a = 0, b = 1;
         for (var round = 0; round < 3; round++)

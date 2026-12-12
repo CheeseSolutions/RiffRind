@@ -1,5 +1,5 @@
-using RiffRind.Dsp.Spectral;
 using System.Numerics.Tensors;
+using RiffRind.Dsp.Spectral;
 
 namespace RiffRind.Analysis;
 
@@ -150,7 +150,7 @@ public sealed class PitchDetector
             _acIm[i] = 0;
         }
         _fft.Inverse(_acRe, _acIm);
-        double m = 2 * TensorPrimitives.SumOfSquares(x);
+        var m = 2 * TensorPrimitives.SumOfSquares(x);
         for (var tau = 0; tau < _window; tau++)
         {
             if (tau > 0) m -= x[tau - 1] * x[tau - 1] + x[_window - tau] * x[_window - tau];

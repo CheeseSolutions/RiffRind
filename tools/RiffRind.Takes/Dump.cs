@@ -1,10 +1,10 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Charts;
 using System.Globalization;
 using System.Text;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 
 // --dump <song or list file> ...: everything the game works out per part, written out in full so that two builds can
@@ -33,8 +33,10 @@ internal static class Dump
                 {
                     var steps = lesson.Build(RiffRind.Learn.Guitar.GuitarContext.Standard).Steps;
                     for (var k = 0; k < steps.Count; k++)
+                    {
                         if (steps[k] switch { RiffRind.Learn.WatchStep w => w.Exercise.Song, RiffRind.Learn.TryStep t => t.Exercise.Song, _ => null } is { } song)
                             Song($"lesson:{lesson.Id}:{k}", song, output);
+                    }
                 }
                 continue;
             }

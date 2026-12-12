@@ -1,6 +1,5 @@
-using RiffRind.Analysis.Timing;
-
 using RiffRind.Analysis.Detection;
+using RiffRind.Analysis.Timing;
 
 namespace RiffRind.Analysis.Guitar;
 
@@ -130,8 +129,11 @@ public sealed class OpenStringDetector
         // A low string sounds every partial of the same note an octave or two up, so that higher string scores as
         // well as it does: of two strings a whole number of octaves apart, the lower one that is there is the one.
         for (var s = 0; s < _strings.Length; s++)
+        {
             if (_strings[s] < _strings[best] && (_strings[best] - _strings[s]) % 12 == 0 && _salience[s] >= MinSalience && _salience[s] >= 0.6 * _salience[best])
                 best = s;
+        }
+
         var midi = _strings[best];
         Span<int> one = [midi];
         var rise = _salience[best] - _spectrum.Salience(_before, midi, floor, cents: Cents);
@@ -156,4 +158,4 @@ public sealed class OpenStringDetector
 
     /// <summary>Whether a pitch <paramref name="semitones"/> above the string is one of the string's own partials (2nd to 10th).</summary>
     private static bool Explained(int semitones) => semitones is 12 or 19 or 24 or 28 or 31 or 34 or 36 or 38 or 40;
-    }
+}

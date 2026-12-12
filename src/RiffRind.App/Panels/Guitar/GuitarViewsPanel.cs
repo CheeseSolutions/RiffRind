@@ -1,16 +1,16 @@
-using RiffRind.Music.Guitar;
-using RiffRind.App.Panels.Guitar;
-using RiffRind.Ui.Guitar;
-using RiffRind.Views.Guitar;
-using RiffRind.Charts.Guitar;
-using RiffRind.Charts;
-using RiffRind.Play;
 using System.Numerics;
+using RiffRind.App.Panels.Guitar;
+using RiffRind.App.Screens;
 using RiffRind.AppCore;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Music.Guitar;
+using RiffRind.Play;
 using RiffRind.Render;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 using RiffRind.Views;
-using RiffRind.App.Screens;
+using RiffRind.Views.Guitar;
 
 namespace RiffRind.App.Panels.Guitar;
 

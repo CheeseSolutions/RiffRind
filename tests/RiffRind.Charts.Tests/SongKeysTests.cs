@@ -1,7 +1,7 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Tests;
 
@@ -12,8 +12,14 @@ public class SongKeysTests
     // Open chords in standard tuning, by name.
     private static readonly Dictionary<string, int[]> Frets = new()
     {
-        ["G"] = [3, 2, 0, 0, 0, 3], ["C"] = [-1, 3, 2, 0, 1, 0], ["D"] = [-1, -1, 0, 2, 3, 2], ["Em"] = [0, 2, 2, 0, 0, 0],
-        ["Am"] = [-1, 0, 2, 2, 1, 0], ["E"] = [0, 2, 2, 1, 0, 0], ["F"] = [1, 3, 3, 2, 1, 1], ["A"] = [-1, 0, 2, 2, 2, 0],
+        ["G"] = [3, 2, 0, 0, 0, 3],
+        ["C"] = [-1, 3, 2, 0, 1, 0],
+        ["D"] = [-1, -1, 0, 2, 3, 2],
+        ["Em"] = [0, 2, 2, 0, 0, 0],
+        ["Am"] = [-1, 0, 2, 2, 1, 0],
+        ["E"] = [0, 2, 2, 1, 0, 0],
+        ["F"] = [1, 3, 3, 2, 1, 1],
+        ["A"] = [-1, 0, 2, 2, 2, 0],
         ["Bm"] = [-1, 2, 4, 4, 3, 2],
     };
 
@@ -27,6 +33,7 @@ public class SongKeysTests
         {
             var start = time;
             for (var r = 0; r < times; r++)
+            {
                 foreach (var chord in chords)
                 {
                     var frets = Frets[chord];
@@ -37,6 +44,8 @@ public class SongKeysTests
                         if (frets[s] >= 0) track.Notes.Add(new GuitarNote(time, s, frets[s]) { Sustain = 0.9, Chord = track.Chords.Count - 1 });
                     time += 1;
                 }
+            }
+
             song.Sections.Add(new Section(name, start, time));
         }
         return song;

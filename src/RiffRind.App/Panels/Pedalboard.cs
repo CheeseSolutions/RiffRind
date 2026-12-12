@@ -1,11 +1,11 @@
 using System.Numerics;
+using RiffRind.App.Screens;
 using RiffRind.AppCore;
-using RiffRind.Dsp.Effects;
 using RiffRind.Audio.Engine;
+using RiffRind.Dsp.Effects;
 using RiffRind.Plugins;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Screens;
 
 namespace RiffRind.App.Panels;
 
@@ -171,18 +171,18 @@ internal sealed class Pedalboard
         {
             case Kind.Effect:
             case Kind.Head:
-            {
-                var plugin = p.Info?.Type == BlockTypes.Plugin;
-                var w = Math.Max(p.Kind == Kind.Head ? HeadWidth : MinWidth, Math.Max(1, p.Columns) * KnobW + 2 * Pad);
-                var perRow = Math.Max(1, (int)((w - 2 * Pad) / KnobW));
-                var selectors = p.Selectors.Length + (plugin ? 1 : 0);
-                var h = Pad + knobRows * KnobH + (selectors + perRow - 1) / perRow * SelectorH + NameH + SwitchH;
-                if (p.Kind == Kind.Head) h += 2 * 34;
-                if (plugin) h += 3 * 20 + 34;
-                p.W = w;
-                p.H = Strip + h;
-                break;
-            }
+                {
+                    var plugin = p.Info?.Type == BlockTypes.Plugin;
+                    var w = Math.Max(p.Kind == Kind.Head ? HeadWidth : MinWidth, Math.Max(1, p.Columns) * KnobW + 2 * Pad);
+                    var perRow = Math.Max(1, (int)((w - 2 * Pad) / KnobW));
+                    var selectors = p.Selectors.Length + (plugin ? 1 : 0);
+                    var h = Pad + knobRows * KnobH + (selectors + perRow - 1) / perRow * SelectorH + NameH + SwitchH;
+                    if (p.Kind == Kind.Head) h += 2 * 34;
+                    if (plugin) h += 3 * 20 + 34;
+                    p.W = w;
+                    p.H = Strip + h;
+                    break;
+                }
             case Kind.Native:
                 p.W = 200;
                 p.H = Strip + Pad + NameH + 20 + 2 * 38 + 20 + SwitchH;
@@ -432,7 +432,11 @@ internal sealed class Pedalboard
             (value / 1000).TryFormat(text, out n, "0.0", culture);
             unit = "kHz";
         }
-        else value.TryFormat(text, out n, range >= 100 ? "0" : range >= 10 ? "0.0" : "0.00", culture);
+        else
+        {
+            value.TryFormat(text, out n, range >= 100 ? "0" : range >= 10 ? "0.0" : "0.00", culture);
+        }
+
         if (unit.Length > 0 && n + 1 + unit.Length <= text.Length)
         {
             if (unit[0] != ':' && unit[0] != '%') text[n++] = ' ';
@@ -472,7 +476,11 @@ internal sealed class Pedalboard
             var label = $"{T("tone.shownas")}##shown";
             var field = ui.Id(label);
             if (_renameFocus) { ui.Focus = field; _renameFocus = false; }
-            else if (ui.Focus != field) _renaming = null;
+            else if (ui.Focus != field)
+            {
+                _renaming = null;
+            }
+
             if (ui.TextField(label, _shownAs))
             {
                 App.Resources.Rename(file, _shownAs.ToString());
@@ -480,7 +488,11 @@ internal sealed class Pedalboard
             }
             ui.EndPanel();
         }
-        else if (ui.Button(row, p.File, TextStyle.Small)) OpenFiles(index, kind, block.Resource);
+        else if (ui.Button(row, p.File, TextStyle.Small))
+        {
+            OpenFiles(index, kind, block.Resource);
+        }
+
         y += 34;
         var half = (row.W - 6) / 2;
         ui.BeginDisabled(block.Resource is null);

@@ -33,19 +33,26 @@ internal static class LearnIndexMode
                     var f = RiffRind.Learn.Index.SongFacts.Of(song);
                     facts.Stop();
                     foreach (var part in f.Parts)
+                    {
                         foreach (var x in part.Sections)
+                        {
                             all.Append(song.Info.Title).Append('|').Append(part.Name).Append('|').Append(x.Name).Append('|').Append(x.Key).Append('|').AppendJoin(' ', x.ChordNames).Append('|').Append(x.Progression)
                                 .Append('|').AppendJoin(',', x.Counts.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}={c.Value}"))
                                 .Append('|').AppendJoin(',', x.Kinds.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key}={c.Value}")).Append('\n');
+                        }
+                    }
+
                     if (!verbose) continue;
                     Console.WriteLine($"{song.Info.Artist} – {song.Info.Title} ({f.Bpm:0} bpm)");
                     foreach (var part in f.Parts)
                     {
                         Console.WriteLine($"  {part.Name} [{string.Join(' ', part.Tuning)}]");
                         foreach (var s in part.Sections)
+                        {
                             Console.WriteLine($"    {s.Name,-12} {s.Key,-10} {s.NotesPerSecond,4:0.0}/s frets {s.LowFret}-{s.HighFret} chords {string.Join(' ', s.ChordNames)} | {s.Progression} | " +
                                 string.Join(", ", s.Counts.OrderByDescending(c => c.Value).Select(c => $"{c.Key} {c.Value}")) +
                                 (s.Scales.Count > 0 ? " | " + string.Join(", ", s.Scales.Select(x => $"{x.Name} {x.Seconds:0}s")) : ""));
+                        }
                     }
                 }
             }

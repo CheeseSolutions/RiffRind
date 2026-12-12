@@ -134,8 +134,11 @@ public sealed class EngineSession
         _seats = seats;
         // Only what changed.
         for (var k = 0; k < seats.Count; k++)
+        {
             if (k >= before.Count || seats[k].Gear.Audio.GainDb != before[k].Gear.Audio.GainDb || seats[k].Gear.Id != before[k].Gear.Id)
                 Engine.SetParam(ParamId.InputGainDb, seats[k].Index, GainOf(seats[k]));
+        }
+
         if (machine.OutputVolumeDb != previous.OutputVolumeDb) Engine.SetParam(ParamId.OutputVolumeDb, 0, machine.OutputVolumeDb);
         if (machine.Mute != previous.Mute) Engine.SetParam(ParamId.Mute, 0, Muted ? 1 : 0);
 

@@ -22,6 +22,7 @@ public static class EngineApi
     private static IAudioBackend Backend(BackendKind kind)
     {
         if (!Backends.TryGetValue(kind, out var backend))
+        {
             Backends[kind] = backend = kind switch
             {
                 BackendKind.PipeWire => new PipeWireBackend(),
@@ -31,6 +32,8 @@ public static class EngineApi
                 BackendKind.CoreAudio => new CoreAudioBackend(),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
+        }
+
         return backend;
     }
 

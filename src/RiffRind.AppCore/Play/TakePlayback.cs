@@ -42,8 +42,14 @@ public sealed class TakePlayback(AppHost app)
     {
         Stop();
         Problem = null;
-        if (!app.Engine.IsRunning) Problem = new Problem(ProblemKind.AudioOff);
-        else if (app.Session.Song is not null || app.Session.StartAudio(() => app.Session.Decoders.Open(path)) is not { } player) Problem = new Problem(ProblemKind.NoRoomForMusic);
+        if (!app.Engine.IsRunning)
+        {
+            Problem = new Problem(ProblemKind.AudioOff);
+        }
+        else if (app.Session.Song is not null || app.Session.StartAudio(() => app.Session.Decoders.Open(path)) is not { } player)
+        {
+            Problem = new Problem(ProblemKind.NoRoomForMusic);
+        }
         else
         {
             _player = player;
@@ -61,7 +67,10 @@ public sealed class TakePlayback(AppHost app)
     public void Update()
     {
         if (_player is not { } player) return;
-        if (player.Error is not null) Stop();
+        if (player.Error is not null)
+        {
+            Stop();
+        }
         else if (player.Ended)
         {
             if (Repeat) player.Play(); // (from the start: it ended)

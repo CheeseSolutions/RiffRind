@@ -1,8 +1,8 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Play.Takes;
 using RiffRind.Analysis.Guitar;
 using RiffRind.Formats.Wav;
+using RiffRind.Play.Takes;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.AppCore;
 
@@ -48,12 +48,15 @@ public sealed class LessonTake
         var a = _anchors;
         if (a.Length == 1 || chart <= a[0].Chart) return a[0].Sample / (double)Rate + (chart - a[0].Chart);
         for (var i = 1; i < a.Length; i++)
+        {
             if (chart <= a[i].Chart)
             {
                 var span = a[i].Chart - a[i - 1].Chart;
                 var u = span <= 1e-9 ? 1 : (chart - a[i - 1].Chart) / span;
                 return (a[i - 1].Sample + u * (a[i].Sample - a[i - 1].Sample)) / Rate;
             }
+        }
+
         return a[^1].Sample / (double)Rate + (chart - a[^1].Chart);
     }
 

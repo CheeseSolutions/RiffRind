@@ -1,5 +1,5 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Formats.GuitarPro;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Songs.Sync;
 

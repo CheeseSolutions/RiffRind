@@ -50,7 +50,9 @@ public sealed class ChordFingeringTests
     public void Every_fingering_sounds_the_chord_and_nothing_else()
     {
         foreach (var tuning in TuningPresets.All)
+        {
             foreach (var quality in ChordQuality.All)
+            {
                 for (var root = 0; root < 12; root++)
                 {
                     var chord = new ChordSymbol(root, quality);
@@ -74,6 +76,8 @@ public sealed class ChordFingeringTests
                         Assert.True(fingering.Fingers.Max() <= 4);
                     }
                 }
+            }
+        }
     }
 
     [Fact]

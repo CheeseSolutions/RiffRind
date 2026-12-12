@@ -147,7 +147,7 @@ internal static class T1
         var c = b.Guitar;
         var root = (S: 0, F: 3);
         var up = c.OctaveUp(root.S, root.F);
-                // The shift: where two strings up crosses a pair tuned a third apart (G–B in standard), the octave is a fret further.
+        // The shift: where two strings up crosses a pair tuned a third apart (G–B in standard), the octave is a fret further.
         var shifted = Enumerable.Range(0, Math.Max(0, c.Strings - 2)).Select(s => (S: s, Gap: c.Tuning[s + 2] - c.Tuning[s])).FirstOrDefault(x => x.Gap < 10, (S: -1, Gap: 10));
         var dots = new List<FigureDot> { new(root.S, root.F, c.NoteName(root.S, root.F), DotKind.Root), new(root.S, root.F + 12, c.NoteName(root.S, root.F), DotKind.Root) };
         if (up is { } u) dots.Add(new FigureDot(u.String, u.Fret, c.NoteName(u.String, u.Fret), DotKind.Root));
@@ -165,7 +165,7 @@ internal static class T1
             beat += 4;
         }
         var exercise = b.Exercise(chart, Hands);
-        ReadStep shapeRead = b.Read("shape", "The octave shape",
+        var shapeRead = b.Read("shape", "The octave shape",
             "An octave is the same note, higher: its name doesn't change. On the {instrument} there is a shape for it: two strings " +
             "up and two frets up. Here {note} on the {s0} string and its octave on the {up} string.\n\n" +
             "The first and third fingers play it, the string between them is muted by the first finger touching it lightly.",
@@ -218,8 +218,11 @@ internal static class T1
         var c = b.Guitar;
         var cs = new List<FigureDot>();
         for (var s = 0; s < c.Strings; s++)
+        {
             for (var f = 0; f <= 12; f++)
                 if (((c.Pitch(s, f) % 12) + 12) % 12 == 0) cs.Add(new FigureDot(s, f, "C", s < 2 ? DotKind.Root : DotKind.Note));
+        }
+
         var chart = b.Guitar.Chart(70);
         var beat = 0.0;
         foreach (var d in cs.OrderBy(d => c.Pitch(d.String, d.Fret)).ThenBy(d => d.String))

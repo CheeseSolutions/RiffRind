@@ -1,9 +1,9 @@
-using RiffRind.Analysis.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Analysis.Detection;
+using RiffRind.Analysis.Guitar;
 using RiffRind.Analysis.Timing;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 
 namespace RiffRind.AppCore;
 
@@ -172,7 +172,10 @@ public sealed class GuitarCalibrationRun : IDisposable
             }
             _written = first + n - _base;
             LevelDb = Math.Max(20 * Math.Log10(Math.Max(1e-6, peak)), LevelDb - 1.5);
-            if (Step == GuitarCalibrationStep.Silence) Silence(chunk);
+            if (Step == GuitarCalibrationStep.Silence)
+            {
+                Silence(chunk);
+            }
             else if (Step == GuitarCalibrationStep.Plucks && _detector is not null)
             {
                 _onsets.Clear();

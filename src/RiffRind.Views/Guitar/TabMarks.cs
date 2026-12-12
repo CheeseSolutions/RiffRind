@@ -1,8 +1,8 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Music;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -43,7 +43,7 @@ internal sealed class TabMarks
         for (var i = 0; i < notes.Length;)
         {
             var end = i;
-            Technique marks = Technique.None;
+            var marks = Technique.None;
             double bend = 0, sustain = 0;
             for (; end < notes.Length && notes[end].Time == notes[i].Time; end++)
             {

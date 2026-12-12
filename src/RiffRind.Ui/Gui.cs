@@ -309,8 +309,13 @@ public sealed partial class Gui
         scrolled.Value = bar ? 1 : 0;
         Push(new Layout
         {
-            Area = new RectF(view.X, view.Y, view.W - (bar ? Theme.ScrollbarWidth + Theme.Gap : 0), 1e6f), Cursor = view.Y - offset, ContentStart = view.Y - offset,
-            Gap = Theme.Gap, Scroll = state, View = view, Id = widgetId,
+            Area = new RectF(view.X, view.Y, view.W - (bar ? Theme.ScrollbarWidth + Theme.Gap : 0), 1e6f),
+            Cursor = view.Y - offset,
+            ContentStart = view.Y - offset,
+            Gap = Theme.Gap,
+            Scroll = state,
+            View = view,
+            Id = widgetId,
         });
     }
 
