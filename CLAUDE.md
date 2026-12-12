@@ -5,7 +5,7 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 ## Non-negotiables
 - **Lowest possible audio latency drives every decision.** Target ≤ 10 ms round trip, excluding the output device's own latency.
 - The audio thread never allocates, locks, logs or does I/O. Analysis (tuner, note detection) runs off the audio thread.
-- Dependencies are **permissive only** (MIT/BSD/Apache/zlib/MPL). Fonts may also be SIL OFL (user's decision, 2026-11-16). Art and icons may also be CC0 or CC-BY with credits (user's decision, 2026-12-08; `docs/ui-assets.md`). GPL projects are reference only. The project itself is MIT.
+- Dependencies are **permissive only** (MIT/BSD/Apache/zlib/MPL). Fonts may also be SIL OFL (user's decision, 2026-11-16). Art and icons may also be CC0 or CC-BY with credits (user's decision, 2026-12-08; `docs/ui-assets.md`). GPL projects are reference only. The app is GPL-3.0-or-later with a plugin exception (`PLUGIN-EXCEPTION.md`); `RiffRind.Sdk`, the plugin template and the samples are MIT.
 - .NET 10 on CoreCLR (JIT + ReadyToRun) so C# plugins can load. Whether the DSP core is managed, an isolated NativeAOT lib or native is decided by spike S1.
 - Platforms: Linux (primary dev machine: Fedora, PipeWire), Windows, macOS (stub only, no hardware).
 - Instruments are data (string count, tuning): 4–8 strings, bass, left-handed.
@@ -21,7 +21,7 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 
 ## Workflow
 - One branch per milestone/spike group (e.g. `m0-spikes`, `m1-passthrough`). The user verifies before merging into `main`.
-- Claude handles commits. The user adds remotes (GitHub + Codeberg) when needed. Don't push unless asked.
+- Claude handles commits (DCO sign-off, `git commit -s`). The remote is `github.com/CheeseSolutions/RiffRind`; RiffRind is part of the CheeseHub suite (standards in `../CheeseHub`). Don't push unless asked.
 - Hardware: Rocksmith Real Tone Cable as input, a separate output device. Ask the user to plug in the cable when a hardware test is needed.
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
@@ -29,7 +29,7 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 The full log, milestone by milestone, with what the user checked and what was never heard or seen: `docs/history.md`.
 Add new entries there; keep here only what a session needs to know.
 
-**Built and merged into `main`** (only `main` is kept, locally and on Codeberg): the audio engine (ABI 12; isolated
+**Built and merged into `main`** (only `main` is kept, locally and on GitHub): the audio engine (ABI 12; isolated
 NativeAOT library, PipeWire + JACK, WASAPI/ASIO unverified on real Windows), effects, NAM amps and IRs, C# + CLAP +
 VST3 plugins, song import (Rocksmith, Guitar Pro/MusicXML, RB3, MIDI), the shell and all player screens, detection
 and wait mode, practice, theory labels, Learn (125 lessons), ghost hands for guitar (fingering plan, picking hand,

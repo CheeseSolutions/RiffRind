@@ -1,0 +1,66 @@
+<div align="center">
+  <img src="packaging/icon/icon.svg" width="128" alt="RiffRind icon">
+
+  # RiffRind
+
+  **A guitar amp and effects rig, and a game that teaches you to play, for guitar, bass and keyboard.**
+
+  <!-- cheese:badges -->
+  [![CI](https://img.shields.io/github/actions/workflow/status/CheeseSolutions/RiffRind/ci.yml?branch=main&label=CI)](https://github.com/CheeseSolutions/RiffRind/actions/workflows/ci.yml)
+  [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+  ![Platforms: Linux | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)
+  <!-- /cheese:badges -->
+</div>
+
+Plug your guitar into the computer and RiffRind is your amp, your pedalboard and your teacher. It plays at low
+latency, follows the notes you play, and shows each song on a scrolling highway with animated hands that show the
+fingering. *Formerly Fretbuzz.*
+
+## Features
+- **Amp and effects:** a tuner, a pedalboard of built-in effects, Neural Amp Modeler (`.nam`) amp captures and cabinet
+  impulse responses, tones saved in a library and per song.
+- **Plugins:** C# effect plugins with hot reload (the MIT-licensed `RiffRind.Sdk` and a `dotnet new riffrind-plugin`
+  template), plus CLAP and VST3 hosting.
+- **Low latency:** an isolated NativeAOT audio engine on PipeWire or JACK (Linux) and WASAPI or ASIO (Windows).
+- **Songs:** imports Guitar Pro 3–7, MusicXML, MIDI, Rock Band 3 Pro Guitar/Bass and Rocksmith 2014 songs (Rocksmith
+  decryption keys are yours to provide; none ship with RiffRind).
+- **Play along:** note detection with a wait mode, practice loops and slow-down, scoring, and a recorder.
+- **Learn:** 125 lessons, music theory labels, and ghost hands that animate the fretting and picking hands (and both
+  hands on a keyboard, with sheet music on a grand staff).
+- **Instruments are data:** 4–8 strings, bass, any tuning, left-handed views.
+
+## Screenshots
+Not yet.
+
+## Install
+<!-- cheese:install -->
+Not yet: no release so far. Build it from source (below).
+<!-- /cheese:install -->
+
+## Updating
+Not yet: in-app updates come with the first release.
+
+## Development
+You need the .NET 10 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On
+Linux, PipeWire or JACK.
+
+```sh
+scripts/publish-engine.sh      # the isolated audio engine for this machine (without it the engine runs in-process)
+dotnet build RiffRind.slnx
+dotnet test RiffRind.slnx
+dotnet run --project src/RiffRind.App
+```
+
+[docs/PLAN.md](docs/PLAN.md) and [docs/adr/](docs/adr/) explain the design; [docs/code-quality.md](docs/code-quality.md)
+has the rules for changes.
+
+## Contributing
+PRs welcome. Sign off commits (`git commit -s`, DCO). See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+<!-- cheese:footer -->
+[GPL-3.0-or-later](LICENSE). Part of the [CheeseHub](https://github.com/CheeseSolutions/CheeseHub) suite.
+<!-- /cheese:footer -->
+
+With a [plugin exception](PLUGIN-EXCEPTION.md): plugins built on `RiffRind.Sdk` (MIT), CLAP or VST3 may use any
+license. Vendored components and their licenses are listed in [third_party/README.md](third_party/README.md).

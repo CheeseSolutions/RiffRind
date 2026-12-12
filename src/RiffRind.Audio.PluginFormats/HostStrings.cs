@@ -4,7 +4,8 @@ namespace RiffRind.Audio.PluginFormats;
 internal static unsafe class HostStrings
 {
     public static readonly byte* Name = Utf8.Alloc("RiffRind");
-    public static readonly byte* Vendor = Utf8.Alloc("RiffRind");
-    public static readonly byte* Url = Utf8.Alloc("https://codeberg.org/riffrind");
-    public static readonly byte* Version = Utf8.Alloc("0.6");
+    public static readonly byte* Vendor = Utf8.Alloc("CheeseSolutions");
+    public static readonly byte* Url = Utf8.Alloc("https://github.com/CheeseSolutions/RiffRind");
+    /// <summary>The app's version (the build stamps it on every assembly), as major.minor.patch.</summary>
+    public static readonly byte* Version = Utf8.Alloc((typeof(HostStrings).Assembly.GetName().Version ?? new Version(0, 0, 0)).ToString(3));
 }

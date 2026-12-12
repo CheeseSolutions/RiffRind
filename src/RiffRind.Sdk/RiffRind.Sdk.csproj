@@ -8,6 +8,8 @@
     <Version>0.1.0</Version>
     <Description>Write effect plugins for RiffRind.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- MIT, unlike the app (PLUGIN-EXCEPTION.md): plugins compile against it under any license. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
   <ItemGroup>

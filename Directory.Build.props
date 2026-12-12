@@ -9,6 +9,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Authors>RiffRind contributors</Authors>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- The app: GPL-3.0-or-later with the plugin exception (PLUGIN-EXCEPTION.md); the Sdk overrides this with MIT. -->
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 </Project>
