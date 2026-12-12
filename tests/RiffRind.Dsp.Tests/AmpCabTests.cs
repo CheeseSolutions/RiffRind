@@ -3,7 +3,6 @@ using RiffRind.Dsp.Nam;
 using RiffRind.Dsp.Resampling;
 using RiffRind.Formats.Nam;
 using RiffRind.Formats.Wav;
-using Xunit.Abstractions;
 
 namespace RiffRind.Dsp.Tests;
 
@@ -90,7 +89,9 @@ public sealed class AmpCabTests(ITestOutputHelper output) : IDisposable
         if (extensible) { w.Write((ushort)22); w.Write((ushort)bits); w.Write(0); w.Write((ushort)format); w.Write(new byte[14]); }
         w.Write("data"u8); w.Write(data);
         foreach (var s in samples)
+        {
             for (var c = 0; c < channels; c++)
+            {
                 switch (bits)
                 {
                     case 16: w.Write((short)Math.Round(s * 32767)); break;
@@ -98,6 +99,9 @@ public sealed class AmpCabTests(ITestOutputHelper output) : IDisposable
                     case 32: w.Write((int)Math.Round(s * 2147483647.0)); break;
                     default: w.Write((double)s); break;
                 }
+            }
+        }
+
         return path;
     }
 

@@ -5,6 +5,8 @@
     <CopyNativeEngine>true</CopyNativeEngine>
     <AssemblyName>riffrind</AssemblyName>
     <RootNamespace>RiffRind.App</RootNamespace>
+    <!-- The master icon: the SDK renders the .ico (the Windows exe icon), .icns and .png from it. -->
+    <CheeseAppIcon>$(MSBuildThisFileDirectory)../../packaging/icon/icon.svg</CheeseAppIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- Window and rendering: RiffRind.Render (SDL3 + OpenGL 3.3, ADR 0010). -->

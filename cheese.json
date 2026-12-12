@@ -1,0 +1,12 @@
+{
+  "app": {
+    "project": "src/RiffRind.App",
+    "id": "io.github.CheeseSolutions.RiffRind"
+  },
+  "exceptions": {
+    "tfm": "RiffRind.Sdk.Analyzers (RR0001) is a Roslyn analyzer, which compilers load only as netstandard2.0.",
+    "sdk-override:TargetFramework": "RiffRind.Sdk.Analyzers: Roslyn loads analyzers only as netstandard2.0.",
+    "sdk-override:PackageLicenseExpression": "RiffRind.Sdk is MIT so plugins built on it may use any license (PLUGIN-EXCEPTION.md, D9); the app stays GPL-3.0-or-later.",
+    "sdk-override:AnalysisLevel": "latest-recommended brings ~300 findings in interop and audio-path code (public struct fields, unchecked native return codes); they get a PR of their own, until then the level RiffRind always used."
+  }
+}

@@ -251,15 +251,15 @@ public abstract unsafe class NativePlugin : IDisposable
     {
         var r = _queueRead;
         var w = Volatile.Read(ref _queueWrite);
-        var n = (int)Math.Min(w - r, Scratch.Length);
-        for (var i = 0; i < n; i++) Scratch[i] = _queue[(r + i) % QueueSize];
+        var n = (int)Math.Min(w - r, _scratch.Length);
+        for (var i = 0; i < n; i++) _scratch[i] = _queue[(r + i) % QueueSize];
         Volatile.Write(ref _queueRead, r + n);
         first = ScratchPtr;
         return n;
     }
 
-    private readonly ParamChange[] Scratch = GC.AllocateArray<ParamChange>(256, pinned: true);
-    private ParamChange* ScratchPtr => (ParamChange*)Unsafe.AsPointer(ref Scratch[0]);
+    private readonly ParamChange[] _scratch = GC.AllocateArray<ParamChange>(256, pinned: true);
+    private ParamChange* ScratchPtr => (ParamChange*)Unsafe.AsPointer(ref _scratch[0]);
 
     /// <summary>The plugin changed a parameter itself (its editor): audio or control thread.</summary>
     protected void PluginChangedParam(uint id, double value)

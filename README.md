@@ -41,7 +41,7 @@ Not yet: no release so far. Build it from source (below).
 Not yet: in-app updates come with the first release.
 
 ## Development
-You need the .NET 10 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On
+You need the .NET 11 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On
 Linux, PipeWire or JACK.
 
 ```sh

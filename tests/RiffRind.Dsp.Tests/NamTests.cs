@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using RiffRind.Dsp.Nam;
 using RiffRind.Formats.Nam;
-using Xunit.Abstractions;
 
 namespace RiffRind.Dsp.Tests;
 
@@ -41,8 +40,10 @@ public class NamTests(ITestOutputHelper output)
         var files = Directory.GetFiles(dir, "*.nam");
         Assert.NotEmpty(files);
         foreach (var file in files)
+        {
             Compare(Path.GetFileNameWithoutExtension(file), file,
                 MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(Path.ChangeExtension(file, ".ref.f32"))).ToArray(), 64);
+        }
     }
 
     private void Compare(string model, string path, float[] expected, int block)

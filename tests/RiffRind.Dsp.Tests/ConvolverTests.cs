@@ -1,5 +1,4 @@
 using RiffRind.Dsp.Spectral;
-using Xunit.Abstractions;
 
 namespace RiffRind.Dsp.Tests;
 

@@ -14,7 +14,7 @@ namespace RiffRind.App.Panels.Guitar;
 internal sealed class GuitarSetupStep : ISetupStep
 {
     private readonly ShellContext _shell;
-    private readonly bool alone;
+    private readonly bool _alone;
     private readonly GuitarCalibrationRun _guitar;
     private readonly TextBuffer _guitarName;
     private string _guitarNote = "", _pick = "", _guitarWarn = "";
@@ -25,7 +25,7 @@ internal sealed class GuitarSetupStep : ISetupStep
     public GuitarSetupStep(ShellContext shell, int seat, bool alone)
     {
         _shell = shell;
-        this.alone = alone;
+        _alone = alone;
         _guitarName = new TextBuffer(shell.T("setup.guitar.name"), 64);
         _guitar = new GuitarCalibrationRun(shell.App.Engine, shell.App.Settings) { Seat = seat };
     }
@@ -58,7 +58,7 @@ internal sealed class GuitarSetupStep : ISetupStep
                 Text(ui, "setup.guitar.1");
                 Text(ui, "setup.guitar.2");
                 ui.Space(4);
-                if (!App.Engine.IsRunning) { Note(ui, _shell.T(alone ? "setup.needsaudio.settings" : "setup.needsaudio"), ui.Theme.Warn); return; }
+                if (!App.Engine.IsRunning) { Note(ui, _shell.T(_alone ? "setup.needsaudio.settings" : "setup.needsaudio"), ui.Theme.Warn); return; }
                 if (_guitar.Seat >= App.Settings.Roster.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
                 if (ui.Button(_shell.T("setup.guitar.start")))
                 {

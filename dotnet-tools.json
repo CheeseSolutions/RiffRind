@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "cheesesolutions.build": {
+      "version": "0.20.0",
+      "commands": [
+        "cheese"
+      ],
+      "rollForward": false
+    },
+    "vpk": {
+      "version": "1.2.161",
+      "commands": [
+        "vpk"
+      ],
+      "rollForward": false
+    }
+  }
+}

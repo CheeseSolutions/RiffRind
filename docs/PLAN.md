@@ -9,7 +9,7 @@ Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11
 | Input hardware | Rocksmith Real Tone Cable first, any interface later | 48 kHz / 16-bit mono USB class device. Input and output are **different devices with different clocks**, so drift compensation is mandatory |
 | Output | Separate wired or wireless speaker (user's own setup: radio link) | We can only control latency up to the output device. Wireless output latency is measured and compensated in gameplay, not in the amp path |
 | Platforms | Linux, Windows, macOS | Three audio backends behind one abstraction |
-| Runtime | .NET 10, **CoreCLR (JIT + ReadyToRun)**, not full NativeAOT | Needed so C# effect plugins can load at runtime. The DSP core may still become native/AOT if spike S1 says so |
+| Runtime | .NET 11 (from 2026-12-12; .NET 10 before), **CoreCLR (JIT + ReadyToRun)**, not full NativeAOT | Needed so C# effect plugins can load at runtime. The DSP core may still become native/AOT if spike S1 says so |
 | DSP placement | **Isolated NativeAOT engine library** (option B), decided by S1 | [ADR 0001](adr/0001-isolated-nativeaot-audio-engine.md). The same engine source also runs in-process for development |
 | UI / rendering | Custom: SDL3 + OpenGL 3.3 + own renderer (S5, ADR 0010) | The app's own UI layer on it (`RiffRind.Ui`, ADR 0012). Dear ImGui was the developer UI from M1 ([ADR 0003](adr/0003-dev-ui-silk-imgui.md)) until P1, when the developer window was removed |
 | Effect API | C# plugins (AssemblyLoadContext, hot reload) | Plugins run on the audio thread, so the SDK must make zero allocation easy and detectable |
