@@ -101,7 +101,7 @@ family, not a match. Amp gain: `10·(knob/100)^0.6`.
 the matcher's guitar), `matched, on the target's guitar.wav` (the fairest comparison), `dry guitar.wav`,
 `matched.json`, `report.txt`; `summary.txt` in the folder above. Real songs:
 `~/Music/RiffRind/ToneMatch/<song - part - tone>/` with `0 recording.wav` to `4 chart tone refined.wav`.
-A `.json` copied into `~/.config/CheeseHub/RiffRind/tones` shows up in the Studio.
+A `.json` copied into `~/.local/share/CheeseHub/RiffRind/tones` shows up in the Studio.
 
 ```
 dotnet run -c Release --project spikes/S7.ToneMatch -- examples

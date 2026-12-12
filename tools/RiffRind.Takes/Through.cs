@@ -5,13 +5,13 @@ using RiffRind.Formats.Wav;
 /// <summary>
 /// A chain of the built-in effects run offline over a whole signal, so a real take and the synthesized guitar can be
 /// heard and measured through the same gain: "fuzz" (fuzz into a 4x12 IR), "lead" (overdrive into a NAM amp capture
-/// and the IR), "crunch" (the amp alone, into the IR). Models and IRs come from ~/.config/CheeseHub/RiffRind/models and irs.
+/// and the IR), "crunch" (the amp alone, into the IR). Models and IRs come from ~/.local/share/CheeseHub/RiffRind/models and irs.
 /// </summary>
 static class Through
 {
     public static float[] Run(string chain, float[] input, int rate)
     {
-        var config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CheeseHub", "RiffRind");
+        var config = CheeseSolutions.Platform.AppPaths.For("RiffRind").Data; // the app's data folder
         var effects = new List<Effect>();
         Effect Drive(DriveKind kind, float drive, float tone)
         {

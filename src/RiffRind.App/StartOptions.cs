@@ -33,6 +33,10 @@ internal sealed record StartOptions
     /// <summary>RIFFRIND_STILLS=&lt;folder&gt;[;&lt;lesson id prefix&gt;]: every lesson step with a figure, one still each, then quit.</summary>
     public string? Stills { get; private init; }
 
+    /// <summary>RIFFRIND_CANNED_UPDATE=&lt;version&gt;[;notice]: the updater finds that version, from memory (the update
+    /// strip for screenshots; notice: as a copy its package manager updates). Nothing is downloaded or installed.</summary>
+    public string? CannedUpdate { get; private init; }
+
     /// <summary>Pictures are taken for comparison: a pointer that happens to rest over the window must not light a button up.</summary>
     public bool TakesPictures => Stills is not null || Screenshot is not null;
 
@@ -53,6 +57,7 @@ internal sealed record StartOptions
             Screenshot = Variable("RIFFRIND_SCREENSHOT"),
             Keys = (Variable("RIFFRIND_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Stills = Variable("RIFFRIND_STILLS"),
+            CannedUpdate = Variable("RIFFRIND_CANNED_UPDATE"),
         };
     }
 }

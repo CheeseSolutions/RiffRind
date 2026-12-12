@@ -27,6 +27,12 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
     {
         DrawStatus(ui, ui.Banner(AppName));
         var content = ui.Page;
+        if (UpdateStrip.Shows(shell.Updates))
+        {
+            var strip = UpdateStrip.Height(ui);
+            UpdateStrip.Draw(ui, shell, shell.Updates, content with { H = strip });
+            content = content with { Y = content.Y + strip + ui.Theme.Gap, H = Math.Max(0, content.H - strip - ui.Theme.Gap) };
+        }
         var seats = Math.Min(SeatsWidth, content.W * 0.4f);
         // (The entries' rows start left of their words, which stand under the banner's name.)
         var left = ui.MenuMargin - Gui.MenuTextInset;

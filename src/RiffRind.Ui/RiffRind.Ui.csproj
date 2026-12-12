@@ -11,4 +11,8 @@
     <InternalsVisibleTo Include="RiffRind.Ui.Tests" />
     <ProjectReference Include="../RiffRind.Render/RiffRind.Render.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The suite's palette (CheeseHub theming.md): Theme takes its grounds, text, status and the red accent. -->
+    <PackageReference Include="CheeseSolutions.Theme" />
+  </ItemGroup>
 </Project>

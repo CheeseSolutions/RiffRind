@@ -72,10 +72,17 @@ internal static class AppWindow
         var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
         themes.Update(app.Settings.Machine.Theme, 0);
         ui.Theme = themes.Current;
-        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes, Art = art };
+        var updates = new AppUpdates(app.Settings, options.CannedUpdate is { } canned ? AppUpdates.Canned(canned) : null);
+        var shell = new ShellContext(app, ui, screens, window, font, keys, pcKeys) { Seek = options.Seek, Themes = themes, Art = art, Updates = updates };
         app.Notes.Add(pcKeys);
 
         screens.Push(new MainMenuScreen(shell));
+        // The first start of a new version says what's new, once; then a quiet check (none for screenshots).
+        if (!options.TakesPictures || options.CannedUpdate is not null)
+        {
+            if (updates.TakeWhatsNew() is var (version, notes)) screens.Push(new WhatsNewScreen(shell, version, notes));
+            updates.CheckOnStartup();
+        }
         if (startScreen == "songs") screens.Push(new SongsScreen(shell));
         if (startScreen is not null && startScreen.StartsWith("learn", StringComparison.Ordinal))
         {
@@ -233,6 +240,12 @@ internal static class AppWindow
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             // The theme is live: another one chosen, or its file saved, shows in this frame.
             if (themes.Update(app.Settings.Machine.Theme, dt) || !ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = themes.Current with { Strings = palette };
+            updates.Tick();
+            if (updates.NoteIsNew && updates.LastNote is { } note)
+            {
+                updates.NoteIsNew = false;
+                ui.Toast(note, ToastKind.Info, 6);
+            }
             ui.Begin(w, h, (float)dt, pointerScale: (float)w / Math.Max(1, window.Size.W));
             screens.Draw(ui);
             if (asleep)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using CheeseSolutions.Theme;
 using RiffRind.Ui.Guitar;
 
 namespace RiffRind.Ui;
@@ -10,9 +11,11 @@ public enum TextStyle { Body, Small, Heading, Title, Emphasis }
 public readonly record struct TextLook(int Face, float Tracking, bool Capitals);
 
 /// <summary>
-/// The look ("Tolex", docs/ui-facelift.md §4): black with cream type, one red accent, square corners, an amp's cream
-/// control panel where a title stands; colour otherwise only where it means something (good / warning / bad, the
-/// strings). Sizes are in layout units (<see cref="Gui.ReferenceHeight"/> of them make the window's height at scale 1).
+/// The look ("Tolex", docs/ui-facelift.md §4, CheeseHub ADR 0024): the suite's dark palette (CheeseSolutions.Theme:
+/// grounds, controls, text, status, scrim) with RiffRind's red accent, square corners, an amp's cream control panel
+/// where a title stands; colour otherwise only where it means something (good / warning / bad, the strings). What is
+/// RiffRind's own (domain tokens): the cream panel, the gear's materials, the pedals' colours, the strings and the
+/// seats. Sizes are in layout units (<see cref="Gui.ReferenceHeight"/> of them make the window's height at scale 1).
 /// </summary>
 public sealed record Theme
 {
@@ -20,40 +23,51 @@ public sealed record Theme
 
     private static Vector4 Hex(uint rgb, float alpha = 1) => new((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
 
-    public Vector4 Background { get; init; } = Hex(0x0B0B0B);
+    /// <summary>The suite's tokens as this renderer's colours (CheeseHub theming.md).</summary>
+    private static class Suite
+    {
+        public const SuiteAccent AccentName = SuiteAccent.Red;
+        public static readonly Palette Palette = Tokens.For(PaletteVariant.Dark);
+        public static Vector4 Of(Rgba c) => new(c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f);
+        public static Vector4 Accent => Of(Tokens.Accent(AccentName, PaletteVariant.Dark));
+        /// <summary>The accent's soft tint laid on the background, opaque: a chosen row.</summary>
+        public static Vector4 AccentOnGround(double alpha) => Of(Tokens.Accent(AccentName, PaletteVariant.Dark).WithAlpha(alpha).Over(Palette.Background));
+    }
+
+    public Vector4 Background { get; init; } = Suite.Of(Suite.Palette.Background);
     /// <summary>Panels.</summary>
-    public Vector4 Surface { get; init; } = Hex(0x151515);
+    public Vector4 Surface { get; init; } = Suite.Of(Suite.Palette.Surface);
     /// <summary>Buttons and setting rows: idle, under the pointer, held down.</summary>
-    public Vector4 Control { get; init; } = Hex(0x1C1C1C);
-    public Vector4 ControlHover { get; init; } = Hex(0x282828);
-    public Vector4 ControlActive { get; init; } = Hex(0x353535);
+    public Vector4 Control { get; init; } = Suite.Of(Suite.Palette.Raised);
+    public Vector4 ControlHover { get; init; } = Suite.Of(Suite.Palette.Hover);
+    public Vector4 ControlActive { get; init; } = Suite.Of(Suite.Palette.BorderStrong);
     /// <summary>Tracks and other insets inside a control.</summary>
-    public Vector4 Inset { get; init; } = Hex(0x060606);
+    public Vector4 Inset { get; init; } = Darker(Suite.Of(Suite.Palette.Background), 0.55f);
     /// <summary>Focus, selection and the filled part of a value.</summary>
-    public Vector4 Accent { get; init; } = Hex(0xE0382D);
+    public Vector4 Accent { get; init; } = Suite.Accent;
     /// <summary>Behind selected text.</summary>
-    public Vector4 Selection { get; init; } = Hex(0xE0382D, 0.45f);
-    public Vector4 Text { get; init; } = Hex(0xF4EFE3);
-    public Vector4 TextDim { get; init; } = Hex(0xB0AA9C);
-    public Vector4 TextDisabled { get; init; } = Hex(0x5E5A52);
-    public Vector4 Good { get; init; } = Hex(0x5CD17A);
-    public Vector4 Warn { get; init; } = Hex(0xF2A33A);
-    public Vector4 Bad { get; init; } = Hex(0xFF6B5E);
+    public Vector4 Selection { get; init; } = Suite.Of(Tokens.AccentStrong(Suite.AccentName, PaletteVariant.Dark));
+    public Vector4 Text { get; init; } = Suite.Of(Suite.Palette.Text);
+    public Vector4 TextDim { get; init; } = Suite.Of(Suite.Palette.TextMuted);
+    public Vector4 TextDisabled { get; init; } = Suite.Of(Suite.Palette.TextFaint);
+    public Vector4 Good { get; init; } = Suite.Of(Suite.Palette.Success);
+    public Vector4 Warn { get; init; } = Suite.Of(Suite.Palette.Warning);
+    public Vector4 Bad { get; init; } = Suite.Of(Suite.Palette.Danger);
     /// <summary>The edge of a control or a panel, and the thin line between rows.</summary>
-    public Vector4 Border { get; init; } = Hex(0x454545);
-    public Vector4 Hairline { get; init; } = Hex(0x2A2A2A);
-    /// <summary>The hint bar.</summary>
+    public Vector4 Border { get; init; } = Suite.Of(Suite.Palette.BorderStrong);
+    public Vector4 Hairline { get; init; } = Suite.Of(Suite.Palette.Border);
+    /// <summary>The hint bar, and the rule under the banner: the amp's black (RiffRind's own).</summary>
     public Vector4 Bar { get; init; } = Hex(0x000000);
     /// <summary>Behind the chosen row of a list or a menu: the accent, deep.</summary>
-    public Vector4 Selected { get; init; } = Hex(0x3A1512);
+    public Vector4 Selected { get; init; } = Suite.AccentOnGround(Tokens.AccentAlphaSoft * 1.5);
     /// <summary>Text on the accent colour.</summary>
-    public Vector4 OnAccent { get; init; } = Hex(0xFFFFFF);
-    /// <summary>The amp's control panel: the strip a title stands on and the rule under a page's header (from its top to its bottom), and what is written on it.</summary>
+    public Vector4 OnAccent { get; init; } = Suite.Of(Suite.Palette.AccentForeground);
+    /// <summary>RiffRind's own: the amp's control panel: the strip a title stands on and the rule under a page's header (from its top to its bottom), and what is written on it.</summary>
     public Vector4 Panel { get; init; } = Hex(0xF4EFE3);
     public Vector4 PanelShade { get; init; } = Hex(0xDDD6C6);
     public Vector4 PanelText { get; init; } = Hex(0x141414);
     /// <summary>Over the screen behind a dialog or an overlay.</summary>
-    public Vector4 Scrim { get; init; } = new(0, 0, 0, 0.6f);
+    public Vector4 Scrim { get; init; } = Suite.Of(Suite.Palette.Scrim);
 
     // Gear drawn as gear (knobs, stomp switches, the pedalboard): its own materials, not the controls' colours.
     /// <summary>A knob's rim: at rest, and under the pointer or the focus.</summary>

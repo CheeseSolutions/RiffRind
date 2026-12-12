@@ -4,6 +4,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RiffRind.AppCore.Tests" />
     <ProjectReference Include="../RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+    <!-- The suite's folders (AppPaths.Default) and the one-time folder move. -->
+    <PackageReference Include="CheeseSolutions.Platform" />
+    <!-- The updater's state in the machine settings (MachineSettings.Updates; CheeseHub updater.md). -->
+    <PackageReference Include="CheeseSolutions.Updater" />
     <ProjectReference Include="../RiffRind.Plugins/RiffRind.Plugins.csproj" />
     <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
     <ProjectReference Include="../RiffRind.Charts/RiffRind.Charts.csproj" />

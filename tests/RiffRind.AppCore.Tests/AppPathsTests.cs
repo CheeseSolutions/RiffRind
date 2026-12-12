@@ -57,4 +57,48 @@ public class AppPathsTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // Windows: the cache folder is inside the data folder
+    public void The_players_files_move_out_of_the_config_folder_once(bool cacheInsideData)
+    {
+        var root = Directory.CreateTempSubdirectory("riffrind-split").FullName;
+        try
+        {
+            var data = Path.Combine(root, "data");
+            var paths = new AppPaths(Path.Combine(root, "config"), data, cacheInsideData ? Path.Combine(data, "Cache") : Path.Combine(root, "cache"));
+            Directory.CreateDirectory(Path.Combine(paths.ConfigDirectory, "tones"));
+            File.WriteAllText(Path.Combine(paths.ConfigDirectory, "tones", "clean.json"), "{}");
+            Directory.CreateDirectory(Path.Combine(paths.ConfigDirectory, "art"));
+            File.WriteAllText(Path.Combine(paths.ConfigDirectory, "library.json"), "{}");
+            File.WriteAllText(paths.MachineFile, "{}");
+
+            Assert.Equal(2, paths.SplitConfig().Count);
+            Assert.True(File.Exists(Path.Combine(paths.TonesDirectory, "clean.json")));
+            Assert.True(Directory.Exists(paths.ArtDirectory));
+            Assert.True(File.Exists(paths.SongLibraryCache));
+            Assert.True(File.Exists(paths.MachineFile)); // settings stay
+            Assert.False(Directory.Exists(Path.Combine(paths.ConfigDirectory, "tones")));
+
+            // Once: a later tones folder in the config folder stays there.
+            Directory.CreateDirectory(Path.Combine(paths.ConfigDirectory, "tones"));
+            Assert.Empty(paths.SplitConfig());
+            Assert.True(Directory.Exists(Path.Combine(paths.ConfigDirectory, "tones")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void One_folder_for_everything_moves_nothing()
+    {
+        var root = Directory.CreateTempSubdirectory("riffrind-one").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "tones"));
+            Assert.Empty(new AppPaths(root).SplitConfig());
+            Assert.Equal(Path.Combine(root, "tones"), new AppPaths(root).TonesDirectory);
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

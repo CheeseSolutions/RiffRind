@@ -27,7 +27,7 @@
 The application without a screen, as `Game` is gameplay without a screen. Screens and the debug overlay get an
 `AppHost` and own no application state.
 
-- `AppPaths`: every file location, from one configuration folder (`riffrind --config <folder>` runs from another).
+- `AppPaths`: every file location: the suite's config, data and cache folders (CheeseHub config-paths.md; `riffrind --config <folder>` runs from one other folder).
 - `MachineSettings` (`machine.json`): backend, input devices and gains, output, buffer, levels, A/V offsets per
   output, record and song folders, which player is active.
 - `PlayerProfile` (`profiles/player<N>.json`): tone (the chain), tuning and custom tunings, view settings, detection,

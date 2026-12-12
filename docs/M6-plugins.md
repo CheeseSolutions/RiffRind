@@ -16,7 +16,7 @@ Write an effect in C#, drop it in a folder, use it live; edit, rebuild, and it r
 
 ## Using plugins
 
-Plugins live in `~/.config/CheeseHub/RiffRind/plugins/` (Windows: `%APPDATA%\CheeseHub\RiffRind\plugins`), either as `X.dll` directly in it or as `X/X.dll` with dependencies next to it. The Pedalboard tab's "Add effect…" list shows them under **Plugins**, and "Open plugins folder" opens the folder.
+Plugins live in `~/.local/share/CheeseHub/RiffRind/plugins/` (Windows: `%LOCALAPPDATA%\CheeseHub\RiffRind\plugins`), either as `X.dll` directly in it or as `X/X.dll` with dependencies next to it. The Pedalboard tab's "Add effect…" list shows them under **Plugins**, and "Open plugins folder" opens the folder.
 
 Each plugin block shows:
 
