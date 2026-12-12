@@ -72,7 +72,7 @@ stills; `QUICK=1` skips pictures and hand checks). And by subject:
 - Release GL objects before the window (`ReleaseGraphics`). Settings records use `set`, not `init`.
 - NativeAOT links with gcc; the ILCompiler pack is pinned to 10.0.15 (`Directory.Build.targets`). Unsafe code is opt-in per project.
 - Windows code can be smoke-tested under Wine 11: publish `tools/RiffRind.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared`.
-- Flaky in the parallel run of all tests (pass alone): `EffectTests.Processing_does_not_allocate`, `OpenStringDetectorTests.Nothing_allocates_while_listening`, `AlphaTabTests.Guitar_pro_7_files_import_the_same`.
+- Flaky in the parallel run of all tests (pass alone): `EffectTests.Processing_does_not_allocate` and `OpenStringDetectorTests.Nothing_allocates_while_listening`.
 - Test data outside the repo: `~/Music/RiffRind/Songs` (~875 Rocksmith `.psarc`, Guitar Pro files, `Keyboard/`), GuitarSet in `~/.cache/riffrind/datasets/guitarset`.
 
 **Open, to remind the user of:** the Windows verification (at the packaging milestone); nothing since Effects 2 was

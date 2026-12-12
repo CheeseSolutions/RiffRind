@@ -102,7 +102,7 @@ public sealed class AlphaTabTests : IDisposable
             \\capo 2
             :4 0.6 3.6 0.1 r
             """;
-        var score = AlphaTab.Importer.ScoreLoader.LoadAlphaTex(tex, new AlphaTab.Settings());
+        var score = AlphaTabImporter.Alone(() => AlphaTab.Importer.ScoreLoader.LoadAlphaTex(tex, new AlphaTab.Settings()));
         var sounding = score.Tracks[0].Staves[0].Bars[0].Voices[0].Beats.Where(b => !b.IsRest).Select(b => (int)b.Notes[0].RealValue).ToArray();
         Assert.Equal([42, 45, 66], sounding); // open E2, G2 and open E4, each a capo higher
 
@@ -117,10 +117,13 @@ public sealed class AlphaTabTests : IDisposable
     [Fact]
     public void Guitar_pro_7_files_import_the_same()
     {
-        var settings = new AlphaTab.Settings();
-        var score = AlphaTab.Importer.ScoreLoader.LoadAlphaTex(Tex, settings);
-        var exported = new AlphaTab.Exporter.Gp7Exporter().Export(score, settings);
-        var bytes = exported.Buffer.Raw.AsSpan((int)exported.ByteOffset, (int)exported.Length).ToArray();
+        var bytes = AlphaTabImporter.Alone(() =>
+        {
+            var settings = new AlphaTab.Settings();
+            var score = AlphaTab.Importer.ScoreLoader.LoadAlphaTex(Tex, settings);
+            var exported = new AlphaTab.Exporter.Gp7Exporter().Export(score, settings);
+            return exported.Buffer.Raw.AsSpan((int)exported.ByteOffset, (int)exported.Length).ToArray();
+        });
         var path = Path.Combine(_dir, "song.gp");
         File.WriteAllBytes(path, bytes);
         var song = AlphaTabImporter.Import(path, []);

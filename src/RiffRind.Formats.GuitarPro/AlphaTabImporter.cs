@@ -32,6 +32,13 @@ public static partial class AlphaTabImporter
         lock (OneAtATime) return ImportAlone(path, warnings);
     }
 
+    /// <summary>Other alphaTab work (tests that load or export a score themselves) under the same lock: even
+    /// <c>new AlphaTab.Settings()</c> fills shared engraving defaults on first use and isn't safe beside an import.</summary>
+    internal static T Alone<T>(Func<T> work)
+    {
+        lock (OneAtATime) return work();
+    }
+
     private static Song ImportAlone(string path, List<string> warnings)
     {
         var settings = new AlphaTab.Settings();
