@@ -5,6 +5,11 @@ using RiffRind.Audio.Engine.InProcess;
 using RiffRind.Formats.All;
 using RiffRind.Plugins.Native;
 
+// Must run first: Velopack's install, update and uninstall hooks start the app with special arguments and exit here.
+// No apply on startup (CheeseHub docs/standards/updater.md). `vpk pack` checks that Main calls VelopackApp.Build().Run()
+// and refuses a JIT build without it.
+Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+
 // riffrind --scan-plugin <file>: the plugin scanner's child process (see NativePluginCatalog). A plugin that crashes
 // while loading takes only this process down.
 var options = StartOptions.Read(args);

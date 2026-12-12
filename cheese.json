@@ -8,7 +8,8 @@
     "win-x64"
   ],
   "sizeBudgetMB": {
-    "linux-x64": 140
+    "linux-x64": 140,
+    "win-x64": 140
   },
   "exceptions": {
     "tfm": "RiffRind.Sdk.Analyzers (RR0001) is a Roslyn analyzer, which compilers load only as netstandard2.0.",
