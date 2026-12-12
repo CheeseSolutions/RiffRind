@@ -1,0 +1,45 @@
+# Flatpak manifest template for the CheeseSolutions Flatpak repository (CheeseHub ADR 0021). CheeseSolutions/flatpak
+# fills it for each stable release (@VERSION@ and the sha256 of each architecture's distro tarball) and builds it.
+# Not for Flathub.
+#
+# The app is the release tarball built with -p:CheeseUpdater=false: Flatpak updates it, so the app only says when a
+# new version exists. SDL3 and the NativeAOT engine are bundled; libpipewire comes from the runtime.
+id: io.github.CheeseSolutions.RiffRind
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: riffrind
+finish-args:
+  - --share=ipc
+  # SDL3 draws on Wayland natively (X11 without Wayland); CLAP/VST3 plugin editors open X11 windows (XWayland).
+  - --socket=wayland
+  - --socket=x11
+  - --device=dri
+  # Audio in and out through PipeWire (the guitar input too); PulseAudio for desktops without PipeWire's socket.
+  - --filesystem=xdg-run/pipewire-0
+  - --socket=pulseaudio
+  # The update notice reads the latest release from GitHub.
+  - --share=network
+  # Song folders live anywhere (~/Music by default), Rocksmith songs in the Steam library, CLAP/VST3 plugins in
+  # ~/.clap and ~/.vst3. Plugins installed system-wide (/usr/lib/clap, /usr/lib/vst3) are outside the sandbox.
+  - --filesystem=home
+  - --filesystem=/media
+  - --filesystem=/mnt
+  - --filesystem=/run/media
+modules:
+  - name: riffrind
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/riffrind /app/bin
+      - cp -a lib/. /app/lib/riffrind/
+      - ln -s /app/lib/riffrind/riffrind /app/bin/riffrind
+      - cp -a share/. /app/share/
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/CheeseSolutions/RiffRind/releases/download/v@VERSION@/riffrind-@VERSION@-linux-x64.tar.gz
+        sha256: '@SHA256_LINUX_X64@'
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/CheeseSolutions/RiffRind/releases/download/v@VERSION@/riffrind-@VERSION@-linux-arm64.tar.gz
+        sha256: '@SHA256_LINUX_ARM64@'

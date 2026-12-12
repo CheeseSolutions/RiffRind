@@ -1,0 +1,28 @@
+# Maintainer: Peter Lenkefi <lenkefi.peti at gmail dot com>
+# AUR package from the release's distro tarball (built with -p:CheeseUpdater=false: pacman updates it).
+# dotnet cheese manifests fills in the version and checksums. SDL3 and the NativeAOT engine are bundled; PipeWire and
+# JACK are loaded at run time (packaging/linux/nfpm.yaml).
+pkgname=riffrind-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='@SUMMARY@'
+arch=('x86_64' 'aarch64')
+url='https://github.com/CheeseSolutions/RiffRind'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'gcc-libs' 'libglvnd')
+optdepends=('pipewire: audio through PipeWire (recommended)' 'jack2: audio through JACK')
+provides=('riffrind')
+conflicts=('riffrind')
+options=('!strip' '!debug')
+source_x86_64=("https://github.com/CheeseSolutions/RiffRind/releases/download/v${pkgver}/riffrind-${pkgver}-linux-x64.tar.gz")
+source_aarch64=("https://github.com/CheeseSolutions/RiffRind/releases/download/v${pkgver}/riffrind-${pkgver}-linux-arm64.tar.gz")
+sha256sums_x86_64=('@SHA256_LINUX_X64@')
+sha256sums_aarch64=('@SHA256_LINUX_ARM64@')
+
+package() {
+  cd "riffrind-${pkgver}"
+  install -d "$pkgdir/usr/lib/riffrind" "$pkgdir/usr/bin"
+  cp -a lib/. "$pkgdir/usr/lib/riffrind/"
+  ln -s /usr/lib/riffrind/riffrind "$pkgdir/usr/bin/riffrind"
+  cp -a share/. "$pkgdir/usr/share/"
+}

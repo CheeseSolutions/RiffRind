@@ -28,6 +28,4 @@ jobs:
     with:
       version: ${{ inputs.version || '' }}
       dry-run: ${{ inputs.dry_run || false }}
-      # Not on winget yet (P6).
-      winget-id: none
     secrets: inherit

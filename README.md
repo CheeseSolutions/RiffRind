@@ -41,7 +41,7 @@ Not yet.
 | OS | Recommended | Also available |
 |---|---|---|
 | Windows | Setup.exe (per user, no admin) | Portable zip. winget: not yet |
-| Linux | AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`riffrind`), .deb, .rpm, tar.gz. Flatpak and AUR: not yet |
+| Linux | [Flatpak](https://cheesesolutions.github.io/flatpak/io.github.CheeseSolutions.RiffRind.flatpakref) (`io.github.CheeseSolutions.RiffRind`) or AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`riffrind`), .deb, .rpm, tar.gz. AUR: not yet |
 
 Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/RiffRind/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->

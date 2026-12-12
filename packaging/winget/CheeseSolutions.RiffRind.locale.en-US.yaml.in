@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+PackageIdentifier: CheeseSolutions.RiffRind
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: CheeseSolutions contributors
+PublisherUrl: https://github.com/CheeseSolutions
+PackageName: RiffRind
+PackageUrl: https://github.com/CheeseSolutions/RiffRind
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/CheeseSolutions/RiffRind/blob/main/LICENSE
+ShortDescription: '@SUMMARY@'
+Description: '@DESCRIPTION@'
+Moniker: riffrind
+Tags: @TAGS@
+ReleaseNotesUrl: https://github.com/CheeseSolutions/RiffRind/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0
