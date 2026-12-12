@@ -11,7 +11,7 @@
 
 | Topic | Decision |
 |---|---|
-| Where the hand lives | `Fretbuzz.Views/Body`, free of any instrument: `HandAnatomy` (data and forward kinematics), `HandSolver` (what a finger can be asked), `HandBody` (the skin), `HandStudy` (a hand alone, for stills). A guitar's hands are postures on it; a keyboard's will be too. |
+| Where the hand lives | `RiffRind.Views/Body`, free of any instrument: `HandAnatomy` (data and forward kinematics), `HandSolver` (what a finger can be asked), `HandBody` (the skin), `HandStudy` (a hand alone, for stills). A guitar's hands are postures on it; a keyboard's will be too. |
 | The model is angles | A `HandPosture` (per finger: sideways, knuckle, middle, end; the thumb's saddle joint as two angles, knuckle, end; the palm's cup). Positions come from `HandAnatomy.Place` only, in OpenXR's joint order. Every solver ends inside the joints' ranges. |
 | Three things a finger is asked | `Touch` (tip at a point; pressing, its last bone turns toward the load, arched or flat), `Follow` (no place to be: it goes along with its neighbours), `Oppose` (the thumb's pad to a point, damped least squares from rest). |
 | Fret spacing is the neck's data | `NeckShape.ScaleLengthMm` + `FretWidening` (0: a real neck's, 1: the classic wide highway, the default until the user decides). `FretScale` is an instance on `NeckGeometry`. On a real neck nothing is stretched. |
@@ -22,7 +22,7 @@
 | Arrivals and leaves | Hammer-ons and taps cock and fall (`FingerPose.Raised`), pull-offs drag the string before the note and follow through (`Flick` from before the release, `Drag`). |
 | Where the palm is | One answer to everything a placement has to get right (`FrettingFit`, solved by `Body/LeastSquares`: Levenberg-Marquardt over four unknowns, going on from the frame before): every pressing finger reaches (the finger solver itself is asked, `HandSolver.Miss`), a barre lies straight at its fret, the palm is out of the neck's wood (`NeckGeometry.Within`), the wrist is inside its range, and otherwise the hand is at home. It replaces six corrections applied in order. |
 | Wrist and elbow | The forearm comes from an elbow. The fretting arm's is a forearm's length behind a relaxed wrist at the hand's position, and the wrist's bend and lean against it are terms of the placement. The picking forearm keeps its line while the hand turns about the pick, so the wrist is seen to bend. |
-| Measured | `tools/Fretbuzz.Shots --song --check` also reports the free fingers (way a second, turns a second, fastest); `--only anatomy` draws the hand alone in eight postures from five sides. |
+| Measured | `tools/RiffRind.Shots --song --check` also reports the free fingers (way a second, turns a second, fastest); `--only anatomy` draws the hand alone in eight postures from five sides. |
 
 ## Deviations from the plan
 

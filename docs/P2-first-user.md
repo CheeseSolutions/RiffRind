@@ -1,6 +1,6 @@
 # P2: the first outside user's feedback
 
-Branch `p2-first-user`, 2026-11-22. The first person other than the user played Fretbuzz; this is what she
+Branch `p2-first-user`, 2026-11-22. The first person other than the user played RiffRind; this is what she
 reported and what was done about it. The general look of the app is a separate pass: `docs/P2-ui-pass.md`.
 
 | She said | Cause | Now |
@@ -18,7 +18,7 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 
 ## To check with the guitar
 
-- The setup from an empty configuration (`fretbuzz --config <empty folder>`): choose the output, hear the chime.
+- The setup from an empty configuration (`riffrind --config <empty folder>`): choose the output, hear the chime.
 - Practice: pick a stretch on the strip, seek with Left/Right and the slider, change the speed while in it.
 - Let a song end, seek back from the "Song finished" menu.
 - The camera on a chord-heavy rhythm part: it should hardly move. (Since reworked into a planned path that zooms,
@@ -58,7 +58,7 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   rules (`DetectionPreset.Deliberate`, `Thresholds.Deliberately`) want `Super` >= -2 and `Sub` >= 0.5 (or struck over
   the octave below by 2): the octave above now passes under 1 %, the fifth 1 %, the octave below 4-10 %; true notes
   lose 0.4-1.5 points. The other presets are unchanged. The benchmark has a "Wait" row (`Checks.Rates`).
-- Replayed (`tools/Fretbuzz.Takes --wait`) on a synthesized bad take of the test chart (each note answered with the
+- Replayed (`tools/RiffRind.Takes --wait`) on a synthesized bad take of the test chart (each note answered with the
   next scale note, the octave up, the fifth up, then the right note): before, every note was released by the octave;
   now by the right note.
 - **The song ran past notes that weren't played** (Hurricane's lead, practice wait, ~0:29: after the E4+B4 strums,
@@ -68,7 +68,7 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   note's own partials rose at the attack; a ringing note measured about -2) and `Thresholds.PartialRise` in the wait
   rules: 3 dB for single notes, -1 for dyads and chords (their strings rise less when strummed again). Wait rows:
   single ringing notes rejected 77.8 -> 86.9 % (synthesized), not struck 97 -> 99 %; played notes -0.3 (single),
-  -1 (dyads), -0.3 (chords). `tools/Fretbuzz.Takes --chart <song> [track] --from s --to s` lists a passage's notes;
+  -1 (dyads), -0.3 (chords). `tools/RiffRind.Takes --chart <song> [track] --from s --to s` lists a passage's notes;
   `--wait` now judges the flowing notes as deliberate, like the game.
 - **After Restart in the pause menu the song never stopped again** (user, wait on). If the song was waiting at a
   note when the menu opened, the wait stayed set after the song was started again, and `PlayDetection.Update`
@@ -91,7 +91,7 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   play, a wrong one changes nothing but the score. The song plays on up to the note to play and stops there
   (`PlayDetection.Wait`, 0.15 s of grace for the verdict of a note played on time); notes may be played ahead. An
   attack within 40 ms of an accepted one plays nothing (one pluck heard twice). `NoteVerifier.Enough` holds the
-  "group played" rule. `tools/Fretbuzz.Takes --wait <wav> <song> [track] --from s --speed x` replays a plain
+  "group played" rule. `tools/RiffRind.Takes --wait <wav> <song> [track] --from s --speed x` replays a plain
   recording this way. Synthesized bad take of the test chart: 32 notes played by the right pluck, 96 wrong plucks
   rejected. The user's Hurricane recordings: each E4 pluck plays one note; extra attacks between plucks are rejected.
   Seen there: some real E4+B4 strums count one string of two, so the song waits a moment (strict, not lenient).
@@ -110,6 +110,6 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
   without judging them leave at once instead of lingering 0.35 s. The tab boxes the note to play (amber on a wrong
   attack). Not yet seen by the user.
 - The user finds the pause menu's "More" page "absolutely horrid": to be redone with the UI pass.
-- Test chart for the guitar: `~/Music/Fretbuzz/Songs/Fretbuzz Wait Test` (G major, two octaves, a note every two
+- Test chart for the guitar: `~/Music/RiffRind/Songs/RiffRind Wait Test` (G major, two octaves, a note every two
   beats at 80 bpm, a click track as its audio; generated, not in the repository).
 

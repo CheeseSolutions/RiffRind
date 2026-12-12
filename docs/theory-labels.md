@@ -38,7 +38,7 @@ All of it is computed once per part in `ChartTheory` (`ChartData.Theory`; the de
 `ChordNames`, `ChordNumerals`, `SectionKeys`, `SectionTitles`, `KeyChanges`, `Phrases`, `Progressions`.
 Nothing allocates per frame.
 
-- **Chord names** (`ChordNamer.FromPitches`, `Fretbuzz.Music/ChordNamer.cs`): the shape's frets and the track's tuning give
+- **Chord names** (`ChordNamer.FromPitches`, `RiffRind.Music/ChordNamer.cs`): the shape's frets and the track's tuning give
   the exact sounding notes, so nothing is guessed. Every sounding note must belong to the chord and every chord
   note must sound (the fifth may be left out of a chord of four or more). A chord on its lowest note wins over a
   slash chord (C6, not Am7/C), then the plainer kind. The chart's own name is kept when it parses and fits the
@@ -46,7 +46,7 @@ Nothing allocates per frame.
   replaced. Muted strums get no computed name. Names are spelt in the key (B♭ in F major, A♯ in B major).
 - **Chord kinds** (`ChordQuality.All`): the tuner's ten plus 6, m6, add9, madd9, 9, 7sus4, m7♭5, dim7. The tuner's
   `ChordGuesser` keeps the first ten (`ChordQuality.Common`): from sound, a rarer kind is more often an overtone.
-- **Key** (`SongKeys`, `Fretbuzz.Game`): the pitch classes of all main parts together, each note weighted by how long it is
+- **Key** (`SongKeys`, `RiffRind.Game`): the pitch classes of all main parts together, each note weighted by how long it is
   heard (sustain or up to the next attack, 0.05–1.5 s), matched against the Krumhansl–Kessler profiles
   (`KeyFinder`). Relative major and minor are close; when they fit within 0.12, the song's last (else first)
   lowest note decides. Every seat sees the same key.
@@ -68,12 +68,12 @@ Nothing allocates per frame.
   Cost: the number of notes, + 40 × the share outside the scale (at most 10 % allowed: passing notes), + 3 off
   the key's tonic, + 0.5 for a minor scale in a major key or the other way. At least 4 distinct notes.
 
-`tools/Fretbuzz.Takes --theory <song file> [--progressions]` lists the song's key, each section's, and every part's chord changes
+`tools/RiffRind.Takes --theory <song file> [--progressions]` lists the song's key, each section's, and every part's chord changes
 as the views show them, its scales (~) and with `--progressions` the details screen's progressions.
 
 ## Checked
 
-Unit tests (`Fretbuzz.Music.Tests/TheoryTests`, `Fretbuzz.Game.Tests/SongKeysTests`). On the user's songs:
+Unit tests (`RiffRind.Music.Tests/TheoryTests`, `RiffRind.Game.Tests/SongKeysTests`). On the user's songs:
 
 - *Rock You Like a Hurricane* (Rocksmith): E minor throughout; i5 III5 iv5 VI5 VII5.
   Solos: E minor pentatonic, E blues (frets 12–17), E dorian; bass lines E natural minor.
@@ -83,6 +83,6 @@ Unit tests (`Fretbuzz.Music.Tests/TheoryTests`, `Fretbuzz.Game.Tests/SongKeysTes
 
 ## Open
 
-- The player can't correct a key yet (planned: kept in `<chart>.fretbuzz.json`, set from the song details).
+- The player can't correct a key yet (planned: kept in `<chart>.riffrind.json`, set from the song details).
 - Scale positions: checked by the user (2026-11-26).
 - Checked by the user in the game (2026-11-26): "look ok".

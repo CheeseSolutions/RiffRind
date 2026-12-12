@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- How well note detection tells played notes from wrong ones, held against a checked-in baseline
+       (detection-baseline.json). See docs/detection-accuracy.md.
+       The detection code is always referenced as its Release build: the benchmark judges tens of thousands of
+       notes, which takes minutes unoptimized. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" SetConfiguration="Configuration=Release" AdditionalProperties="Configuration=Release" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" SetConfiguration="Configuration=Release" AdditionalProperties="Configuration=Release" />
+    <!-- Named so that the transform under the detection is the Release build too. -->
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" SetConfiguration="Configuration=Release" AdditionalProperties="Configuration=Release" />
+    <ProjectReference Include="../../src/RiffRind.Music/RiffRind.Music.csproj" SetConfiguration="Configuration=Release" AdditionalProperties="Configuration=Release" />
+  </ItemGroup>
+</Project>

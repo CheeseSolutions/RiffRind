@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the game makes of songs and of recorded takes, listed and measured (detection, fingering, theory, synth, keys). Development tool (help: see Program.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/CommandLine.cs" Link="Shared/CommandLine.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Play/RiffRind.Play.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Synth/RiffRind.Synth.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Learn/RiffRind.Learn.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+  </ItemGroup>
+</Project>

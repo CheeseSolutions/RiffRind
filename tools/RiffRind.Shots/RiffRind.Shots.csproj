@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws a catalog of highway stills across the look settings (docs/look-settings.md). Development tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Views/RiffRind.Views.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Render/RiffRind.Render.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Ui/RiffRind.Ui.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Learn/RiffRind.Learn.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Allocations.cs" Link="Shared/Allocations.cs" />
+  </ItemGroup>
+</Project>

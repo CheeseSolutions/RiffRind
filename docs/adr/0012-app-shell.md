@@ -9,7 +9,7 @@
 
 | Topic | Decision |
 |---|---|
-| UI technology | Own UI layer on `Fretbuzz.Render` (`Fretbuzz.Ui`); no ImGui in real screens |
+| UI technology | Own UI layer on `RiffRind.Render` (`RiffRind.Ui`); no ImGui in real screens |
 | UI style | Immediate mode: a call per widget per frame, an ID per widget for focus; widgets write a draw list that `Render` flushes, so layout and focus are testable without a GL context; no allocation per frame |
 | Navigation | Mouse + keyboard, and the guitar as controller (ADR 0013, with A4); no gamepad for now |
 | Screens | A stack of screens; pause and dialogs are pushed. The engine, the song session and the tones outlive screens |
@@ -22,12 +22,12 @@
 | Engine in menus | The engine runs whenever devices are configured: guitar navigation needs the input |
 | Windows, packaging | After shell v1, as its own milestone; the Windows backends stay unverified until then (PLAN §9c) |
 
-## The application layer (`Fretbuzz.AppCore`, A1)
+## The application layer (`RiffRind.AppCore`, A1)
 
 The application without a screen, as `Game` is gameplay without a screen. Screens and the debug overlay get an
 `AppHost` and own no application state.
 
-- `AppPaths`: every file location, from one configuration folder (`fretbuzz --config <folder>` runs from another).
+- `AppPaths`: every file location, from one configuration folder (`riffrind --config <folder>` runs from another).
 - `MachineSettings` (`machine.json`): backend, input devices and gains, output, buffer, levels, A/V offsets per
   output, record and song folders, which player is active.
 - `PlayerProfile` (`profiles/player<N>.json`): tone (the chain), tuning and custom tunings, view settings, detection,
@@ -50,7 +50,7 @@ goes to the player who had the tuner; every player keeps their input's chain.
 
 ## Consequences
 
-- `Fretbuzz.App` no longer has settings, presets or paths of its own; `ViewSettings` moved to `Game` so that a profile
+- `RiffRind.App` no longer has settings, presets or paths of its own; `ViewSettings` moved to `Game` so that a profile
   doesn't depend on the renderer.
 - The dev panels take an `AppHost`. Their `Func<Settings>` / `Action<Settings>` pairs and the restart flag are gone.
 - Not moved yet: `RocksmithKeys.DefaultPath` (still its own path logic) and the calibration logic inside
@@ -58,10 +58,10 @@ goes to the player who had the tuner; every player keeps their input's chain.
 
 ## The UI layer as built (A2)
 
-- `Fretbuzz.Render` is the only project that sees the window and graphics libraries: `Renderer` stands for the
+- `RiffRind.Render` is the only project that sees the window and graphics libraries: `Renderer` stands for the
   graphics context, `InputEvent` for window events. `DrawList` (a recording of 2D drawing) is the seam between the
   UI and the renderer; `DrawListRenderer` draws it in order with one shader.
-- `Fretbuzz.Ui`: layout in units (720 per window height × the UI scale); panels, rows, scroll areas; widget ids
+- `RiffRind.Ui`: layout in units (720 per window height × the UI scale); panels, rows, scroll areas; widget ids
   hashed from labels; focus moved spatially by Up/Down/Left/Right and in order by Next/Previous; `NavInput` takes
   keyboard and mouse events and pushed actions from other controllers.
 - No popup layer: a choice steps through its options in place, toasts are drawn last.
@@ -72,8 +72,8 @@ See [A2-render-ui.md](../A2-render-ui.md).
 
 ## The shell as built (A3)
 
-- `ScreenStack` and `IScreen` are in `Fretbuzz.Ui` (they need nothing else, and are tested there); the screens are in
-  `Fretbuzz.App/Screens` and get a `ShellContext` (the `AppHost`, the UI, the stack, the window).
+- `ScreenStack` and `IScreen` are in `RiffRind.Ui` (they need nothing else, and are tested there); the screens are in
+  `RiffRind.App/Screens` and get a `ShellContext` (the `AppHost`, the UI, the stack, the window).
 - One frame: `AppHost.Update`, then either the screens (`Ui` → `DrawList` → `DrawListRenderer`) or, while F1 has
   them open, the developer tools (ImGui) over the whole window. Events go to whichever is showing.
 - Views are drawn into render targets and placed in the draw list as images, so the bar and menus draw over them.

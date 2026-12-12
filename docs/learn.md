@@ -413,7 +413,7 @@ this song teaches" (the other direction, cheap once the index exists).
 
 ## 8. How lessons are made
 
-- **`Fretbuzz.Learn`** (new project, between Game and AppCore; ADR 0018 when built): the lesson model (course, unit,
+- **`RiffRind.Learn`** (new project, between Game and AppCore; ADR 0018 when built): the lesson model (course, unit,
   lesson, steps), exercise generators (a scale in a key from a fret, a chord change drill, an interval quiz…) that
   produce a `Song` for the gear's instrument, tuning and handedness, quiz generators, the queries for §7.
 - **Lessons are C# definitions** with a small builder, not JSON (§9 D6): exercises are computed per tuning
@@ -422,13 +422,13 @@ this song teaches" (the other direction, cheap once the index exists).
 - **`LessonProgress`** per profile (`progress/<profile>.json` grows a `Lessons` part): step reached, best and last
   exercise score in percent, quiz results per question kind (so the unit review asks more of what went wrong), when
   last done.
-- **The theory library grows with it** (`Fretbuzz.Music`): 7♯9, 7♭9, 11, 13 in `ChordQuality.All`, melodic minor,
+- **The theory library grows with it** (`RiffRind.Music`): 7♯9, 7♭9, 11, 13 in `ChordQuality.All`, melodic minor,
   phrygian dominant and locrian in `Scale.All`, intervals as a type, CAGED and pentatonic box shapes for any tuning,
   harmonising a scale, transposing. Song labels (`ChartTheory`) pick the new kinds up where they fit.
-- The technique tour (`tools/Fretbuzz.TechniqueTour`) becomes the first technique lessons' exercise source and is
+- The technique tour (`tools/RiffRind.TechniqueTour`) becomes the first technique lessons' exercise source and is
   kept as a test chart. (Retired in cleanup 3: the P lessons replace it, `Takes --synth` makes a perfect take of any chart.)
 - Tests: generators against tunings (6/7/8 strings, bass, drop, left-handed), quizzes' answers checked by the theory
-  code, the index's queries on synthesized songs; stills of each figure in `tools/Fretbuzz.Shots --only learn`.
+  code, the index's queries on synthesized songs; stills of each figure in `tools/RiffRind.Shots --only learn`.
 
 ### Milestones
 
@@ -479,7 +479,7 @@ Branch `l1-lessons`, [ADR 0018](adr/0018-lessons.md).
   hands, P1.4 the finger numbers, T1.1 and P1.6 the tab.
 - **Figures**: the neck (`Gui.Fretboard`) with dots (note names, frets, fingers; gold for the marked ones, dim for
   the in-between ones), a line of tab. `Gui.Paragraph` wraps text.
-- **Checked here**: tests (`Fretbuzz.Learn.Tests`: every lesson on every test instrument, texts, the path;
+- **Checked here**: tests (`RiffRind.Learn.Tests`: every lesson on every test instrument, texts, the path;
   `LessonTests` in AppCore; `ClicksTests` in Game), stills of every step kind with the user's configuration copied
   (drop D: the lessons say "the low D string"), a try started by a scripted key (judged, 0 / 20 with nobody playing).
   **Not heard or played with a guitar.**
@@ -533,13 +533,13 @@ the lower note, then the upper one, then both together, on two strings when they
 
 Branch `l3-links`, **not yet checked by the user**.
 
-- **Facts** (`Fretbuzz.Learn/Index/SongFacts.cs`): per song, part and section (sections without notes left out, each
+- **Facts** (`RiffRind.Learn/Index/SongFacts.cs`): per song, part and section (sections without notes left out, each
   keeps its index into the part's sections): key, meter, notes / single notes / chords, notes a second, fret range,
   chord names, the key-free numeral progression (repeats merged), chord kinds by suffix, scales of its phrases, and
   counts: bends, slides, octaves, arpeggiated notes, shifts, barre / open / slash chords, strums, up strokes,
   offbeats, sixteenths, triplets, gallops, plus the chart's techniques by name. Learn now references Game (for
   `ChartTheory`).
-- **Measured** (`tools/Fretbuzz.Takes --index <folder> [count]`): the user's library is 874 files holding ~1,070
+- **Measured** (`tools/RiffRind.Takes --index <folder> [count]`): the user's library is 874 files holding ~1,070
   songs. One thread: import 41 s, facts 10.5 s. In the app the index is built in the background on half the cores,
   each file read once for all its songs (reading a pack once per song took over 3 minutes): ~25 s the first time,
   then only new or changed files (by size and write time). Cache: `learn-index.json` beside `library.json` (~23 MB,
@@ -589,7 +589,7 @@ Branch `l4-techniques`, **not yet checked by the user; nothing heard by ear**.
 - **Your take** (`LessonRun`, `LessonTake`): every try is recorded by the detection (its take recording, into
   `<config>/takes/lesson.wav` + sidecar, overwritten each try); after it, "Hear your take" plays the DI from the
   first note through the same tone (`PartAudition.Play(samples)`), "Hear the example" the synthesized chart.
-- **Measured feedback** (`Fretbuzz.Analysis.Technique.TechniqueMeter`, offline after the try, notes mapped through
+- **Measured feedback** (`RiffRind.Analysis.Technique.TechniqueMeter`, offline after the try, notes mapped through
   the take's anchors): bends' top (90th percentile of the pitch) against the target in cents; vibrato's rate, width
   and evenness around a moving centre; tremolo's picks a second and gap spread (own pick finder on a 5 ms envelope;
   `OnsetDetector` doubled on repicks); palm mutes' ring (0.15–0.35 s against the first 80 ms) against the try's open
@@ -605,12 +605,12 @@ Branch `l4-techniques`, **not yet checked by the user; nothing heard by ear**.
 Branch `l5-reference`, **not yet checked by the user; nothing heard by ear**.
 
 - **Reference** (`ReferenceScreen`, Learn → Reference, `--screen reference[:chords|scales|intervals|keys]`; content in
-  `Fretbuzz.Learn.Reference`, shared with the lessons): a chord dictionary (any root and kind, up to four fingerings
+  `RiffRind.Learn.Reference`, shared with the lessons): a chord dictionary (any root and kind, up to four fingerings
   in the gear's tuning, the chord's notes over the neck; on a bass only the notes), a scale explorer (eleven scales,
   whole neck or one of five shapes, degrees or note names, the scale strip), an interval map around any note, keys
   (the circle of fifths with the key's chords and numerals, signature, relative key, its sevenths). Everything sounds
   through the first seat's tone.
-- **Theory** (`Fretbuzz.Music`): `Harmony` (a key's scale spelled with each letter once, its triads and sevenths,
+- **Theory** (`RiffRind.Music`): `Harmony` (a key's scale spelled with each letter once, its triads and sevenths,
   numerals both ways, signatures, the circle of fifths, transposing; notes outside a key spelled as borrowed (♭) in
   major, raised (♯) in minor), `ScaleShapes` (the five pentatonic boxes, two notes a string, and the five CAGED shapes
   of a seven-note scale, the box plus its two other notes, for any tuning; six-note scales build on their pentatonic).
@@ -669,7 +669,7 @@ and they will go through the lessons together). **Nothing heard by ear.** With L
 - **Lesson card**: the Learn screen's card lists the lesson's first two song links.
 - **Links** added: T5.3 (keys, the player's songs first), T6.8 (V–I, IV–I, V–vi), T6.9 (common progressions), T8,
   T9 (modes by scale), T10.1/T10.2/T10.4 (approximate), P10.1–P10.3 (taps; sweeps as fast arpeggios), E4.1.
-- **Stills**: `tools/Fretbuzz.Shots --only learn [--lesson T8]` runs the app with `FRETBUZZ_STILLS` (every step with a
+- **Stills**: `tools/RiffRind.Shots --only learn [--lesson T8]` runs the app with `RIFFRIND_STILLS` (every step with a
   figure, one still each, scratch configuration) and writes `learn/*.png` + `learn.html`.
 - Not done: links for P8.3 (tapped harmonics), down-picking and alternate picking (charts don't mark them), fret-hand
   taps apart from taps (the index counts them together), P11 (no chart flag); a try for tapped harmonics; ghost
@@ -692,7 +692,7 @@ the context like `ChartBuilder.Chord`.
 
 Also: lesson charts no longer get a made-up hand position at fret 1 when the lesson sets none (it pulled every note
 of T3's interval exercises onto the little finger); T1.4 writes the octave shape's fingers (1 and 3, 4 across the
-B string). `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
+B string). `tools/RiffRind.Takes --fingering lesson:<id>[:<step>]` and `tools/RiffRind.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise (its first Watch step, or step number `<step>`).
 
 ## 17. Lessons and other instruments (cleanup 4)

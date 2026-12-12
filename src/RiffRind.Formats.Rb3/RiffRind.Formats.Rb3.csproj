@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rock Band 3 Pro Guitar/Bass MIDI (notes.mid) into RiffRind.Songs, read with RiffRind.Formats.Midi. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Songs.Tests" />
+    <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Midi/RiffRind.Formats.Midi.csproj" />
+  </ItemGroup>
+</Project>

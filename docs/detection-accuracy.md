@@ -1,7 +1,7 @@
 # Detection accuracy tests
 
-Note detection (`Fretbuzz.Analysis.Detection`: `NoteVerifier`, `Thresholds`, `DetectionPreset`) is tuned by
-measurement. `tests/Fretbuzz.Detection.Tests` keeps those measurements from sliding when the engine is changed:
+Note detection (`RiffRind.Analysis.Detection`: `NoteVerifier`, `Thresholds`, `DetectionPreset`) is tuned by
+measurement. `tests/RiffRind.Detection.Tests` keeps those measurements from sliding when the engine is changed:
 every rate is held against a checked-in baseline, and the ones the game depends on against fixed floors.
 
 ## What is measured
@@ -32,15 +32,15 @@ dyad, chord of three or more). A kind with fewer than 20 checks is left out.
   1 point under the baseline, and never under the floors in `AccuracyTests.Floors`.
 
 GuitarSet (Xi et al. 2018, CC BY 4.0, Zenodo 3371780) is not in the repository. The tests look for the mono pickup
-mix and the annotations in `~/.cache/fretbuzz/datasets/guitarset` (`annotation/`, `audio_mono-pickup_mix/`), or
-where `FRETBUZZ_GUITARSET` points.
+mix and the annotations in `~/.cache/riffrind/datasets/guitarset` (`annotation/`, `audio_mono-pickup_mix/`), or
+where `RIFFRIND_GUITARSET` points.
 
 ## Working with it
 
 ```sh
-dotnet test tests/Fretbuzz.Detection.Tests                                    # compare with the baseline
-dotnet test tests/Fretbuzz.Detection.Tests --logger "console;verbosity=detailed"   # see every rate and its change
-FRETBUZZ_UPDATE_BASELINE=1 dotnet test tests/Fretbuzz.Detection.Tests         # accept the new rates
+dotnet test tests/RiffRind.Detection.Tests                                    # compare with the baseline
+dotnet test tests/RiffRind.Detection.Tests --logger "console;verbosity=detailed"   # see every rate and its change
+RIFFRIND_UPDATE_BASELINE=1 dotnet test tests/RiffRind.Detection.Tests         # accept the new rates
 ```
 
 - A change to the detection that makes a rate fall by more than the tolerance fails the test and names the rate.
@@ -50,7 +50,7 @@ FRETBUZZ_UPDATE_BASELINE=1 dotnet test tests/Fretbuzz.Detection.Tests         # 
   rejected at least 85 % of the time for single notes under the lenient rules). Lower one only as a decision.
 - To explore, not to guard: `spikes/S4.Detection --study` prints the same rates for all of GuitarSet with the
   spread of every feature (`EVERY=4` for every fourth take, `RING=seconds` for the look-back of ringing notes), and
-  `tools/Fretbuzz.Takes` replays the user's own recordings (`--wait`, `--follow`, `--transcribe`, `--levels`).
+  `tools/RiffRind.Takes` replays the user's own recordings (`--wait`, `--follow`, `--transcribe`, `--levels`).
 
 ## Where it stands (2026-11-22, the baseline)
 
@@ -87,7 +87,7 @@ six minutes).
 
 ## What it does not cover
 
-- The user's own guitar and cable: the takes in `~/Music/Fretbuzz/Takes` are not in the repository.
-  `tools/Fretbuzz.Takes` reports on them.
-- Holds (sustain, bend, slide end, tie) and techniques: `TechniqueTests` in `Fretbuzz.Analysis.Tests`.
-- Timing of the player against the song, and the wait mode's rules: `Fretbuzz.Game.Tests`.
+- The user's own guitar and cable: the takes in `~/Music/RiffRind/Takes` are not in the repository.
+  `tools/RiffRind.Takes` reports on them.
+- Holds (sustain, bend, slide end, tie) and techniques: `TechniqueTests` in `RiffRind.Analysis.Tests`.
+- Timing of the player against the song, and the wait mode's rules: `RiffRind.Game.Tests`.

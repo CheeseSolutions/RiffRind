@@ -1,4 +1,4 @@
-using Fretbuzz.Dsp.Spectral;
+using RiffRind.Dsp.Spectral;
 
 namespace S4.Detection;
 

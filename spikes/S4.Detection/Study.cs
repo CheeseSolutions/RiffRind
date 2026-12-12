@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using Fretbuzz.Analysis.Detection;
+using RiffRind.Analysis.Detection;
 
-using Fretbuzz.Detection.Benchmark;
+using RiffRind.Detection.Benchmark;
 
 namespace S4.Detection;
 

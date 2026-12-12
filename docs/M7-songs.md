@@ -1,6 +1,6 @@
 # M7: Song model and importers
 
-Everything Fretbuzz can play turns into one `Song` (see [ADR 0009](adr/0009-song-model-and-importers.md)). The Songs tab lists the library and shows what an import produced. Playing songs comes with M8.
+Everything RiffRind can play turns into one `Song` (see [ADR 0009](adr/0009-song-model-and-importers.md)). The Songs tab lists the library and shows what an import produced. Playing songs comes with M8.
 
 ## Formats
 
@@ -15,8 +15,8 @@ Everything Fretbuzz can play turns into one `Song` (see [ADR 0009](adr/0009-song
 
 ## Using it
 
-- **Song folders:** `~/Music/Fretbuzz/Songs` is always scanned, plus a Steam Rocksmith 2014 `dlc` folder if one exists and any folders added under Songs → Song folders.
-- **Keys:** create `~/.config/fretbuzz/rocksmith-keys.json`:
+- **Song folders:** `~/Music/RiffRind/Songs` is always scanned, plus a Steam Rocksmith 2014 `dlc` folder if one exists and any folders added under Songs → Song folders.
+- **Keys:** create `~/.config/riffrind/rocksmith-keys.json`:
   ```json
   { "psarc": "64 hex digits", "sngPc": "64 hex digits", "sngMac": "64 hex digits (only for Mac files)" }
   ```
@@ -31,19 +31,19 @@ Everything Fretbuzz can play turns into one `Song` (see [ADR 0009](adr/0009-song
 
 | Where | What |
 |---|---|
-| `src/Fretbuzz.Songs/Song.cs`, `SongTiming.cs` | The model; tempo and meter derived from beats |
+| `src/RiffRind.Songs/Song.cs`, `SongTiming.cs` | The model; tempo and meter derived from beats |
 | `Rocksmith/Psarc.cs`, `RsCrypto.cs`, `RocksmithKeys.cs` | PSARC archives, AES-CFB/CTR, the key file |
 | `Rocksmith/Sng.cs`, `RocksmithXml.cs`, `RocksmithConvert.cs`, `RocksmithImporter.cs` | SNG and XML into one intermediate, then into tracks; manifests for metadata |
 | `Audio/WemToOgg.cs`, `AudioReader.cs` | Wwise Vorbis → Ogg (ww2ogg port), streaming readers for Ogg, `.wem` and WAV |
 | `Import/AlphaTabImporter.cs` | Guitar Pro, MusicXML, AlphaTex |
 | `Import/Midi.cs`, `Import/Rb3Importer.cs` | MIDI reader, RB3 Pro Guitar/Bass |
-| `Library/SongImporter.cs`, `Library/SongLibrary.cs` | Format detection, background scan, cache `~/.config/fretbuzz/library.json` |
-| `src/Fretbuzz.App/SongsPanel.cs` | The Songs tab |
+| `Library/SongImporter.cs`, `Library/SongLibrary.cs` | Format detection, background scan, cache `~/.config/riffrind/library.json` |
+| `src/RiffRind.App/SongsPanel.cs` | The Songs tab |
 | `third_party/ww2ogg/` | Codebook library + license (BSD 3-clause) |
 
 ## Tests
 
-`tests/Fretbuzz.Songs.Tests` (26):
+`tests/RiffRind.Songs.Tests` (26):
 
 - **Rocksmith:**
   - the XML chart converts (full chart from per-phrase levels, chords with per-string techniques, bends, hand positions, tones);

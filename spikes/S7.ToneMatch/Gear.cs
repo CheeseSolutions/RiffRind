@@ -1,5 +1,5 @@
-using Fretbuzz.Songs;
-using Fretbuzz.Songs.Library;
+using RiffRind.Songs;
+using RiffRind.Songs.Library;
 
 /// <summary>How the library's Rocksmith tones translate: how many songs carry descriptions, which effects they come out as.</summary>
 static class Gear
@@ -28,7 +28,7 @@ static class Gear
                         blocks++;
                         types[b.Type] = types.GetValueOrDefault(b.Type) + 1;
                         // Every block must be one the catalog can build, every value inside its parameter's range.
-                        var info = Fretbuzz.Dsp.Effects.EffectCatalog.Find(b.Type);
+                        var info = RiffRind.Dsp.Effects.EffectCatalog.Find(b.Type);
                         if (info is null || b.Params.Any(p => info.IndexOf(p.Key) < 0 || p.Value < info.Params[info.IndexOf(p.Key)].Min || p.Value > info.Params[info.IndexOf(p.Key)].Max))
                         {
                             if (invalid++ < 10) Console.WriteLine($"  invalid: {b.Type} from {b.Source}: {string.Join(", ", b.Params.Select(p => $"{p.Key}={p.Value}"))}");

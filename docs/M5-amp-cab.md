@@ -23,9 +23,9 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
   - changing the file of a running block swaps the new one in behind a 5 ms dip to silence, not to dry, so you don't get a burst of clean DI through the amp;
   - the audio thread never frees anything: the replaced model goes to a retired slot and the control thread disposes it.
 
-  Load errors come back from `fb_chain_set` and show in the Pedalboard tab, for example `amp: lstm.nam: NAM architecture "LSTM" is not supported yet`.
+  Load errors come back from `rr_chain_set` and show in the Pedalboard tab, for example `amp: lstm.nam: NAM architecture "LSTM" is not supported yet`.
 - **Pedalboard UI:**
-  - a **Model / IR picker** that lists the library folders `~/.config/fretbuzz/models` (.nam) and `~/.config/fretbuzz/irs` (.wav), recursively;
+  - a **Model / IR picker** that lists the library folders `~/.config/riffrind/models` (.nam) and `~/.config/riffrind/irs` (.wav), recursively;
   - an **Open folder** button, and a path field for files elsewhere;
   - a **DSP load meter** showing callback p99 as a share of the cycle, plus the peak;
   - a warning when the device doesn't run at 48 kHz while an amp is in the chain;
@@ -34,7 +34,7 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 
 ## Measured
 
-**Tests:** 292 in total, 153 of them in `Fretbuzz.Dsp.Tests`.
+**Tests:** 292 in total, 153 of them in `RiffRind.Dsp.Tests`.
 - **Amp:** its output equals the bare model; a live model swap doesn't click or allocate; bad files give clear errors.
 - **Cab:** its output equals direct convolution with zero latency at blocks of 64, 48 and 40 frames, and exactly 8 frames of delay at 37.
 - **WAV reader:** all supported formats.
@@ -42,7 +42,7 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 
 **A2** was added after the first user test, when every TONE3000 download failed with "SlimmableContainer isn't supported":
 - `A2.nam`, NAM's MIT example, is a test fixture: −121 dB error energy against the reference at blocks of 1, 64 and 200 frames.
-- One of the user's own captures (Marshall JVM 01) measured −119 dB against the reference. Captures aren't committed because of their licenses; set `FRETBUZZ_NAM_REF_DIR` to compare your own.
+- One of the user's own captures (Marshall JVM 01) measured −119 dB against the reference. Captures aren't committed because of their licenses; set `RIFFRIND_NAM_REF_DIR` to compare your own.
 - **CPU** (NativeAOT x86-64-v3, 64 frames): A2 full size uses 10.2 % of one core, A1 standard 6.4 %. Since the per-width frames (2026-11-27, `docs/spikes/S3-nam-cpu.md`): A2 6.0 %, A1 standard 4.4 %.
 
 **Live:** PipeWire, Rocksmith cable, 128 frames, chain gate → NAM A1 standard → cab (200 ms) → reverb.
@@ -62,7 +62,7 @@ The same chain with an A2 capture (Marshall JVM 01) and a TF MARSH 4x12 IR: call
 
 ## How to verify (user)
 
-1. Download one or more **standard** WaveNet captures from TONE3000 into `~/.config/fretbuzz/models/`, and one or more cab IRs (`.wav`) into `~/.config/fretbuzz/irs/`. The Open folder buttons create the folders.
+1. Download one or more **standard** WaveNet captures from TONE3000 into `~/.config/riffrind/models/`, and one or more cab IRs (`.wav`) into `~/.config/riffrind/irs/`. The Open folder buttons create the folders.
 2. Run `scripts/publish-engine.sh` and start the app. On the Pedalboard tab, load the **Amp + cab** template and pick a model and an IR. Play.
 3. Switch models and IRs while playing: you should hear a short dip and no click. Check the DSP meter.
 4. **Compare with NAM.** Tell me which capture you use. Then, ideally, record a short DI clip with the probe's `--record`. I'll render it through NeuralAmpModelerCore's reference `render` tool and through our amp block, and compare the two numerically. You can also compare by ear against the NAM plugin, if you have it.

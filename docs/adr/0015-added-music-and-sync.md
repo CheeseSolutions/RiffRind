@@ -16,7 +16,7 @@ may be tuned differently.
    keeps its one assumption (ADR 0009): times are seconds into the song's audio. The audio is never stretched.
 2. **Sync points sit on bars and are few.** No point: same times; one: a shift; more: the chart follows the
    recording between them. A player fixes a drift by moving the bar where they hear it.
-3. **Kept next to the chart** (`<chart file>.fretbuzz.json`), not in the configuration: it belongs to the song,
+3. **Kept next to the chart** (`<chart file>.riffrind.json`), not in the configuration: it belongs to the song,
    travels with the folder, and is the same for every player. The chart file is never touched.
 4. **Listening first, hands second.** `AudioAligner` finds the map by itself (chroma time warping, then onsets,
    with a bar-level stage against half-beat slips) and says when it isn't sure; the screen's waveform, metronome

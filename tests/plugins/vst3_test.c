@@ -223,7 +223,7 @@ static Steinberg_uint32 f_ref(void *t) { (void)t; return 1; }
 static Steinberg_tresult f_info(void *t, struct Steinberg_PFactoryInfo *info) {
     (void)t;
     memset(info, 0, sizeof *info);
-    strcpy(info->vendor, "Fretbuzz");
+    strcpy(info->vendor, "RiffRind");
     return OK;
 }
 static Steinberg_int32 f_count(void *t) { (void)t; return 2; }
@@ -251,7 +251,7 @@ static Steinberg_tresult f_class2(void *t, Steinberg_int32 i, struct Steinberg_P
     strcpy(info->category, base.category);
     strcpy(info->name, base.name);
     strcpy(info->subCategories, i == 0 ? "Fx|Tools" : "Instrument|Synth");
-    strcpy(info->vendor, "Fretbuzz");
+    strcpy(info->vendor, "RiffRind");
     strcpy(info->version, "1.0.0");
     strcpy(info->sdkVersion, "VST 3.8.0");
     return OK;

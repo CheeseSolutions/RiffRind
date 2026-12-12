@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Audio.Devices/RiffRind.Audio.Devices.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Audio.Devices.PipeWire/RiffRind.Audio.Devices.PipeWire.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Audio.Devices.Windows/RiffRind.Audio.Devices.Windows.csproj" />
+  </ItemGroup>
+</Project>

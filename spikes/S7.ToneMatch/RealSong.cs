@@ -1,11 +1,11 @@
-using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Synth;
-using Fretbuzz.Songs;
-using Fretbuzz.Songs.Library;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
+using RiffRind.Songs;
+using RiffRind.Songs.Library;
 using static Common;
 
 /// <summary>
-/// A real song: its recording against (1) the chart's own tone translated to Fretbuzz effects, (2) a chain assembled
+/// A real song: its recording against (1) the chart's own tone translated to RiffRind effects, (2) a chain assembled
 /// by ear, (3) the chart's tone refined by ear. The part is played by the synthesized guitar through each, so the
 /// results can be heard next to the recording.
 /// </summary>

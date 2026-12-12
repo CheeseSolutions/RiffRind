@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TieredPGO>true</TieredPGO>
+    <PublishAot Condition="'$(BenchAot)' == 'true'">true</PublishAot>
+  </PropertyGroup>
+  <!-- Dev benchmark (S3). Publish with -p:BenchAot=true (and optionally -p:IlcInstructionSet=...) to measure the engine's code generation. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+  </ItemGroup>
+</Project>

@@ -12,7 +12,7 @@ S1 measured this. With the engine in the host runtime (option A), a game-like 10
 
 ## Decision
 
-1. **The real-time engine (graph executor, built-in DSP, backends) is built as a NativeAOT shared library** (`libfretbuzz_engine.so` / `.dll` / `.dylib`) with its own runtime and GC. The CoreCLR app loads it with `NativeLibrary.Load` and talks to it only through a **C ABI**:
+1. **The real-time engine (graph executor, built-in DSP, backends) is built as a NativeAOT shared library** (`libriffrind_engine.so` / `.dll` / `.dylib`) with its own runtime and GC. The CoreCLR app loads it with `NativeLibrary.Load` and talks to it only through a **C ABI**:
    - control: function exports (create/destroy, build/swap graph, set parameter, …)
    - data: lock-free SPSC rings in **native memory** (commands in, meters/analysis taps/events out), with no managed object crossing the boundary
 2. **The engine must never allocate on the audio thread**, which is enforced by tests (bytes allocated per callback = 0). It should also allocate very little anywhere, so its own GC effectively never runs. The engine runtime's GC count is exposed as a health metric.

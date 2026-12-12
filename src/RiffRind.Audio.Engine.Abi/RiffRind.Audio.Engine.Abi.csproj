@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine's vocabulary (ADR 0001, ADR 0011 amendment): the C ABI's blittable types (config, devices, status, taps),
+       the clock and the memory the engine shares with the host (rings, song stream, plugin bridges). No API, no logic:
+       what the audio backends and the analysis need without the host API. Namespace RiffRind.Audio.Engine, like the contract. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>RiffRind.Audio.Engine</RootNamespace>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Allocating a plugin bridge is the engine's (PluginBridge.Allocate/Free). -->
+    <InternalsVisibleTo Include="RiffRind.Audio.Engine.Core" />
+    <InternalsVisibleTo Include="RiffRind.Audio.Engine.Tests" />
+  </ItemGroup>
+</Project>

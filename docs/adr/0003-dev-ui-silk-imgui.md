@@ -16,5 +16,5 @@ M1 needs a minimal window for device/buffer selection, gain, meters and engine h
 ## Consequences
 
 - ➕ Working UI now, with prebuilt natives for Linux/Windows/macOS from NuGet.
-- ➖ If S5 picks SDL3, the ~60 lines of window setup in `Fretbuzz.App/Program.cs` get rewritten.
+- ➖ If S5 picks SDL3, the ~60 lines of window setup in `RiffRind.App/Program.cs` get rewritten.
 - The UI thread allocates (ImGui.NET strings). That's fine: with the isolated engine (ADR 0001) the host GC can't reach the audio thread.

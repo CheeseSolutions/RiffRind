@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../src/Fretbuzz.AppCore/Fretbuzz.AppCore.csproj" />
-    <!-- The factory presets are checked against the built-in effects. -->
-    <ProjectReference Include="../../src/Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
-    <!-- Music for the song sync editor is written as WAV. -->
-    <ProjectReference Include="../../src/Fretbuzz.Formats.All/Fretbuzz.Formats.All.csproj" />
-  </ItemGroup>
-</Project>

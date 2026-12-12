@@ -11,7 +11,7 @@ snippet only, **[EST]** no source, an estimate to tune by eye. Nothing marked [S
 ## 1. Before (the old planner, measured 2026-12-01)
 
 The sample is `tools/fingering-sample.txt` (15 songs of the Rocksmith library, every 60th, with Hurricane and Wanted
-Dead or Alive as PSARC and Guitar Pro): `tools/Fretbuzz.Takes --fingering --sample tools/fingering-sample.txt --score`
+Dead or Alive as PSARC and Guitar Pro): `tools/RiffRind.Takes --fingering --sample tools/fingering-sample.txt --score`
 plans every part blind (no chart fingers, hand positions or shapes) and measures it (`FingeringReport`).
 
 | Measure | Sample | Hurricane lead |
@@ -32,7 +32,7 @@ plans every part blind (no chart fingers, hand positions or shapes) and measures
 | Technique violations | 7 | 0 |
 | `--check` faults (sample) | 94 | |
 
-Hands on Hurricane's lead (`tools/Fretbuzz.Shots --song --check`, Hands 4's last state): 0 passages with a finger out
+Hands on Hurricane's lead (`tools/RiffRind.Shots --song --check`, Hands 4's last state): 0 passages with a finger out
 of shape, 1231 frames where the hand jerks, 164 where a joint snaps, the palm never in the neck, free fingers 1.51
 units and 3.03 turns a second.
 
@@ -329,7 +329,7 @@ Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, I
 
 ## 6. The planner (built 2026-12-01)
 
-`src/Fretbuzz.Charts/Guitar/Hands/Fingering/`, in passes, each a file of `FingeringPlanner`:
+`src/RiffRind.Charts/Guitar/Hands/Fingering/`, in passes, each a file of `FingeringPlanner`:
 
 1. **Phrases**: notes struck together are an event; what still rings under it; what is held as a shape (the
    chart's, or an arpeggio found in the notes); whether the hand was free before it (an open string, a pause).
@@ -347,7 +347,7 @@ Norton 2008; Burns 2007; the classical method books (Shearer, Tennant, Duncan, I
 4. **Figures**: three events in a row that come again are a figure; a second run of the path leans on how each
    single note of a figure was most often fingered.
 
-`tools/Fretbuzz.Takes --fingering <song> --blind --explain <from> <to> [--ways]` prints what the search weighed;
+`tools/RiffRind.Takes --fingering <song> --blind --explain <from> <to> [--ways]` prints what the search weighed;
 `--fingering run:0/3,0/5,1/2+2/2` plans a run of notes typed in; `--style rock|classical`, `--reach small|medium|large`.
 
 | Measure | Before, sample | Now, sample | Before, Hurricane lead | Now |
@@ -440,7 +440,7 @@ Data: `GuitarNote.Pluck`, `GuitarPart.Kind` (nylon, steel, electric), imported f
 the track's program). Lessons P11 mark their plucking fingers (`GuitarChartBuilder.Plucked`) and have their ghost
 hands back. The demo has a "Fingerstyle" scene.
 
-Measured (`tools/Fretbuzz.Takes --fingering <song> --plucking [--list]`, `--sample <list> --plucking`) over the
+Measured (`tools/RiffRind.Takes --fingering <song> --plucking [--list]`, `--sample <list> --plucking`) over the
 sample: every guitar part is played with a pick (one two-second hybrid stretch in Wake Me Up When September Ends),
 every bass part with the fingers; 83 quick strokes repeated in one direction among some 25,000 (pendulum strokes
 either side of a hammered note, and the charts' own up strokes). Dust in the Wind (not in the sample): the lead is
@@ -547,7 +547,7 @@ finger, "a trivial mistake", and asked for a look through more songs and for few
 
 ### A lint
 
-`FingeringLint` (Charts) lists what a guitarist sees as plainly odd, whatever a chart says: `tools/Fretbuzz.Takes
+`FingeringLint` (Charts) lists what a guitarist sees as plainly odd, whatever a chart says: `tools/RiffRind.Takes
 --fingering <song> --lint [--list]`, or `--sample tools/fingering-sample.txt --lint`.
 
 | Kind | What it is |
@@ -597,8 +597,8 @@ were consulted; what counts as odd is the lint's rules.
 
 ### The hand through a shift
 
-`tools/Fretbuzz.Shots --song <file> --check` also counts where the hand starts or stops at a stroke (its velocity
-changing by more than 0.25 units from one frame to the next); `tools/Fretbuzz.Takes --fingering <song> <part>
+`tools/RiffRind.Shots --song <file> --check` also counts where the hand starts or stops at a stroke (its velocity
+changing by more than 0.25 units from one frame to the next); `tools/RiffRind.Takes --fingering <song> <part>
 --motion --trace --from a --to b` lists the pose a sixtieth of a second at a time.
 
 | Seen | Cause | Now |
@@ -716,7 +716,7 @@ tucked, 15 stretched, 0 crossed, 6 hops in 79,578 notes; Hurricane's lead 0 out 
 The strings' forces now decide the bending finger, its helpers, the thumb's grip and brace, and how hard the picking
 hand's strokes are: [string-forces.md](string-forces.md), [ADR 0022](adr/0022-string-forces.md). The "about 10 mm a
 half step" of section 4b was a first guess (14 mm on a .010 at the twelfth fret). After a change to the planner or
-the hands also run `tools/Fretbuzz.Takes --fingering <song> --load --sum`.
+the hands also run `tools/RiffRind.Takes --fingering <song> --load --sum`.
 
 ## 15. From fingerstyle play: Money for Nothing (2026-12-01; stills and numbers only)
 
@@ -734,7 +734,7 @@ The user played Dire Straits' Money for Nothing with the fingers and reported tw
   it plucks from (a finger under it, the thumb over it), reaches in among the strings (`PluckReach`, [EST: by eye]),
   goes through the string and on, and with a rest stroke stops against the next string.
 
-`tools/Fretbuzz.Shots --song <file> --fingers` shoots a song played with the fingers. `--check` counts nothing of the
+`tools/RiffRind.Shots --song <file> --fingers` shoots a song played with the fingers. `--check` counts nothing of the
 picking hand yet (unchanged: Money for Nothing 0 out of shape / 1383 jerks / 249 snaps, Hurricane as before).
 
 **The picking hand among the strings** (asked for by the user after the first stills). A hand's body is drawn over the
@@ -788,8 +788,8 @@ and half a radius beside its string (before: a whole radius beside and on the ha
 its string and arced over it), it goes with the string while the string is pushed, and its last joints curl toward
 the palm as it pulls.
 
-**Measured** (`tools/Fretbuzz.Takes --fingering <song> --motion [--list]`: moves with 0.3 s or more to make them
-that arrive within 60 ms of their note; `tools/Fretbuzz.Shots --song <file> [--fingers] --check`):
+**Measured** (`tools/RiffRind.Takes --fingering <song> --motion [--list]`: moves with 0.3 s or more to make them
+that arrive within 60 ms of their note; `tools/RiffRind.Shots --song <file> [--fingers] --check`):
 
 | | before | after |
 |---|---|---|
@@ -839,7 +839,7 @@ rule; Wanted Dead or Alive (GP) had none. What is left are the chart's own shape
 the rule the index walks between the strings again where it did before section 13 (Hurricane: 20 more finger moves,
 `Shots --check` 0 / 0 / 1032 jerks / 92 starts or stops / 142 snaps; the sample's agreement and lint are unchanged,
 the rule was the motion's only). A narrower rule (two strings actually alternating, nothing else on them) wasn't
-tried. Test `The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/Fretbuzz.Takes --fingering <song>
+tried. Test `The_index_does_not_lie_on_a_string_another_finger_bends`; `tools/RiffRind.Takes --fingering <song>
 --holds --from --to` lists what the plan asks of each finger.
 
 **A plucking fingertip is seen to hold its string** (2026-12-03, the user: the fingers look as if they were in front
@@ -856,7 +856,7 @@ only the tip's end does, a cap sized from the tip and the gap between strings (`
 its string's far side (the string's thickness counts: a fingertip here is half a gap in radius, a string up to a
 fifth of that), with the string across the cap (`PluckBeside`). The thumb lies along the strings, so less of it comes
 through (`ThumbCap`), or its last bone stood in the strings beside its own. `PluckPast` is gone.
-`tools/Fretbuzz.Shots --song <file> --fingers --check`: Dust in the Wind 3 frames where a tip jumps (3 before any of
+`tools/RiffRind.Shots --song <file> --fingers --check`: Dust in the Wind 3 frames where a tip jumps (3 before any of
 this), 0 off its string; Money for Nothing 0 (1), 42 where a tip's middle is further than its radius from its string
 (5; worst 1.14 radii: the thumb, whose middle is kept back on purpose, at hard strokes). `--toward` shoots a
 song's stills in the other facing. Seen in stills of both facings, not in play. In the
@@ -901,10 +901,10 @@ the knuckles' move per frame.
 
 ## 17. Does the plan need the hand's model? (2026-12-03; an experiment on `plan-reach`, numbers only)
 
-Asked by the user once the hand's anatomy was a project of its own (`Fretbuzz.Body`): the plan decides fingers by
+Asked by the user once the hand's anatomy was a project of its own (`RiffRind.Body`): the plan decides fingers by
 distances along a string (`HandReach`), and doesn't know whether a hand can make the posture.
 
-**How much goes wrong today.** `tools/Fretbuzz.Shots --song <file> --check` lists the passages where a pressing
+**How much goes wrong today.** `tools/RiffRind.Shots --song <file> --check` lists the passages where a pressing
 finger can't reach its string even with the drawn palm at its fitted place. Hurricane's lead: 9 passages (166 of
 13,609 frames), none short by more than 2.6 mm; Money for Nothing with fingers: 10 (79 frames), at most 2.5 mm;
 Wanted Dead or Alive (Guitar Pro, no chart fingers): 1 (162 frames, 2.4 mm); Dust in the Wind: none. Two of them
@@ -919,7 +919,7 @@ are the plan's doing:
 
 **A model of its own for the plan: tried, not good enough.** `Charts/Guitar/Hands/Reach/GripReach` places the
 fingertips of a grip on a flat neck in millimetres, fits a palm to them (four unknowns, the reach terms and a
-relaxed hand's place) and says what the fingers still miss by (`tools/Fretbuzz.Takes --fingering <song> [--blind]
+relaxed hand's place) and says what the fingers still miss by (`tools/RiffRind.Takes --fingering <song> [--blind]
 --grips`). Against the drawn hand's fit it is wrong both ways: with every fingertip fixed in its fret it refuses an
 open A chord's three fingers in one fret; with the fingertips free along their frets it passes the crossed G chord
 (fingers go through each other in it) and refuses an open D chord (4.2 mm), which the drawn hand holds without

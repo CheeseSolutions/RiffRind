@@ -11,7 +11,7 @@ x86-64-v3 means AVX, AVX2, FMA, BMI1/2 and MOVBE. Every x64 CPU has it since Int
 
 ## Decision
 
-- **The x64 engine library is published with `IlcInstructionSet=x86-64-v3`.** DSP code is written with `Vector256` and FMA. For NAM the width is in one place, `Fretbuzz.Dsp.Simd` (`IFrame` and a frame type per padded width; amended 2026-11-27): `WaveNet` holds only NAM's logic, and an ARM64 (NEON) path would be a second set of frames there.
+- **The x64 engine library is published with `IlcInstructionSet=x86-64-v3`.** DSP code is written with `Vector256` and FMA. For NAM the width is in one place, `RiffRind.Dsp.Simd` (`IFrame` and a frame type per padded width; amended 2026-11-27): `WaveNet` holds only NAM's logic, and an ARM64 (NEON) path would be a second set of frames there.
 - **Before loading the native engine, the app checks for AVX2 + FMA.** On an older CPU it falls back to the in-process (JIT) engine and says why. That engine runs everywhere, at the cost of sharing the app's GC (ADR 0001).
 - **Arm64** (macOS, later) gets `Vector128` code paths when that platform is real. For now, macOS is a stub.
 
@@ -19,4 +19,4 @@ x86-64-v3 means AVX, AVX2, FMA, BMI1/2 and MOVBE. Every x64 CPU has it since Int
 
 - No CPU dispatch is needed inside the engine, and the code stays simple.
 - Pre-2013 Intel and pre-2015 AMD CPUs get the fallback engine: it works, but with more glitch risk under load. That's acceptable for a game whose other requirements are higher anyway.
-- The rule for DSP code is that a hot loop must be checked under the shipping NativeAOT configuration, not only under JIT. `tools/Fretbuzz.Bench` with `-p:BenchAot=true` does that.
+- The rule for DSP code is that a hot loop must be checked under the shipping NativeAOT configuration, not only under JIT. `tools/RiffRind.Bench` with `-p:BenchAot=true` does that.

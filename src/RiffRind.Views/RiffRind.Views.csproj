@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Song views (M8): the 3D highway and tab views of a ChartData, drawn with RiffRind.Render. Nothing allocates per frame.
+       No Ui: the app hands the views their options (ViewOptions), the theme's string colours included. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Views.Tests" />
+    <ProjectReference Include="../RiffRind.Body/RiffRind.Body.csproj" />
+    <ProjectReference Include="../RiffRind.Render/RiffRind.Render.csproj" />
+    <ProjectReference Include="../RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../RiffRind.Play/RiffRind.Play.csproj" />
+  </ItemGroup>
+</Project>

@@ -8,7 +8,7 @@ Part of P1; decided in [ADR 0015](adr/0015-added-music-and-sync.md).
 
 1. **Choose the music file**: MP3, M4A (AAC), Ogg Vorbis or WAV. The list shows audio files next to the chart, in the song
    folders and in the music folder, the names that fit the song first. A path can be pasted into the search.
-2. Fretbuzz **auto syncs**: it listens where the recording plays the chart's notes ("Auto sync" does it again). It
+2. RiffRind **auto syncs**: it listens where the recording plays the chart's notes ("Auto sync" does it again). It
    says so when the recording doesn't seem to be this chart; then nothing is changed.
 3. **Check it**: Play (or Space). On top is the part as the game will show it with this music (the highway and/or
    tab of the first seat's view; "Part" chooses which): the notes should reach the line as they sound. Under it the
@@ -34,7 +34,7 @@ The song's parts then carry that as their cent offset: tune to the recording, an
 
 ## How it is kept
 
-Next to the chart, `song.gp5` → `song.gp5.fretbuzz.json`:
+Next to the chart, `song.gp5` → `song.gp5.riffrind.json`:
 
 ```json
 { "version": 1, "songs": { "0": { "file": "song.mp3", "semitones": -1, "points": [[13.833, 0.4225], [15.75, 2.3515]] } } }
@@ -52,7 +52,7 @@ Next to the chart, `song.gp5` → `song.gp5.fretbuzz.json`:
 ## Listening: `AudioAligner`
 
 For a chart and a recording that play the same arrangement in the same order, starting anywhere and drifting in
-tempo. Four steps (`src/Fretbuzz.Game/Sync`):
+tempo. Four steps (`src/RiffRind.Game/Sync`):
 
 1. **Features** (`AudioFeatures`, every 10 ms, 85–93 ms Hann window): per semitone A1–C7, the level from the
    spectrum's interpolated peaks (which notes sound; below about 200 Hz a bin is wider than a semitone, so bin centres
@@ -76,7 +76,7 @@ The result carries two figures, and counts as found when both hold:
 
 ### Measured
 
-`tools/Fretbuzz.Sync`, Release, on "Rock You Like a Hurricane" (Rocksmith CDLC, 266 s, 4 parts, 4986 notes; its own
+`tools/RiffRind.Sync`, Release, on "Rock You Like a Hurricane" (Rocksmith CDLC, 266 s, 4 parts, 4986 notes; its own
 audio, so the chart's times are the truth). `--flatten` puts the chart on a constant 125.2 BPM first, which is what
 a tab of the song would be (the recording's beats wander):
 
@@ -108,12 +108,12 @@ half a beat off look as good as on the beat; a contrast alone accepted another s
 
 ## MP3 and M4A
 
-`Fretbuzz.Formats.Mp3` (NLayer 3.0.1, MIT). NLayer seeks by MP3 frames: a seek landed up to 1008 samples (23 ms)
-from where it was asked to (measured with `tools/Fretbuzz.Sync --seek-check`), and its reported position was off by
+`RiffRind.Formats.Mp3` (NLayer 3.0.1, MIT). NLayer seeks by MP3 frames: a seek landed up to 1008 samples (23 ms)
+from where it was asked to (measured with `tools/RiffRind.Sync --seek-check`), and its reported position was off by
 a frame in two of five seeks. So `Mp3Reader` decodes the whole file when it opens (1.3 s for 4:15) and keeps 16-bit
 samples (about 10 MB a minute); seeking is exact.
 
-`Fretbuzz.Formats.Aac` (SharpJaad 0.2.0, MIT: a C# port of JAAD, AAC-LC and HE-AAC with its MP4 demultiplexer):
+`RiffRind.Formats.Aac` (SharpJaad 0.2.0, MIT: a C# port of JAAD, AAC-LC and HE-AAC with its MP4 demultiplexer):
 `.m4a` files, decoded whole the same way (1.7 s for 5:07). Added when the user's music turned out to be M4A
 (2026-11-19); "Wanted Dead or Alive" as a Guitar Pro 4 tab against that recording: fit 0.60, contrast 1.58, the
 chart 4.1–5.0 s into the recording.
@@ -122,14 +122,14 @@ chart 4.1–5.0 s into the recording.
 
 | Where | What |
 |---|---|
-| `Fretbuzz.Songs/Sync` | `SyncMap`, `SongRetimer`, `AddedAudio` + `AddedAudioFile` (the file next to the chart) |
-| `Fretbuzz.Songs/Library/SongLibrary.cs` | applies added music on import, `OpenChart`, `Reimport`, `LibraryEntry.AudioAdded` |
-| `Fretbuzz.Formats.Mp3`, `Fretbuzz.Formats.Aac` | `Mp3Reader`, `M4aReader` |
-| `Fretbuzz.Game/Sync` | `AudioFeatures`, `AudioAligner` |
-| `Fretbuzz.Game/Playback` | `ClickOverlay` + `ClickPlan` (a metronome over audio, moved while it plays), `SongAudioDecoder.ReadMono`, `SongSession.StartAudio` |
-| `Fretbuzz.AppCore/SongSyncEditor.cs` | the work without a screen: file search, playing, sync points, moves by scope (`SyncScope`), listening, saving |
-| `Fretbuzz.App/Screens/SongSyncScreen.cs` | the screen (`--screen sync`: the last song's): the game's views at the synced time, the draggable waveform (`Ui.DragArea`) |
-| `tools/Fretbuzz.Sync` | measures the aligner; `--export-xml` writes a chart without audio to try the screen on |
+| `RiffRind.Songs/Sync` | `SyncMap`, `SongRetimer`, `AddedAudio` + `AddedAudioFile` (the file next to the chart) |
+| `RiffRind.Songs/Library/SongLibrary.cs` | applies added music on import, `OpenChart`, `Reimport`, `LibraryEntry.AudioAdded` |
+| `RiffRind.Formats.Mp3`, `RiffRind.Formats.Aac` | `Mp3Reader`, `M4aReader` |
+| `RiffRind.Game/Sync` | `AudioFeatures`, `AudioAligner` |
+| `RiffRind.Game/Playback` | `ClickOverlay` + `ClickPlan` (a metronome over audio, moved while it plays), `SongAudioDecoder.ReadMono`, `SongSession.StartAudio` |
+| `RiffRind.AppCore/SongSyncEditor.cs` | the work without a screen: file search, playing, sync points, moves by scope (`SyncScope`), listening, saving |
+| `RiffRind.App/Screens/SongSyncScreen.cs` | the screen (`--screen sync`: the last song's): the game's views at the synced time, the draggable waveform (`Ui.DragArea`) |
+| `tools/RiffRind.Sync` | measures the aligner; `--export-xml` writes a chart without audio to try the screen on |
 
 ## Tests
 

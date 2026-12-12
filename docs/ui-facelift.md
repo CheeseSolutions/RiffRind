@@ -19,8 +19,8 @@ replace with a studio, good colour contrast". Its tokens are §4.
 
 | Part | Where | Proof |
 | --- | --- | --- |
-| A contact sheet of every menu screen, before and after | `scripts/screens.sh <name>`, `scripts/screens.sh sheet <before> <after>` | sheets in `~/.cache/fretbuzz/screens` |
-| Scripted keys with modifiers and text | `ScriptedKey` (`FRETBUZZ_KEYS=ctrl+shift+left,text:abc,hold:q`) | the `tunings-search` still |
+| A contact sheet of every menu screen, before and after | `scripts/screens.sh <name>`, `scripts/screens.sh sheet <before> <after>` | sheets in `~/.cache/riffrind/screens` |
+| Scripted keys with modifiers and text | `ScriptedKey` (`RIFFRIND_KEYS=ctrl+shift+left,text:abc,hold:q`) | the `tunings-search` still |
 | Text fields edit as a system's own | `TextBuffer` (the one model), `Gui.TextField`, `IClipboard` | `TextEditingTests` |
 | One scrolling rule | `Gui.Scroll.cs` (wheel step, eased view, scrollbar grabbed where it was) | `ScrollTests` |
 | Draw list: gradients, shadows, a radius per corner, lines, arcs, parts of pictures, masks | `DrawList`, `DrawListRenderer` | `--gallery --screen drawing` |
@@ -49,7 +49,7 @@ Settings → Display chooses one; "Make a theme file to edit" writes the current
 file is read again when it is saved: what can't be read is left as it was and counted on the Settings screen.
 String colours are not a theme's (they follow the colour-blind setting).
 
-A colour literal in `Fretbuzz.Ui`, `App/Screens` or `App/Panels` fails `ThemeTests.Colours_are_the_themes_alone`.
+A colour literal in `RiffRind.Ui`, `App/Screens` or `App/Panels` fails `ThemeTests.Colours_are_the_themes_alone`.
 
 ### Proof against `before-ui` (`scripts/prove.sh compare ui-facelift before-ui`)
 

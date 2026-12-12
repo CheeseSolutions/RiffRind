@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A song being played, without a screen: the session and its clock, song playback through the engine, live detection
+       against the chart, results, takes. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Play.Tests" />
+    <ProjectReference Include="../RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+    <ProjectReference Include="../RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <ProjectReference Include="../RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../RiffRind.Synth/RiffRind.Synth.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Files/RiffRind.Audio.Files.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+  </ItemGroup>
+</Project>

@@ -10,5 +10,5 @@ case "$(uname -s)-$(uname -m)" in
   Darwin-x86_64) rid=osx-x64 ;;
   *) rid=win-x64 ;;
 esac
-dotnet publish src/Fretbuzz.Audio.Engine.Native -c Release -r "$rid" -o "artifacts/engine/$rid" -v q -nologo
+dotnet publish src/RiffRind.Audio.Engine.Native -c Release -r "$rid" -o "artifacts/engine/$rid" -v q -nologo
 ls -l artifacts/engine/$rid/

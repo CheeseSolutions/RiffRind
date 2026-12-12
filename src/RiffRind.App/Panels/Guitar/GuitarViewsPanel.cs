@@ -1,0 +1,121 @@
+using RiffRind.Music.Guitar;
+using RiffRind.App.Panels.Guitar;
+using RiffRind.Ui.Guitar;
+using RiffRind.Views.Guitar;
+using RiffRind.Charts.Guitar;
+using RiffRind.Charts;
+using RiffRind.Play;
+using System.Numerics;
+using RiffRind.AppCore;
+using RiffRind.Render;
+using RiffRind.Ui;
+using RiffRind.Views;
+using RiffRind.App.Screens;
+
+namespace RiffRind.App.Panels.Guitar;
+
+/// <summary>
+/// A guitar or bass part as one player sees it: the highway and/or the tab as their view settings say
+/// (<see cref="GuitarViewSettings"/>), in their string colours, on their gear's neck. Nothing allocates per frame;
+/// the views' options change only when the profile's do.
+/// </summary>
+internal sealed class GuitarViewsPanel : IPartViews
+{
+    private readonly RenderTarget _highwayTarget, _tabTarget;
+    private readonly HighwayView _highway;
+    private readonly TabView _tab;
+    private readonly ViewOptions _options = new();
+    private readonly float _minTab;
+    private ViewSettings? _settingsOf;
+    private StringPalette? _paletteOf;
+    private NeckSettings? _neckOf;
+
+    /// <param name="minTab">The tab's least height (pixels) when it shares the view with the highway.</param>
+    public GuitarViewsPanel(ShellContext shell, float minTab = 120)
+    {
+        var renderer = shell.Window.Renderer;
+        _highwayTarget = new RenderTarget(renderer, samples: 4);
+        _tabTarget = new RenderTarget(renderer, samples: 4);
+        _highway = new HighwayView(renderer, shell.Font) { Options = _options, HandsOverFrames = shell.Ui.Animate };
+        _tab = new TabView(renderer, shell.Font) { Options = _options };
+        _minTab = minTab;
+        _options.Texts = shell.ViewTexts;
+    }
+
+    /// <summary>Detection results to show; null shows the chart only.</summary>
+    public NoteResults? Results
+    {
+        set => _highway.Results = _tab.Results = value;
+    }
+
+    public void Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
+    {
+        var chart = (GuitarChart)part;
+        var neck = gear?.Guitar.Neck ?? Roster.DefaultNeck;
+        var view = profile.View;
+        Apply(view, neck, ShellContext.PaletteOf(profile));
+        // (The ghost hand is the player's own size, where they said it; else a medium one.)
+        _options.HandSize = (float)Music.HandSizes.Scale(profile.Hand ?? Music.HandSize.Medium);
+        var tabHeight = view.Guitar.Mode switch
+        {
+            ViewMode.Highway => 0,
+            ViewMode.HighwayAndTab => InstrumentUi.StripHeight(pixels.H, _minTab),
+            _ => pixels.H,
+        };
+        var highway = new RectF(pixels.X, pixels.Y, pixels.W, pixels.H - tabHeight);
+        var tab = new RectF(pixels.X, pixels.Bottom - tabHeight, pixels.W, tabHeight);
+        if (highway.H >= 16)
+        {
+            _highway.Draw(_highwayTarget, (int)highway.W, (int)highway.H, chart, time);
+            ui.Draw.Image(_highwayTarget.Texture, highway, DrawList.NoTint);
+        }
+        if (tab.H >= 16)
+        {
+            _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Guitar.Mode == ViewMode.TechnicalTab);
+            ui.Draw.Image(_tabTarget.Texture, tab, DrawList.NoTint);
+        }
+    }
+
+    /// <summary>The player's settings in the views' terms, when they changed (records are replaced on a change).</summary>
+    private void Apply(ViewSettings view, NeckSettings neck, StringPalette palette)
+    {
+        if (!ReferenceEquals(neck, _neckOf))
+        {
+            _neckOf = neck;
+            _options.Neck = Necks.Shape(neck);
+            _options.Frets = neck.Frets;
+            _options.TremoloArm = TremoloArmShape.All[Necks.ArmIndex(neck)];
+        }
+        if (ReferenceEquals(view, _settingsOf) && ReferenceEquals(palette, _paletteOf)) return;
+        _settingsOf = view;
+        _options.NoteSpeed = view.NoteSpeed;
+        _options.LeftHanded = view.Guitar.LeftHanded;
+        _options.LowStringOnTop = view.Guitar.LowStringOnTop;
+        _options.FretNumbersOnNotes = view.Guitar.ShowFretNumbersOnNotes;
+        _options.TabSpeed = view.Guitar.TabSpeed;
+        _options.Fingers = view.Guitar.ShowFingers;
+        _options.Theory = view.Theory != TheoryLabels.Off;
+        _options.Numerals = view.Theory == TheoryLabels.NamesAndNumerals;
+        _options.ScalePositions = view.Guitar.ScalePositions;
+        _options.ScaleDegrees = view.Guitar.ScaleDegrees;
+        _options.HideNotes = view.HideNotes;
+        _options.Facing = view.Guitar.Facing == AppCore.NeckFacing.Toward ? Views.Guitar.NeckFacing.Toward : Views.Guitar.NeckFacing.Away;
+        _options.Hands = view.Guitar.GhostHands;
+        _options.FingerNumbers = view.Guitar.FingerNumbers;
+        _options.PluckMarks = view.Guitar.PluckMarks;
+        _options.Ringing = view.Guitar.RingingStrings;
+        _options.StringBends = view.Guitar.StringBends;
+        _options.StringPress = view.Guitar.StringPress;
+        _options.Glow = view.Glow;
+        if (!ReferenceEquals(palette, _paletteOf)) _options.StringColor = palette.Color;
+        _paletteOf = palette;
+    }
+
+    public void Dispose()
+    {
+        _highway.Dispose();
+        _tab.Dispose();
+        _highwayTarget.Dispose();
+        _tabTarget.Dispose();
+    }
+}

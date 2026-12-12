@@ -1,9 +1,9 @@
-using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Synth;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 using System.Text.Json;
-using Fretbuzz.Formats.Wav;
-using Fretbuzz.Songs;
-using Fretbuzz.Songs.Library;
+using RiffRind.Formats.Wav;
+using RiffRind.Songs;
+using RiffRind.Songs.Library;
 using static Common;
 
 /// <summary>

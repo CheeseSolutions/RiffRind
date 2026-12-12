@@ -3,7 +3,7 @@
 Branches `a4-guitar-nav` → `a5-first-run` → `a6-song-tones` are stacked; checking out `a6-song-tones` has all
 three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 
-`dotnet run --project src/Fretbuzz.App` (the native engine was republished; `--in-process` uses the other one).
+`dotnet run --project src/RiffRind.App` (the native engine was republished; `--in-process` uses the other one).
 
 ## 0. Nothing broke (5 minutes)
 
@@ -46,7 +46,7 @@ three. Nothing in them has run with audio or a live guitar. Cable plugged in.
 ## 4. First-run setup (A5)
 
 Run it from Settings → "Run the setup again", and once from scratch:
-`dotnet run --project src/Fretbuzz.App -- --config /tmp/fretbuzz-fresh` (a new folder: your real settings stay).
+`dotnet run --project src/RiffRind.App -- --config /tmp/riffrind-fresh` (a new folder: your real settings stay).
 
 - [ ] A fresh folder starts in the setup; your real configuration does not.
 - [ ] Step 1: choose output and input, turn the audio on; the level meter moves; Next.
@@ -98,7 +98,7 @@ F1 does nothing any more (sections 0–5 mention it: skip those lines). See [P1-
 - [ ] Pause → Song volume (songs with audio). Pause → Restart starts the score again.
 - [ ] After a few notes, the pause menu shows notes, percent, timing and techniques.
 - [ ] Pause → "Record a take for tuning the detection" → Resume: the bar shows "REC take"; pause → stop: a toast
-      names the file, and `tools/Fretbuzz.Takes` reads it. Leaving the song stops a running take too.
+      names the file, and `tools/RiffRind.Takes` reads it. Leaving the song stops a running take too.
 - [ ] Settings → Players → Add a player: the audio rows are now player 2's; choose its input; both guitars sound.
       "Remove the last player" goes back to one. (Needs a second input device.)
 - [ ] Settings → Details: the engine's figures move, "Count again" resets the crackles; a broken song file and a

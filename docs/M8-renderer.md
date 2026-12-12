@@ -17,7 +17,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - Both tests should use the same input. A key's own delay then cancels out of the views' sync. Your guitar is muted during the tests, so you don't line up its sound with the click.
   - Both offsets can be fine-tuned by hand.
 - **App flags:** `--tab play|calibration|...`, `--seek <seconds>`.
-- **Environment switches:** `FRETBUZZ_VSYNC=0`, `FRETBUZZ_FRAME_STATS=1`, `FRETBUZZ_SCREENSHOT=file.ppm` (saves after 2.5 s, then quits).
+- **Environment switches:** `RIFFRIND_VSYNC=0`, `RIFFRIND_FRAME_STATS=1`, `RIFFRIND_SCREENSHOT=file.ppm` (saves after 2.5 s, then quits).
 
 ## How sync works
 
@@ -31,17 +31,17 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
 
 ## Pieces
 
-- **Fretbuzz.Render:**
+- **RiffRind.Render:**
   - `GameWindow` (SDL3 + GL 3.3), `ImGuiBackend`;
   - `Font` (stb_truetype atlas, Noto Sans under the OFL in `third_party/fonts`), `TextBatch`;
   - `BoxBatch` (instanced lit boxes with fog), `ShapeBatch` (2D);
   - `RenderTarget` (MSAA FBO), `KeyTimes`.
-- **Fretbuzz.Views:**
+- **RiffRind.Views:**
   - `ChartData`, built once per track: sorted notes, chord frames, hand positions (`HandAt`: the chart's anchors, or the planned fingering's positions where the format has none, so a Guitar Pro chart's open strings are drawn at the hand like a Rocksmith chart's), rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
   - `HighwayView`, `TabView` (plain and technical), `ViewColors`, `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `docs/cleanup-2.md`).
   - Nothing allocates per frame; draw time is about 1 ms.
-- **Fretbuzz.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.
-- **Fretbuzz.Analysis.Timing:** `OnsetDetector` (strums, jump over the recent level, works over ringing chords), `TapAligner` (median offset and spread).
+- **RiffRind.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.
+- **RiffRind.Analysis.Timing:** `OnsetDetector` (strums, jump over the recent level, works over ringing chords), `TapAligner` (median offset and spread).
 - **App:** `SongSession` (current song, clock, track, offsets), `PlayPanel`, `CalibrationPanel`.
 
 ## Highway
@@ -139,7 +139,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
 `Views/Keyboard/KeyboardView` (2026-12-01, [keyboard.md](keyboard.md)): the keys across the now line, a bar per note
 along its key's lane. It shares the highway's camera (`LaneCamera`), verdict timing (`NoteLook`), colours
 (`ViewColors`) and words (`ChartHud`, `ViewTexts`), which moved from `Views/Guitar` to `Views`; the highway's
-pictures are unchanged by the move. Stills: `tools/Fretbuzz.Shots --only keys`.
+pictures are unchanged by the move. Stills: `tools/RiffRind.Shots --only keys`.
 
 ## Tab views
 

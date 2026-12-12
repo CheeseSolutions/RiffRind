@@ -11,11 +11,11 @@ The Play tab now listens. Each charted note, chord and technique is checked agai
   - the score line: hits, streak, accuracy, techniques;
   - **record take** writes the DI and an alignment file to `<recordings>/Takes` for tuning (below).
 - **Feedback:** a hit flares white and green and lights the string; a miss flashes red and leaves a dark-red gem. The tab colours numbers green/red. Holds tint the tail. Early/late is shown under the streak.
-- **Technique tour (retired in cleanup 3: Learn's P lessons replace it, the tool is gone; kept as the record of how M9 was verified):** `dotnet run -c Release --project tools/Fretbuzz.TechniqueTour` writes "Fretbuzz Technique Tour" into `~/Music/Fretbuzz/Songs`: 17 lessons at 70 bpm, each "get ready" (2 bars), "listen" (2 bars, played for you, not scored), "your turn next" (1 bar), "your turn" (2 bars), plus a README on the notation. `--take` adds a perfect synthetic take.
+- **Technique tour (retired in cleanup 3: Learn's P lessons replace it, the tool is gone; kept as the record of how M9 was verified):** `dotnet run -c Release --project tools/RiffRind.TechniqueTour` writes "RiffRind Technique Tour" into `~/Music/RiffRind/Songs`: 17 lessons at 70 bpm, each "get ready" (2 bars), "listen" (2 bars, played for you, not scored), "your turn next" (1 bar), "your turn" (2 bars), plus a README on the notation. `--take` adds a perfect synthetic take.
 
 ## How it works
 
-- **`NoteVerifier`** (`Fretbuzz.Analysis.Detection`) runs on the `LiveDetector` thread, never on the audio thread. `PlayDetection` queues what the chart expects about 0.6 s ahead, built by `DetectionPlan` (Views):
+- **`NoteVerifier`** (`RiffRind.Analysis.Detection`) runs on the `LiveDetector` thread, never on the audio thread. `PlayDetection` queues what the chart expects about 0.6 s ahead, built by `DetectionPlan` (Views):
   - **attack groups:** the notes struck together; dead notes and pinch harmonics only need an attack (`GroupKind.Onset`); natural harmonics are checked at their sounding pitch;
   - **holds** (`ExpectedHold`): a pitch that must still sound at a moment: late in a sustain, at each bend arrival, at a slide's end, on a tied note.
 - **An attack** is anchored on the player's onset within ±100 ms of the chart, then judged on harmonic salience after it (shared partials skipped), its margin over pitches ±1–2 semitones away, and whether it was struck now (onset, salience rise, partial energy jump). Thresholds per group size and strictness come from S4 on GuitarSet.
@@ -26,7 +26,7 @@ The Play tab now listens. Each charted note, chord and technique is checked agai
 
 ## Tuning with takes
 
-`dotnet run -c Release --project tools/Fretbuzz.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]` replays takes through the verifier at every strictness. Per technique, it reports how much of what was played is accepted, and how often wrong versions (±1/±2 semitones, unbent, not slid) are rejected.
+`dotnet run -c Release --project tools/RiffRind.Takes -- [takes folder or .json] [--misses] [--false] [--omitted]` replays takes through the verifier at every strictness. Per technique, it reports how much of what was played is accepted, and how often wrong versions (±1/±2 semitones, unbent, not slid) are rejected.
 
 ## Measured
 

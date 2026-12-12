@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Music/RiffRind.Music.csproj" />
+  </ItemGroup>
+</Project>

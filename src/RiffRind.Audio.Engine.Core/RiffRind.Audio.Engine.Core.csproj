@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine itself: the real-time kernel (EngineCore), chain building, plugin bridges and native blocks, backend selection (EngineApi). Runs inside the NativeAOT library, or in-process for development. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Audio.PluginFormats.Tests" />
+    <InternalsVisibleTo Include="RiffRind.Audio.Engine.Tests" />
+    <ProjectReference Include="../RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Devices/RiffRind.Audio.Devices.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Devices.PipeWire/RiffRind.Audio.Devices.PipeWire.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Devices.Jack/RiffRind.Audio.Devices.Jack.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Devices.Windows/RiffRind.Audio.Devices.Windows.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Devices.CoreAudio/RiffRind.Audio.Devices.CoreAudio.csproj" />
+    <ProjectReference Include="../RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.PluginFormats/RiffRind.Audio.PluginFormats.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+  </ItemGroup>
+</Project>

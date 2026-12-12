@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Audio.Engine.InProcess/RiffRind.Audio.Engine.InProcess.csproj" />
+    <!-- The tests drive the core directly (the audio callback, the plugin registry). -->
+    <ProjectReference Include="../../src/RiffRind.Audio.Engine.Core/RiffRind.Audio.Engine.Core.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Plugins/RiffRind.Plugins.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The C test plugins (tests/plugins), built with gcc next to the tests. Linux only for now. -->
+  <Target Name="BuildTestPlugins" AfterTargets="Build" Condition="'$(OS)' != 'Windows_NT'"
+          Inputs="../plugins/clap_test.c;../plugins/vst3_test.c;../plugins/build.sh" Outputs="$(OutDir)plugins/test-gain.clap">
+    <Exec Command="bash ../plugins/build.sh &quot;$(OutDir)plugins&quot;" />
+  </Target>
+</Project>

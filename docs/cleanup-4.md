@@ -2,7 +2,7 @@
 
 Branch `cleanup-4` (2026-11-30, on top of `cleanup-3`), asked for by the user. Two things were left after cleanups 1–3:
 
-- **Names and structure.** `Fretbuzz.Game` held two unrelated things, "Audio" meant three things, "Engine" didn't say
+- **Names and structure.** `RiffRind.Game` held two unrelated things, "Audio" meant three things, "Engine" didn't say
   what it is an engine of, and the solution was five flat folders.
 - **Other instruments.** Everything was written for a guitar or bass. The next instrument is most likely a keyboard
   over MIDI. This is prep work only: no keyboard code, no MIDI.
@@ -14,12 +14,12 @@ Guitar code is called **Guitar**, bass included (user's decision: precise names 
 
 ## What guards it
 
-Captured before package 1 and compared after every package (`~/.cache/fretbuzz/cleanup-4/capture.sh` and `compare.sh`):
+Captured before package 1 and compared after every package (`~/.cache/riffrind/cleanup-4/capture.sh` and `compare.sh`):
 
 - `Takes --dump` over the sample songs and every lesson chart: byte-identical.
 - `Takes --fingering --score` and `--check`, `--theory --progressions`, the `--synth` WAV of Hurricane: identical.
-- `fbbench render` effect hashes: identical.
-- The 467 stills of `tools/Fretbuzz.Shots` (the catalog and every lesson figure): none changed. Pictures are compared
+- `rrbench render` effect hashes: identical.
+- The 467 stills of `tools/RiffRind.Shots` (the catalog and every lesson figure): none changed. Pictures are compared
   with a 1 % tolerance, because 30 of them differ by sub-level noise between two runs of one build.
 - All test projects pass.
 
@@ -30,12 +30,12 @@ play (engine on, muted) are pixel-identical. Gear, Studio and Songs differ only 
 ## The packages
 
 1. **Names and structure.**
-   - The real-time engine is `Fretbuzz.Audio.Engine` (`.Abi`, `.Core`, `.InProcess`, `.Native`; the library stays `fretbuzz_engine`).
-   - The device backends are `Fretbuzz.Audio.Devices` (`.PipeWire`, `.Jack`, `.Windows`, `.CoreAudio`).
+   - The real-time engine is `RiffRind.Audio.Engine` (`.Abi`, `.Core`, `.InProcess`, `.Native`; the library stays `riffrind_engine`).
+   - The device backends are `RiffRind.Audio.Devices` (`.PipeWire`, `.Jack`, `.Windows`, `.CoreAudio`).
    - `Audio.Sources` is `Audio.Files`. `Hosting` is `Audio.PluginFormats`.
    - `Game` is split into `Charts` (what a chart means) and `Play` (a song being played).
    - `Songs.Audio` is split into `Synth` and `Songs.Alignment`.
-   - `Fretbuzz.slnx` has nested folders: Audio (Engine, Devices, Plugins), Music, Formats, App, tests mirrored.
+   - `RiffRind.slnx` has nested folders: Audio (Engine, Devices, Plugins), Music, Formats, App, tests mirrored.
    - The native engine was republished and ran muted on the cable; WASAPI shared ran under Wine.
 2. **Song model.**
    - `Part` is any instrument's part; `Songs.Guitar.GuitarPart` (was `Track`) has strings and frets. `Note` is `GuitarNote`, `Song.Tracks` is `Song.Parts`.

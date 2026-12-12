@@ -2,18 +2,18 @@
 // usage: dotnet run -c Release -- <guitarset root> [max takes]
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Fretbuzz.Analysis;
-using Fretbuzz.Analysis.Detection;
-using Fretbuzz.Detection.Benchmark;
+using RiffRind.Analysis;
+using RiffRind.Analysis.Detection;
+using RiffRind.Detection.Benchmark;
 using S4.Detection;
 
 const double GroupSpan = 0.06;
 const int MinWindow = 1024;
-var root = args.Length > 0 ? args[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/fretbuzz/datasets/guitarset");
+var root = args.Length > 0 ? args[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/riffrind/datasets/guitarset");
 if (args.Contains("--study"))
 {
     var rest = args.Where(a => !a.StartsWith("--")).ToArray();
-    Study.Run(rest.Length > 0 ? rest[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/fretbuzz/datasets/guitarset"), rest.Length > 1 ? int.Parse(rest[1]) : int.MaxValue);
+    Study.Run(rest.Length > 0 ? rest[0] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/riffrind/datasets/guitarset"), rest.Length > 1 ? int.Parse(rest[1]) : int.MaxValue);
     return;
 }
 var streaming = args.Contains("--streaming");
@@ -49,7 +49,7 @@ if (streaming)
         var l = LevelStats.Levels.Where(x => x.Time >= from).Select(x => x.Level).ToArray();
         Console.WriteLine($"\n== level gate, {label}: {l.Length} played notes; under 0 dB {100.0 * l.Count(x => x < 0) / l.Length:0.00} %, 3 dB {100.0 * l.Count(x => x < 3) / l.Length:0.00} %, 6 dB {100.0 * l.Count(x => x < 6) / l.Length:0.00} %, 10 dB {100.0 * l.Count(x => x < 10) / l.Length:0.00} %");
     }
-Console.WriteLine("\n== library presets (Fretbuzz.Analysis.Detection) on players 03-05");
+Console.WriteLine("\n== library presets (RiffRind.Analysis.Detection) on players 03-05");
 foreach (var preset in new[] { Strictness.Lenient, Strictness.Normal, Strictness.Strict })
     foreach (var (label, filter, size) in new (string, Func<Feature, bool>, int)[] { ("single notes", f => f.GroupSize == 1, 1), ("dyads", f => f.GroupSize == 2, 2), ("chord notes", f => f.GroupSize >= 3, 3) })
         Report($"{preset} {label}", test.Where(filter).ToArray(), FromLibrary(DetectionPreset.Of(preset).For(size)));
@@ -78,7 +78,7 @@ return;
 
 // ---------------- features ----------------
 
-static Thresholds FromLibrary(Fretbuzz.Analysis.Detection.Thresholds t) => new(t.Early, t.Late, t.Absolute, t.Margin, t.Rise, t.MinRise, t.Strike, t.MinStrike);
+static Thresholds FromLibrary(RiffRind.Analysis.Detection.Thresholds t) => new(t.Early, t.Late, t.Absolute, t.Margin, t.Rise, t.MinRise, t.Strike, t.MinStrike);
 
 /// <summary>The same checks as <see cref="Extract"/>, run through the streaming NoteVerifier (what M9 ships).</summary>
 static IEnumerable<Feature> StreamExtract(Take take)

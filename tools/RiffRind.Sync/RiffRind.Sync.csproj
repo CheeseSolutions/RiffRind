@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Measures the automatic chart-to-recording sync (AudioAligner) on real songs. Development tool; see docs/song-audio.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/CommandLine.cs" Link="Shared/CommandLine.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Play/RiffRind.Play.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Songs.Alignment/RiffRind.Songs.Alignment.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+  </ItemGroup>
+</Project>

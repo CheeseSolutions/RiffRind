@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The formats the app and the tools offer, in one place (composition at the edge, ADR 0011): song formats and
+       audio decoders. Libraries take what they are given; only programs reference this. -->
+  <ItemGroup>
+    <ProjectReference Include="../RiffRind.Formats.Rocksmith/RiffRind.Formats.Rocksmith.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.GuitarPro/RiffRind.Formats.GuitarPro.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Rb3/RiffRind.Formats.Rb3.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Midi/RiffRind.Formats.Midi.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Vorbis/RiffRind.Formats.Vorbis.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Wem/RiffRind.Formats.Wem.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Mp3/RiffRind.Formats.Mp3.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Aac/RiffRind.Formats.Aac.csproj" />
+  </ItemGroup>
+</Project>

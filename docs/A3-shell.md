@@ -5,10 +5,10 @@ starts into its own screens; the developer UI is an overlay (F1).
 
 ## What it does
 
-- **`ScreenStack` / `IScreen`** (in `Fretbuzz.Ui`): Push opens a screen over the current one, Pop goes back; changes
+- **`ScreenStack` / `IScreen`** (in `RiffRind.Ui`): Push opens a screen over the current one, Pop goes back; changes
   take effect between frames; a screen gets back the focus it had; a screen that `DrawsOver` (the pause menu) shows
   the one below without giving it input.
-- **Screens** (`src/Fretbuzz.App/Screens`):
+- **Screens** (`src/RiffRind.App/Screens`):
   - *Main menu*: Continue (the last song and part), Songs, Settings, Quit; a line that says whether the audio runs.
   - *Songs*: search, the list (title, artist, length), details and the part to play, Rescan. Enter on a row or
     Play opens the song (read in the background).
@@ -43,7 +43,7 @@ device changes restarting the engine, unplugging), the mouse, fullscreen.
 
 ## To verify (with the cable plugged in)
 
-`dotnet run --project src/Fretbuzz.App`
+`dotnet run --project src/RiffRind.App`
 
 1. Without touching F1: Songs → pick a song and a part → it plays → Esc → Resume → Esc → Restart → Esc → Leave →
    back in the list → Esc → main menu → Continue plays the same song and part.

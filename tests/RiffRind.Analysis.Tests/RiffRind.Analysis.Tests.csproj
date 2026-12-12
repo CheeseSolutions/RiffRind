@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Synth/RiffRind.Synth.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/Allocations.cs" Link="Shared/Allocations.cs" />
+  </ItemGroup>
+</Project>

@@ -18,7 +18,7 @@ Each plugin block has a mode, saved in the chain (`"inline": true`):
 
 Engine side (ABI v5): a `plugin` block holds a bridge id. A bridge is 64 B of header, 4 slots and planar buffers for up to 8192 frames, allocated by the engine and mapped by the app. One wake word (futex on Linux, `WaitOnAddress` on Windows, polling on macOS) serves all isolated bridges. The engine never blocks on it.
 
-App side (`Fretbuzz.Plugins`):
+App side (`RiffRind.Plugins`):
 
 - each assembly loads into its own collectible `AssemblyLoadContext`, from bytes (no file lock);
 - the SDK is shared with the host;
@@ -29,7 +29,7 @@ Safety nets:
 
 - an exception stops that plugin; the block then passes through until the user restarts it;
 - the processing thread counts allocations (`GC.GetAllocatedBytesForCurrentThread`), and the UI shows them;
-- the FB0001 analyzer, shipped in the SDK package, flags allocations in audio-thread code at build time.
+- the RR0001 analyzer, shipped in the SDK package, flags allocations in audio-thread code at build time.
 
 ## Consequences
 

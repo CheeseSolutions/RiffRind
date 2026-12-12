@@ -1,0 +1,63 @@
+using System.Numerics;
+using RiffRind.App.Keyboard;
+using RiffRind.App.Screens;
+using RiffRind.AppCore;
+using RiffRind.Music.Keyboard;
+using RiffRind.Render;
+using RiffRind.Ui;
+using RiffRind.Ui.Keyboard;
+
+namespace RiffRind.App.Panels.Keyboard;
+
+/// <summary>
+/// A keyboard's own setup on the Gear screen: the note device it is, how many keys it has, and (on the computer's
+/// keys) a picture of which key plays what, lit as they are pressed.
+/// </summary>
+internal sealed class KeyboardGearSection(ShellContext shell) : IGearSection
+{
+    private string[] _deviceIds = [], _deviceNames = [];
+    private readonly string?[] _letters = new string?[128];
+    private Func<int, Vector4?>? _lit;
+    private Func<int, string?>? _letterOf;
+    private NoteInput? _input;
+    private int _lettersBase = -1;
+
+    private string T(string key) => shell.T(key);
+
+    public void Describe(Gear gear)
+    {
+        (_deviceIds, _deviceNames) = Pickers.Devices(shell, shell.App.Notes.Devices.Select(d => (d.Id, d.Label ?? T("keys.device." + d.Id))), gear.Keys.Device);
+    }
+
+    public void Draw(Gui ui, Gear gear, Seat? seat)
+    {
+        var settings = shell.App.Settings;
+        ui.BeginGroup(T("gear.group.keyboard"));
+        var device = Math.Max(0, Array.IndexOf(_deviceIds, gear.Keys.Device));
+        if (ui.Dropdown(T("keys.device"), ref device, _deviceNames)) settings.Set(gear.OnDevice(_deviceIds[device]));
+        // How the keys look to whoever plays this keyboard: ghost hands, finger numbers.
+        if (ui.LinkRow(T("keys.look")))
+            shell.Screens.Push(InstrumentUi.LookScreen(Music.InstrumentKind.Keyboard, shell, seat?.Profile.Id ?? (gear.Profile.Length > 0 ? gear.Profile : settings.Profiles[0].Id), gear.Id));
+        ui.EndGroup();
+        if (gear.Keys.Device != NoteDevices.PcKeyboard) return;
+
+        // The computer's rows: which key plays what (named as on a US layout; the keys count by their place).
+        var pc = shell.PcKeys;
+        ui.Space(8);
+        ui.Label(T("keys.pc.title"), TextStyle.Heading);
+        ui.Paragraph(T("keys.pc.help"), TextStyle.Small, dim: true);
+        if (pc.Base != _lettersBase)
+        {
+            _lettersBase = pc.Base;
+            pc.Letters(_letters);
+        }
+        _input = seat is null ? null : shell.App.Notes.Of(seat.Index);
+        _lit ??= pitch => _input?.Keys.IsDown(pitch) == true ? KeyboardPalette.Standard.Pressed : null;
+        _letterOf ??= pitch => (uint)pitch < (uint)_letters.Length ? _letters[pitch] : null;
+        var layout = new KeyLayout(pc.Base, pc.Base + PcKeyboard.Reach);
+        var area = ui.Reserve(KeysFigure.HeightFor(620, layout));
+        KeysFigure.Draw(ui, new RectF(area.X, area.Y, Math.Min(area.W, 620), area.H), layout, _lit, _letterOf);
+        // Pressing them here plays them: the rows are notes while this gear is looked at.
+        if (seat is not null) shell.InstrumentsBusy = true;
+    }
+}

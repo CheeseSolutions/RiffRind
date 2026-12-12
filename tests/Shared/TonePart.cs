@@ -1,8 +1,8 @@
-using Fretbuzz.Music;
-using Fretbuzz.Songs;
-using Fretbuzz.Songs.Sync;
+using RiffRind.Music;
+using RiffRind.Songs;
+using RiffRind.Songs.Sync;
 
-namespace Fretbuzz.Tests.Tones;
+namespace RiffRind.Tests.Tones;
 
 /// <summary>
 /// The smallest instrument there can be, for proving that nothing between a song and its score needs a guitar: a part
@@ -42,5 +42,5 @@ public sealed class TonePart : Part
 
     /// <summary>A song of this one part at 120 bpm.</summary>
     public Song AsSong(string title = "Tones") =>
-        Song.Steady(new SongInfo { Title = title, Artist = "Fretbuzz", Format = "test", Length = Math.Ceiling(End / 2 + 1) * 2 }, this, 120, 4, (int)Math.Ceiling(End / 2 + 1) * 4);
+        Song.Steady(new SongInfo { Title = title, Artist = "RiffRind", Format = "test", Length = Math.Ceiling(End / 2 + 1) * 2 }, this, 120, 4, (int)Math.Ceiling(End / 2 + 1) * 4);
 }

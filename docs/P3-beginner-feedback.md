@@ -6,7 +6,7 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
 
 | She said | Cause | Now |
 |---|---|---|
-| The game refused her fret-9 plucks no matter what; she couldn't get past | Replayed (`tools/Fretbuzz.Takes --wait <wav> <song> Lead --speed 0.8 --list`): the single E4s (G string, fret 9) are taken; the song then waits at **E4+B4**, G9 together with B12, 19 times over. Every one of her ~60 plucks there sounds the G string alone (B4's salience ~0.15 against ~1.4 for E4; the transcriber hears E4 only). The game was right, but it said nothing about *what* was missing: the whole note flashed amber | A wrong attack flashes the notes of the group that weren't heard (`NoteResults.Wrong(heard)`, `HeardInWrong`): on the dyad, the B string flashes and its whole length lights amber, the G-string note stays calm. Not reproduced live: the replay starts from the song's top, so where she really was is inferred |
+| The game refused her fret-9 plucks no matter what; she couldn't get past | Replayed (`tools/RiffRind.Takes --wait <wav> <song> Lead --speed 0.8 --list`): the single E4s (G string, fret 9) are taken; the song then waits at **E4+B4**, G9 together with B12, 19 times over. Every one of her ~60 plucks there sounds the G string alone (B4's salience ~0.15 against ~1.4 for E4; the transcriber hears E4 only). The game was right, but it said nothing about *what* was missing: the whole note flashed amber | A wrong attack flashes the notes of the group that weren't heard (`NoteResults.Wrong(heard)`, `HeardInWrong`): on the dyad, the B string flashes and its whole length lights amber, the G-string note stays calm. Not reproduced live: the replay starts from the song's top, so where she really was is inferred |
 | The note to play isn't vivid enough, hard to see which string (screenshot: a pale, swollen, translucent block) | `ExpectedNote` grew the gem, mixed white into its colour while pulsing and put a translucent box around it; `glow` adds white too, so pale orange, pale yellow and pale pink looked alike | The note keeps its colour and size; a solid outline in the string's colour, a ring leaving it every 1.1 s while the song waits, and its **whole string lit** at the line. Little glow (it whitens). Wrong attacks: an amber outline and string on the notes not heard |
 | Practising the rhythm part showed one block, "No guitar 0:00 – 4:24" | **Not reproduced**: on this machine the rhythm part shows 17 sections. Found on the way: Rocksmith arrangements each have their own sections, and the song took those of whichever arrangement the archive lists first. Hurricane lists the bass first, so the rhythm part showed "No guitar" where it plays a verse | `Track.Sections` (a part's own, where they differ), `Song.SectionsOf(track)`; the song's sections are the lead's. Practice, progress, chart theory and the tones screen use the part's. If the single block comes back: which song file, which part, and where the practice was opened from |
 | She loved the neck camera | | Unchanged |
@@ -15,8 +15,8 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
 
 ## Listen: a synthesized guitar through the tone
 
-- **Engine ABI 10: input feeds** (`IEngine.CreateFeed(input, frames)` / `DestroyFeed`, `fb_feed_create` /
-  `fb_feed_destroy`). A feed is a mono `NativeFloatRing` the audio thread reads into the input after its gain and
+- **Engine ABI 10: input feeds** (`IEngine.CreateFeed(input, frames)` / `DestroyFeed`, `rr_feed_create` /
+  `rr_feed_destroy`). A feed is a mono `NativeFloatRing` the audio thread reads into the input after its gain and
   meters and before its chain, so whatever the input plays (NAM, IRs, CLAP/VST3, C# plugins) shapes it. The taps don't
   hear it: no detection, no tuner, no button presses, not in recordings. Published by pointer like the song stream;
   destroy waits for the callback boundary. The native engine is republished (`scripts/publish-engine.sh`).
@@ -41,7 +41,7 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
   before each pick; the first synth rang on, then dropped to silence like a gate), a ringing note dips under the pick.
   Timing ±4 ms, force ±10 %, chords strummed down or up over 5 ms a string, bends eased. The transcriber now hears every
   pick of the E4 run and the dyads (it missed most of them on the first version).
-- **Second round** (user: "very clean and plasticky"; compare with any of my dry inputs). `tools/Fretbuzz.Takes
+- **Second round** (user: "very clean and plasticky"; compare with any of my dry inputs). `tools/RiffRind.Takes
   --compare <take.json>` renders the chart of an aligned take and measures both, note by note, on single notes that
   ring alone: harmonics at 20, 250 and 600 ms (how they decay), partials off exact multiples, the attack, the
   harmonics-to-noise ratio, pitch wobble, the floor before each note, the level. On the 2026-11-17 technique tour
@@ -89,7 +89,7 @@ recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
 - `SongTonesScreen`: Listen auditions the chosen tone (for "my own tone", the seat's gear tone) and plays the part from
   just before the tone's first note, up to 20 s or the tone's end. Changing the dropdown while it plays is heard at
   once. From the pause menu the song stays paused where it was. No song audio is needed any more.
-- `tools/Fretbuzz.Takes --synth <song> [track] <out.wav> --from s --to s` writes the synthesized part as a DI WAV.
+- `tools/RiffRind.Takes --synth <song> [track] <out.wav> --from s --to s` writes the synthesized part as a DI WAV.
   Hurricane's lead 21-46 s, transcribed: the chart's pitches (E4s, E4+B4, the 11-12-11-9 run, bends to E5/E6, the
   solo). Replayed with `--wait`, it plays through the single notes and the dyads and stops at the first hammer-on
   (G4, #46): wait mode's rules want an attack of their own, and the synth's legato is soft.

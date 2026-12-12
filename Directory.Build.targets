@@ -18,6 +18,6 @@
     <EngineFolder>$(MSBuildThisFileDirectory)artifacts/engine/$(EngineRid)/</EngineFolder>
   </PropertyGroup>
   <ItemGroup Condition="'$(CopyNativeEngine)' == 'true'">
-    <None Include="$(EngineFolder)fretbuzz_engine.*" Exclude="$(EngineFolder)*.dbg;$(EngineFolder)*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+    <None Include="$(EngineFolder)riffrind_engine.*" Exclude="$(EngineFolder)*.dbg;$(EngineFolder)*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
   </ItemGroup>
 </Project>

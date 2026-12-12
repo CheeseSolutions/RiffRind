@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The song domain (M7, ADR 0009): Song, its tracks and notes; the song library. Formats plug in through ISongFormat. Host runtime only, never on the audio thread. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Songs.Tests" />
+    <ProjectReference Include="../RiffRind.Music/RiffRind.Music.csproj" />
+  </ItemGroup>
+</Project>

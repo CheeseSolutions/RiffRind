@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RiffRind.Audio.Devices/RiffRind.Audio.Devices.csproj" />
+    <InternalsVisibleTo Include="RiffRind.Audio.Devices.Tests" />
+  </ItemGroup>
+</Project>

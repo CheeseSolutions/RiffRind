@@ -131,7 +131,7 @@ that are in front of it.
 
 ## Test songs
 
-In `~/Music/Fretbuzz/Songs` (tabs of mixed quality, user-supplied 2026-12-07). Times as played (no repeats in any).
+In `~/Music/RiffRind/Songs` (tabs of mixed quality, user-supplied 2026-12-07). Times as played (no repeats in any).
 
 | Case | Song (track) | Time (s) | Plan |
 |---|---|---|---|

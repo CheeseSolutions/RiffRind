@@ -4,14 +4,14 @@ Branch `m4-effects`. Engine ABI v4.
 
 ## What's there
 
-- **`Fretbuzz.Dsp`**: a new library (AOT-compatible, no dependencies) with the effect base, DSP primitives and 13 built-in effects.
+- **`RiffRind.Dsp`**: a new library (AOT-compatible, no dependencies) with the effect base, DSP primitives and 13 built-in effects.
 - **One serial chain per input**: inputs × gain → chain → stereo mix → master volume/mute.
   - A chain is mono until the first block that `MakesStereo` (chorus, flanger, delay, reverb); after that, every block gets L/R.
   - A mono chain is copied to both outputs.
 - **Pedalboard tab** in the app:
   - add (grouped by category), remove, reorder, bypass and edit each block (log sliders, choice combos, toggles);
   - an input selector when there are several inputs;
-  - factory presets (Clean, Crunch, Lead, Fuzz, Ambient) and user presets, one JSON file each in `~/.config/fretbuzz/presets/`;
+  - factory presets (Clean, Crunch, Lead, Fuzz, Ambient) and user presets, one JSON file each in `~/.config/riffrind/presets/`;
   - each input's chain is saved in `settings.json`.
 - **Probe**:
   - `--chain all|<file>|<json>` installs a chain;
@@ -20,14 +20,14 @@ Branch `m4-effects`. Engine ABI v4.
 ## How it works (ADR 0005)
 
 - **Chain spec.** A `ChainSpec` is JSON: blocks with `Id`, `Type`, `Enabled` and `Params` by id.
-  - `fb_chain_set(input, json, len)` builds a new immutable `Chain` on the control thread and publishes it with one reference write.
+  - `rr_chain_set(input, json, len)` builds a new immutable `Chain` on the control thread and publishes it with one reference write.
   - Blocks whose id and type are unchanged keep their instance, so a delay or reverb tail survives edits and preset changes.
   - Replaced instances are disposed only after the callback generation has advanced. Their delay memory is native, so it is freed then.
-- **Knobs** use `fb_block_param(input, block, param, value)`.
+- **Knobs** use `rr_block_param(input, block, param, value)`.
   - The write is lock free (a volatile target) and the chain is not rebuilt.
   - Continuous parameters ramp linearly per sample, 20 ms by default. Reverb size ramps over 1 s.
   - Delay time crossfades between two read heads over 40 ms, so there is no click and no pitch sweep.
-- **Bypass** (`fb_block_enable`) is a 10 ms crossfade to dry.
+- **Bypass** (`rr_block_enable`) is a 10 ms crossfade to dry.
 - **Discrete parameters** (phaser stages, ping-pong, wah mode, taper) dip to dry, switch, and come back.
 - Effects process in sub-blocks of 32 frames for coefficient updates. The EQ updates its coefficients every 8 samples while a gain or frequency is ramping.
 - **Drive** (overdrive, distortion, fuzz) runs its shaper 4× oversampled. The oversampler is two polyphase IIR halfband stages, designed in code and checked by tests:
@@ -38,7 +38,7 @@ Branch `m4-effects`. Engine ABI v4.
 
 ## Measured
 
-**Tests:** 258 in total, 119 of them in `Fretbuzz.Dsp.Tests`.
+**Tests:** 258 in total, 119 of them in `RiffRind.Dsp.Tests`.
 
 Every effect, every parameter:
 - no allocation while processing, ramping or bypassing;

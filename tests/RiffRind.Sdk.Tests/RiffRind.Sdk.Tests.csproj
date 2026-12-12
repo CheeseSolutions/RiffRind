@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <ProjectReference Include="../../src/RiffRind.Sdk/RiffRind.Sdk.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Sdk.Analyzers/RiffRind.Sdk.Analyzers.csproj" />
+  </ItemGroup>
+</Project>

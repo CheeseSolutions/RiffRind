@@ -6,13 +6,13 @@ Plug in the Real Tone Cable, hear the clean guitar, with the round trip shown an
 
 | Part | Where |
 |---|---|
-| Pass-through kernel: input gain, output volume (ramped per block), meters, clip/late/skipped/xrun counters, callback timing, allocation check | `src/Fretbuzz.Audio/EngineCore.cs` |
-| C ABI types and the backend interface | `src/Fretbuzz.Audio/EngineAbi.cs`, `IAudioBackend.cs` |
-| **PipeWire backend** (ADR 0002): `pw_filter` on PipeWire's RT thread; devices found and linked through the registry; relinks a device that disappears and comes back (USB re-enumeration, seen in S1); software latency read from our ports' `Latency` param | `src/Fretbuzz.Audio.PipeWire` |
-| JACK fallback backend | `src/Fretbuzz.Audio.Jack` |
-| Engine API, used in-process or through the NativeAOT library (ADR 0001) | `src/Fretbuzz.Engine`, `src/Fretbuzz.Engine.Native` |
-| Window: device/channel/buffer selection, gain, meters, health, "switch to a bigger buffer" hint, settings in `~/.config/fretbuzz/settings.json` (ADR 0003) | `src/Fretbuzz.App` |
-| Headless check tool | `tools/Fretbuzz.Probe` |
+| Pass-through kernel: input gain, output volume (ramped per block), meters, clip/late/skipped/xrun counters, callback timing, allocation check | `src/RiffRind.Audio/EngineCore.cs` |
+| C ABI types and the backend interface | `src/RiffRind.Audio/EngineAbi.cs`, `IAudioBackend.cs` |
+| **PipeWire backend** (ADR 0002): `pw_filter` on PipeWire's RT thread; devices found and linked through the registry; relinks a device that disappears and comes back (USB re-enumeration, seen in S1); software latency read from our ports' `Latency` param | `src/RiffRind.Audio.PipeWire` |
+| JACK fallback backend | `src/RiffRind.Audio.Jack` |
+| Engine API, used in-process or through the NativeAOT library (ADR 0001) | `src/RiffRind.Engine`, `src/RiffRind.Engine.Native` |
+| Window: device/channel/buffer selection, gain, meters, health, "switch to a bigger buffer" hint, settings in `~/.config/riffrind/settings.json` (ADR 0003) | `src/RiffRind.App` |
+| Headless check tool | `tools/RiffRind.Probe` |
 | Offsets of the hand-written PipeWire binding vs. the C headers | `tools/pw-offsets.c` |
 
 The default buffer is **64 frames**, following S6 (≈ 7 ms guitar → wired output on the reference machine).
@@ -21,15 +21,15 @@ The default buffer is **64 frames**, following S6 (≈ 7 ms guitar → wired out
 
 ```sh
 scripts/publish-engine.sh                     # NativeAOT engine → artifacts/engine/<rid>/
-dotnet run --project src/Fretbuzz.App         # copies the engine next to the app; falls back to in-process if missing
-dotnet run --project src/Fretbuzz.App -- --in-process   # development: engine shares the app's runtime (GC-exposed)
+dotnet run --project src/RiffRind.App         # copies the engine next to the app; falls back to in-process if missing
+dotnet run --project src/RiffRind.App -- --in-process   # development: engine shares the app's runtime (GC-exposed)
 ```
 
 Headless:
 
 ```sh
-dotnet run --project tools/Fretbuzz.Probe -- --native list
-dotnet run --project tools/Fretbuzz.Probe -- --native --in <input id> --out <output id> --frames 64 --seconds 30 run
+dotnet run --project tools/RiffRind.Probe -- --native list
+dotnet run --project tools/RiffRind.Probe -- --native --in <input id> --out <output id> --frames 64 --seconds 30 run
 ```
 
 ## Health counters (what the window shows)
@@ -56,14 +56,14 @@ dotnet run --project tools/Fretbuzz.Probe -- --native --in <input id> --out <out
 ## Verification (by the user)
 
 1. Plug in the Real Tone Cable and wired headphones/speakers (not HDMI or wireless, so we measure our own part).
-2. `scripts/publish-engine.sh && dotnet run --project src/Fretbuzz.App`
+2. `scripts/publish-engine.sh && dotnet run --project src/RiffRind.App`
 3. Pick **Input** = Rocksmith cable, **Output** = the wired device, **Buffer** = 64. Play: clean guitar, no crackles. Watch **Glitches** stay at 0 for a few minutes. Set the input gain so loud playing peaks around −6 dBFS without CLIP.
 4. Note the **software round trip** in the window.
 5. **Round trip, estimated (decided 2026-11-16: no 3.5 → 6.35 mm adapter, so no electrical loopback):** total ≈ the window's software round trip + the converter/USB latency PipeWire doesn't report. S6 measured that hidden part at **3.1–3.4 ms** for a USB input (ATR2100x) + the onboard analog output, and we assume the Real Tone Cable is similar. At 64 frames that gives ≈ 3.7 + 3.3 ≈ **7 ms**, inside the 10 ms target. If an adapter turns up later, the exact measurement is
-   `dotnet run --project spikes/S2.Backends -c Release -- --backend pipewire --frames 64 --loopback --duration 20 --click 0.05 --in 'Rocksmith' --out '<wired output>'` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `fbprobe` if needed)
+   `dotnet run --project spikes/S2.Backends -c Release -- --backend pipewire --frames 64 --loopback --duration 20 --click 0.05 --in 'Rocksmith' --out '<wired output>'` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `rrprobe` if needed)
    with the headphone output plugged into the cable's guitar plug (output volume low first).
 6. Close and reopen the app: devices, buffer and levels are restored, and it starts on its own.
 
 ## Verified (2026-11-16, by the user)
 
-Real Tone Cable → Fretbuzz (native engine, PipeWire, 64 frames) → wired output: clean guitar, glitch counter stayed at 0, settings restored on relaunch. Round trip estimated at ≈ 7 ms (step 5).
+Real Tone Cable → RiffRind (native engine, PipeWire, 64 frames) → wired output: clean guitar, glitch counter stayed at 0, settings restored on relaunch. Round trip estimated at ≈ 7 ms (step 5).

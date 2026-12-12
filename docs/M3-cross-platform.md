@@ -9,7 +9,7 @@ Branch `m3-cross-platform`. Scope as agreed ("Split M3"):
 
 - **Engine ABI v3:**
   - Up to 4 inputs, each with its own device, channel, gain, meter, clip counter and connection state. All inputs are mixed for now; per-input chains come with M4.
-  - **Taps** replace the single tuner tap: `fb_tap_create`/`fb_tap_destroy`. Each consumer (tuner, later the recorder and note detection) gets its own ring with the signals it wants, frame-interleaved: raw input *k* (before gain, i.e. DI for re-amping) and/or the chain output (before master volume).
+  - **Taps** replace the single tuner tap: `rr_tap_create`/`rr_tap_destroy`. Each consumer (tuner, later the recorder and note detection) gets its own ring with the signals it wants, frame-interleaved: raw input *k* (before gain, i.e. DI for re-amping) and/or the chain output (before master volume).
   - A full ring drops whole blocks, so channels stay aligned. `destroy` waits until no callback is still writing.
   - `EngineConfig.Flags` was the reserved int; it now holds `AllowSharedMode`.
 - **App:**
@@ -19,10 +19,10 @@ Branch `m3-cross-platform`. Scope as agreed ("Split M3"):
   - "Allow shared mode" appears for WASAPI.
   - Settings v2 migrates single-input v1 files; tested on the real settings file, which auto-starts with the cable on `in_1`.
 - **Linux backends:** one port per input, each linked to its own device and channel. JACK does the same.
-- **`DriftCompensator`** (`src/Fretbuzz.Audio`); see ADR 0004 for the design.
+- **`DriftCompensator`** (`src/RiffRind.Audio`); see ADR 0004 for the design.
 - **`SampleCodec`:** int16/24/32, 32-bit with 16/18/20/24 low bits (ASIO), float32/64, planar or interleaved.
-- **`Fretbuzz.Audio.Windows`:** `WasapiBackend` (exclusive and event driven, with optional shared mode, input reconnect, QPC timestamps) and `AsioBackend` (STA driver thread, reset handling, `outputReady`).
-- **`Fretbuzz.Audio.CoreAudio`:** a stub.
+- **`RiffRind.Audio.Windows`:** `WasapiBackend` (exclusive and event driven, with optional shared mode, input reconnect, QPC timestamps) and `AsioBackend` (STA driver thread, reset handling, `outputReady`).
+- **`RiffRind.Audio.CoreAudio`:** a stub.
 - **Probe:**
   - `--backend pipewire|jack|wasapi|asio`;
   - `--in` may be repeated as `device[@channel]`;
@@ -58,9 +58,9 @@ Wine 11 runs WASAPI over PipeWire. Exclusive mode is refused there (`0x8889000E`
 
 You need the .NET 10 SDK and the Visual Studio C++ build tools (NativeAOT needs the MSVC linker). Then:
 
-1. Run `dotnet test Fretbuzz.slnx`: everything should pass.
-2. Publish the engine with `dotnet publish src/Fretbuzz.Engine.Native -c Release -r win-x64 -o artifacts/engine/win-x64`, then build the app with `dotnet build src/Fretbuzz.App`.
-3. List devices with `dotnet run --project tools/Fretbuzz.Probe -- --native --backend wasapi list`. The endpoint ids look like `{0.0.1.00000000}.{...}`.
+1. Run `dotnet test RiffRind.slnx`: everything should pass.
+2. Publish the engine with `dotnet publish src/RiffRind.Engine.Native -c Release -r win-x64 -o artifacts/engine/win-x64`, then build the app with `dotnet build src/RiffRind.App`.
+3. List devices with `dotnet run --project tools/RiffRind.Probe -- --native --backend wasapi list`. The endpoint ids look like `{0.0.1.00000000}.{...}`.
 4. Run a pass-through: `... -- --native --backend wasapi run --in "<cable id>" --out "<output id>" --frames 64 --seconds 30`.
    - Expect `Running`, `xrun 0`, `gc 0 alloc 0`. Report the `lat cap/play` numbers.
    - If it says exclusive mode is disabled: Sound settings > the device > Advanced > allow exclusive control.

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rocksmith 2014 songs into RiffRind.Songs: PSARC packages (manifests, encrypted SNG) and CDLC project XML. Keys come from the user, never from the repository. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Songs.Tests" />
+    <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+    <ProjectReference Include="../RiffRind.Formats.Psarc/RiffRind.Formats.Psarc.csproj" />
+  </ItemGroup>
+</Project>

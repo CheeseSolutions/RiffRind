@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Standard MIDI Files: the reader (what chart formats built on MIDI need: Rock Band's notes.mid) and plain .mid
+       files as songs with keyboard parts (docs/keyboard.md). MIDI devices are not here: this reads files. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Songs.Tests" />
+    <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+  </ItemGroup>
+</Project>

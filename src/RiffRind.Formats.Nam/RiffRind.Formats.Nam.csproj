@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Neural Amp Modeler files (.nam JSON) into RiffRind.Dsp.Nam's model. -->
+  <PropertyGroup>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RiffRind.Dsp/RiffRind.Dsp.csproj" />
+  </ItemGroup>
+</Project>

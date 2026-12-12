@@ -275,7 +275,7 @@ sealed class Matcher(float[] di, IReadOnlyList<ScoreNote> notes, Features target
 
     private static float Limit(string type, string id, float value)
     {
-        var info = Fretbuzz.Dsp.Effects.EffectCatalog.Find(type)!;
+        var info = RiffRind.Dsp.Effects.EffectCatalog.Find(type)!;
         return info.Params[info.IndexOf(id)].Clamp(value);
     }
 

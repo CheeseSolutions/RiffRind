@@ -8,7 +8,7 @@ pedalboards?
 
 | Source of the tone | Works? | Use |
 |---|---|---|
-| The chart's own description (Rocksmith manifests list every pedal, amp, cabinet and rack unit with its knobs) | Yes: 871 of 871 archives, 5154 tones, every one of the 22 684 translated blocks builds | **The default route**, and what a song plays when nothing else was chosen. `RocksmithTones` (in `Fretbuzz.Formats.Rocksmith`), `Track.ToneDefinitions` |
+| The chart's own description (Rocksmith manifests list every pedal, amp, cabinet and rack unit with its knobs) | Yes: 871 of 871 archives, 5154 tones, every one of the 22 684 translated blocks builds | **The default route**, and what a song plays when nothing else was chosen. `RocksmithTones` (in `RiffRind.Formats.Rocksmith`), `Track.ToneDefinitions` |
 | By ear from an **isolated guitar** (a stem, a DI through an unknown rig, a solo intro) | Mostly: gain class, amp family, EQ, compressor, one modulation with its rate, delay time; reverb about half the time | Feasible as a tool: 6-16 s per tone, 60-150 chains tried |
 | By ear from the **full mix** | No. The spectrum can be matched, a wobble is heard but put down to the wrong effect, delays and reverbs are guesses | Only for trimming a known chain's EQ, and even that is doubtful |
 
@@ -86,7 +86,7 @@ both; example 7 is that chain.
 
 ## Library coverage of the chart route
 
-`gear` over `~/Music/Fretbuzz/Songs`: 871 songs, 5154 distinct tones, 22 684 blocks, none invalid. Median 4 blocks
+`gear` over `~/Music/RiffRind/Songs`: 871 songs, 5154 distinct tones, 22 684 blocks, none invalid. Median 4 blocks
 per tone, 90 % up to 6, most 7. By effect: graphic EQ 6590, amp 4767, cabinet 4735, compressor 1919, reverb 710,
 chorus 698, spring 692, EQ 387, acoustic 381, overdrive 371, pitch 212, fuzz 201, wah 183, delay 152, lo-fi 151,
 tape 139, distortion 91, tremolo 66, flanger 63, phaser 57, gate 37, vibe 33, rotary 27, boost 22.
@@ -97,11 +97,11 @@ family, not a match. Amp gain: `10·(knob/100)^0.6`.
 
 ## What to listen to
 
-`~/Music/Fretbuzz/ToneMatch/examples/<n ...>/`: `target.wav` (the hidden chain), `matched.wav` (the found chain on
+`~/Music/RiffRind/ToneMatch/examples/<n ...>/`: `target.wav` (the hidden chain), `matched.wav` (the found chain on
 the matcher's guitar), `matched, on the target's guitar.wav` (the fairest comparison), `dry guitar.wav`,
 `matched.json`, `report.txt`; `summary.txt` in the folder above. Real songs:
-`~/Music/Fretbuzz/ToneMatch/<song - part - tone>/` with `0 recording.wav` to `4 chart tone refined.wav`.
-A `.json` copied into `~/.config/fretbuzz/tones` shows up in the Studio.
+`~/Music/RiffRind/ToneMatch/<song - part - tone>/` with `0 recording.wav` to `4 chart tone refined.wav`.
+A `.json` copied into `~/.config/riffrind/tones` shows up in the Studio.
 
 ```
 dotnet run -c Release --project spikes/S7.ToneMatch -- examples

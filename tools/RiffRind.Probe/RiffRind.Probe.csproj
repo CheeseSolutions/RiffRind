@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless engine check: list devices, run pass-through, print status. Development tool. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- For the native option: the isolated engine next to the tool (Directory.Build.targets). -->
+    <CopyNativeEngine>true</CopyNativeEngine>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Audio.Engine.InProcess/RiffRind.Audio.Engine.InProcess.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+  </ItemGroup>
+</Project>

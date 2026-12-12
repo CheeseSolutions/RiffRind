@@ -1,4 +1,4 @@
-using Fretbuzz.Dsp.Effects;
+using RiffRind.Dsp.Effects;
 
 /// <summary>A block of a chain under test: a built-in effect type and its parameter values (others at their defaults).</summary>
 sealed record Block(string Type, Dictionary<string, float> P)

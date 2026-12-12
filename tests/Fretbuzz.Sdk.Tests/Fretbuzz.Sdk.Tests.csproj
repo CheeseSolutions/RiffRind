@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-    <ProjectReference Include="../../src/Fretbuzz.Sdk/Fretbuzz.Sdk.csproj" />
-    <ProjectReference Include="../../src/Fretbuzz.Sdk.Analyzers/Fretbuzz.Sdk.Analyzers.csproj" />
-  </ItemGroup>
-</Project>

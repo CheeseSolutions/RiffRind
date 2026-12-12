@@ -9,7 +9,7 @@
 
 | Topic | Decision |
 |---|---|
-| Where it lives | **`Fretbuzz.Learn`** (Music + Songs only): the catalog (courses → units → lessons), the steps, figures and exercise charts. Content, no engine and no screen. **AppCore** adds who a lesson is for (`Lessons.ContextOf`: the seat's gear and tuning, the profile's hand), what its views force (`Lessons.Apply`), running an exercise (`LessonRun`) and the progress (`ProgressStore`, `LessonProgress`). **App** draws: `LearnScreen`, `LessonScreen`, `Panels/LessonFigures`. |
+| Where it lives | **`RiffRind.Learn`** (Music + Songs only): the catalog (courses → units → lessons), the steps, figures and exercise charts. Content, no engine and no screen. **AppCore** adds who a lesson is for (`Lessons.ContextOf`: the seat's gear and tuning, the profile's hand), what its views force (`Lessons.Apply`), running an exercise (`LessonRun`) and the progress (`ProgressStore`, `LessonProgress`). **App** draws: `LearnScreen`, `LessonScreen`, `Panels/LessonFigures`. |
 | Lessons are code | A lesson is a C# function of a `LessonBuilder` (user's decision D6): positions, names and charts are worked out from the `LessonContext`, so a lesson is right in drop D, on a 7-string or on a bass. |
 | Words | Every text is a key of the string table. The English words are written next to the lesson that uses them (`LessonBuilder.T`) and collected by building every lesson once per test instrument (`Curriculum.English`); the app adds them to `Strings`. A translation replaces keys. Placeholders (`{low}`, `{s1}`…) are filled per instrument. This is content, so ADR 0011's "words belong to the screens" doesn't apply to it; the screens' own words stay in `Texts`. |
 | Steps | Read (words + a figure that sounds), Watch (the chart played for the player), Try (the chart judged), Tool (an app screen, e.g. the tuner). Quizzes, Listen and Check out join in later milestones. |
@@ -46,13 +46,13 @@ unaware of them. Ranking and the player's progress live in AppCore. A link opens
 
 Technique sounds live in `PartSynth` (D5: one synthesizer). Mistakes are charts, not synth modes, except two flags
 combined into one sound (palm mute + dead note = choked). A lesson try is recorded through the detection's take
-recording (the same WAV + sidecar as `tools/Fretbuzz.Takes` reads) and measured offline by
+recording (the same WAV + sidecar as `tools/RiffRind.Takes` reads) and measured offline by
 `Analysis.Technique.TechniqueMeter`; its numbers are worded in the app, as descriptions with first-guess limits, until
 measured on real takes.
 
 ## Amendment (2026-11-29): reference and harmony
 
-The Reference is built from the same pieces as the lessons (`Fretbuzz.Learn.Reference` makes the figures and sounds,
+The Reference is built from the same pieces as the lessons (`RiffRind.Learn.Reference` makes the figures and sounds,
 the app only draws and plays them), so a lesson's figure and the Reference never disagree. Harmony (`Harmony`) and
 scale shapes (`ScaleShapes`) are worked out, not looked up, like chord fingerings: any tuning gets its boxes and CAGED
 shapes, and a progression is written once as numerals and placed in any key.

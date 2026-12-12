@@ -9,9 +9,9 @@
 
 | Topic | Decision |
 |---|---|
-| Where it lives | As everything else (ADR 0011): **Game decides, Views draw, Render sees GL.** `Fretbuzz.Game/Hands` plans once per track (`ChartData.Fingering`, `Picking`, `Hands`); the view asks for a pose per frame and only places bones. |
+| Where it lives | As everything else (ADR 0011): **Game decides, Views draw, Render sees GL.** `RiffRind.Game/Hands` plans once per track (`ChartData.Fingering`, `Picking`, `Hands`); the view asks for a pose per frame and only places bones. |
 | Fingering | The chart's own fingers and hand positions win where it has them. The rest is a dynamic programme over hand positions, whose candidates are whole holds (the notes struck with the ones still ringing), so chords are held as shapes; a second pass makes the song finger one shape one way (`habits`). |
-| Measured, not judged | `tools/Fretbuzz.Takes --fingering <song> --score` plans a chart blind and reports the agreement with its own fingers; `--motion` counts jumps and crossings. A change to the planner is checked against both. |
+| Measured, not judged | `tools/RiffRind.Takes --fingering <song> --score` plans a chart blind and reports the agreement with its own fingers; `--motion` counts jumps and crossings. A change to the planner is checked against both. |
 | Motion | Per finger a list of holds, turned into a pose by rules of playing (prepare, stay planted, leave with the hand, let go when done). Continuous by construction: nothing in a pose or in the drawing switches, everything eases. |
 | The picture | The player's own view, translated, not mirrored: seen from the player's side through the neck. The fretting hand's palm and thumb are nearest, its fingers go around the highest string's edge and press toward the viewer; the picking hand is beyond the strings too, its pick pointing at the viewer. Both are drawn over the picture. |
 | The look | Procedural, no assets, no dependency: one smooth body per hand (`BodyBatch`, a distance field marched in the fragment shader), bones in millimetres (`HandRig`) with joint limits. Realism of the hand is welcome; scenery is not. |

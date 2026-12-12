@@ -106,7 +106,7 @@ Measure both, write down the numbers, and let the user choose.
 |---|---|
 | A refactor (it must not change behaviour) | `scripts/prove.sh capture before`, then `capture <name>` and `compare <name>`: dump, fingering and keys listings, theory, synth WAV, effect hashes, the drawn hands' check (off-place fingertips 0) and every still (`QUICK=1` leaves the pictures out) |
 | The planner | `Takes --fingering <song> --score` / `--check` on Hurricane and the library sample |
-| Detection | `tests/Fretbuzz.Detection.Tests` against the baseline |
+| Detection | `tests/RiffRind.Detection.Tests` against the baseline |
 
 - Any visible or audible change is listed as one.
 - Anything not heard or not seen by the user is said so.

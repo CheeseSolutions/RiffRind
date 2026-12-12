@@ -28,7 +28,7 @@ A keyboard gear adds no player by itself: a player chooses it as their instrumen
 The window asks for typed characters only while a text field is edited (`GameWindow.TextInput`). It used to ask
 always; an input method that listens can keep held letters to itself, which is the suspected cause of the user's
 report (2026-12-01) that some of the rows' keys didn't hold. **Not reproduced here**: with scripted key events
-(`FRETBUZZ_KEYS=hold:W,hold:Z,...`, a key by its place, kept down) every key holds.
+(`RIFFRIND_KEYS=hold:W,hold:Z,...`, a key by its place, kept down) every key holds.
 
 ## The computer's keys
 
@@ -52,7 +52,7 @@ notes, the Play screen's `V` shortcut is a note too (the view is then chosen in 
 
 ```
 INoteDevice (App: PcKeyboard; later a MIDI port)
-      │ NoteEvent(pitch, velocity, monotonic ns)      Fretbuzz.Music
+      │ NoteEvent(pitch, velocity, monotonic ns)      RiffRind.Music
       ▼
 NoteInput of the seat (AppCore/Keyboard)
       ├─► the engine's note source (at once, from the device's thread)  → KeysVoice → the seat's chain
@@ -129,7 +129,7 @@ gear, which is a guitar's clean chain: choose or make a tone without an amp for 
   the two switches yet).
 - The HUD (section, key, passage, score) is `ChartHud`, shared with the highway.
 
-Stills: `tools/Fretbuzz.Shots [folder] --only keys` (the demo's passages, judged, keys held, waiting, notes hidden,
+Stills: `tools/RiffRind.Shots [folder] --only keys` (the demo's passages, judged, keys held, waiting, notes hidden,
 88 keys, each also as a staff, `staff-*.png`, and the staff as a strip; `keys.html`), and
 `--only keys --song <file> [--track <name>] --at 3,12.5 [--staff]` for a song.
 
@@ -183,7 +183,7 @@ view and the staff's speed, with the preview drawn as chosen (`KeyboardViewSetti
 - Tried with one real file (Mutopia's Bach prelude in C: 549 notes, the hands found, key read as C major) and
   with files written in the tests (format 0 and 1, tempo and signature changes, running status).
 
-`tools/Fretbuzz.Takes --keys <file|demo> [part] [--wav <file> --from s --to s]` lists a song's keyboard parts and
+`tools/RiffRind.Takes --keys <file|demo> [part] [--wav <file> --from s --to s]` lists a song's keyboard parts and
 plays one on the built-in keys into a WAV.
 
 ## Measured and checked
@@ -192,7 +192,7 @@ plays one on the built-in keys into a WAV.
   (including "nothing allocates"), the gear, seating, note routing, the built-in song, the MIDI importer (8), a
   keyboard part judged end to end through `PlayDetection`. All tests of the solution pass.
 - The guitar is unchanged by the shared view pieces: against a capture of the commit before
-  (`~/.cache/fretbuzz/string-forces/after`), the song dump, effect hashes, synth WAV, fingering and theory listings
+  (`~/.cache/riffrind/string-forces/after`), the song dump, effect hashes, synth WAV, fingering and theory listings
   are byte-identical and all highway stills are within tolerance. 56 lesson screenshots differ in one thing, a
   button's focus ring: they match the older capture (`before`), so the mouse was moving during the one compared
   against.

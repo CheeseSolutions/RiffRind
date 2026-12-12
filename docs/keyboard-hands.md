@@ -35,7 +35,7 @@ the thumb.
 The left hand is the mirror image: the same table with the spans' signs turned **[R]**. The paper rounds to whole
 semitones "for simplicity" and names the weakness itself: a semitone is not a distance (E to F is a white key's
 width, C to C♯ about half of it), and a hand has a size. Jacobs (2001) replaced semitones by key distances for that
-reason **[S]**. Fretbuzz keeps the table as the paper gives it and turns it into millimetres through the keys'
+reason **[S]**. RiffRind keeps the table as the paper gives it and turns it into millimetres through the keys'
 places (section 3), scaled by the player's hand size.
 
 ### The paper's twelve rules **[R]**
@@ -59,7 +59,7 @@ Points of difficulty per pair or triple of consecutive notes; the fingering with
     white key and the thumb goes to a black one.
 
 The model is for one-voice fragments; it forbids the same finger on two different consecutive notes and says nothing
-about chords, repeated notes or held notes. What Fretbuzz adds for those is in section 4 and is **[EST]**.
+about chords, repeated notes or held notes. What RiffRind adds for those is in section 4 and is **[EST]**.
 
 ### What statistics say
 
@@ -83,7 +83,7 @@ at 65 % matches the best published model.
 ### The PIG dataset is not used
 
 Its page (beam.kisarazu.ac.jp/research/PianoFingeringDataset, read 2026-12-03) says "Only nonprofit, academic use is
-allowed" and hands the download out after a registration. Fretbuzz is not academic research, and a registration is
+allowed" and hands the download out after a registration. RiffRind is not academic research, and a registration is
 the user's to make, so **the dataset was not downloaded**; the user chose it as the reference before its terms were
 read. (A reader for its files, written from the paper and never run on a real one, was removed in cleanup 5.)
 Measured here instead: the
@@ -114,7 +114,7 @@ An octave spans 164 to 165 mm, a white key is about 23.5 mm wide at its front an
 calls the measure "height"); a black key stands about 12 mm above the white ones **[EST]**. `Music.Keyboard.KeyLayout`
 holds them; the plan and the view both read it.
 
-## 4. The plan (`Fretbuzz.Charts/Keyboard`)
+## 4. The plan (`RiffRind.Charts/Keyboard`)
 
 The plan reads a chart's pitches (`Chart.Sounds`), so any part a keyboard seat plays has hands, a guitar's too.
 `KeyHands.Of(chart)` builds it once per chart, for the hand size of the chart's player (`PlayedBy.Hand`), and hangs
@@ -158,11 +158,11 @@ plays two keys in a row in any major or harmonic minor scale of either hand. The
 own key all through its note, no leaps, never two fingers down on one key, the thumb at its key before it plays,
 nothing allocated.
 
-## 5. The hands in the view (`Fretbuzz.Views/Keyboard`)
+## 5. The hands in the view (`RiffRind.Views/Keyboard`)
 
 `KeyboardView.Hands.cs` and `.Hands.Placement.cs`. The keys are drawn in a real keyboard's proportions now
 (`KeyLayout`'s millimetres: the black keys' fronts 50 mm behind the white keys', 12 mm up, 10 mm of travel; the
-white keys are drawn 94 mm long), so the hand of `Fretbuzz.Body` fits them at 23.5 mm to a white key.
+white keys are drawn 94 mm long), so the hand of `RiffRind.Body` fits them at 23.5 mm to a white key.
 
 - The plan's fingertips are the targets. **`KeyFit`** places the palm for them (`LeastSquares`, as the guitar's
   `FrettingFit`): every finger's tip where its joints get it (`HandSolver.Miss`), the thumb's within its length of
@@ -179,7 +179,7 @@ white keys are drawn 94 mm long), so the hand of `Fretbuzz.Body` fits them at 23
   forearm fading out toward the player; the camera looks a little further down with hands shown.
 - Finger numbers: on every bar where it is struck, and over the pressing fingertips. Notes take their hand's colour
   from the plan (parts without written hands are coloured too).
-- `KeyboardView` is an `IHandProbe` (`ProbeHand` chooses the hand), so `tools/Fretbuzz.Shots --only keys --check`
+- `KeyboardView` is an `IHandProbe` (`ProbeHand` chooses the hand), so `tools/RiffRind.Shots --only keys --check`
   measures it like the guitar's hand.
 - Options: `Hands`, `HandSize`, `FingerNumbers`; settings `KeyboardViewSettings.GhostHands` / `FingerNumbers` (on
   by default); the hand size is the profile's (`Profile.Hand`, shared with the guitar). The page:
@@ -191,7 +191,7 @@ white keys are drawn 94 mm long), so the hand of `Fretbuzz.Body` fits them at 23
 Nothing here was heard or played; the hands were looked at in stills only.
 
 **The plan against written fingers.** Eight fingered public-domain scores (github.com/musetrainer/library, "Public
-domain MusicXML files"; in `~/Music/Fretbuzz/Songs/Keyboard`, not in the repo; listed in
+domain MusicXML files"; in `~/Music/RiffRind/Songs/Keyboard`, not in the repo; listed in
 `tools/keys-fingering-sample.txt`), planned without their fingers:
 
 | | Notes with a written finger | The plan gives the same |
@@ -223,7 +223,7 @@ struck right after a leap). The many passages out of shape on real pieces are mo
 the hand (a sixth between thumb and index, which the paper's table calls comfortable): the drawn hand does not
 open that far, so the thumb is put on its key out of shape.
 
-**The guitar is unchanged**: `~/.cache/fretbuzz/keyboard-hands/compare.sh after`: song dump, effect hashes, synth
+**The guitar is unchanged**: `~/.cache/riffrind/keyboard-hands/compare.sh after`: song dump, effect hashes, synth
 WAV, fingering score and check, theory listing the same; the 240 guitar stills pixel-identical. The 301 lesson
 stills differ by the focus highlight of one button when all lessons are shot in one run; the build from before
 this work shows the same difference on this machine today, and a unit shot by itself is pixel-identical with
@@ -290,7 +290,7 @@ Music with white keys only is unchanged. **Seen in two stills (13.9 and 14.35 s)
   joints (tried: the palm then compromises and both fingertips leave their keys, so it was taken out again), or the
   reach table should be the drawn hand's.
 - A thumb that plays on its side edge: the thumb is brought to its key with `HandSolver.Oppose`, as it is brought
-  to a guitar's neck. No new solver in `Fretbuzz.Body`.
+  to a guitar's neck. No new solver in `RiffRind.Body`.
 - Not lifted from the guitar: the palm's catch-up and the palm samples' ring (both written again in
   `KeyboardView`), `HandPlacement.Emit` (the keyboard forces more than the index and calls `HandBody.Emit`).
 - No `KeyboardChart`, no `KeyHandIntent`, no separate lint class (section 4).

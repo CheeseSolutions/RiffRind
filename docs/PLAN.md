@@ -1,4 +1,4 @@
-# Fretbuzz — Plan & Milestones
+# RiffRind — Plan & Milestones
 
 Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) and M2 (tuner) merged 2026-11-16, see [M1-passthrough.md](M1-passthrough.md) and [M2-tuner.md](M2-tuner.md).
 
@@ -11,7 +11,7 @@ Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11
 | Platforms | Linux, Windows, macOS | Three audio backends behind one abstraction |
 | Runtime | .NET 10, **CoreCLR (JIT + ReadyToRun)**, not full NativeAOT | Needed so C# effect plugins can load at runtime. The DSP core may still become native/AOT if spike S1 says so |
 | DSP placement | **Isolated NativeAOT engine library** (option B), decided by S1 | [ADR 0001](adr/0001-isolated-nativeaot-audio-engine.md). The same engine source also runs in-process for development |
-| UI / rendering | Custom: SDL3 + OpenGL 3.3 + own renderer (S5, ADR 0010) | The app's own UI layer on it (`Fretbuzz.Ui`, ADR 0012). Dear ImGui was the developer UI from M1 ([ADR 0003](adr/0003-dev-ui-silk-imgui.md)) until P1, when the developer window was removed |
+| UI / rendering | Custom: SDL3 + OpenGL 3.3 + own renderer (S5, ADR 0010) | The app's own UI layer on it (`RiffRind.Ui`, ADR 0012). Dear ImGui was the developer UI from M1 ([ADR 0003](adr/0003-dev-ui-silk-imgui.md)) until P1, when the developer window was removed |
 | Effect API | C# plugins (AssemblyLoadContext, hot reload) | Plugins run on the audio thread, so the SDK must make zero allocation easy and detectable |
 | Songs | Import Rocksmith CDLC (PSARC), Guitar Pro / MusicXML, RB3 Pro Guitar MIDI | Everything normalizes into one in-memory song model; an on-disk native format is deferred |
 | Instruments | 6-string, 7/8-string, bass 4/5-string, left-handed views | String count and tuning are data, never constants. Pitch detection must go down to ~31 Hz (low B on bass) |
@@ -35,7 +35,7 @@ Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11
 ## 3. Architecture (proposed)
 
 ```
-┌──────────────────────────── Fretbuzz process (CoreCLR) ─────────────────────────────┐
+┌──────────────────────────── RiffRind process (CoreCLR) ─────────────────────────────┐
 │                                                                                      │
 │  UI / Game thread(s)              Control plane                Audio RT thread       │
 │  ┌──────────────┐   commands   ┌──────────────────┐  lock-free  ┌──────────────────┐ │
@@ -143,12 +143,12 @@ Phase 1 — **guitarist's audio stack**
 |---|---|---|---|
 | M0 | Repo & spikes | Solution layout, CI (build + tests on 3 OSes via GitHub Actions if hosted), S1/S2/S6 | Spike reports with numbers |
 | M1 | Pass-through | Audio engine core, backend abstraction, Linux backend, device/buffer selection, input gain, meters, xrun counter, minimal ImGui window, settings persistence | Plug in the Real Tone Cable, hear the clean guitar, measured round trip ≤ 10 ms (wired) |
-| M2 | Tuner | MPM/YIN tuner on the analysis thread, strobe + needle views, tuning presets (standard, drop, open, half-step down, 7/8-string, bass 4/5) + custom tunings, reference A=440 adjustable | Tune by ear with Fretbuzz, cross-check with another tuner (±1 cent) |
+| M2 | Tuner | MPM/YIN tuner on the analysis thread, strobe + needle views, tuning presets (standard, drop, open, half-step down, 7/8-string, bass 4/5) + custom tunings, reference A=440 adjustable | Tune by ear with RiffRind, cross-check with another tuner (±1 cent) |
 | M3 | Cross-platform audio | WASAPI exclusive + ASIO (Windows), CoreAudio stub (macOS: compiles, unverified), our own drift-compensating resampler for split-device setups, N-input engine | Pass-through + tuner work on Windows; no drift glitches over 1 h. *Merged 2026-11-16 with the Linux parts verified; Windows verification postponed (see §9c)* |
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking. *Merged 2026-11-16, verified by the user* |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
-| M6 | Plugin API | `Fretbuzz.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
+| M6 | Plugin API | `RiffRind.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
 | M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset. *Merged 2026-11-16, verified by the user with real plugins: in-engine, no added latency, see ADR 0008 and `docs/M6b-native-plugins.md`* |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
@@ -168,8 +168,8 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 
 | A | Name | Scope | Verification (by you) |
 |---|---|---|---|
-| A1 | Application layer | `Fretbuzz.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Merged 2026-11-19, checked by the user, see [A1-app-core.md](A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
-| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `Fretbuzz.Render`; `Fretbuzz.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery. *Merged 2026-11-19, checked by the user, see [A2-render-ui.md](A2-render-ui.md)* | The gallery works with keyboard only and with mouse only |
+| A1 | Application layer | `RiffRind.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Merged 2026-11-19, checked by the user, see [A1-app-core.md](A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
+| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `RiffRind.Render`; `RiffRind.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery. *Merged 2026-11-19, checked by the user, see [A2-render-ui.md](A2-render-ui.md)* | The gallery works with keyboard only and with mouse only |
 | A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures. *Merged 2026-11-19, checked by the user, see [A3-shell.md](A3-shell.md)* | Start → pick a song → play → pause → back, without the overlay |
 | A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen. *Merged 2026-11-19, see [A4-guitar-nav.md](A4-guitar-nav.md) and ADR 0013* | The A3 path with the guitar only; few false triggers while noodling |
 | A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders. *Merged 2026-11-19, see [A5-first-run.md](A5-first-run.md)* | From a fresh configuration folder to playing a song |
@@ -189,32 +189,32 @@ Risks noted in the plan:
 
 Responsibilities and dependencies: ADR 0011.
 ```
-fretbuzz/
+riffrind/
   docs/                 plan, spike reports, ADRs (one per big decision)
-  src/                  (flat on disk; Fretbuzz.slnx groups them: Audio, Music, Formats, App)
-    Fretbuzz.Music/            notes, theory, instruments; Guitar/: tunings, fingerings, shapes
-    Fretbuzz.Songs/            song model (ADR 0009), library, added music; Guitar/: parts on strings and frets
-    Fretbuzz.Songs.Alignment/  a chart found in a recording
-    Fretbuzz.Charts/           what a chart means: groups, theory, detection plan; Guitar/: fingering, hands
-    Fretbuzz.Play/             a song being played: session, playback, judging, results, takes
-    Fretbuzz.Synth/            a part's sound, clicks, the test chime
-    Fretbuzz.Learn/            lessons (ADR 0018)
-    Fretbuzz.Formats.*/        one project per file format: Wav, Nam, Vorbis, Wem, Mp3, Aac, Psarc, Rocksmith, GuitarPro, Rb3
-    Fretbuzz.Audio.Files/      audio sources, readers, sinks, decoders
-    Fretbuzz.Dsp/              effects, primitives, resampling, FFT/convolution, NAM model + WaveNet
-    Fretbuzz.Audio.Engine/     the real-time engine's contract: C ABI (.Abi), IEngine, native loader, chain specs
-    Fretbuzz.Audio.Engine.Core/  real-time kernel, chain building; .InProcess/ and .Native/ (NativeAOT) wrap it
-    Fretbuzz.Audio.Devices/    device layer (IAudioBackend) + .PipeWire/ .Jack/ .Windows/ .CoreAudio/
-    Fretbuzz.Audio.PluginFormats/  CLAP + VST3 inside the engine (ADR 0008)
-    Fretbuzz.Analysis/         pitch, onset, detection, take recording
-    Fretbuzz.Sdk/              public plugin API (+ .Sdk.Analyzers: FB0001)
-    Fretbuzz.Plugins/          plugin host: loading, hot reload, isolated worker (ADR 0007)
-    Fretbuzz.Render/ .Ui/ .Views/  SDL3 + OpenGL renderer, own UI layer (ADR 0012), views of a chart
-    Fretbuzz.AppCore/          the application without a screen: settings, seats, engine session, tones, instruments
-    Fretbuzz.App/              composition root + screens
+  src/                  (flat on disk; RiffRind.slnx groups them: Audio, Music, Formats, App)
+    RiffRind.Music/            notes, theory, instruments; Guitar/: tunings, fingerings, shapes
+    RiffRind.Songs/            song model (ADR 0009), library, added music; Guitar/: parts on strings and frets
+    RiffRind.Songs.Alignment/  a chart found in a recording
+    RiffRind.Charts/           what a chart means: groups, theory, detection plan; Guitar/: fingering, hands
+    RiffRind.Play/             a song being played: session, playback, judging, results, takes
+    RiffRind.Synth/            a part's sound, clicks, the test chime
+    RiffRind.Learn/            lessons (ADR 0018)
+    RiffRind.Formats.*/        one project per file format: Wav, Nam, Vorbis, Wem, Mp3, Aac, Psarc, Rocksmith, GuitarPro, Rb3
+    RiffRind.Audio.Files/      audio sources, readers, sinks, decoders
+    RiffRind.Dsp/              effects, primitives, resampling, FFT/convolution, NAM model + WaveNet
+    RiffRind.Audio.Engine/     the real-time engine's contract: C ABI (.Abi), IEngine, native loader, chain specs
+    RiffRind.Audio.Engine.Core/  real-time kernel, chain building; .InProcess/ and .Native/ (NativeAOT) wrap it
+    RiffRind.Audio.Devices/    device layer (IAudioBackend) + .PipeWire/ .Jack/ .Windows/ .CoreAudio/
+    RiffRind.Audio.PluginFormats/  CLAP + VST3 inside the engine (ADR 0008)
+    RiffRind.Analysis/         pitch, onset, detection, take recording
+    RiffRind.Sdk/              public plugin API (+ .Sdk.Analyzers: RR0001)
+    RiffRind.Plugins/          plugin host: loading, hot reload, isolated worker (ADR 0007)
+    RiffRind.Render/ .Ui/ .Views/  SDL3 + OpenGL renderer, own UI layer (ADR 0012), views of a chart
+    RiffRind.AppCore/          the application without a screen: settings, seats, engine session, tones, instruments
+    RiffRind.App/              composition root + screens
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh
-  templates/            dotnet new fretbuzz-plugin
+  templates/            dotnet new riffrind-plugin
   spikes/               throwaway code, kept for the record
   tests/                one project per source project; Shared/: the test-only instrument (ADR 0019)
 ```

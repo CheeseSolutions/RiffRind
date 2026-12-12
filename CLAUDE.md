@@ -1,4 +1,4 @@
-# Fretbuzz
+# RiffRind
 
 Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PLAN.md` first.** It holds every agreed decision, the architecture, the spikes (S1–S6) and the milestones (M0–M13).
 
@@ -58,22 +58,22 @@ Frets are drawn at a real neck's spacing by default. No backwards compatibility 
 **After a change, prove it** (`docs/code-quality.md` §8): `scripts/prove.sh capture <name>` then
 `scripts/prove.sh compare <name> [against]` (dump, fingering and keyboard listings, hand checks, effect hashes, 552
 stills; `QUICK=1` skips pictures and hand checks). And by subject:
-- Detection: `tests/Fretbuzz.Detection.Tests` (`FRETBUZZ_UPDATE_BASELINE=1` after a deliberate change, commit the baseline).
-- Fingering: `tools/Fretbuzz.Takes --fingering --sample tools/fingering-sample.txt --score`, `--lint`, `--check`, `--motion`, `--holds`, `--load`.
-- Hands: `tools/Fretbuzz.Shots --only anatomy|frets|hands|facing|keys|learn`, `--song <file> --check` (out of shape,
+- Detection: `tests/RiffRind.Detection.Tests` (`RIFFRIND_UPDATE_BASELINE=1` after a deliberate change, commit the baseline).
+- Fingering: `tools/RiffRind.Takes --fingering --sample tools/fingering-sample.txt --score`, `--lint`, `--check`, `--motion`, `--holds`, `--load`.
+- Hands: `tools/RiffRind.Shots --only anatomy|frets|hands|facing|keys|learn`, `--song <file> --check` (out of shape,
   **off-fret must stay 0**, jerks, twitches, snaps), `--flicks`, `--at t1,t2`, `--jumps` (a frame's cost after a step in the song: no frame far above one of the song playing on). Look at small barres in stills
   (`--song <Hurricane> --at 171.55,173.78`), and at the user's exact moment before calling a hand fault fixed.
-- Keyboard: `tools/Fretbuzz.Takes --keys <file|demo> --fingering [--list] [--score] [--lint]`, `--keys --sample tools/keys-fingering-sample.txt --fingering`.
-- Screens: `FRETBUZZ_SCREENSHOT=<file>` (writes a PPM) with `--screen <name>` and `--config <scratch folder>`;
-  `FRETBUZZ_KEYS=down,enter` scripts keys (it can change the scratch configuration).
+- Keyboard: `tools/RiffRind.Takes --keys <file|demo> --fingering [--list] [--score] [--lint]`, `--keys --sample tools/keys-fingering-sample.txt --fingering`.
+- Screens: `RIFFRIND_SCREENSHOT=<file>` (writes a PPM) with `--screen <name>` and `--config <scratch folder>`;
+  `RIFFRIND_KEYS=down,enter` scripts keys (it can change the scratch configuration).
 
 **Gotchas:**
 - The user runs 128 frames (64 crackles when the USB input drives the PipeWire graph).
 - Release GL objects before the window (`ReleaseGraphics`). Settings records use `set`, not `init`.
 - NativeAOT links with gcc; the ILCompiler pack is pinned to 10.0.15 (`Directory.Build.targets`). Unsafe code is opt-in per project.
-- Windows code can be smoke-tested under Wine 11: publish `tools/Fretbuzz.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared`.
+- Windows code can be smoke-tested under Wine 11: publish `tools/RiffRind.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared`.
 - Flaky in the parallel run of all tests (pass alone): `EffectTests.Processing_does_not_allocate`, `OpenStringDetectorTests.Nothing_allocates_while_listening`, `AlphaTabTests.Guitar_pro_7_files_import_the_same`.
-- Test data outside the repo: `~/Music/Fretbuzz/Songs` (~875 Rocksmith `.psarc`, Guitar Pro files, `Keyboard/`), GuitarSet in `~/.cache/fretbuzz/datasets/guitarset`.
+- Test data outside the repo: `~/Music/RiffRind/Songs` (~875 Rocksmith `.psarc`, Guitar Pro files, `Keyboard/`), GuitarSet in `~/.cache/riffrind/datasets/guitarset`.
 
 **Open, to remind the user of:** the Windows verification (at the packaging milestone); nothing since Effects 2 was
 heard by ear (effects, synth, Learn sounds, the keyboard's voice); the picking hand, fingerstyle and the classical

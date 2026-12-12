@@ -22,7 +22,7 @@ package below is one commit. Nothing here changes what the player sees or hears,
 
 ## 2. The views only draw
 
-- `Fretbuzz.Views` no longer references `Fretbuzz.Ui`. The views take a `ViewOptions` (drawing terms: note speed,
+- `RiffRind.Views` no longer references `RiffRind.Ui`. The views take a `ViewOptions` (drawing terms: note speed,
   left-handed, theory labels on or off, numerals, the string colours as a function, the words they write). The
   player's `ViewSettings` (with `ViewMode` and `TheoryLabels`) moved from `Game` to `AppCore`, where profiles keep it;
   `ChartViewsPanel` (App) turns one into the other when the profile changes and splits a view between highway and
@@ -97,7 +97,7 @@ package below is one commit. Nothing here changes what the player sees or hears,
 
 ## 5. The engine contract, split
 
-- `Fretbuzz.Engine.Abi` (new): ABI structs, `Monotonic`, `Futex`, `NativeFloatRing`, `SongStream`, `PluginBridge`. `Audio` and `Analysis` depend on it instead of the host API.
+- `RiffRind.Engine.Abi` (new): ABI structs, `Monotonic`, `Futex`, `NativeFloatRing`, `SongStream`, `PluginBridge`. `Audio` and `Analysis` depend on it instead of the host API.
 - `IEngine` = `IEngineControl` + `IEngineStreams` + `IEngineChains` + `IEnginePluginBridges` + `IEngineNativePlugins`; consumers take their role.
 - Owning handles: `EngineFeed` (`OpenFeed`, used by `PartAudition`) and `EngineSongStream` (`OpenSongStream`, used by `SongSession`), like `EngineTap`.
 - Stable block positions: `MissingBlock` stands in for a block the engine can't build. The plugin hosts send a missing plugin's block without wiring instead of dropping it. `ToneEditor.EngineIndex`/`InEngine` are gone.
@@ -106,25 +106,25 @@ package below is one commit. Nothing here changes what the player sees or hears,
 - `IAudioBackend.GetStatus(frames, rate)` → `BackendStatus`, merged by `EngineApi.GetStatus`.
 - Checked:
   - all tests
-  - `fbbench effects`
+  - `rrbench effects`
   - `scripts/publish-engine.sh` (NativeAOT)
-  - `Fretbuzz.Probe run --native` muted on the Real Tone Cable: running, input and output connected, latencies as before
+  - `RiffRind.Probe run --native` muted on the Real Tone Cable: running, input and output connected, latencies as before
   - the Windows probe under Wine (WASAPI shared): running, connected
   - **Not checked by ear.**
 
 ## 6. Audio I/O, composed
 
-- `Fretbuzz.Audio.Sources` (new): `IAudioSource`, `IAudioReader` (+ `ReadAll`, `ReadMono`, one mono mixdown instead of two), `IAudioSink`, `AudioFormat`, `AudioDecoders`. `Dsp` and the format projects depend on it; the formats no longer pull in the DSP.
+- `RiffRind.Audio.Sources` (new): `IAudioSource`, `IAudioReader` (+ `ReadAll`, `ReadMono`, one mono mixdown instead of two), `IAudioSink`, `AudioFormat`, `AudioDecoders`. `Dsp` and the format projects depend on it; the formats no longer pull in the DSP.
 - Each format offers an `AudioFormat` (`WavFormat`, `VorbisFormat`, `Mp3Format`, `AacFormat`, `WemFormat`; Wem → Vorbis).
-- `Fretbuzz.Formats.All` (new): `StandardFormats.Songs(keysPath)` and `StandardFormats.Audio`, used by the app, the Sync and Takes tools and the tests (the song format list was in three places).
+- `RiffRind.Formats.All` (new): `StandardFormats.Songs(keysPath)` and `StandardFormats.Audio`, used by the app, the Sync and Takes tools and the tests (the song format list was in three places).
 - `SongAudioDecoder` is gone. `SongSession` is given the decoders (`SongSession.Decoders`, `Open(SongAudio)`), and `SongSyncEditor.AudioFormats` is what a user can pick. Game drops four format references.
 - Analysis writes no files: `TakePlan.Create(mode, inputs, rate)` → tracks; `TakeRecorder(tap, plan, open, rate)`; `WavWriter.InFolder(folder, prefix, rate)` names the files; `LiveDetector.StartRecording(rate => sink)`. Takes: `AppHost.StartTake(detection)` names the file in the recording folder, and `PlayDetection.StartTake(path)` records it. `ISessionSettings.RecordingFolder` is gone. Both writers now report a full file (the detector kept quiet before) and keep the take's alignment.
 - `TapLoop` (Analysis): one read/hand-on/sleep loop for the tuner, the detector and the recorder (three copies before).
-- `Fretbuzz.Songs.Audio` (new): `PartSynth`, `AudioAligner`, `AudioFeatures`; the aligner's private `Onset` is `ChartOnset`, and Views' `TabMarks.Onset` is `MarkGroup` (both shadowed `Game.Onset`). `Track.AttackPitch`/`HarmonicInterval` moved from `DetectionPlan` to Songs. `TestSound` stays in `Game/Playback` with the other sources played through the session.
+- `RiffRind.Songs.Audio` (new): `PartSynth`, `AudioAligner`, `AudioFeatures`; the aligner's private `Onset` is `ChartOnset`, and Views' `TabMarks.Onset` is `MarkGroup` (both shadowed `Game.Onset`). `Track.AttackPitch`/`HarmonicInterval` moved from `DetectionPlan` to Songs. `TestSound` stays in `Game/Playback` with the other sources played through the session.
 - Checked:
   - all tests, Detection.Tests included (unchanged against the baseline)
   - the NativeAOT engine publish
-  - `Fretbuzz.Probe --native --record`: DI + Processed files named as before
+  - `RiffRind.Probe --native --record`: DI + Processed files named as before
 
 ## 7. One of each
 
@@ -147,10 +147,10 @@ package below is one commit. Nothing here changes what the player sees or hears,
 
 ## 8. Names and structure
 
-- **`Gui`.** `Fretbuzz.Ui.Ui` was named after its namespace (ADR 0011 principle 5), so the screens wrote `Ui.Ui`.
+- **`Gui`.** `RiffRind.Ui.Ui` was named after its namespace (ADR 0011 principle 5), so the screens wrote `Ui.Ui`.
 - **App folders.**
   - `Screens/` has the screens, one per file (`TunerScreen.cs` held five types; `TuneUpScreen` and `TuningEditScreen` have their own files now).
-  - `Panels/` has what screens share: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel` (was in `MainMenuScreen.cs`) and `TunerPanel`. Its namespace is `Fretbuzz.App.Panels`.
+  - `Panels/` has what screens share: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel` (was in `MainMenuScreen.cs`) and `TunerPanel`. Its namespace is `RiffRind.App.Panels`.
 - **Shell names.**
   - `ShellApp` → `AppWindow` (the window and its loop).
   - `Shell` → `FileManager` (`OpenFolder`).

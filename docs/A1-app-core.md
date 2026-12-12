@@ -4,18 +4,18 @@ Branch `a1-app-core`, 2026-11-18. First milestone of the app shell (ADR 0012). N
 
 ## What it does
 
-- New project `Fretbuzz.AppCore`: `AppPaths`, `MachineSettings`, `PlayerProfile`, `SettingsStore`, `PresetStore`,
+- New project `RiffRind.AppCore`: `AppPaths`, `MachineSettings`, `PlayerProfile`, `SettingsStore`, `PresetStore`,
   `EngineSession`, `ToneService`, `AppHost` (see ADR 0012 for what each is).
 - The developer UI is re-hosted on it: every panel takes an `AppHost`.
 - Settings are split into `machine.json` and `profiles/player1.json` (one per input). Your `settings.json` is read
   once and left untouched.
-- `fretbuzz --config <folder>` replaces `--settings <file>`: the whole configuration folder moves, not one file.
+- `riffrind --config <folder>` replaces `--settings <file>`: the whole configuration folder moves, not one file.
 
 ## Checked here
 
-- 436 tests, all passing (19 new in `Fretbuzz.AppCore.Tests`: settings round trips, migration of version 1 and 2 files,
+- 436 tests, all passing (19 new in `RiffRind.AppCore.Tests`: settings round trips, migration of version 1 and 2 files,
   repair of hand-edited files, a player per input, the engine session against a fake engine, presets).
-  `Fretbuzz.App.Tests` is gone: what it tested moved to AppCore.
+  `RiffRind.App.Tests` is gone: what it tested moved to AppCore.
 - With a copy of the real settings in a scratch configuration folder: the Play, Pedalboard and Audio tabs are
   byte-identical to screenshots taken before A1 (in-process and native engine).
 

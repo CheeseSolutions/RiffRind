@@ -6,7 +6,7 @@ mainstream rock and metal use that were missing, a Leslie above all. Continues [
 ## How they were chosen
 
 By what the song library asks for. The Rocksmith charts list their gear, so the 871 archives in
-`~/Music/Fretbuzz/Songs` were tallied by gear piece (songs using it at least once):
+`~/Music/RiffRind/Songs` were tallied by gear piece (songs using it at least once):
 
 | Gear in the charts | Songs | Was there? | Now |
 |---|---|---|---|
@@ -27,9 +27,9 @@ octave fuzz. None is used by more than a handful of songs.
 
 ## The effects
 
-All in `Fretbuzz.Dsp/Effects`, registered in `EffectCatalog`, no allocation or locking in `Process`, covered by the
+All in `RiffRind.Dsp/Effects`, registered in `EffectCatalog`, no allocation or locking in `Process`, covered by the
 catalog-wide tests (no allocation, finite, no click on a parameter jump, bypass). Numbers from
-`tests/Fretbuzz.Dsp.Tests/NewEffectTests.cs`.
+`tests/RiffRind.Dsp.Tests/NewEffectTests.cs`.
 
 | Effect | What it models | Measured |
 |---|---|---|
@@ -57,4 +57,4 @@ They exist so that a chart's tone can play out of the box (see [S7](spikes/S7-to
 3. **Spring reverb**, drip up: the "boing" on a muted pick attack.
 4. **Pitch** at +12 with mix 50 %: an octave on top, chords stay recognisable; −12 for single notes.
 5. **Amp** + **Cabinet** with no model loaded: each voice from clean to high gain, no fizz at the top.
-6. The example chains under `~/Music/Fretbuzz/ToneMatch/examples` use all of the above.
+6. The example chains under `~/Music/RiffRind/ToneMatch/examples` use all of the above.

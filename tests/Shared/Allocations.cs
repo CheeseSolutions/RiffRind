@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace Fretbuzz.Tests;
+namespace RiffRind.Tests;
 
 /// <summary>Checks the rule that code on the audio thread, or drawing a frame, allocates nothing.</summary>
 public static class Allocations

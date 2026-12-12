@@ -1,6 +1,6 @@
-using Fretbuzz.Songs.Guitar;
-using Fretbuzz.Dsp.Spectral;
-using Fretbuzz.Songs;
+using RiffRind.Songs.Guitar;
+using RiffRind.Dsp.Spectral;
+using RiffRind.Songs;
 
 /// <summary>A charted note within the excerpt: when it starts and stops (seconds from the excerpt's start) and its pitch.</summary>
 /// <param name="Stopped">It ends because another note is fretted on its string: from there on the dry string is silent at this pitch.</param>

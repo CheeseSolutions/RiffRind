@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Off-audio-thread consumers of the engine's taps (ADR 0001 §4): pitch and tuner, note detection, timing calibration, take recording. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Analysis.Tests" />
+    <ProjectReference Include="../RiffRind.Music/RiffRind.Music.csproj" />
+    <ProjectReference Include="../RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Engine.Abi/RiffRind.Audio.Engine.Abi.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Files/RiffRind.Audio.Files.csproj" />
+  </ItemGroup>
+</Project>

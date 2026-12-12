@@ -1,19 +1,19 @@
 # ADR 0011: Project structure: domains, formats and the engine contract
 
 - Status: accepted (2026-11-18, merged into `main`)
-- Context: the cleanup before the real application. The first eight milestones grew projects by feature: `Fretbuzz.Dsp` read WAV and NAM files, `Fretbuzz.Songs` decoded audio and played songs, `Fretbuzz.Audio` held the engine core and the device backends, and `Fretbuzz.Views` held the game logic.
+- Context: the cleanup before the real application. The first eight milestones grew projects by feature: `RiffRind.Dsp` read WAV and NAM files, `RiffRind.Songs` decoded audio and played songs, `RiffRind.Audio` held the engine core and the device backends, and `RiffRind.Views` held the game logic.
 
 ## Principles
 
 1. **A domain owns a format-agnostic model. File formats translate into it and live outside it.**
-   - A significant format gets its own small project, `Fretbuzz.Formats.<Name>`.
+   - A significant format gets its own small project, `RiffRind.Formats.<Name>`.
    - The format depends on the domain it produces (NAM → `Dsp.Nam.NamModel`, Rocksmith → `Songs.Song`). The domain never depends on the format.
 2. **Composition happens at the edge.**
    - The song library takes the formats it offers as `ISongFormat`s.
    - The engine core decides how a block's file becomes prepared data (`ChainBuilder`). Effects only receive that prepared data.
 3. **Contract and implementation are separate.**
-   - Hosts (the app, tools, plugins) talk to `Fretbuzz.Engine`: the C ABI vocabulary, `IEngine`, the native loader and shared memory types.
-   - The real-time core (`Fretbuzz.Engine.Core`) is reached only through `Fretbuzz.Engine.InProcess` or the NativeAOT library.
+   - Hosts (the app, tools, plugins) talk to `RiffRind.Engine`: the C ABI vocabulary, `IEngine`, the native loader and shared memory types.
+   - The real-time core (`RiffRind.Engine.Core`) is reached only through `RiffRind.Engine.InProcess` or the NativeAOT library.
 4. **Layer only when there is a reason.** A new project needs one of these:
    - a different dependency set: NVorbis, alphaTab, the engine runtime;
    - a different consumer: the NativeAOT engine must not pull in songs or UI;
@@ -44,14 +44,14 @@
 | `Formats.Midi` | Standard MIDI Files: the reader, and `.mid` files as songs with keyboard parts (`MidiImporter`) | Songs |
 | `Formats.Rb3` | RB3 Pro Guitar MIDI | Songs, Formats.Midi |
 | `Formats.All` | What the app and the tools read (`StandardFormats`: song formats, audio decoders); only programs reference it | every format |
-| `Audio.Engine.Abi` | The engine's vocabulary (namespace `Fretbuzz.Audio.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
+| `Audio.Engine.Abi` | The engine's vocabulary (namespace `RiffRind.Audio.Engine`): ABI structs, `Monotonic`, `Futex`, the shared memory (`NativeFloatRing`, `SongStream`, plugin bridges) | – |
 | `Audio.Engine` | The real-time audio engine's contract: `IEngine` and its roles (+ `EngineTap`/`EngineFeed`/`EngineSongStream`), `NativeEngine`, `ChainSpec`/`BlockSpec`, native plugin control records | Audio.Engine.Abi |
 | `Audio.Devices` | Device layer: `IAudioBackend` (+ `BackendStatus`), `IAudioCallback`, `SampleCodec`, `DriftCompensator` | Audio.Engine.Abi, Dsp |
 | `Audio.Devices.PipeWire` / `.Jack` / `.Windows` / `.CoreAudio` | Backends | Audio.Devices |
 | `Audio.PluginFormats` | CLAP and VST3 loading inside the engine (no engine knowledge, no JSON) | – |
 | `Audio.Engine.Core` | The audio-thread kernel (`EngineCore`), `EngineApi`, `ChainBuilder`, `NativeControl`, plugin/native blocks | Audio.Engine, Audio.Devices + backends, Dsp, Audio.PluginFormats, Formats.Nam, Formats.Wav |
 | `Audio.Engine.InProcess` | `IEngine` over `Audio.Engine.Core` in the host process | Audio.Engine.Core |
-| `Audio.Engine.Native` | NativeAOT `fb_*` exports (the library is still `fretbuzz_engine`) | Audio.Engine.Core |
+| `Audio.Engine.Native` | NativeAOT `fb_*` exports (the library is still `riffrind_engine`) | Audio.Engine.Core |
 | `Analysis` | Off-audio-thread analysis: tuner, pitch, onsets, note detection, take recording (tap consumers on one `TapLoop`; they write into sinks they are given); `Guitar/`: `GuitarProfile`, plucks, open strings, the technique meter | Music, Dsp, Audio.Engine.Abi, Audio.Files |
 | `Sdk` (+ `.Analyzers`) | Public C# plugin API; stable, so it shares no types with Dsp | – |
 | `Plugins` | Host side of chains (`ChainHost`): C# plugin host (ALCs, hot reload, worker), native plugin host and catalog | Sdk, Audio.Engine |
@@ -106,8 +106,8 @@ A review of the whole code base against this ADR. What it changed:
 
 Left as they are, on purpose:
 
-- The DSP's buffers stay in native memory: chains, NAM models and IRs are built inside the engine runtime whenever the player changes a tone, and their buffers as arrays (hundreds of KB, the large object heap) would add up to gen2 collections that suspend the audio thread. Native memory keeps that heap small and is freed when the old chain is disposed (ADR 0005). Amended 2026-11-27 (review): the buffers belong to one `NativeArena` per owner (`Fretbuzz.Dsp.Primitives`). `Fft<T>` is span-based with managed tables: they are small, and the convolver passes its native buffers to it as spans.
-  Amended again 2026-11-27 (asked by the user): native memory doesn't call for pointer APIs. The arena hands out `NativeBuffer`s (a span that can live in a field), and everything between the backends and the kernels takes spans: `Effect.Run`/`Process(Span<float> left, Span<float> right)` (right empty = mono), `Chain.Process`, `Oversampler4x`, `Convolver.Process`, `WaveNet.Process`, `DelayLine.Init`, `SongStream.Mix`, `NativePlugin.Process`, `IBridgeProcessor`, and the engine cycle's body. The effects, `Chain`, `Oversampler4x` and `Convolver`'s surface are no longer `unsafe`. `fbbench effects` (every built-in effect, interleaved against the pointer build): no difference beyond noise; the stereo loops' bounds checks on `right` don't show next to the per-sample math. Pointers remain where memory comes from outside (`IAudioCallback`'s `float**` and device buffers, `SampleCodec`, shared memory: plugin bridges, rings, `SongStream`'s header; the CLAP/VST3 and `fb_*` ABIs) and inside two kernels over their own arena: `WaveNet` (frame-major SIMD over a dozen buffers per layer; its vector arithmetic is behind `Dsp.Simd`'s `IFrame`, see ADR 0006) and `Convolver.ComplexMac` (spans and refs measured 5–8 % slower with a 500 ms IR); `DelayLine` reads through its pointer because the mask, not a bounds check, keeps an index in range.
+- The DSP's buffers stay in native memory: chains, NAM models and IRs are built inside the engine runtime whenever the player changes a tone, and their buffers as arrays (hundreds of KB, the large object heap) would add up to gen2 collections that suspend the audio thread. Native memory keeps that heap small and is freed when the old chain is disposed (ADR 0005). Amended 2026-11-27 (review): the buffers belong to one `NativeArena` per owner (`RiffRind.Dsp.Primitives`). `Fft<T>` is span-based with managed tables: they are small, and the convolver passes its native buffers to it as spans.
+  Amended again 2026-11-27 (asked by the user): native memory doesn't call for pointer APIs. The arena hands out `NativeBuffer`s (a span that can live in a field), and everything between the backends and the kernels takes spans: `Effect.Run`/`Process(Span<float> left, Span<float> right)` (right empty = mono), `Chain.Process`, `Oversampler4x`, `Convolver.Process`, `WaveNet.Process`, `DelayLine.Init`, `SongStream.Mix`, `NativePlugin.Process`, `IBridgeProcessor`, and the engine cycle's body. The effects, `Chain`, `Oversampler4x` and `Convolver`'s surface are no longer `unsafe`. `rrbench effects` (every built-in effect, interleaved against the pointer build): no difference beyond noise; the stereo loops' bounds checks on `right` don't show next to the per-sample math. Pointers remain where memory comes from outside (`IAudioCallback`'s `float**` and device buffers, `SampleCodec`, shared memory: plugin bridges, rings, `SongStream`'s header; the CLAP/VST3 and `fb_*` ABIs) and inside two kernels over their own arena: `WaveNet` (frame-major SIMD over a dozen buffers per layer; its vector arithmetic is behind `Dsp.Simd`'s `IFrame`, see ADR 0006) and `Convolver.ComplexMac` (spans and refs measured 5–8 % slower with a 500 ms IR); `DelayLine` reads through its pointer because the mask, not a bounds check, keeps an index in range.
 - Still open for the application plan: app policy that lives in UI classes (`Settings.ConfigDirectory`, the model/IR folders, `PresetStore`, the song folders), `LiveDetector` writing WAV takes, and `IAudioReader` living in `Dsp`. (Closed 2026-11-27, see the package 6 amendment below; the UI-class items went with ADR 0012's AppCore.)
 
 ## Amendment (2026-11-27, branch `cleanup-2`, package 5)
@@ -136,7 +136,7 @@ How audio files are composed (`docs/cleanup-2.md` §6):
 
 Names and structure (`docs/cleanup-2.md` §8):
 
-- **Principle 5 applied to the UI.** `Fretbuzz.Ui.Ui` is `Gui` (files `Gui*.cs`).
+- **Principle 5 applied to the UI.** `RiffRind.Ui.Ui` is `Gui` (files `Gui*.cs`).
 - **App.**
   - `Screens/` holds only screens, one per file.
   - What several screens draw is in `Panels/`: `AudioSection`, `ChartViewsPanel`, `Pedalboard`, `Pickers`, `SeatsPanel`, `TunerPanel`.
@@ -192,7 +192,7 @@ is rewritten with today's names**; the amendments before this one use the names 
 | `Songs.Audio` | `Synth` (with the clicks and the test chime from Game) + `Songs.Alignment` |
 | `Track`, `Note`, `ChartData` | `GuitarPart` (a `Part`), `GuitarNote`, `GuitarChart` (a `Chart`) |
 
-- **The solution has folders** (`Fretbuzz.slnx`): Audio (Engine, Devices, Plugins), Music, Formats, App, tests mirrored,
+- **The solution has folders** (`RiffRind.slnx`): Audio (Engine, Devices, Plugins), Music, Formats, App, tests mirrored,
   tools, spikes, samples. On disk the projects stay flat under `src/`.
 - **Instrument code is a `Guitar` namespace and folder inside each layer**, not a project. The common types of a layer
   never name a string or a fret.
@@ -219,7 +219,7 @@ and folders next to the guitar's (`Music.Keyboard`, `Songs.Keyboard`, `Charts.Ke
 
 Keyboard hands ([keyboard-hands.md](../keyboard-hands.md), [ADR 0024](0024-keyboard-hands.md)). What a hand is on
 any instrument has a home without an instrument's name: `Music.HandSize`, `Charts/Hands` (`HandTiming`: the one rule
-for a move's time), `Fretbuzz.Body` (`Arm`: the wrist against an elbow, beside the anatomy and the solvers),
+for a move's time), `RiffRind.Body` (`Arm`: the wrist against an elbow, beside the anatomy and the solvers),
 `Views/Body` (`HandPlacement`, `PalmPath`, `IHandProbe`, `HandBody`). The keyboard's own: `Music.Keyboard`
 (`KeyLayout` in millimetres, `KeyReach`, `KeyTouch`), `Songs.Keyboard` (fingers and the pedal on the part,
 `GeneralMidi`), `Charts.Keyboard` (`KeyHands`; `Hands/`: `HandSplit`, `KeyFingeringPlanner`, `KeyHandMotion`,

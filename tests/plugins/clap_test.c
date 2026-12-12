@@ -165,11 +165,11 @@ static void on_main_thread(const clap_plugin_t *plugin) { SELF; CHECK(main_ok(p)
 
 static const char *features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, NULL };
 static const clap_plugin_descriptor_t desc = {
-    CLAP_VERSION_INIT, "org.fretbuzz.test-gain", "Test Gain", "Fretbuzz", "", "", "", "1.0", "Host test plugin", features,
+    CLAP_VERSION_INIT, "org.riffrind.test-gain", "Test Gain", "RiffRind", "", "", "", "1.0", "Host test plugin", features,
 };
 static const char *features2[] = { CLAP_PLUGIN_FEATURE_INSTRUMENT, NULL };
 static const clap_plugin_descriptor_t desc2 = {
-    CLAP_VERSION_INIT, "org.fretbuzz.test-synth", "Test Synth", "Fretbuzz", "", "", "", "1.0", "Not an effect", features2,
+    CLAP_VERSION_INIT, "org.riffrind.test-synth", "Test Synth", "RiffRind", "", "", "", "1.0", "Not an effect", features2,
 };
 
 static const clap_plugin_t *create(const struct clap_plugin_factory *f, const clap_host_t *host, const char *id) {

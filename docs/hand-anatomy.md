@@ -1,12 +1,12 @@
 # Hand anatomy: what the ghost hands' rig is built on
 
 Research for Hands 4 (2026-11-30, asked for by the user: a joint model realistic enough to serve every future
-instrument). The model is in `src/Fretbuzz.Views/Body` (`HandAnatomy`, `HandSolver`, `HandBody`); the decisions are in
+instrument). The model is in `src/RiffRind.Views/Body` (`HandAnatomy`, `HandSolver`, `HandBody`); the decisions are in
 [ADR 0020](adr/0020-anatomical-hand.md); how the guitar's hands use it is in [ghost-hands.md](ghost-hands.md).
 
 **How far to trust the numbers.** Several primary tables were behind paywalls. What is marked **[EST]** is an estimate
 anchored on what could be read (abstracts, figures, secondary citations) and then tuned by eye against the study
-stills (`tools/Fretbuzz.Shots --only anatomy`). Everything else is the source's own figure.
+stills (`tools/RiffRind.Shots --only anatomy`). Everything else is the source's own figure.
 
 ## Bones
 

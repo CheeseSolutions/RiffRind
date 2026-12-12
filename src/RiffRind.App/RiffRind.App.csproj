@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The isolated engine next to the app (Directory.Build.targets). -->
+    <CopyNativeEngine>true</CopyNativeEngine>
+    <AssemblyName>riffrind</AssemblyName>
+    <RootNamespace>RiffRind.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Window and rendering: RiffRind.Render (SDL3 + OpenGL 3.3, ADR 0010). -->
+    <ProjectReference Include="../RiffRind.Render/RiffRind.Render.csproj" />
+    <!-- The app's own UI layer (ADR 0012). -->
+    <ProjectReference Include="../RiffRind.Ui/RiffRind.Ui.csproj" />
+    <ProjectReference Include="../RiffRind.Views/RiffRind.Views.csproj" />
+    <ProjectReference Include="../RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../RiffRind.Play/RiffRind.Play.csproj" />
+    <ProjectReference Include="../RiffRind.Synth/RiffRind.Synth.csproj" />
+    <ProjectReference Include="../RiffRind.Learn/RiffRind.Learn.csproj" />
+    <!-- The application without a screen: settings, engine session, tones, songs (ADR 0012). -->
+    <ProjectReference Include="../RiffRind.AppCore/RiffRind.AppCore.csproj" />
+    <!-- The engine through its contract only; the in-process engine is the development fallback (ADR 0001). -->
+    <ProjectReference Include="../RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+    <ProjectReference Include="../RiffRind.Audio.Engine.InProcess/RiffRind.Audio.Engine.InProcess.csproj" />
+    <!-- Built-in effect metadata for the pedalboard (EffectCatalog). -->
+    <ProjectReference Include="../RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <ProjectReference Include="../RiffRind.Plugins/RiffRind.Plugins.csproj" />
+    <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
+    <!-- The song formats the app offers. -->
+    <ProjectReference Include="../RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+  </ItemGroup>
+</Project>

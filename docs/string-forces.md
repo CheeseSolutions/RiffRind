@@ -29,7 +29,7 @@ no played forces; Hori 2013 and Costalonga 2019 on fretting forces were not foun
 guitarist's fretting force, of the thumb's force on the neck, or of a fingertip's sideways strength.** Those are the
 estimates below.
 
-## 2. The model (`Fretbuzz.Music.Guitar.StringSet`, `StringForces`)
+## 2. The model (`RiffRind.Music.Guitar.StringSet`, `StringForces`)
 
 **A string.** A gauge in thousandths of an inch and a material (`StringWire`). Its weight per length is the chart's
 unit weight for that gauge (between listed gauges: a line; beyond the chart: with the square of the gauge). Its
@@ -110,13 +110,13 @@ string is shorter and pushes back harder.
 - The same whole step on the top string: ring finger alone 0.86, with two helpers 0.29, hooked as well 0.18; the
   little finger alone 1.74 (it cannot), the index alone 0.63.
 
-## 4. Who carries what (`Fretbuzz.Charts.Guitar.Hands.HandLoad`)
+## 4. Who carries what (`RiffRind.Charts.Guitar.Hands.HandLoad`)
 
 Built once per chart with the fingering, from the chart's `StringForces` (the gear's string set, the tuning, the
 gear's scale length; without a gear the instrument's usual set) and the profile's hand size. Per bent or shaken note:
 the peak sideways force on its finger (strings under one finger summed), the force on the whole hand (strings bent
 together), the helpers it wants and got, the thumb's hook, and force and effort at any time of the song (from
-`GuitarNote.BendAt`/`VibratoAt`: a function of the time, no state). `tools/Fretbuzz.Takes --fingering <song> --load
+`GuitarNote.BendAt`/`VibratoAt`: a function of the time, no state). `tools/RiffRind.Takes --fingering <song> --load
 [--sum] [--strings <set>] [--scale <mm>]` lists it.
 
 What reads it:

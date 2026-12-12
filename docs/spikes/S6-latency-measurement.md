@@ -4,7 +4,7 @@
 
 The numbers here describe one example setup (the developer's hardware). They are **not** constants or correction factors for the app. The app reports per-setup latency from the backend, and the part only a person can hear (wireless links, speaker DSP) is handled by per-user calibration in the gameplay milestones.
 
-Code: `spikes/S6.Latency` (`report`, `analyze`, `synth`, `selftest`) and `spikes/S2.Backends --loopback` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `fbprobe` if needed).
+Code: `spikes/S6.Latency` (`report`, `analyze`, `synth`, `selftest`) and `spikes/S2.Backends --loopback` (S2.Backends was removed in the post-M9 cleanup; the loopback mode is in git history at `6b42e70` and would move to `rrprobe` if needed).
 
 ## Method (b): software report
 
@@ -90,7 +90,7 @@ Rocksmith Real Tone Cable → `pw_filter` pass-through → HDMI (GA106) → moni
 | Acoustic, main cluster only (dropping 28 ms echo pairs at 64; 2–5 ms mis-pairings at 128) | 15.06 ms (21) | 16.48 ms (18) | +1.4 ms ❌ |
 
 - The Δ is outside ±1 ms, so this result is **not** used.
-- The guitar → HDMI speaker latency is ~15 ms, of which ~11–12 ms is outside Fretbuzz (cable ADC, GPU HDMI audio, the monitor's audio path). That's typical for HDMI sinks and falls in the "output device latency" that the target excludes.
+- The guitar → HDMI speaker latency is ~15 ms, of which ~11–12 ms is outside RiffRind (cable ADC, GPU HDMI audio, the monitor's audio path). That's typical for HDMI sinks and falls in the "output device latency" that the target excludes.
 - Open question, not resolved:
   1. HDMI absorbs part of the buffer change (less likely: the onboard analog sink reports the same 1024-frame ALSA period and behaved correctly), or
   2. the pluck analyzer misreads real recordings. Seen: 9/26 mis-paired events at 128 frames (pick click and note onset taken as two events), a 12.3–15.9 ms spread at 64 frames, and the string sound only 4–10 dB above the room at 50 cm.

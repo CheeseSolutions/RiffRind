@@ -1,4 +1,4 @@
-/* Prints the libpipewire struct offsets and vtable slots that src/Fretbuzz.Audio.PipeWire/Pw.cs hard-codes
+/* Prints the libpipewire struct offsets and vtable slots that src/RiffRind.Audio.PipeWire/Pw.cs hard-codes
  * (Pw.Layout and the explicit struct layouts). Run after a PipeWire upgrade and compare.
  * Build: gcc $(pkg-config --cflags libpipewire-0.3) tools/pw-offsets.c -o /tmp/pw-offsets && /tmp/pw-offsets
  * (needs pipewire-devel / libpipewire-0.3-dev) */

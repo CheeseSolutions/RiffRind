@@ -12,7 +12,7 @@ are in ADR 0013.
   "Navigate with the guitar".
 - A slider can be adjusted with up/down after confirm (and confirm or back to finish); the guitar moves sliders in
   larger steps.
-- `tools/Fretbuzz.Takes --open-strings [--list]` shows what the detector makes of recorded takes.
+- `tools/RiffRind.Takes --open-strings [--list]` shows what the detector makes of recorded takes.
 
 Pieces: `OpenStringDetector` (Analysis), `GuitarNavigator` (AppCore), `GuitarButtons` and the hint chips (Ui),
 wiring in `ShellApp`.

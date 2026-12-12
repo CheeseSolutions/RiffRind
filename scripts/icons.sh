@@ -1,11 +1,11 @@
 #!/bin/bash
 # Draws the UI's icon atlas (assets/ui/icons.png) from Lucide's SVG files (third_party/lucide/icons), in the order
-# of the Icon enum (src/Fretbuzz.Ui/Icon.cs): the enum is the list. Run from the repository root after adding an
+# of the Icon enum (src/RiffRind.Ui/Icon.cs): the enum is the list. Run from the repository root after adding an
 # icon; needs ImageMagick with librsvg. The grid (columns, cell, margin) is IconAtlas's.
 set -eu
 ICONS=third_party/lucide/icons
 OUT=assets/ui/icons.png
-SOURCE=src/Fretbuzz.Ui/Icon.cs
+SOURCE=src/RiffRind.Ui/Icon.cs
 number() { grep -oE "$1 = [0-9]+" "$SOURCE" | head -1 | grep -oE '[0-9]+'; }
 COLUMNS=$(number Columns); CELL=$(number Cell); MARGIN=$(number Margin)
 SIZE=$((CELL - 2 * MARGIN))

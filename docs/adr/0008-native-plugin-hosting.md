@@ -20,10 +20,10 @@ Latency drives every decision here (CLAUDE.md).
   - processing;
   - the main-thread work: timers, fds, callbacks;
   - the editor windows (X11, Win32).
-- The plugins' "main thread" is the app's UI thread, which calls the engine API (`fb_native_*`) and runs `fb_native_idle` every frame.
+- The plugins' "main thread" is the app's UI thread, which calls the engine API (`rr_native_*`) and runs `rr_native_idle` every frame.
 - The audio thread never waits. It takes an instance with a try-lock. The main thread holds that lock only for deactivation, for parameter flushes while audio isn't running, and for teardown; during those the block passes its input through.
 - Parameter changes go from the UI to the audio thread through a lock-free queue as plugin events (CLAP events, VST3 IParameterChanges). Edits the plugin makes itself (its editor) come back through output events or VST3 performEdit.
-- Scanning loads each plugin file in a **child process** (`fretbuzz --scan-plugin`), so a plugin that crashes on load can't take the app down. Results are cached per file and modification time.
+- Scanning loads each plugin file in a **child process** (`riffrind --scan-plugin`), so a plugin that crashes on load can't take the app down. Results are cached per file and modification time.
 - Plugin state (CLAP state; VST3 component + controller state) is stored base64 in the chain block (`"state"`), so settings and presets carry it.
 
 ## Consequences

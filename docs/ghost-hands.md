@@ -16,7 +16,7 @@ comes onto the frets for taps.
 Songs (model)  →  Game/Hands (plan, built once in ChartData)  →  Views (pose per frame)  →  Render (BodyBatch, CapsuleBatch)
 ```
 
-- **Fingering** (`Fretbuzz.Game/Hands`, stage G2): a finger and a hand per note and the hand's positions over
+- **Fingering** (`RiffRind.Game/Hands`, stage G2): a finger and a hand per note and the hand's positions over
   time. The chart's own data wins where it has any (`Note.Finger`, `ChordShape.Fingers`, `HandPosition`,
   `ShapeSpans`); the rest is worked out by dynamic programming over hand positions (stretch, shifts against the time
   available, hammer-on chains, slides keep their finger, bends prefer the ring finger).
@@ -117,7 +117,7 @@ measured yet, to be measured in G3 with both hands moving and two seats.
 
 ## Stage G2: fingering (2026-11-27)
 
-`Fretbuzz.Game/Hands`: `FingeringPlanner.Plan` → `ChartData.Fingering` (a finger per note, which notes the picking
+`RiffRind.Game/Hands`: `FingeringPlanner.Plan` → `ChartData.Fingering` (a finger per note, which notes the picking
 hand taps, which fingers are the chart's own, the hand's positions over time). The ghost hands and the technical
 tab's finger digits read it, so charts without fingers (Guitar Pro files mostly) get them.
 
@@ -137,7 +137,7 @@ the index finger and a finger per note) with a price, and a dynamic programme fi
   another string in a hurry costs; bends and vibrato want the ring finger.
 - Tapped notes are the picking hand's; open strings take no finger.
 
-**Measured** with `tools/Fretbuzz.Takes --fingering <song> --score`, which fingers every part without the chart's
+**Measured** with `tools/RiffRind.Takes --fingering <song> --score`, which fingers every part without the chart's
 fingers and hand positions and compares:
 
 | Song / part | Fingers as the chart's | Hand within a fret of the chart's |
@@ -157,7 +157,7 @@ which hand taps when the chart says (the importers drop it; G4).
 
 ## Stage G3: the fretting hand in motion (2026-11-27)
 
-`Fretbuzz.Game/Hands/HandMotion` (`ChartData.Hands`), built once from the fingering; `At(time, ref HandPose)` per
+`RiffRind.Game/Hands/HandMotion` (`ChartData.Hands`), built once from the fingering; `At(time, ref HandPose)` per
 frame allocates nothing. Per finger a list of holds (start, end, string, fret, the fret a slide ends on); from them:
 
 - **A finger presses at its note** and comes down 35 ms before it.
@@ -182,7 +182,7 @@ drawn from).
 - **A planted finger lets go when the hand moves on without it**: another finger takes a place this one can't
   stay behind (a higher finger on a lower fret, further than a hand spans).
 
-`tools/Fretbuzz.Takes --fingering <song> [track] --motion [--from s --to s]` scans the motion for what the eye
+`tools/RiffRind.Takes --fingering <song> [track] --motion [--from s --to s]` scans the motion for what the eye
 only glimpses: fingers moving more than half a fret in 5 ms, and pressing fingers that cross. Hurricane: lead 6
 jumps and 2 crossings (19 crossings before planted fingers let go), lead 2 7 and 1, rhythm and bass none. What
 is left is where the chart leaves a finger less time than it needs, and slides passing a planted finger.
@@ -197,7 +197,7 @@ neck seemed to rest on the fingers' first bones, not on the palm):
 - **The knuckles are at the neck's edge in depth too** (`KnucklesNear` −2 mm: they were 12 mm toward the player,
   so the first bones ran under the neck), and **the palm is nearly solid** (`PalmOpacity`), so one sees where the
   hand is under the neck.
-- `tools/Fretbuzz.Takes --fingering <song> [track] --poses --from s --to s` prints the pose every 50 ms.
+- `tools/RiffRind.Takes --fingering <song> [track] --poses --from s --to s` prints the pose every 50 ms.
 
 **The palm is one piece** (asked by the user: it was a tube from the wrist to each knuckle, which read as the
 fingers' bones going on): five thick bars across the hand from the knuckles' row to the wrist, melting together.
@@ -217,7 +217,7 @@ flick, the picking hand (G4). The draw cost is still unmeasured.
 
 ## Stage G4: the picking hand (2026-11-27)
 
-`Fretbuzz.Game/Hands/Picking` (`ChartData.Picking`): the strokes of a pick, built once; `At(time, ref PickPose)`
+`RiffRind.Game/Hands/Picking` (`ChartData.Picking`): the strokes of a pick, built once; `At(time, ref PickPose)`
 per frame (where the pick is across the strings, whether it goes through them, the palm mute).
 
 - **Picked** are the notes that aren't hammer-ons, pull-offs, taps, or run into by a tie or a linked slide. Notes
@@ -375,7 +375,7 @@ found no crash and no per-frame allocation, and these, all fixed:
 - Pads took a neighbouring string's colour in a wide bend (the view guessed the string from the geometry; it is
   told now).
 - A one-string part had no direction for the picking hand.
-- Dead code and stale comments; one set of easing curves (`Fretbuzz.Game.Easing`) for the motion and the drawing;
+- Dead code and stale comments; one set of easing curves (`RiffRind.Game.Easing`) for the motion and the drawing;
   `HandPose`'s indexer without `Unsafe`; the building of `HandMotion` no longer quadratic in the notes.
 
 Anatomy added: each finger spreads sideways as far as it does on a hand (`FingerBones.Spread`: index and little
@@ -401,7 +401,7 @@ thumb lies over it.
 
 Looked into, and not glitches of the hands:
 - The tap "sliding 17 → 24" in Hurricane's solo is the chart's (an unpitched slide out of the tap, then the pick
-  scrape from 22 down to 7). `tools/Fretbuzz.Takes --chart` lists slides now.
+  scrape from 22 down to 7). `tools/RiffRind.Takes --chart` lists slides now.
 - The gems that vanish at Hurricane's double stop are a missed sustained note's (the screenshots are taken with
   nobody playing); the same with the hands off.
 - The seven "jumps" `--motion` counted in Hurricane's lead are the solo's own leaps (12 frets in 0.16 s, 5 frets
@@ -533,7 +533,7 @@ hand was stiff.
   the fingering plan (`HighwayView.ChartFingerLabels`: while the note is held, fading in just before it, along with
   slides and bends; one finger at one fret on several strings is a bar; taps are T).
 
-The catalog's group 8 (`tools/Fretbuzz.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
+The catalog's group 8 (`tools/RiffRind.Shots --only hands`) has stills through a strum, palm-muted chugs, a picked
 run, a tap and its pull-off, and a fretting pull-off. All of it is checked in stills only.
 
 ## Real proportions, helpers in one fret, held arpeggios (2026-11-29)
@@ -587,7 +587,7 @@ on the sample: fingers 80.65 → 80.84 %, hand 94.59 → 94.68 %, faults 94 → 
 after it). `--check` no longer counts bend helpers sharing the bending finger's fret as two fingers on one note
 (most of the 558 faults above).
 
-Tools: `tools/Fretbuzz.Takes --fingering lesson:<id>[:<step>]` and `tools/Fretbuzz.Shots --song lesson:<id>[:<step>]`
+Tools: `tools/RiffRind.Takes --fingering lesson:<id>[:<step>]` and `tools/RiffRind.Shots --song lesson:<id>[:<step>]`
 list and shoot a lesson's exercise; `--score --no-arpeggios` measures without the found arpeggios. Seen in stills only
 (P3.9's Am and G arpeggios, the bend at 178.65 s); not yet in motion by the user.
 
@@ -651,7 +651,7 @@ not seen in play.**
   about the pick. (The first elbow tried put the forearm through the camera in one facing and the hand vanished:
   after a change to the arm, look at `--only facing`.)
 
-Measured on Hurricane's lead (`tools/Fretbuzz.Shots --song <file> --check`, old → first round → with the solve):
+Measured on Hurricane's lead (`tools/RiffRind.Shots --song <file> --check`, old → first round → with the solve):
 passages with a finger out of shape 21 → 21 → 24 (the same moments, and the same worst ones: what the fingering
 asks, not where the palm is); frames where the hand jerks 1348 → 1365 → 1338; the palm deeper than 1 mm in the neck's
 wood: not measured → 1282 of 13613 frames, worst 3.8 mm → none; free fingers' way 3.27 → 1.46 → 1.50 units a second,
@@ -699,7 +699,7 @@ frame with hands.
 The hands answer to the strings' forces: helpers by effort, the thumb hooked by as much as a bend needs and part of
 the palm's fit while it braces, the wrist's turn only as far as the thumb is over, loaded fingertips leaning, a hard
 barre with the thumb behind it; the pick pushes its string aside before letting go and the ring follows the stroke's
-force. See [string-forces.md](string-forces.md). Stills: `tools/Fretbuzz.Shots --only hands` (light, heavy and
+force. See [string-forces.md](string-forces.md). Stills: `tools/RiffRind.Shots --only hands` (light, heavy and
 double-stop bend, soft and hard strokes); `--song <file> --check` also counts the bracing thumb's misses.
 
 ## The palm's path, planned (2026-12-03)
@@ -709,7 +709,7 @@ would planning all of it help? What is planned: the fingering, and each finger's
 time (`HandMotion`). What is not: the palm, which the view fits per moment (`FrettingFit`), averages over ±150 ms
 (`PalmAround`) and brings up at once when a pressing finger would be short of its string.
 
-The hand's anatomy and solvers are a project of their own now (`Fretbuzz.Body`: `HandAnatomy`, `HandSolver`,
+The hand's anatomy and solvers are a project of their own now (`RiffRind.Body`: `HandAnatomy`, `HandSolver`,
 `LeastSquares`; no references), so the plan can ask the same hand what it reaches. Views keeps the skin
 (`HandBody`) and the study. The plan doesn't use it yet.
 
@@ -724,11 +724,11 @@ switches are gone (`PalmAround` is `HoverAround`: only the free fingers' string 
   leaves 15 % less or gets the fingers nearer their strings. In a bend with helpers the fit has two answers about as
   good and the cold one flips between them (Hurricane 41.6 s: 16° in a frame).
 
-`tools/Fretbuzz.Shots --song <file> --check` measures the hand. The sweep
+`tools/RiffRind.Shots --song <file> --check` measures the hand. The sweep
 gained: **twitches** (the hand speeds up and slows again within two frames: what the eye sees as a one-frame jerk),
 the starts and stops sorted by what the plan does (slide, shift, press), those the palm's path adds (the moment's
 own fit doesn't start or stop there), what the fit's leaps go with, the palm's travel, and how far pressing fingers
-are short of their strings. In the app: `FRETBUZZ_PALM=planned FRETBUZZ_FIT=followed`.
+are short of their strings. In the app: `RIFFRIND_PALM=planned RIFFRIND_FIT=followed`.
 
 | | twitches | starts/stops | snaps | fast frames | frames with a finger short |
 |---|---|---|---|---|---|
@@ -805,7 +805,7 @@ frames after a shift from the 19th fret (two knuckles snap), and the pull-off to
 ### Flicks: one measure for a hand that glitches (2026-12-03; being calibrated with the user)
 
 Asked by the user: a check reliable enough that songs needn't be looked through by hand after every change.
-`tools/Fretbuzz.Shots --song <file> --flicks [count] [--steps count] [--from s --to s] [--page]` (`Flicks.cs`)
+`tools/RiffRind.Shots --song <file> --flicks [count] [--steps count] [--from s --to s] [--page]` (`Flicks.cs`)
 walks a part at 60 frames a second and measures, per frame and per part of the fretting hand (the palm's place
 and turn; each finger's tip, where it is on the screen, and its joints):
 
@@ -829,7 +829,7 @@ Against the three faults the user reported, each before and after its fix (Hurri
 
 So it sees all three, the index flicker only just. What isn't known yet is what else it sees: the part as it is
 has 233 flicks of 0.05 or more and 28 palm steps of 0.2 or more, most of them in slides and quick position
-changes. Which of those are faults is the user's to say from the films (`~/.cache/fretbuzz/flicks/hurricane`);
+changes. Which of those are faults is the user's to say from the films (`~/.cache/riffrind/flicks/hurricane`);
 the thresholds, and whether slides and charted shifts need to be told apart, follow from that. Not covered: the
 picking hand; other frame rates (the walk is at 60 from the song's start); whether a posture looks natural.
 About 20 s a song on this machine; needs a display like the rest of the tool.
@@ -920,7 +920,7 @@ every note it waited for (it steps back to the note), and a stretch that repeats
   the app a look changed while a song plays has always had up to 0.75 s of such places).
 - **A clock a hair behind is not a jump** (`PalmPath.Since`): a song that was just set to a time can come back a
   few microseconds before it, which counted as going back.
-- Measured by `tools/Fretbuzz.Shots --song <file> --jumps --at 30,170` (`--only keys` for the keyboard's view;
+- Measured by `tools/RiffRind.Shots --song <file> --jumps --at 30,170` (`--only keys` for the keyboard's view;
   `--at-once` the old way, `--no-hands` without).
 
 Not done: not seen in play on Claude's side. A fit still costs 1 to 3.5 ms on the highway, which is what makes

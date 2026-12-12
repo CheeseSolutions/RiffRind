@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.AppCore/RiffRind.AppCore.csproj" />
+    <!-- The factory presets are checked against the built-in effects. -->
+    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <!-- Music for the song sync editor is written as WAV. -->
+    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+  </ItemGroup>
+</Project>

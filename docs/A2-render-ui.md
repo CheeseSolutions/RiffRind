@@ -1,13 +1,13 @@
 # A2: render boundary and the UI layer
 
 Branch `a2-render-ui` (on top of `a1-app-core`), 2026-11-19. Second milestone of the app shell (ADR 0012). The
-developer app looks and behaves as before; the new UI layer shows in a gallery, `fretbuzz --gallery`.
+developer app looks and behaves as before; the new UI layer shows in a gallery, `riffrind --gallery`.
 
 ## What it does
 
 ### Render boundary
 
-No project other than `Fretbuzz.Render` can compile against SDL, Silk.NET or StbTrueType any more (the packages are
+No project other than `RiffRind.Render` can compile against SDL, Silk.NET or StbTrueType any more (the packages are
 compile-private; Dear ImGui stays visible for the developer panels).
 
 - `Renderer`: the window's graphics context (`GameWindow.Renderer`). Batches, render targets and the ImGui backend
@@ -23,7 +23,7 @@ compile-private; Dear ImGui stays visible for the developer panels).
   texture.
 - `AppLoop` (in the app): the frame loop that was in `Program.cs`, shared by the developer window and the gallery.
 
-### `Fretbuzz.Ui`
+### `RiffRind.Ui`
 
 Depends on `Render` only. Immediate mode: `if (ui.Button("Play")) …` every frame.
 
@@ -47,11 +47,11 @@ Depends on `Render` only. Immediate mode: `if (ui.Button("Play")) …` every fra
 
 ## Checked here
 
-- 459 tests, all passing; 23 new in `Fretbuzz.Ui.Tests`, on the draw list without a window: layout, units and scale,
+- 459 tests, all passing; 23 new in `RiffRind.Ui.Tests`, on the draw list without a window: layout, units and scale,
   focus movement, every widget with keys and with the pointer, list virtualization (100,000 rows draw 10), scroll
   into view, clipping, toasts, the hint bar, and **no allocation in 200 frames** of a full screen with input.
 - The Play (in-process engine), Pedalboard and Audio tabs are byte-identical to the screenshots from before A2.
-- The gallery, driven by scripted key presses (`FRETBUZZ_KEYS`), at 100 % and 150 % with both palettes.
+- The gallery, driven by scripted key presses (`RIFFRIND_KEYS`), at 100 % and 150 % with both palettes.
 - Drawing the gallery takes 0.45 ms per frame on average here (Release, 1280×720, including the draw calls).
 - Debug and Release build with 0 warnings.
 
@@ -60,7 +60,7 @@ than 1280×720.
 
 ## To verify
 
-`dotnet run --project src/Fretbuzz.App -- --gallery`
+`dotnet run --project src/RiffRind.App -- --gallery`
 
 1. Keyboard only: arrows and Tab reach every control (the three buttons, the settings, down into the scrolling
    part, across to the list); Enter/Space activate; Left/Right change sliders and choices; typing in "Player name"
@@ -69,7 +69,7 @@ than 1280×720.
    list row twice to open it, click "Back" in the hint bar.
 3. "UI scale" up to 200 % and resizing the window: the left column scrolls instead of overflowing.
 4. "String colours": the swatches change (tell me if the colour-blind set should differ).
-5. The developer app (`dotnet run --project src/Fretbuzz.App`) still works as in A1, including Space/Enter taps in
+5. The developer app (`dotnet run --project src/RiffRind.App`) still works as in A1, including Space/Enter taps in
    the Calibration tab (key events take a new path).
 
 ## Found on the way
@@ -90,7 +90,7 @@ than 1280×720.
 - Rounded rectangles and clipping are in `DrawListRenderer`, not in `ShapeBatch`: UI drawing must keep its order
   (text over a box over text), which two separate batches can't. `ShapeBatch` and `TextBatch` are unchanged, so the
   views draw exactly as before.
-- `Fretbuzz.Views` references `Fretbuzz.Ui` for `StringPalette`: one definition of the string colours for views and
+- `RiffRind.Views` references `RiffRind.Ui` for `StringPalette`: one definition of the string colours for views and
   screens.
 - The choice widget steps through its options in place instead of opening a dropdown: no popup layer is needed and
   it works with two buttons.

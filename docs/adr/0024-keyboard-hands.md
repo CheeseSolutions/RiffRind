@@ -24,7 +24,7 @@
    from MusicXML and Guitar Pro through alphaTab with their written fingers; MIDI keeps controller 64.
 5. **Millimetres on a real keyboard** are the seam between the plan and the view (`KeyLayout`, `KeyReach`,
    `KeyTouch` in `Music.Keyboard`; `KeyHandPose`). The view draws its keys in those proportions.
-6. **The view's hands are the guitar's hand**: `Fretbuzz.Body` unchanged, a least-squares fit of the palm
+6. **The view's hands are the guitar's hand**: `RiffRind.Body` unchanged, a least-squares fit of the palm
    (`KeyFit`), the shared path, `HandBody` for the skin.
 7. **The PIG dataset is not downloaded**: its page allows academic use only and asks for a registration. The plan
    is measured against fingered public-domain scores instead.

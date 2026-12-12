@@ -1,0 +1,104 @@
+<Solution>
+  <Folder Name="/Audio/">
+    <Project Path="src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <Project Path="src/RiffRind.Audio.Files/RiffRind.Audio.Files.csproj" />
+    <Project Path="src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <Project Path="src/RiffRind.Synth/RiffRind.Synth.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Devices/">
+    <Project Path="src/RiffRind.Audio.Devices.CoreAudio/RiffRind.Audio.Devices.CoreAudio.csproj" />
+    <Project Path="src/RiffRind.Audio.Devices.Jack/RiffRind.Audio.Devices.Jack.csproj" />
+    <Project Path="src/RiffRind.Audio.Devices.PipeWire/RiffRind.Audio.Devices.PipeWire.csproj" />
+    <Project Path="src/RiffRind.Audio.Devices.Windows/RiffRind.Audio.Devices.Windows.csproj" />
+    <Project Path="src/RiffRind.Audio.Devices/RiffRind.Audio.Devices.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Engine/">
+    <Project Path="src/RiffRind.Audio.Engine.Abi/RiffRind.Audio.Engine.Abi.csproj" />
+    <Project Path="src/RiffRind.Audio.Engine.Core/RiffRind.Audio.Engine.Core.csproj" />
+    <Project Path="src/RiffRind.Audio.Engine.InProcess/RiffRind.Audio.Engine.InProcess.csproj" />
+    <Project Path="src/RiffRind.Audio.Engine.Native/RiffRind.Audio.Engine.Native.csproj" />
+    <Project Path="src/RiffRind.Audio.Engine/RiffRind.Audio.Engine.csproj" />
+  </Folder>
+  <Folder Name="/Audio/Plugins/">
+    <Project Path="src/RiffRind.Audio.PluginFormats/RiffRind.Audio.PluginFormats.csproj" />
+    <Project Path="src/RiffRind.Plugins/RiffRind.Plugins.csproj" />
+    <Project Path="src/RiffRind.Sdk.Analyzers/RiffRind.Sdk.Analyzers.csproj" />
+    <Project Path="src/RiffRind.Sdk/RiffRind.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/Music/">
+    <Project Path="src/RiffRind.Body/RiffRind.Body.csproj" />
+    <Project Path="src/RiffRind.Charts/RiffRind.Charts.csproj" />
+    <Project Path="src/RiffRind.Learn/RiffRind.Learn.csproj" />
+    <Project Path="src/RiffRind.Music/RiffRind.Music.csproj" />
+    <Project Path="src/RiffRind.Play/RiffRind.Play.csproj" />
+    <Project Path="src/RiffRind.Songs.Alignment/RiffRind.Songs.Alignment.csproj" />
+    <Project Path="src/RiffRind.Songs/RiffRind.Songs.csproj" />
+  </Folder>
+  <Folder Name="/Formats/">
+    <Project Path="src/RiffRind.Formats.Aac/RiffRind.Formats.Aac.csproj" />
+    <Project Path="src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <Project Path="src/RiffRind.Formats.GuitarPro/RiffRind.Formats.GuitarPro.csproj" />
+    <Project Path="src/RiffRind.Formats.Mp3/RiffRind.Formats.Mp3.csproj" />
+    <Project Path="src/RiffRind.Formats.Nam/RiffRind.Formats.Nam.csproj" />
+    <Project Path="src/RiffRind.Formats.Psarc/RiffRind.Formats.Psarc.csproj" />
+    <Project Path="src/RiffRind.Formats.Midi/RiffRind.Formats.Midi.csproj" />
+    <Project Path="src/RiffRind.Formats.Rb3/RiffRind.Formats.Rb3.csproj" />
+    <Project Path="src/RiffRind.Formats.Rocksmith/RiffRind.Formats.Rocksmith.csproj" />
+    <Project Path="src/RiffRind.Formats.Vorbis/RiffRind.Formats.Vorbis.csproj" />
+    <Project Path="src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+    <Project Path="src/RiffRind.Formats.Wem/RiffRind.Formats.Wem.csproj" />
+  </Folder>
+  <Folder Name="/App/">
+    <Project Path="src/RiffRind.App/RiffRind.App.csproj" />
+    <Project Path="src/RiffRind.AppCore/RiffRind.AppCore.csproj" />
+    <Project Path="src/RiffRind.Render/RiffRind.Render.csproj" />
+    <Project Path="src/RiffRind.Ui/RiffRind.Ui.csproj" />
+    <Project Path="src/RiffRind.Views/RiffRind.Views.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/App/">
+    <Project Path="tests/RiffRind.AppCore.Tests/RiffRind.AppCore.Tests.csproj" />
+    <Project Path="tests/RiffRind.Ui.Tests/RiffRind.Ui.Tests.csproj" />
+    <Project Path="tests/RiffRind.Views.Tests/RiffRind.Views.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/">
+    <Project Path="tests/RiffRind.Analysis.Tests/RiffRind.Analysis.Tests.csproj" />
+    <Project Path="tests/RiffRind.Detection.Tests/RiffRind.Detection.Tests.csproj" />
+    <Project Path="tests/RiffRind.Dsp.Tests/RiffRind.Dsp.Tests.csproj" />
+    <Project Path="tests/RiffRind.Synth.Tests/RiffRind.Synth.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Devices/">
+    <Project Path="tests/RiffRind.Audio.Devices.Tests/RiffRind.Audio.Devices.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Engine/">
+    <Project Path="tests/RiffRind.Audio.Engine.Tests/RiffRind.Audio.Engine.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Audio/Plugins/">
+    <Project Path="tests/RiffRind.Audio.PluginFormats.Tests/RiffRind.Audio.PluginFormats.Tests.csproj" />
+    <Project Path="tests/RiffRind.Plugins.Tests/RiffRind.Plugins.Tests.csproj" />
+    <Project Path="tests/RiffRind.Sdk.Tests/RiffRind.Sdk.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Music/">
+    <Project Path="tests/RiffRind.Body.Tests/RiffRind.Body.Tests.csproj" />
+    <Project Path="tests/RiffRind.Charts.Tests/RiffRind.Charts.Tests.csproj" />
+    <Project Path="tests/RiffRind.Learn.Tests/RiffRind.Learn.Tests.csproj" />
+    <Project Path="tests/RiffRind.Music.Tests/RiffRind.Music.Tests.csproj" />
+    <Project Path="tests/RiffRind.Play.Tests/RiffRind.Play.Tests.csproj" />
+    <Project Path="tests/RiffRind.Songs.Tests/RiffRind.Songs.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/RiffRind.Bench/RiffRind.Bench.csproj" />
+    <Project Path="tools/RiffRind.Probe/RiffRind.Probe.csproj" />
+    <Project Path="tools/RiffRind.Shots/RiffRind.Shots.csproj" />
+    <Project Path="tools/RiffRind.Sync/RiffRind.Sync.csproj" />
+    <Project Path="tools/RiffRind.Takes/RiffRind.Takes.csproj" />
+  </Folder>
+  <Folder Name="/spikes/">
+    <Project Path="spikes/S4.Detection/S4.Detection.csproj" />
+    <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
+    <Project Path="spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/RiffRind.SamplePlugins/RiffRind.SamplePlugins.csproj" />
+  </Folder>
+</Solution>

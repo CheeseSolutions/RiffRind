@@ -11,7 +11,7 @@
 - **Data:** GuitarSet (Xi et al. 2018, CC BY 4.0, Zenodo 3371780).
   - 360 takes of about 30 s, 6 players, comp (chords) and solo, annotated per string;
   - the **mono pickup mix** (`audio_mono-pickup_mix`, 44.1 kHz), the closest thing to our DI signal;
-  - not in the repo: `spikes/S4.Detection` reads it from `~/.cache/fretbuzz/datasets/guitarset`.
+  - not in the repo: `spikes/S4.Detection` reads it from `~/.cache/riffrind/datasets/guitarset`.
 - **Tool:** `spikes/S4.Detection` (`dotnet run -c Release -- <root>`), about 50 s for 321,236 checks on the 5900X.
 - **Fair test:** thresholds are tuned on players 00–02 and reported on players 03–05.
 
@@ -161,7 +161,7 @@ The price is 3 points of true single notes and 5-6 of chord and dyad notes under
 chord's strings are now missed more often one by one, the wait mode judges a group as a whole
 (`PlayDetection.Enough`).
 
-On the user's two recordings (`tools/Fretbuzz.Takes --follow` and `--wait`; plain DI recordings, so no alignment
+On the user's two recordings (`tools/RiffRind.Takes --follow` and `--wait`; plain DI recordings, so no alignment
 to the chart): the noodling is followed for 5 notes (the 5 it really contains) where the old rules walked 30 notes
 through the wait mode in a minute; of the proper take's attacks 75 % are the next charted note under the lenient
 rules. Open: a proper take recorded *with* alignment (pause, record a take) to measure the hit rate in the game on

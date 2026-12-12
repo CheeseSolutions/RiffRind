@@ -92,8 +92,8 @@ Wanted Dead or Alive (the user, 2026-11-28: "broken fingers" at the F chord, the
 - A finger changing strings lifts off in an arc: `FingerPose.Lift` (0 on a string, 1 at the top; along one string
   it stays 0), drawn further off the strings and curled back toward the hand's edge (`LiftOff`, `LiftBack`), and it
   takes 70 ms longer (`Travel`).
-- `tools/Fretbuzz.Shots --song <file> --at 74.4:74.7:0.03 [--close]` writes stills of a real song (a film strip of a
-  change); `tools/Fretbuzz.Takes --fingering <song> --poses` lists the barre too.
+- `tools/RiffRind.Shots --song <file> --at 74.4:74.7:0.03 [--close]` writes stills of a real song (a film strip of a
+  change); `tools/RiffRind.Takes --fingering <song> --poses` lists the barre too.
 
 The same song's G before the F (3 2 0 0 3 3; the user: "not correct in any quality"): the planner, already on its
 way to the F's position, gave the ring finger both fret-3 notes on the low E and the B string, a barre across two
@@ -109,9 +109,9 @@ something down"; then a check of both of the user's songs):
 - The hand is centred on its pressing fingers, is never further behind them than `PalmBehind` (in a slide it goes
   with them), comes no closer than a curled finger allows, and turns when one finger is short of its string while
   another is fully curled (the little finger on a low string, the middle one on a high one).
-- Two whole-song checks: `tools/Fretbuzz.Takes --fingering <song> --check` (the plan, every part: jumps, crossings,
+- Two whole-song checks: `tools/RiffRind.Takes --fingering <song> --check` (the plan, every part: jumps, crossings,
   spans, a finger lying across a string that sounds lower, notes without a finger) and
-  `tools/Fretbuzz.Shots [folder] --song <song> [--track name] --check` (the drawn hand: where a pressing finger was
+  `tools/RiffRind.Shots [folder] --song <song> [--track name] --check` (the drawn hand: where a pressing finger was
   bent out of shape, `HighwayView.HandStrain`, in finger lengths). Run both after a change to the hands. On the
   user's songs what is left is brief (a few frames at a shift), except Hurricane's 12-fret slide at 194 s.
 
@@ -133,12 +133,12 @@ Known: with the low string at the bottom the fretting hand lies over the arrivin
 
 ## The catalog
 
-`tools/Fretbuzz.Shots` draws stills of the highway across the settings and writes them with an `index.html`:
+`tools/RiffRind.Shots` draws stills of the highway across the settings and writes them with an `index.html`:
 
-    dotnet run -c Release --project tools/Fretbuzz.Shots -- [folder] [--only <group>] [--size 1280x720]
+    dotnet run -c Release --project tools/RiffRind.Shots -- [folder] [--only <group>] [--size 1280x720]
 
-Default folder `~/.cache/fretbuzz/shots`. It needs a display (a hidden window gives the graphics context) but no
-song: it draws `Fretbuzz.Game.DemoChart`, a song made in code that goes through an open chord, a barre, a bend, a
+Default folder `~/.cache/riffrind/shots`. It needs a display (a hidden window gives the graphics context) but no
+song: it draws `RiffRind.Game.DemoChart`, a song made in code that goes through an open chord, a barre, a bend, a
 pre-bend, a slide, vibrato, harmonics, dead notes, hammer-ons, taps, a scale run and palm mutes (the look screen's
 preview plays the same). Groups: the base settings on every passage; facing x handedness x string order; neck
 shapes (close-ups) and thickness; pinch-in (hands x switch x technique, close-ups); bends and ringing; each switch
@@ -154,7 +154,7 @@ repaired).
 ## Open
 
 - Played by nobody yet; the pinch-in's strength and the wires in front of the strings (Away) are the user's to judge.
-- `tools/Fretbuzz.Takes --motion` was not rerun (the fingertip layout moved, its arithmetic didn't).
+- `tools/RiffRind.Takes --motion` was not rerun (the fingertip layout moved, its arithmetic didn't).
 - Inlay styles per neck preset; a bridge; the low-string-at-the-bottom hand.
 
 ## Fret spacing (2026-12-01)
@@ -175,14 +175,14 @@ The planner reads it: `PlayedBy.GuitarScaleMm` (from the seat's gear, `GuitarSup
 written for; without a gear (tools, tests, the sync screen) it is the usual one of the part's instrument
 (`HandReach.UsualScale`: 648 or 864 mm). Nothing in the plan assumes a fixed neck any more: fret widths and how
 many fingertips a fret holds are the reach's (`HandReach.FretWidth`/`Fingertips`; `RealNeck` keeps only the heel's
-fret), so a bass's bend helpers count with a bass's frets. Measured (`tools/Fretbuzz.Takes --fingering ... --score
+fret), so a bass's bend helpers count with a bass's frets. Measured (`tools/RiffRind.Takes --fingering ... --score
 --scale <mm>`): the sample blind 83.18 % at 648 mm (83.17 before: the bass's frets), 83.21 % at 628.65;
 Hurricane's lead 95.81 % at both.
 
 A `machine.json` written before this keeps its saved 100 % and 648 mm (nothing is migrated): set the sliders on
 the Look screen.
 
-Stills: `tools/Fretbuzz.Shots --only frets`; a song either way with `--song <file> --at ... --widening 0..1`.
+Stills: `tools/RiffRind.Shots --only frets`; a song either way with `--song <file> --at ... --widening 0..1`.
 Stills of a song are fingered for the neck they draw. Hurricane's lead with the default neck (`--check`): 0 out of
 shape, 0 off-fret, 887 jerks (1367 with the classic frets: shifts are shorter), 138 snaps.
 

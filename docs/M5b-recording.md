@@ -9,7 +9,7 @@ Branch `m5b-recording`. PLAN §9b. The engine side (per-consumer taps, frame-ali
 - **Record bar** above the tabs, so it works from any tab:
   - Record/Stop, a blinking REC indicator and a timer;
   - the mode: **DI + processed** (default), **DI only** or **Processed only**;
-  - the folder (default `~/Music/Fretbuzz`, the XDG music folder) and an Open folder button;
+  - the folder (default `~/Music/RiffRind`, the XDG music folder) and an Open folder button;
   - the last take's file names.
 
   Recording needs a running engine. A take ends cleanly when the engine stops or restarts, for example after a device or buffer change, and the app says why.
@@ -17,7 +17,7 @@ Branch `m5b-recording`. PLAN §9b. The engine side (per-consumer taps, frame-ali
   - **DI:** mono, the exact engine input before gain. Playing it back through a chain reproduces the take (re-amping).
   - **Processed:** stereo, the mixed chain output before master volume and mute. Muting the speakers doesn't mute the recording.
   - Format: 32-bit float WAV at the device rate. Every file starts on the same frame and has the same length, so they line up in a DAW.
-- **`TakeRecorder`** (`Fretbuzz.Analysis.Recording`): one engine tap carries every recorded signal, interleaved and written in the same callback.
+- **`TakeRecorder`** (`RiffRind.Analysis.Recording`): one engine tap carries every recorded signal, interleaved and written in the same callback.
   - A writer thread (never the audio thread) splits the signals into files.
   - The tap buffers 8 s, so the disk only has to keep up on average.
   - If the writer ever falls 8 s behind, whole frames are dropped from every track alike, so the tracks stay aligned. The drops are counted and shown.
@@ -27,7 +27,7 @@ Branch `m5b-recording`. PLAN §9b. The engine side (per-consumer taps, frame-ali
 
 ## Measured
 
-- **Tests** (55 in `Fretbuzz.Analysis.Tests`):
+- **Tests** (55 in `RiffRind.Analysis.Tests`):
   - 8 s of numbered frames come out exactly in DI and processed L/R, with nothing lost and nothing shifted;
   - the header is valid while recording;
   - drops are counted;

@@ -7,18 +7,18 @@
 //                                     a real song: the chart's tone, the chain by ear, and the chart's tone refined by ear
 //   gear                              how much of the library's tone gear the translation covers
 // See docs/spikes/S7-tone-matching.md.
-using Fretbuzz.Songs.Guitar;
+using RiffRind.Songs.Guitar;
 using System.Globalization;
 using System.Text.Json;
-using Fretbuzz.Audio.Files;
-using Fretbuzz.Formats.All;
-using Fretbuzz.Formats.Rocksmith;
-using Fretbuzz.Formats.Wav;
-using Fretbuzz.Songs;
-using Fretbuzz.Songs.Library;
+using RiffRind.Audio.Files;
+using RiffRind.Formats.All;
+using RiffRind.Formats.Rocksmith;
+using RiffRind.Formats.Wav;
+using RiffRind.Songs;
+using RiffRind.Songs.Library;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var music = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Fretbuzz");
+var music = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "RiffRind");
 var songs = Path.Combine(music, "Songs");
 var formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
 string? Option(string name) => Array.IndexOf(args, name) is var at and >= 0 && at + 1 < args.Length ? args[at + 1] : null;
@@ -108,7 +108,7 @@ static class Common
 
     public static void Write(string path, (float[] L, float[]? R) signal) => Write(path, signal.L, signal.R);
 
-    /// <summary>A chain as a tone file of the app (copy it into ~/.config/fretbuzz/tones to play it).</summary>
+    /// <summary>A chain as a tone file of the app (copy it into ~/.config/riffrind/tones to play it).</summary>
     public static void WriteTone(string path, string name, IReadOnlyList<Block> chain)
     {
         var blocks = chain.Select((b, i) => new Dictionary<string, object>

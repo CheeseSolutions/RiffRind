@@ -9,7 +9,7 @@ actions (up, down, left, right, confirm, back). Decided with the user: open stri
 
 ## Decision
 
-**Mapping** (`GuitarButtons` in `Fretbuzz.Ui`), relative to the instrument's string count:
+**Mapping** (`GuitarButtons` in `RiffRind.Ui`), relative to the instrument's string count:
 
 | Strings | lowest … highest |
 |---|---|
@@ -20,7 +20,7 @@ actions (up, down, left, right, confirm, back). Decided with the user: open stri
 
 Up is the lower-pitched string of the pair: it is the upper one on the instrument as it is held.
 
-**Hearing a pluck** (`OpenStringDetector` in `Fretbuzz.Analysis.Detection`), on the player's raw input:
+**Hearing a pluck** (`OpenStringDetector` in `RiffRind.Analysis.Detection`), on the player's raw input:
 
 1. An onset (`OnsetDetector`, as in latency calibration).
 2. Two spectra: one window after the onset, one before. The window is ten periods of the lowest string (121 ms on
@@ -47,7 +47,7 @@ and right); the guitar moves a slider in 24ths of its range, because it can't au
 
 ## Measured
 
-On the user's technique-tour takes (9 minutes of DI, `tools/Fretbuzz.Takes --open-strings`):
+On the user's technique-tour takes (9 minutes of DI, `tools/RiffRind.Takes --open-strings`):
 
 - Open strings charted alone: 8 plucks, 7 named, none named wrong. The one missed is palm-muted (its margin over
   other pitches is 0.7).

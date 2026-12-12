@@ -1,0 +1,22 @@
+using RiffRind.Formats.All;
+using RiffRind.Formats.Rocksmith;
+using RiffRind.Songs.Library;
+
+namespace RiffRind.App;
+
+/// <summary>Where the app's songs come from: the formats it offers and the folders it finds by itself.</summary>
+internal static class SongSources
+{
+    /// <summary>The song formats the app offers.</summary>
+    public static readonly IReadOnlyList<ISongFormat> Formats = StandardFormats.Songs(RocksmithKeys.DefaultPath);
+
+    /// <summary>Rocksmith 2014's DLC folder in a Steam install, if there is one.</summary>
+    public static IEnumerable<string> RocksmithFolders()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var steam = OperatingSystem.IsWindows()
+            ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam")]
+            : new[] { Path.Combine(home, ".local/share/Steam"), Path.Combine(home, ".steam/steam"), Path.Combine(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam") };
+        return steam.Select(s => Path.Combine(s, "steamapps", "common", "Rocksmith2014", "dlc")).Where(Directory.Exists).Distinct();
+    }
+}

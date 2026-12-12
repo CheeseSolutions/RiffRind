@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RiffRind.Songs/RiffRind.Songs.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Charts/RiffRind.Charts.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Synth/RiffRind.Synth.csproj" />
+    <ProjectReference Include="../../src/RiffRind.Songs.Alignment/RiffRind.Songs.Alignment.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

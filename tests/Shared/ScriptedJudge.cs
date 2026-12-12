@@ -1,7 +1,7 @@
-using Fretbuzz.Charts;
-using Fretbuzz.Play;
+using RiffRind.Charts;
+using RiffRind.Play;
 
-namespace Fretbuzz.Tests.Tones;
+namespace RiffRind.Tests.Tones;
 
 /// <summary>
 /// A judge that is told what the player does: <paramref name="plays"/> says for each group of the chart whether it is

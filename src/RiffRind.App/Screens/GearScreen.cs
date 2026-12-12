@@ -1,0 +1,197 @@
+using RiffRind.App.Screens.Guitar;
+using RiffRind.AppCore;
+using RiffRind.Audio.Engine;
+using RiffRind.Music;
+using RiffRind.Render;
+using RiffRind.Ui;
+using RiffRind.App.Panels;
+
+namespace RiffRind.App.Screens;
+
+/// <summary>
+/// Gear (docs/flows.md): the instruments set up on this computer. The list on the left (plugged in or not); on the
+/// right the focused gear: its name, the input it is on, its gain, what it is, its tone outside songs, and what its
+/// kind of instrument sets up (<see cref="InstrumentUi.GearSection"/>; a guitar: tuning, neck, calibration). Gears
+/// for devices made for this appear by themselves; others are added here.
+/// </summary>
+internal sealed class GearScreen(ShellContext shell) : IScreen
+{
+
+    private readonly TextBuffer _name = new(48);
+    private readonly string[] _instruments = shell.InstrumentNames;
+    private int _selected;
+    private uint _listId;
+    private float _peak;
+
+    // The focused gear as it shows.
+    private Gear? _gearSeen;
+    private IReadOnlyList<DeviceInfo>? _devicesSeen;
+    private IReadOnlyList<Seat>? _seatsSeen;
+    private int _toneVersion = -1;
+    private string _focused = "\0", _state = "";
+    private string[] _toneNames = [];
+    private int _tone;
+    // The focused gear's own setup, drawn by its kind of instrument.
+    private IGearSection? _section;
+    private InstrumentKind? _sectionOf;
+    private string[] _inputIds = [], _inputNames = [], _channels = [], _states = [];
+
+    private AppHost App => shell.App;
+    private string T(string key) => shell.T(key);
+
+    public void Draw(Gui ui, bool active)
+    {
+        var settings = App.Settings;
+        var gears = settings.Machine.Gears;
+        var seats = settings.Roster.Seats;
+        _selected = Math.Clamp(_selected, 0, Math.Max(0, gears.Count - 1));
+        var gear = gears.Count > 0 ? gears[_selected] : null;
+        if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || !ReferenceEquals(seats, _seatsSeen)
+            || _toneVersion != App.Tones.Library.Version) Describe(gear, gears, seats);
+
+        var theme = ui.Theme;
+        ui.PageHeader(T("gear.title"));
+        var (list, detail) = ui.Split(0.34f, 300, 440);
+        ui.BeginPanel(list);
+        ui.Label(T("gear.help"), TextStyle.Small, dim: true);
+        _listId = ui.Id("gears");
+        var activated = -1;
+        var below = theme.RowHeight + theme.Gap;
+        if (gears.Count == 0)
+        {
+            ui.Label(T("gear.none"), dim: true);
+            ui.Space(Math.Max(0, ui.Remaining - below));
+            ui.FocusByDefault();
+        }
+        else
+        {
+            ui.FocusByDefault();
+            var range = ui.BeginList("gears", gears.Count, ref _selected, Math.Max(theme.RowHeight * 2, ui.Remaining - below));
+            for (var i = range.First; i < range.End; i++)
+            {
+                if (ui.ListRow(i, out var row)) activated = i;
+                ui.TextIn(new RectF(row.X, row.Y, row.W * 0.5f, row.H), gears[i].Name, theme.Text);
+                if (i < _states.Length) ui.TextIn(new RectF(row.X + row.W * 0.5f, row.Y, row.W * 0.5f, row.H), _states[i], theme.TextDim, TextStyle.Small, Align.Right);
+            }
+            ui.EndList();
+        }
+        switch (ui.ListTools(ListTool.Add | ListTool.Delete, ListTool.Add | (gear is null ? 0 : ListTool.Delete)))
+        {
+            case ListTool.Add:
+                settings.AddGear("", 0);
+                _selected = settings.Machine.Gears.Count - 1;
+                break;
+            case ListTool.Delete when gear is not null:
+                var id = gear.Id;
+                var known = gear.Auto && settings.Roster.Available(gear); // made for a cable that is plugged in: the roster makes it again
+                shell.Confirm(shell.T("gear.delete.ask", ("name", gear.Name)), T(known ? "gear.delete.lost.known" : "gear.delete.lost"), T("gear.delete"), () => settings.RemoveGear(id));
+                break;
+        }
+        ui.EndPanel();
+        if (activated >= 0) ui.FocusNext();
+
+        ui.BeginPanel(detail, frame: true);
+        ui.BeginFocusGroup();
+        if (gear is not null)
+        {
+            ui.Label(gear.Name, TextStyle.Heading);
+            ui.Label(_state, TextStyle.Small, dim: true);
+            ui.BeginScroll("gear", ui.Remaining);
+            DrawGear(ui, gear, seats);
+            ui.EndScroll();
+        }
+        var inPanel = ui.EndFocusGroup();
+        ui.EndPanel();
+
+        ui.HintBar(NavHints.Form);
+        if (!active || !ui.Back()) return;
+        if (inPanel && gears.Count > 0) ui.Focus = _listId;
+        else shell.Screens.Pop();
+    }
+
+    private static Seat? SeatOf(IReadOnlyList<Seat> seats, Gear gear)
+    {
+        foreach (var seat in seats) if (seat.Gear.Id == gear.Id) return seat;
+        return null;
+    }
+
+    private void Describe(Gear? gear, IReadOnlyList<Gear> gears, IReadOnlyList<Seat> seats)
+    {
+        var settings = App.Settings;
+        var devices = App.Engine.Devices;
+        _gearSeen = gear;
+        _devicesSeen = devices;
+        _seatsSeen = seats;
+        _toneVersion = App.Tones.Library.Version;
+        _states = [.. gears.Select(g => State(g, seats, devices))];
+        if (gear is null) return;
+        if (gear.Id != _focused)
+        {
+            _focused = gear.Id;
+            _name.Set(gear.Name);
+            _peak = 0;
+        }
+        _state = State(gear, seats, devices);
+        (_inputIds, _inputNames) = Pickers.Devices(shell, Pickers.Audio(devices, DeviceDirection.Input), gear.Audio.Device);
+        _channels = App.Engine.FindDevice(gear.Audio.Device, DeviceDirection.Input)?.Channels.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        if (_sectionOf != gear.Instrument.Kind) (_section, _sectionOf) = (InstrumentUi.GearSection(gear.Instrument.Kind, shell), gear.Instrument.Kind);
+        _section!.Describe(gear);
+        var tones = App.Tones.Library.All;
+        _toneNames = [shell.DefaultToneChoice, .. tones.Select(t => t.Name)];
+        _tone = gear.Tone.Length == 0 ? 0 : 1 + Math.Max(0, tones.ToList().FindIndex(t => string.Equals(t.Name, gear.Tone, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private string State(Gear gear, IReadOnlyList<Seat> seats, IReadOnlyList<DeviceInfo> devices)
+    {
+        if (SeatOf(seats, gear) is { } seat) return shell.T("gear.state.played", ("player", seat.Profile.Name));
+        if (!gear.HasConnection) return T("gear.state.noinput");
+        return T(App.Settings.Roster.Available(gear) ? "gear.state.free" : "gear.state.out");
+    }
+
+    private void DrawGear(Gui ui, Gear gear, IReadOnlyList<Seat> seats)
+    {
+        var settings = App.Settings;
+        var seat = SeatOf(seats, gear);
+        ui.BeginGroup(T("gear.group"));
+        if (ui.TextField(T("gear.name"), _name) && _name.ToString().Trim() is { Length: > 0 } name) settings.Set(gear with { Name = name });
+        var instrument = gear.Instrument.Index;
+        if (ui.Choice(T("gear.instrument"), ref instrument, _instruments))
+            settings.Set(gear.WithInstrument(Instrument.All[instrument]));
+        var tone = _tone;
+        if (ui.Dropdown(T("gear.tone"), ref tone, _toneNames)) settings.Set(gear with { Tone = tone == 0 ? "" : _toneNames[tone] });
+        ui.EndGroup();
+        if (Instruments.Of(gear).ListenedTo)
+        {
+            ui.BeginGroup(T("gear.group.input"));
+            DrawAudioInput(ui, gear, seat);
+            ui.EndGroup();
+        }
+        // (Who plays it is chosen where the players are: the main menu's "Who plays".)
+        _section?.Draw(ui, gear, seat);
+    }
+
+    /// <summary>The audio input an instrument that is listened to is plugged into: device, channel, level and gain.</summary>
+    private void DrawAudioInput(Gui ui, Gear gear, Seat? seat)
+    {
+        var settings = App.Settings;
+        var device = Math.Max(0, Array.IndexOf(_inputIds, gear.Audio.Device));
+        // (Beside the inputs: look for them again, after plugging one in.)
+        ui.BeginToolRow(1);
+        if (ui.Dropdown(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
+        if (ui.RowTool(Icon.RefreshCw, "refresh")) App.Engine.RefreshDevices();
+        ui.EndToolRow();
+        if (_channels.Length > 1)
+        {
+            var channel = Math.Clamp(gear.Audio.Channel, 0, _channels.Length - 1);
+            if (ui.Choice(T("settings.channel"), ref channel, _channels)) settings.Set(gear.OnInput(gear.Audio.Device, channel));
+        }
+        if (seat is not null)
+        {
+            // The level as the engine sees it, -60 to 0 dBFS.
+            ref readonly var status = ref App.Engine.Status;
+            ui.LevelMeter(T("settings.level"), ref _peak, App.Engine.IsRunning && seat.Index < status.InputCount ? status.Inputs[seat.Index].Peak : 0);
+        }
+        var gain = gear.Audio.GainDb;
+        if (ui.Slider(T("settings.gain"), ref gain, -24, 36, 0.5f, "0.0", " dB")) settings.Set(gear.WithGain(gain));
+    }
+}

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- MP3 decoding (NLayer) as an IAudioReader: the music users add to charts that come without audio. -->
-  <ItemGroup>
-    <ProjectReference Include="../Fretbuzz.Audio.Files/Fretbuzz.Audio.Files.csproj" />
-    <!-- MPEG audio decoding (MIT). -->
-    <PackageReference Include="NLayer" />
-  </ItemGroup>
-</Project>

@@ -1,7 +1,7 @@
 # S8: notes played into the engine
 
 Status: **measured, nothing heard** (2026-12-01). Code: the engine itself (ABI 12, ADR 0023) and
-`tools/Fretbuzz.Probe run --keys --notes <count>`. Question (PLAN §9b, a keyboard's prerequisite): when a key's
+`tools/RiffRind.Probe run --keys --notes <count>`. Question (PLAN §9b, a keyboard's prerequisite): when a key's
 note event is handed to the engine, how long until its sound is in a block, and does it cost the audio thread
 anything?
 

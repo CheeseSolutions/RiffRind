@@ -21,7 +21,7 @@ foundations, and what is proposed per screen. **The per-screen work waits for th
 8. **The play screen said things twice** (part and time in the bar and in the highway) and left a sixth of the
    highway's area empty under the neck.
 
-## Done (foundations, `Fretbuzz.Ui`)
+## Done (foundations, `RiffRind.Ui`)
 
 - `Button(label, primary: true)`: one accent-filled action per screen (Play in the menu and the song panel,
   Start/Resume in the pause menu, Next in the setup).

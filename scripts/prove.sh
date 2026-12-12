@@ -1,17 +1,17 @@
 #!/bin/bash
 # The proof of docs/code-quality.md §8: capture what a build plans, renders and draws, and compare two captures.
 #
-#   scripts/prove.sh capture <name>            builds Release and writes ~/.cache/fretbuzz/prove/<name>
+#   scripts/prove.sh capture <name>            builds Release and writes ~/.cache/riffrind/prove/<name>
 #   scripts/prove.sh compare <name> [against]  against another capture (default: before)
 #
 # QUICK=1 leaves the pictures and the drawn hands out (capture: a minute instead of six; compare: says they are missing).
-# Run from the repository root. The songs are the user's own (tools/prove-songs.txt, names in FRETBUZZ_SONGS,
-# default ~/Music/Fretbuzz/Songs); the stills need a display. A refactor passes when everything is "same" and no
+# Run from the repository root. The songs are the user's own (tools/prove-songs.txt, names in RIFFRIND_SONGS,
+# default ~/Music/RiffRind/Songs); the stills need a display. A refactor passes when everything is "same" and no
 # still changed; pictures count as changed only when a pixel moves by more than 1 % (some differ by sub-level noise
 # between two runs of one build).
 set -u
-ROOT=~/.cache/fretbuzz/prove
-SONGS=${FRETBUZZ_SONGS:-~/Music/Fretbuzz/Songs}
+ROOT=~/.cache/riffrind/prove
+SONGS=${RIFFRIND_SONGS:-~/Music/RiffRind/Songs}
 HURRICANE="$SONGS/Scorpions_Rock-You-Like-A-Hurricane_v1_p.psarc"
 TEXTS="texts-missing.txt dump.txt render.txt synth.wav fingering-score.txt fingering-check.txt fingering-lint.txt theory.txt index.txt keys-demo.txt keys-sample.txt hands-guitar.txt hands-keys.txt"
 
@@ -19,12 +19,12 @@ capture() {
   local out=$ROOT/$1
   rm -rf "$out"; mkdir -p "$out"
   # (A capture of a build that failed would be the last build's: stop.)
-  if ! dotnet build -c Release Fretbuzz.slnx > "$out/build.log" 2>&1; then
+  if ! dotnet build -c Release RiffRind.slnx > "$out/build.log" 2>&1; then
     grep -E " error " "$out/build.log" | sort -u | head -5
     echo "the build failed: nothing captured"; rm -rf "$out"; exit 1
   fi
-  local takes="dotnet run -c Release --no-build --project tools/Fretbuzz.Takes --"
-  local shots="dotnet run -c Release --no-build --project tools/Fretbuzz.Shots --"
+  local takes="dotnet run -c Release --no-build --project tools/RiffRind.Takes --"
+  local shots="dotnet run -c Release --no-build --project tools/RiffRind.Shots --"
   sed "s#^#$SONGS/#" tools/prove-songs.txt > "$out/songs.txt"
   $takes --dump "$out/songs.txt" lessons > "$out/dump.txt" 2> "$out/dump.err"
   $takes --fingering "$HURRICANE" --score > "$out/fingering-score.txt" 2>&1
@@ -36,10 +36,10 @@ capture() {
   $takes --synth "$HURRICANE" "$out/synth.wav" --from 30 --to 50 > "$out/synth.txt" 2>&1
   $takes --keys demo --fingering --list > "$out/keys-demo.txt" 2>&1
   $takes --keys --sample tools/keys-fingering-sample.txt --fingering > "$out/keys-sample.txt" 2>&1
-  dotnet run -c Release --no-build --project tools/Fretbuzz.Bench -- render > "$out/render.txt" 2>&1
+  dotnet run -c Release --no-build --project tools/RiffRind.Bench -- render > "$out/render.txt" 2>&1
   # (Every text key a screen asks for by name is in a string table: this must stay empty.)
-  comm -23 <(grep -rhoE '\bT\("[A-Za-z0-9._-]+"' src/Fretbuzz.App | sed -E 's/T\("//; s/"$//' | grep -v '\.$' | sort -u) \
-    <(grep -hoE '^\s*\["[A-Za-z0-9._-]+"\]' src/Fretbuzz.App/Screens/Texts.cs src/Fretbuzz.Ui/Strings.cs | sed -E 's/.*\["//; s/"\]//' | sort -u) > "$out/texts-missing.txt"
+  comm -23 <(grep -rhoE '\bT\("[A-Za-z0-9._-]+"' src/RiffRind.App | sed -E 's/T\("//; s/"$//' | grep -v '\.$' | sort -u) \
+    <(grep -hoE '^\s*\["[A-Za-z0-9._-]+"\]' src/RiffRind.App/Screens/Texts.cs src/RiffRind.Ui/Strings.cs | sed -E 's/.*\["//; s/"\]//' | sort -u) > "$out/texts-missing.txt"
   [ -s "$out/texts-missing.txt" ] && echo "TEXT KEYS MISSING: $(tr '\n' ' ' < "$out/texts-missing.txt")"
   if [ -n "${QUICK:-}" ]; then echo "captured $out without pictures (QUICK)"; return; fi
   $shots "$out/shots" > "$out/shots.log" 2>&1

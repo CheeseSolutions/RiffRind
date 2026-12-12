@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet build Fretbuzz.slnx -c Release
-      - run: dotnet test Fretbuzz.slnx -c Release --no-build
+      - run: dotnet build RiffRind.slnx -c Release
+      - run: dotnet test RiffRind.slnx -c Release --no-build
       - name: Publish the NativeAOT engine (ADR 0001)
         shell: bash
         run: scripts/publish-engine.sh

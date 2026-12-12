@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Finding a chart in a recording, offline (AudioAligner): the sync points of music added to a chart. No engine, no gameplay. -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="Fretbuzz.Songs.Tests" />
-    <ProjectReference Include="../Fretbuzz.Songs/Fretbuzz.Songs.csproj" />
-    <ProjectReference Include="../Fretbuzz.Dsp/Fretbuzz.Dsp.csproj" />
-  </ItemGroup>
-</Project>

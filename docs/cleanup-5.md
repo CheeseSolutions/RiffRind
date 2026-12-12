@@ -15,7 +15,7 @@ file and line.
 **The structure between projects holds.**
 - The project graph generated from the project files matches ADR 0011's map: no forbidden edge, no unused reference,
   every project in the solution, every package version used.
-- `Fretbuzz.Body` has no references and no instrument words.
+- `RiffRind.Body` has no references and no instrument words.
 - The keyboard went in through the seams cleanup 4 made: `INoteJudge` (play, practice and wait mode run unchanged),
   `Part.PitchNotes`, `IChartView`, the `InstrumentSupport` and `InstrumentUi` tables, the device seam
   (`INoteDevice` → `NoteInput` → engine and `KeyState`). `PcKeyboard` is the only class that maps computer keys.
@@ -91,7 +91,7 @@ Fix these whatever is decided about the packages. "Read" means found by reading;
 - A still taken right after a seek has no pluck push (`_pluckAlong` is a frame late, `Ringing.cs:52`).
 
 **Tools**
-- **`tools/Fretbuzz.Shots` creates a folder from a flag's value**: `Program.cs:33` takes the first argument that is
+- **`tools/RiffRind.Shots` creates a folder from a flag's value**: `Program.cs:33` takes the first argument that is
   not a known flag's value as the output folder and creates it (`:38`); `--from`, `--to`, `--flicks`, `--floor`,
   `--steps` are not in the list. That made 30 empty folders in the repository root (`41.2`, `16`, `planned`, ...);
   they are removed.
@@ -216,9 +216,9 @@ Loose numbers are back mainly in `HandMotion.cs`, `Plucking.Motion.cs`, `Highway
 
 ### 3.6 Proof, tools, tests, docs
 
-- The harness code-quality §8 relies on is four per-branch script copies in `~/.cache/fretbuzz`. `Takes --dump` covers
+- The harness code-quality §8 relies on is four per-branch script copies in `~/.cache/riffrind`. `Takes --dump` covers
   guitar parts only: there is no byte-identical proof for the keyboard's plan.
-- "Off-fret must stay 0" and every count quoted in the status notes are defined in `tools/Fretbuzz.Shots/HandCheck.cs`.
+- "Off-fret must stay 0" and every count quoted in the status notes are defined in `tools/RiffRind.Shots/HandCheck.cs`.
   No test reads `IHandProbe`, `FingeringLint` or `KeyFingeringReport`. `Views.Tests` has nothing on hands.
 - Tools build charts with `new GuitarChart(...)` 13 times beside `ChartFactory.Make`: a new `PlayedBy` field reaches
   the game but not the measurement. `Takes --wait` re-implements the game's wait loop.
@@ -304,7 +304,7 @@ Fixed:
 - **Pedals of Effects 2 have colours**; an effect without one takes its category's instead of the grey of a missing one.
   **Visible, not looked at.**
 - **Level meters fall by time** (`Gui.LevelMeter`/`HoldLevel`, 0.2 s), the same at any frame rate; four copies gone.
-- `tools/Fretbuzz.Shots` takes its folder only as the first argument; `Takes --keys`, `--synth` and the keys sample
+- `tools/RiffRind.Shots` takes its folder only as the first argument; `Takes --keys`, `--synth` and the keys sample
   open songs as the game plays them; the duplicate "piano-wide" still and a no-op filter in `Through.cs` are gone.
 - The two flaky allocation tests use `tests/Shared/Allocations.AssertNone` (up to three rounds: what allocates as it
   runs does so every time; reports the bytes).
@@ -326,8 +326,8 @@ Left for their packages (they change behaviour that wants measuring, or need the
   `QUICK=1` leaves the pictures and hand checks out. The baseline is `before`.
 - The stills tool and Takes build charts the game's way: `ChartFactory.Make(song, GuitarPart, PlayedBy)` returns a
   `GuitarChart`; no tool or screen calls `new GuitarChart` any more.
-- `tests/Fretbuzz.Charts.Tests/Fixtures.cs`: the plain chart two test classes built alike.
-- `tools/Shared/CommandLine.cs`: Takes and Sync declare their options per mode (`tools/Fretbuzz.Takes/Modes/`,
+- `tests/RiffRind.Charts.Tests/Fixtures.cs`: the plain chart two test classes built alike.
+- `tools/Shared/CommandLine.cs`: Takes and Sync declare their options per mode (`tools/RiffRind.Takes/Modes/`,
   `Mode.cs`, `SongArgument`, `SampleList`, `Take.Files`). 67 of 70 captured invocations print the same bytes; the
   three that differ are two crashes' stack traces and Sync's fuller usage. **Changed on purpose:** an unknown
   option, a missing value or a non-number is an error (exit 2) instead of being ignored; `--help`; an option's value
@@ -494,9 +494,9 @@ Dump, listings and hand checks identical; stills identical but for the two thing
   `Comfort`, `WristHolds`, `HomeTurn`, `ThumbReach`). What differs per instrument stays with each fit.
 - **The stills flake is found and fixed**: the "one button's focus highlight" that differed between runs
   (keyboard hands' notes) was the real mouse pointer resting over the window and lighting up the quiz button under
-  it. While pictures are taken (`FRETBUZZ_STILLS`, `FRETBUZZ_SCREENSHOT`) the window ignores the pointer. The
+  it. While pictures are taken (`RIFFRIND_STILLS`, `RIFFRIND_SCREENSHOT`) the window ignores the pointer. The
   `before` capture has the highlight in 55 lesson stills (about 1,200 pixels each); captures from here on don't, so
-  compare against `after-p8` (`~/.cache/fretbuzz/prove/after-p8`), not `before`.
+  compare against `after-p8` (`~/.cache/riffrind/prove/after-p8`), not `before`.
 
 **Not done:** the palm's catch-up (waits for decision 2; sharing only the search would need a generic callback over
 ref locals for eight lines), `KeyMoments`, `KeyHandMotion` as passes, `KeyOddity`, the palm cache and probe state,
@@ -538,7 +538,7 @@ Done: packages 0 to 5, 12 and 13; 6, 8, 9 and 10 in part (each section above lis
 Not started: **7** (string states and finger places planned in Charts, `HighwayView.Hands` split) and **11** (the
 engine's shape, ABI 13). Both were left on purpose: 7 moves the code the user has checked by eye most and wants the
 user's look at Hurricane after it; 11 needs the native engine republished and the muted probe on the cable, so the
-cable plugged in. The latest capture to compare against is `~/.cache/fretbuzz/prove/after-p10`.
+cable plugged in. The latest capture to compare against is `~/.cache/riffrind/prove/after-p10`.
 The user answered decisions 2, 4 and 7 and the lesson chords on 2026-12-04 (the sections below).
 
 ### The user's answers to decisions 2, 4 and 7 (2026-12-04: "go with your recommendations")
@@ -583,7 +583,7 @@ held), and it costs its span in millimetres (four frets weigh less up the neck),
 
 **Not done:** the profile's hand size and the gear's scale length don't reach the lessons' and the tuner's chord
 boxes yet (they are for a medium hand on the instrument's usual neck). **Seen in two stills only.**
-Compare against `~/.cache/fretbuzz/prove/after-chords` from here on.
+Compare against `~/.cache/riffrind/prove/after-chords` from here on.
 
 ### From the user's first look at the branch (2026-12-04): two songs without a title
 
@@ -683,7 +683,7 @@ playing only if something plays the holds (nothing does).
 **Still there in Canon's left hand, open:** every 9.6 s the moment's own fit leaps while one finger holds and the
 next comes down (4.77 s: 0.55 units in a frame; 5.35 s: 0.66), and the palm follows. The solve has two answers
 there. With the thumb's stretch (0.5 to 0.8 of a finger at 4.6 to 4.8 s, F♯3 held while the little finger goes to
-G2) these are the 22 passages left. Compare against `~/.cache/fretbuzz/prove/after-leave` from here on.
+G2) these are the 22 passages left. Compare against `~/.cache/riffrind/prove/after-leave` from here on.
 
 **The lead-in did not show (the user, same day):** the screens sought to 0 right after opening a song
 (`ShellContext`) and on "restart" (`PauseScreen`), which threw the lead-in away; my test had only opened the
@@ -719,7 +719,7 @@ hands of Canon in D and Für Elise measured identical; all tests pass.
 ### Package 11, in part: the engine's inputs as strips (2026-12-04, the cable plugged in)
 
 The ABI stays 12. All tests pass; the quick proof (dump, listings, effect hashes, the rendered file) is identical.
-The muted probe on the Real Tone Cable (`Fretbuzz.Probe --native --frames 128 --mute run`, the native engine
+The muted probe on the Real Tone Cable (`RiffRind.Probe --native --frames 128 --mute run`, the native engine
 republished each time), before and after, two 15 s runs each: running, 0 late, 0 skipped, 0 xruns, callback p99
 5 µs (max 51 to 71 µs both ways), 6.67 ms, 0 bytes allocated, no collection. **Not heard**: the probe is muted and
 has no chain; the chain switch, the feed and the note source are covered by the engine's tests only.
@@ -748,7 +748,7 @@ Settings screen was opened once on a scratch configuration with a scripted key. 
 
 - Package 10: `SongList.Shown` (AppCore) decides which songs the list shows and in what order (search in title,
   artist and album, "playable as set up", by title or by artist); `SongsScreen` draws it. `StartOptions` reads the
-  command line and the `FRETBUZZ_*` switches once (they were read in `Program`, `AppWindow`, `AppLoop` and
+  command line and the `RIFFRIND_*` switches once (they were read in `Program`, `AppWindow`, `AppLoop` and
   `UiGallery`, the vsync switch three times).
 - Package 9: `Strings.Fill` is the one way a screen fills a sentence's places, formats included
   (`{cents:+0;-0}`); the setup feedback's `string.Format` with numbered places and the take feedback's

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine's contract and client (ADR 0001): the host API (IEngine and its roles, the owning handles), ChainSpec, the
+       native plugin control messages and NativeEngine (the client of the NativeAOT library). The vocabulary they speak is
+       RiffRind.Audio.Engine.Abi. No engine logic, no state; the host references only this. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Linked into the NativeAOT engine (ADR 0001): trim/AOT analyzers run on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RiffRind.Audio.Engine.Tests" />
+    <ProjectReference Include="../RiffRind.Audio.Engine.Abi/RiffRind.Audio.Engine.Abi.csproj" />
+  </ItemGroup>
+</Project>

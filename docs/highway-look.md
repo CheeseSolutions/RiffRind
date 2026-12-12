@@ -88,7 +88,7 @@ tails or on keys, no light on the board from a hit; the verdict's flash and ring
 
 ## What it costs
 
-`RenderTarget` can time itself on the graphics card (`GpuTime`; `FRETBUZZ_FRAME_STATS=1` prints it, `Shots --song …
+`RenderTarget` can time itself on the graphics card (`GpuTime`; `RIFFRIND_FRAME_STATS=1` prints it, `Shots --song …
 --at … --gpu` measures a moment). The numbers known before were the CPU's time for the draw calls only (about 1 ms).
 
 Hurricane's lead with both ghost hands, this machine, 4× MSAA, the average of 20 draws of one moment:
