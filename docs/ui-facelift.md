@@ -79,6 +79,11 @@ literals became one token each).
 
 ## 4. The look: "Tolex"
 
+> **Since the CheeseHub adoption (2026-12, CheeseHub ADR 0024):** the grounds, controls, text, status colours and scrim
+> come from the suite palette (`CheeseSolutions.Theme`, zinc), and the accent is the suite's red (`#f5563d` in dark,
+> brighter than the `#E0382D` below, which missed the 4.5:1 contrast rule; dark type on it). The cream panel, the gear's
+> materials, the pedal, string and seat colours below stay RiffRind's own. The values below are the original design.
+
 Black with cream type, one red accent, square corners, and an amp's cream control panel where the app's name
 stands. The built-in theme (`Theme.Dark`) holds it; a theme file can change every value.
 
