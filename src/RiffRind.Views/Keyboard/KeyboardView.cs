@@ -306,15 +306,19 @@ public sealed partial class KeyboardView : IChartView
                 surface: Surfaces.Soft(feather: 0.6f));
             // A bright cap where it is struck: the attack reads apart from the bar's length.
             if (age < 0 || look.Expected)
+            {
                 _opaque.Add(new Vector3(x, y + 0.006f, near - 0.035f * _far), new Vector3(half + 0.006f, Bar + 0.006f, 0.035f * _far), Vector4.Lerp(color, Vector4.One, 0.45f), glow: 0.3f,
                     shape: BoxShape.Rounded, surface: bead);
+            }
             // While it sounds its light falls on the lane before the line.
             if (Options.Glow && age >= 0 && end > time && look.State != NoteState.Miss)
                 JudgedLook.Pool(_light, new Vector3(x, y - Bar + 0.001f, -0.45f * _far), half * 2.2f, 0.5f * _far, color with { W = 0.3f });
             // Its finger, where it is struck: readable before it arrives.
             if (Options.FingerNumbers && _hands is { } plan && plan.Fingering.Fingers[i] is > 0 and var finger && (age < 0 || look.Expected) && note.TiedFrom < 0
                 && _lane.Project(new Vector3(x, y + Bar + 0.01f, near - 0.16f * _far), _width, _height, out var at, out var size))
+            {
                 _text.AddCentered(FingerDigits[finger], at.X, at.Y, Math.Clamp(_unit * 40 * size, 8, 24) * _textScale, ViewColors.FingerDigit, face: 1);
+            }
         }
     }
 
@@ -376,13 +380,20 @@ public sealed partial class KeyboardView : IChartView
             // A white key is polished and rounded at its edges; a black one lacquered, its front sloping back.
             var round = MathF.Min(0.02f, _unit * 0.07f);
             if (black)
+            {
                 _opaque.Add(new Vector3(x, top - height / 2, length / 2 + 0.01f), new Vector3(half, height / 2, length / 2), color with { W = 1 }, glow: glow, slopeZ: -BlackSlope,
                     shape: BoxShape.Rounded, surface: Surfaces.Lacquer(round));
-            else _opaque.Add(new Vector3(x, top - height / 2, length / 2 + 0.01f), new Vector3(half, height / 2, length / 2), color with { W = 1 }, glow: glow, shape: BoxShape.Rounded, surface: Surfaces.Ivory(round));
+            }
+            else
+            {
+                _opaque.Add(new Vector3(x, top - height / 2, length / 2 + 0.01f), new Vector3(half, height / 2, length / 2), color with { W = 1 }, glow: glow, shape: BoxShape.Rounded, surface: Surfaces.Ivory(round));
+            }
             // A black key's shadow on the white keys beside it (the light comes from the right and behind the player).
             if (black)
+            {
                 _translucent.Add(new Vector3(x - half * 0.35f, 0.0015f, length / 2 + 0.03f), new Vector3(half * 1.7f, 0.001f, length / 2 + 0.04f), ViewColors.Shadow, shape: BoxShape.FloorSoft,
                     surface: Surfaces.Soft(feather: 0.7f, round: 0.3f));
+            }
             // The light of a sounding or waited-for note on its key.
             if (Options.Glow && (_sounding[pitch] > 0 || _expected[pitch] > 0))
                 JudgedLook.Pool(_light, new Vector3(x, top + 0.002f, length * 0.4f), half * 1.5f, length * 0.5f, Options.NoteColor(_soundingHand[pitch]) with { W = 0.16f });
@@ -395,8 +406,10 @@ public sealed partial class KeyboardView : IChartView
         _opaque.Add(new Vector3(0, -keysHeight - 0.02f, keysLength / 2 + 0.01f), new Vector3(halfBoard + 0.04f, 0.02f, keysLength / 2 + 0.03f), ViewColors.KeyCase, surface: Surfaces.Lacquer());
         var cheek = MathF.Min(0.14f, _unit * 0.45f);
         foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+        {
             _opaque.Add(new Vector3(side * (halfBoard + cheek + 0.004f), -keysHeight / 2 + 0.03f * _unit, keysLength / 2 + 0.01f), new Vector3(cheek, keysHeight / 2 + 0.06f * _unit, keysLength / 2 + 0.03f),
                 ViewColors.KeyCase, shape: BoxShape.Rounded, surface: Surfaces.Lacquer(MathF.Min(0.03f, cheek * 0.3f)));
+        }
     }
 
     /// <summary>Words on the keys' near ends: the computer key that plays each, the octave on every C.</summary>

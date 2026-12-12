@@ -1,9 +1,9 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn.Index;
 
@@ -47,11 +47,16 @@ public sealed class SongFacts
             var sections = song.SectionsOf(track);
             var part = new PartFacts
             {
-                Name = track.Name, Role = track.Role, Instrument = track.Instrument, Tuning = [.. track.Tuning], Capo = track.Capo,
+                Name = track.Name,
+                Role = track.Role,
+                Instrument = track.Instrument,
+                Tuning = [.. track.Tuning],
+                Capo = track.Capo,
                 IsAlternate = track.IsAlternate,
             };
             // Sections without notes ("No guitar") are left out; each keeps its index into the part's sections.
             for (var s = 0; s < sections.Count; s++)
+            {
                 if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section)
                 {
                     section.KeyChange = keys.Song is { } home && section.Key is { } own && own != home;
@@ -59,6 +64,8 @@ public sealed class SongFacts
                     section.Tuning = TuningName(track.Tuning, track.Instrument);
                     part.Sections.Add(section);
                 }
+            }
+
             facts.Parts.Add(part);
         }
         return facts;
@@ -68,7 +75,10 @@ public sealed class SongFacts
     {
         var f = new SectionFacts
         {
-            Name = section.Name, Index = index, Start = section.Start, End = section.End,
+            Name = section.Name,
+            Index = index,
+            Start = section.Start,
+            End = section.End,
             Key = index < theory.SectionKeys.Length ? theory.SectionKeys[index] : null,
             Meter = Meter(song, section.Start),
         };
@@ -94,8 +104,10 @@ public sealed class SongFacts
             if (use.Start >= section.Start && use.Start < section.End) Add(Count.Bar);
         // Notes inside an arpeggio shape that aren't struck as a chord.
         foreach (var span in track.ShapeSpans)
+        {
             if (span.End > section.Start && span.Start < section.End && (span.IsArpeggio || (span.Shape < track.Shapes.Count && track.Shapes[span.Shape].IsArpeggio)))
                 Add(Count.Arpeggio, notes.Count(n => n.Time >= span.Start && n.Time < span.End && n.Chord < 0 && !n.Has(Technique.Arpeggio)));
+        }
         // Octaves: two notes struck together twelve half steps apart (and nothing else).
         foreach (var group in notes.GroupBy(n => Math.Round(n.Time, 3)))
         {
@@ -188,11 +200,13 @@ public sealed class SongFacts
     {
         var played = shape.Frets.Count(f => f >= 0);
         if (shape.Fingers.Any(x => x > 0))
+        {
             for (var finger = 1; finger <= 4; finger++)
             {
                 var on = Enumerable.Range(0, shape.Frets.Length).Where(s => s < shape.Fingers.Length && shape.Fingers[s] == finger && shape.Frets[s] > 0).ToArray();
                 if (on.Length >= 2 && on.Select(s => shape.Frets[s]).Distinct().Count() == 1) return true;
             }
+        }
         else if (played >= 4 && !shape.Frets.Contains(0))
         {
             var lowest = shape.Frets.Where(f => f > 0).DefaultIfEmpty(0).Min();

@@ -31,8 +31,12 @@ public sealed unsafe class GameWindow : IDisposable
 
     /// <param name="samples">MSAA samples for the default framebuffer (0: none).</param>
     /// <param name="hidden">Never shown: a graphics context for drawing into <see cref="RenderTarget"/>s (tools).</param>
-    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false)
+    /// <param name="app">The app's name, version and id (io.github.CheeseSolutions.RiffRind): the Wayland app id and
+    /// the X11 WM_CLASS, which match the desktop file, so the desktop shows the app's icon and name.</param>
+    public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false,
+        (string Name, string Version, string Id)? app = null)
     {
+        if (app is { } meta) SDL_SetAppMetadata(meta.Name, meta.Version, meta.Id);
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException($"SDL_Init: {SDL_GetError()}");
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -82,14 +86,25 @@ public sealed unsafe class GameWindow : IDisposable
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
                 PointerButton? button = e.button.button switch
                 {
-                    1 => PointerButton.Left, 3 => PointerButton.Right, 2 => PointerButton.Middle, 4 => PointerButton.X1, 5 => PointerButton.X2, _ => null,
+                    1 => PointerButton.Left,
+                    3 => PointerButton.Right,
+                    2 => PointerButton.Middle,
+                    4 => PointerButton.X1,
+                    5 => PointerButton.X2,
+                    _ => null,
                 };
                 if (button is { } b)
+                {
                     handler.Handle(new InputEvent
                     {
-                        Kind = e.button.down ? InputKind.PointerDown : InputKind.PointerUp, Button = b, X = e.button.x, Y = e.button.y,
+                        Kind = e.button.down ? InputKind.PointerDown : InputKind.PointerUp,
+                        Button = b,
+                        X = e.button.x,
+                        Y = e.button.y,
                         TimeNs = (long)e.button.timestamp,
                     });
+                }
+
                 break;
             case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
                 handler.Handle(new InputEvent { Kind = InputKind.Wheel, X = e.wheel.x, Y = e.wheel.y, TimeNs = (long)e.wheel.timestamp });
@@ -122,7 +137,11 @@ public sealed unsafe class GameWindow : IDisposable
                     | ((mod & SDL_Keymod.SDL_KMOD_ALT) != 0 ? KeyMods.Alt : 0) | ((mod & SDL_Keymod.SDL_KMOD_GUI) != 0 ? KeyMods.Super : 0);
                 handler.Handle(new InputEvent
                 {
-                    Kind = e.key.down ? InputKind.KeyDown : InputKind.KeyUp, Key = Map(e.key.key), Scan = Map(e.key.scancode), Mods = mods, Repeat = e.key.repeat,
+                    Kind = e.key.down ? InputKind.KeyDown : InputKind.KeyUp,
+                    Key = Map(e.key.key),
+                    Scan = Map(e.key.scancode),
+                    Mods = mods,
+                    Repeat = e.key.repeat,
                     TimeNs = (long)e.key.timestamp,
                 });
                 break;
@@ -162,8 +181,17 @@ public sealed unsafe class GameWindow : IDisposable
     {
         >= 4 and <= 29 => Scan.A + ((int)s - 4),
         >= 30 and <= 39 => Scan.D1 + ((int)s - 30),
-        45 => Scan.Minus, 46 => Scan.Equals, 47 => Scan.LeftBracket, 48 => Scan.RightBracket, 49 => Scan.Backslash,
-        51 => Scan.Semicolon, 52 => Scan.Apostrophe, 53 => Scan.Grave, 54 => Scan.Comma, 55 => Scan.Period, 56 => Scan.Slash,
+        45 => Scan.Minus,
+        46 => Scan.Equals,
+        47 => Scan.LeftBracket,
+        48 => Scan.RightBracket,
+        49 => Scan.Backslash,
+        51 => Scan.Semicolon,
+        52 => Scan.Apostrophe,
+        53 => Scan.Grave,
+        54 => Scan.Comma,
+        55 => Scan.Period,
+        56 => Scan.Slash,
         _ => Scan.None,
     };
 
@@ -174,16 +202,36 @@ public sealed unsafe class GameWindow : IDisposable
         if (k >= SDL_Keycode.SDLK_F1 && k <= SDL_Keycode.SDLK_F12) return Key.F1 + (int)(k - SDL_Keycode.SDLK_F1);
         return k switch
         {
-            SDL_Keycode.SDLK_TAB => Key.Tab, SDL_Keycode.SDLK_LEFT => Key.Left, SDL_Keycode.SDLK_RIGHT => Key.Right,
-            SDL_Keycode.SDLK_UP => Key.Up, SDL_Keycode.SDLK_DOWN => Key.Down, SDL_Keycode.SDLK_PAGEUP => Key.PageUp,
-            SDL_Keycode.SDLK_PAGEDOWN => Key.PageDown, SDL_Keycode.SDLK_HOME => Key.Home, SDL_Keycode.SDLK_END => Key.End,
-            SDL_Keycode.SDLK_INSERT => Key.Insert, SDL_Keycode.SDLK_DELETE => Key.Delete, SDL_Keycode.SDLK_BACKSPACE => Key.Backspace,
-            SDL_Keycode.SDLK_SPACE => Key.Space, SDL_Keycode.SDLK_RETURN => Key.Enter, SDL_Keycode.SDLK_KP_ENTER => Key.KeypadEnter,
-            SDL_Keycode.SDLK_ESCAPE => Key.Escape, SDL_Keycode.SDLK_LCTRL => Key.LeftCtrl, SDL_Keycode.SDLK_RCTRL => Key.RightCtrl,
-            SDL_Keycode.SDLK_LSHIFT => Key.LeftShift, SDL_Keycode.SDLK_RSHIFT => Key.RightShift, SDL_Keycode.SDLK_LALT => Key.LeftAlt,
-            SDL_Keycode.SDLK_RALT => Key.RightAlt, SDL_Keycode.SDLK_LGUI => Key.LeftSuper, SDL_Keycode.SDLK_RGUI => Key.RightSuper,
-            SDL_Keycode.SDLK_MINUS => Key.Minus, SDL_Keycode.SDLK_EQUALS => Key.Equals, SDL_Keycode.SDLK_PERIOD => Key.Period,
-            SDL_Keycode.SDLK_COMMA => Key.Comma, SDL_Keycode.SDLK_SLASH => Key.Slash, SDL_Keycode.SDLK_SEMICOLON => Key.Semicolon,
+            SDL_Keycode.SDLK_TAB => Key.Tab,
+            SDL_Keycode.SDLK_LEFT => Key.Left,
+            SDL_Keycode.SDLK_RIGHT => Key.Right,
+            SDL_Keycode.SDLK_UP => Key.Up,
+            SDL_Keycode.SDLK_DOWN => Key.Down,
+            SDL_Keycode.SDLK_PAGEUP => Key.PageUp,
+            SDL_Keycode.SDLK_PAGEDOWN => Key.PageDown,
+            SDL_Keycode.SDLK_HOME => Key.Home,
+            SDL_Keycode.SDLK_END => Key.End,
+            SDL_Keycode.SDLK_INSERT => Key.Insert,
+            SDL_Keycode.SDLK_DELETE => Key.Delete,
+            SDL_Keycode.SDLK_BACKSPACE => Key.Backspace,
+            SDL_Keycode.SDLK_SPACE => Key.Space,
+            SDL_Keycode.SDLK_RETURN => Key.Enter,
+            SDL_Keycode.SDLK_KP_ENTER => Key.KeypadEnter,
+            SDL_Keycode.SDLK_ESCAPE => Key.Escape,
+            SDL_Keycode.SDLK_LCTRL => Key.LeftCtrl,
+            SDL_Keycode.SDLK_RCTRL => Key.RightCtrl,
+            SDL_Keycode.SDLK_LSHIFT => Key.LeftShift,
+            SDL_Keycode.SDLK_RSHIFT => Key.RightShift,
+            SDL_Keycode.SDLK_LALT => Key.LeftAlt,
+            SDL_Keycode.SDLK_RALT => Key.RightAlt,
+            SDL_Keycode.SDLK_LGUI => Key.LeftSuper,
+            SDL_Keycode.SDLK_RGUI => Key.RightSuper,
+            SDL_Keycode.SDLK_MINUS => Key.Minus,
+            SDL_Keycode.SDLK_EQUALS => Key.Equals,
+            SDL_Keycode.SDLK_PERIOD => Key.Period,
+            SDL_Keycode.SDLK_COMMA => Key.Comma,
+            SDL_Keycode.SDLK_SLASH => Key.Slash,
+            SDL_Keycode.SDLK_SEMICOLON => Key.Semicolon,
             _ => Key.None,
         };
     }

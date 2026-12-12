@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn.Guitar;
 
@@ -144,7 +144,10 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
             if (frets[s] < 0) continue;
             _notes.Add(new GuitarNote(Time(beat), s, frets[s])
             {
-                Sustain = sustain, Finger = finger[s], Stroke = stroke, Chord = _chords.Count - 1,
+                Sustain = sustain,
+                Finger = finger[s],
+                Stroke = stroke,
+                Chord = _chords.Count - 1,
                 Techniques = techniques,
             });
         }
@@ -191,9 +194,14 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     {
         if (context.Fingering(chord) is not { } shape) return this;
         for (var at = beat; at < beat + beats - 1e-6; at += every)
+        {
             for (var s = 0; s < shape.Frets.Length && s < context.Strings; s++)
+            {
                 if (shape.Frets[s] >= 0)
                     _backing.Add(new GuitarNote(Time(at), s, shape.Frets[s]) { Sustain = Math.Min(every, beat + beats - at) * SecondsPerBeat * 0.95 });
+            }
+        }
+
         return this;
     }
 
@@ -209,7 +217,10 @@ public sealed class GuitarChartBuilder(GuitarContext context, double bpm, int be
     /// <summary>The backing (<see cref="Backing"/>, <see cref="Drone"/>) as a track of its own; null when there is none.</summary>
     public override GuitarPart? BuildBacking() => _backing.Count == 0 ? null : new GuitarPart
     {
-        Name = "Backing", Role = PartRole.Rhythm, Instrument = context.Instrument, Tuning = [.. context.Tuning],
+        Name = "Backing",
+        Role = PartRole.Rhythm,
+        Instrument = context.Instrument,
+        Tuning = [.. context.Tuning],
         Notes = [.. _backing.OrderBy(n => n.Time).ThenBy(n => n.String)],
     };
 

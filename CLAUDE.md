@@ -6,10 +6,22 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - **Lowest possible audio latency drives every decision.** Target ≤ 10 ms round trip, excluding the output device's own latency.
 - The audio thread never allocates, locks, logs or does I/O. Analysis (tuner, note detection) runs off the audio thread.
 - Dependencies are **permissive only** (MIT/BSD/Apache/zlib/MPL). Fonts may also be SIL OFL (user's decision, 2026-11-16). Art and icons may also be CC0 or CC-BY with credits (user's decision, 2026-12-08; `docs/ui-assets.md`). GPL projects are reference only. The app is GPL-3.0-or-later with a plugin exception (`PLUGIN-EXCEPTION.md`); `RiffRind.Sdk`, the plugin template and the samples are MIT.
-- .NET 10 on CoreCLR (JIT + ReadyToRun) so C# plugins can load. Whether the DSP core is managed, an isolated NativeAOT lib or native is decided by spike S1.
+- .NET 11 (CheeseSolutions.Sdk; CheeseHub standards in `../CheeseHub`) on CoreCLR (JIT + ReadyToRun) so C# plugins can load. Whether the DSP core is managed, an isolated NativeAOT lib or native is decided by spike S1.
 - Platforms: Linux (primary dev machine: Fedora, PipeWire), Windows, macOS (stub only, no hardware).
 - Instruments are data (string count, tuning): 4–8 strings, bass, left-handed.
 - Never commit Rocksmith decryption keys. Users provide them.
+
+## CheeseHub (the suite)
+RiffRind follows the CheeseHub standards (`../CheeseHub`, `docs/standards/requirements.md`); its migration checklist is
+`../CheeseHub/work/migrations/riffrind.md`.
+- One change = one branch = one PR into `main` (squash-merged); CI must be green: style (`dotnet format
+  --verify-no-changes --severity warn`), `dotnet cheese doctor --strict`, the tests on Linux and Windows, the publish.
+- A user-visible change adds a fragment: `dotnet cheese changes add --type fixed --summary "..."` (`changes/unreleased/`).
+- Tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform), one suite: `dotnet test --project tests/RiffRind.X.Tests`.
+- Packages: `dotnet cheese package -r linux-x64 --version 0.1.0` (AppImage, deb, rpm, tar.gz, Velopack); a publish for a
+  RID builds the NativeAOT engine for it (`PublishNativeEngine` in `Directory.Build.targets`). Nightlies and releases
+  come from `.github/workflows/nightly.yml` / `release.yml` (the hub's reusable workflows).
+- Exceptions to the suite standards are in `cheese.json` with their reasons (JIT app, analyzer TFM, the MIT Sdk, ...).
 
 ## Code qualities (see `docs/code-quality.md`)
 - One source of truth per rule: search for the existing formula, threshold, curve or table before writing one, and merge copies as soon as you find them.
@@ -70,7 +82,7 @@ stills; `QUICK=1` skips pictures and hand checks). And by subject:
 **Gotchas:**
 - The user runs 128 frames (64 crackles when the USB input drives the PipeWire graph).
 - Release GL objects before the window (`ReleaseGraphics`). Settings records use `set`, not `init`.
-- NativeAOT links with gcc; the ILCompiler pack is pinned to 10.0.15 (`Directory.Build.targets`). Unsafe code is opt-in per project.
+- NativeAOT links with gcc on Linux (`Directory.Build.targets`). Unsafe code is opt-in per project.
 - Windows code can be smoke-tested under Wine 11: publish `tools/RiffRind.Probe -r win-x64 --self-contained`, run with a scratch `WINEPREFIX`, `--backend wasapi --shared`.
 - Flaky in the parallel run of all tests (pass alone): `EffectTests.Processing_does_not_allocate` and `OpenStringDetectorTests.Nothing_allocates_while_listening`.
 - Test data outside the repo: `~/Music/RiffRind/Songs` (~875 Rocksmith `.psarc`, Guitar Pro files, `Keyboard/`), GuitarSet in `~/.cache/riffrind/datasets/guitarset`.

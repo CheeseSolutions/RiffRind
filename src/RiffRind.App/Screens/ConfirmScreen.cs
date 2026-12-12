@@ -39,6 +39,9 @@ internal sealed class ConfirmScreen(ShellContext shell, string title, string bod
             shell.Screens.Pop();
             confirmed();
         }
-        else if (cancel || ui.Back()) shell.Screens.Pop();
+        else if (cancel || ui.Back())
+        {
+            shell.Screens.Pop();
+        }
     }
 }

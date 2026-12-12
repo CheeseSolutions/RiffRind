@@ -128,7 +128,9 @@ internal sealed class ChartHud(TextBatch text)
         var alpha = (float)Math.Clamp((VerdictWord - ago) / 0.25, 0, 1);
         var rise = (float)ago * 40 * s;
         if (!r.LastHit)
+        {
             text.AddCentered(texts.Miss, at.X, at.Y - rise, 30 * s, ViewColors.Miss with { W = alpha }, face: 1, edge: true);
+        }
         else if (Math.Abs(r.LastTiming) >= NoteResults.OnTime)
         {
             Span<char> ms = stackalloc char[16];

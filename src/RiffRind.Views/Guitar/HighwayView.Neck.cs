@@ -1,9 +1,9 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
 using System.Numerics;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -77,7 +77,11 @@ public sealed partial class HighwayView
                 _opaque.Add(new Vector3(x - 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
                 _opaque.Add(new Vector3(x + 0.22f * w, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
             }
-            else _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
+            else
+            {
+                _opaque.Add(new Vector3(x, 0.002f, markerZ), size, inlay, shape: BoxShape.FloorDisc, surface: Surfaces.Pearl);
+            }
+
             if (gaps < 0) continue;
             var dot = MathF.Min(0.065f, 0.09f * w);
             if (f % 12 == 0)
@@ -85,7 +89,10 @@ public sealed partial class HighwayView
                 Dot(x, GapY(pair, chart.Strings, x), dot, inlay);
                 Dot(x, GapY(gaps - pair, chart.Strings, x), dot, inlay);
             }
-            else Dot(x, GapY(single, chart.Strings, x), dot, inlay);
+            else
+            {
+                Dot(x, GapY(single, chart.Strings, x), dot, inlay);
+            }
         }
         DrawEnds(chart.Strings);
         // The strings at the now line, pulled where a bend or a vibrato pushes them, shimmering where they ring: the
@@ -135,8 +142,11 @@ public sealed partial class HighwayView
             if ((uint)s < (uint)_plucks.Length && _plucks[s] != 0 && _pluckAlong > prev && _pluckAlong < next) corners[count++] = _pluckAlong;
             // (And where a palm mute's heel bends it.)
             if (_heelPress > 0)
+            {
                 foreach (var c in HeelCorners)
                     if (_heelAlong + c > prev && _heelAlong + c < next) corners[count++] = _heelAlong + c;
+            }
+
             for (var i = 1; i < count; i++)
                 for (var j = i; j > 0 && corners[j] < corners[j - 1]; j--) (corners[j], corners[j - 1]) = (corners[j - 1], corners[j]);
             for (var i = 0; i < count; i++)

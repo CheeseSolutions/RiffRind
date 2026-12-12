@@ -105,12 +105,15 @@ public sealed class GuitarTheory : ChartTheory
         highFret = Math.Max(highFret, lowFret + BoxFrets - 1);
         var positions = new List<ScalePosition>();
         for (var s = 0; s < track.Tuning.Length; s++)
+        {
             for (var f = open ? capo : lowFret; f <= highFret; f++)
             {
                 if (f > capo && f < lowFret) continue;
                 var interval = track.Tuning[s] + f - root;
                 if (scale.Has(interval)) positions.Add(new ScalePosition(s, f, (interval % 12 + 12) % 12 == 0, ScaleShapes.Degree(interval, scale.Intervals)));
             }
+        }
+
         return [.. positions];
     }
 }

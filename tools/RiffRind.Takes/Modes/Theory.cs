@@ -42,8 +42,11 @@ internal static class TheoryMode
             }
             Flush();
             if (command.Has("--progressions"))
+            {
                 for (var i = 0; i < chart.Sections.Length; i++)
                     if (chart.Theory.Progressions[i].Length > 0) Console.WriteLine($"  = {chart.Sections[i].Name}: {chart.Theory.Progressions[i]}");
+            }
+
             static string Range(PhraseRange r, PhraseNeck n)
             {
                 string Note(int midi) => Notes.Name(midi, r.Flats, signs: true);

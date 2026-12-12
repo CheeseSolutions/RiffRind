@@ -7,6 +7,7 @@
 
   <!-- cheese:badges -->
   [![CI](https://img.shields.io/github/actions/workflow/status/CheeseSolutions/RiffRind/ci.yml?branch=main&label=CI)](https://github.com/CheeseSolutions/RiffRind/actions/workflows/ci.yml)
+  [![Nightly](https://img.shields.io/github/v/release/CheeseSolutions/RiffRind?include_prereleases&label=nightly)](https://github.com/CheeseSolutions/RiffRind/releases)
   [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
   ![Platforms: Linux | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)
   <!-- /cheese:badges -->
@@ -34,20 +35,22 @@ Not yet.
 
 ## Install
 <!-- cheese:install -->
-Not yet: no release so far. Build it from source (below).
+Not yet: there are no releases. Build from source (see [Development](#development)).
+
+Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/RiffRind/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->
 
 ## Updating
 Not yet: in-app updates come with the first release.
 
 ## Development
-You need the .NET 10 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On
+You need the .NET 11 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On
 Linux, PipeWire or JACK.
 
 ```sh
 scripts/publish-engine.sh      # the isolated audio engine for this machine (without it the engine runs in-process)
-dotnet build RiffRind.slnx
-dotnet test RiffRind.slnx
+dotnet build
+dotnet test
 dotnet run --project src/RiffRind.App
 ```
 

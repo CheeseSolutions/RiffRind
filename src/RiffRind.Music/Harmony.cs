@@ -31,7 +31,11 @@ public static class Harmony
             var shift = ((pc - Natural[l]) % 12 + 18) % 12 - 6; // −2…+2
             var accidental = shift switch
             {
-                -2 => signs ? "𝄫" : "bb", -1 => signs ? "♭" : "b", 1 => signs ? "♯" : "#", 2 => signs ? "𝄪" : "##", _ => "",
+                -2 => signs ? "𝄫" : "bb",
+                -1 => signs ? "♭" : "b",
+                1 => signs ? "♯" : "#",
+                2 => signs ? "𝄪" : "##",
+                _ => "",
             };
             names[d] = Letters[l] + accidental;
         }

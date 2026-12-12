@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using RiffRind.Audio.Engine;
 using Microsoft.Win32;
+using RiffRind.Audio.Engine;
 using static RiffRind.Audio.Devices.Windows.Win32;
 
 namespace RiffRind.Audio.Devices.Windows;

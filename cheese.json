@@ -1,0 +1,20 @@
+{
+  "app": {
+    "project": "src/RiffRind.App",
+    "id": "io.github.CheeseSolutions.RiffRind"
+  },
+  "rids": [
+    "linux-x64",
+    "win-x64"
+  ],
+  "sizeBudgetMB": {
+    "linux-x64": 140
+  },
+  "exceptions": {
+    "tfm": "RiffRind.Sdk.Analyzers (RR0001) is a Roslyn analyzer, which compilers load only as netstandard2.0.",
+    "sdk-override:TargetFramework": "RiffRind.Sdk.Analyzers: Roslyn loads analyzers only as netstandard2.0.",
+    "sdk-override:PackageLicenseExpression": "RiffRind.Sdk is MIT so plugins built on it may use any license (PLUGIN-EXCEPTION.md, D9); the app stays GPL-3.0-or-later.",
+    "sdk-override:AnalysisLevel": "latest-recommended brings ~300 findings in interop and audio-path code (public struct fields, unchecked native return codes); they get a PR of their own, until then the level RiffRind always used.",
+    "managed-file:.github/workflows/nightly.yml": "RiffRind ships no macOS build yet (CoreAudio is a stub) and, while the repo is private, no arm64 (GitHub's arm64 runners are free for public repos only): its nightly passes build-matrix. Goes when app-release derives the matrix from cheese.json rids."
+  }
+}

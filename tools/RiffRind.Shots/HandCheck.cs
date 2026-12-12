@@ -153,7 +153,7 @@ internal static class HandCheck
                 if (wasMoving) { travel += (hand.HandKnuckles - was).Length(); fitTravel += solvedMove; }
                 var fitKicks = wasMoving && (solvedVelocity - wasSolvedVelocity).Length() > Kick;
                 if (fitKicks) lastFitKick = t;
-                if (wasMoving && (hand.HandKnuckles - was - wasVelocity).Length() > Kick) { if (t - lastFitKick < 0.035) kickWithFit++; else { kickAlone++; if (alone.Count < 60) alone.Add(t); } }
+                if (wasMoving && (hand.HandKnuckles - was - wasVelocity).Length() > Kick) { if (t - lastFitKick < 0.035) { kickWithFit++; } else { kickAlone++; if (alone.Count < 60) alone.Add(t); } }
                 wasSolvedVelocity = solvedVelocity;
                 if (wasMoving) { if (solvedMove > 0.12f) solveLeaps++; if (solvedMove > 0.36f) solveBig++; costSum += hand.HandSolvedCost; }
                 wasSolved = hand.HandSolved;
@@ -203,8 +203,10 @@ internal static class HandCheck
                     speeds.Add(move.Length() * 60);
                     // (A turn: it was going one way by more than a trifle and now goes the other.)
                     if (steady[f] >= 2)
+                    {
                         foreach (var (now, then) in new[] { (move.X, wasMoves[f].X), (move.Z, wasMoves[f].Z) })
                             if (now * then < 0 && MathF.Abs(now) > 0.002f && MathF.Abs(then) > 0.002f) turns++;
+                    }
                 }
                 (wasTips[f], wasMoves[f]) = (tip, move);
                 steady[f]++;

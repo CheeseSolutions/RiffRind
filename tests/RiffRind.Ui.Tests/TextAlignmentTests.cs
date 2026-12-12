@@ -64,7 +64,7 @@ public class TextAlignmentTests
         var look = _ui.Theme.Look(TextStyle.Title);
         var tracking = look.Tracking * c.Px;
         Assert.True(tracking > 0);
-        var inked = SharedFont.Width("HXGP", c.Px, c.Face, tracking, upper: false) ;
+        var inked = SharedFont.Width("HXGP", c.Px, c.Face, tracking, upper: false);
         Assert.InRange(c.Rect.X - rect.X, (rect.W - inked) / 2 - 1, (rect.W - inked) / 2 + 1);
         Assert.Equal(SharedFont.Width("HXGP", c.Px, c.Face) + 3 * tracking, inked, 3);
     }
@@ -137,8 +137,11 @@ public class TextAlignmentTests
         var sized = font.Sized;
         var made = 0;
         for (var px = 20; px <= SizedGlyphs.MaxPx && !sized.Full; px++)
+        {
             for (var c = 'A'; c <= 'z' && !sized.Full; c++)
                 for (var bin = 0; bin < SizedGlyphs.Bins; bin++) if (sized.TryGet(0, c, px, bin, out _)) made++;
+        }
+
         Assert.True(sized.Full);
         Assert.True(made > 1000);
         Assert.True(sized.TryGet(0, 'A', 20, 0, out _));   // what is there stays usable

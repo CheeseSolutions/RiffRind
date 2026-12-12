@@ -24,11 +24,14 @@ public sealed record TakePlan(TapSpec Tap, int TapChannels, IReadOnlyList<TakeTr
         var sources = new List<int>();
         var tracks = new List<TakeTrack>();
         if (mode != RecordMode.Processed)
+        {
             for (var k = 0; k < inputCount; k++)
             {
                 tracks.Add(new TakeTrack(inputCount > 1 ? $"DI {k + 1}" : "DI", [sources.Count]));
                 sources.Add(TapSource.Input(k));
             }
+        }
+
         if (mode != RecordMode.DI)
         {
             tracks.Add(new TakeTrack("Processed", [sources.Count, sources.Count + 1]));
@@ -137,7 +140,7 @@ public sealed class TakeRecorder : IDisposable
     {
         if (_result is not null) return _result;
         _loop.Stop();
-        string? error = Error;
+        var error = Error;
         foreach (var w in _sinks)
         {
             try { w.Dispose(); }

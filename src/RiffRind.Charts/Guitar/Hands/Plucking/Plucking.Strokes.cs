@@ -54,7 +54,10 @@ public sealed partial class Plucking
             if (quickest >= StrumAlternates) return false;
             if (Between(Math.Max(quickest, 0.03)) is { } up) return up;
         }
-        else if (Math.Min(since, until) >= (e.PalmMute ? FastMuted : Fast)) return false;
+        else if (Math.Min(since, until) >= (e.PalmMute ? FastMuted : Fast))
+        {
+            return false;
+        }
 
         // A sweep: this note, the one before and the one after (or the two before) each on the next string the same way.
         int Step(int a, int b) =>

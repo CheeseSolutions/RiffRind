@@ -1,7 +1,7 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 

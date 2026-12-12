@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
 using RiffRind.Analysis;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 
 namespace RiffRind.AppCore;
 

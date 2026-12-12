@@ -28,7 +28,9 @@ public class StaffTests
     public void Spellings_name_as_Spell_does()
     {
         foreach (var minor in new[] { false, true })
+        {
             for (var tonic = 0; tonic < 12; tonic++)
+            {
                 for (var pc = 0; pc < 12; pc++)
                 {
                     var key = new MusicalKey(tonic, minor);
@@ -36,6 +38,8 @@ public class StaffTests
                     Assert.Equal(pc, spelling.PitchClass);
                     Assert.Equal(Harmony.Spell(key, pc), spelling.Name());
                 }
+            }
+        }
     }
 
     [Fact]

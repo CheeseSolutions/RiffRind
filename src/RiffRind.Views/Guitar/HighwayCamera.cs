@@ -1,5 +1,5 @@
-using RiffRind.Charts.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Songs;
 
 namespace RiffRind.Views.Guitar;
@@ -145,8 +145,11 @@ internal sealed class HighwayCamera
     {
         var list = new List<Stretch>();
         foreach (ref readonly var note in chart.Notes.AsSpan())
+        {
             if (Needs(chart, note, out var low, out var high))
                 list.Add(new Stretch { Start = note.Time, End = note.Time + note.Sustain, Low = low, High = high });
+        }
+
         return list;
     }
 
@@ -186,7 +189,7 @@ internal sealed class HighwayCamera
         SamePictures(s, 0);
         while (s.Count > 1)
         {
-            int worst = -1;
+            var worst = -1;
             var worstRatio = 1.0;
             for (var i = 0; i < s.Count; i++)
             {
@@ -221,7 +224,10 @@ internal sealed class HighwayCamera
                 s.RemoveAt(i + 1);
                 if (i > from) i--;
             }
-            else i++;
+            else
+            {
+                i++;
+            }
         }
     }
 

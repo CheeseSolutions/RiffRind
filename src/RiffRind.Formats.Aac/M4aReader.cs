@@ -1,7 +1,7 @@
+using RiffRind.Audio.Files;
 using SharpJaad.AAC;
 using SharpJaad.MP4;
 using SharpJaad.MP4.API;
-using RiffRind.Audio.Files;
 
 namespace RiffRind.Formats.Aac;
 

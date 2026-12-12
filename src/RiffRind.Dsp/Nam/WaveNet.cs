@@ -96,8 +96,13 @@ public sealed unsafe class WaveNet : IDisposable
             var hp = Pad(s.HeadSize);
             var arr = new Array
             {
-                Channels = s.Channels, Padded = p, InputSize = s.InputSize, HeadSize = s.HeadSize, HeadPadded = hp,
-                HeadKernel = s.HeadKernel, HeadDilation = s.HeadDilation,
+                Channels = s.Channels,
+                Padded = p,
+                InputSize = s.InputSize,
+                HeadSize = s.HeadSize,
+                HeadPadded = hp,
+                HeadKernel = s.HeadKernel,
+                HeadDilation = s.HeadDilation,
             };
 
             // Weight order (NeuralAmpModelerCore): rechannel (1x1, no bias), then per layer: dilated conv
@@ -115,8 +120,11 @@ public sealed unsafe class WaveNet : IDisposable
                 var k = layer.Kernel;
                 layer.Conv = Alloc(k * s.Channels * p);
                 for (var i = 0; i < s.Channels; i++)
+                {
                     for (var j = 0; j < s.Channels; j++)
                         for (var t = 0; t < k; t++) layer.Conv[(t * s.Channels + j) * p + i] = Next();
+                }
+
                 layer.ConvBias = Alloc(p);
                 for (var i = 0; i < s.Channels; i++) layer.ConvBias[i] = Next();
                 layer.Mixin = Alloc(p);
@@ -137,8 +145,11 @@ public sealed unsafe class WaveNet : IDisposable
             var hk = s.HeadKernel;
             arr.Head = Alloc(hk * s.Channels * hp);
             for (var i = 0; i < s.HeadSize; i++)
+            {
                 for (var j = 0; j < s.Channels; j++)
                     for (var t = 0; t < hk; t++) arr.Head[(t * s.Channels + j) * hp + i] = Next();
+            }
+
             receptive += (hk - 1) * s.HeadDilation;
             if (s.HeadBias)
             {
@@ -187,8 +198,10 @@ public sealed unsafe class WaveNet : IDisposable
         var frames = input.Length;
         if (output.Length < frames) throw new ArgumentException("The output is shorter than the input.", nameof(output));
         fixed (float* x = input, y = output)
+        {
             for (var o = 0; o < frames; o += MaxBlock)
                 ProcessBlock(x + o, y + o, Math.Min(MaxBlock, frames - o));
+        }
     }
 
     private void ProcessBlock(float* input, float* output, int n)
@@ -204,7 +217,9 @@ public sealed unsafe class WaveNet : IDisposable
 
             // Rechannel into the first layer's history; head accumulator from the previous array's head (or zero).
             if (a == 0)
+            {
                 for (var t = 0; t < n; t++) Frames.Axpy(first + t * p, arr.Rechannel, _cond[t], p, set: true);
+            }
             else
             {
                 var prev = _arrays[a - 1];
@@ -235,8 +250,10 @@ public sealed unsafe class WaveNet : IDisposable
             {
                 var y = arr.HeadOut + t * arr.HeadPadded;
                 for (var tap = 0; tap < hk; tap++)
+                {
                     Frames.MatVec(y, arr.Head + tap * arr.Channels * arr.HeadPadded, headAcc + (long)(t - (hk - 1 - tap) * arr.HeadDilation) * p,
                         arr.Channels, arr.HeadPadded, arr.HeadBias, accumulate: tap > 0);
+                }
             }
         }
 

@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Play;
 using RiffRind.Audio.Engine;
+using RiffRind.Play;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 
 namespace RiffRind.AppCore;
@@ -116,7 +116,10 @@ public sealed class SongTones
             var c = choices[i];
             if (played is null ? c.Kind == ToneChoiceKind.Own
                 : played.Value.Chart is not null ? c.Kind == ToneChoiceKind.Chart
-                : c.Kind == ToneChoiceKind.Library && string.Equals(c.Name, played.Value.Name, StringComparison.OrdinalIgnoreCase)) return i;
+                : c.Kind == ToneChoiceKind.Library && string.Equals(c.Name, played.Value.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
         }
         return 0;
     }

@@ -34,12 +34,15 @@ public static class KeyFinder
     {
         (MusicalKey, double)? best = null;
         for (var tonic = 0; tonic < 12; tonic++)
+        {
             foreach (var minor in (ReadOnlySpan<bool>)[false, true])
             {
                 var key = new MusicalKey(tonic, minor);
                 var fit = Fit(weights, key);
                 if (best is null || fit > best.Value.Item2) best = (key, fit);
             }
+        }
+
         return best is { Item2: > 0 } ? best : null;
     }
 }

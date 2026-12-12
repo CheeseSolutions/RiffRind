@@ -1,9 +1,9 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Ui;
 
@@ -89,7 +89,10 @@ internal sealed class SongsScreen : IScreen
         ui.Space(4);
         var activated = -1;
         _listId = ui.Id("songs");
-        if (_shown.Count == 0) DrawEmpty(ui);
+        if (_shown.Count == 0)
+        {
+            DrawEmpty(ui);
+        }
         else
         {
             ui.FocusByDefault();
@@ -162,6 +165,7 @@ internal sealed class SongsScreen : IScreen
         // A part per player (one to watch when nobody plays).
         var players = App.Settings.Roster.Players;
         if (_partNames.Length > 0)
+        {
             for (var k = 0; k < Math.Max(1, players.Count); k++)
             {
                 ui.PushId(k);
@@ -185,6 +189,8 @@ internal sealed class SongsScreen : IScreen
                     if (_progress[k].Length > 0) ui.Label(_progress[k], TextStyle.Small, dim: true);
                 }
             }
+        }
+
         ui.BeginDisabled(_shell.Opening || _partNames.Length == 0);
         ui.BeginRow([0, 0]);
         if (ui.Button(_shell.Opening ? T("songs.loading") : T("songs.play"), primary: true)) Open(song, practice: false);
@@ -299,7 +305,11 @@ internal sealed class SongsScreen : IScreen
     {
         var seats = App.Settings.Roster.Seats;
         if (_songsVersion == _shell.SongsVersion && _filter.Span.SequenceEqual(_filterSeen) && _orderSeen == (_sort, _tuningFilter)
-            && (_tuningFilter == 0 || ReferenceEquals(seats, _seatsSeen))) return;
+            && (_tuningFilter == 0 || ReferenceEquals(seats, _seatsSeen)))
+        {
+            return;
+        }
+
         var keep = _selected >= 0 && _selected < _shown.Count ? _shown[_selected].Key : App.Settings.Machine.LastSong;
         _songsVersion = _shell.SongsVersion;
         _filterSeen = _filter.ToString();

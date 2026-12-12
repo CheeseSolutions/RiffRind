@@ -1,11 +1,11 @@
-using RiffRind.Music.Guitar;
 using System.Numerics;
+using RiffRind.App.Panels;
 using RiffRind.AppCore;
 using RiffRind.Formats.Rocksmith;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -121,8 +121,14 @@ internal sealed class SetupScreen : IScreen
         if (active && ui.Back())
         {
             if (Busy) { _latency.Stop(); _instrument.Cancel(); }
-            else if (_only is null) back = true;
-            else next = true;
+            else if (_only is null)
+            {
+                back = true;
+            }
+            else
+            {
+                next = true;
+            }
         }
         if (next && last || back && _step == Step.Sound) _shell.Screens.Pop();
         else if (next) Go(_step + 1);
@@ -199,9 +205,15 @@ internal sealed class SetupScreen : IScreen
             if (ui.Button(_shell.T("setup.latency.check"))) StartTest(LatencyTest.Check);
 
             if (_latency.Result is { } r)
+            {
                 _latencyNote = $"{_shell.T(r.Test == LatencyTest.Audio ? "setup.latency.audio.done" : "setup.latency.video.done")}: {r.Ms:0} ms (±{r.SpreadMs:0} ms)"
                     + (r.Unsteady ? $". {_shell.T("setup.latency.unsteady")}" : "");
-            else if (_latency.Failure != LatencyFailure.None) _latencyNote = _shell.T(_latency.Failure == LatencyFailure.ClicksEnded ? "setup.latency.ended" : "setup.latency.nostream");
+            }
+            else if (_latency.Failure != LatencyFailure.None)
+            {
+                _latencyNote = _shell.T(_latency.Failure == LatencyFailure.ClicksEnded ? "setup.latency.ended" : "setup.latency.nostream");
+            }
+
             Note(ui, _latencyNote, _latency.Failure != LatencyFailure.None || _latency.Result is { Unsteady: true } ? ui.Theme.Warn : ui.Theme.Good);
 
             var av = App.Settings.Machine.CurrentAv;

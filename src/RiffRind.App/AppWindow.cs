@@ -1,12 +1,12 @@
-using RiffRind.App.Screens.Guitar;
-using RiffRind.Ui.Guitar;
-using RiffRind.Music;
 using System.Numerics;
 using RiffRind.App.Screens;
+using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
+using RiffRind.Music;
 using RiffRind.Render;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.App;
 
@@ -51,7 +51,7 @@ internal static class AppWindow
         var startScreen = options.Screen;
         if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
             throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
-        using var window = new GameWindow("RiffRind", 1280, 720, options.Vsync);
+        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id));
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font);
@@ -96,7 +96,7 @@ internal static class AppWindow
         if (startScreen == "details") screens.Push(new DetailsScreen(shell));
         if (startScreen == "studio") screens.Push(new StudioScreen(shell));
         if (startScreen == "folder") // (the folder browser, for its still)
-             screens.Push(new FolderScreen(shell, shell.T("record.folder.browse"), shell.App.Settings.Machine.RecordingFolder, _ => { }));
+            screens.Push(new FolderScreen(shell, shell.T("record.folder.browse"), shell.App.Settings.Machine.RecordingFolder, _ => { }));
         if (startScreen is "tuner" or "tunings" or "tuningedit" or "intonation") screens.Push(new TunerScreen(shell));
         if (startScreen is "tunings" or "tuningedit" or "intonation" && app.Settings.Roster.Seats is [var first, ..])
         {
@@ -193,7 +193,10 @@ internal static class AppWindow
             pcKeys.Capture = shell.InstrumentsBusy && !ui.WantsText;
             shell.InstrumentsBusy = false;
             var seconds = Environment.TickCount64 / 1000.0;
-            if (!listen) wake.Rest(seconds);
+            if (!listen)
+            {
+                wake.Rest(seconds);
+            }
             else if (ui.Input.KeyPressed(Key.G, KeyMods.None) && !ui.AcceptsText)
             {
                 wake.Toggle(seconds);

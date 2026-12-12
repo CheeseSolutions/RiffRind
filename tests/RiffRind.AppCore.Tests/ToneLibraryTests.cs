@@ -10,6 +10,7 @@ public sealed class ToneLibraryTests : IDisposable
     public void Factory_presets_use_known_effects_params_and_in_range_values()
     {
         foreach (var preset in ToneLibrary.Factory)
+        {
             foreach (var block in preset.Chain.Blocks)
             {
                 var info = EffectCatalog.Find(block.Type);
@@ -22,6 +23,7 @@ public sealed class ToneLibraryTests : IDisposable
                     Assert.InRange(value, info.Params[i].Min, info.Params[i].Max);
                 }
             }
+        }
     }
 
     [Fact]

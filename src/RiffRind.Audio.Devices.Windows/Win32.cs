@@ -5,7 +5,9 @@ namespace RiffRind.Audio.Devices.Windows;
 /// <summary>The few Win32 functions the backends need. Blittable signatures only (no marshalling, AOT-safe).</summary>
 internal static unsafe partial class Win32
 {
+#pragma warning disable IDE1006 // the Win32 names, as the Windows headers spell them
     public const int S_OK = 0, S_FALSE = 1;
+#pragma warning restore IDE1006
     public const int RPC_E_CHANGED_MODE = unchecked((int)0x80010106);
     public const uint COINIT_MULTITHREADED = 0, COINIT_APARTMENTTHREADED = 2;
     public const uint CLSCTX_INPROC_SERVER = 1, CLSCTX_ALL = 0x17;

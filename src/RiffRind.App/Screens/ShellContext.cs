@@ -1,10 +1,10 @@
 using RiffRind.App.Screens.Guitar;
-using RiffRind.Ui.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Render;
 using RiffRind.Songs;
 using RiffRind.Songs.Library;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.App.Screens;
 

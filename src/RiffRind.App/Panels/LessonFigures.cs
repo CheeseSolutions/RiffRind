@@ -1,9 +1,9 @@
-using RiffRind.Learn.Guitar;
-using RiffRind.Ui.Guitar;
 using System.Numerics;
 using RiffRind.Learn;
+using RiffRind.Learn.Guitar;
 using RiffRind.Render;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.App.Panels;
 
@@ -72,7 +72,10 @@ internal static class LessonFigures
             var fill = lit ? theme.Text : cellChord.Tonic ? theme.Warn : cellChord.InKey ? theme.Accent : theme.Inset;
             ui.Draw.Rect(ui.Px(cell), fill, r / 2 * ui.Unit);
             var ink = cellChord.InKey || lit ? theme.Background : theme.TextDim;
-            if (!cellChord.InKey) ui.TextIn(cell, cellChord.Name, ink, TextStyle.Small, Align.Center);
+            if (!cellChord.InKey)
+            {
+                ui.TextIn(cell, cellChord.Name, ink, TextStyle.Small, Align.Center);
+            }
             else
             {
                 // The key's own chords carry their numeral under the name.

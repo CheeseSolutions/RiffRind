@@ -188,6 +188,7 @@ public sealed class LearnIndex
                 var (tuned, close) = (fit.AsSetUp, fit.Nearly);
                 var partPlayed = songPlayed || (played.TryGetValue(PartKey.Of(entry, part.Name), out var progress) && progress.Plays > 0);
                 foreach (var section in part.Sections)
+                {
                     foreach (var query in queries)
                     {
                         if (query.Chords && !fit.Chords) continue;
@@ -204,6 +205,7 @@ public sealed class LearnIndex
                         if (top is null || score > top.Score)
                             top = new SongLink(entry, part.Name, section, query.What(section), score, partPlayed, tuned || close);
                     }
+                }
             }
             if (top is not null) best.Add(top);
         }

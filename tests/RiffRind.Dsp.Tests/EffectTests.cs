@@ -1,5 +1,4 @@
 using RiffRind.Dsp.Effects;
-using Xunit.Abstractions;
 
 namespace RiffRind.Dsp.Tests;
 
@@ -85,8 +84,11 @@ public class EffectTests(ITestOutputHelper output)
     {
         var data = new TheoryData<string, string>();
         foreach (var info in EffectCatalog.All)
+        {
             foreach (var p in info.Params)
                 if (!p.IsDiscrete) data.Add(info.Type, p.Id);
+        }
+
         return data;
     }
 

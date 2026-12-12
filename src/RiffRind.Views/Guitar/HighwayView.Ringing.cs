@@ -1,7 +1,7 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Views.Guitar;
 
@@ -130,7 +130,10 @@ public sealed partial class HighwayView
                 ring.Start = capo;
                 ring.Node = _fretScale.Wire(note.Fret);
             }
-            else ring.Start = note.Fret > 0 ? _fretScale.Wire(SoundingFret(note, time)) : capo;
+            else
+            {
+                ring.Start = note.Fret > 0 ? _fretScale.Wire(SoundingFret(note, time)) : capo;
+            }
             // Higher strings and shorter lengths swing faster (slowly enough to see: the eye can't follow the real one).
             var since = time - attack[s];
             var rate = 9 * Math.Pow(2, (s * 5 + Math.Max(0, note.Fret)) / 40.0);

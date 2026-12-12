@@ -1,6 +1,6 @@
-using RiffRind.Views.Guitar;
 using RiffRind.Charts;
 using RiffRind.Songs;
+using RiffRind.Views.Guitar;
 
 namespace RiffRind.Views.Tests;
 
@@ -24,7 +24,8 @@ public class HighwayCameraTests
     {
         var track = new RiffRind.Songs.Guitar.GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [.. notes.Select(n => new RiffRind.Songs.Guitar.GuitarNote(n.Time, 2, n.Fret))],
             HandPositions = [.. hands],
         };

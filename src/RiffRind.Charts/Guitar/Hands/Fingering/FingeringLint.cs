@@ -51,7 +51,10 @@ public static class FingeringLint
                 var gap = notes[j].Time - notes[i].Time;
                 if (notes[j].Fret == notes[i].Fret && fingers[j] != fingers[i] && gap < Again && !(fromChart[i] && fromChart[j])) found.Add(new(Oddity.Swap, notes[j].Time, j, i));
                 if (notes[j].Fret != notes[i].Fret && fingers[j] == fingers[i] && gap < Quick && !notes[j].Has(Technique.HammerOn | Technique.PullOff)
-                    && plan.PositionAt(notes[i].Time) == plan.PositionAt(notes[j].Time)) found.Add(new(Oddity.Slip, notes[j].Time, j, i));
+                    && plan.PositionAt(notes[i].Time) == plan.PositionAt(notes[j].Time))
+                {
+                    found.Add(new(Oddity.Slip, notes[j].Time, j, i));
+                }
             }
             // The note struck next (not together with this one).
             var next = i + 1;
@@ -83,8 +86,11 @@ public static class FingeringLint
         }
         var shifts = plan.PositionArray;
         for (var k = 2; k < shifts.Length; k++)
+        {
             if (shifts[k].Fret == shifts[k - 2].Fret && Math.Abs(shifts[k - 1].Fret - shifts[k].Fret) == 1 && shifts[k].Time - shifts[k - 2].Time < 2 * Again / 2)
                 found.Add(new(Oddity.Wobble, shifts[k - 1].Time, -1, -1));
+        }
+
         found.Sort(static (a, b) => a.Time.CompareTo(b.Time));
         return found;
     }

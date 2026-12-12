@@ -1,5 +1,5 @@
-using RiffRind.Learn.Guitar;
 using RiffRind.Learn;
+using RiffRind.Learn.Guitar;
 
 namespace RiffRind.Learn.Tests;
 

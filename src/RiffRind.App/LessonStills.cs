@@ -34,8 +34,10 @@ internal sealed class LessonStills
             if (!lesson.Ready || !lesson.Id.StartsWith(prefix, StringComparison.Ordinal)) continue;
             var steps = lesson.Build(context).Steps;
             for (var i = 0; i < steps.Count; i++)
+            {
                 if (steps[i] is ReadStep { Figure: not null } or ListenStep or QuizStep)
                     _queue.Add((lesson, i, steps[i].Title.Fill(shell.T(steps[i].Title.Key))));
+            }
         }
     }
 

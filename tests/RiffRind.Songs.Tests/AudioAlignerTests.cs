@@ -1,9 +1,9 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
-using RiffRind.Songs.Alignment;
+using RiffRind.Audio.Files;
 using RiffRind.Dsp;
 using RiffRind.Songs;
-using RiffRind.Audio.Files;
+using RiffRind.Songs.Alignment;
+using RiffRind.Songs.Guitar;
+using RiffRind.Synth;
 
 namespace RiffRind.Songs.Tests;
 
@@ -94,6 +94,7 @@ public class AudioAlignerTests
         var x = new float[(int)((place(song.Length) + 3) * Rate)];
         var random = new Random(7);
         foreach (var track in song.GuitarParts())
+        {
             foreach (var n in track.Notes)
             {
                 var hz = Music.Notes.Frequency(track.Pitch(n) + semitones);
@@ -105,6 +106,8 @@ public class AudioAlignerTests
                     for (var h = 1; h <= 4; h++) x[start + i] += (float)(0.12 / h * envelope * Math.Sin(2 * Math.PI * hz * h * t));
                 }
             }
+        }
+
         foreach (var beat in song.Beats)
         {
             var start = (int)Math.Round(place(beat.Time) * Rate);
@@ -121,7 +124,7 @@ public class AudioAlignerTests
     {
         var song = Tab();
         double Place(double chart) => 3.2 + chart * 1.03;
-        var result = AudioAligner.Align(song, Record(song, Place), Rate);
+        var result = AudioAligner.Align(song, Record(song, Place), Rate, cancel: TestContext.Current.CancellationToken);
         Assert.True(result.Found, $"fit {result.Fit:0.00}, contrast {result.Contrast:0.00}");
         Assert.Equal(0, result.Semitones);
         Assert.InRange(WorstError(song, result, Place), 0, 0.03);
@@ -135,7 +138,7 @@ public class AudioAlignerTests
         var song = Tab();
         // The chart's tempo for 20 s, then 6 % faster.
         double Place(double chart) => chart < 21 ? 1.5 + chart : 22.5 + (chart - 21) / 1.06;
-        var result = AudioAligner.Align(song, Record(song, Place), Rate);
+        var result = AudioAligner.Align(song, Record(song, Place), Rate, cancel: TestContext.Current.CancellationToken);
         Assert.True(result.Found, $"fit {result.Fit:0.00}, contrast {result.Contrast:0.00}");
         // The corner is rounded a little.
         Assert.InRange(WorstError(song, result, Place), 0, 0.06);
@@ -146,7 +149,7 @@ public class AudioAlignerTests
     {
         var song = Tab();
         double Place(double chart) => 0.7 + chart;
-        var result = AudioAligner.Align(song, Record(song, Place, semitones: -1), Rate);
+        var result = AudioAligner.Align(song, Record(song, Place, semitones: -1), Rate, cancel: TestContext.Current.CancellationToken);
         Assert.True(result.Found, $"fit {result.Fit:0.00}, contrast {result.Contrast:0.00}");
         Assert.Equal(-1, result.Semitones);
         Assert.InRange(WorstError(song, result, Place), 0, 0.03);
@@ -158,11 +161,11 @@ public class AudioAlignerTests
         var song = Tab();
         // Other notes at another tempo, in another key.
         var other = Tab(seed: 5);
-        var result = AudioAligner.Align(song, Record(other, t => 2 + t * 1.31, semitones: 6), Rate);
+        var result = AudioAligner.Align(song, Record(other, t => 2 + t * 1.31, semitones: 6), Rate, cancel: TestContext.Current.CancellationToken);
         Assert.False(result.Found, $"fit {result.Fit:0.00}, contrast {result.Contrast:0.00}");
 
         // Too little to go by.
-        Assert.False(AudioAligner.Align(new Song(), new float[Rate], Rate).Found);
+        Assert.False(AudioAligner.Align(new Song(), new float[Rate], Rate, cancel: TestContext.Current.CancellationToken).Found);
     }
 
     [Fact]
@@ -171,7 +174,7 @@ public class AudioAlignerTests
         var plan = new ClickPlan { Clicks = [(0, true)], Level = 0.5f };
         using var reader = new ClickOverlay(new Silence(48000, 4800, 2), plan);
         float last = -1;
-        var (mono, rate) = reader.ReadMono(p => last = p);
+        var (mono, rate) = reader.ReadMono(p => last = p, TestContext.Current.CancellationToken);
         Assert.Equal((4800, 48000), (mono.Length, rate));
         Assert.Equal(0.5f, mono[0], 3);
         Assert.Equal(1, last);

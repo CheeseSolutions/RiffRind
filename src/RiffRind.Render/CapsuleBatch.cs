@@ -83,12 +83,15 @@ public sealed class CapsuleBatch : IDisposable
             mesh.AddRange([MathF.Cos(latitude) * MathF.Cos(angle), MathF.Sin(latitude), MathF.Cos(latitude) * MathF.Sin(angle), end]);
         }
         for (var r = 0; r + 1 < rings.Count; r++)
+        {
             for (var j = 0; j < Around; j++)
             {
                 // Counter-clockwise seen from outside.
                 Vertex(r, j); Vertex(r + 1, j); Vertex(r, j + 1);
                 Vertex(r, j + 1); Vertex(r + 1, j); Vertex(r + 1, j + 1);
             }
+        }
+
         var meshData = mesh.ToArray();
         _vertices = meshData.Length / 4;
 

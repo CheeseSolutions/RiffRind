@@ -1,16 +1,16 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Ui.Guitar;
-using RiffRind.Views.Guitar;
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using RiffRind.Songs.Library;
+using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
+using RiffRind.Songs.Guitar;
+using RiffRind.Songs.Library;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 using RiffRind.Views;
+using RiffRind.Views.Guitar;
 
 // Draws a catalog of highway stills across the look settings and writes them with an index.html to look through
 // (docs/look-settings.md): the demo chart (RiffRind.Charts.DemoChart) at fixed moments, one group per question
@@ -120,10 +120,16 @@ if (only == "keys")
     }
     // (--at alone: the demo at those moments.)
     if (Value("--song") is not null || Value("--at") is not null)
+    {
         KeyStills.WriteSong(folder, window.Renderer, font, target, width, height,
             Value("--song") is { } keysSong ? RiffRind.Formats.All.StandardFormats.Songs(RiffRind.Formats.Rocksmith.RocksmithKeys.DefaultPath).OpenAsPlayed(keysSong) : RiffRind.Charts.Keyboard.KeyboardDemo.Build(), Value("--track"),
             [.. (Value("--at") ?? "5").Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture))], staff: args.Contains("--staff"));
-    else KeyStills.Write(folder, window.Renderer, font, target, width, height);
+    }
+    else
+    {
+        KeyStills.Write(folder, window.Renderer, font, target, width, height);
+    }
+
     return;
 }
 var highway = new HighwayView(window.Renderer, font) { Options = options };

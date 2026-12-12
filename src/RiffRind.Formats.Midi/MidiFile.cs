@@ -37,35 +37,39 @@ public sealed class MidiFile
                 tick += r.VarLen();
                 var b = r.Peek();
                 if ((b & 0x80) != 0) { status = b; r.Skip(1); }
-                else if (status == 0) throw new InvalidDataException("running status without a status byte");
+                else if (status == 0)
+                {
+                    throw new InvalidDataException("running status without a status byte");
+                }
+
                 switch (status)
                 {
                     case 0xFF:
-                    {
-                        var type = r.Byte();
-                        var len = (int)r.VarLen();
-                        var payload = r.Bytes(len);
-                        track.Meta.Add(new MidiMeta(tick, type, payload));
-                        if (type == 0x03) track.Name = Encoding.Latin1.GetString(payload);
-                        status = 0;
-                        break;
-                    }
+                        {
+                            var type = r.Byte();
+                            var len = (int)r.VarLen();
+                            var payload = r.Bytes(len);
+                            track.Meta.Add(new MidiMeta(tick, type, payload));
+                            if (type == 0x03) track.Name = Encoding.Latin1.GetString(payload);
+                            status = 0;
+                            break;
+                        }
                     case 0xF0 or 0xF7:
                         r.Skip((int)r.VarLen());
                         status = 0;
                         break;
                     default:
-                    {
-                        var kind = status & 0xF0;
-                        var channel = status & 0x0F;
-                        var d1 = r.Byte();
-                        var d2 = kind is 0xC0 or 0xD0 ? (byte)0 : r.Byte();
-                        if (kind == 0x90 && d2 > 0) track.Events.Add(new MidiNote(tick, true, channel, d1, d2));
-                        else if (kind == 0x80 || kind == 0x90) track.Events.Add(new MidiNote(tick, false, channel, d1, d2));
-                        else if (kind == 0xC0) track.Programs.Add(new MidiProgram(tick, channel, d1));
-                        else if (kind == 0xB0 && d1 == MidiControl.Sustain) track.Controls.Add(new MidiControl(tick, channel, d1, d2));
-                        break;
-                    }
+                        {
+                            var kind = status & 0xF0;
+                            var channel = status & 0x0F;
+                            var d1 = r.Byte();
+                            var d2 = kind is 0xC0 or 0xD0 ? (byte)0 : r.Byte();
+                            if (kind == 0x90 && d2 > 0) track.Events.Add(new MidiNote(tick, true, channel, d1, d2));
+                            else if (kind == 0x80 || kind == 0x90) track.Events.Add(new MidiNote(tick, false, channel, d1, d2));
+                            else if (kind == 0xC0) track.Programs.Add(new MidiProgram(tick, channel, d1));
+                            else if (kind == 0xB0 && d1 == MidiControl.Sustain) track.Controls.Add(new MidiControl(tick, channel, d1, d2));
+                            break;
+                        }
                 }
             }
             r.Seek(end);

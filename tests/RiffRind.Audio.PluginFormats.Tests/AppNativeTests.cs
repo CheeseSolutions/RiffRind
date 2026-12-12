@@ -47,7 +47,7 @@ public sealed class AppNativeTests : IDisposable
         return c;
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Catalog_finds_both_formats_and_reuses_its_cache()
     {
         var catalog = Catalog();
@@ -62,7 +62,7 @@ public sealed class AppNativeTests : IDisposable
         Assert.Equal(4, again.Plugins.Count);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void A_plugin_that_fails_to_scan_is_reported_not_fatal()
     {
         var catalog = Catalog(path => path.EndsWith(".vst3") ? throw new InvalidOperationException("the plugin crashed while loading (exit code 139)") : ScanHere(path));
@@ -72,7 +72,7 @@ public sealed class AppNativeTests : IDisposable
         Assert.Contains("crashed", error);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Host_saves_state_after_edits_and_restores_it_into_new_instances()
     {
         var catalog = Catalog();
@@ -110,7 +110,7 @@ public sealed class AppNativeTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Missing_plugins_are_sent_without_an_instance_and_reported()
     {
         using var host = new NativeHost(new InProcessEngine(), Catalog(), (_, _, _) => { });

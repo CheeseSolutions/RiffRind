@@ -58,8 +58,11 @@ public static class RocksmithXml
         if (song is not null && song.Audio is null && paths.FirstOrDefault() is { } first)
             song.Audio = FolderAudio(Path.GetDirectoryName(Path.GetFullPath(first))!);
         if (song is not null)
+        {
             song.Parts = [.. song.Parts.OrderBy(t => (t.IsAlternate ? 10 : 0) + t.Role switch
                 { PartRole.Lead => 0, PartRole.Rhythm => 1, PartRole.Combo => 2, PartRole.Bass => 3, _ => 4 })];
+        }
+
         return song;
     }
 
@@ -89,7 +92,11 @@ public static class RocksmithXml
         {
             var m = I(e, "measure", -1);
             if (m >= 0) { measure = (short)m; beat = 0; }
-            else beat++;
+            else
+            {
+                beat++;
+            }
+
             beats.Add(new SngBeat((float)F(e, "time"), measure, beat, -1, 0));
         }
         sng.Beats = [.. beats];
@@ -196,9 +203,12 @@ public static class RocksmithXml
         var info = new RsArrangementInfo(name, role, isBass, alternate, offsets, F(root.Element("centOffset")?.Value), sng.Metadata.Capo, toneNames, Text("tonebase"));
         var songInfo = new SongInfo
         {
-            Title = Text("title"), Artist = Text("artistName"), Album = Text("albumName"),
+            Title = Text("title"),
+            Artist = Text("artistName"),
+            Album = Text("albumName"),
             Year = int.TryParse(Text("albumYear"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) ? y : 0,
-            Length = songLength, Format = "rocksmith-xml",
+            Length = songLength,
+            Format = "rocksmith-xml",
         };
         return (sng, info, songInfo);
     }

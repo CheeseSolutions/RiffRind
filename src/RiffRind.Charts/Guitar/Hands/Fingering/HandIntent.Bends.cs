@@ -22,11 +22,23 @@ public sealed partial class HandIntent
             ref readonly var bent = ref notes[i];
             var end = bent.Time + Math.Max(bent.Sustain, 0);
             for (var j = i; j >= 0 && notes[j].Time > bent.Time - LongGone; j--)
+            {
                 if (notes[j].String == s && notes[j].Fret > 0 && !Moves(notes[j]) && fingering.Fingers[j] != fingering.Fingers[i]
-                    && Math.Max(fingering.HeldUntil[j], notes[j].Time + notes[j].Sustain) > bent.Time) return true;
+                    && Math.Max(fingering.HeldUntil[j], notes[j].Time + notes[j].Sustain) > bent.Time)
+                {
+                    return true;
+                }
+            }
+
             for (var j = i + 1; j < notes.Length && notes[j].Time < end; j++)
+            {
                 if (notes[j].String == s && notes[j].Fret > 0 && !Moves(notes[j]) && fingering.Fingers[j] != fingering.Fingers[i]
-                    && notes[j].Time < bent.Time + GuitarChart.Together) return true;
+                    && notes[j].Time < bent.Time + GuitarChart.Together)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
         for (var i = 0; i < notes.Length; i++)
@@ -35,12 +47,15 @@ public sealed partial class HandIntent
             // The strings bent or shaken together (struck together, whatever fingers hold them: one hand moves them).
             int last = i, high = i, low = i;
             for (var j = i + 1; j < notes.Length && notes[j].Time - notes[i].Time < GuitarChart.Together; j++)
+            {
                 if (Moves(notes[j]))
                 {
                     last = j;
                     if (notes[j].String > notes[high].String) high = j;
                     if (notes[j].String < notes[low].String) low = j;
                 }
+            }
+
             var way = FretHand.BendToward(notes[high].String, strings);
             // (Not off the board: the lowest string has nowhere to go but toward the others.)
             if (way < 0 && notes[low].String == 0 && notes[high].String < strings - 1) way = 1;

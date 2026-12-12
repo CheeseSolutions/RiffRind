@@ -43,7 +43,10 @@ public static class SongTiming
         {
             var mid = (lo + hi) / 2;
             if (beats[mid].Time <= time) { found = mid; lo = mid + 1; }
-            else hi = mid - 1;
+            else
+            {
+                hi = mid - 1;
+            }
         }
         return found;
     }

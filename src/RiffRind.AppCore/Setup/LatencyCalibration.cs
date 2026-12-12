@@ -1,8 +1,8 @@
-using RiffRind.Play.Playback;
-using RiffRind.Synth;
-using RiffRind.Play;
 using RiffRind.Analysis.Timing;
 using RiffRind.Audio.Engine;
+using RiffRind.Play;
+using RiffRind.Play.Playback;
+using RiffRind.Synth;
 
 namespace RiffRind.AppCore;
 
@@ -160,7 +160,10 @@ public sealed class LatencyCalibration : IDisposable
             }
             foreach (var t in _times) Tap(t);
         }
-        if (_aligner is { Count: >= Taps } a && Test != LatencyTest.Check) Finish(a);
+        if (_aligner is { Count: >= Taps } a && Test != LatencyTest.Check)
+        {
+            Finish(a);
+        }
         else if (Test == LatencyTest.Audio && _clicks is { Ended: true })
         {
             Stop();

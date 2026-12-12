@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn;
 
@@ -160,6 +160,7 @@ public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Fi
             case PlayNote { Where: { } at } note:
                 var dot = new FigureDot(at.String, at.Fret, Music.Notes.PitchClass(note.Pitch, signs: true), DotKind.Answer);
                 if (Figure is NeckFigure neck)
+                {
                     return neck with
                     {
                         Frets = Math.Max(neck.Frets, at.Fret + 2),
@@ -167,6 +168,8 @@ public sealed record Question(Text Prompt, Answer Answer, Song? Sound = null, Fi
                         Lit = neck.Lit is null ? null : [.. neck.Lit.Append(at.String).Distinct()],
                         Sound = null,
                     };
+                }
+
                 return new NeckFigure(Math.Max(5, at.Fret + 2), [dot], Lit: [at.String]);
             case PlayChord { Shape: { } shape } chord:
                 return new ChordFigure([(chord.Chord.Name(), shape)]);

@@ -74,7 +74,7 @@ internal static class Differential
     private static List<(int Index, float Peak)> Onsets(float[] env, int rate)
     {
         var result = new List<(int, float)>();
-        float bg = env.Length > 0 ? env[0] : 0;
+        var bg = env.Length > 0 ? env[0] : 0;
         var bgCoef = (float)Math.Exp(-1.0 / (0.05 * rate));
         var floor = 0.002f;
         var refractory = (int)(0.0012 * rate);

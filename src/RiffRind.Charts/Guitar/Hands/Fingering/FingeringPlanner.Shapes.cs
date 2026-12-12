@@ -57,12 +57,17 @@ public static partial class FingeringPlanner
                     Enumerate(all, Pins(all), e, found);
                     // (Not with a hammered or pulled-off note among them: that one is added to a shape, it doesn't make one.)
                     if (all.Length >= ChordNotes && !all.Any(i => notes[i].Has(Technique.HammerOn | Technique.PullOff)) && ByTheBook(all, null) is { } together)
+                    {
                         for (var h = from; h < found.Count; h++)
                             if (found[h].Fingers.AsSpan().SequenceEqual(together)) found[h] = found[h] with { Cost = found[h].Cost - BookOverHeld };
+                    }
                 }
                 if (e.Ring.Length >= 2 && struck.Length + e.Ring.Length - 1 <= Fingers)
+                {
                     foreach (var dropped in e.Ring)
                         if (!Pinned(dropped) && (int[])[.. e.Ring.Where(r => r != dropped), .. struck] is var rest) Enumerate(rest, Pins(rest), e, found);
+                }
+
                 if (!(found.Count > 0 && e.Ring.Any(Pinned)))
                 {
                     var from = found.Count;
@@ -103,11 +108,14 @@ public static partial class FingeringPlanner
             var frets = new int[Math.Max(strings, 1)];
             Array.Fill(frets, -1);
             if (with != null)
+            {
                 for (var k = 0; k < with.Count; k++)
                 {
                     ref readonly var note = ref notes[with.First + k];
                     if ((uint)note.String < (uint)frets.Length) frets[note.String] = Tapped(note) ? -1 : note.Fret;
                 }
+            }
+
             foreach (var i in set) if ((uint)notes[i].String < (uint)frets.Length) frets[notes[i].String] = notes[i].Fret;
             var perString = new int[frets.Length];
             if (!ChordFingerings.Assign(frets, perString)) return null;
@@ -302,8 +310,11 @@ public static partial class FingeringPlanner
                 hold[k] = _own[struck[k]];
             }
             for (var a = 0; a < hold.Length; a++)
+            {
                 for (var b = a + 1; b < hold.Length; b++)
                     if (hold[a] >= 1 && hold[b] >= 1 && !reach.Fits(notes[struck[a]].Fret, hold[a], notes[struck[b]].Fret, hold[b], ChartSlack)) return null;
+            }
+
             return hold;
         }
 
@@ -316,8 +327,11 @@ public static partial class FingeringPlanner
                 if (hold[k] >= 1 && (lowest < 0 || FretHand.Places(notes[struck[k]].Fret, hold[k], notes[struck[lowest]].Fret, hold[lowest]))) lowest = k;
             if (lowest >= 0) position = FretHand.Position(notes[struck[lowest]].Fret, hold[lowest]);
             if (position == int.MaxValue)
+            {
                 for (var k = 0; k < hold.Length; k++)
                     if (hold[k] == 0) position = Math.Min(position, notes[struck[k]].Fret);
+            }
+
             return Math.Max(1, position == int.MaxValue ? 1 : position);
         }
 

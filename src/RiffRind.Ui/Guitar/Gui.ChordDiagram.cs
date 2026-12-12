@@ -70,7 +70,10 @@ public sealed partial class Gui
         {
             if (frets[s] > 0) continue;
             var cell = new RectF(X(s) - marks / 2, box.Y - marks - 3, marks, marks);
-            if (frets[s] < 0) TextIn(cell, "×", Theme.TextDim, TextStyle.Small, Align.Center);
+            if (frets[s] < 0)
+            {
+                TextIn(cell, "×", Theme.TextDim, TextStyle.Small, Align.Center);
+            }
             else
             {
                 var ring = Px(new RectF(X(s) - marks * 0.3f, cell.CenterY - marks * 0.3f + 1, marks * 0.6f, marks * 0.6f));

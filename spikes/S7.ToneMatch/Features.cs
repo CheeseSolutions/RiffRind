@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Dsp.Spectral;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 /// <summary>A charted note within the excerpt: when it starts and stops (seconds from the excerpt's start) and its pitch.</summary>
 /// <param name="Stopped">It ends because another note is fretted on its string: from there on the dry string is silent at this pitch.</param>
@@ -81,10 +81,18 @@ sealed class Features
         static double[] Means(double[] a, double[] b) => [.. a.Select((v, i) => Mean(v, b[i]))];
         return new Features
         {
-            Envelope = Means(left.Envelope, right.Envelope), LevelSlope = Mean(left.LevelSlope, right.LevelSlope),
-            CentroidSlope = Mean(left.CentroidSlope, right.CentroidSlope), Attack = Mean(left.Attack, right.Attack),
-            Am = Means(left.Am, right.Am), AmHarmonics = Means(left.AmHarmonics, right.AmHarmonics), Fm = Means(left.Fm, right.Fm),
-            Echo = Means(left.Echo, right.Echo), Repeats = Means(left.Repeats, right.Repeats), Onsets = Means(left.Onsets, right.Onsets), LongNotes = left.LongNotes, EchoNotes = left.EchoNotes,
+            Envelope = Means(left.Envelope, right.Envelope),
+            LevelSlope = Mean(left.LevelSlope, right.LevelSlope),
+            CentroidSlope = Mean(left.CentroidSlope, right.CentroidSlope),
+            Attack = Mean(left.Attack, right.Attack),
+            Am = Means(left.Am, right.Am),
+            AmHarmonics = Means(left.AmHarmonics, right.AmHarmonics),
+            Fm = Means(left.Fm, right.Fm),
+            Echo = Means(left.Echo, right.Echo),
+            Repeats = Means(left.Repeats, right.Repeats),
+            Onsets = Means(left.Onsets, right.Onsets),
+            LongNotes = left.LongNotes,
+            EchoNotes = left.EchoNotes,
         };
     }
 
@@ -120,8 +128,10 @@ sealed class Features
             }
             typical = Math.Max(typical / (frames * (high - low)), 1e-12);
             for (var t = 2; t < frames; t++)
+            {
                 for (var k = low; k < high; k++)
                     f.Onsets[t] += Math.Max(0, Math.Log(1 + 10 * magnitude[t][k] / typical) - Math.Log(1 + 10 * magnitude[t - 2][k] / typical));
+            }
         }
         // Frame t is centred at (t·Hop + N/2) samples.
         int FrameAt(double seconds) => (int)Math.Round((seconds * Render.Rate - N / 2) / Hop);
@@ -154,7 +164,7 @@ sealed class Features
                 for (var h = 0; h < harmonics; h++)
                 {
                     var bin = (h + 1) * note.Hz / binHz;
-                    int lo = Math.Max(1, (int)Math.Floor(bin * 0.977) ), hi = Math.Min(N / 2 - 1, (int)Math.Ceiling(bin * 1.0234));
+                    int lo = Math.Max(1, (int)Math.Floor(bin * 0.977)), hi = Math.Min(N / 2 - 1, (int)Math.Ceiling(bin * 1.0234));
                     lo = Math.Min(lo, (int)Math.Round(bin) - 1);
                     hi = Math.Max(hi, (int)Math.Round(bin) + 1);
                     double best = 0;

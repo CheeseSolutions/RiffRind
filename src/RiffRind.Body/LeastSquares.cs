@@ -68,7 +68,10 @@ public static class LeastSquares
                 (cost, damping, measured) = (next, MathF.Max(damping * 0.4f, 1e-5f), false);
                 if (settled) break;
             }
-            else damping *= 4;
+            else
+            {
+                damping *= 4;
+            }
         }
         return cost;
     }

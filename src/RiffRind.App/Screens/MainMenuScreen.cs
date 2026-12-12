@@ -1,9 +1,9 @@
+using RiffRind.App.Panels;
 using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 

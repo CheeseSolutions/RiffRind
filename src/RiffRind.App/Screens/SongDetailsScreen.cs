@@ -1,10 +1,10 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts;
 using RiffRind.AppCore;
+using RiffRind.Charts;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Ui;
 
@@ -69,8 +69,15 @@ internal sealed class SongDetailsScreen : IScreen
             }
             ui.EndList();
         }
-        else if (_error is not null) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), $"{T("songs.failed")}: {_error}", ui.Theme.Bad);
-        else ui.Label(T("songs.loading"), dim: true);
+        else if (_error is not null)
+        {
+            ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), $"{T("songs.failed")}: {_error}", ui.Theme.Bad);
+        }
+        else
+        {
+            ui.Label(T("songs.loading"), dim: true);
+        }
+
         ui.EndPanel();
         ui.HintBar(NavHints.Read);
         if (active && (ui.Back() || ui.Input.Take(NavAction.Confirm))) _shell.Screens.Pop();
@@ -153,7 +160,7 @@ internal sealed class SongDetailsScreen : IScreen
                 var next = i + 1 < song.Sections.Count ? song.Sections[i + 1].Start : double.MaxValue;
                 var scales = theory.Phrases.Where(p => p.Start >= section.Start - 1e-6 && p.Start < next).Select(p => p.Name).Distinct().ToList();
                 if (theory.Progressions[i].Length == 0 && scales.Count == 0) continue;
-                List<string> items = theory.Progressions[i].Length > 0 ? [theory.Progressions[i], .. scales] : scales;
+                var items = theory.Progressions[i].Length > 0 ? [theory.Progressions[i], .. scales] : scales;
                 if (!seen.Add(section.Name + "|" + string.Join("|", items))) continue;
                 Wrapped($"  {section.Name}: ", items);
             }

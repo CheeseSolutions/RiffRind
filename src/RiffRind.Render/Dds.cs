@@ -29,6 +29,7 @@ internal static class Dds
         Span<byte> alphas = stackalloc byte[8];
         var data = file[HeaderSize..];
         for (var by = 0; by < blocksY; by++)
+        {
             for (var bx = 0; bx < blocksX; bx++)
             {
                 var block = data.Slice((by * blocksX + bx) * blockSize, blockSize);
@@ -38,9 +39,12 @@ internal static class Dds
                     alphas[0] = block[0];
                     alphas[1] = block[1];
                     for (var i = 2; i < 8; i++)
+                    {
                         alphas[i] = alphas[0] > alphas[1]
                             ? (byte)(((8 - i) * alphas[0] + (i - 1) * alphas[1]) / 7)
                             : i < 6 ? (byte)(((6 - i) * alphas[0] + (i - 1) * alphas[1]) / 5) : i == 6 ? (byte)0 : (byte)255;
+                    }
+
                     for (var i = 0; i < 6; i++) alphaBits |= (ulong)block[2 + i] << (8 * i);
                 }
                 var color = block[alphaBytes..];
@@ -67,6 +71,8 @@ internal static class Dds
                     if (interpolatedAlpha) to[3] = alphas[(int)(alphaBits >> (3 * p) & 7)];
                 }
             }
+        }
+
         return new Picture(pixels, width, height, 4);
     }
 

@@ -98,7 +98,10 @@ public sealed partial class Gui
         var cell = new RectF(layout.PegX(s) - size / 2, y - size / 2, size, size);
         var px = Px(cell);
         if (Disabled) { color = Theme.TextDisabled; lit = false; }
-        if (lit) Draw.Rect(px, color, px.W / 2);
+        if (lit)
+        {
+            Draw.Rect(px, color, px.W / 2);
+        }
         else
         {
             Draw.Rect(px, Theme.Surface, px.W / 2);

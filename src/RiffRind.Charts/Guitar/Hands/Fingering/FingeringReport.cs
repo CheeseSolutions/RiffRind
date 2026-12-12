@@ -60,11 +60,17 @@ public sealed record FingeringReport
         Notes = Notes + other.Notes,
         Charted = [.. Charted.Zip(other.Charted, (a, b) => a + b)],
         Agreed = [.. Agreed.Zip(other.Agreed, (a, b) => a + b)],
-        Implied = Implied + other.Implied, AsImplied = AsImplied + other.AsImplied,
-        Placed = Placed + other.Placed, Near = Near + other.Near,
-        Shifts = Shifts + other.Shifts, Guided = Guided + other.Guided, Free = Free + other.Free,
-        Travel = Travel + other.Travel, Hops = Hops + other.Hops,
-        Repeats = Repeats + other.Repeats, Alike = Alike + other.Alike,
+        Implied = Implied + other.Implied,
+        AsImplied = AsImplied + other.AsImplied,
+        Placed = Placed + other.Placed,
+        Near = Near + other.Near,
+        Shifts = Shifts + other.Shifts,
+        Guided = Guided + other.Guided,
+        Free = Free + other.Free,
+        Travel = Travel + other.Travel,
+        Hops = Hops + other.Hops,
+        Repeats = Repeats + other.Repeats,
+        Alike = Alike + other.Alike,
         Violations = Violations + other.Violations,
     };
 
@@ -115,7 +121,10 @@ public sealed record FingeringReport
             if (before >= 0 && plan.Fingers[before] is var was && notes[before] is var prior)
             {
                 var linked = prior.Has(Technique.LinkNext) && prior.Time + prior.Sustain >= n.Time - 0.05;
-                if (linked && was >= 1 && was != finger) violations++;
+                if (linked && was >= 1 && was != finger)
+                {
+                    violations++;
+                }
                 else if (!linked && n.Time - prior.Time < 2)
                 {
                     if (n.Has(Technique.HammerOn) && prior.Fret > 0 && was >= 1 && prior.Fret < n.Fret && finger <= was) violations++;
@@ -151,8 +160,11 @@ public sealed record FingeringReport
             if (prev < 0 || next >= notes.Length) { free++; continue; }
             var guide = false;
             for (var a = prev; a >= 0 && notes[a].Time > notes[prev].Time - 0.002 && !guide; a--)
+            {
                 for (var b = next; b < notes.Length && notes[b].Time < notes[next].Time + 0.002 && !guide; b++)
                     guide = notes[a].String == notes[b].String && plan.Fingers[a] == plan.Fingers[b] && plan.Fingers[a] >= 1;
+            }
+
             if (guide) guided++;
             else if (open || notes[next].Time - (notes[prev].Time + notes[prev].Sustain) >= Pause) free++;
         }
@@ -191,9 +203,21 @@ public sealed record FingeringReport
 
         return new()
         {
-            Notes = count, Charted = charted, Agreed = agreed, Implied = implied, AsImplied = asImplied, Placed = placed, Near = near,
-            Shifts = shifts, Guided = guided, Free = free, Travel = travel, Hops = hops,
-            Repeats = repeats, Alike = alike, Violations = violations,
+            Notes = count,
+            Charted = charted,
+            Agreed = agreed,
+            Implied = implied,
+            AsImplied = asImplied,
+            Placed = placed,
+            Near = near,
+            Shifts = shifts,
+            Guided = guided,
+            Free = free,
+            Travel = travel,
+            Hops = hops,
+            Repeats = repeats,
+            Alike = alike,
+            Violations = violations,
         };
     }
 

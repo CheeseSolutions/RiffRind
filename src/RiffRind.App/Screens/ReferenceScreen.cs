@@ -1,11 +1,11 @@
-using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.App.Panels;
 using RiffRind.AppCore;
 using RiffRind.Learn;
+using RiffRind.Learn.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
+using RiffRind.Songs.Guitar;
 using RiffRind.Ui;
 
 namespace RiffRind.App.Screens;
@@ -132,59 +132,59 @@ internal sealed class ReferenceScreen : IScreen
         switch ((Page)_page)
         {
             case Page.Chords:
-            {
-                var chord = new ChordSymbol(_root, ChordQuality.All[_kind]);
-                _heading = chord.Name();
-                _facts = [$"{_shell.T("reference.notes")}: {Reference.ChordNotes(chord)}", $"{_shell.T("reference.degrees")}: {Reference.ChordDegrees(chord)}"];
-                _top = c.IsBass ? null : Reference.Fingerings(_b, chord);
-                _bottom = Reference.ChordTones(c, chord);
-                if (c.IsBass) _facts = [.. _facts, _shell.T("reference.bass")];
-                break;
-            }
-            case Page.Scales:
-            {
-                var scale = Reference.Scales[_scale];
-                _heading = $"{Reference.Roots[_root]} {scale.Name}";
-                _top = Reference.ScaleStrip(_b, _root, scale);
-                _bottom = Reference.ScaleNeck(_b, _root, scale, _shape - 1, names: _label == 1);
-                var facts = new List<string> { $"{_shell.T("reference.degrees")}: {string.Join("  ", scale.Intervals.Select(i => ScaleShapes.Degree(i, scale.Intervals)))}" };
-                if (_shape > 0)
                 {
-                    var shape = ScaleShapes.For(c.Tuning, _root, scale.Intervals)[_shape - 1];
-                    // A major scale's shapes carry their CAGED letter; the pentatonic in a minor scale starts on the G shape's place.
-                    var letter = scale.Intervals.Length == 7 ? shape.Caged(c.Tuning, scale.IsMinor ? 4 : 0) : null;
-                    facts.Add(_shell.T("reference.frets", ("low", shape.LowFret), ("high", shape.HighFret)) + (letter is null ? "" : " · " + _shell.T("reference.cagedshape", ("letter", letter))));
+                    var chord = new ChordSymbol(_root, ChordQuality.All[_kind]);
+                    _heading = chord.Name();
+                    _facts = [$"{_shell.T("reference.notes")}: {Reference.ChordNotes(chord)}", $"{_shell.T("reference.degrees")}: {Reference.ChordDegrees(chord)}"];
+                    _top = c.IsBass ? null : Reference.Fingerings(_b, chord);
+                    _bottom = Reference.ChordTones(c, chord);
+                    if (c.IsBass) _facts = [.. _facts, _shell.T("reference.bass")];
+                    break;
                 }
-                _facts = [.. facts];
-                break;
-            }
+            case Page.Scales:
+                {
+                    var scale = Reference.Scales[_scale];
+                    _heading = $"{Reference.Roots[_root]} {scale.Name}";
+                    _top = Reference.ScaleStrip(_b, _root, scale);
+                    _bottom = Reference.ScaleNeck(_b, _root, scale, _shape - 1, names: _label == 1);
+                    var facts = new List<string> { $"{_shell.T("reference.degrees")}: {string.Join("  ", scale.Intervals.Select(i => ScaleShapes.Degree(i, scale.Intervals)))}" };
+                    if (_shape > 0)
+                    {
+                        var shape = ScaleShapes.For(c.Tuning, _root, scale.Intervals)[_shape - 1];
+                        // A major scale's shapes carry their CAGED letter; the pentatonic in a minor scale starts on the G shape's place.
+                        var letter = scale.Intervals.Length == 7 ? shape.Caged(c.Tuning, scale.IsMinor ? 4 : 0) : null;
+                        facts.Add(_shell.T("reference.frets", ("low", shape.LowFret), ("high", shape.HighFret)) + (letter is null ? "" : " · " + _shell.T("reference.cagedshape", ("letter", letter))));
+                    }
+                    _facts = [.. facts];
+                    break;
+                }
             case Page.Intervals:
-            {
-                _heading = _shell.T("reference.intervals.of", ("note", c.NoteName(_string, _fret)));
-                var map = Reference.IntervalMap(c, _string, _fret);
-                // The interval chosen to hear stands out.
-                var chosenName = Reference.IntervalName(_interval + 1);
-                _top = map with { Dots = [.. map.Dots.Select(d => d.Label == chosenName ? d with { Kind = DotKind.Answer } : d)] };
-                _bottom = null;
-                _intervalSound = Reference.IntervalSound(_b, _string, _fret, _interval + 1);
-                _facts = [_shell.T("reference.halfsteps", ("name", chosenName), ("interval", Reference.IntervalLongName(_interval + 1)), ("n", _interval + 1))];
-                break;
-            }
+                {
+                    _heading = _shell.T("reference.intervals.of", ("note", c.NoteName(_string, _fret)));
+                    var map = Reference.IntervalMap(c, _string, _fret);
+                    // The interval chosen to hear stands out.
+                    var chosenName = Reference.IntervalName(_interval + 1);
+                    _top = map with { Dots = [.. map.Dots.Select(d => d.Label == chosenName ? d with { Kind = DotKind.Answer } : d)] };
+                    _bottom = null;
+                    _intervalSound = Reference.IntervalSound(_b, _string, _fret, _interval + 1);
+                    _facts = [_shell.T("reference.halfsteps", ("name", chosenName), ("interval", Reference.IntervalLongName(_interval + 1)), ("n", _interval + 1))];
+                    break;
+                }
             case Page.Keys:
-            {
-                var key = new MusicalKey(_root, _mode == 1);
-                _heading = key.Name();
-                _top = Reference.Key(_b, key);
-                _bottom = Reference.ScaleStrip(_b, _root, Scale.Of(key));
-                var sevenths = Harmony.ChordsOf(key, sevenths: true);
-                _facts =
-                [
-                    Signature(key),
+                {
+                    var key = new MusicalKey(_root, _mode == 1);
+                    _heading = key.Name();
+                    _top = Reference.Key(_b, key);
+                    _bottom = Reference.ScaleStrip(_b, _root, Scale.Of(key));
+                    var sevenths = Harmony.ChordsOf(key, sevenths: true);
+                    _facts =
+                    [
+                        Signature(key),
                     $"{_shell.T("reference.relative")}: {key.Relative.Name()}",
                     $"{_shell.T("reference.sevenths")}: {string.Join("  ", sevenths.Select(ch => ch.Name(key)))}",
                 ];
-                break;
-            }
+                    break;
+                }
         }
     }
 

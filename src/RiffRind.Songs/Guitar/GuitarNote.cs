@@ -106,11 +106,14 @@ public readonly record struct GuitarNote(double Time, int String, int Fret)
             return first.Semitones * Easing.Smooth((time - (first.Time - rise)) / rise);
         }
         for (var i = 1; i < bend.Length; i++)
+        {
             if (time <= bend[i].Time)
             {
                 var (a, b) = (bend[i - 1], bend[i]);
                 return a.Semitones + (b.Semitones - a.Semitones) * Easing.Smooth((time - a.Time) / Math.Max(1e-6, b.Time - a.Time));
             }
+        }
+
         return bend[^1].Semitones;
     }
 

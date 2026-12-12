@@ -1,5 +1,4 @@
 using RiffRind.Dsp.Effects;
-using Xunit.Abstractions;
 using static RiffRind.Dsp.Tests.EffectTests;
 
 namespace RiffRind.Dsp.Tests;

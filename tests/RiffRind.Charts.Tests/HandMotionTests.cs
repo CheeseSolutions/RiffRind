@@ -1,9 +1,9 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Charts;
-using RiffRind.Songs;
+using RiffRind.Charts.Guitar;
+using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Music.Guitar;
+using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Tests;
 
@@ -559,7 +559,8 @@ public class HandMotionTests
         {
             var track = new GuitarPart
             {
-                Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+                Name = "Lead",
+                Tuning = [40, 45, 50, 55, 59, 64],
                 Notes = [new GuitarNote(1, @string, 12) { Finger = 3, Sustain = 1, MaxBend = semitones, Bend = [new BendPoint(1.3, semitones)] }],
             };
             return new GuitarChart(new Song { Parts = [track] }, track);
@@ -628,7 +629,8 @@ public class DemoChartTests
     {
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new GuitarNote(1, 2, 7) { Techniques = Technique.Mute }, new GuitarNote(3, 2, 7) { Sustain = 0.5 }],
         };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
@@ -650,7 +652,8 @@ public class DemoChartTests
     {
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [new GuitarNote(1, 3, fret) { Finger = 3, Sustain = 1, MaxBend = 2, Bend = [new BendPoint(1.3, 2)] }],
         };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
@@ -691,7 +694,8 @@ public class DemoChartTests
     {
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes =
             [
                 new GuitarNote(0.8, 3, 5) { Finger = 1, Sustain = 0.2 },
@@ -716,7 +720,8 @@ public class DemoChartTests
         GuitarNote Bent(double t, int s, int fret, int finger = 3) => new(t, s, fret) { Finger = finger, Sustain = 0.5, MaxBend = 1, Bend = [new BendPoint(t + 0.2, 1)] };
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes = [Bent(1, 0, 5), Bent(2, 1, 5), Bent(3, 2, 7), Bent(4, 5, 12), Bent(5, 3, 7) with { Chord = 0 }, Bent(5, 4, 7) with { Chord = 0 }, new GuitarNote(6, 2, 5)],
         };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
@@ -740,7 +745,8 @@ public class DemoChartTests
     {
         var track = new GuitarPart
         {
-            Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64],
+            Name = "Lead",
+            Tuning = [40, 45, 50, 55, 59, 64],
             Notes =
             [
                 // The lowest strings are pulled toward the higher ones: not with a held note there.

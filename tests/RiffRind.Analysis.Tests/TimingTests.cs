@@ -11,12 +11,15 @@ public class TimingTests
         var random = new Random(7);
         for (var i = 0; i < x.Length; i++) x[i] = (float)(random.NextDouble() * 2 - 1) * noise;
         foreach (var start in at)
+        {
             for (var i = 0; i < rate * 0.6 && start + i < x.Length; i++)
             {
                 var t = i / (double)rate;
                 x[start + i] += (float)(Math.Exp(-t * 4) * 0.4 * (Math.Sin(2 * Math.PI * 110 * t) + 0.5 * Math.Sin(2 * Math.PI * 220 * t + 1))
                                         + (i < rate / 500 ? (random.NextDouble() * 2 - 1) * 0.25 * Math.Exp(-t * 2000) : 0));   // pick click
             }
+        }
+
         return x;
     }
 

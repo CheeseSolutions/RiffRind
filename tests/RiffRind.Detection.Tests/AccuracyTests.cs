@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using RiffRind.Detection.Benchmark;
-using Xunit.Abstractions;
 
 namespace RiffRind.Detection.Tests;
 
@@ -12,7 +11,8 @@ public sealed class GuitarSetFactAttribute : FactAttribute
     public static string Root => Environment.GetEnvironmentVariable("RIFFRIND_GUITARSET")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache/riffrind/datasets/guitarset");
 
-    public GuitarSetFactAttribute()
+    public GuitarSetFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!Directory.Exists(Path.Combine(Root, "annotation"))) Skip = $"GuitarSet is not at {Root} (set RIFFRIND_GUITARSET).";
     }

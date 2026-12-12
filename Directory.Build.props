@@ -1,15 +1,13 @@
 <Project>
+  <!-- Suite settings (TFM, nullable, warnings as errors, code style, metadata, GPL-3.0-or-later): CheeseSolutions.Sdk,
+       pinned in global.json (CheeseHub docs/guides/sdk.md). RiffRind's own settings follow. Unsafe code is off by
+       default: a project that needs it (interop, the audio path) sets AllowUnsafeBlocks itself. -->
+  <Import Project="Sdk.props" Sdk="CheeseSolutions.Sdk" />
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Unsafe code is off by default: a project that needs it (interop, the audio path) sets AllowUnsafeBlocks itself. -->
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CheeseAppName>RiffRind</CheeseAppName>
+    <!-- Exception (cheese.json): latest, not the SDK's latest-recommended, until its ~300 findings (public fields in
+         interop and audio-path structs, unchecked native return codes, ...) are worked through in a PR of their own
+         (CheeseHub docs/standards/coding.md). -->
     <AnalysisLevel>latest</AnalysisLevel>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <Authors>RiffRind contributors</Authors>
-    <!-- The app: GPL-3.0-or-later with the plugin exception (PLUGIN-EXCEPTION.md); the Sdk overrides this with MIT. -->
-    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

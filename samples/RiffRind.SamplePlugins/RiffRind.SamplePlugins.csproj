@@ -2,9 +2,6 @@
   <!-- A RiffRind plugin: a class library with RiffRind.Sdk.Effect subclasses. Install with ../install-plugin.sh.
        Outside this repository, reference the RiffRind.Sdk NuGet package instead (it brings the RR0001 analyzer). -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <!-- Allocation warnings on the audio thread are errors here. -->
     <WarningsAsErrors>RR0001</WarningsAsErrors>
   </PropertyGroup>

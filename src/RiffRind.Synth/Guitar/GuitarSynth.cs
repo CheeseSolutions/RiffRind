@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
+using System.Numerics.Tensors;
 using RiffRind.Music;
 using RiffRind.Songs;
-using System.Numerics.Tensors;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Synth.Guitar;
 
@@ -91,6 +91,7 @@ public static class GuitarSynth
             var stop = note.Time + Math.Max(note.Sustain + 0.05, note.Sustain > 0 ? 0 : Ring);
             var release = RingOut;
             for (var j = i + 1; j < notes.Length; j++)
+            {
                 if (notes[j].String == note.String && notes[j].Time > note.Time + 1e-4)
                 {
                     if (notes[j].Time > stop) break;
@@ -101,6 +102,8 @@ public static class GuitarSynth
                     else (stop, release) = (notes[j].Time - Contact, Repick); // rings up to the pick, which stops it
                     break;
                 }
+            }
+
             if (note.Has(Technique.Staccato))
             {
                 var next = notes.Skip(i + 1).FirstOrDefault(x => x.String == note.String && x.Time > note.Time + 1e-4);
@@ -115,7 +118,11 @@ public static class GuitarSynth
                 voice.Pluck(track, note, start - from, stop - from, release, output, random, pitch: track.Pitch(note) + PinchInterval, level: 0.9, bell: false);
                 voice.Pluck(track, note, start - from, stop - from, release, output, random, level: PinchFundamental);
             }
-            else voice.Pluck(track, note, start - from, stop - from, release, output, random, tied: tied[i]);
+            else
+            {
+                voice.Pluck(track, note, start - from, stop - from, release, output, random, tied: tied[i]);
+            }
+
             busy.Add((note.String, (int)((start - from) * sampleRate), (int)((stop - from + release * 0.3) * sampleRate)));
         }
         Sympathetic(track, output, busy, sampleRate, from);
@@ -147,9 +154,11 @@ public static class GuitarSynth
                 var jitter = k == 0 ? 0 : (random.NextDouble() * 2 - 1) * TremoloJitter;
                 yield return note with
                 {
-                    Time = note.Time + k * step + jitter, Sustain = 0,
+                    Time = note.Time + k * step + jitter,
+                    Sustain = 0,
                     Techniques = note.Techniques & ~Technique.Tremolo,
-                    Bend = null, SlideTo = -1,
+                    Bend = null,
+                    SlideTo = -1,
                 };
             }
         }

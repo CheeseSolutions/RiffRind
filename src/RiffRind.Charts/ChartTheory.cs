@@ -170,13 +170,19 @@ public class ChartTheory
             if (chord || time - end > PhraseGap || here != section) Close();
             section = here;
             if (!chord)
+            {
                 for (var k = i; k < j; k++)
                 {
                     if (!notes[k].Plain) continue;
                     run.Add(k);
                     end = Math.Max(end, notes[k].End);
                 }
-            else end = time;
+            }
+            else
+            {
+                end = time;
+            }
+
             end = Math.Max(end, time);
             i = j;
         }

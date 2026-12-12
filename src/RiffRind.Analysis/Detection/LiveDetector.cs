@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using RiffRind.Audio.Files;
 using RiffRind.Audio.Engine;
+using RiffRind.Audio.Files;
 
 namespace RiffRind.Analysis.Detection;
 

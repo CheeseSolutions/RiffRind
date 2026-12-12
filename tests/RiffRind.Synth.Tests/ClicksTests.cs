@@ -1,6 +1,6 @@
-using RiffRind.Synth;
 using RiffRind.Formats.Wav;
 using RiffRind.Songs;
+using RiffRind.Synth;
 
 namespace RiffRind.Synth.Tests;
 

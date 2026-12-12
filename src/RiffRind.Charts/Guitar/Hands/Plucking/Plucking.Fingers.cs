@@ -104,6 +104,7 @@ public sealed partial class Plucking
         if (soon <= 0) return 0;
         var cost = 0f;
         for (var k = 0; k < now.Length; k++)
+        {
             for (var j = 0; j < was.Length; j++)
             {
                 int strings = to.Strings[k] - from.Strings[j], fingers = now[k] - was[j];
@@ -112,8 +113,13 @@ public sealed partial class Plucking
                     // (A bass's finger rakes on to the next lower string: it rests there already.)
                     if (!(Style.Rakes && strings == -1)) cost += (now[k] == 0 ? Style.ThumbRepeat : Style.Repeat) * soon;
                 }
-                else if (now[k] > 0 && was[j] > 0 && strings != 0 && Math.Sign(strings) != Math.Sign(fingers)) cost += Style.Crossed * soon;
+                else if (now[k] > 0 && was[j] > 0 && strings != 0 && Math.Sign(strings) != Math.Sign(fingers))
+                {
+                    cost += Style.Crossed * soon;
+                }
             }
+        }
+
         return cost;
     }
 }

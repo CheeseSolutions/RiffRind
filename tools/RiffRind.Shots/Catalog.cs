@@ -1,8 +1,8 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Views.Guitar;
-using RiffRind.Charts.Guitar;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Music.Guitar;
 using RiffRind.Views;
+using RiffRind.Views.Guitar;
 
 /// <summary>Which stills the catalog holds: curated groups, not every combination.</summary>
 internal static class Catalog
@@ -21,10 +21,17 @@ internal static class Catalog
 
         var facing = new List<Shot>();
         foreach (var scene in new[] { "barre", "bend" })
+        {
             foreach (var toward in new[] { false, true })
+            {
                 foreach (var left in new[] { false, true })
+                {
                     foreach (var lowTop in new[] { false, true })
                         facing.Add(new Shot(scene, d with { Facing = toward ? NeckFacing.Toward : NeckFacing.Away, LeftHanded = left, LowStringOnTop = lowTop }));
+                }
+            }
+        }
+
         groups.Add(new("facing", "2. Facing x handedness x string order", "All eight combinations on a barre chord and on a bend: the hand must wrap the right edge, press from the right side, and the bend must push the right way.", facing));
 
         var necks = new List<Shot>();
@@ -40,19 +47,32 @@ internal static class Catalog
 
         var pinch = new List<Shot>();
         foreach (var scene in new[] { "chord", "barre", "slide", "harmonic", "dead", "tap", "hammer", "scale" })
+        {
             foreach (var hands in new[] { true, false })
+            {
                 foreach (var press in new[] { true, false })
                     pinch.Add(new Shot(scene, d with { Hands = hands, Press = press }, Crop: Close));
+            }
+        }
+
         foreach (var scene in new[] { "barre", "tap" })
+        {
             foreach (var hands in new[] { true, false })
                 pinch.Add(new Shot(scene, d with { Hands = hands, Facing = NeckFacing.Toward }, Crop: Close));
+        }
+
         groups.Add(new("pinch", "4. Pinch-in", "A fretted string is pressed to the board behind its wire: at the fingertip with ghost hands, mid-fret without. Harmonics and dead notes must not pinch; open strings neither. Close-ups.", pinch));
 
         var strings = new List<Shot>();
         foreach (var scene in new[] { "bend", "prebend", "vibrato" })
+        {
             foreach (var bends in new[] { true, false })
+            {
                 foreach (var ringing in new[] { true, false })
                     strings.Add(new Shot(scene, d with { Bends = bends, Ringing = ringing }));
+            }
+        }
+
         strings.Add(new Shot("bend", d with { Press = false }));
         strings.Add(new Shot("bend", d with { Hands = false }));
         strings.Add(new Shot("bend", d with { Hands = false, Facing = NeckFacing.Toward }));
@@ -129,8 +149,11 @@ internal static class Catalog
         // The frets' spacing: the classic highway's, halfway, a real neck's.
         var frets = new List<Shot>();
         foreach (var scene in new[] { "chord", "barre", "scale", "bend", "tap", "hammer" })
+        {
             foreach (var widening in new[] { 1f, 0.5f, 0f })
                 frets.Add(new Shot(scene, d with { Neck = NeckShape.LesPaul with { FretWidening = widening } }, $"{DemoChart.SceneOf(scene).Name}, frets widened {widening * 100:0} %"));
+        }
+
         frets.Add(new Shot("chord", d with { Strings = 4, Neck = NeckShape.LesPaul with { FretWidening = 0, ScaleLengthMm = 864 } }, "Bass, a real 34\" neck's frets"));
         groups.Add(new("frets", "9. Fret spacing", "The same passages with the classic highway's wide frets, halfway, and a real neck's spacing (the default, where the hand is life-size and not stretched).", frets));
         return groups;

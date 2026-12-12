@@ -116,8 +116,10 @@ public sealed class StaffView : IChartView
     {
         var thick = Math.Max(1f, _space * 0.1f);
         foreach (var bottom in (ReadOnlySpan<float>)[_trebleBottom, _bassBottom])
+        {
             for (var l = 0; l < 5; l++)
                 _shapes.Rect(_systemX, Y(2 * l, bottom) - thick / 2, _width - _systemX, thick, Line);
+        }
     }
 
     private void DrawBars(Chart chart, KeyStaves staves)
@@ -387,7 +389,10 @@ public sealed class StaffView : IChartView
             for (var p = Staff.TopLine + 2; p <= note.Place; p += 2) _shapes.Rect(hx - _space * 0.4f, Y(p, bottom) - ledger / 2, headWidth + _space * 0.8f, ledger, Fade(Line, past));
             var color = Fade(Options.NoteColor(HandIndex(hands[note.Sound])), past);
             var look = NoteLook.Of(Results, chart, note.Sound, _axis.Now);
-            if (look.Judged) color = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
+            if (look.Judged)
+            {
+                color = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
+            }
             else if (look.Expected)
             {
                 // The note to play while the song waits for it: a bright box around it (a wrong attack makes it flare).
@@ -422,11 +427,13 @@ public sealed class StaffView : IChartView
         {
             moved = false;
             for (var i = 0; i < placed; i++)
+            {
                 if (Math.Abs(_accidentals[i].Place - place) < 6 && Math.Abs(_accidentals[i].X - x) < width)
                 {
                     x = _accidentals[i].X - width - _space * 0.15f;
                     moved = true;
                 }
+            }
         }
         return x;
     }

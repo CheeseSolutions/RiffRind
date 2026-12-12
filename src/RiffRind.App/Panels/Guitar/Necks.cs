@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Views.Guitar;
 using RiffRind.AppCore;
+using RiffRind.Music.Guitar;
 using RiffRind.Views;
+using RiffRind.Views.Guitar;
 
 namespace RiffRind.App.Panels.Guitar;
 
@@ -27,7 +27,10 @@ internal static class Necks
     {
         NutRadiusMm = float.IsFinite(shape.NutRadiusMm) ? shape.NutRadiusMm : 0,
         BridgeRadiusMm = float.IsFinite(shape.BridgeRadiusMm) ? shape.BridgeRadiusMm : 0,
-        NutGapMm = shape.NutGapMm, BridgeGapMm = shape.BridgeGapMm, ThicknessMm = shape.ThicknessMm, CurveScale = shape.ArchScale,
+        NutGapMm = shape.NutGapMm,
+        BridgeGapMm = shape.BridgeGapMm,
+        ThicknessMm = shape.ThicknessMm,
+        CurveScale = shape.ArchScale,
     };
 
     /// <summary>The preset the neck names in <see cref="NeckShape.Presets"/> (an unknown one: the first); a custom neck: past the last.</summary>

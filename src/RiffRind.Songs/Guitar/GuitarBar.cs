@@ -154,7 +154,10 @@ public sealed class GuitarBar
             if (points.Count > 0 && first.Time - Last().Time < Snap)
             {
                 // Where the last ended: on from it, or a snap when the value jumps (back to rest: the last let go).
-                if (Math.Abs(first.Semitones - Last().Semitones) < Rest) curve = curve[1..];
+                if (Math.Abs(first.Semitones - Last().Semitones) < Rest)
+                {
+                    curve = curve[1..];
+                }
                 else
                 {
                     Add(first with { Time = Math.Max(first.Time, Last().Time) + Snap }, first.Semitones == 0 ? Mark.Returned : Mark.None);

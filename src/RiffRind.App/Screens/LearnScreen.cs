@@ -1,6 +1,6 @@
-using RiffRind.Music;
 using RiffRind.AppCore;
 using RiffRind.Learn;
+using RiffRind.Music;
 using RiffRind.Render;
 using RiffRind.Ui;
 
@@ -51,8 +51,10 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             // Open on where the player is along the path.
             _placed = true;
             for (var c = 0; c < courses.Count; c++)
+            {
                 for (var u = 0; u < courses[c].Units.Count; u++)
                     if (courses[c].Units[u].Lessons.Contains(next)) (_course, _unit, _lesson) = (c, u, courses[c].Units[u].Lessons.ToList().IndexOf(next));
+            }
         }
         if (_tabsOf != (profile.Id, kind, progress.Version))
         {
@@ -208,8 +210,10 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             _preview = [];
             var context = Lessons.ContextOf(shell.App.Settings, _player);
             if (index.Count > 0 && lesson.SongLinks(context) is { } step)
+            {
                 _preview = [.. index.Find(step.Queries, context, shell.App.Settings.Roster.ProfileOf(_player).Id, count: 2, plain: step.Plain, audio: step.Audio)
                     .Select(link => LessonScreen.LinkLine(shell, link))];
+            }
         }
         if (_preview.Length == 0) return;
         ui.Space(6);

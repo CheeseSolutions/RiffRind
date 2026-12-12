@@ -676,7 +676,10 @@ internal sealed unsafe class Vst3Module
             if (((delegate* unmanaged<nint, byte>)entry)(lib) == 0) throw new IOException("the plugin's ModuleEntry failed");
         }
         else if (OperatingSystem.IsWindows() && NativeLibrary.TryGetExport(lib, "InitDll", out var init))
+        {
             ((delegate* unmanaged<byte>)init)();
+        }
+
         if (!NativeLibrary.TryGetExport(lib, "GetPluginFactory", out var get)) throw new EntryPointNotFoundException("no GetPluginFactory");
         var factory = ((delegate* unmanaged<void*>)get)();
         if (factory == null) throw new IOException("GetPluginFactory returned nothing");
@@ -847,7 +850,10 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
                         p._controller = controller;
                         p._separateController = true;
                     }
-                    else Com.Release(controller);
+                    else
+                    {
+                        Com.Release(controller);
+                    }
                 }
             }
         }
@@ -1027,11 +1033,18 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         *_data = new ProcessData
         {
-            ProcessMode = 0, SymbolicSampleSize = 0, NumSamples = frames,
-            NumInputs = _inputBuses > 0 ? 1 : 0, NumOutputs = _outputBuses > 0 ? 1 : 0,
-            Inputs = _buses, Outputs = _buses + 1,
-            InputParameterChanges = _inChanges, OutputParameterChanges = _outChanges,
-            InputEvents = _events, OutputEvents = _events, ProcessContext = _context,
+            ProcessMode = 0,
+            SymbolicSampleSize = 0,
+            NumSamples = frames,
+            NumInputs = _inputBuses > 0 ? 1 : 0,
+            NumOutputs = _outputBuses > 0 ? 1 : 0,
+            Inputs = _buses,
+            Outputs = _buses + 1,
+            InputParameterChanges = _inChanges,
+            OutputParameterChanges = _outChanges,
+            InputEvents = _events,
+            OutputEvents = _events,
+            ProcessContext = _context,
         };
         var status = Com.Call(_processor, Slot.Process, _data);
         if (status != Tr.Ok && frames > 0) FailProcessing(status);
@@ -1053,7 +1066,11 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
             for (var i = 0; i < frames; i++) Mono[i] = 0.5f * (left[i] + right[i]);
             _channels[0] = Mono;
         }
-        else _channels[0] = left;
+        else
+        {
+            _channels[0] = left;
+        }
+
         _channels[1] = right != null ? right : left;
         _channels[2] = OutL;
         _channels[3] = OutR;
@@ -1088,7 +1105,10 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
     {
         if (IsDisposed) return;
         var flags = Interlocked.Exchange(ref _restartFlags, 0);
-        if ((flags & 16) != 0) ScanParams();                 // titles changed
+        if ((flags & 16) != 0)
+        {
+            ScanParams();                 // titles changed
+        }
         else if ((flags & 4) != 0) { RefreshValues(); MarkDirty(); } // values changed
         if ((flags & (1 | 2 | 8)) != 0 && Active)              // reload, I/O or latency: restart processing
         {
@@ -1100,7 +1120,10 @@ internal sealed unsafe class Vst3Plugin : NativePlugin
         if (_window is not null && _view != null)
         {
             var e = _window.Poll();
-            if (e.Closed) CloseGui();
+            if (e.Closed)
+            {
+                CloseGui();
+            }
             else if (e.Resized)
             {
                 var rect = new ViewRect { Right = e.Width, Bottom = e.Height };

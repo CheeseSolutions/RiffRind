@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -71,8 +71,11 @@ internal static class P7
         var chord = c.IsBass ? Power(c) : Chord("Em");
         var chart = b.Guitar.Chart(80);
         for (var bar = 0; bar < 4; bar++)
+        {
             foreach (var beat in new[] { 0.0, 1, 2, 3 })
                 chart.Chord(bar * 4 + beat, chord, 1, Stroke.Down, techniques: beat % 2 == 1 ? Technique.Mute : Technique.None);
+        }
+
         var p = b.Guitar.Phrase(80);
         foreach (var beat in new[] { 0.0, 1, 2, 3 })
             p.Chord(beat, chord, 1, Stroke.Down, techniques: beat % 2 == 1 ? Technique.Mute : Technique.None);
@@ -99,11 +102,14 @@ internal static class P7
         var chart = b.Guitar.Chart(100);
         // Two bars of chugs, the open accents on the bar's 1 and the "and" of 3.
         for (var bar = 0; bar < 4; bar++)
+        {
             for (var k = 0; k < 8; k++)
             {
                 var accent = k == 0 || k == 5;
                 chart.Chord(bar * 4 + k * 0.5, power, accent ? 1 : 0.5, Stroke.Down, techniques: accent ? Technique.Accent : Technique.PalmMute);
             }
+        }
+
         var p = b.Guitar.Phrase(100);
         for (var k = 0; k < 8; k++)
         {
@@ -130,8 +136,11 @@ internal static class P7
         chart.Hand(0, 5, 8);
         var beat = 0.0;
         foreach (var fret in new[] { 12, 7, 5 })
+        {
             for (var s = Math.Max(0, top - 2); s <= top; s++, beat += 1.5)
                 chart.Note(beat, s, fret, 1.5, 4, Stroke.Down, Technique.Harmonic);
+        }
+
         Song At(Technique how)
         {
             var p = b.Guitar.Phrase(80);

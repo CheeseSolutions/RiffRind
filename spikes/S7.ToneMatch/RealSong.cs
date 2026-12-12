@@ -1,7 +1,7 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Synth;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
+using RiffRind.Synth;
 using static Common;
 
 /// <summary>
@@ -40,7 +40,10 @@ static class RealSong
             Write(Path.Combine(folder, "2 chart tone.wav"), Render.Run(chain, di));
             WriteTone(Path.Combine(folder, "2 chart tone.json"), $"{song.Info.Title} {tone} (chart)", chain);
         }
-        else Say("\n  The chart doesn't describe this tone.");
+        else
+        {
+            Say("\n  The chart doesn't describe this tone.");
+        }
 
         Say("\n  By ear:");
         var matcher = new Matcher(di, notes, targetFeatures, bass, Say) { InMix = true };

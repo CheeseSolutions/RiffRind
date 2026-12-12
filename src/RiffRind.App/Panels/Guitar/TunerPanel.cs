@@ -1,12 +1,12 @@
-using RiffRind.Music.Guitar;
 using System.Numerics;
+using RiffRind.App.Screens;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
 using RiffRind.Songs;
 using RiffRind.Ui;
-using RiffRind.App.Screens;
 
 namespace RiffRind.App.Panels.Guitar;
 
@@ -222,7 +222,7 @@ internal sealed class TunerPanel : IDisposable
         var area = ui.Reserve(height);
         var neck = ui.Fretboard(area.Inset(4, 6), n, chromatic ? 12 : 5, view.Guitar.LeftHanded, view.Guitar.LowStringOnTop);
         // The string to tune: the locked one, else the one heard, else (before a song) the next still out of tune.
-        int? active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
+        var active = chromatic ? null : _tuner.LockedString ?? (live ? _tuner.String : null);
         if (active is null && Checking && !chromatic) active = _tuner.NextToPass;
         var ringing = live ? (float)Math.Clamp(_tuner.Reading.Rms / 0.08, 0, 1) : 0;
         var heard = live && _tuner.String == active;
@@ -240,7 +240,9 @@ internal sealed class TunerPanel : IDisposable
             ReadOnlySpan<char> mark = default;
             var markColor = color;
             if (i == active && heard)
+            {
                 mark = Math.Abs(_tuner.Cents) <= TunerSession.InTuneCents ? "✓" : _tuner.Cents < 0 ? "▲" : "▼";
+            }
             else if (Checking && i < _tuner.StringsPassed.Length && _tuner.StringsPassed[i])
             {
                 mark = "✓";

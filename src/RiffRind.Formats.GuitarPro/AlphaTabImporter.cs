@@ -1,12 +1,12 @@
-using RiffRind.Songs.Guitar;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Midi;
+using RiffRind.Music;
+using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using AtBeat = AlphaTab.Model.Beat;
 using AtNote = AlphaTab.Model.Note;
 using AtScore = AlphaTab.Model.Score;
 using AtStaff = AlphaTab.Model.Staff;
-using RiffRind.Music;
-using RiffRind.Songs;
 
 namespace RiffRind.Formats.GuitarPro;
 
@@ -71,8 +71,12 @@ public static partial class AlphaTabImporter
         {
             Info = new SongInfo
             {
-                Title = Clean(score.Title), Artist = Clean(score.Artist), Album = Clean(score.Album),
-                Charter = Clean(score.Tab), Format = format, SourcePath = path,
+                Title = Clean(score.Title),
+                Artist = Clean(score.Artist),
+                Album = Clean(score.Album),
+                Charter = Clean(score.Tab),
+                Format = format,
+                SourcePath = path,
             },
         };
 
@@ -151,53 +155,55 @@ public static partial class AlphaTabImporter
             occurrenceOfBar[barIndex] = o;
             if (barIndex >= staff.Bars.Count) continue;
             foreach (var voice in staff.Bars[barIndex].Voices)
-            foreach (var beat in voice.Beats)
             {
-                var startTick = lookup.Start + beat.PlaybackStart;
-                var start = clock.Seconds(startTick);
-                var length = clock.Seconds(startTick + beat.PlaybackDuration) - start;
-                // The tremolo bar: the beat's curve, across the beat as a bend's is across its note (it moves whatever
-                // rings, a rest's ringing notes too). The part's bar joins the beats' curves (GuitarBar).
-                if (beat.WhammyBarPoints is { Count: > 0 } whammy)
-                    bar.Add([.. whammy.Select(p => new BendPoint(start + p.Offset / 60.0 * length, p.Value / 2.0))]);
-                if (beat.IsRest || beat.Notes.Count == 0) continue;
-                var beatNotes = new List<int>();
-                foreach (var n in beat.Notes)
+                foreach (var beat in voice.Beats)
                 {
-                    if (!n.IsStringed || n.String < 1 || n.String > strings) continue;
-                    if (n.IsTieDestination && n.TieOrigin is { } origin && Find(placed, occurrenceOfBar, origin) is { } tiedTo)
+                    var startTick = lookup.Start + beat.PlaybackStart;
+                    var start = clock.Seconds(startTick);
+                    var length = clock.Seconds(startTick + beat.PlaybackDuration) - start;
+                    // The tremolo bar: the beat's curve, across the beat as a bend's is across its note (it moves whatever
+                    // rings, a rest's ringing notes too). The part's bar joins the beats' curves (GuitarBar).
+                    if (beat.WhammyBarPoints is { Count: > 0 } whammy)
+                        bar.Add([.. whammy.Select(p => new BendPoint(start + p.Offset / 60.0 * length, p.Value / 2.0))]);
+                    if (beat.IsRest || beat.Notes.Count == 0) continue;
+                    var beatNotes = new List<int>();
+                    foreach (var n in beat.Notes)
                     {
-                        // A tie extends the note it continues: one long note, which links into nothing (else the
-                        // next note on its string, whatever and whenever it is, would count as its continuation).
-                        var tied = notes[tiedTo];
-                        notes[tiedTo] = tied with { Sustain = start + length - tied.Time };
-                        placed[(o, n)] = tiedTo;
-                        continue;
+                        if (!n.IsStringed || n.String < 1 || n.String > strings) continue;
+                        if (n.IsTieDestination && n.TieOrigin is { } origin && Find(placed, occurrenceOfBar, origin) is { } tiedTo)
+                        {
+                            // A tie extends the note it continues: one long note, which links into nothing (else the
+                            // next note on its string, whatever and whenever it is, would count as its continuation).
+                            var tied = notes[tiedTo];
+                            notes[tiedTo] = tied with { Sustain = start + length - tied.Time };
+                            placed[(o, n)] = tiedTo;
+                            continue;
+                        }
+                        placed[(o, n)] = notes.Count;
+                        beatNotes.Add(notes.Count);
+                        notes.Add(ConvertNote(n, beat, start, length, track.Capo));
                     }
-                    placed[(o, n)] = notes.Count;
-                    beatNotes.Add(notes.Count);
-                    notes.Add(ConvertNote(n, beat, start, length, track.Capo));
-                }
-                if (beatNotes.Count >= 2)
-                {
-                    var frets = Enumerable.Repeat(-1, strings).ToArray();
-                    var fingers = Enumerable.Repeat(-1, strings).ToArray();
-                    foreach (var i in beatNotes) { frets[notes[i].String] = notes[i].Fret; fingers[notes[i].String] = notes[i].Finger; }
-                    var name = beat.HasChord ? beat.Chord?.Name ?? "" : "";
-                    var key = name + ":" + string.Join(",", frets);
-                    if (!shapes.TryGetValue(key, out var shape))
+                    if (beatNotes.Count >= 2)
                     {
-                        shape = track.Shapes.Count;
-                        shapes[key] = shape;
-                        track.Shapes.Add(new ChordShape(name, frets, fingers));
+                        var frets = Enumerable.Repeat(-1, strings).ToArray();
+                        var fingers = Enumerable.Repeat(-1, strings).ToArray();
+                        foreach (var i in beatNotes) { frets[notes[i].String] = notes[i].Fret; fingers[notes[i].String] = notes[i].Finger; }
+                        var name = beat.HasChord ? beat.Chord?.Name ?? "" : "";
+                        var key = name + ":" + string.Join(",", frets);
+                        if (!shapes.TryGetValue(key, out var shape))
+                        {
+                            shape = track.Shapes.Count;
+                            shapes[key] = shape;
+                            track.Shapes.Add(new ChordShape(name, frets, fingers));
+                        }
+                        var style = ChordStyle.None;
+                        if (beat.PickStroke == AlphaTab.Model.PickStroke.Up || beat.BrushType is AlphaTab.Model.BrushType.BrushUp or AlphaTab.Model.BrushType.ArpeggioUp) style |= ChordStyle.StrumUp;
+                        if (beat.PickStroke == AlphaTab.Model.PickStroke.Down || beat.BrushType is AlphaTab.Model.BrushType.BrushDown or AlphaTab.Model.BrushType.ArpeggioDown) style |= ChordStyle.StrumDown;
+                        if (beat.IsPalmMute) style |= ChordStyle.PalmMute;
+                        var chordIndex = chords.Count;
+                        chords.Add(new Chord(start, shape, style, length));
+                        foreach (var i in beatNotes) notes[i] = notes[i] with { Chord = chordIndex };
                     }
-                    var style = ChordStyle.None;
-                    if (beat.PickStroke == AlphaTab.Model.PickStroke.Up || beat.BrushType is AlphaTab.Model.BrushType.BrushUp or AlphaTab.Model.BrushType.ArpeggioUp) style |= ChordStyle.StrumUp;
-                    if (beat.PickStroke == AlphaTab.Model.PickStroke.Down || beat.BrushType is AlphaTab.Model.BrushType.BrushDown or AlphaTab.Model.BrushType.ArpeggioDown) style |= ChordStyle.StrumDown;
-                    if (beat.IsPalmMute) style |= ChordStyle.PalmMute;
-                    var chordIndex = chords.Count;
-                    chords.Add(new Chord(start, shape, style, length));
-                    foreach (var i in beatNotes) notes[i] = notes[i] with { Chord = chordIndex };
                 }
             }
         }
@@ -277,7 +283,12 @@ public static partial class AlphaTabImporter
         return new GuitarNote(start, (int)n.String - 1, fret)
         {
             Sustain = n.IsDead || n.IsStaccato ? 0 : length,
-            Techniques = t, SlideTo = slideTo, UnpitchedSlideTo = unpitched, Bend = bend, MaxBend = maxBend, Finger = finger,
+            Techniques = t,
+            SlideTo = slideTo,
+            UnpitchedSlideTo = unpitched,
+            Bend = bend,
+            MaxBend = maxBend,
+            Finger = finger,
             Stroke = beat.PickStroke switch { AlphaTab.Model.PickStroke.Up => Stroke.Up, AlphaTab.Model.PickStroke.Down => Stroke.Down, _ => Stroke.Unknown },
             Pluck = n.RightHandFinger switch
             {

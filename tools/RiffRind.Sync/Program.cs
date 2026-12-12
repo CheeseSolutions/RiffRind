@@ -1,15 +1,15 @@
 // Measures the automatic sync of a chart to a recording (AudioAligner). Development tool; the usage is below.
-using RiffRind.Songs.Guitar;
-using RiffRind.Play.Playback;
-using RiffRind.Songs.Alignment;
 using System.Diagnostics;
 using System.Globalization;
+using RiffRind.Audio.Files;
 using RiffRind.Formats.All;
 using RiffRind.Formats.Rocksmith;
+using RiffRind.Play.Playback;
 using RiffRind.Songs;
+using RiffRind.Songs.Alignment;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Songs.Sync;
-using RiffRind.Audio.Files;
 
 const string Usage = """
     usage: dotnet run -c Release --project tools/RiffRind.Sync -- <chart file> [audio file] [--flatten] [--shift <s>] [--stretch <factor>] [--points]

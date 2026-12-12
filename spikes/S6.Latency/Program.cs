@@ -17,12 +17,12 @@ switch (cmd)
     case "report": return Report(Opt("--in") ?? "ATR2100x", Opt("--out") ?? "ATR2100x", Opt("--quantum"));
     case "analyze": return Analyze(args[1], double.Parse(Opt("--distance-m") ?? "0"), double.Parse(Opt("--max-ms") ?? "80"));
     case "synth":
-    {
-        var gap = double.Parse(Opt("--gap-ms") ?? "7.5");
-        Wav.WriteMonoFloat(args[1], Differential.Synthesize(48000, gap, 20), 48000);
-        Console.WriteLine($"wrote {args[1]} with gap {gap} ms");
-        return 0;
-    }
+        {
+            var gap = double.Parse(Opt("--gap-ms") ?? "7.5");
+            Wav.WriteMonoFloat(args[1], Differential.Synthesize(48000, gap, 20), 48000);
+            Console.WriteLine($"wrote {args[1]} with gap {gap} ms");
+            return 0;
+        }
     case "selftest": return SelfTest();
     default:
         Console.WriteLine("""

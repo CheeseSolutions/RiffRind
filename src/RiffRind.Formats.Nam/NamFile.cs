@@ -52,8 +52,14 @@ public static class NamFile
         JsonElement? MetaValue(string key, JsonValueKind kind)
         {
             foreach (var r in new[] { metaRoot, root })
+            {
                 if (r.TryGetProperty("metadata", out var m) && m.ValueKind == JsonValueKind.Object &&
-                    m.TryGetProperty(key, out var x) && x.ValueKind == kind) return x;
+                    m.TryGetProperty(key, out var x) && x.ValueKind == kind)
+                {
+                    return x;
+                }
+            }
+
             return null;
         }
         double? Meta(string key) => MetaValue(key, JsonValueKind.Number)?.GetDouble();
@@ -94,7 +100,10 @@ public static class NamFile
         if (Active(layer, "head1x1")) throw new NotSupportedException("WaveNet with head1x1 is not supported yet.");
         foreach (var film in new[] { "conv_pre_film", "conv_post_film", "input_mixin_pre_film", "input_mixin_post_film",
                      "activation_pre_film", "activation_post_film", "layer1x1_post_film", "head1x1_post_film" })
+        {
             if (Active(layer, film)) throw new NotSupportedException("WaveNet with FiLM conditioning is not supported yet.");
+        }
+
         if (Has(layer, "slimmable", out _)) throw new NotSupportedException("Slimmable WaveNet layers are not supported yet.");
         if (layer.TryGetProperty("gated", out var gated) && gated.ValueKind == JsonValueKind.True)
             throw new NotSupportedException("Gated WaveNet layers are not supported yet.");
@@ -105,7 +114,10 @@ public static class NamFile
         }
         if (layer.TryGetProperty("layer1x1", out var l1) && l1.ValueKind == JsonValueKind.Object &&
             l1.TryGetProperty("groups", out var l1g) && l1g.GetInt32() != 1)
+        {
             throw new NotSupportedException("WaveNet with grouped convolutions is not supported yet.");
+        }
+
         var layer1x1 = !layer.TryGetProperty("layer1x1", out var l1x) || l1x.ValueKind != JsonValueKind.Object ||
             !l1x.TryGetProperty("active", out var l1a) || l1a.ValueKind == JsonValueKind.True;
 

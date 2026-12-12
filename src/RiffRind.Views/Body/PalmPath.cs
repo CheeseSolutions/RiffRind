@@ -95,16 +95,21 @@ internal static class PalmPath
             }
             // (The bending between three moments in a row, squared: the second difference.)
             for (var i = 0; i + 2 < n; i++)
+            {
                 for (var p = 0; p < 3; p++)
                     for (var q = 0; q < 3; q++) a[(i + p) * n + i + q] += bend[p] * bend[q];
+            }
             // Cholesky, in place (the lower triangle; the matrix has two bands beside its diagonal), then the four right-hand sides.
             for (var c = 0; c < n; c++)
+            {
                 for (var i = c; i < Math.Min(n, c + 3); i++)
                 {
                     var sum = a[i * n + c];
                     for (var k = Math.Max(0, i - 2); k < c; k++) sum -= a[i * n + k] * a[c * n + k];
                     a[i * n + c] = i == c ? MathF.Sqrt(MathF.Max(sum, 1e-12f)) : sum / a[c * n + c];
                 }
+            }
+
             Solve(x, a, n); Solve(y, a, n); Solve(z, a, n); Solve(turn, a, n);
             if (round == Rounds) break;
             // Where a finger presses and the path is further from the palm's place than the finger makes up for, that

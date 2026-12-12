@@ -21,7 +21,10 @@ internal static class Wav
                 format = r.ReadUInt16(); channels = r.ReadUInt16(); rate = (int)r.ReadUInt32();
                 r.ReadUInt32(); r.ReadUInt16(); bits = r.ReadUInt16();
                 if (format == 0xFFFE && size >= 40) { r.ReadBytes(8); format = r.ReadUInt16(); r.ReadBytes((int)size - 26); }
-                else r.ReadBytes((int)size - 16);
+                else
+                {
+                    r.ReadBytes((int)size - 16);
+                }
             }
             else if (id == "data")
             {
@@ -46,7 +49,10 @@ internal static class Wav
                 }
                 return (s, rate);
             }
-            else r.ReadBytes((int)size + (int)(size & 1));
+            else
+            {
+                r.ReadBytes((int)size + (int)(size & 1));
+            }
         }
         throw new InvalidDataException("no data chunk");
     }

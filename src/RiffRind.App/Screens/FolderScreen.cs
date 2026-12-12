@@ -94,7 +94,10 @@ internal sealed class FolderScreen : IScreen
             _shell.Screens.Pop();
             _chosen(_path);
         }
-        else if (cancel || (active && ui.Back())) _shell.Screens.Pop();
+        else if (cancel || (active && ui.Back()))
+        {
+            _shell.Screens.Pop();
+        }
     }
 
     private void Make()

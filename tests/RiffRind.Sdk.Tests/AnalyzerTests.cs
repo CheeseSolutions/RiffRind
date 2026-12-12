@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
-using RiffRind.Sdk.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using RiffRind.Sdk.Analyzers;
 
 namespace RiffRind.Sdk.Tests;
 

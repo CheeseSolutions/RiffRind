@@ -62,6 +62,7 @@ public sealed unsafe class JackBackend : IAudioBackend
     {
         var ports = JackApi.GetPorts(client, null, JackApi.DefaultAudioType, flags);
         foreach (var group in ports.GroupBy(ClientOf))
+        {
             result.Add(new DeviceInfo
             {
                 Direction = direction,
@@ -70,6 +71,7 @@ public sealed unsafe class JackBackend : IAudioBackend
                 Description = group.Key,
                 Channels = string.Join(',', group.Select(p => p[(p.IndexOf(':') + 1)..])),
             });
+        }
     }
 
     private static string ClientOf(string port) => port[..Math.Max(0, port.IndexOf(':'))];

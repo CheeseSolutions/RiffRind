@@ -67,7 +67,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         f(((Vst3Plugin)NativePlugins.Get(id)!).RawComponent, what);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Scan_lists_audio_module_classes_with_stable_ids()
     {
         var plugins = Request($$"""{"op":"scan","path":{{Str(Bundle)}}}""")["plugins"]!.AsArray();
@@ -80,7 +80,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.Equal("RiffRind", (string?)plugins[0]!["vendor"]);
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Create_sets_up_processing_and_reports_parameters()
     {
         var id = Create();
@@ -101,7 +101,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.Equal(1, PluginInfo(id, 7));        // has our component handler
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Runs_in_the_chain_with_parameter_changes()
     {
         var id = Create();
@@ -117,7 +117,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.Equal(1, PluginInfo(id, 1)); // processing
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Editor_edits_and_output_changes_reach_the_host()
     {
         var id = Create();
@@ -133,7 +133,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.Equal(0.5, EngineApi.NativeParam(id, 0));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Restart_for_latency_reactivates_and_flushes_use_zero_sample_blocks()
     {
         var id = Create();
@@ -149,7 +149,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.Equal(0.125, PluginInfo(id, 6));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void State_round_trips_component_and_controller()
     {
         var a = Create();
@@ -169,7 +169,7 @@ public sealed unsafe class Vst3HostTests : IDisposable
         Assert.All(_r, v => Assert.Equal(-0.25f, v, 5));
     }
 
-    [Fact]
+    [TestPluginFact]
     public void Unknown_class_ids_and_destroyed_instances_are_handled()
     {
         Assert.Contains("has no plugin", (string?)Request($$"""{"op":"create","format":"vst3","path":{{Str(Bundle)}},"id":"00000000000000000000000000000000"}""")["error"]);

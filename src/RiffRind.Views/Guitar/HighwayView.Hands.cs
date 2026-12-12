@@ -1,11 +1,11 @@
-using RiffRind.Music.Guitar;
+using System.Numerics;
+using RiffRind.Body;
+using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
 using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Charts;
-using RiffRind.Songs;
-using System.Numerics;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
-using RiffRind.Body;
+using RiffRind.Songs;
 using RiffRind.Views.Body;
 
 namespace RiffRind.Views.Guitar;
@@ -286,7 +286,7 @@ public sealed partial class HighwayView
         // sharing a fret lie side by side in it, the lower finger nearer the nut.
         Span<float> placed = stackalloc float[4], along = stackalloc float[4];
         var tipGap = TipGap;
-        float thick = _hand.Bones(0).AtTip * HandAnatomy.Broader * FrettingScale * 2; // fingertips never closer
+        var thick = _hand.Bones(0).AtTip * HandAnatomy.Broader * FrettingScale * 2; // fingertips never closer
         float fit = 0, weight = 0, rest = 0;
         // The pressing fingers say where the hand is; while one presses, a finger only on its way has no say (one that
         // slides far along the neck takes the hand with it, the others follow the hand).

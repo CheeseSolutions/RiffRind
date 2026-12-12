@@ -107,8 +107,10 @@ public static class AddedAudioFile
         foreach (var track in result.Parts) track.CentOffset += 100 * added.Semitones;
         result.Audio = new SongAudio
         {
-            Format = Path.GetExtension(file).TrimStart('.').ToLowerInvariant(), Name = Path.GetFileName(file),
-            Open = () => System.IO.File.OpenRead(file), Added = true,
+            Format = Path.GetExtension(file).TrimStart('.').ToLowerInvariant(),
+            Name = Path.GetFileName(file),
+            Open = () => System.IO.File.OpenRead(file),
+            Added = true,
         };
         return result;
     }

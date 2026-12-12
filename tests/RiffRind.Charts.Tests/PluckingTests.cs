@@ -1,8 +1,8 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Tests;
 
@@ -20,8 +20,11 @@ public class PluckingTests
     {
         var track = new GuitarPart
         {
-            Name = "Part", Instrument = bass ? Music.Instrument.Bass : Music.Instrument.Guitar, Kind = kind,
-            Tuning = bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64], Notes = [.. notes],
+            Name = "Part",
+            Instrument = bass ? Music.Instrument.Bass : Music.Instrument.Guitar,
+            Kind = kind,
+            Tuning = bass ? [28, 33, 38, 43] : [40, 45, 50, 55, 59, 64],
+            Notes = [.. notes],
         };
         var song = new Song { Parts = [track], Beats = [.. Enumerable.Range(0, 40).Select(i => new Beat(i * beat, i / 4))] };
         return new GuitarChart(song, track, new PlayedBy(Guitar: new(Plucking: choice))).Plucking;
@@ -31,7 +34,14 @@ public class PluckingTests
     private static string Ups(Plucking p) => string.Concat(p.Attacks.Select(a => a.Up ? 'u' : 'd'));
     private static string With(Plucking p) => string.Concat(p.Attacks.Select(a => a.With switch
     {
-        PluckWith.Pick => 'P', PluckWith.Thumb => 'p', PluckWith.Index => 'i', PluckWith.Middle => 'm', PluckWith.Ring => 'a', PluckWith.Slap => 'S', PluckWith.Pop => 'O', _ => '?',
+        PluckWith.Pick => 'P',
+        PluckWith.Thumb => 'p',
+        PluckWith.Index => 'i',
+        PluckWith.Middle => 'm',
+        PluckWith.Ring => 'a',
+        PluckWith.Slap => 'S',
+        PluckWith.Pop => 'O',
+        _ => '?',
     }));
 
     [Fact]

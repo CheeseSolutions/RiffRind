@@ -62,7 +62,11 @@ public sealed class ChordListener(EngineSession engine, SettingsStore settings, 
             Heard = heard.Chord;
             _heardAt = now;
         }
-        else if (now - _heardAt > KeepSeconds) (Chord, Heard) = ("", null);
+        else if (now - _heardAt > KeepSeconds)
+        {
+            (Chord, Heard) = ("", null);
+        }
+
         _candidate = guess;
     }
 

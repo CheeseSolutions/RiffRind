@@ -74,6 +74,7 @@ public sealed class Fft<T> where T : struct, IFloatingPointIeee754<T>
             var half = len >> 1;
             var step = n / len;
             for (var start = 0; start < n; start += len)
+            {
                 for (var k = 0; k < half; k++)
                 {
                     var wr = Unsafe.Add(ref cos, k * step);
@@ -89,6 +90,7 @@ public sealed class Fft<T> where T : struct, IFloatingPointIeee754<T>
                     ar += tr;
                     ai += ti;
                 }
+            }
         }
     }
 

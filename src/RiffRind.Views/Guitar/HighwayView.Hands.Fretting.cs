@@ -1,11 +1,11 @@
-using RiffRind.Music.Guitar;
+using System.Numerics;
+using RiffRind.Body;
+using RiffRind.Charts;
 using RiffRind.Charts.Guitar;
 using RiffRind.Charts.Guitar.Hands;
-using RiffRind.Charts;
-using RiffRind.Songs;
-using System.Numerics;
+using RiffRind.Music.Guitar;
 using RiffRind.Render;
-using RiffRind.Body;
+using RiffRind.Songs;
 using RiffRind.Views.Body;
 
 namespace RiffRind.Views.Guitar;
@@ -148,7 +148,7 @@ public sealed partial class HighwayView
         // that they go there side by side, curled, and none has to lean from its knuckle by itself.
         Span<float> over = stackalloc float[4];
         over.Clear();
-        int barring = -1;
+        var barring = -1;
         var whole = 0f;
         for (var f = 0; f < 4; f++)
         {
@@ -203,14 +203,33 @@ public sealed partial class HighwayView
         var braces = _handPose.Brace;
         var fit = new FrettingFit
         {
-            PastHome = KnucklesPast + BendFromWrist * pushed + SqueezeDrop * squeeze, PastHolds = float.Lerp(HomePast, BendHolds, pushing),
-            Hand = anatomy, Neck = _shape, Scale = scale, Mirror = Mirror, Whole = whole, Barring = barring, Cup = HandAnatomy.RestCup,
-            Base = new Vector3(middleX, edgeY, LineZ(middleX, edgeY)), Edge = edge, Front = Front, Forward = forward, Across = across, Volar = volar,
+            PastHome = KnucklesPast + BendFromWrist * pushed + SqueezeDrop * squeeze,
+            PastHolds = float.Lerp(HomePast, BendHolds, pushing),
+            Hand = anatomy,
+            Neck = _shape,
+            Scale = scale,
+            Mirror = Mirror,
+            Whole = whole,
+            Barring = barring,
+            Cup = HandAnatomy.RestCup,
+            Base = new Vector3(middleX, edgeY, LineZ(middleX, edgeY)),
+            Edge = edge,
+            Front = Front,
+            Forward = forward,
+            Across = across,
+            Volar = volar,
             Elbow = elbowAt,
             // (The thumb that braces a bend has to get to its place over the neck: the hand comes in for it. Past
             // the heel it stays where it is.)
-            ThumbTip = ThumbAt(wantedSide), ThumbBraces = braces,
-            Tips = landed[..4], Claims = claims, Lying = lies, WholeFinger = wholeFinger, MayPass = mayPass, LastEnds = lastEnds, MiddleEnds = middleEnds,
+            ThumbTip = ThumbAt(wantedSide),
+            ThumbBraces = braces,
+            Tips = landed[..4],
+            Claims = claims,
+            Lying = lies,
+            WholeFinger = wholeFinger,
+            MayPass = mayPass,
+            LastEnds = lastEnds,
+            MiddleEnds = middleEnds,
         };
         // Between two grips the hand is between the two hands, as far along as the grip is: with the thumb's brace
         // half asked for, the fit has two answers about as good (the braced hand and the open one), and went from
@@ -309,8 +328,18 @@ public sealed partial class HighwayView
         (HandKnuckles, HandAcross) = (knuckles with { X = centre + (knuckles.X - centre) * stretch }, Vector3.Normalize(across with { X = across.X * stretch }));
         var lay = new LaidHand
         {
-            Strings = strings, Scale = scale, Centre = centre, Stretch = stretch, Edge = edge, Volar = volar,
-            Tips = tips, Nears = nears, Wanted = wanted, Presses = presses, Claims = claims, Over = over,
+            Strings = strings,
+            Scale = scale,
+            Centre = centre,
+            Stretch = stretch,
+            Edge = edge,
+            Volar = volar,
+            Tips = tips,
+            Nears = nears,
+            Wanted = wanted,
+            Presses = presses,
+            Claims = claims,
+            Over = over,
         };
         Span<bool> short2 = stackalloc bool[4];
         BendFingers(lay, frame, ref posture, short2, there0);

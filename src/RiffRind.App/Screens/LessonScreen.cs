@@ -1,10 +1,10 @@
-using RiffRind.App.Screens.Guitar;
 using RiffRind.Analysis.Guitar;
+using RiffRind.App.Panels;
+using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Learn;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -151,7 +151,7 @@ internal sealed class LessonScreen : IScreen
     /// <summary>The last try's or quiz's outcome in words, once each.</summary>
     private void Worded()
     {
-        object? outcome = (object?)_session.LastTry ?? _session.LastQuiz;
+        var outcome = (object?)_session.LastTry ?? _session.LastQuiz;
         if (ReferenceEquals(outcome, _resultOf)) return;
         _resultOf = outcome;
         _result = outcome switch
@@ -333,7 +333,11 @@ internal sealed class LessonScreen : IScreen
     private void WatchButtons(Gui ui)
     {
         if (_session.Running) { if (ui.Button(_shell.T("learnui.stop"))) _session.Run!.Stop(); }
-        else if (ui.Button(_shell.T("learnui.again"))) _session.Run?.Listen();
+        else if (ui.Button(_shell.T("learnui.again")))
+        {
+            _session.Run?.Listen();
+        }
+
         ui.Reserve();
     }
 
@@ -406,11 +410,14 @@ internal sealed class LessonScreen : IScreen
         ui.Space(8);
         var playing = question.Answer is PlayNote or PlayChord;
         if (question.Answer is Choose && quiz.State == QuizState.Asking)
+        {
             for (var i = 0; i < _options.Length; i++)
             {
                 if (i == 0) ui.FocusByDefault();
                 if (ui.Button(_options[i])) quiz.Choose(i);
             }
+        }
+
         var status = ui.Reserve(30);
         switch (quiz.State)
         {
@@ -484,10 +491,17 @@ internal sealed class LessonScreen : IScreen
             return;
         }
         if (quiz.Current.Sound is not null) { if (ui.Button(_shell.T("learnui.hear"))) quiz.Hear(); }
-        else ui.Reserve();
+        else
+        {
+            ui.Reserve();
+        }
+
         if (quiz.State == QuizState.Wrong) { ui.FocusByDefault(); if (ui.Button(_shell.T("learnui.quiz.next"), primary: true)) quiz.Next(); }
         else if (quiz.State == QuizState.Asking && quiz.Current.Answer is PlayNote or PlayChord) { if (ui.Button(_shell.T("learnui.quiz.show"))) quiz.Reveal(); }
-        else ui.Reserve();
+        else
+        {
+            ui.Reserve();
+        }
     }
 
     // ---- In your songs -----------------------------------------------------------------------------------------

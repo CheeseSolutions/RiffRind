@@ -1,10 +1,10 @@
+using RiffRind.App.Panels;
 using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Music;
 using RiffRind.Render;
 using RiffRind.Ui;
-using RiffRind.App.Panels;
 
 namespace RiffRind.App.Screens;
 
@@ -47,7 +47,10 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         _selected = Math.Clamp(_selected, 0, Math.Max(0, gears.Count - 1));
         var gear = gears.Count > 0 ? gears[_selected] : null;
         if (!ReferenceEquals(gear, _gearSeen) || !ReferenceEquals(App.Engine.Devices, _devicesSeen) || !ReferenceEquals(seats, _seatsSeen)
-            || _toneVersion != App.Tones.Library.Version) Describe(gear, gears, seats);
+            || _toneVersion != App.Tones.Library.Version)
+        {
+            Describe(gear, gears, seats);
+        }
 
         var theme = ui.Theme;
         ui.PageHeader(T("gear.title"));

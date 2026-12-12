@@ -19,11 +19,14 @@ public sealed class StringPressTests
     public void Every_string_clears_the_fret_wires_on_every_neck_in_both_facings()
     {
         foreach (var shape in NeckShape.Presets)
+        {
             foreach (var facing in new[] { NeckFacing.Away, NeckFacing.Toward })
+            {
                 foreach (var strings in new[] { 4, 6, 8 })
                 {
                     var neck = new NeckGeometry(shape, 0.2f, 0.14f, strings, facing);
                     for (var fret = 1; fret <= 24; fret++)
+                    {
                         for (var s = 0; s < strings; s++)
                         {
                             float along = Frets.Wire(fret), y = neck.RowY(s, along);
@@ -33,7 +36,10 @@ public sealed class StringPressTests
                             // The wire stands on the board, its crown toward the strings.
                             Assert.True((neck.BoardZ(y, along) - neck.CrownZ(y, along)) * neck.Face > 0);
                         }
+                    }
                 }
+            }
+        }
     }
 
     [Fact]

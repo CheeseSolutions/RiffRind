@@ -80,10 +80,16 @@ internal sealed partial class KeyFingeringPlanner
         var span = _reach.Between(f, g);
         var thumb = f == 1 || g == 1;
         double cost;
-        if (!span.Practical(d)) cost = Shift + ShiftPer * Math.Max(span.MinPrac - d, d - span.MaxPrac);
+        if (!span.Practical(d))
+        {
+            cost = Shift + ShiftPer * Math.Max(span.MinPrac - d, d - span.MaxPrac);
+        }
         else
+        {
             cost = Stretch * Math.Max(0, Math.Max(span.MinComf - d, d - span.MaxComf))
                 + (thumb ? SpanWithThumb : SpanOfFingers) * Math.Max(0, Math.Max(span.MinRel - d, d - span.MaxRel));
+        }
+
         cost *= tight;
         bool fromBlack = KeyLayout.IsBlack(from), toBlack = KeyLayout.IsBlack(to);
         if (f == 3 && g == 4) cost += ThreeToFour;

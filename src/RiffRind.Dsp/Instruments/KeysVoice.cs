@@ -71,11 +71,17 @@ public sealed class KeysVoice
         var height = Math.Clamp((pitch - LowPitch) / (float)(HighPitch - LowPitch), 0f, 1f);
         _notes[at] = new Note
         {
-            Active = true, Held = true, Pitch = pitch, Started = ++_counter,
+            Active = true,
+            Held = true,
+            Pitch = pitch,
+            Started = ++_counter,
             Frequency = 440f * MathF.Pow(2f, (pitch - 69) / 12f),
             // Loudness follows the force a little less than squarely, as struck instruments do.
             Level = NoteLevel * MathF.Pow(force, 1.6f),
-            Rise = 0, Ring = 1, Bright = 1, Tine = 1,
+            Rise = 0,
+            Ring = 1,
+            Bright = 1,
+            Tine = 1,
             // High notes are purer: less modulation up there keeps them from turning harsh.
             Index = (SoftIndex + (HardIndex - SoftIndex) * force * force) * (1 - 0.6f * height),
             Decay = LowDecay * MathF.Pow(HighDecay / LowDecay, height),

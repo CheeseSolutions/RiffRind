@@ -86,8 +86,11 @@ internal static class FollowMode
             db[i] = 10 * Math.Log10(sq / hop + 1e-14);
         }
         for (var i = 3; i < db.Length; i++)
+        {
             if (db[i] - Math.Min(db[i - 1], Math.Min(db[i - 2], db[i - 3])) >= 8 && db[i] > -55 && (attacks.Count == 0 || i * hop - attacks[^1] > 0.08 * rate) && i * hop >= from * rate)
                 attacks.Add((long)i * hop);
+        }
+
         Console.WriteLine($"{Path.GetFileName(wav)}: {audio.Length / (double)rate:0.0} s, {attacks.Count} attacks; {song.Info.Title} / {track.Name}");
         string Name(NoteGroup g) => g.Unpitched ? "dead" : string.Join("+", g.Midis.Select(m => RiffRind.Music.Notes.Name(m)));
         foreach (var strictness in Enum.GetValues<Strictness>())
@@ -96,8 +99,11 @@ internal static class FollowMode
             var verifier = new NoteVerifier(rate, historySeconds: 8) { Preset = DetectionPreset.Of(strictness) };
             const int ahead = 3, span = 200;
             for (var a = 0; a < attacks.Count; a++)
+            {
                 for (var g = 0; g < Math.Min(groups.Length, span); g++)
                     verifier.Expect(new ExpectedGroup((long)a * span + g, attacks[a], attacks[a], a + 1 < attacks.Count ? attacks[a + 1] : long.MaxValue, groups[g].Midis, track.CentOffset, groups[g].Unpitched ? GroupKind.Onset : GroupKind.Pitch));
+            }
+
             var verdicts = new List<Verdict>();
             for (var i = 0; i < audio.Length; i += 512) verifier.Push(audio.AsSpan(i, Math.Min(512, audio.Length - i)), verdicts);
             verifier.Push(new float[rate], verdicts);

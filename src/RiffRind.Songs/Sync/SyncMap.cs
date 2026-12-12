@@ -78,8 +78,11 @@ public sealed class SyncMap
     {
         var best = -1;
         for (var i = 0; i < _points.Length; i++)
+        {
             if (Math.Abs(_points[i].Chart - chart) <= tolerance && (best < 0 || Math.Abs(_points[i].Chart - chart) < Math.Abs(_points[best].Chart - chart)))
                 best = i;
+        }
+
         return best;
     }
 

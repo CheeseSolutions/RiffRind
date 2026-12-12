@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -43,7 +43,11 @@ internal static class P3
             }
             chart.Chord(Math.Ceiling(beat / 4) * 4, chord, 4);
         }
-        else Common.Strum(chart, 1, 1, chord, [0, 1, 2, 3]); // a bass: the root, on every beat
+        else
+        {
+            Common.Strum(chart, 1, 1, chord, [0, 1, 2, 3]); // a bass: the root, on every beat
+        }
+
         return b.Exercise(chart, Chords);
     }
 
@@ -165,6 +169,7 @@ internal static class P3
         var chart = b.Guitar.Chart(90);
         int[] roots = [0, 0, 3, 5, 0, 0, 5, 3];
         for (var bar = 0; bar < 2; bar++)
+        {
             for (var i = 0; i < roots.Length; i++)
             {
                 var f = roots[i];
@@ -174,6 +179,8 @@ internal static class P3
                 int[] fingers = f == 0 ? [-1, up == 0 ? -1 : 1, top == 0 ? -1 : 2] : [1, five == 0 ? 1 : 3, five == 0 ? 1 : 4];
                 chart.Chord(bar * 4 + i * 0.5, $"{c.NoteName(0, f)}5", shape, fingers, 0.5, Stroke.Down, Technique.PalmMute);
             }
+        }
+
         return
         [
             b.Read("shapes", "Two and three fingers",

@@ -56,8 +56,13 @@ public sealed class ResourceNames(SettingsStore settings)
                 if (Text(root, "gear_model") is { Length: > 0 } model && !gear.Contains(model, StringComparison.OrdinalIgnoreCase)) gear = $"{gear} {model}".Trim();
                 var kind = Text(root, "gear_type") switch
                 {
-                    "amp" => CaptureKind.Amp, "amp_cab" => CaptureKind.AmpCab, "pedal" => CaptureKind.Pedal, "pedal_amp" => CaptureKind.PedalAmp,
-                    "preamp" => CaptureKind.Preamp, "studio" => CaptureKind.Studio, _ => CaptureKind.Unknown,
+                    "amp" => CaptureKind.Amp,
+                    "amp_cab" => CaptureKind.AmpCab,
+                    "pedal" => CaptureKind.Pedal,
+                    "pedal_amp" => CaptureKind.PedalAmp,
+                    "preamp" => CaptureKind.Preamp,
+                    "studio" => CaptureKind.Studio,
+                    _ => CaptureKind.Unknown,
                 };
                 result.Detail = new ResourceDetail(gear, kind, Text(root, "modeled_by") ?? "", "");
             }
@@ -93,9 +98,18 @@ public sealed class ResourceNames(SettingsStore settings)
             {
                 var c = text[i];
                 if (inString) { if (c == '\\') i++; else if (c == '"') inString = false; }
-                else if (c == '"') inString = true;
-                else if (c == '{') depth++;
-                else if (c == '}' && --depth == 0) break;
+                else if (c == '"')
+                {
+                    inString = true;
+                }
+                else if (c == '{')
+                {
+                    depth++;
+                }
+                else if (c == '}' && --depth == 0)
+                {
+                    break;
+                }
             }
             return i < text.Length ? JsonDocument.Parse(text.AsMemory(open, i - open + 1)) : null;
         }

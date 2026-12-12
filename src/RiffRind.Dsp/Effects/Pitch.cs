@@ -72,8 +72,14 @@ internal sealed class PitchShifter : Effect
                 _fade += fadeStep;
                 if (_fade >= 1) { _delay = _next; _fade = 0; }
             }
-            else if (speed > 0 && _delay < nearest) Jump(1);
-            else if (speed < 0 && _delay > farthest) Jump(-1);
+            else if (speed > 0 && _delay < nearest)
+            {
+                Jump(1);
+            }
+            else if (speed < 0 && _delay > farthest)
+            {
+                Jump(-1);
+            }
 
             var wet = _tone.Process(ref _state[0], Head(0));
             left[i] += mix * (wet - left[i]);

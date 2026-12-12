@@ -130,8 +130,11 @@ public sealed class KeyHandMotion
             Collect(sounds, fingering, hand, perFinger, moments, strikes[Side(hand)]);
             var lines = _lines[Side(hand)] = Lines(moments);
             for (var f = 0; f < perFinger.Length; f++)
+            {
                 for (var h = 0; h < perFinger[f].Count; h++)
                     perFinger[f][h] = perFinger[f][h] with { Depth = (float)KeyTouch.Depth(lines[perFinger[f][h].Moment], KeyLayout.IsBlack(perFinger[f][h].Key), f + 1) };
+            }
+
             LetGoForItsNext(perFinger, moments);
             LetGoForTheHand(perFinger, fingering.Reach, hand);
             for (var f = 0; f < perFinger.Length; f++) _holds[Side(hand)][f] = [.. perFinger[f]];
@@ -171,7 +174,11 @@ public sealed class KeyHandMotion
                 moments[^1] = new Moment(was.Time, Math.Max(was.Least, least), Math.Min(was.Most, most), (was.Natural * was.Count + home) / (was.Count + 1), was.Count + 1,
                     Math.Max(was.LineLeast, (float)lineLeast), Math.Min(was.LineMost, (float)lineMost));
             }
-            else moments.Add(new Moment(sounds[i].Time, least, most, home, 1, (float)lineLeast, (float)lineMost));
+            else
+            {
+                moments.Add(new Moment(sounds[i].Time, least, most, home, 1, (float)lineLeast, (float)lineMost));
+            }
+
             strikes.Add((sounds[i].Time, along));
         }
     }
@@ -301,11 +308,13 @@ public sealed class KeyHandMotion
             leaves[m] = moments[m].Time + HandTiming.Touch;
             if (m + 1 >= moments.Count) continue;
             foreach (var holds in perFinger)
+            {
                 foreach (var hold in holds)
                 {
                     if (hold.Start > moments[m].Time + Chart.Together) break;
                     if (hold.End < moments[m + 1].Time - HandTiming.Strike) leaves[m] = Math.Max(leaves[m], hold.End);
                 }
+            }
         }
         return leaves;
     }
@@ -458,7 +467,11 @@ public sealed class KeyHandMotion
             var up = Ease(time, was.End, was.End + HandTiming.Touch);
             pose = new KeyFingerPose
             {
-                Along = was.Along, Depth = was.Depth, Rise = was.Rise, Key = was.Key, Placed = 1,
+                Along = was.Along,
+                Depth = was.Depth,
+                Rise = was.Rise,
+                Key = was.Key,
+                Placed = 1,
                 Lift = Hover * (1 - fall),
                 Press = Ease(time, was.Start - HandTiming.Strike, was.Start) * (1 - up),
             };
@@ -479,7 +492,10 @@ public sealed class KeyHandMotion
         float fromAlong = hasFrom ? from.Along - Home(side, free) : offset, fromDepth = hasFrom ? from.Depth : homeDepth, fromRise = hasFrom ? from.Rise : 0;
         float toAlong = hasTo ? to.Along - Home(side, to.Start) : offset, toDepth = hasTo ? to.Depth : homeDepth, toRise = hasTo ? to.Rise : 0;
         float way, placed;
-        if (!hasTo) (way, placed) = (Ease(time, free, free + HandTiming.Approach), 1 - Ease(time, free, free + HandTiming.Approach));
+        if (!hasTo)
+        {
+            (way, placed) = (Ease(time, free, free + HandTiming.Approach), 1 - Ease(time, free, free + HandTiming.Approach));
+        }
         else if (!hasFrom || idle)
         {
             // Home in between: away from the key it left, then to the one it goes to.
@@ -495,10 +511,13 @@ public sealed class KeyHandMotion
         }
         pose = new KeyFingerPose
         {
-            Along = home + float.Lerp(fromAlong, toAlong, way), Depth = float.Lerp(fromDepth, toDepth, way), Rise = float.Lerp(fromRise, toRise, way),
+            Along = home + float.Lerp(fromAlong, toAlong, way),
+            Depth = float.Lerp(fromDepth, toDepth, way),
+            Rise = float.Lerp(fromRise, toRise, way),
             // (Over the keys in an arc, higher the further it goes.)
             Lift = Hover + Arc * MathF.Min(1, MathF.Abs(toAlong - fromAlong) / (2 * (float)KeyLayout.WhiteMm)) * MathF.Sin(MathF.PI * way),
-            Placed = placed, Key = hasTo && way > 0.5f ? to.Key : hasFrom && way <= 0.5f && !idle ? from.Key : -1,
+            Placed = placed,
+            Key = hasTo && way > 0.5f ? to.Key : hasFrom && way <= 0.5f && !idle ? from.Key : -1,
         };
         // Falling onto its key: from where the way has brought it.
         if (coming)

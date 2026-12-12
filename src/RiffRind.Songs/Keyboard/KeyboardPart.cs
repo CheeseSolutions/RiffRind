@@ -27,7 +27,10 @@ public readonly record struct PedalSpan(double Down, double Up)
         double? down = null;
         foreach (var (time, isDown) in marks.OrderBy(m => m.Time))
         {
-            if (isDown) down ??= time;
+            if (isDown)
+            {
+                down ??= time;
+            }
             else if (down is { } from)
             {
                 if (time > from) spans.Add(new PedalSpan(from, time));

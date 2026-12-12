@@ -59,7 +59,11 @@ public static class HandSolver
                     }
                     (best, found) = (lo, true);
                 }
-                else if (clear < bestClear) (best, bestClear) = (turn, clear);
+                else if (clear < bestClear)
+                {
+                    (best, bestClear) = (turn, clear);
+                }
+
                 (before, clearBefore) = (turn, clear);
             }
             turns[j] = best;
@@ -187,7 +191,7 @@ public static class HandSolver
         // Loaded, the end joint is its own: the last bone turns toward the wanted approach, the tip staying where it
         // is, as far as every joint stays in its range (found along the way from the unloaded finger).
         var back = float.Lerp(HandAnatomy.EndBack, HandAnatomy.EndFlat, flat);
-        float aim = MathF.Atan2(Vector3.Dot(approach, toward), Vector3.Dot(approach, along));
+        var aim = MathF.Atan2(Vector3.Dot(approach, toward), Vector3.Dot(approach, along));
         var from = knuckle + bend * (1 + HandAnatomy.EndShare);
         var turn = MathF.IEEERemainder(aim - from, MathF.Tau);
         bool Bent(float last, out FingerAngles a)
@@ -203,13 +207,18 @@ public static class HandSolver
                 && a.End >= -back && a.End <= HandAnatomy.EndBend && MathF.Abs(spread) <= hand.SpreadAt(f, first) + 1e-3f;
         }
         float can = 0, cannot = 1;
-        if (Bent(from + turn, out _)) can = 1;
+        if (Bent(from + turn, out _))
+        {
+            can = 1;
+        }
         else
+        {
             for (var i = 0; i < 14; i++)
             {
                 var mid = (can + cannot) / 2;
                 if (Bent(from + turn * mid, out _)) can = mid; else cannot = mid;
             }
+        }
         // (A finger already near the end of a joint's range arches less: what it can do there changes quickly with
         // where its tip is, and it would twitch.)
         var room = MathF.Min(MathF.Min(knuckle + HandAnatomy.KnuckleBack, HandAnatomy.KnuckleBend - knuckle), HandAnatomy.MiddleBend - bend) / Roomy;

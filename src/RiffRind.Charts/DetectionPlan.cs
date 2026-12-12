@@ -83,9 +83,15 @@ public static class DetectionPlan
                     if (!midis.Contains(midi)) midis.Add(midi);
                     of[k] = groups.Count;
                 }
-                else if (n.Is(NoteTraits.Dead | NoteTraits.Indefinite)) unpitched.Add(k);
+                else if (n.Is(NoteTraits.Dead | NoteTraits.Indefinite))
+                {
+                    unpitched.Add(k);
+                }
             }
-            if (midis.Count > 0) groups.Add(new NoteGroup(notes[i].Time, i, j - i, [.. midis]));
+            if (midis.Count > 0)
+            {
+                groups.Add(new NoteGroup(notes[i].Time, i, j - i, [.. midis]));
+            }
             else if (unpitched.Count > 0)
             {
                 // Only dead notes here (a chug, a rake): any attack counts.
@@ -118,7 +124,9 @@ public static class DetectionPlan
             if (n.TiedFrom >= 0) Add(n.Time + 0.06, pitch, HoldKind.Tie);
             var end = n.End;
             if (n.GlideTo is { } glide && n.Length >= 0.1)
+            {
                 Add(Math.Max(n.Time + 0.1, end - 0.03), glide, HoldKind.Slide);
+            }
             else if (n.Bend is { Length: > 0 } bend && n.MaxBend > 0)
             {
                 var added = 0;

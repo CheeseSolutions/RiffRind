@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Learn.Tests;
 
@@ -94,13 +94,17 @@ public sealed class CurriculumTests
             Assert.True(english.ContainsKey(lesson.Summary.Key), lesson.Summary.Key);
             if (!lesson.Ready) continue;
             foreach (var context in Curriculum.Contexts)
+            {
                 foreach (var step in lesson.Build(context).Steps)
+                {
                     foreach (var text in new[] { step.Title, step.Body })
                     {
                         Assert.True(english.TryGetValue(text.Key, out var words), text.Key);
                         var filled = text.Fill(words);
                         Assert.DoesNotContain("{", filled);
                     }
+                }
+            }
         }
     }
 
@@ -110,7 +114,9 @@ public sealed class CurriculumTests
     {
         var english = Curriculum.English;
         foreach (var context in Curriculum.Contexts)
+        {
             foreach (var quiz in Curriculum.Find(id)!.Build(context).Steps.OfType<QuizStep>())
+            {
                 for (var seed = 0; seed < 20; seed++)
                 {
                     var random = new Random(seed);
@@ -144,12 +150,17 @@ public sealed class CurriculumTests
                                 if (context.IsBass) break;
                                 var shape = Assert.IsType<Music.Guitar.ChordFingering>(chord.Shape);
                                 for (var s = 0; s < shape.Frets.Length; s++)
+                                {
                                     if (shape.Frets[s] >= 0)
                                         Assert.True(chord.Chord.Has(context.Pitch(s, shape.Frets[s])), where + $": {shape} isn't {chord.Chord.Name()}");
+                                }
+
                                 break;
                         }
                     }
                 }
+            }
+        }
     }
 
     [Fact]
@@ -161,12 +172,19 @@ public sealed class CurriculumTests
         {
             var english = new Dictionary<string, string>();
             foreach (var lesson in Curriculum.All.Where(l => l.Ready))
+            {
                 foreach (var step in lesson.Content!(new LessonBuilder(lesson.Id, context, english)))
+                {
                     if (step is QuizStep quiz)
                         for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(i), i);
+                }
+            }
+
             foreach (var (key, words) in english)
+            {
                 if (seen.TryGetValue(key, out var before)) Assert.True(before == words, $"{key} is worded differently on {string.Join(',', context.Tuning)}");
                 else seen[key] = words;
+            }
         }
     }
 

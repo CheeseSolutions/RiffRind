@@ -20,7 +20,7 @@ internal readonly record struct LatencyParam(uint Direction, float MinQuantum, i
         if (*(uint*)(pod + 4) != PodTypeObject || size < 8) return null;
         if (*(uint*)(pod + 8) != ObjectParamLatency) return null;
 
-        uint direction = 0; float minQuantum = 0; int minRate = 0; long minNs = 0;
+        uint direction = 0; float minQuantum = 0; var minRate = 0; long minNs = 0;
         var p = pod + 16;                // pod header (8) + object body type/id (8)
         var end = pod + 8 + size;
         while (p + 16 <= end)

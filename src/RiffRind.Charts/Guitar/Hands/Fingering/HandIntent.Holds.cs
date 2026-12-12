@@ -1,12 +1,11 @@
 using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+
+using static RiffRind.Charts.Guitar.Hands.GuitarHandTiming;
+using static RiffRind.Charts.Hands.HandTiming;
 
 namespace RiffRind.Charts.Guitar.Hands;
-
-using static RiffRind.Charts.Hands.HandTiming;
-using static GuitarHandTiming;
-
 /// <summary>The holds: which finger is down where, from when, until when.</summary>
 public sealed partial class HandIntent
 {
@@ -37,8 +36,14 @@ public sealed partial class HandIntent
             var fingers = fingering.Fingers;
             var tapped = fingering.Tapped;
             for (var j = i; j < notes.Length && notes[j].Time - notes[i].Time < GuitarChart.Together; j++)
+            {
                 if (fingers[j] == fingers[i] && !tapped[j] && notes[j].Fret == hold.Fret
-                    && notes[j].String >= hold.String - 0.5f && notes[j].String <= hold.String + hold.Across + 0.5f) return true;
+                    && notes[j].String >= hold.String - 0.5f && notes[j].String <= hold.String + hold.Across + 0.5f)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
         var holds = new List<FingerHold>[4];
@@ -158,6 +163,7 @@ public sealed partial class HandIntent
         for (var i = 0; i < notes.Length; i++)
             if (nextOnString[i] >= 0) before[nextOnString[i]] = i;
         for (var f = 0; f < 4; f++)
+        {
             for (var h = 0; h < holds[f].Count; h++)
             {
                 var hold = holds[f][h];
@@ -167,11 +173,16 @@ public sealed partial class HandIntent
                 if (from < 0 || notes[from].Fret <= hold.Fret || (!fingering.Tapped[from] && fingering.Fingers[from] == f + 1)) continue;
                 // A run of pull-offs down the string (4, 2, 1): every finger it goes to is down from its first note.
                 while (notes[from].Has(Technique.PullOff) && before[from] >= 0 && notes[before[from]].Fret > notes[from].Fret
-                    && (fingering.Tapped[before[from]] || fingering.Fingers[before[from]] != f + 1)) from = before[from];
+                    && (fingering.Tapped[before[from]] || fingering.Fingers[before[from]] != f + 1))
+                {
+                    from = before[from];
+                }
+
                 var free = h == 0 ? double.MinValue : holds[f][h - 1].Until + Strike + Way(holds[f][h - 1], hold);
                 var down = Math.Max(notes[from].Time, free);
                 if (down < hold.Start) holds[f][h] = hold with { Start = down };
             }
+        }
     }
 
     /// <summary>The fingers that help a bend are free this long around it.</summary>

@@ -161,8 +161,10 @@ public sealed class NavInput : IWindowEvents
             if ((mods & (KeyMods.Ctrl | KeyMods.Alt | KeyMods.Super)) != 0) continue;
             NavAction? action = key switch
             {
-                Key.Up => NavAction.Up, Key.Down => NavAction.Down,
-                Key.Left when !typing => NavAction.Left, Key.Right when !typing => NavAction.Right,
+                Key.Up => NavAction.Up,
+                Key.Down => NavAction.Down,
+                Key.Left when !typing => NavAction.Left,
+                Key.Right when !typing => NavAction.Right,
                 Key.Tab => (mods & KeyMods.Shift) != 0 ? NavAction.Previous : NavAction.Next,
                 Key.Enter or Key.KeypadEnter or Key.Space when !typing && !repeat => NavAction.Confirm,
                 Key.Escape or Key.Backspace when !typing && !repeat => NavAction.Back,

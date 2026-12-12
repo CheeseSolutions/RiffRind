@@ -1,8 +1,8 @@
-using RiffRind.Formats.All;
 using RiffRind.App;
 using RiffRind.AppCore;
 using RiffRind.Audio.Engine;
 using RiffRind.Audio.Engine.InProcess;
+using RiffRind.Formats.All;
 using RiffRind.Plugins.Native;
 
 // riffrind --scan-plugin <file>: the plugin scanner's child process (see NativePluginCatalog). A plugin that crashes
@@ -34,7 +34,10 @@ if (options.Config is null)
 string? engineNote = null;
 IEngine engine;
 string? loadError = null;
-if (!inProcess && NativeEngine.TryLoad(out loadError) is { } native) engine = native;
+if (!inProcess && NativeEngine.TryLoad(out loadError) is { } native)
+{
+    engine = native;
+}
 else
 {
     engine = new InProcessEngine();

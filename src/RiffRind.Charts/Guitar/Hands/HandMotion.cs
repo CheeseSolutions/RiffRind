@@ -1,14 +1,13 @@
 using RiffRind.Charts.Hands;
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+
+using static RiffRind.Charts.Guitar.Hands.GuitarHandTiming;
+using static RiffRind.Charts.Hands.HandTiming;
 
 namespace RiffRind.Charts.Guitar.Hands;
-
-using static RiffRind.Charts.Hands.HandTiming;
-using static GuitarHandTiming;
-
 /// <summary>Where one fretting finger is at a moment (<see cref="HandMotion.At"/>).</summary>
 public struct FingerPose
 {
@@ -351,7 +350,10 @@ public sealed partial class HandMotion
             (due, quickest) = (next.Start - Lead(next), Way(on, next));
             // (Rushed to its next note, it is off this one sooner: half a touch.)
             rushed = due - (on.Start + Touch) < quickest;
-            if (again) release = Math.Min(release, next.Start);
+            if (again)
+            {
+                release = Math.Min(release, next.Start);
+            }
             // (A finger of a shifting hand goes along the neck when the hand does, its Cut: only a change of string
             // is its own to make before.)
             else if (!on.Shifts || OwnWay(on, next))
@@ -432,7 +434,9 @@ public sealed partial class HandMotion
                 pose = new FingerPose
                 {
                     Fret = fret + (next.Fret - fret) * (float)Ease((time - on.GlideFrom) / (on.GlideTo - on.GlideFrom)),
-                    String = on.String, Press = 1, Placed = 1,
+                    String = on.String,
+                    Press = 1,
+                    Placed = 1,
                     Light = Math.Max(on.Light, lifted * (1 - (float)Ease((time - (next.Start - Lead(next))) / Strike))),
                 };
                 return;

@@ -310,11 +310,18 @@ public static class Curriculum
         {
             if (lesson.Content is not { } content) continue;
             foreach (var context in Contexts)
+            {
                 foreach (var step in content(new LessonBuilder(lesson.Id, context, texts)))
+                {
                     if (step is QuizStep quiz)
+                    {
                         // Questions are made when they are asked: ask a few rounds so their words are in.
                         for (var seed = 0; seed < 12; seed++)
                             for (var i = 0; i < quiz.Quiz.Count; i++) quiz.Quiz.Ask(new Random(seed), i);
+                    }
+                }
+            }
+
             foreach (var context in Contexts) lesson.Links?.Invoke(new LessonBuilder(lesson.Id, context, texts));
         }
         return texts;

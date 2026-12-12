@@ -1,6 +1,6 @@
 
-using RiffRind.Music;
 using System.Numerics.Tensors;
+using RiffRind.Music;
 
 namespace RiffRind.Analysis.Detection;
 
@@ -522,8 +522,11 @@ public sealed class NoteVerifier
                 var salience = _spectrum.Salience(_after, midi, floor, set, cents: cents);
                 double neighbor = 0;
                 for (var d = -2; d <= 2; d++)
+                {
                     if (d != 0 && Array.IndexOf(set, midi + d) < 0 && Array.IndexOf(g.Ringing, midi + d) < 0)
                         neighbor = Math.Max(neighbor, _spectrum.Salience(_after, midi + d, floor, set, cents: cents));
+                }
+
                 var before = _spectrum.Salience(_before, midi, floor, set, cents: cents);
                 double strike = 0;
                 for (var i = 0; i < frames; i++)

@@ -1,6 +1,6 @@
+using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Music;
 using RiffRind.Music.Guitar;
-using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Songs;
 using RiffRind.Songs.Guitar;
 
@@ -75,6 +75,7 @@ public sealed class GuitarChart : Chart
             var shape = Chords[c].Shape >= 0 && Chords[c].Shape < track.Shapes.Count ? track.Shapes[Chords[c].Shape] : null;
             int minF = int.MaxValue, maxF = -1, minS = int.MaxValue, maxS = -1;
             if (shape is not null)
+            {
                 for (var s = 0; s < shape.Frets.Length; s++)
                 {
                     var f = shape.Frets[s];
@@ -85,6 +86,8 @@ public sealed class GuitarChart : Chart
                     minF = Math.Min(minF, f);
                     maxF = Math.Max(maxF, f);
                 }
+            }
+
             ChordFrames[c] = (maxF < 0 ? -1 : minF, maxF, minS == int.MaxValue ? 0 : minS, Math.Max(0, maxS));
             ChordRepeats[c] = c > 0 && Chords[c - 1].Shape == Chords[c].Shape && Chords[c].Time - Chords[c - 1].Time < 2.5;
         }

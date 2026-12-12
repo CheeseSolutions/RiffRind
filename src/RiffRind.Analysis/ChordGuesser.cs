@@ -99,6 +99,7 @@ public sealed class ChordGuesser
         var bass = lowest % 12;
         (double Score, int Root, int Shape) found = (0, -1, -1);
         for (var root = 0; root < 12; root++)
+        {
             for (var s = 0; s < Shapes.Count; s++)
             {
                 var tones = Shapes[s].Tones;
@@ -116,6 +117,8 @@ public sealed class ChordGuesser
                 score -= 0.002 * s;                     // equal fits: the plainer shape
                 if (score > found.Score) found = (score, root, s);
             }
+        }
+
         if (found.Root < 0 || found.Score < 0.75) return null;
         // A lowest note that belongs to the chord is its bass ("D/F♯"); one that doesn't was a slip.
         var chord = new ChordSymbol(found.Root, Shapes[found.Shape], Shapes[found.Shape].Has(bass - found.Root) ? bass : found.Root);

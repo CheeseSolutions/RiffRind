@@ -27,6 +27,7 @@ internal static class KeysFigure
         var gap = Math.Max(1, MathF.Round(ui.Unit));
         ui.Draw.Rect(ui.Px(area), palette.Gap, 3 * ui.Unit);
         for (var pass = 0; pass < 2; pass++)
+        {
             for (var pitch = layout.Lowest; pitch <= layout.Highest; pitch++)
             {
                 var black = KeyLayout.IsBlack(pitch);
@@ -41,5 +42,6 @@ internal static class KeysFigure
                 var size = ui.Theme.SmallSize;
                 ui.TextIn(new RectF(key.X, key.Bottom - size * 1.5f - (black ? 2 : 4), key.W, size * 1.5f), word, ink, TextStyle.Small, Align.Center);
             }
+        }
     }
 }

@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using static RiffRind.Learn.LessonBuilder;
 using static RiffRind.Learn.Lessons.Common;
 using static RiffRind.Learn.Lessons.T6;
@@ -22,6 +22,7 @@ internal static class T7
         var c = chart.Context;
         chart.Hand(beat, Math.Max(1, fret));
         for (var t = 0; t < times; t++)
+        {
             for (var k = 0; k < Riff.Length; k++)
             {
                 var pitch = c.Pitch(0, fret) + Riff[k];
@@ -29,6 +30,7 @@ internal static class T7
                 var (s, f) = Riff[k] >= 5 && on1 >= 0 ? (1, on1) : (0, fret + Riff[k]);
                 chart.Note(beat + t * 4 + k * 0.5, s, f, 0.5, Math.Clamp(f - fret + 1, 1, 4));
             }
+        }
     }
 
     public static IReadOnlyList<Step> SameShape(LessonBuilder b)
@@ -193,8 +195,11 @@ internal static class T7
             }),
         };
         if (withCapo is not null)
+        {
             steps.Insert(2, b.Try("try", "Capo at 2", "G, C and D shapes with the capo at fret 2: your fingers play G, C and D; you hear A, D and E. The highway counts frets from the nut, so the shapes sit two frets up.",
                 b.Exercise(withCapo, Chords)));
+        }
+
         return steps;
     }
 

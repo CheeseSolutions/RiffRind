@@ -1,5 +1,5 @@
-using RiffRind.Dsp.Effects;
 using RiffRind.Audio.Engine.Core;
+using RiffRind.Dsp.Effects;
 
 namespace RiffRind.Audio.Engine.Tests;
 

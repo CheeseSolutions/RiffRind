@@ -36,14 +36,20 @@ public sealed partial class Gui
                 index = Math.Clamp(_popupPicked, 0, count - 1);
                 ClosePopup();
             }
-            else if (!i.Focused && !i.ByPointer) ClosePopup();
+            else if (!i.Focused && !i.ByPointer)
+            {
+                ClosePopup();
+            }
             else
             {
                 if (Input.Take(NavAction.Up)) _popupHighlight = Math.Max(0, _popupHighlight - 1);
                 if (Input.Take(NavAction.Down)) _popupHighlight = Math.Min(count - 1, _popupHighlight + 1);
                 Input.Take(NavAction.Left);
                 Input.Take(NavAction.Right);
-                if (Input.Take(NavAction.Back)) ClosePopup();
+                if (Input.Take(NavAction.Back))
+                {
+                    ClosePopup();
+                }
                 else if (i.Activated)
                 {
                     if (!i.ByPointer) index = Math.Clamp(_popupHighlight, 0, count - 1);

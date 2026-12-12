@@ -1,7 +1,7 @@
-using RiffRind.Ui.Guitar;
 using System.Numerics;
 using RiffRind.Render;
 using RiffRind.Ui;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.App;
 
@@ -192,7 +192,7 @@ internal sealed class UiGallery
         for (var i = 0; i < AllIcons.Length; i++)
             ui.Icon(AllIcons[i], new RectF(grid.X + i % perRow * cell, grid.Y + i / perRow * cell, cell, cell).Inset((cell - 24) / 2, (cell - 24) / 2), theme.Text);
         var below = grid.Y + ((AllIcons.Length + perRow - 1) / perRow) * cell + 8;
-        float at = grid.X;
+        var at = grid.X;
         foreach (var size in (ReadOnlySpan<float>)[16, 20, 32, 48])
         {
             ui.Icon(Icon.Guitar, new RectF(at, below, size, size), theme.Accent);

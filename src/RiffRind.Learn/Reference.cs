@@ -1,6 +1,6 @@
 using RiffRind.Learn.Guitar;
-using RiffRind.Music.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
 using static RiffRind.Learn.Lessons.Common;
 
@@ -174,6 +174,7 @@ public static class Reference
         var own = Harmony.ChordsOf(key);
         var list = new List<WheelChord>(24);
         for (var place = 0; place < 12; place++)
+        {
             for (var ring = 0; ring < 2; ring++)
             {
                 var minor = ring == 1;
@@ -185,6 +186,8 @@ public static class Reference
                 list.Add(new WheelChord(place, chord, Notes.PitchClass(root, flats, signs: true) + (minor ? "m" : ""), inKey,
                     chord.Root == key.Tonic && minor == key.Minor, inKey ? key.Numeral(chord) : ""));
             }
+        }
+
         return list;
     }
 

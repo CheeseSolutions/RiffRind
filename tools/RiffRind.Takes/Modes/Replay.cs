@@ -41,11 +41,16 @@ internal static class ReplayMode
                 var checks = Replay(take, s, omitted, fresh);
                 all[s].AddRange(checks);
                 if (showFalse && s == Strictness.Lenient)
+                {
                     foreach (var c in checks.Where(c => !c.Positive && c.Hit).Take(60))
                         Console.WriteLine($"    accepted wrong {(int)c.Time / 60}:{c.Time % 60:00.00} {c.Category,-12} {c.Negative} {c.What} {c.Midi:0.0}  {c.Features}");
+                }
+
                 if (showMisses && s == Strictness.Normal)
+                {
                     foreach (var c in checks.Where(c => c.Positive && !c.Hit).Take(60))
                         Console.WriteLine($"    missed {(int)c.Time / 60}:{c.Time % 60:00.00} {c.Category,-12} {c.What}  {c.Features}");
+                }
             }
         }
 
@@ -111,6 +116,7 @@ internal static class ReplayMode
             if (group.Unpitched) { meaning[Key(g, -1)] = new Check(group.Time, category, true, "", "dead"); continue; }
             // A note that still rings from just before, asked for while another string is plucked: the player skipped it.
             if (group.Midis.Length == 1)
+            {
                 for (var p = g - 1; p >= 0 && chart.Groups[p].Time > group.Time - 0.65; p--)
                 {
                     var prior = chart.Groups[p];
@@ -120,8 +126,10 @@ internal static class ReplayMode
                     meaning[Key(gid, prior.Midis[0])] = new Check(group.Time, category, false, "rings", "");
                     break;
                 }
+            }
             // Wrong pitches: one note of the group moved. Ids above the real groups'.
             foreach (var m in group.Midis)
+            {
                 foreach (var d in new[] { -2, -1, 1, 2 })
                 {
                     if (group.Midis.Contains(m + d)) continue;
@@ -129,6 +137,7 @@ internal static class ReplayMode
                     verifier.Expect(new ExpectedGroup(gid, start, start, next, [.. group.Midis.Select(x => x == m ? x + d : x)], cents));
                     meaning[Key(gid, m + d)] = new Check(group.Time, category, false, Math.Abs(d) == 1 ? "±1" : "±2", "");
                 }
+            }
         }
 
         for (var h = 0; h < chart.Holds.Length; h++)

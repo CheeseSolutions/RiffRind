@@ -31,22 +31,34 @@ public static partial class FingeringPlanner
             var (start, end, frets, fingers) = ordered[s];
             var lowest = -1;
             for (var on = 0; on < frets.Length; on++)
+            {
                 if (frets[on] > 0 && on < fingers.Length && fingers[on] >= 1
-                    && (lowest < 0 || FretHand.Places(frets[on], fingers[on], frets[lowest], fingers[lowest]))) lowest = on;
+                    && (lowest < 0 || FretHand.Places(frets[on], fingers[on], frets[lowest], fingers[lowest])))
+                {
+                    lowest = on;
+                }
+            }
+
             list[s] = new HeldShape(start, end, frets, fingers, lowest < 0 ? 0 : Math.Max(1, FretHand.Position(frets[lowest], fingers[lowest])));
         }
         // A shape written inside a longer one that has its fingers too (part of a chord strummed by itself while the
         // chord is held) is that shape's hand: the hand doesn't go to where the part alone would have it.
         for (var s = 0; s < list.Length; s++)
+        {
             for (var t = 0; t < list.Length; t++)
             {
                 if (t == s || list[t].Position <= 0 || list[t].Start > list[s].Start + ShapeSlack || list[t].End < list[s].End - ShapeSlack) continue;
                 var part = list[s].End - list[s].Start < list[t].End - list[t].Start;
                 for (var on = 0; on < list[s].Frets.Length && part; on++)
+                {
                     if (list[s].Frets[on] > 0 && on < list[s].Fingers.Length && list[s].Fingers[on] >= 1)
                         part = on < list[t].Frets.Length && on < list[t].Fingers.Length && list[t].Frets[on] == list[s].Frets[on] && list[t].Fingers[on] == list[s].Fingers[on];
+                }
+
                 if (part) { list[s] = list[s] with { Position = list[t].Position }; break; }
             }
+        }
+
         var of = new int[notes.Length];
         var active = new List<int>();
         var next = 0;
@@ -79,8 +91,11 @@ public static partial class FingeringPlanner
                 _own[i] = (sbyte)(useChart && notes[i].Finger is >= 0 and <= 4 ? notes[i].Finger : held?.Finger(notes, i) ?? -1);
                 // (A chart's one finger for two strings bent together is the shape's box, not how it is played.)
                 if (notes[i].MaxBend > 0)
+                {
                     for (var j = i - 1; j >= 0 && notes[j].Time >= notes[i].Time - Chart.Together; j--)
                         if (notes[i].BentWith(notes[j]) && _own[j] == _own[i]) _own[i] = _own[j] = -1;
+                }
+
                 if (nextOnString[i] >= 0) _before[nextOnString[i]] = i;
             }
             var ringing = new List<(int Note, double End)>();
@@ -111,7 +126,11 @@ public static partial class FingeringPlanner
                     _events.Add(e);
                     open = false;
                 }
-                else if (e.Open.Any(o => o)) open = true;
+                else if (e.Open.Any(o => o))
+                {
+                    open = true;
+                }
+
                 for (var k = i; k < j; k++)
                 {
                     ref readonly var note = ref notes[k];

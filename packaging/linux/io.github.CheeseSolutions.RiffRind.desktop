@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+GenericName=Guitar Amp and Practice Game
+Exec=riffrind
+Icon=io.github.CheeseSolutions.RiffRind
+Terminal=false
+StartupWMClass=io.github.CheeseSolutions.RiffRind

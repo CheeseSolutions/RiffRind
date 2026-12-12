@@ -61,6 +61,7 @@ public class HarmonyTests
     public void Numerals_go_both_ways()
     {
         foreach (var tonic in Enumerable.Range(0, 12))
+        {
             foreach (var minor in new[] { false, true })
             {
                 var key = new MusicalKey(tonic, minor);
@@ -68,13 +69,16 @@ public class HarmonyTests
                     Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord)));
                 // Every kind on every root, in and out of the key, with signs and without.
                 foreach (var quality in ChordQuality.All)
+                {
                     foreach (var root in Enumerable.Range(0, 12))
                     {
                         var chord = new ChordSymbol(root, quality);
                         Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord)));
                         Assert.Equal(chord, Harmony.FromNumeral(key, key.Numeral(chord, signs: false)));
                     }
+                }
             }
+        }
     }
 
     [Theory]
@@ -105,6 +109,7 @@ public class HarmonyTests
     {
         int[][] tunings = [Standard, [38, 45, 50, 55, 59, 64], [35, 40, 45, 50, 55, 59, 64], [28, 33, 38, 43]];
         foreach (var tuning in tunings)
+        {
             for (var root = 0; root < 12; root++)
             {
                 var shapes = ScaleShapes.For(tuning, root, [0, 2, 4, 5, 7, 9, 11]);
@@ -120,6 +125,7 @@ public class HarmonyTests
                     Assert.All(shape.Notes.GroupBy(n => n.String), g => Assert.InRange(g.Count(), 2, 3));
                 }
             }
+        }
     }
 
     [Fact]

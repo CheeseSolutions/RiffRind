@@ -67,9 +67,11 @@ public sealed record ChordQuality(string Suffix, int[] Tones, string NumeralSuff
         bool Has(int t) => Array.IndexOf(Tones, t) >= 0;
         return i switch
         {
-            0 => 0, 1 or 2 => 1,
+            0 => 0,
+            1 or 2 => 1,
             3 => Has(4) ? 1 : 2,       // ♯9 beside a major third
-            4 => 2, 5 => 3,
+            4 => 2,
+            5 => 3,
             6 => Has(7) ? 3 : 4,       // ♯11 beside a fifth, else ♭5
             7 => 4,
             8 => Has(7) ? 5 : 4,       // ♭13 beside a fifth, else ♯5

@@ -1,9 +1,9 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using System.Globalization;
-using RiffRind.Music;
 using RiffRind.Formats.Midi;
+using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Formats.Rb3;
 
@@ -33,7 +33,8 @@ public static class Rb3Importer
                 Album = ini.GetValueOrDefault("album", ""),
                 Year = int.TryParse(ini.GetValueOrDefault("year", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) ? y : 0,
                 Charter = ini.GetValueOrDefault("charter", ini.GetValueOrDefault("frets", "")),
-                Format = "rb3", SourcePath = path,
+                Format = "rb3",
+                SourcePath = path,
             },
             Tempos = [.. clock.Tempos],
         };
@@ -41,7 +42,7 @@ public static class Rb3Importer
         var signatures = MidiClock.Signatures(midi);
         song.TimeSignatures = clock.TimeSignatures(signatures);
 
-        long lastTick = midi.Tracks.SelectMany(t => t.Events).Select(e => e.Tick).DefaultIfEmpty().Max();
+        var lastTick = midi.Tracks.SelectMany(t => t.Events).Select(e => e.Tick).DefaultIfEmpty().Max();
         if (midi.Tracks.FirstOrDefault(t => t.Name == "EVENTS") is { } events)
         {
             if (events.Meta.FirstOrDefault(m => m.Text.Trim() == "[end]") is { Data: not null } endEvent && endEvent.Tick > 0) lastTick = endEvent.Tick;
@@ -66,7 +67,10 @@ public static class Rb3Importer
             foreach (var e in beat.Events.Where(e => e.On && e.Key is 12 or 13).OrderBy(e => e.Tick))
                 song.Beats.Add(new Beat(clock.Seconds(e.Tick), e.Key == 12 ? ++measure : -1));
         }
-        else song.Beats = clock.Beats(signatures, lastTick);
+        else
+        {
+            song.Beats = clock.Beats(signatures, lastTick);
+        }
 
         foreach (var (prefix, bass) in new[] { ("PART REAL_GUITAR", false), ("PART REAL_BASS", true) })
         {

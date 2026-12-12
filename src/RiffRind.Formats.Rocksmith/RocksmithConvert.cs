@@ -1,7 +1,7 @@
-using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Music;
+using RiffRind.Music.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Formats.Rocksmith;
 
@@ -61,14 +61,20 @@ internal static class RocksmithConvert
         {
             var notes = new List<GuitarNote>();
             var chords = new List<Chord>();
-            if (iterations.Length == 0) AddNotes(sng, levels[^1].Notes, strings, notes, chords);
+            if (iterations.Length == 0)
+            {
+                AddNotes(sng, levels[^1].Notes, strings, notes, chords);
+            }
             else
+            {
                 for (var i = 0; i < iterations.Length; i++)
                 {
                     var level = LevelFor(i);
                     // Notes without an iteration go by time; ones before the first iteration count as the first.
                     AddNotes(sng, level.Notes.Where(n => (n.Iteration >= 0 ? n.Iteration : Math.Max(0, IterationAt(n.Time))) == i), strings, notes, chords);
                 }
+            }
+
             track.Chords = chords;
             track.Notes = Sorted(notes);
 

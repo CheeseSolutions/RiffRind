@@ -27,8 +27,11 @@ internal static class TakeFeedback
         if (report.Tremolo is { } tr)
             yield return t(tr.Even ? "learnui.tech.tremolo.even" : "learnui.tech.tremolo.uneven", ("rate", N(tr.PicksPerSecond)), ("spread", N(tr.SpreadMs)));
         if (report.PalmMute is { } m)
+        {
             yield return !m.Muted ? t("learnui.tech.mute.open")
                 : t("learnui.tech.mute.ok", ("x", N(1 / Math.Max(0.01, m.Decay))));
+        }
+
         if (report.Pinch is { } p)
             yield return t(p.Squealed == 0 ? "learnui.tech.pinch.none" : "learnui.tech.pinch", ("n", N(p.Squealed)), ("of", N(p.Count)));
     }

@@ -1,12 +1,11 @@
 using RiffRind.Music.Guitar;
-using RiffRind.Songs.Guitar;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
+
+using static RiffRind.Charts.Guitar.Hands.GuitarHandTiming;
+using static RiffRind.Charts.Hands.HandTiming;
 
 namespace RiffRind.Charts.Guitar.Hands;
-
-using static RiffRind.Charts.Hands.HandTiming;
-using static GuitarHandTiming;
-
 /// <summary>
 /// A finger on the neck for a while: on <see cref="String"/> (and <see cref="Across"/> more strings toward the
 /// hand's side: a barre) at <see cref="Fret"/>, sliding to <see cref="EndFret"/>. Down at <see cref="Start"/>, wanted

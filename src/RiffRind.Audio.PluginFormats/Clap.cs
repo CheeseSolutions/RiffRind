@@ -299,7 +299,10 @@ internal sealed unsafe class ClapPlugin : NativePlugin
         {
             Version = new ClapVersion { Major = 1, Minor = 2, Revision = 0 },
             HostData = GCHandle.ToIntPtr(_self),
-            Name = HostStrings.Name, Vendor = HostStrings.Vendor, Url = HostStrings.Url, VersionText = HostStrings.Version,
+            Name = HostStrings.Name,
+            Vendor = HostStrings.Vendor,
+            Url = HostStrings.Url,
+            VersionText = HostStrings.Version,
             GetExtension = &HostGetExtension,
             RequestRestart = &HostRequestRestart,
             RequestProcess = &HostRequestProcess,
@@ -466,7 +469,11 @@ internal sealed unsafe class ClapPlugin : NativePlugin
             for (var i = 0; i < frames; i++) Mono[i] = 0.5f * (left[i] + right[i]);
             _channels[0] = Mono;
         }
-        else _channels[0] = left;
+        else
+        {
+            _channels[0] = left;
+        }
+
         _channels[1] = right != null ? right : left;
         _channels[2] = OutL;
         _channels[3] = OutR;
@@ -474,9 +481,15 @@ internal sealed unsafe class ClapPlugin : NativePlugin
         _buffers[1] = new ClapAudioBuffer { Data32 = _channels + 2, ChannelCount = (uint)outCh };
         *_process = new ClapProcess
         {
-            SteadyTime = _steadyTime, FramesCount = (uint)frames, Transport = null,
-            AudioInputs = _buffers, AudioOutputs = _buffers + 1, AudioInputsCount = 1, AudioOutputsCount = 1,
-            InEvents = _inEvents, OutEvents = _outEvents,
+            SteadyTime = _steadyTime,
+            FramesCount = (uint)frames,
+            Transport = null,
+            AudioInputs = _buffers,
+            AudioOutputs = _buffers + 1,
+            AudioInputsCount = 1,
+            AudioOutputsCount = 1,
+            InEvents = _inEvents,
+            OutEvents = _outEvents,
         };
         _steadyTime += frames;
         var status = _plugin->Process(_plugin, _process);
@@ -538,7 +551,10 @@ internal sealed unsafe class ClapPlugin : NativePlugin
         if (_window is not null)
         {
             var e = _window.Poll();
-            if (e.Closed) CloseGui();
+            if (e.Closed)
+            {
+                CloseGui();
+            }
             else if (e.Resized && _gui != null && !_floating)
             {
                 uint w = (uint)e.Width, h = (uint)e.Height;
@@ -581,7 +597,10 @@ internal sealed unsafe class ClapPlugin : NativePlugin
                 NativeMemory.Free(title);
                 _gui->Show(_plugin);
             }
-            else return "the editor couldn't be created";
+            else
+            {
+                return "the editor couldn't be created";
+            }
         }
         finally { NativeMemory.Free(apiUtf8); }
         GuiOpen = true;

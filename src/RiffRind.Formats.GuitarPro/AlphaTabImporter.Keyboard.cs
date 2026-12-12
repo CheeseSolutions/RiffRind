@@ -35,38 +35,43 @@ public static partial class AlphaTabImporter
                 if (barIndex >= staves[s].Bars.Count) continue;
                 var bar = staves[s].Bars[barIndex];
                 if (bar.SustainPedals is { } marks)
+                {
                     foreach (var mark in marks)
                         pedals.Add((clock.Seconds(lookup.Start + mark.RatioPosition * (lookup.End - lookup.Start)), mark.PedalType != AlphaTab.Model.SustainPedalMarkerType.Up));
+                }
+
                 foreach (var voice in bar.Voices)
-                foreach (var beat in voice.Beats)
                 {
-                    if (beat.IsRest || beat.Notes.Count == 0) continue;
-                    var startTick = lookup.Start + beat.PlaybackStart;
-                    var start = clock.Seconds(startTick);
-                    var length = clock.Seconds(startTick + beat.PlaybackDuration) - start;
-                    var struck = 0;
-                    foreach (var n in beat.Notes)
+                    foreach (var beat in voice.Beats)
                     {
-                        if (n.IsTieDestination && n.TieOrigin is { } origin && occurrenceOfBar.TryGetValue((int)origin.Beat.Voice.Bar.Index, out var oo) && placed.TryGetValue((oo, origin), out var tiedTo))
+                        if (beat.IsRest || beat.Notes.Count == 0) continue;
+                        var startTick = lookup.Start + beat.PlaybackStart;
+                        var start = clock.Seconds(startTick);
+                        var length = clock.Seconds(startTick + beat.PlaybackDuration) - start;
+                        var struck = 0;
+                        foreach (var n in beat.Notes)
                         {
-                            part.Notes[tiedTo] = part.Notes[tiedTo] with { Length = start + length - part.Notes[tiedTo].Time };
-                            placed[(o, n)] = tiedTo;
-                            continue;
+                            if (n.IsTieDestination && n.TieOrigin is { } origin && occurrenceOfBar.TryGetValue((int)origin.Beat.Voice.Bar.Index, out var oo) && placed.TryGetValue((oo, origin), out var tiedTo))
+                            {
+                                part.Notes[tiedTo] = part.Notes[tiedTo] with { Length = start + length - part.Notes[tiedTo].Time };
+                                placed[(o, n)] = tiedTo;
+                                continue;
+                            }
+                            placed[(o, n)] = part.Notes.Count;
+                            struck++;
+                            part.Notes.Add(new KeyboardNote(start, n.IsStaccato ? length / 2 : length, (int)n.RealValue, KeyboardNote.Usual, hand, n.LeftHandFinger switch
+                            {
+                                AlphaTab.Model.Fingers.Thumb => KeyFinger.Thumb,
+                                AlphaTab.Model.Fingers.IndexFinger => KeyFinger.Index,
+                                AlphaTab.Model.Fingers.MiddleFinger => KeyFinger.Middle,
+                                AlphaTab.Model.Fingers.AnnularFinger => KeyFinger.Ring,
+                                AlphaTab.Model.Fingers.LittleFinger => KeyFinger.Little,
+                                _ => KeyFinger.None,
+                            }));
                         }
-                        placed[(o, n)] = part.Notes.Count;
-                        struck++;
-                        part.Notes.Add(new KeyboardNote(start, n.IsStaccato ? length / 2 : length, (int)n.RealValue, KeyboardNote.Usual, hand, n.LeftHandFinger switch
-                        {
-                            AlphaTab.Model.Fingers.Thumb => KeyFinger.Thumb,
-                            AlphaTab.Model.Fingers.IndexFinger => KeyFinger.Index,
-                            AlphaTab.Model.Fingers.MiddleFinger => KeyFinger.Middle,
-                            AlphaTab.Model.Fingers.AnnularFinger => KeyFinger.Ring,
-                            AlphaTab.Model.Fingers.LittleFinger => KeyFinger.Little,
-                            _ => KeyFinger.None,
-                        }));
+                        if (struck > 0 && beat.HasChord && Clean(beat.Chord?.Name) is { Length: > 0 } chord && !part.ChordNames.Any(c => c.Time == start))
+                            part.ChordNames.Add((start, chord));
                     }
-                    if (struck > 0 && beat.HasChord && Clean(beat.Chord?.Name) is { Length: > 0 } chord && !part.ChordNames.Any(c => c.Time == start))
-                        part.ChordNames.Add((start, chord));
                 }
             }
         }

@@ -1,6 +1,6 @@
 using System.Numerics;
-using RiffRind.Render;
 using RiffRind.Body;
+using RiffRind.Render;
 
 namespace RiffRind.Views.Body;
 
@@ -82,13 +82,13 @@ public sealed class HandStudy(Renderer renderer) : IDisposable
                 for (var f = 1; f < 4; f++) pose[f] = HandSolver.Follow(pose, f, busy);
                 break;
             case "pinch":
-            {
-                var at = frame.At(new Vector3(-34, 118, 50) * hand.Size);
-                HandSolver.Touch(hand, 0, hand.Axes(frame, 0, pose.Cup), 1, at, out pose.Index);
-                HandSolver.Oppose(hand, frame, at + frame.Volar * 6 - frame.Forward * 10, out pose.Thumb);
-                for (var f = 1; f < 4; f++) pose[f] = HandSolver.Follow(pose, f, busy);
-                break;
-            }
+                {
+                    var at = frame.At(new Vector3(-34, 118, 50) * hand.Size);
+                    HandSolver.Touch(hand, 0, hand.Axes(frame, 0, pose.Cup), 1, at, out pose.Index);
+                    HandSolver.Oppose(hand, frame, at + frame.Volar * 6 - frame.Forward * 10, out pose.Thumb);
+                    for (var f = 1; f < 4; f++) pose[f] = HandSolver.Follow(pose, f, busy);
+                    break;
+                }
             case "cup":
                 pose.Cup = 1;
                 break;

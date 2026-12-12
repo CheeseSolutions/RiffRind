@@ -1,7 +1,7 @@
-using RiffRind.Play;
 using System.Text.Json;
 using RiffRind.Analysis.Detection;
 using RiffRind.Audio.Engine;
+using RiffRind.Play;
 
 namespace RiffRind.AppCore;
 
@@ -249,9 +249,14 @@ public sealed class SettingsStore
     {
         var list = new List<Profile>();
         if (Directory.Exists(_paths.ProfilesDirectory))
+        {
             foreach (var file in Directory.EnumerateFiles(_paths.ProfilesDirectory, "*.json").Order(StringComparer.Ordinal))
+            {
                 if (Read(file, AppCoreJson.Default.Profile) is { } profile)
                     list.Add((profile with { Id = Path.GetFileNameWithoutExtension(file) }).Normalized());
+            }
+        }
+
         if (list.Count == 0)
         {
             list.Add(new Profile { Id = "p1", Name = "Player 1" }.Normalized());

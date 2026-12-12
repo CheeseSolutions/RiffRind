@@ -31,20 +31,37 @@ public sealed record PluckStyle
     /// <summary>The classical hand: p on the bass strings, i, m and a a string each, free strokes (Niedt).</summary>
     public static PluckStyle Classical { get; } = new()
     {
-        Id = "classical", Use = [0, 0, 0, 0.15f], Away = 0.5f, Repeat = 2, ThumbRepeat = 0.4f, Crossed = 0.6f,
+        Id = "classical",
+        Use = [0, 0, 0, 0.15f],
+        Away = 0.5f,
+        Repeat = 2,
+        ThumbRepeat = 0.4f,
+        Crossed = 0.6f,
     };
 
     /// <summary>Thumb and two fingers, the others braced on the top: Travis picking, and how Mark Knopfler plays
     /// (Guitar Player, 1984: the thumb on the low strings and the downbeats, rolls of p, i and m).</summary>
     public static PluckStyle ThumbAndTwo { get; } = new()
     {
-        Id = "thumb-and-two", Use = [0, 0, 0, 1.5f], Away = 0.25f, Repeat = 2, ThumbRepeat = 0.3f, Crossed = 0.6f, Braced = true,
+        Id = "thumb-and-two",
+        Use = [0, 0, 0, 1.5f],
+        Away = 0.25f,
+        Repeat = 2,
+        ThumbRepeat = 0.3f,
+        Crossed = 0.6f,
+        Braced = true,
     };
 
     /// <summary>A bass: index and middle finger alternate and come to rest on the next string, raking on downward.</summary>
     public static PluckStyle Bass { get; } = new()
     {
-        Id = "bass", Use = [float.PositiveInfinity, 0, 0, float.PositiveInfinity], Away = 0, Repeat = 2, ThumbRepeat = 0, Crossed = 0.6f,
-        Rakes = true, RestStrokes = true,
+        Id = "bass",
+        Use = [float.PositiveInfinity, 0, 0, float.PositiveInfinity],
+        Away = 0,
+        Repeat = 2,
+        ThumbRepeat = 0,
+        Crossed = 0.6f,
+        Rakes = true,
+        RestStrokes = true,
     };
 }

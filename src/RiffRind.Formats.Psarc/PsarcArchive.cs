@@ -126,7 +126,9 @@ public sealed class PsarcArchive : IDisposable
                 var chunk = new byte[stored];
                 _stream.ReadExactly(chunk);
                 if (stored >= 2 && chunk[0] == 0x78 && (chunk[0] << 8 | chunk[1]) % 31 == 0 && Inflate(chunk, result.AsSpan(written)) is var inflated and > 0)
+                {
                     written += inflated;
+                }
                 else
                 {
                     // Stored as is (compression didn't help, or audio that only looks like a zlib header).

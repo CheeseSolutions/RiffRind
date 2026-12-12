@@ -76,8 +76,11 @@ public static class TuningPresets
         var standard = Standard(instrument);
         if (strings == standard.StringCount) return [.. standard.Strings];
         foreach (var t in All)
+        {
             if (t.Instrument == instrument && t.StringCount == strings && t.Name.EndsWith("standard", StringComparison.Ordinal))
                 return [.. t.Strings];
+        }
+
         return [.. standard.Strings];
     }
 

@@ -21,16 +21,27 @@ public static class SongList
         foreach (var s in songs)
         {
             if (search.Length > 0 && !s.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
-                && !s.Artist.Contains(search, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(search, StringComparison.OrdinalIgnoreCase)) continue;
+                && !s.Artist.Contains(search, StringComparison.OrdinalIgnoreCase) && !s.Album.Contains(search, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (playableAsSetUp && seats.Count > 0 && !seats.Any(seat => s.Parts.Any(t => Instruments.Of(seat.Gear).PlaysAsSetUp(machine, seat.Gear, t)))) continue;
             shown.Add(s);
         }
-        if (order == SongOrder.Artist) shown.Sort(static (a, b) =>
+        if (order == SongOrder.Artist)
+        {
+            shown.Sort(static (a, b) =>
         {
             var c = string.Compare(a.Artist, b.Artist, StringComparison.OrdinalIgnoreCase);
             return c != 0 ? c : string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
         });
-        else shown.Sort(static (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+        }
+        else
+        {
+            shown.Sort(static (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+        }
+
         return shown;
     }
 }

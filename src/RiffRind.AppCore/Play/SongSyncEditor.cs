@@ -1,12 +1,12 @@
-using RiffRind.Songs.Guitar;
-using RiffRind.Play.Playback;
-using RiffRind.Synth;
-using RiffRind.Songs.Alignment;
-using RiffRind.Play;
 using RiffRind.Audio.Files;
+using RiffRind.Play;
+using RiffRind.Play.Playback;
 using RiffRind.Songs;
+using RiffRind.Songs.Alignment;
+using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Library;
 using RiffRind.Songs.Sync;
+using RiffRind.Synth;
 
 namespace RiffRind.AppCore;
 
@@ -370,7 +370,11 @@ public sealed class SongSyncEditor : IDisposable
                 Peaks = (low, high);
                 if (_alignWhenDecoded) AutoSync();
             }
-            else if (!decoded.IsCanceled) Problem = new Problem(ProblemKind.MusicUnreadable, decoded.Exception?.InnerException?.Message ?? "", AudioPath ?? "");
+            else if (!decoded.IsCanceled)
+            {
+                Problem = new Problem(ProblemKind.MusicUnreadable, decoded.Exception?.InnerException?.Message ?? "", AudioPath ?? "");
+            }
+
             _alignWhenDecoded = false;
         }
         if (_aligning is { IsCompleted: true } aligned)
@@ -385,7 +389,10 @@ public sealed class SongSyncEditor : IDisposable
                     Change(aligned.Result.Map);
                 }
             }
-            else if (!aligned.IsCanceled) Problem = new Problem(ProblemKind.MusicSyncFailed, aligned.Exception?.InnerException?.Message ?? "");
+            else if (!aligned.IsCanceled)
+            {
+                Problem = new Problem(ProblemKind.MusicSyncFailed, aligned.Exception?.InnerException?.Message ?? "");
+            }
         }
         if (Problem is null && _session.Error is { } playing) Problem = new Problem(ProblemKind.MusicUnreadable, playing, AudioPath ?? "");
     }

@@ -55,8 +55,11 @@ internal static unsafe class LayersBench
         for (var i = 0; i < block; i++) net.Cond[i] = Rand(1);
         // Some history to read from (the input of layer 0 and every layer's lookback).
         for (var l = 0; l <= Layers; l++)
+        {
             for (var t = 0; t < net.Cap; t++)
                 for (var i = 0; i < c; i++) net.Hist[l][t * p + i] = Rand(1);
+        }
+
         return net;
     }
 

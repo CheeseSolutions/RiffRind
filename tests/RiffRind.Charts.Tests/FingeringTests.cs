@@ -1,8 +1,8 @@
-using RiffRind.Charts.Guitar;
-using RiffRind.Songs.Guitar;
-using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Charts;
+using RiffRind.Charts.Guitar;
+using RiffRind.Charts.Guitar.Hands;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.Charts.Tests;
 
@@ -286,8 +286,11 @@ public class FingeringTests
         (int String, int Fret, int Finger)[] f = [(0, 1, 1), (1, 3, 3), (2, 3, 4), (3, 2, 2), (4, 1, 1), (5, 1, 1)];
         var notes = new List<GuitarNote>();
         foreach (var (time, from) in new[] { (1.0, 2), (1.4, 0), (1.6, 0), (1.8, 4) })
+        {
             foreach (var n in f)
                 if (n.String >= from) notes.Add(new GuitarNote(time, n.String, n.Fret) { Finger = n.Finger, Sustain = 0.3, Techniques = Technique.LetRing });
+        }
+
         var track = new GuitarPart { Name = "Lead", Tuning = [40, 45, 50, 55, 59, 64], Notes = notes };
         var chart = new GuitarChart(new Song { Parts = [track] }, track);
         var pose = new HandPose();

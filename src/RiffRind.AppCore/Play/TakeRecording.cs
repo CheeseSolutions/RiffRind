@@ -1,6 +1,6 @@
-using RiffRind.Formats.Wav;
 using RiffRind.Analysis.Recording;
 using RiffRind.Audio.Engine;
+using RiffRind.Formats.Wav;
 
 namespace RiffRind.AppCore;
 

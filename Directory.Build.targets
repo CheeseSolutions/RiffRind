@@ -1,15 +1,14 @@
 <Project>
-  <!-- NativeAOT projects (the engine, the benchmark): link with gcc on Linux (clang isn't needed), and compile with the
-       patched ILCompiler pack: Fedora's SDK default (10.0.13) has advisory GHSA-p3jp-9v83-76w9. -->
+  <Import Project="Sdk.targets" Sdk="CheeseSolutions.Sdk" />
+
+  <!-- NativeAOT projects (the engine, the benchmark): link with gcc on Linux (clang isn't needed). -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(CppCompilerAndLinker)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">
     <CppCompilerAndLinker>gcc</CppCompilerAndLinker>
   </PropertyGroup>
-  <ItemGroup Condition="'$(PublishAot)' == 'true'">
-    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
-  </ItemGroup>
 
   <!-- CopyNativeEngine (the app, Probe): puts the isolated engine (ADR 0001) next to the program if
-       scripts/publish-engine.sh built it for this machine. Without it the engine runs in-process. -->
+       scripts/publish-engine.sh built it for this machine. Without it the engine runs in-process. A publish takes
+       the engine it builds itself for its RID instead (PublishNativeEngine below). -->
   <PropertyGroup Condition="'$(CopyNativeEngine)' == 'true'">
     <EngineArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</EngineArch>
     <EngineRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-$(EngineArch)</EngineRid>
@@ -18,6 +17,24 @@
     <EngineFolder>$(MSBuildThisFileDirectory)artifacts/engine/$(EngineRid)/</EngineFolder>
   </PropertyGroup>
   <ItemGroup Condition="'$(CopyNativeEngine)' == 'true'">
-    <None Include="$(EngineFolder)riffrind_engine.*" Exclude="$(EngineFolder)*.dbg;$(EngineFolder)*.pdb" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+    <None Include="$(EngineFolder)*riffrind_engine.*" Exclude="$(EngineFolder)*.dbg;$(EngineFolder)*.pdb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" LinkBase="." />
   </ItemGroup>
+
+  <!-- A publish for a RID (cheese publish / package) builds the NativeAOT engine for that RID and ships it next to
+       the app, so every package has the isolated engine. NativeAOT compiles only on the RID's own OS, as the
+       app's packages are built anyway. SkipNativeEngine=true leaves it out (the app then runs the engine in-process). -->
+  <Target Name="PublishNativeEngine" BeforeTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(CopyNativeEngine)' == 'true' And '$(RuntimeIdentifier)' != '' And '$(SkipNativeEngine)' != 'true'">
+    <PropertyGroup>
+      <_EnginePublishDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'engine'))</_EnginePublishDir>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildThisFileDirectory)src/RiffRind.Audio.Engine.Native/RiffRind.Audio.Engine.Native.csproj"
+             Targets="Restore;Publish"
+             Properties="RuntimeIdentifier=$(RuntimeIdentifier);Configuration=$(Configuration);PublishDir=$(_EnginePublishDir);Version=$(Version);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <ItemGroup>
+      <_EngineFile Include="$(_EnginePublishDir)*riffrind_engine.*" Exclude="$(_EnginePublishDir)*.dbg;$(_EnginePublishDir)*.pdb;$(_EnginePublishDir)*.lib;$(_EnginePublishDir)*.exp" />
+      <ResolvedFileToPublish Include="@(_EngineFile)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Error Condition="'@(_EngineFile)' == ''" Text="PublishNativeEngine: no riffrind_engine library in $(_EnginePublishDir)." />
+  </Target>
 </Project>

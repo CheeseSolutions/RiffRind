@@ -22,6 +22,9 @@ public sealed class PluginInstance
 
     // Statistics (processing thread writes, UI reads).
     private long _blocks, _ticks, _maxTicks, _allocated;
+    /// <summary>The current effect hasn't run a block yet: its first block may do the runtime's one-time work (a
+    /// collectible assembly's statics, type loading), which is not the plugin allocating, so it isn't counted.</summary>
+    private bool _firstBlock = true;
     private string? _fault;               // control thread: why the plugin was taken away
     private Exception? _thrown;           // processing thread: what the plugin threw (worded when asked for)
     private int _running;                 // 1 while a thread is inside Run
@@ -147,6 +150,7 @@ public sealed class PluginInstance
         {
             var old = _current;
             _current = pending;
+            _firstBlock = true;
             if (old is not null && Interlocked.CompareExchange(ref _retired, old, null) is not null) { /* leak rather than dispose here */ }
             new Span<float>(_applied).Fill(float.NaN);
         }
@@ -175,7 +179,8 @@ public sealed class PluginInstance
         var ticks = Stopwatch.GetTimestamp() - start;
         _ticks += ticks;
         if (ticks > _maxTicks) _maxTicks = ticks;
-        _allocated += GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+        if (_firstBlock) _firstBlock = false;
+        else _allocated += GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
         Volatile.Write(ref _blocks, _blocks + 1);
     }
 }

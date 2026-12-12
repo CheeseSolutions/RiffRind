@@ -1,5 +1,5 @@
-using RiffRind.Ui.Guitar;
 using System.Numerics;
+using RiffRind.Ui.Guitar;
 
 namespace RiffRind.Ui;
 
@@ -96,22 +96,44 @@ public sealed record Theme
     /// <summary>A pedal's enclosure by its effect's type: a pedal of each kind looks like one.</summary>
     public IReadOnlyDictionary<string, Vector4> Effects { get; init; } = new Dictionary<string, Vector4>
     {
-        ["gate"] = new(0.26f, 0.28f, 0.31f, 1), ["compressor"] = new(0.17f, 0.36f, 0.62f, 1), ["wah"] = new(0.15f, 0.15f, 0.16f, 1),
-        ["overdrive"] = new(0.16f, 0.48f, 0.28f, 1), ["distortion"] = new(0.80f, 0.42f, 0.10f, 1), ["fuzz"] = new(0.58f, 0.14f, 0.17f, 1),
-        ["eq"] = new(0.38f, 0.40f, 0.45f, 1), ["chorus"] = new(0.20f, 0.52f, 0.66f, 1), ["flanger"] = new(0.44f, 0.24f, 0.56f, 1),
-        ["phaser"] = new(0.68f, 0.28f, 0.44f, 1), ["delay"] = new(0.12f, 0.44f, 0.44f, 1), ["reverb"] = new(0.20f, 0.24f, 0.50f, 1),
-        ["volume"] = new(0.20f, 0.20f, 0.22f, 1), ["amp"] = new(0.11f, 0.11f, 0.12f, 1), ["cab"] = new(0.11f, 0.11f, 0.12f, 1),
-        ["ampsim"] = new(0.11f, 0.11f, 0.12f, 1), ["cabsim"] = new(0.11f, 0.11f, 0.12f, 1), ["boost"] = new(0.74f, 0.66f, 0.22f, 1),
-        ["rotary"] = new(0.42f, 0.27f, 0.16f, 1), ["tremolo"] = new(0.24f, 0.44f, 0.34f, 1), ["vibe"] = new(0.36f, 0.30f, 0.52f, 1),
-        ["tape"] = new(0.50f, 0.42f, 0.30f, 1), ["spring"] = new(0.30f, 0.36f, 0.42f, 1), ["pitch"] = new(0.62f, 0.20f, 0.42f, 1),
-        ["graphiceq"] = new(0.30f, 0.33f, 0.40f, 1), ["lofi"] = new(0.46f, 0.44f, 0.36f, 1), ["acoustic"] = new(0.60f, 0.46f, 0.28f, 1),
+        ["gate"] = new(0.26f, 0.28f, 0.31f, 1),
+        ["compressor"] = new(0.17f, 0.36f, 0.62f, 1),
+        ["wah"] = new(0.15f, 0.15f, 0.16f, 1),
+        ["overdrive"] = new(0.16f, 0.48f, 0.28f, 1),
+        ["distortion"] = new(0.80f, 0.42f, 0.10f, 1),
+        ["fuzz"] = new(0.58f, 0.14f, 0.17f, 1),
+        ["eq"] = new(0.38f, 0.40f, 0.45f, 1),
+        ["chorus"] = new(0.20f, 0.52f, 0.66f, 1),
+        ["flanger"] = new(0.44f, 0.24f, 0.56f, 1),
+        ["phaser"] = new(0.68f, 0.28f, 0.44f, 1),
+        ["delay"] = new(0.12f, 0.44f, 0.44f, 1),
+        ["reverb"] = new(0.20f, 0.24f, 0.50f, 1),
+        ["volume"] = new(0.20f, 0.20f, 0.22f, 1),
+        ["amp"] = new(0.11f, 0.11f, 0.12f, 1),
+        ["cab"] = new(0.11f, 0.11f, 0.12f, 1),
+        ["ampsim"] = new(0.11f, 0.11f, 0.12f, 1),
+        ["cabsim"] = new(0.11f, 0.11f, 0.12f, 1),
+        ["boost"] = new(0.74f, 0.66f, 0.22f, 1),
+        ["rotary"] = new(0.42f, 0.27f, 0.16f, 1),
+        ["tremolo"] = new(0.24f, 0.44f, 0.34f, 1),
+        ["vibe"] = new(0.36f, 0.30f, 0.52f, 1),
+        ["tape"] = new(0.50f, 0.42f, 0.30f, 1),
+        ["spring"] = new(0.30f, 0.36f, 0.42f, 1),
+        ["pitch"] = new(0.62f, 0.20f, 0.42f, 1),
+        ["graphiceq"] = new(0.30f, 0.33f, 0.40f, 1),
+        ["lofi"] = new(0.46f, 0.44f, 0.36f, 1),
+        ["acoustic"] = new(0.60f, 0.46f, 0.28f, 1),
     };
     /// <summary>By the effect's family, for one without a colour of its own (a new effect, a plugin): never the grey
     /// of a pedal whose effect is missing.</summary>
     public IReadOnlyDictionary<string, Vector4> EffectFamilies { get; init; } = new Dictionary<string, Vector4>
     {
-        ["Drive"] = new(0.16f, 0.48f, 0.28f, 1), ["Modulation"] = new(0.20f, 0.52f, 0.66f, 1), ["Time"] = new(0.12f, 0.44f, 0.44f, 1),
-        ["Filter"] = new(0.38f, 0.40f, 0.45f, 1), ["Dynamics"] = new(0.17f, 0.36f, 0.62f, 1), ["Pitch"] = new(0.62f, 0.20f, 0.42f, 1),
+        ["Drive"] = new(0.16f, 0.48f, 0.28f, 1),
+        ["Modulation"] = new(0.20f, 0.52f, 0.66f, 1),
+        ["Time"] = new(0.12f, 0.44f, 0.44f, 1),
+        ["Filter"] = new(0.38f, 0.40f, 0.45f, 1),
+        ["Dynamics"] = new(0.17f, 0.36f, 0.62f, 1),
+        ["Pitch"] = new(0.62f, 0.20f, 0.42f, 1),
         ["Amp"] = new(0.11f, 0.11f, 0.12f, 1),
     };
     public Vector4 EffectOther { get; init; } = new(0.28f, 0.29f, 0.33f, 1);
@@ -147,7 +169,10 @@ public sealed record Theme
 
     public float Size(TextStyle style) => style switch
     {
-        TextStyle.Small => SmallSize, TextStyle.Heading => HeadingSize, TextStyle.Title => TitleSize, _ => BodySize,
+        TextStyle.Small => SmallSize,
+        TextStyle.Heading => HeadingSize,
+        TextStyle.Title => TitleSize,
+        _ => BodySize,
     };
 
     /// <summary>Titles and headings are set in the display face (else in bold), in capitals, with room between the letters.</summary>

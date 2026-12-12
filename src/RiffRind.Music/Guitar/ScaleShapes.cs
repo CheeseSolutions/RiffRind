@@ -81,12 +81,14 @@ public static class ScaleShapes
         using var pitches = Upward(start).GetEnumerator();
         var lift = 0;
         for (var s = 0; s < tuning.Length; s++)
+        {
             for (var k = 0; k < 2; k++)
             {
                 pitches.MoveNext();
                 var p = pitches.Current;
                 notes.Add(new ShapeNote(s, p - tuning[s], Interval(p, root)));
             }
+        }
         // A string tuned far down (a drop tuning's low string) can put a note below the nut: move the box up an octave.
         if (notes.Min(n => n.Fret) < 0) lift = 12;
         return lift == 0 ? notes : [.. notes.Select(n => n with { Fret = n.Fret + lift })];
@@ -130,8 +132,11 @@ public static class ScaleShapes
     {
         var notes = new List<ShapeNote>();
         for (var s = 0; s < tuning.Length; s++)
+        {
             for (var f = 0; f <= frets; f++)
                 if (intervals.Contains(Interval(tuning[s] + f, root))) notes.Add(new ShapeNote(s, f, Interval(tuning[s] + f, root)));
+        }
+
         return notes;
     }
 
@@ -147,11 +152,13 @@ public static class ScaleShapes
         while (Interval(p) != scale[degree]) p++;
         var notes = new List<ShapeNote>();
         for (var s = 0; s < tuning.Length; s++)
+        {
             for (var k = 0; k < 3; k++)
             {
                 notes.Add(new ShapeNote(s, p - tuning[s], Interval(p)));
                 do p++; while (!scale.Contains(Interval(p)));
             }
+        }
         // A string tuned far down (drop tunings) can put a note below the nut: up an octave.
         if (notes.Min(n => n.Fret) < 0) notes = [.. notes.Select(n => n with { Fret = n.Fret + 12 })];
         return notes;

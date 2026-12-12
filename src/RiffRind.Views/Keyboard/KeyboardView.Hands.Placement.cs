@@ -1,9 +1,9 @@
 using System.Numerics;
 using RiffRind.Body;
 
-namespace RiffRind.Views.Keyboard;
-
 using static RiffRind.Views.Body.HandFit;
+
+namespace RiffRind.Views.Keyboard;
 
 public sealed partial class KeyboardView
 {

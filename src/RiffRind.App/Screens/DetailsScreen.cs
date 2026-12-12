@@ -82,7 +82,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         var theme = ui.Theme;
         foreach (var (text, tone) in lines)
         {
-            Vector4 color = tone switch { Tone.Dim => theme.TextDim, Tone.Good => theme.Good, Tone.Warn => theme.Warn, _ => theme.Text };
+            var color = tone switch { Tone.Dim => theme.TextDim, Tone.Good => theme.Good, Tone.Warn => theme.Warn, _ => theme.Text };
             ui.TextIn(ui.Reserve(theme.SmallSize * 1.5f), text, color, TextStyle.Small);
         }
     }
@@ -150,7 +150,11 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
             lines.Add(($"Software round trip: {Ms(s.CaptureLatencyFrames + s.PlaybackLatencyFrames):F2} ms (capture {Ms(s.CaptureLatencyFrames):F2} + playback {Ms(s.PlaybackLatencyFrames):F2})", Tone.Text));
             lines.Add(("Converters, USB and the output device add to this (about 3 ms on the reference machine).", Tone.Dim));
         }
-        else lines.Add(("Software round trip: waiting for the backend to report its latency...", Tone.Dim));
+        else
+        {
+            lines.Add(("Software round trip: waiting for the backend to report its latency...", Tone.Dim));
+        }
+
         var av = app.Settings.Machine.CurrentAv;
         lines.Add(($"Song: output latency {app.Session.ReportedLatency * 1000:0.0} ms as reported, {av.AudioMs:+0;-0;0} ms measured on top; picture {av.VideoMs:0} ms ({av.MeasuredBy switch { AppCore.OffsetSource.Guitar => "guitar", AppCore.OffsetSource.KeyPress => "keyboard", AppCore.OffsetSource.ByHand => "manual", _ => "not measured" }})", Tone.Text));
         if (app.Session.Underruns > 0) lines.Add(($"{app.Session.Underruns} frames of song audio arrived late", Tone.Warn));

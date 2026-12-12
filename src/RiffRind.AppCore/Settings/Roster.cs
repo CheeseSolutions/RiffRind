@@ -22,7 +22,7 @@ public sealed class Roster
     internal Roster(SettingsStore store) => _store = store;
 
     private MachineSettings Machine => _store.Machine;
-    private IReadOnlyList<Profile> _profiles => _store.Profiles;
+    private IReadOnlyList<Profile> AllProfiles => _store.Profiles;
     private Profile? FindProfile(string id) => _store.FindProfile(id);
     private void Set(MachineSettings next) => _store.Set(next);
     private void Set(Gear gear) => _store.Set(gear);
@@ -43,9 +43,9 @@ public sealed class Roster
     /// </summary>
     public IReadOnlyList<Profile> Players => _playing;
     /// <summary>Whether another player can join (<see cref="AddPlayer"/>).</summary>
-    public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && _profiles.Any(p => _playing.All(x => x.Id != p.Id));
+    public bool CanAddPlayer => _playing.Count < EngineAbi.MaxInputs && AllProfiles.Any(p => _playing.All(x => x.Id != p.Id));
     /// <summary>The profile of player k (<see cref="Players"/>), or the first profile when nobody is there (someone watching).</summary>
-    public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : _profiles[0];
+    public Profile ProfileOf(int player) => (uint)player < (uint)_playing.Count ? _playing[player] : AllProfiles[0];
     /// <summary>
     /// The seat whose tone plays a sound for player k (an example, a figure, a question): theirs, else the last one
     /// (a guest hears through someone's tone). Judging stays with the player's own seat.
@@ -121,15 +121,24 @@ public sealed class Roster
         var gears = new List<Gear>(Machine.Gears.Count);
         foreach (var g in Machine.Gears)
         {
-            if (g.Id == chosen.Id) gears.Add(g with { Standby = false, Profile = profileId });
-            else if (g.Id == mine?.Id) gears.Add(swap ? g with { Standby = false, Profile = other! } : g with { Standby = true });
+            if (g.Id == chosen.Id)
+            {
+                gears.Add(g with { Standby = false, Profile = profileId });
+            }
+            else if (g.Id == mine?.Id)
+            {
+                gears.Add(swap ? g with { Standby = false, Profile = other! } : g with { Standby = true });
+            }
             else if (!g.Standby && g.SharesInputWith(chosen))
             {
                 // One gear per input: its player goes on without an instrument.
                 if (_seats.FirstOrDefault(x => x.Gear.Id == g.Id) is { } displaced) guests.Add(displaced.Profile.Id);
                 gears.Add(g with { Standby = true });
             }
-            else gears.Add(g);
+            else
+            {
+                gears.Add(g);
+            }
         }
         if (mine is null && _seats.Count >= EngineAbi.MaxInputs && other is null) return;
         _guestIds = [.. guests.Distinct()];
@@ -213,8 +222,11 @@ public sealed class Roster
         Trade(mine.Profile.Id, profileId);
         var gears = Machine.Gears.Select(g => g.Id == mine.Gear.Id ? g with { Profile = profileId } : g).ToList();
         foreach (var other in _seats)
+        {
             if (other.Index != seat && other.Profile.Id == profileId)
                 gears = [.. gears.Select(g => g.Id == other.Gear.Id ? g with { Profile = mine.Profile.Id } : g)];
+        }
+
         Set(Machine with { Gears = gears });
     }
 
@@ -257,8 +269,10 @@ public sealed class Roster
         {
             // A device made for this without a gear yet: here is its gear.
             foreach (var (id, description) in _inputs)
+            {
                 if (Gear.IsKnownDevice(id, description) && gears.All(g => g.Audio.Device != id))
                     gears = [.. gears, SettingsStore.NewGear(gears, id, 0, Music.Instrument.Guitar, null, auto: true) with { Standby = !Wanted(gears) }];
+            }
         }
 
         // Who sits: frozen, the same gears as before; else every gear that is plugged in and in use on its input.
@@ -291,10 +305,13 @@ public sealed class Roster
         {
             var profile = FindProfile(g.Profile) is { } own && seats.All(s => s.Profile.Id != own.Id) ? own : null;
             if (profile is null && !_frozen)
+            {
                 foreach (var id in guestIds)
                     if (FindProfile(id) is { } guest && seats.All(s => s.Profile.Id != id)) { profile = guest; break; }
-            profile ??= _profiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id) && sitting.All(o => o.Profile != p.Id));
-            profile ??= _profiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id));
+            }
+
+            profile ??= AllProfiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id) && sitting.All(o => o.Profile != p.Id));
+            profile ??= AllProfiles.FirstOrDefault(p => seats.All(s => s.Profile.Id != p.Id));
             if (profile is null) { profile = _store.NewProfile(null); created = true; }
             var gear = g.Profile == profile.Id ? g : g with { Profile = profile.Id };
             if (!ReferenceEquals(gear, g)) gears = [.. gears.Select(x => x.Id == gear.Id ? gear : x)];

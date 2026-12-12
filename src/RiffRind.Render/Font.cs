@@ -55,8 +55,11 @@ public sealed unsafe class Font : IDisposable
     internal int SizedFont(int face, int codepoint)
     {
         foreach (var range in Ranges)
+        {
             if ((uint)(codepoint - range.First) < (uint)range.Count)
                 return range.Source switch { Source.Symbols => Faces, Source.Music => -1, _ => face }; // (the 2D UI draws no music)
+        }
+
         return -1;
     }
     /// <summary>The display face of the default fonts.</summary>
@@ -237,8 +240,11 @@ public sealed unsafe class Font : IDisposable
         var glyphs = new StbTrueType.stbtt_packedchar[Ranges[range].Count];
         fixed (byte* data = font)
         fixed (StbTrueType.stbtt_packedchar* g = glyphs)
+        {
             if (StbTrueType.stbtt_PackFontRange(context, data, 0, size, Ranges[range].First, Ranges[range].Count, g) == 0)
                 throw new InvalidOperationException("The font atlas is full.");
+        }
+
         return glyphs;
     }
 

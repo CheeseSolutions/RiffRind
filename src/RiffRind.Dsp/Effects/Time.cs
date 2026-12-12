@@ -211,7 +211,9 @@ internal sealed class Reverb : Effect
     private static void Hadamard8(float[] v)
     {
         for (var h = 1; h < Lines; h *= 2)
+        {
             for (var i = 0; i < Lines; i += 2 * h)
+            {
                 for (var j = i; j < i + h; j++)
                 {
                     var a = v[j];
@@ -219,6 +221,9 @@ internal sealed class Reverb : Effect
                     v[j] = a + b;
                     v[j + h] = a - b;
                 }
+            }
+        }
+
         const float scale = 0.35355339f; // 1/√8
         for (var k = 0; k < Lines; k++) v[k] *= scale;
     }

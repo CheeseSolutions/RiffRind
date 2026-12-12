@@ -42,13 +42,17 @@ public sealed class KeyFingeringTests
     public void No_finger_plays_two_different_keys_in_a_row_in_a_legato_line()
     {
         foreach (var hand in new[] { KeyHand.Left, KeyHand.Right })
+        {
             for (var from = 48; from < 60; from++)
+            {
                 foreach (var steps in new[] { Major, HarmonicMinor })
                 {
                     var fingers = Fingers(Line([.. Scale(from, steps, 2), .. Scale(from, steps, 2).Reverse().Skip(1)]), hand);
                     for (var i = 1; i < fingers.Length; i++) Assert.True(fingers[i] != fingers[i - 1], $"{hand} from {from}: {fingers}");
                     Assert.DoesNotContain('0', fingers);
                 }
+            }
+        }
     }
 
     [Theory]

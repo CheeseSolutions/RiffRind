@@ -1,6 +1,6 @@
-using RiffRind.Songs.Guitar;
 using RiffRind.Play;
 using RiffRind.Songs;
+using RiffRind.Songs.Guitar;
 
 namespace RiffRind.AppCore;
 

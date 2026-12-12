@@ -69,6 +69,7 @@ public sealed class ToneLibrary(string directory)
         Problem? problem = null;
         _user.Clear();
         if (Directory.Exists(directory))
+        {
             foreach (var file in Directory.EnumerateFiles(directory, "*.json").Order(StringComparer.OrdinalIgnoreCase))
             {
                 try
@@ -83,6 +84,8 @@ public sealed class ToneLibrary(string directory)
                     problem = new Problem(ProblemKind.ToneSkipped, e.Message, file);
                 }
             }
+        }
+
         Listed();
         return problem;
     }
