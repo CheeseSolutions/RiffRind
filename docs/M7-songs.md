@@ -16,7 +16,7 @@ Everything RiffRind can play turns into one `Song` (see [ADR 0009](adr/0009-song
 ## Using it
 
 - **Song folders:** `~/Music/RiffRind/Songs` is always scanned, plus a Steam Rocksmith 2014 `dlc` folder if one exists and any folders added under Songs → Song folders.
-- **Keys:** create `~/.config/riffrind/rocksmith-keys.json`:
+- **Keys:** create `~/.config/CheeseHub/RiffRind/rocksmith-keys.json`:
   ```json
   { "psarc": "64 hex digits", "sngPc": "64 hex digits", "sngMac": "64 hex digits (only for Mac files)" }
   ```
@@ -37,7 +37,7 @@ Everything RiffRind can play turns into one `Song` (see [ADR 0009](adr/0009-song
 | `Audio/WemToOgg.cs`, `AudioReader.cs` | Wwise Vorbis → Ogg (ww2ogg port), streaming readers for Ogg, `.wem` and WAV |
 | `Import/AlphaTabImporter.cs` | Guitar Pro, MusicXML, AlphaTex |
 | `Import/Midi.cs`, `Import/Rb3Importer.cs` | MIDI reader, RB3 Pro Guitar/Bass |
-| `Library/SongImporter.cs`, `Library/SongLibrary.cs` | Format detection, background scan, cache `~/.config/riffrind/library.json` |
+| `Library/SongImporter.cs`, `Library/SongLibrary.cs` | Format detection, background scan, cache `~/.config/CheeseHub/RiffRind/library.json` |
 | `src/RiffRind.App/SongsPanel.cs` | The Songs tab |
 | `third_party/ww2ogg/` | Codebook library + license (BSD 3-clause) |
 

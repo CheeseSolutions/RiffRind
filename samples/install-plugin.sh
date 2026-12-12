@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 project="${1:-$here/RiffRind.SamplePlugins}"
 project="$(cd "$project" && pwd)"
 name="$(basename "$project")"
-plugins="${XDG_CONFIG_HOME:-$HOME/.config}/riffrind/plugins"
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/CheeseHub/RiffRind/plugins"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 

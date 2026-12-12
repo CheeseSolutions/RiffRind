@@ -11,7 +11,7 @@ Branch `m4-effects`. Engine ABI v4.
 - **Pedalboard tab** in the app:
   - add (grouped by category), remove, reorder, bypass and edit each block (log sliders, choice combos, toggles);
   - an input selector when there are several inputs;
-  - factory presets (Clean, Crunch, Lead, Fuzz, Ambient) and user presets, one JSON file each in `~/.config/riffrind/presets/`;
+  - factory presets (Clean, Crunch, Lead, Fuzz, Ambient) and user presets, one JSON file each in `~/.config/CheeseHub/RiffRind/presets/`;
   - each input's chain is saved in `settings.json`.
 - **Probe**:
   - `--chain all|<file>|<json>` installs a chain;

@@ -1,13 +1,47 @@
 namespace RiffRind.AppCore;
 
 /// <summary>
-/// Where the app keeps its files. Everything hangs off one configuration folder (~/.config/riffrind on Linux), so a
-/// test or a second setup can run from another one.
+/// Where the app keeps its files. Everything hangs off one configuration folder (~/.config/CheeseHub/RiffRind on
+/// Linux, the suite's place for it), so a test or a second setup can run from another one.
 /// </summary>
 public sealed record AppPaths(string ConfigDirectory)
 {
-    public static AppPaths Default { get; } =
-        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "riffrind"));
+    private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    /// <summary>The suite's configuration folder for RiffRind (%APPDATA%\CheeseHub\RiffRind on Windows).</summary>
+    public static string DefaultConfigDirectory => Path.Combine(AppData, "CheeseHub", "RiffRind");
+
+    public static AppPaths Default { get; } = new(DefaultConfigDirectory);
+
+    /// <summary>
+    /// Moves the folders of the app's old name (Fretbuzz) to the new places, once: a folder moves only when the old
+    /// one exists and the new one doesn't. Only for the default folders: a <c>--config</c> run leaves them alone.
+    /// Returns a line for each folder moved or left behind, for the log.
+    /// </summary>
+    public static IReadOnlyList<string> MoveOldFolders()
+    {
+        var notes = new List<string>();
+        MoveOnce(Path.Combine(AppData, "fretbuzz"), DefaultConfigDirectory, notes);
+        MoveOnce(Path.Combine(MusicRoot, "Fretbuzz"), MusicFolder, notes);
+        return notes;
+    }
+
+    /// <summary>Moves <paramref name="old"/> to <paramref name="target"/> if only the old one exists (see
+    /// <see cref="MoveOldFolders"/>); a move that fails (another drive, no rights) leaves both as they were.</summary>
+    internal static void MoveOnce(string old, string target, List<string> notes)
+    {
+        if (!Directory.Exists(old) || Directory.Exists(target) || File.Exists(target)) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            Directory.Move(old, target);
+            notes.Add($"Moved {old} to {target}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            notes.Add($"Couldn't move {old} to {target}: {e.Message}");
+        }
+    }
 
     /// <summary>Devices, buffer size and everything else that belongs to this computer.</summary>
     public string MachineFile => Path.Combine(ConfigDirectory, "machine.json");
@@ -39,13 +73,14 @@ public sealed record AppPaths(string ConfigDirectory)
     public string NativePluginCache => Path.Combine(ConfigDirectory, "native-plugins.json");
 
     /// <summary>~/Music/RiffRind (the XDG music folder on Linux): recordings, and songs in <see cref="DefaultSongsFolder"/>.</summary>
-    public static string MusicFolder
+    public static string MusicFolder => Path.Combine(MusicRoot, "RiffRind");
+
+    private static string MusicRoot
     {
         get
         {
             var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
-            if (string.IsNullOrEmpty(music)) music = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Music");
-            return Path.Combine(music, "RiffRind");
+            return string.IsNullOrEmpty(music) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Music") : music;
         }
     }
 

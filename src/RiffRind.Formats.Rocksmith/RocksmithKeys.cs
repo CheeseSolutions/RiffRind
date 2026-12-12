@@ -4,7 +4,7 @@ namespace RiffRind.Formats.Rocksmith;
 
 /// <summary>
 /// The AES keys Rocksmith 2014 archives are encrypted with. RiffRind doesn't ship them (PLAN §2): the user puts them in
-/// <c>~/.config/riffrind/rocksmith-keys.json</c> as hex strings:
+/// <c>~/.config/CheeseHub/RiffRind/rocksmith-keys.json</c> as hex strings:
 /// <code>{ "psarc": "64 hex digits", "sngPc": "64 hex digits", "sngMac": "64 hex digits (optional)" }</code>
 /// </summary>
 public sealed record RocksmithKeys(byte[] Psarc, byte[]? SngPc, byte[]? SngMac)
@@ -13,7 +13,7 @@ public sealed record RocksmithKeys(byte[] Psarc, byte[]? SngPc, byte[]? SngMac)
     /// In the app's default configuration folder (the user's application data: $XDG_CONFIG_HOME or ~/.config on Linux,
     /// %APPDATA% on Windows), the same folder <c>AppPaths.Default</c> uses.
     /// </summary>
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "riffrind", "rocksmith-keys.json");
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CheeseHub", "RiffRind", "rocksmith-keys.json");
 
     /// <summary>Reads the key file; on failure <paramref name="error"/> says what's wrong in user terms.</summary>
     public static RocksmithKeys? Load(string path, out string? error)

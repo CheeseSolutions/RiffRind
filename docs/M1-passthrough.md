@@ -11,7 +11,7 @@ Plug in the Real Tone Cable, hear the clean guitar, with the round trip shown an
 | **PipeWire backend** (ADR 0002): `pw_filter` on PipeWire's RT thread; devices found and linked through the registry; relinks a device that disappears and comes back (USB re-enumeration, seen in S1); software latency read from our ports' `Latency` param | `src/RiffRind.Audio.PipeWire` |
 | JACK fallback backend | `src/RiffRind.Audio.Jack` |
 | Engine API, used in-process or through the NativeAOT library (ADR 0001) | `src/RiffRind.Engine`, `src/RiffRind.Engine.Native` |
-| Window: device/channel/buffer selection, gain, meters, health, "switch to a bigger buffer" hint, settings in `~/.config/riffrind/settings.json` (ADR 0003) | `src/RiffRind.App` |
+| Window: device/channel/buffer selection, gain, meters, health, "switch to a bigger buffer" hint, settings in `~/.config/CheeseHub/RiffRind/settings.json` (ADR 0003) | `src/RiffRind.App` |
 | Headless check tool | `tools/RiffRind.Probe` |
 | Offsets of the hand-written PipeWire binding vs. the C headers | `tools/pw-offsets.c` |
 

@@ -27,6 +27,8 @@ if (options.Gallery)
 // The app itself (the options: StartOptions).
 var inProcess = options.InProcess;
 var paths = options.Config is { } folder ? new AppPaths(Path.GetFullPath(folder)) : AppPaths.Default;
+if (options.Config is null)
+    foreach (var note in AppPaths.MoveOldFolders()) Console.Error.WriteLine(note);
 
 // The isolated NativeAOT engine is the default (ADR 0001); in-process is for development and as a fallback.
 string? engineNote = null;

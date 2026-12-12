@@ -46,7 +46,7 @@ setup-folders|folders|
 
 shoot() {
   local out=$ROOT/$1; shift
-  local config=${CONFIG:-~/.config/riffrind} scratch
+  local config=${CONFIG:-~/.config/CheeseHub/RiffRind} scratch
   mkdir -p "$out"
   dotnet build -c "$BUILD" src/RiffRind.App > "$out/build.log" 2>&1 || { grep -E " error " "$out/build.log" | sort -u | head -5; echo "the build failed"; exit 1; }
   while IFS='|' read -r name screen keys; do

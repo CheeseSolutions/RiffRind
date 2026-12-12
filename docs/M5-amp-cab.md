@@ -25,7 +25,7 @@ Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](
 
   Load errors come back from `rr_chain_set` and show in the Pedalboard tab, for example `amp: lstm.nam: NAM architecture "LSTM" is not supported yet`.
 - **Pedalboard UI:**
-  - a **Model / IR picker** that lists the library folders `~/.config/riffrind/models` (.nam) and `~/.config/riffrind/irs` (.wav), recursively;
+  - a **Model / IR picker** that lists the library folders `~/.config/CheeseHub/RiffRind/models` (.nam) and `~/.config/CheeseHub/RiffRind/irs` (.wav), recursively;
   - an **Open folder** button, and a path field for files elsewhere;
   - a **DSP load meter** showing callback p99 as a share of the cycle, plus the peak;
   - a warning when the device doesn't run at 48 kHz while an amp is in the chain;
@@ -62,7 +62,7 @@ The same chain with an A2 capture (Marshall JVM 01) and a TF MARSH 4x12 IR: call
 
 ## How to verify (user)
 
-1. Download one or more **standard** WaveNet captures from TONE3000 into `~/.config/riffrind/models/`, and one or more cab IRs (`.wav`) into `~/.config/riffrind/irs/`. The Open folder buttons create the folders.
+1. Download one or more **standard** WaveNet captures from TONE3000 into `~/.config/CheeseHub/RiffRind/models/`, and one or more cab IRs (`.wav`) into `~/.config/CheeseHub/RiffRind/irs/`. The Open folder buttons create the folders.
 2. Run `scripts/publish-engine.sh` and start the app. On the Pedalboard tab, load the **Amp + cab** template and pick a model and an IR. Play.
 3. Switch models and IRs while playing: you should hear a short dip and no click. Check the DSP meter.
 4. **Compare with NAM.** Tell me which capture you use. Then, ideally, record a short DI clip with the probe's `--record`. I'll render it through NeuralAmpModelerCore's reference `render` tool and through our amp block, and compare the two numerically. You can also compare by ear against the NAM plugin, if you have it.

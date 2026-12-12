@@ -108,7 +108,7 @@ static class Common
 
     public static void Write(string path, (float[] L, float[]? R) signal) => Write(path, signal.L, signal.R);
 
-    /// <summary>A chain as a tone file of the app (copy it into ~/.config/riffrind/tones to play it).</summary>
+    /// <summary>A chain as a tone file of the app (copy it into ~/.config/CheeseHub/RiffRind/tones to play it).</summary>
     public static void WriteTone(string path, string name, IReadOnlyList<Block> chain)
     {
         var blocks = chain.Select((b, i) => new Dictionary<string, object>

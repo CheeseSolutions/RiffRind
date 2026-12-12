@@ -28,7 +28,7 @@ Files that fail to scan are listed under "N plugin file(s) couldn't be loaded". 
 | `src/RiffRind.Hosting/PluginWindow.cs` | Editor windows: X11, Win32 |
 | `src/RiffRind.Engine/NativePluginControl.cs` | The control API's types: `NativePluginRequest` / `NativePluginResponse` (the JSON of `rr_native_request`) |
 | `src/RiffRind.Engine.Core/NativeControl.cs` | Runs a control request against `RiffRind.Hosting`; `NativeBlock.cs` is the chain block |
-| `src/RiffRind.Plugins/Native/NativePluginCatalog.cs` | Folder scan in child processes, cache `~/.config/riffrind/native-plugins.json` |
+| `src/RiffRind.Plugins/Native/NativePluginCatalog.cs` | Folder scan in child processes, cache `~/.config/CheeseHub/RiffRind/native-plugins.json` |
 | `src/RiffRind.Plugins/Native/NativeHost.cs` | Blocks ↔ instances, activation at the device rate, state saving |
 | `tests/plugins/` | C test plugins (CLAP, VST3) built with gcc by the test project |
 | `third_party/` | CLAP headers (MIT), VST3 C API header (BSD-3) |
