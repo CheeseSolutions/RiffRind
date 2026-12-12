@@ -7,6 +7,7 @@
 
   <!-- cheese:badges -->
   [![CI](https://img.shields.io/github/actions/workflow/status/CheeseSolutions/RiffRind/ci.yml?branch=main&label=CI)](https://github.com/CheeseSolutions/RiffRind/actions/workflows/ci.yml)
+  [![Latest release](https://img.shields.io/github/v/release/CheeseSolutions/RiffRind?label=release)](https://github.com/CheeseSolutions/RiffRind/releases/latest)
   [![Nightly](https://img.shields.io/github/v/release/CheeseSolutions/RiffRind?include_prereleases&label=nightly)](https://github.com/CheeseSolutions/RiffRind/releases)
   [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
   ![Platforms: Linux | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey)
@@ -35,7 +36,12 @@ Not yet.
 
 ## Install
 <!-- cheese:install -->
-Not yet: there are no releases. Build from source (see [Development](#development)).
+**[Download the latest release](https://github.com/CheeseSolutions/RiffRind/releases/latest)**
+
+| OS | Recommended | Also available |
+|---|---|---|
+| Windows | Setup.exe (per user, no admin) | Portable zip. winget: not yet |
+| Linux | AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`riffrind`), .deb, .rpm, tar.gz. Flatpak and AUR: not yet |
 
 Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/RiffRind/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->
