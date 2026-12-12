@@ -35,5 +35,7 @@
     <ProjectReference Include="../RiffRind.Songs/RiffRind.Songs.csproj" />
     <!-- The song formats the app offers. -->
     <ProjectReference Include="../RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <!-- Velopack's install/update/uninstall hooks (Program.cs); the update banner comes with P4 (CheeseHub). -->
+    <PackageReference Include="CheeseSolutions.Updater.Velopack" />
   </ItemGroup>
 </Project>
