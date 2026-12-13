@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- Light and High contrast looks join the dark one: pick one under Settings › Display › Colours, or let RiffRind follow your system's light or dark setting.
+
+  Pedals, amps and their knobs look the same in every theme. The highway and the keyboard stay a dark stage; High contrast makes their lines, words and string colours brighter. The tab and the sheet music follow the theme: dark ink on light paper in Light, bright ink on black in High contrast.
+
+- RiffRind draws its own window frame: minimize, maximize and close sit in the page's header, which also moves the window; double-click it to maximize.
+
+  Double-clicking the header to maximize works on Windows and in Wayland sessions on Linux, but not in X11 sessions; the maximize button works everywhere.
+
+### Changed
+- The app icon fills its canvas, so it looks as large as the other CheeseSolutions apps' icons.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added
