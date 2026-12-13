@@ -1,4 +1,5 @@
 using System.Numerics;
+using CheeseSolutions.Theme;
 using RiffRind.App.Screens;
 using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
@@ -51,10 +52,10 @@ internal static class AppWindow
         var startScreen = options.Screen;
         if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
             throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
-        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id));
+        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id), framed: true);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Gui(font);
+        var ui = new Gui(font) { Frame = new WindowFrame(window, stills: options.Stills is not null) };
         ui.Strings.Add(Texts.English);
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
@@ -70,6 +71,15 @@ internal static class AppWindow
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
         var art = new AlbumArt(app.Songs, app.Settings.Paths.ArtDirectory, window.Renderer) { Immediate = options.TakesPictures };
         var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
+        // The colours: the start option (screenshots), else the setting; System follows the desktop as it changes.
+        PaletteVariant Variant() => options.Variant ?? app.Settings.Machine.ColorScheme switch
+        {
+            ColorScheme.Dark => PaletteVariant.Dark,
+            ColorScheme.Light => PaletteVariant.Light,
+            ColorScheme.HighContrast => PaletteVariant.HighContrast,
+            _ => Theme.SystemVariant(window.SystemPrefersDark),
+        };
+        themes.Basis = Theme.For(Variant());
         themes.Update(app.Settings.Machine.Theme, 0);
         ui.Theme = themes.Current;
         var updates = new AppUpdates(app.Settings, options.CannedUpdate is { } canned ? AppUpdates.Canned(canned) : null);
@@ -239,6 +249,7 @@ internal static class AppWindow
             foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             // The theme is live: another one chosen, or its file saved, shows in this frame.
+            themes.Basis = Theme.For(Variant());
             if (themes.Update(app.Settings.Machine.Theme, dt) || !ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = themes.Current with { Strings = palette };
             updates.Tick();
             if (updates.NoteIsNew && updates.LastNote is { } note)

@@ -17,8 +17,13 @@ namespace RiffRind.Views.Keyboard;
 /// </summary>
 public sealed class StaffView : IChartView
 {
-    private static readonly Vector4 Ink = ViewColors.Text, Dim = ViewColors.Dim, Mark = ViewColors.Mark,
-        Line = new(0.5f, 0.5f, 0.58f, 1);
+    /// <summary>The colours it draws in: the theme's paper (<see cref="ViewPalette"/>).</summary>
+    public ViewPalette Colors { get; set; } = ViewPalette.Stage;
+
+    private Vector4 Ink => Colors.Text;
+    private Vector4 Dim => Colors.Dim;
+    private Vector4 Mark => Colors.Mark;
+    private Vector4 Line => Colors.StaffLine;
 
     // The grand staff's height in staff spaces: the section and chord lanes, the treble staff, the room between the
     // staves (middle C's ledger line and a little more each side), the bass staff and a margin under it.
@@ -35,7 +40,7 @@ public sealed class StaffView : IChartView
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[16];
-    private readonly Vector4 _bg = new(ViewColors.Background, 1);
+    private Vector4 Paper => new(Colors.Background, 1);
     private readonly (int Place, float X)[] _accidentals = new (int, float)[16];
 
     // Layout of the current frame (pixels).
@@ -55,7 +60,7 @@ public sealed class StaffView : IChartView
 
     public void Draw(RenderTarget target, int width, int height, Chart chart, double time)
     {
-        target.Begin(width, height, ViewColors.Background);
+        target.Begin(width, height, Colors.Background);
         var staves = KeyStaves.Of(chart);
         Layout(width, height, staves, chart, time);
         DrawLines();
@@ -68,7 +73,7 @@ public sealed class StaffView : IChartView
             DrawStaff(chart, staves.Bass, _bassBottom);
         }
         DrawGutter(chart, staves);
-        _shapes.Line(_axis.NowX, Top(_trebleBottom) - _space * 2, _axis.NowX, _bassBottom + _space * 2, 2, ScrollAxis.NowLine);
+        _shapes.Line(_axis.NowX, Top(_trebleBottom) - _space * 2, _axis.NowX, _bassBottom + _space * 2, 2, Colors.NowLine);
         _shapes.Flush(width, height);
         _text.Flush(width, height);
         target.End();
@@ -155,7 +160,7 @@ public sealed class StaffView : IChartView
 
     private void DrawGutter(Chart chart, KeyStaves staves)
     {
-        _shapes.Rect(0, 0, _left, _height, _bg);
+        _shapes.Rect(0, 0, _left, _height, Paper);
         var top = Top(_trebleBottom);
         // The brace, from the treble staff's top line to the bass staff's bottom line (a brace is an em high).
         var span = _bassBottom - top;
@@ -387,19 +392,19 @@ public sealed class StaffView : IChartView
             // Ledger lines out to the note.
             for (var p = Staff.BottomLine - 2; p >= note.Place; p -= 2) _shapes.Rect(hx - _space * 0.4f, Y(p, bottom) - ledger / 2, headWidth + _space * 0.8f, ledger, Fade(Line, past));
             for (var p = Staff.TopLine + 2; p <= note.Place; p += 2) _shapes.Rect(hx - _space * 0.4f, Y(p, bottom) - ledger / 2, headWidth + _space * 0.8f, ledger, Fade(Line, past));
-            var color = Fade(Options.NoteColor(HandIndex(hands[note.Sound])), past);
+            var color = Fade(Colors.Ink(Options.NoteColor(HandIndex(hands[note.Sound]))), past);
             var look = NoteLook.Of(Results, chart, note.Sound, _axis.Now);
             if (look.Judged)
             {
-                color = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
+                color = look.State == NoteState.Hit ? Colors.Hit : Colors.Miss;
             }
             else if (look.Expected)
             {
                 // The note to play while the song waits for it: a bright box around it (a wrong attack makes it flare).
-                var frame = Vector4.Lerp(new Vector4(1, 1, 1, 0.9f), ViewColors.Wrong, look.Wrong);
+                var frame = Vector4.Lerp(Colors.Strong with { W = 0.9f }, Colors.Wrong, look.Wrong);
                 var pad = _space * (0.25f + 0.2f * look.Wrong);
                 _shapes.Rect(hx - pad, y - _space / 2 - pad, headWidth + 2 * pad, _space + 2 * pad, frame);
-                _shapes.Rect(hx - pad * 0.4f, y - _space / 2 - pad * 0.4f, headWidth + pad * 0.8f, _space + pad * 0.8f, _bg);
+                _shapes.Rect(hx - pad * 0.4f, y - _space / 2 - pad * 0.4f, headWidth + pad * 0.8f, _space + pad * 0.8f, Paper);
             }
             _text.Music(head, hx, y, _em, color);
             // A dot in the space (a note on a line has it in the space above), right of every head.

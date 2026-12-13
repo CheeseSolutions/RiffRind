@@ -94,9 +94,10 @@ public sealed partial class Gui
         value = next;
 
         var small = Theme.SmallSize * 1.3f;
-        var dim = Disabled ? Theme.TextDisabled : Theme.Text;
+        // (Lettering on the enclosure: the gear's own, the same in every variant.)
+        var dim = Disabled ? Theme.TextDisabled : Theme.GearText;
         TextIn(new RectF(rect.X, rect.Y + 2, rect.W, small), Visible(label), grabbed ? Theme.Accent : dim, TextStyle.Small, Align.Center);
-        TextIn(new RectF(rect.X, rect.Bottom - small - 2, rect.W, small), text, Disabled ? Theme.TextDisabled : Theme.Text with { W = 0.8f }, TextStyle.Small, Align.Center);
+        TextIn(new RectF(rect.X, rect.Bottom - small - 2, rect.W, small), text, Disabled ? Theme.TextDisabled : Theme.GearText with { W = 0.8f }, TextStyle.Small, Align.Center);
         var d = Math.Max(12, Math.Min(rect.W - 22, rect.H - 2 * small - 14));
         var cx = rect.CenterX;
         var cy = rect.Y + 2 + small + 6 + d / 2;
@@ -164,7 +165,7 @@ public sealed partial class Gui
             changed = true;
         }
         var small = Theme.SmallSize * 1.3f;
-        TextIn(new RectF(rect.X, rect.Y + 2, rect.W, small), Visible(label), Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Small, Align.Center);
+        TextIn(new RectF(rect.X, rect.Y + 2, rect.W, small), Visible(label), Disabled ? Theme.TextDisabled : Theme.GearText, TextStyle.Small, Align.Center);
         var window = new RectF(rect.X + 6, rect.Y + small + 6, rect.W - 12, Math.Max(16, rect.H - small - 20));
         Draw.Rect(Px(window), i.Hovered || (i.Focused && FocusVisible) ? Theme.ReadoutLit : Theme.Readout, 4 * Unit);
         if (index >= 0 && index < count)
@@ -173,7 +174,7 @@ public sealed partial class Gui
         {
             const float spacing = 8;
             var x0 = rect.CenterX - (count - 1) * spacing / 2;
-            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.Text : Theme.GearShade);
+            for (var k = 0; k < count; k++) Dot(x0 + k * spacing, rect.Bottom - 6, k == index ? 4 : 2.5f, k == index ? Theme.GearText : Theme.GearShade);
         }
         FocusMark(rect, i);
         return changed;

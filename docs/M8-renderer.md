@@ -38,7 +38,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - `RenderTarget` (MSAA FBO), `KeyTimes`.
 - **RiffRind.Views:**
   - `ChartData`, built once per track: sorted notes, chord frames, hand positions (`HandAt`: the chart's anchors, or the planned fingering's positions where the format has none, so a Guitar Pro chart's open strings are drawn at the hand like a Rocksmith chart's), rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
-  - `HighwayView`, `TabView` (plain and technical), `ViewColors`, `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `docs/cleanup-2.md`).
+  - `HighwayView`, `TabView` (plain and technical), `ViewPalette` (was `ViewColors`; one per theme since D10), `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `docs/cleanup-2.md`).
   - Nothing allocates per frame; draw time is about 1 ms.
 - **RiffRind.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.
 - **RiffRind.Analysis.Timing:** `OnsetDetector` (strums, jump over the recent level, works over ringing chords), `TapAligner` (median offset and spread).

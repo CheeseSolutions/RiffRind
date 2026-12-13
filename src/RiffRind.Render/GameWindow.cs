@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using SDL;
 using Silk.NET.OpenGL;
 using static SDL.SDL3;
@@ -33,8 +35,10 @@ public sealed unsafe class GameWindow : IDisposable
     /// <param name="hidden">Never shown: a graphics context for drawing into <see cref="RenderTarget"/>s (tools).</param>
     /// <param name="app">The app's name, version and id (io.github.CheeseSolutions.RiffRind): the Wayland app id and
     /// the X11 WM_CLASS, which match the desktop file, so the desktop shows the app's icon and name.</param>
+    /// <param name="framed">Borderless: the app draws its own frame (the window's buttons in its header); dragging
+    /// <see cref="Regions"/> moves the window and its edges resize it.</param>
     public GameWindow(string title, int width, int height, bool vsync = true, int samples = 0, bool hidden = false,
-        (string Name, string Version, string Id)? app = null)
+        (string Name, string Version, string Id)? app = null, bool framed = false)
     {
         if (app is { } meta) SDL_SetAppMetadata(meta.Name, meta.Version, meta.Id);
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException($"SDL_Init: {SDL_GetError()}");
@@ -50,8 +54,15 @@ public sealed unsafe class GameWindow : IDisposable
         }
         _window = SDL_CreateWindow(title, width, height,
             SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIGH_PIXEL_DENSITY
-            | (hidden ? SDL_WindowFlags.SDL_WINDOW_HIDDEN : 0));
+            | (hidden ? SDL_WindowFlags.SDL_WINDOW_HIDDEN : 0) | (framed ? SDL_WindowFlags.SDL_WINDOW_BORDERLESS : 0));
         if (_window is null) throw new InvalidOperationException($"SDL_CreateWindow: {SDL_GetError()}");
+        if (framed)
+        {
+            Framed = true;
+            _self = GCHandle.Alloc(this);
+            // (Without a hit test the window could be neither moved nor resized: it is only logged.)
+            if (!SDL_SetWindowHitTest(_window, &HitTest, GCHandle.ToIntPtr(_self))) Console.Error.WriteLine($"SDL_SetWindowHitTest: {SDL_GetError()}");
+        }
         _context = SDL_GL_CreateContext(_window);
         if (_context is null) throw new InvalidOperationException($"SDL_GL_CreateContext: {SDL_GetError()}");
         SDL_GL_MakeCurrent(_window, _context);
@@ -62,6 +73,88 @@ public sealed unsafe class GameWindow : IDisposable
 
     public bool CloseRequested { get; private set; }
 
+    /// <summary>Borderless, with the app's own frame (see the constructor).</summary>
+    public bool Framed { get; }
+    /// <summary>Where dragging moves a framed window, in window units; the UI fills it every frame.</summary>
+    public FrameRegions Regions { get; } = new();
+    /// <summary>How far in from a framed window's edge a press resizes it, in window units.</summary>
+    public const int ResizeEdge = 6;
+    private GCHandle _self;
+
+    public bool Maximized => (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0;
+    public void Minimize() => SDL_MinimizeWindow(_window);
+    public void ToggleMaximize()
+    {
+        if (Maximized) SDL_RestoreWindow(_window);
+        else SDL_MaximizeWindow(_window);
+    }
+    private const ulong DoubleClickNs = 400_000_000;
+    /// <summary>How long the compositor may hold the pointer for a click (not a move) on the handle.</summary>
+    private const ulong ClickHoldNs = 700_000_000;
+    private bool _toggleMaximize;
+    /// <summary>When the pointer last left the window, when the hit test was last asked and where, when a click on the handle ended.</summary>
+    private ulong _pointerLeftAt, _lastTestAt, _handleClickedAt;
+    private int _lastTestX, _lastTestY;
+
+    /// <summary>
+    /// A double-click on <see cref="Regions"/> maximizes (or restores) the window. A press there starts the
+    /// compositor's move, and the compositor keeps both press and release: the app sees neither. What it does see is
+    /// the pointer leave as the move starts and come back as it ends, the hit test then asked again at the very spot
+    /// it was last asked (it didn't move): that was a click on the handle. For a moment after it the spot is no
+    /// handle, so a second press there reaches the app, and that is the double-click (<see cref="WatchPress"/>).
+    /// Windows does it itself: the band is its caption.
+    /// </summary>
+    private bool ClickedHandleJustNow(int x, int y)
+    {
+        var now = SDL_GetTicksNS();
+        var back = _pointerLeftAt > _lastTestAt && now - _pointerLeftAt < ClickHoldNs && x == _lastTestX && y == _lastTestY;
+        (_lastTestAt, _lastTestX, _lastTestY) = (now, x, y);
+        if (back) _handleClickedAt = now;
+        return _handleClickedAt != 0 && now - _handleClickedAt < DoubleClickNs;
+    }
+
+    /// <summary>The second press of a double-click on the handle (see <see cref="ClickedHandleJustNow"/>).</summary>
+    private void WatchPress(in SDL_MouseButtonEvent b)
+    {
+        var now = SDL_GetTicksNS();
+        var second = _handleClickedAt != 0 && now - _handleClickedAt < DoubleClickNs && Regions.Drags(b.x, b.y);
+        if (!second) return;
+        _handleClickedAt = 0;
+        _toggleMaximize = true;
+    }
+
+    /// <summary>As if the window's close button was pressed: <see cref="Pump"/> returns false from now on.</summary>
+    public void RequestClose() => CloseRequested = true;
+
+    /// <summary>
+    /// Asked by SDL as the pointer is pressed (on the main thread, while events are pumped): the edges resize a framed
+    /// window that is neither maximized nor fullscreen, <see cref="Regions"/> moves it, the rest is the app's.
+    /// </summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static SDL_HitTestResult HitTest(SDL_Window* window, SDL_Point* point, IntPtr data)
+    {
+        if (GCHandle.FromIntPtr(data).Target is not GameWindow self) return SDL_HitTestResult.SDL_HITTEST_NORMAL;
+        var flags = SDL_GetWindowFlags(window);
+        var (x, y) = (point->x, point->y);
+        if ((flags & (SDL_WindowFlags.SDL_WINDOW_FULLSCREEN | SDL_WindowFlags.SDL_WINDOW_MAXIMIZED)) == 0)
+        {
+            int w, h;
+            SDL_GetWindowSize(window, &w, &h);
+            var (left, right, top, bottom) = (x < ResizeEdge, x >= w - ResizeEdge, y < ResizeEdge, y >= h - ResizeEdge);
+            if (top && left) return SDL_HitTestResult.SDL_HITTEST_RESIZE_TOPLEFT;
+            if (top && right) return SDL_HitTestResult.SDL_HITTEST_RESIZE_TOPRIGHT;
+            if (bottom && left) return SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOMLEFT;
+            if (bottom && right) return SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+            if (top) return SDL_HitTestResult.SDL_HITTEST_RESIZE_TOP;
+            if (bottom) return SDL_HitTestResult.SDL_HITTEST_RESIZE_BOTTOM;
+            if (left) return SDL_HitTestResult.SDL_HITTEST_RESIZE_LEFT;
+            if (right) return SDL_HitTestResult.SDL_HITTEST_RESIZE_RIGHT;
+        }
+        if ((flags & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0 && self.Regions.Drags(x, y))
+            return !OperatingSystem.IsWindows() && self.ClickedHandleJustNow(x, y) ? SDL_HitTestResult.SDL_HITTEST_NORMAL : SDL_HitTestResult.SDL_HITTEST_DRAGGABLE;
+        return SDL_HitTestResult.SDL_HITTEST_NORMAL;
+    }
+
     /// <summary>Handles all pending events; false once the window should close.</summary>
     public bool Pump(IWindowEvents? handler)
     {
@@ -70,7 +163,14 @@ public sealed unsafe class GameWindow : IDisposable
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_QUIT or SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED) CloseRequested = true;
+            if (Framed && type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) WatchPress(e.button);
+            if (Framed && type == SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE) _pointerLeftAt = SDL_GetTicksNS();
             if (handler is not null) Translate(e, handler);
+        }
+        if (_toggleMaximize)
+        {
+            _toggleMaximize = false;
+            ToggleMaximize();
         }
         return !CloseRequested;
     }
@@ -281,6 +381,14 @@ public sealed unsafe class GameWindow : IDisposable
         set { _vsync = value; SDL_GL_SetSwapInterval(value ? 1 : 0); }
     }
 
+    /// <summary>The desktop's light or dark preference: true for dark, false for light, null when it says neither.</summary>
+    public bool? SystemPrefersDark => SDL_GetSystemTheme() switch
+    {
+        SDL_SystemTheme.SDL_SYSTEM_THEME_DARK => true,
+        SDL_SystemTheme.SDL_SYSTEM_THEME_LIGHT => false,
+        _ => null,
+    };
+
     public bool Fullscreen
     {
         get => (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) != 0;
@@ -305,6 +413,7 @@ public sealed unsafe class GameWindow : IDisposable
     {
         SDL_GL_DestroyContext(_context);
         SDL_DestroyWindow(_window);
+        if (_self.IsAllocated) _self.Free();
         SDL_Quit();
     }
 }

@@ -92,18 +92,18 @@ public sealed partial class HighwayView
                 var (rest, pushed) = ((p0 + p1) / 2, (pushed0 + pushed1) / 2);
                 // (Paper-thin: translucent boxes blend their end faces into a ladder of stripes.)
                 // The rail where the bar rests, the band from it to where the bar is, and the band's edge.
-                _translucent.Add(rest, new Vector3(BarLineRail, 0.0005f, half), ViewColors.Bar with { W = BarLineRailShown * shown });
+                _translucent.Add(rest, new Vector3(BarLineRail, 0.0005f, half), Colors.Bar with { W = BarLineRailShown * shown });
                 if (MathF.Abs(pushed) > 1e-3f)
-                    _translucent.Add(rest with { X = rest.X + pushed / 2 }, new Vector3(MathF.Abs(pushed) / 2, 0.0005f, half), ViewColors.Bar with { W = BarLineFill * shown }, skew / 2);
+                    _translucent.Add(rest with { X = rest.X + pushed / 2 }, new Vector3(MathF.Abs(pushed) / 2, 0.0005f, half), Colors.Bar with { W = BarLineFill * shown }, skew / 2);
                 var width = BarLineEdge * MathF.Min(2.5f, MathF.Sqrt(1 + skew * skew));
-                _translucent.Add(rest with { X = rest.X + pushed, Y = rest.Y + 0.004f }, new Vector3(width, 0.0005f, half), ViewColors.Bar with { W = shown }, skew, glow: 0.15f);
+                _translucent.Add(rest with { X = rest.X + pushed, Y = rest.Y + 0.004f }, new Vector3(width, 0.0005f, half), Colors.Bar with { W = shown }, skew, glow: 0.15f);
                 (t0, p0, pushed0) = (t1, p1, pushed1);
             }
             // Where the bar is now.
             if (start <= time)
             {
                 var now = BarLinePoint(fret, time, time, out var pushed);
-                _translucent.Add(now with { X = now.X + pushed, Y = now.Y + 0.03f }, new Vector3(BarLineKnob, 0.03f, 0.05f), ViewColors.Bar with { W = Shown(time) }, glow: 0.3f);
+                _translucent.Add(now with { X = now.X + pushed, Y = now.Y + 0.03f }, new Vector3(BarLineKnob, 0.03f, 0.05f), Colors.Bar with { W = Shown(time) }, glow: 0.3f);
             }
         }
         // How far each use goes, in steps, at its deepest.
@@ -118,7 +118,7 @@ public sealed partial class HighwayView
             var p = BarLinePoint(_barSpans[span].Fret, at, time, out var pushed);
             if (!Project(p with { X = p.X + pushed, Y = p.Y + 0.25f }, out var screen, out var scale)) continue;
             var px = Math.Clamp(22 * scale, 11, 34) * _textScale;
-            _text.AddCentered(amount, screen.X, screen.Y, px, ViewColors.Bar, face: 1);
+            _text.AddCentered(amount, screen.X, screen.Y, px, Colors.Bar, face: 1);
         }
     }
 }

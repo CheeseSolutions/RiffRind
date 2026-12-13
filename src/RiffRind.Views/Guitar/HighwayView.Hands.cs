@@ -619,7 +619,7 @@ public sealed partial class HighwayView
             // Where the heel lies, a pale band over the strings it stops.
             var heelX = heel.X;
             float top = RowHeight(-0.3f, n, heelX), bottom = RowHeight(n - 0.7f, n, heelX);
-            var color = ViewColors.PalmMute with { W = ViewColors.PalmMute.W * mute * _handPresence };
+            var color = Colors.PalmMute with { W = Colors.PalmMute.W * mute * _handPresence };
             _handMarks.Add(new Vector3(heelX, top, LineZ(heelX, top) + _face * 0.03f), 0.05f, new Vector3(heelX, bottom, LineZ(heelX, bottom) + _face * 0.03f), 0.05f, color);
         }
 

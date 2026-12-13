@@ -20,6 +20,8 @@ internal sealed class SettingsScreen : IScreen
     private readonly AudioSection _audio;
     private readonly Panels.FolderRow _folder;
     private readonly string[] _modes;
+    /// <summary>In <see cref="ColorScheme"/> order.</summary>
+    private readonly string[] _schemes;
     private IReadOnlyList<string>? _themesOf;
     private string[] _themeNames = [];
     private string _plugins = "";
@@ -31,6 +33,7 @@ internal sealed class SettingsScreen : IScreen
         _audio = new AudioSection(shell) { TestOnChange = true };
         _folder = new Panels.FolderRow(shell, shell.T("record.folder"), shell.T("record.folder.browse"));
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
+        _schemes = [shell.T("settings.colors.system"), shell.T("settings.colors.dark"), shell.T("settings.colors.light"), shell.T("settings.colors.highcontrast")];
     }
 
     private AppHost App => _shell.App;
@@ -91,6 +94,8 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Choice(T("settings.scale"), ref scale, ScaleNames)) Now(Stored with { UiScale = Scales[scale] });
         var fullscreen = m.Fullscreen;
         if (ui.Toggle(T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
+        var scheme = (int)m.ColorScheme;
+        if (ui.Choice(T("settings.colors"), ref scheme, _schemes)) Now(Stored with { ColorScheme = (ColorScheme)scheme });
         DrawTheme(ui, m);
         ui.EndGroup();
     }

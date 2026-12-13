@@ -230,7 +230,7 @@ public sealed partial class HighwayView
         if (alpha <= 0.01f || wide.LengthSquared() < 1e-8f) return;
         wide = Vector3.Normalize(wide);
         float length = 32 * scale, half = 13.5f * scale, edge = 0.7f * scale;
-        Vector4 fill = ViewColors.Pick with { W = ViewColors.Pick.W * alpha }, line = ViewColors.PickEdge with { W = ViewColors.PickEdge.W * alpha };
+        Vector4 fill = Colors.Pick with { W = Colors.Pick.W * alpha }, line = Colors.PickEdge with { W = Colors.PickEdge.W * alpha };
         var before = _pick;
         // Around the outline: up one side, over the far edge, down the other, back to the point.
         var outline = PickOutline;

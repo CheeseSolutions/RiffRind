@@ -56,6 +56,8 @@ internal sealed class KeyboardViewsPanel : IPartViews
 
     public void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear)
     {
+        _view.Colors = ViewPalettes.Stage(ui.Theme.Variant);
+        _staff.Colors = ViewPalettes.Paper(ui.Theme.Variant);
         Apply(profile.View, profile.Hand, gear);
         var staffHeight = profile.View.Keyboard.Mode switch
         {

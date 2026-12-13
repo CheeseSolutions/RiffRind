@@ -22,7 +22,14 @@ public sealed class ThemeLibrary(string folder)
     private bool _started;
 
     public string Folder { get; } = folder;
-    /// <summary>The chosen theme, with the standard string colours.</summary>
+    /// <summary>The built-in look a theme file is read over: the variant's theme (Dark, Light or High contrast).</summary>
+    public Theme Basis
+    {
+        get => _basis;
+        set { if (!ReferenceEquals(value, _basis)) { _basis = value; _started = false; } }
+    }
+    private Theme _basis = Theme.Dark;
+    /// <summary>The chosen theme over <see cref="Basis"/>, with the standard string colours.</summary>
     public Theme Current { get; private set; } = Theme.Dark;
     /// <summary>The files' names without ".json", in order; the built-in theme is not among them.</summary>
     public IReadOnlyList<string> Names => _names;
@@ -56,9 +63,9 @@ public sealed class ThemeLibrary(string folder)
         _chosen = chosen;
         _read = written;
         _problems.Clear();
-        Current = Theme.Dark;
+        Current = _basis;
         if (chosen == BuiltIn) return true;
-        try { Current = ThemeFile.Read(File.ReadAllText(FileOf(chosen)), Theme.Dark, _problems); }
+        try { Current = ThemeFile.Read(File.ReadAllText(FileOf(chosen)), _basis, _problems); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _problems.Add(e.Message); }
         return true;
     }

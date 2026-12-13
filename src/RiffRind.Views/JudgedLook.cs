@@ -16,12 +16,12 @@ internal static class JudgedLook
     {
         var fade = (1 - k) * (1 - k);
         Patch(light, at, half * (1.5f + 2.4f * k), 0.07f + 0.04f * k, color with { W = 0.9f * fade }, standing, slope, Surfaces.Soft());
-        var ring = Vector4.Lerp(Vector4.One, ViewColors.Hit, MathF.Min(1, k * 3)) with { W = 0.85f * fade };
+        var ring = Vector4.Lerp(Vector4.One, ViewPalette.Stage.Hit, MathF.Min(1, k * 3)) with { W = 0.85f * fade };
         Patch(light, at, half * 1.05f + 0.1f + 0.5f * k, 0.16f + 0.5f * k, ring, standing, slope, Surfaces.Soft(feather: 0.2f, round: 1, ring: 0.2f * (1 - 0.6f * k)));
     }
 
     public static void Miss(BoxBatch light, Vector3 at, float half, float k, bool standing, float slope = 0) =>
-        Patch(light, at, half * (1.3f + 0.4f * k), 0.05f, ViewColors.Miss with { W = 0.9f * (1 - k) * (1 - k) }, standing, slope, Surfaces.Soft());
+        Patch(light, at, half * (1.3f + 0.4f * k), 0.05f, ViewPalette.Stage.Miss with { W = 0.9f * (1 - k) * (1 - k) }, standing, slope, Surfaces.Soft());
 
     /// <summary>Light falling on the floor around <paramref name="at"/> from what happened above it.</summary>
     public static void Pool(BoxBatch light, Vector3 at, float halfX, float halfZ, Vector4 color) =>

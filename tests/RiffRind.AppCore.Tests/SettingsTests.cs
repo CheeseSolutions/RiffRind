@@ -402,6 +402,17 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Colours_follow_the_system_until_chosen_and_a_bad_value_is_repaired()
+    {
+        Assert.Equal(ColorScheme.System, new SettingsStore(_paths).Machine.ColorScheme);
+        Directory.CreateDirectory(Path.GetDirectoryName(_paths.MachineFile)!);
+        File.WriteAllText(_paths.MachineFile, """{ "ColorScheme": "HighContrast" }""");
+        Assert.Equal(ColorScheme.HighContrast, new SettingsStore(_paths).Machine.ColorScheme);
+        File.WriteAllText(_paths.MachineFile, """{ "ColorScheme": 9 }""");
+        Assert.Equal(ColorScheme.System, new SettingsStore(_paths).Machine.ColorScheme);
+    }
+
+    [Fact]
     public void The_engine_configuration_follows_the_seats()
     {
         var store = new SettingsStore(_paths);

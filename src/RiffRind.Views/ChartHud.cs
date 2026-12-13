@@ -17,7 +17,10 @@ internal sealed class ChartHud(TextBatch text)
     private const float FirstLine = 58, LineHeight = 28;
     /// <summary>How long the latest verdict's word shows above the now line.</summary>
     public const double VerdictWord = 0.6;
-    private static readonly Vector4 DimText = ViewColors.HudDim;
+    /// <summary>The colours it draws in: its view's.</summary>
+    public ViewPalette Colors { get; set; } = ViewPalette.Stage;
+
+    private Vector4 DimText => Colors.HudDim;
 
     private readonly char[] _buffer = new char[128];
     private string[] _phraseDetails = [];
@@ -58,7 +61,7 @@ internal sealed class ChartHud(TextBatch text)
     /// <summary>A line naming what is played (a chord picked note by note); returns the next line's y.</summary>
     private float Named(ReadOnlySpan<char> name, int width, float y, float s)
     {
-        text.AddCentered(name, width / 2f, y, 20 * s, ViewColors.Bend, face: 1, edge: true);
+        text.AddCentered(name, width / 2f, y, 20 * s, Colors.Bend, face: 1, edge: true);
         return y + LineHeight * s;
     }
 
@@ -69,7 +72,7 @@ internal sealed class ChartHud(TextBatch text)
         var gap = 8 * s;
         var nameWidth = text.Font.Width(name, size, 1);
         var x = width / 2f - (nameWidth + gap + text.Font.Width(detail, size * 0.85f)) / 2;
-        text.Add(name, x, y - size * 0.62f, size, ViewColors.Bend, face: 1, edge: true);
+        text.Add(name, x, y - size * 0.62f, size, Colors.Bend, face: 1, edge: true);
         text.Add(detail, x + nameWidth + gap, y - size * 0.85f * 0.62f, size * 0.85f, DimText, edge: true);
         return y + LineHeight * s;
     }
@@ -112,12 +115,12 @@ internal sealed class ChartHud(TextBatch text)
     {
         if (r.Judged <= 0) return;
         if (_buffer.AsSpan().TryWrite($"{r.Streak}", out var n))
-            text.Add(_buffer.AsSpan(0, n), 16 * s, 40 * s, 48 * s, r.Streak > 0 ? ViewColors.Hit : DimText, face: 1, edge: true);
+            text.Add(_buffer.AsSpan(0, n), 16 * s, 40 * s, 48 * s, r.Streak > 0 ? Colors.Hit : DimText, face: 1, edge: true);
         var w = text.Font.Width(_buffer.AsSpan(0, n), 48 * s, 1);
         Span<char> percent = stackalloc char[16], notes = stackalloc char[16];
         if (!(100 * r.Accuracy).TryFormat(percent, out var p, "0", System.Globalization.CultureInfo.InvariantCulture) || !r.Judged.TryFormat(notes, out var j)) return;
         var m = ViewTexts.Fill(_buffer, texts.Score, "percent", percent[..p], "notes", notes[..j]);
-        text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, ViewColors.HudScore, edge: true);
+        text.Add(_buffer.AsSpan(0, m), 24 * s + w, 62 * s, 20 * s, Colors.HudScore, edge: true);
     }
 
     /// <summary>The latest verdict's word rising from <paramref name="at"/> (pixels): a miss, or how early or late a hit was.</summary>
@@ -129,14 +132,14 @@ internal sealed class ChartHud(TextBatch text)
         var rise = (float)ago * 40 * s;
         if (!r.LastHit)
         {
-            text.AddCentered(texts.Miss, at.X, at.Y - rise, 30 * s, ViewColors.Miss with { W = alpha }, face: 1, edge: true);
+            text.AddCentered(texts.Miss, at.X, at.Y - rise, 30 * s, Colors.Miss with { W = alpha }, face: 1, edge: true);
         }
         else if (Math.Abs(r.LastTiming) >= NoteResults.OnTime)
         {
             Span<char> ms = stackalloc char[16];
             var n = (Math.Abs(r.LastTiming) * 1000).TryFormat(ms, out var digits, "0", System.Globalization.CultureInfo.InvariantCulture)
                 ? ViewTexts.Fill(_buffer, r.LastTiming < 0 ? texts.Early : texts.Late, "ms", ms[..digits]) : 0;
-            text.AddCentered(_buffer.AsSpan(0, n), at.X, at.Y - rise, 24 * s, ViewColors.Mark with { W = alpha }, face: 1, edge: true);
+            text.AddCentered(_buffer.AsSpan(0, n), at.X, at.Y - rise, 24 * s, Colors.Mark with { W = alpha }, face: 1, edge: true);
         }
     }
 }

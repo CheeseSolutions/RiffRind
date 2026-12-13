@@ -38,7 +38,8 @@ public static class IconAtlas
     public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "assets", "ui", File);
 
     /// <summary>How many rows the picture has for all of <see cref="Icon"/>.</summary>
-    public static int Rows => (Enum.GetValues<Icon>().Length - 1 + Columns - 1) / Columns;
+    /// (Worked out once: <see cref="CellOf"/> is called for every icon drawn, and a frame must not allocate.)
+    public static int Rows { get; } = (Enum.GetValues<Icon>().Length - 1 + Columns - 1) / Columns;
 
     /// <summary>The part of the picture <paramref name="icon"/> is in (0..1 from its top left), without the margin.</summary>
     public static Render.RectF CellOf(Icon icon)
