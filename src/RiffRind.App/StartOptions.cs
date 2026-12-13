@@ -1,4 +1,5 @@
 using System.Globalization;
+using CheeseSolutions.Theme;
 
 namespace RiffRind.App;
 
@@ -36,6 +37,8 @@ internal sealed record StartOptions
     /// <summary>RIFFRIND_CANNED_UPDATE=&lt;version&gt;[;notice]: the updater finds that version, from memory (the update
     /// strip for screenshots; notice: as a copy its package manager updates). Nothing is downloaded or installed.</summary>
     public string? CannedUpdate { get; private init; }
+    /// <summary>RIFFRIND_VARIANT=dark|light|high-contrast: the built-in look to start in, for screenshots of each variant.</summary>
+    public PaletteVariant? Variant { get; private init; }
 
     /// <summary>Pictures are taken for comparison: a pointer that happens to rest over the window must not light a button up.</summary>
     public bool TakesPictures => Stills is not null || Screenshot is not null;
@@ -58,6 +61,13 @@ internal sealed record StartOptions
             Keys = (Variable("RIFFRIND_KEYS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Stills = Variable("RIFFRIND_STILLS"),
             CannedUpdate = Variable("RIFFRIND_CANNED_UPDATE"),
+            Variant = Variable("RIFFRIND_VARIANT")?.ToLowerInvariant() switch
+            {
+                "dark" => PaletteVariant.Dark,
+                "light" => PaletteVariant.Light,
+                "high-contrast" => PaletteVariant.HighContrast,
+                _ => null,
+            },
         };
     }
 }

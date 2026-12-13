@@ -70,6 +70,7 @@ internal static class AppWindow
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
         var art = new AlbumArt(app.Songs, app.Settings.Paths.ArtDirectory, window.Renderer) { Immediate = options.TakesPictures };
         var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
+        if (options.Variant is { } variant) themes.Basis = Theme.For(variant);
         themes.Update(app.Settings.Machine.Theme, 0);
         ui.Theme = themes.Current;
         var updates = new AppUpdates(app.Settings, options.CannedUpdate is { } canned ? AppUpdates.Canned(canned) : null);

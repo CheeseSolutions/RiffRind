@@ -1,4 +1,5 @@
 using System.Numerics;
+using CheeseSolutions.Theme;
 using RiffRind.Render;
 using RiffRind.Ui;
 using RiffRind.Ui.Guitar;
@@ -15,7 +16,8 @@ internal sealed class UiGallery
     private static readonly float[] ScaleValues = [0.75f, 1, 1.25f, 1.5f, 2];
     private static readonly string[] Palettes = ["Standard", "Colour-blind"];
     private static readonly string[] Views = ["Highway", "Tab", "Technical tab", "Highway + tab"];
-    private static readonly string[] Themes = ["Dark", "Loud (a test: every token its own colour)"];
+    private static readonly string[] Themes = ["Dark", "Light", "High contrast", "Loud (a test: every token its own colour)"];
+    private static readonly PaletteVariant[] Variants = [PaletteVariant.Dark, PaletteVariant.Light, PaletteVariant.HighContrast];
     private static readonly string[] Pages = ["Lists and chords", "Drawing and icons"];
     private static readonly Icon[] AllIcons = [.. Enum.GetValues<Icon>().Where(i => i != Icon.None)];
     /// <summary>Worked out, not drawn by hand: the first fingering of each chord in standard tuning (the barre A is the second).</summary>
@@ -37,6 +39,10 @@ internal sealed class UiGallery
 
     private UiGallery(Gui ui) => _ui = ui;
 
+    /// <summary>The chosen theme (the last is the loud test, over Dark) with the chosen string colours.</summary>
+    private void ApplyTheme() =>
+        _ui.Theme = (_theme < Variants.Length ? Theme.For(Variants[_theme]) : ThemeLibrary.Loud(Theme.Dark)) with { Strings = _palette == 0 ? StringPalette.Standard : StringPalette.ColorBlind };
+
     public static void Run(StartOptions options)
     {
         using var window = new GameWindow("RiffRind widget gallery", 1280, 720, options.Vsync);
@@ -45,8 +51,12 @@ internal sealed class UiGallery
         var ui = new Gui(font) { Animate = !options.TakesPictures };
         UiAssets.Load(window.Renderer, ui);
         // --screen drawing opens on the page of what the draw list draws.
-        var gallery = new UiGallery(ui) { _page = options.Screen == "drawing" ? 1 : 0, _theme = options.Screen == "loud" ? 1 : 0 };
-        if (gallery._theme == 1) ui.Theme = ThemeLibrary.Loud(Theme.Dark);
+        var gallery = new UiGallery(ui)
+        {
+            _page = options.Screen == "drawing" ? 1 : 0,
+            _theme = options.Screen == "loud" ? Themes.Length - 1 : options.Variant is { } v ? Array.IndexOf(Variants, v) : 0,
+        };
+        gallery.ApplyTheme();
         AppLoop.Run(options, window, ui.Input, () => new Vector3(ui.Theme.Background.X, ui.Theme.Background.Y, ui.Theme.Background.Z), () => { }, dt =>
         {
             var (w, h) = window.FramebufferSize;
@@ -81,7 +91,7 @@ internal sealed class UiGallery
         if (ui.Choice("UI scale", ref _scale, Scales)) ui.Scale = ScaleValues[_scale];
         // (Both are live: the next frame is drawn in the new theme.)
         if (ui.Choice("Theme", ref _theme, Themes) | ui.Choice("String colours", ref _palette, Palettes))
-            ui.Theme = (_theme == 0 ? Theme.Dark : ThemeLibrary.Loud(Theme.Dark)) with { Strings = _palette == 0 ? StringPalette.Standard : StringPalette.ColorBlind };
+            ApplyTheme();
         ui.Slider("Output volume", ref _volume, -60, 0, 0.5f, "0.0", " dB");
         ui.Toggle("Mute", ref _mute);
         ui.TextField("Player name", _name);

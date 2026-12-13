@@ -19,7 +19,79 @@ public readonly record struct TextLook(int Face, float Tracking, bool Capitals);
 /// </summary>
 public sealed record Theme
 {
+    /// <summary>The default look; every token's initial value below is its Dark value.</summary>
     public static Theme Dark { get; } = new();
+
+    /// <summary>
+    /// The suite's Light palette (CheeseHub D10, 2026-12-13): the gear looks the same as in Dark with a softer shadow,
+    /// the amp's panel turns black with cream lettering so it still stands out, and the hint bar is a light strip.
+    /// </summary>
+    public static Theme Light { get; } = Suited(PaletteVariant.Light) with
+    {
+        Inset = Suite.Of(Tokens.Light.Hover),
+        Bar = Suite.Of(Tokens.Light.Surface),
+        Panel = Hex(0x1C1B19),
+        PanelShade = Hex(0x0B0B0A),
+        PanelText = Hex(0xF4EFE3),
+        Shadow = new(0, 0, 0, 0.2f),
+    };
+
+    /// <summary>
+    /// The suite's High contrast palette (D10): black grounds, white text and edges, a white panel with black
+    /// lettering, and the gear's rims and marks at full brightness.
+    /// </summary>
+    public static Theme HighContrast { get; } = Suited(PaletteVariant.HighContrast) with
+    {
+        Inset = Hex(0x000000),
+        Bar = Hex(0x000000),
+        // (The suite's border grey is a key cap's fill in the hint bar too: darker, white lettering reads on it.)
+        Hairline = Hex(0x5F5F5F),
+        Panel = Hex(0xFFFFFF),
+        PanelShade = Hex(0xFFFFFF),
+        PanelText = Hex(0x000000),
+        KnobRim = new(0.92f, 0.92f, 0.94f, 1),
+        KnobRimLit = new(1, 1, 1, 1),
+        KnobMark = new(1, 1, 1, 1),
+        Metal = new(0.86f, 0.87f, 0.9f, 1),
+        GearShade = new(0, 0, 0, 0.6f),
+    };
+
+    /// <summary>The theme for <paramref name="variant"/>.</summary>
+    public static Theme For(PaletteVariant variant) => variant switch
+    {
+        PaletteVariant.Light => Light,
+        PaletteVariant.HighContrast => HighContrast,
+        _ => Dark,
+    };
+
+    /// <summary>The Dark theme with every token that comes from the suite's palette taken from <paramref name="variant"/>.</summary>
+    internal static Theme Suited(PaletteVariant variant)
+    {
+        var p = Tokens.For(variant);
+        var accent = Tokens.Accent(Suite.AccentName, variant);
+        return new Theme
+        {
+            Background = Suite.Of(p.Background),
+            Surface = Suite.Of(p.Surface),
+            Control = Suite.Of(p.Raised),
+            ControlHover = Suite.Of(p.Hover),
+            ControlActive = Suite.Of(p.BorderStrong),
+            Inset = Darker(Suite.Of(p.Background), 0.55f),
+            Accent = Suite.Of(accent),
+            Selection = Suite.Of(Tokens.AccentStrong(Suite.AccentName, variant)),
+            Text = Suite.Of(p.Text),
+            TextDim = Suite.Of(p.TextMuted),
+            TextDisabled = Suite.Of(p.TextFaint),
+            Good = Suite.Of(p.Success),
+            Warn = Suite.Of(p.Warning),
+            Bad = Suite.Of(p.Danger),
+            Border = Suite.Of(p.BorderStrong),
+            Hairline = Suite.Of(p.Border),
+            Selected = Suite.Of(accent.WithAlpha(Tokens.AccentAlphaSoft * 1.5).Over(p.Background)),
+            OnAccent = Suite.Of(p.AccentForeground),
+            Scrim = Suite.Of(p.Scrim),
+        };
+    }
 
     private static Vector4 Hex(uint rgb, float alpha = 1) => new((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
 
