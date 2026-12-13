@@ -61,13 +61,15 @@ public sealed partial class Gui
             Draw.Border(Px(button), Theme.Border, Line, Theme.Radius * Unit);
             Icon(Ui.Icon.ChevronLeft, button.Inset(8, 8), Theme.Text);
             if (hovered && Input.PointerPressed) Input.Push(NavAction.Back, NavDevice.Pointer);
+            FrameHole(button);
             x += HeaderButton + 16;
         }
+        var free = CaptionButtons(line) - margin;
         var width = TextWidth(title, TextStyle.Title) + 2;
-        TextIn(new RectF(x, band.Y, Math.Min(width, Width - x - margin), band.H - 3), title, Theme.Text, TextStyle.Title);
+        TextIn(new RectF(x, band.Y, Math.Min(width, free - x), band.H - 3), title, Theme.Text, TextStyle.Title);
         _headerHeight = band.H;
         x += width + margin;
-        return new RectF(x, band.Y, Math.Max(0, Width - margin - x), band.H - 3);
+        return new RectF(x, band.Y, Math.Max(0, free - x), band.H - 3);
     }
 
     private const float HeaderButton = 36;
@@ -147,8 +149,9 @@ public sealed partial class Gui
         Set(name, MathF.Round(margin * Unit), TextTop(r.CenterY - rule / 2, px, look), px, Theme.PanelText, look);
         _headerHeight = band.H;
         var x = margin + Measure(name, px, look) / Unit + margin;
-        // (Its right part ends where the page's body does.)
-        return new RectF(x, band.Y, Math.Max(0, Width - Theme.PageMargin - x), band.H - 3);
+        var free = CaptionButtons(band with { H = band.H - 3 }, onPanel: true);
+        // (Its right part ends where the page's body does, or where the window's buttons begin.)
+        return new RectF(x, band.Y, Math.Max(0, Math.Min(free, Width - Theme.PageMargin) - x), band.H - 3);
     }
 
     /// <summary>

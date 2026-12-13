@@ -159,6 +159,9 @@ public sealed partial class Gui
         _defaultFocus = 0;
         _headerHeight = 0;
         _pageTabs = 0;
+        _pointerScale = Math.Max(0.05f, pointerScale);
+        _frameHoleCount = 0;
+        _captionBand = default;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>
@@ -166,6 +169,7 @@ public sealed partial class Gui
     {
         if (_layoutDepth != 0) throw new InvalidOperationException("A panel, row, scroll area or list wasn't ended.");
         MoveFocus();
+        EndFrame();
         DrawPopup();
         DrawToasts();
         if (!Input.PointerDown) _active = 0;
@@ -415,6 +419,7 @@ public sealed partial class Gui
     private Interaction Interact(uint id, RectF rect, bool focusable = true)
     {
         if (_disabled > 0) return default;
+        FrameHole(rect);
         var hovered = Hit(rect);
         if (hovered && Input.PointerPressed)
         {

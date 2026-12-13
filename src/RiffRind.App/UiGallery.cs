@@ -45,10 +45,10 @@ internal sealed class UiGallery
 
     public static void Run(StartOptions options)
     {
-        using var window = new GameWindow("RiffRind widget gallery", 1280, 720, options.Vsync);
+        using var window = new GameWindow("RiffRind widget gallery", 1280, 720, options.Vsync, framed: true);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Gui(font) { Animate = !options.TakesPictures };
+        var ui = new Gui(font) { Animate = !options.TakesPictures, Frame = new WindowFrame(window, stills: false) };
         UiAssets.Load(window.Renderer, ui);
         // --screen drawing opens on the page of what the draw list draws.
         var gallery = new UiGallery(ui)

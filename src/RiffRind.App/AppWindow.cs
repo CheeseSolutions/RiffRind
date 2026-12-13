@@ -52,10 +52,10 @@ internal static class AppWindow
         var startScreen = options.Screen;
         if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
             throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
-        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id));
+        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id), framed: true);
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
-        var ui = new Gui(font);
+        var ui = new Gui(font) { Frame = new WindowFrame(window, stills: options.Stills is not null) };
         ui.Strings.Add(Texts.English);
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
