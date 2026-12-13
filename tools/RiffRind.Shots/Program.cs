@@ -200,6 +200,8 @@ if (Value("--song") is { } songPath)
         highway.Dispose();
         return;
     }
+    // (--no-hands: the stills without the ghost hands, to see what they cost with --gpu.)
+    if (args.Contains("--no-hands")) options.Hands = false;
     var close = args.Contains("--close");
     var last = double.NegativeInfinity;
     foreach (var time in moments)

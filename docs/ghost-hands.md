@@ -999,3 +999,39 @@ wanted approach is one function for the fit and the drawn fingers (`Arched`).
 The price: the palm sits further past the neck's edge for the fingers to arch, so in bends the thumb reaches its hook
 over the neck less often. Open: whether the thumb should win more there (a real hand does both: the thumb hooked
 and the fingers on their pads, the wrist turned more); not seen in play.
+
+### What a frame costs (2026-12-13)
+
+The user: Hurricane gets laggy in places, at least in a Debug build. `Shots --song <file> --check` now lists the
+slowest seconds (each second's average frame and its worst). On the processor (320 × 180, so nearly all of it is the
+hands' layout), all the slowest seconds are bends: 252-253, 128-132, 29-31, 41-42 s. A bend asks for the thumb's
+brace, and the palm's fit is then solved for two grips and once between them, each from a relaxed hand and from the
+moment before: up to ten solves and 800 evaluations of `FrettingFit` in a frame (two to five, at a few
+microseconds each, where no finger presses).
+
+The "On the pad" term above bent each pressing finger a second time per evaluation (`HandSolver.Touch` beside
+`HandSolver.Miss`, both from the same unloaded finger). One call gives both now (`Touch(..., out miss, ...)`); the
+whole song's `--check` listing is the same to the last digit.
+
+| frame time on the processor | Debug, 252 s | Release, whole song | Release, slowest second (worst frame) |
+|---|---|---|---|
+| before "On the pad" | 11.4 ms | | |
+| with it, as merged | 26.4 ms | 2.45 ms | 11.0 ms (18.2) |
+| one call for both | 18.0 ms | 1.62 ms | 6.7 ms (11.0) |
+
+Tried and not kept: ending `Unloaded`'s passes once its joints settle (3.9 passes of 5 on average, 12 % in Debug,
+and the hands' numbers move).
+
+On the graphics card (`Shots --song <file> --at 42,252.4 --gpu`, with `--no-hands` for the picture alone; 4×
+MSAA, this machine), **the ghost hands are 95 % of the picture's time**:
+
+| | 42.0 s | 252.4 s | without the hands |
+|---|---|---|---|
+| 1920 × 1080 | 9.18 ms | 6.70 ms | 0.48 ms |
+| 3840 × 2160 | 31.38 ms | 22.34 ms | 1.53 ms |
+
+Each hand is a triangle over the whole screen; every pixel inside a sphere round the hand and forearm walks the
+distance field up to 64 steps, and every step measures all of the hand's parts (up to 32), then four more for the
+normal. Open: measure the parts per step and the steps per pixel, then bound the walk tighter (a sphere per finger
+skipped while it is further than the nearest part, a box on screen instead of the whole one) before anything that
+changes the picture (a lower resolution).

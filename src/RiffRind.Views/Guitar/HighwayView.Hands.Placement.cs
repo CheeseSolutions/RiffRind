@@ -112,7 +112,21 @@ public sealed partial class HighwayView
                 var own = f == Barring ? 1 - Whole : 1;
                 // (Comfortably within reach where that can be had; a pressing finger on its string whatever else gives.)
                 // (The finger itself is asked: its joints' ranges say what it reaches, not a rule of thumb.)
-                var miss = Claims[f] * own > 0.01f ? HandSolver.Miss(Hand, f, Hand.Axes(frame, f, Cup), scale, Tips[f]) / scale : 0;
+                // (A finger that stands on its tip is bent to its place once, for both: see "On its pad" below.)
+                var stands = Claims[f] * own * (1 - Lying[f]);
+                var (miss, nail) = (0f, 0f);
+                if (stands > 0.01f)
+                {
+                    var axes = Hand.Axes(frame, f, Cup);
+                    HandSolver.Touch(Hand, f, axes, scale, Tips[f], out var bent, out miss, Arched(Front, Edge), Claims[f]);
+                    miss /= scale;
+                    HandAnatomy.Bend(axes, bones, scale, bent, joints);
+                    nail = MathF.Max(0, -TipLean(joints[3] - joints[2], Front, Edge));
+                }
+                else if (Claims[f] * own > 0.01f)
+                {
+                    miss = HandSolver.Miss(Hand, f, Hand.Axes(frame, f, Cup), scale, Tips[f]) / scale;
+                }
                 r[i++] = own * (Comfort * (0.3f + 0.7f * Claims[f]) * MathF.Max(0, distance - Straight * length) + Claims[f] * MustReach * miss);
                 r[i++] = Claims[f] * (Comfort * MathF.Max(0, float.Lerp(Curled, BarreCurl, Whole) * length - distance) + MathF.Max(0, BarreCurl * length - distance));
                 var aside = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * length));
@@ -120,16 +134,7 @@ public sealed partial class HighwayView
                 // (Only a finger whose middle bone lies on the strings too: a small barre is the last bone's pad laid
                 // flat, its end joint giving, with the hand where it is.)
                 r[i++] = Lying[f] > 0 ? Claims[f] * WholeFinger[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
-                // (On its pad: the finger is bent to its place as it will be drawn, and its last bone looked at.)
-                var stands = Claims[f] * own * (1 - Lying[f]);
-                var nail = 0f;
-                if (stands > 0.01f)
-                {
-                    var axes = Hand.Axes(frame, f, Cup);
-                    HandSolver.Touch(Hand, f, axes, scale, Tips[f], out var bent, Arched(Front, Edge), Claims[f]);
-                    HandAnatomy.Bend(axes, bones, scale, bent, joints);
-                    nail = MathF.Max(0, -TipLean(joints[3] - joints[2], Front, Edge));
-                }
+                // (On its pad: the finger bent to its place as it will be drawn, its last bone looked at.)
                 r[i++] = stands * OnPad * nail * bones.Distal;
             }
             r[i++] = Barring >= 0 ? BarreHolds * Whole * (MiddleEnds[Barring].X - At(Hand.KnuckleAt(Barring)).X) / Scale : 0;
