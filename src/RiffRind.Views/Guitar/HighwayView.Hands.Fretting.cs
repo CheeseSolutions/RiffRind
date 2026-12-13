@@ -385,7 +385,7 @@ public sealed partial class HighwayView
         ReadOnlySpan<float> presses = lay.Presses, claims = lay.Claims, over = lay.Over;
         // A pressing fingertip comes down on its tip, arched: its last bone points at the board, leaning the way the
         // finger came. One lying across strings (a barre) has it flat on them instead.
-        var arched = Vector3.Normalize(Front * 0.8f - edge * 0.6f);
+        var arched = Arched(Front, edge);
         for (var f = 0; f < 4; f++)
         {
             ref readonly var bones = ref anatomy.Bones(f);
@@ -508,6 +508,16 @@ public sealed partial class HighwayView
         inNeck = MathF.Max(inNeck, MathF.Max(InNeck(joints[HandAnatomy.Palm], anatomy.PalmHalf * scale), InNeck(joints[HandAnatomy.Wrist], anatomy.PalmHalf * scale)));
         HandInNeck = inNeck / scale;
         for (var f = 0; f < 4; f++) _handTips[f] = joints[HandAnatomy.Tip(f)] with { X = centre + (joints[HandAnatomy.Tip(f)].X - centre) * stretch };
+        // How each pressing fingertip's last bone stands on the board (radians from straight into it): across the
+        // strings, positive leaning away from the hand's edge (the way the finger came), and along the neck.
+        for (var f = 0; f < 4; f++)
+        {
+            var bone = joints[HandAnatomy.Tip(f)] - joints[HandAnatomy.Tip(f) - 1];
+            var into = Vector3.Dot(bone, Front);
+            _handTipLeans[f] = presses[f] > 0.9f && Lying(lay.Nears[f] - lay.Tips[f]) <= 0
+                ? new Vector2(TipLean(bone, Front, edge), MathF.Atan2(bone.X * Mirror, into))
+                : new Vector2(float.NaN);
+        }
         HandOffFret = 0;
         for (var f = 0; f < 4; f++)
         {

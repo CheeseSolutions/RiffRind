@@ -970,3 +970,32 @@ The price: the thumb gives up its place a little more often, and Hurricane has 2
 shifts (free fingers go with a hurried hand now; `Takes --fingering --check` lists them as finger jumps at 178.2
 and 179.2, where the hand itself goes three frets in two frames). The demo's ten snaps left are fingers coming down
 on their strings over `Strike` (35 ms), one way. Open: whether that landing reads as a tick; hurried shifts.
+
+### Fingertips on their nails (2026-12-13; numbers and stills, not seen in play)
+
+The user, at the end of Hurricane's intro (41.4 to 43.4 s: the index holding 12 on the high e, the ring bending 15
+on the B): the fingers "flop in" and press with the wrong part of the tip, as if holding with the nails, worst the
+index. Measured (`Shots --song <file> --check` now gives each pressing fingertip's last bone against upright,
+`HighwayView.HandTipLeans`; `--leans` lists it frame by frame): the index's last bone leaned 72° past upright toward
+the hand's edge, its middle joint at 1.82 of its 1.92 radians. The palm's fit asked only that fingers reach their
+strings, so it let the knuckles come so near the string next to the palm that the index curled to the end of its
+joints, and `HandSolver.Touch` had no room left to arch the tip.
+
+The fit has a term for it now (`FrettingFit`, "On the pad"): each pressing finger that doesn't lie across strings
+is bent to its place as it will be drawn, and its last bone leaning past upright toward the hand's edge counts
+(`OnPad`, 3 per radian and millimetre of the bone; 1 left the index at 26°, 8 changed little more than 3). The
+wanted approach is one function for the fit and the drawn fingers (`Arched`).
+
+| Hurricane's lead | before | now |
+|---|---|---|
+| fingertip frames on the nail (over 10° past upright) | 1103 (worst 140°, 132 s) | 20 (worst 30°) |
+| fingertip frames leaning over 34° along the neck | 177 | 10 |
+| the index at 42.0 s (across, along) | −72°, −42° | −5°, −14° |
+| frames where the bracing thumb misses its place (worst) | 366 (0.43) | 845 (0.74) |
+| jerks / twitches / snaps | 1127 / 35 / 86 | 1134 / 42 / 92 |
+| passages where a pressing finger can't reach | 3 | 1 |
+| off-fret | 0 | 0 |
+
+The price: the palm sits further past the neck's edge for the fingers to arch, so in bends the thumb reaches its hook
+over the neck less often. Open: whether the thumb should win more there (a real hand does both: the thumb hooked
+and the fingers on their pads, the wrist turned more); not seen in play.
