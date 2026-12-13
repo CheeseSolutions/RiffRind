@@ -444,7 +444,11 @@ public sealed class SettingsTests : IDisposable
 public class OlderSettingsTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "riffrind-old-" + Guid.NewGuid().ToString("N"));
-    public void Dispose() { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public void An_older_file_keeps_its_devices_and_loses_its_gears()

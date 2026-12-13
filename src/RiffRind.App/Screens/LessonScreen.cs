@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Analysis.Guitar;
 using RiffRind.App.Panels;
 using RiffRind.App.Screens.Guitar;
@@ -14,6 +15,7 @@ namespace RiffRind.App.Screens;
 /// mistakes), a quiz, the player's songs, or a tool of the app (the tuner). What goes on is the
 /// <see cref="LessonSession"/>'s; the screen draws it and puts it in words.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _session and _views.")]
 internal sealed class LessonScreen : IScreen
 {
     private const float FooterHeight = 44;

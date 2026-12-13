@@ -48,7 +48,7 @@ public sealed class Instrument
 /// <summary>An instrument is stored as its id; an unknown id reads as a guitar (a file from a newer version).</summary>
 public sealed class InstrumentJson : JsonConverter<Instrument>
 {
-    public override Instrument Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+    public override Instrument Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
         Instrument.Find(reader.TokenType == JsonTokenType.String ? reader.GetString() : null) ?? Instrument.Guitar;
 
     public override void Write(Utf8JsonWriter writer, Instrument value, JsonSerializerOptions options) => writer.WriteStringValue(value.Id);

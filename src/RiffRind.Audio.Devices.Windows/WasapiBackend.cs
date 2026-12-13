@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using RiffRind.Audio.Engine;
 using static RiffRind.Audio.Devices.Windows.Wasapi;
@@ -185,6 +186,7 @@ public sealed unsafe class WasapiBackend : IAudioBackend
     private void FlagXrun() => Volatile.Write(ref _xrunPending, 1);
 
     /// <summary>One exclusive-mode stream, owned by its own thread (COM objects are created and used there).</summary>
+    [SuppressMessage("Design", "CA1001", Justification = "Join ends a stream thread's life and disposes them.")]
     private abstract class StreamThread
     {
         protected readonly WasapiBackend Backend;
@@ -233,13 +235,15 @@ public sealed unsafe class WasapiBackend : IAudioBackend
         {
             StopRequested = true;
             _go.Set();
-            if (Event != 0) SetEvent(Event);
+            if (Event != 0) _ = SetEvent(Event);
         }
 
         public void Join()
         {
             _thread?.Join();
-            if (Event != 0) CloseHandle(Event);
+            if (Event != 0) _ = CloseHandle(Event);
+            _opened.Dispose();
+            _go.Dispose();
         }
 
         private void ThreadMain()
@@ -500,7 +504,7 @@ public sealed unsafe class WasapiBackend : IAudioBackend
                 Check(Wasapi.Start(Client), "Starting the input");
                 while (!StopRequested)
                 {
-                    WaitForSingleObject(Event, 200);
+                    _ = WaitForSingleObject(Event, 200);
                     if (StopRequested) break;
                     if (Drain(scratch)) continue;
 

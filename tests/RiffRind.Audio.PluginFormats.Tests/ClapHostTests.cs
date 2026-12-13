@@ -29,7 +29,7 @@ public sealed unsafe class ClapHostTests : IDisposable
 
     private static JsonObject Request(object request)
     {
-        var json = request is string s ? s : System.Text.Json.JsonSerializer.Serialize(request, request.GetType(), new System.Text.Json.JsonSerializerOptions());
+        var json = request is string s ? s : System.Text.Json.JsonSerializer.Serialize(request, request.GetType());
         return (JsonObject)JsonNode.Parse(EngineApi.NativeRequest(System.Text.Encoding.UTF8.GetBytes(json)))!;
     }
 

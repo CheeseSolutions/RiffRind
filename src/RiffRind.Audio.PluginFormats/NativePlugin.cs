@@ -31,7 +31,7 @@ public abstract unsafe class NativePlugin : IDisposable
     private int _wantStop, _wantReset;
     private long _lastProcess;                  // Stopwatch timestamp of the last processed block
     private int _stateGen, _paramsGen;
-    protected bool Started;                     // processing started (audio thread, or control while owning)
+    protected bool Started { get; set; }                     // processing started (audio thread, or control while owning)
     private volatile bool _disposed;
 
     protected NativePlugin(PluginFormat format, string path, string pluginId)
@@ -52,8 +52,8 @@ public abstract unsafe class NativePlugin : IDisposable
     public string Vendor { get; protected set; } = "";
     public NativeParam[] Params { get; protected set; } = [];
     /// <summary>Current values by parameter index (written by both threads, read by the UI).</summary>
-    protected double[] Values = [];
-    protected Dictionary<uint, int> IndexById = [];
+    protected double[] Values { get; set; } = [];
+    protected Dictionary<uint, int> IndexById { get; set; } = [];
     public int InChannels { get; protected set; } = 2;
     public int OutChannels { get; protected set; } = 2;
     public int Latency { get; protected set; }
@@ -194,7 +194,7 @@ public abstract unsafe class NativePlugin : IDisposable
         }
     }
 
-    protected bool FlushRequested;
+    protected bool FlushRequested { get; set; }
 
     public abstract byte[]? SaveState(out string? error);
     public abstract string? LoadState(byte[] state);

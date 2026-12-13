@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Charts.Hands;
 using RiffRind.Music;
 using RiffRind.Music.Guitar;
@@ -9,6 +10,7 @@ using static RiffRind.Charts.Hands.HandTiming;
 
 namespace RiffRind.Charts.Guitar.Hands;
 /// <summary>Where one fretting finger is at a moment (<see cref="HandMotion.At"/>).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct FingerPose
 {
     /// <summary>The fret it is at (fractional while it slides or travels) and the string (fractional while it travels).</summary>
@@ -60,6 +62,7 @@ public struct FingerPose
 }
 
 /// <summary>The fretting hand at a moment: index to pinky, and how much of the hand there is (it fades out in rests).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct HandPose
 {
     public FingerPose Index, Middle, Ring, Pinky;

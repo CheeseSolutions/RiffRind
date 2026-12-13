@@ -24,13 +24,13 @@ public sealed unsafe class JackBackend : IAudioBackend
 
     public bool IsAvailable => _available ??= Probe();
 
-    private bool Probe()
+    private static bool Probe()
     {
         try
         {
             var client = JackApi.ClientOpen("riffrind-probe", JackApi.NoStartServer, out _);
             if (client == 0) return false;
-            JackApi.ClientClose(client);
+            _ = JackApi.ClientClose(client);
             return true;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
@@ -54,7 +54,7 @@ public sealed unsafe class JackBackend : IAudioBackend
         }
         finally
         {
-            if (client != _client) JackApi.ClientClose(client);
+            if (client != _client) _ = JackApi.ClientClose(client);
         }
     }
 
@@ -87,9 +87,9 @@ public sealed unsafe class JackBackend : IAudioBackend
 
         _client = JackApi.ClientOpen("riffrind", JackApi.NoStartServer, out var status);
         if (_client == 0) return _lastError = $"jack_client_open failed (status 0x{status:x})";
-        JackApi.SetBufferSize(_client, (uint)Math.Clamp(config.Frames, 16, 8192));
-        JackApi.SetProcessCallback(_client, &OnProcess, 0);
-        JackApi.SetXrunCallback(_client, &OnXrun, 0);
+        _ = JackApi.SetBufferSize(_client, (uint)Math.Clamp(config.Frames, 16, 8192)); // (refused: the server's own size stands)
+        if (JackApi.SetProcessCallback(_client, &OnProcess, 0) != 0) { Stop(); return _lastError = "jack_set_process_callback failed"; }
+        _ = JackApi.SetXrunCallback(_client, &OnXrun, 0); // (refused: xruns go uncounted, the sound is the same)
         for (var k = 0; k < inputs.Count; k++)
             InPorts[k] = JackApi.PortRegister(_client, $"in_{k + 1}", JackApi.DefaultAudioType, JackApi.PortFlags.IsInput, 0);
         _inputCount = inputs.Count;
@@ -115,8 +115,8 @@ public sealed unsafe class JackBackend : IAudioBackend
     public void Stop()
     {
         if (_client == 0) return;
-        JackApi.Deactivate(_client);
-        JackApi.ClientClose(_client);
+        _ = JackApi.Deactivate(_client);
+        _ = JackApi.ClientClose(_client);
         _client = _outL = _outR = 0;
         _inputCount = 0;
         Array.Clear(InPorts);

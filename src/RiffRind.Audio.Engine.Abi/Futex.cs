@@ -37,7 +37,7 @@ public static unsafe class Futex
         }
         else if (OperatingSystem.IsWindows())
         {
-            WaitOnAddress(address, &expected, sizeof(int), (uint)timeoutMs);
+            _ = WaitOnAddress(address, &expected, sizeof(int), (uint)timeoutMs);
         }
         else
         {

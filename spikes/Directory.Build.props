@@ -1,0 +1,8 @@
+<Project>
+  <!-- The spikes are measurements kept for the record, not product code: the repository settings, without the
+       analysis rules that only tidy (types outside a namespace, concrete types, cached arrays and JSON options). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1050;CA1859;CA1861;CA1869</NoWarn>
+  </PropertyGroup>
+</Project>

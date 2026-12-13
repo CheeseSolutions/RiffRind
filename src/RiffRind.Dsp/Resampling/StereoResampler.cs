@@ -55,15 +55,15 @@ public sealed class StereoResampler : IAudioSource
     }
 
     /// <summary>Fills <paramref name="output"/> with stereo frames; returns frames written (fewer only at the end).</summary>
-    public int Read(Span<float> output)
+    public int Read(Span<float> buffer)
     {
-        var want = output.Length / 2;
+        var want = buffer.Length / 2;
         if (_table is null)
         {
             var done = 0;
             while (done < want)
             {
-                var n = Pull(output.Slice(2 * done, 2 * (want - done)));
+                var n = Pull(buffer.Slice(2 * done, 2 * (want - done)));
                 if (n == 0) break;
                 done += n;
             }
@@ -93,8 +93,8 @@ public sealed class StereoResampler : IAudioSource
                 l += c * _buffer[2 * (first + j)];
                 r += c * _buffer[2 * (first + j) + 1];
             }
-            output[2 * written] = l;
-            output[2 * written + 1] = r;
+            buffer[2 * written] = l;
+            buffer[2 * written + 1] = r;
             written++;
             _position += _step;
         }

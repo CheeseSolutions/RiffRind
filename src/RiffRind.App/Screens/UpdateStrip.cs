@@ -59,7 +59,7 @@ internal static class UpdateStrip
             switch (chosen)
             {
                 case 0:
-                    if (FileManager.OpenUrl(update.ReleaseUrl ?? updates.ReleasePage(update.Version)) is { } error) ui.Toast(error, ToastKind.Error);
+                    if (FileManager.OpenUrl(update.ReleaseUrl ?? AppUpdates.ReleasePage(update.Version)) is { } error) ui.Toast(error, ToastKind.Error);
                     break;
                 case 1: updates.Skip(); break;
                 case 2: updates.Dismiss(); break;

@@ -63,7 +63,7 @@ internal static class P3
         });
     }
 
-    private static Step BassNote(LessonBuilder b) =>
+    private static ReadStep BassNote(LessonBuilder b) =>
         b.Read("bass", "On a bass",
             "Chords are a guitar thing: a bass plays their roots. The lesson's exercises play each chord's root on your bass, so " +
             "you can still learn the changes; the shapes are drawn for a guitar.");

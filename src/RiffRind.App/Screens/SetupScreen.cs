@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using RiffRind.App.Panels;
 using RiffRind.AppCore;
@@ -14,6 +15,7 @@ namespace RiffRind.App.Screens;
 /// picture), the guitar for note detection, and where the songs are. Every step can be skipped. The settings also
 /// open single steps of it (measuring the latency, calibrating a guitar, the song folders).
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _latency.")]
 internal sealed class SetupScreen : IScreen
 {
     internal enum Step { Sound, Latency, Instrument, Songs }
@@ -137,7 +139,7 @@ internal sealed class SetupScreen : IScreen
 
     private void Text(Gui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
 
-    private void Note(Gui ui, string text, Vector4 color)
+    private static void Note(Gui ui, string text, Vector4 color)
     {
         if (text.Length > 0) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), text, color);
     }

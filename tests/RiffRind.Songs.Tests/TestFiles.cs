@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,6 +16,7 @@ internal static class TestFiles
     public static RocksmithKeys RandomKeys() => new(RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32));
 
     /// <summary>A PSARC with the given files; blocks of <paramref name="blockSize"/>, compressed when that helps.</summary>
+    [SuppressMessage("Security", "CA5351", Justification = "The PSARC format names its entries by MD5; this builds test files in that format, nothing is secured by it.")]
     public static byte[] Psarc(IReadOnlyList<(string Name, byte[] Data)> files, byte[]? key, int blockSize = 65536)
     {
         var all = new List<byte[]> { Encoding.UTF8.GetBytes(string.Join("\n", files.Select(f => f.Name))) };
@@ -139,6 +141,7 @@ internal static class TestFiles
 
     private static sbyte[] Pad(sbyte[] values) => [.. values, .. Enumerable.Repeat((sbyte)-1, Math.Max(0, 6 - values.Length))];
 
+    [SuppressMessage("Design", "CA1001", Justification = "A MemoryStream holds no resource to release.")]
     private sealed class W
     {
         private readonly MemoryStream _s = new();

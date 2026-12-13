@@ -27,6 +27,8 @@ public sealed class GuitarSetFactAttribute : FactAttribute
 /// </summary>
 public sealed class AccuracyTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
     /// <summary>
     /// What the game needs whatever the baseline says, in percent of right decisions on GuitarSet. From the user's
     /// noodling take (2026-11-20): before these held, playing something else scored 88-97 %.
@@ -87,7 +89,7 @@ public sealed class AccuracyTests(ITestOutputHelper output)
             return failures;
         }
         baseline[section] = rates;
-        File.WriteAllText(path, JsonSerializer.Serialize(baseline, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.WriteAllText(path, JsonSerializer.Serialize(baseline, Indented) + "\n");
         output.WriteLine($"Baseline section '{section}' rewritten: {path}");
         return [];
     }

@@ -113,7 +113,7 @@ public static class ChainBuilder
         return null;
     }
 
-    private static IDisposable PrepareIr(string path, float sampleRate)
+    private static Cab.Ir PrepareIr(string path, float sampleRate)
     {
         var (samples, rate) = WavFile.ReadMono(path);
         return Cab.Prepare(samples, rate, sampleRate);

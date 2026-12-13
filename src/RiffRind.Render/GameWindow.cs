@@ -382,7 +382,7 @@ public sealed unsafe class GameWindow : IDisposable
     }
 
     /// <summary>The desktop's light or dark preference: true for dark, false for light, null when it says neither.</summary>
-    public bool? SystemPrefersDark => SDL_GetSystemTheme() switch
+    public static bool? SystemPrefersDark => SDL_GetSystemTheme() switch
     {
         SDL_SystemTheme.SDL_SYSTEM_THEME_DARK => true,
         SDL_SystemTheme.SDL_SYSTEM_THEME_LIGHT => false,

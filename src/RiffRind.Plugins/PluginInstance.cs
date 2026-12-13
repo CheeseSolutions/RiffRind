@@ -110,7 +110,6 @@ public sealed class PluginInstance
         public static readonly Nothing Instance = new();
         public override EffectInfo Info { get; } = new("nothing", "Nothing", "", []);
         public override void Process(Span<float> left, Span<float> right) { }
-        public override void Dispose() { }
     }
 
     /// <summary>Control thread: disposes a plugin object the processing thread let go. True if nothing is outstanding.</summary>

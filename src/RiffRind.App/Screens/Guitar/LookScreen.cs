@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.App.Panels;
 using RiffRind.App.Panels.Guitar;
 using RiffRind.AppCore;
@@ -20,6 +21,7 @@ namespace RiffRind.App.Screens.Guitar;
 /// (<see cref="DemoChart"/>), so every change shows at once. Opened from Profiles (the profile, with the neck of the
 /// gear it plays) and from Gear (the gear, with the view of its player).
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _views.")]
 internal sealed class LookScreen : IScreen
 {
     private const float Inch = 25.4f, MinRadius = NeckSettings.MinRadiusMm / Inch, MaxRadius = NeckSettings.MaxRadiusMm / Inch;

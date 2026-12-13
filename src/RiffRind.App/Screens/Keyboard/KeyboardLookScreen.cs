@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.App.Panels.Keyboard;
 using RiffRind.AppCore;
 using RiffRind.Charts;
@@ -14,6 +15,7 @@ namespace RiffRind.App.Screens.Keyboard;
 /// (<see cref="KeyboardDemo"/>), so every change shows at once. The guitar's <c>LookScreen</c> for keys; opened from
 /// Profiles and from a keyboard's page on the Gear screen.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _views.")]
 internal sealed class KeyboardLookScreen : IScreen
 {
     /// <summary>A passage alone is shown from this long before it, for this long (seconds).</summary>

@@ -303,7 +303,7 @@ public static class Curriculum
     /// </summary>
     public static IReadOnlyDictionary<string, string> English => AllEnglish.Value;
 
-    private static IReadOnlyDictionary<string, string> CollectEnglish()
+    private static Dictionary<string, string> CollectEnglish()
     {
         var texts = new Dictionary<string, string>(CatalogTexts);
         foreach (var lesson in All)

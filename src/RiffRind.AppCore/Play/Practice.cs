@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Play;
 using RiffRind.Songs;
 using RiffRind.Songs.Guitar;
@@ -8,6 +9,7 @@ namespace RiffRind.AppCore;
 /// What practice mode repeats and how fast (docs/flows.md): sections of the chart, from one to another, at 50 to
 /// 100 % of the recorded speed; a round played well can make the next one faster. One thread (the UI's).
 /// </summary>
+[SuppressMessage("Design", "CA1051", Justification = "The pause screen's immediate-mode widgets edit these settings by ref.")]
 public sealed class Practice
 {
     public const float MinSpeed = 50, MaxSpeed = 100, SpeedStep = 5;

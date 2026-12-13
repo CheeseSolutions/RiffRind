@@ -164,7 +164,7 @@ internal sealed class Pedalboard
         return y + rowH + (_pedals.Length == 0 ? 40 : 0);
     }
 
-    private void Measure(Pedal p)
+    private static void Measure(Pedal p)
     {
         var knobRows = (p.Knobs.Length + p.Columns - 1) / p.Columns;
         switch (p.Kind)
@@ -196,7 +196,7 @@ internal sealed class Pedalboard
 
     // ---- Cables ----------------------------------------------------------------------------------------------------
 
-    private float JackY(Pedal p) => p.Y + Strip + 46;
+    private static float JackY(Pedal p) => p.Y + Strip + 46;
 
     /// <summary>The cables from the guitar through every pedal to the speaker.</summary>
     private void DrawCables(Gui ui, RectF o, float width)
@@ -508,7 +508,7 @@ internal sealed class Pedalboard
     }
 
     /// <summary>The band where an amp has its logo and a cabinet its grille cloth.</summary>
-    private void DrawHeadBadge(Gui ui, RectF r, string title, bool cab, bool on)
+    private static void DrawHeadBadge(Gui ui, RectF r, string title, bool cab, bool on)
     {
         if (cab)
         {

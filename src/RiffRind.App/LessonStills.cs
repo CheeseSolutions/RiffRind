@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.App.Screens;
 using RiffRind.Learn;
 
@@ -8,6 +9,7 @@ namespace RiffRind.App;
 /// <c>&lt;folder&gt;/&lt;lesson&gt;-&lt;step&gt;.ppm</c>, plus <c>stills.txt</c> (file, lesson, step title) for the catalog
 /// (docs/learn.md §8). Steps that play are left out.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "The list is disposed when the last still is taken, which ends the run.")]
 internal sealed class LessonStills
 {
     /// <summary>Frames a step is drawn before its still: its figure settles, the screen's first-frame work is done.</summary>

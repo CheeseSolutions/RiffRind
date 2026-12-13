@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using RiffRind.App.Panels;
 using RiffRind.AppCore;
@@ -21,6 +22,7 @@ namespace RiffRind.App.Screens;
 /// waveform, or , and . — and "What moves" says whether that moves everything, the rest of the song from this bar on,
 /// or only this bar. Going back saves. The work is <see cref="SongSyncEditor"/>'s.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _edit and _views.")]
 internal sealed class SongSyncScreen : IScreen
 {
     private const float StripHeight = 130, StripSeconds = 6;

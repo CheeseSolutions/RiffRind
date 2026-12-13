@@ -5,9 +5,10 @@
   <Import Project="Sdk.props" Sdk="CheeseSolutions.Sdk" />
   <PropertyGroup>
     <CheeseAppName>RiffRind</CheeseAppName>
-    <!-- Exception (cheese.json): latest, not the SDK's latest-recommended, until its ~300 findings (public fields in
-         interop and audio-path structs, unchecked native return codes, ...) are worked through in a PR of their own
-         (CheeseHub docs/standards/coding.md). -->
-    <AnalysisLevel>latest</AnalysisLevel>
+    <!-- CA1720 (an identifier contains a type name) is off: RiffRind's words are a guitar's String, a Single note,
+         the sample formats Int16 and Float32, the mouse Pointer. Renaming them would only hide what they are.
+         CA1716 (a name is a keyword in another .NET language) is off: RiffRind is C# only, and Stop, Step, End and To
+         are its words, keywords only in Visual Basic. -->
+    <NoWarn>$(NoWarn);CA1720;CA1716</NoWarn>
   </PropertyGroup>
 </Project>

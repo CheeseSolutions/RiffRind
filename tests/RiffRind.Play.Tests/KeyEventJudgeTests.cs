@@ -44,8 +44,8 @@ public sealed class KeyEventJudgeTests
         return all;
     }
 
-    private void Press(KeyEventJudge judge, int pitch, long atMs) => judge.Send(NoteEvent.Down(pitch, 90, atMs * Ms));
-    private void Release(KeyEventJudge judge, int pitch, long atMs) => judge.Send(NoteEvent.Up(pitch, atMs * Ms));
+    private static void Press(KeyEventJudge judge, int pitch, long atMs) => judge.Send(NoteEvent.Down(pitch, 90, atMs * Ms));
+    private static void Release(KeyEventJudge judge, int pitch, long atMs) => judge.Send(NoteEvent.Up(pitch, atMs * Ms));
 
     [Fact]
     public void A_keyboard_part_gets_a_chart_with_groups_from_its_keys()

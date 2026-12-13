@@ -90,12 +90,12 @@ internal sealed unsafe partial class X11Window : PluginWindow
         _window = XCreateSimpleWindow(_display, root, 0, 0, (uint)width, (uint)height, 0, 0, 0);
         if (_window == 0) throw new InvalidOperationException("XCreateSimpleWindow failed");
         var titleBytes = System.Text.Encoding.UTF8.GetBytes(title + "\0");
-        fixed (byte* t = titleBytes) XStoreName(_display, _window, t);
+        fixed (byte* t = titleBytes) _ = XStoreName(_display, _window, t);
         var atom = _deleteAtom;
-        XSetWMProtocols(_display, _window, &atom, 1);
-        XSelectInput(_display, _window, StructureNotifyMask);
+        _ = XSetWMProtocols(_display, _window, &atom, 1);
+        _ = XSelectInput(_display, _window, StructureNotifyMask);
         SetSizeHints(width, height);
-        XFlush(_display);
+        _ = XFlush(_display);
     }
 
     public override nint Handle => _window;
@@ -115,14 +115,14 @@ internal sealed unsafe partial class X11Window : PluginWindow
 
     public override void Show()
     {
-        XMapRaised(_display, _window);
-        XFlush(_display);
+        _ = XMapRaised(_display, _window);
+        _ = XFlush(_display);
     }
 
     public override void Raise()
     {
-        XRaiseWindow(_display, _window);
-        XFlush(_display);
+        _ = XRaiseWindow(_display, _window);
+        _ = XFlush(_display);
     }
 
     public override void Resize(int width, int height)
@@ -131,15 +131,15 @@ internal sealed unsafe partial class X11Window : PluginWindow
         _width = width;
         _height = height;
         SetSizeHints(width, height);
-        XResizeWindow(_display, _window, (uint)width, (uint)height);
-        XFlush(_display);
+        _ = XResizeWindow(_display, _window, (uint)width, (uint)height);
+        _ = XFlush(_display);
     }
 
     /// <summary>Test hook: resizes the X window without updating our idea of its size (as a user drag would).</summary>
     internal void ResizeBehindOurBack(int width, int height)
     {
-        XResizeWindow(_display, _window, (uint)width, (uint)height);
-        XFlush(_display);
+        _ = XResizeWindow(_display, _window, (uint)width, (uint)height);
+        _ = XFlush(_display);
     }
 
     public override WindowEvents Poll()
@@ -148,7 +148,7 @@ internal sealed unsafe partial class X11Window : PluginWindow
         var e = stackalloc long[24]; // XEvent
         while (XPending(_display) > 0)
         {
-            XNextEvent(_display, e);
+            _ = XNextEvent(_display, e);
             var type = *(int*)e;
             var window = e[4]; // XAnyEvent.window
             if (type == ClientMessage && window == _window && e[7] == _deleteAtom)
@@ -167,8 +167,8 @@ internal sealed unsafe partial class X11Window : PluginWindow
 
     public override void Dispose()
     {
-        XDestroyWindow(_display, _window);
-        XFlush(_display);
+        _ = XDestroyWindow(_display, _window);
+        _ = XFlush(_display);
     }
 
     private const long StructureNotifyMask = 1 << 17, PMinSize = 1 << 4, PMaxSize = 1 << 5;
@@ -219,7 +219,7 @@ internal sealed unsafe partial class Win32Window : PluginWindow
             }
             var style = resizable ? 0x00CF0000u /* WS_OVERLAPPEDWINDOW */ : 0x00CA0000u /* caption, sysmenu, minimize */;
             var rect = new Rect { Right = width, Bottom = height };
-            AdjustWindowRectEx(&rect, style, 0, 0);
+            _ = AdjustWindowRectEx(&rect, style, 0, 0);
             fixed (char* t = title)
             {
                 _hwnd = CreateWindowExW(0, name, t, style, unchecked((int)0x80000000) /* CW_USEDEFAULT */, 0,
@@ -233,15 +233,15 @@ internal sealed unsafe partial class Win32Window : PluginWindow
     }
 
     public override nint Handle => _hwnd;
-    public override void Show() => ShowWindow(_hwnd, 5 /* SW_SHOW */);
-    public override void Raise() => SetForegroundWindow(_hwnd);
+    public override void Show() => _ = ShowWindow(_hwnd, 5 /* SW_SHOW */);
+    public override void Raise() => _ = SetForegroundWindow(_hwnd);
 
     public override void Resize(int width, int height)
     {
         if (width <= 0 || height <= 0) return;
         var rect = new Rect { Right = width, Bottom = height };
-        AdjustWindowRectEx(&rect, (uint)GetWindowLongW(_hwnd, -16 /* GWL_STYLE */), 0, 0);
-        SetWindowPos(_hwnd, 0, 0, 0, rect.Right - rect.Left, rect.Bottom - rect.Top, 0x0002 | 0x0004 | 0x0010 /* no move, z-order, activate */);
+        _ = AdjustWindowRectEx(&rect, (uint)GetWindowLongW(_hwnd, -16 /* GWL_STYLE */), 0, 0);
+        _ = SetWindowPos(_hwnd, 0, 0, 0, rect.Right - rect.Left, rect.Bottom - rect.Top, 0x0002 | 0x0004 | 0x0010 /* no move, z-order, activate */);
         _width = width;
         _height = height;
     }
@@ -251,7 +251,7 @@ internal sealed unsafe partial class Win32Window : PluginWindow
         Msg msg;
         while (PeekMessageW(&msg, _hwnd, 0, 0, 1 /* PM_REMOVE */) != 0)
         {
-            TranslateMessage(&msg);
+            _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
         var e = new WindowEvents(_closed, _resized, _width, _height);
@@ -262,7 +262,7 @@ internal sealed unsafe partial class Win32Window : PluginWindow
     public override void Dispose()
     {
         Windows.Remove(_hwnd);
-        DestroyWindow(_hwnd);
+        _ = DestroyWindow(_hwnd);
     }
 
     [UnmanagedCallersOnly]

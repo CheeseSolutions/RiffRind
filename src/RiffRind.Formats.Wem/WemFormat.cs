@@ -8,7 +8,7 @@ public static class WemFormat
 {
     public static AudioFormat Audio { get; } = new(["wem"], Open, UserFiles: false);
 
-    private static IAudioReader Open(Stream stream)
+    private static OggVorbisReader Open(Stream stream)
     {
         using (stream)
         {
