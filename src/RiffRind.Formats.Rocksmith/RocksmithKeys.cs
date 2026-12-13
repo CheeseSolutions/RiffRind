@@ -42,6 +42,29 @@ public sealed record RocksmithKeys(byte[] Psarc, byte[]? SngPc, byte[]? SngMac)
         }
     }
 
+    /// <summary>
+    /// Takes the key file at <paramref name="from"/> (wherever the user keeps it) into <paramref name="to"/> (the app's:
+    /// <see cref="DefaultPath"/>), once it reads as keys. Returns the keys; on failure <paramref name="error"/> says
+    /// what's wrong and nothing is replaced.
+    /// </summary>
+    public static RocksmithKeys? Install(string from, string to, out string? error)
+    {
+        var keys = Load(from, out error);
+        if (keys is null) return null;
+        if (Path.GetFullPath(from) == Path.GetFullPath(to)) return keys;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(from, to, overwrite: true);
+            return keys;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            error = $"{to}: {e.Message}";
+            return null;
+        }
+    }
+
     private static byte[]? Hex(JsonElement root, string name, bool required, ref string? error)
     {
         if (!root.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null || value.GetString() is not { Length: > 0 } text)
