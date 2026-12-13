@@ -230,6 +230,21 @@ public sealed class RocksmithTests : IDisposable
         Assert.Null(keys.SngMac);
     }
 
+    [Fact]
+    public void A_key_file_is_taken_in_only_when_it_reads_as_keys()
+    {
+        var from = Path.Combine(_dir, "mine.json");
+        var to = Path.Combine(_dir, "config", "RiffRind", "rocksmith-keys.json");
+        File.WriteAllText(from, """{"psarc": "00ff"}""");
+        Assert.Null(RocksmithKeys.Install(from, to, out var error));
+        Assert.Contains("expected 32", error);
+        Assert.False(File.Exists(to));
+        File.WriteAllText(from, $$"""{"psarc": "{{new string('a', 64)}}"}""");
+        Assert.NotNull(RocksmithKeys.Install(from, to, out error));
+        Assert.Null(error);
+        Assert.NotNull(RocksmithKeys.Load(to, out _));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }

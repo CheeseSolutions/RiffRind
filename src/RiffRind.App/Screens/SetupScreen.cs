@@ -32,7 +32,8 @@ internal sealed class SetupScreen : IScreen
     private readonly string[] _tapWith;
     private readonly string _soundMoreLabel, _soundLessLabel;
     private Step _step;
-    private string _backLabel = "", _nextLabel = "";
+    private string _backLabel = "", _nextLabel = "", _keysWhere = "", _keysNote = "";
+    private bool _keysFound;
     private string _heading = "", _offsets = "", _latencyNote = "", _songs = "", _keys = "", _folderNote = "";
     private (float Audio, float Video, int Reported) _offsetsOf = (float.NaN, float.NaN, 0);
     private (int Songs, int Done, int Total, bool Scanning) _songsOf = (-1, 0, 0, false);
@@ -303,8 +304,7 @@ internal sealed class SetupScreen : IScreen
         {
             _foldersVersion = machine.SongFolders.Count;
             _folders = [AppPaths.DefaultSongsFolder, .. SongSources.RocksmithFolders().Select(f => $"{f}  (Rocksmith 2014)")];
-            var keys = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _);
-            _keys = keys is not null ? _shell.T("setup.songs.keys.found") : _shell.T("setup.songs.keys.missing", ("path", RocksmithKeys.DefaultPath));
+            ReadKeys();
         }
         foreach (var folder in _folders) ui.Label(folder);
         // The player's own folders can be taken out again.
@@ -325,12 +325,26 @@ internal sealed class SetupScreen : IScreen
             });
             break;
         }
-        ui.BeginRow([0, 120]);
+        // Another folder: typed and added, or found with the folder browser (taken as soon as it is chosen).
+        ui.BeginToolRow(2);
         ui.TextField(_shell.T("setup.songs.add"), _folder);
-        if (ui.Button(_shell.T("setup.songs.add.button")) && _folder.Length > 0) AddFolder();
-        ui.EndRow();
+        var browse = ui.RowTool(Icon.Ellipsis, "browse");
+        var add = ui.RowTool(Icon.Plus, "add");
+        ui.EndToolRow();
+        if (add && _folder.Length > 0) AddFolder(AppPaths.FromTyped(_folder.ToString()));
+        if (browse) _shell.Screens.Push(new FolderScreen(_shell, _shell.T("setup.songs.add.browse"), Home, folder => AddFolder(folder)));
         Note(ui, _folderNote, ui.Theme.Warn);
-        ui.Label(_keys, TextStyle.Small, dim: true);
+
+        // The Rocksmith keys: found or not, the key file found with the browser (copied into place), and the folder they go in.
+        ui.Space(4);
+        ui.BeginToolRow(2);
+        ui.TextIn(ui.Reserve(), _keys, _keysFound ? ui.Theme.Text : ui.Theme.Warn);
+        if (ui.RowTool(Icon.Ellipsis, "choose key file"))
+            _shell.Screens.Push(new FolderScreen(_shell, _shell.T("setup.songs.keys.browse"), Home, TakeKeys, files: "*.json", fileIcon: Icon.Lock));
+        if (ui.RowTool(Icon.FolderOpen, "reveal") && FileManager.OpenFolder(Path.GetDirectoryName(RocksmithKeys.DefaultPath)!) is { } failed) ui.Toast(failed, ToastKind.Error);
+        ui.EndToolRow();
+        if (!_keysFound) ui.Paragraph(_keysWhere, TextStyle.Small, dim: true);
+        if (_keysNote.Length > 0) ui.Paragraph(_keysNote, TextStyle.Small);
 
         var (done, total) = library.Progress;
         var now = (_shell.Songs.Count, done, total, library.Scanning);
@@ -347,9 +361,30 @@ internal sealed class SetupScreen : IScreen
         ui.EndDisabled();
     }
 
-    private void AddFolder()
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    private void ReadKeys()
     {
-        var folder = AppPaths.FromTyped(_folder.ToString());
+        _keysFound = RocksmithKeys.Load(RocksmithKeys.DefaultPath, out _) is not null;
+        _keys = _shell.T(_keysFound ? "setup.songs.keys.found" : "setup.songs.keys.missing");
+        _keysWhere = _shell.T("setup.songs.keys.where", ("path", RocksmithKeys.DefaultPath));
+    }
+
+    /// <summary>The key file the player chose: copied into place when it reads as keys, and the songs read again with them.</summary>
+    private void TakeKeys(string file)
+    {
+        if (RocksmithKeys.Install(file, RocksmithKeys.DefaultPath, out var error) is null)
+        {
+            _keysNote = _shell.T("setup.songs.keys.bad", ("problem", error ?? ""));
+            return;
+        }
+        ReadKeys();
+        _keysNote = _shell.T("setup.songs.keys.taken");
+        App.Songs.Rescan();
+    }
+
+    private void AddFolder(string? folder)
+    {
         if (folder is null || !Directory.Exists(folder))
         {
             _folderNote = _shell.T("setup.songs.nofolder", ("folder", folder ?? _folder.ToString()));
