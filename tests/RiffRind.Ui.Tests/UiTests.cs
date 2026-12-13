@@ -7,9 +7,6 @@ namespace RiffRind.Ui.Tests;
 /// <summary>The UI layer without a window: widgets write into the draw list, input comes from the test.</summary>
 public class UiTests
 {
-    /// <summary>Windows-only failures of the first CI run, not yet investigated on Windows (CheeseHub work/migrations/riffrind.md).</summary>
-    public static bool OnWindows => OperatingSystem.IsWindows();
-
     private static readonly Font SharedFont = new(); // metrics only: no graphics context is ever created
     private readonly Gui _ui = new(SharedFont) { Animate = false }; // (what eases is tested in ScrollTests)
     private static readonly RectF Area = new(100, 100, 400, 500);
@@ -496,7 +493,7 @@ public class UiTests
         Assert.True(dots.Rect.X + _ui.TextWidth("...") <= 60 + 1);
     }
 
-    [Fact(Skip = "Windows: a frame allocates (6 KB in 200 frames); to investigate on Windows.", SkipWhen = nameof(OnWindows))]
+    [Fact]
     public void A_frame_does_not_allocate()
     {
         var volume = 0.3f;
@@ -534,14 +531,25 @@ public class UiTests
         }
         _ui.Toast("Warm");
         for (var i = 0; i < 10; i++) Screen(); // buffers grow, code is compiled
+        // DIAGNOSTIC (Windows allocates here): which step of which frame allocates, and how much.
+        var steps = new long[200, 3];
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 200; i++)
         {
+            var t0 = GC.GetAllocatedBytesForCurrentThread();
             Key(i % 2 == 0 ? Render.Key.Down : Render.Key.Right, repeat: true);
+            var t1 = GC.GetAllocatedBytesForCurrentThread();
             Pointer(InputKind.PointerMove, 600 + i, 300);
+            var t2 = GC.GetAllocatedBytesForCurrentThread();
             Screen();
+            var t3 = GC.GetAllocatedBytesForCurrentThread();
+            steps[i, 0] = t1 - t0; steps[i, 1] = t2 - t1; steps[i, 2] = t3 - t2;
         }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        var total = GC.GetAllocatedBytesForCurrentThread() - before;
+        var report = new System.Text.StringBuilder();
+        for (var i = 0; i < 200; i++)
+            if (steps[i, 0] + steps[i, 1] + steps[i, 2] != 0) report.Append($" [{i}: key {steps[i, 0]}, pointer {steps[i, 1]}, screen {steps[i, 2]}]");
+        Assert.True(total == 0, $"{total} B allocated:{report}");
     }
 
     [Fact]
