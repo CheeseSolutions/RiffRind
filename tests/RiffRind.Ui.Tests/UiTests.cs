@@ -531,25 +531,14 @@ public class UiTests
         }
         _ui.Toast("Warm");
         for (var i = 0; i < 10; i++) Screen(); // buffers grow, code is compiled
-        // DIAGNOSTIC (Windows allocates here): which step of which frame allocates, and how much.
-        var steps = new long[200, 3];
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 200; i++)
         {
-            var t0 = GC.GetAllocatedBytesForCurrentThread();
             Key(i % 2 == 0 ? Render.Key.Down : Render.Key.Right, repeat: true);
-            var t1 = GC.GetAllocatedBytesForCurrentThread();
             Pointer(InputKind.PointerMove, 600 + i, 300);
-            var t2 = GC.GetAllocatedBytesForCurrentThread();
             Screen();
-            var t3 = GC.GetAllocatedBytesForCurrentThread();
-            steps[i, 0] = t1 - t0; steps[i, 1] = t2 - t1; steps[i, 2] = t3 - t2;
         }
-        var total = GC.GetAllocatedBytesForCurrentThread() - before;
-        var report = new System.Text.StringBuilder();
-        for (var i = 0; i < 200; i++)
-            if (steps[i, 0] + steps[i, 1] + steps[i, 2] != 0) report.Append($" [{i}: key {steps[i, 0]}, pointer {steps[i, 1]}, screen {steps[i, 2]}]");
-        Assert.True(total == 0, $"{total} B allocated:{report}");
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Fact]

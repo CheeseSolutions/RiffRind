@@ -11,7 +11,9 @@ public sealed unsafe class Vst3HostTests : IDisposable
     private const int N = 64;
     private const string GainCid = "4652455442555A5A544553544741494E";
     private static readonly string Bundle = Path.Combine(AppContext.BaseDirectory, "plugins", "test-gain.vst3");
-    private static readonly string Binary = Path.Combine(Bundle, "Contents", "x86_64-linux", "test-gain.so");
+    private static readonly string Binary = OperatingSystem.IsWindows()
+        ? Path.Combine(Bundle, "Contents", "x86_64-win", "test-gain.vst3")
+        : Path.Combine(Bundle, "Contents", "x86_64-linux", "test-gain.so");
     private readonly float[] _in = new float[N], _l = new float[N], _r = new float[N];
     private readonly List<int> _created = [];
 

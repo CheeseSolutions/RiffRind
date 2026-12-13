@@ -11,9 +11,25 @@
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The C test plugins (tests/plugins), built with gcc next to the tests. Linux only for now. -->
+  <!-- The C test plugins (tests/plugins), built with gcc next to the tests: build.sh on Linux, the same commands with
+       MinGW's gcc on Windows when it is on the PATH (GitHub's Windows runners have it). Without them the tests skip. -->
   <Target Name="BuildTestPlugins" AfterTargets="Build" Condition="'$(OS)' != 'Windows_NT'"
           Inputs="../plugins/clap_test.c;../plugins/vst3_test.c;../plugins/build.sh" Outputs="$(OutDir)plugins/test-gain.clap">
     <Exec Command="bash ../plugins/build.sh &quot;$(OutDir)plugins&quot;" />
+  </Target>
+  <Target Name="BuildTestPluginsWindows" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="../plugins/clap_test.c;../plugins/vst3_test.c" Outputs="$(OutDir)plugins/test-gain.clap">
+    <PropertyGroup>
+      <_TestPlugins>$(OutDir)plugins</_TestPlugins>
+      <_TestPluginVst3>$(_TestPlugins)/test-gain.vst3/Contents/x86_64-win</_TestPluginVst3>
+      <_TestPluginFlags>-std=c11 -O1 -Wall -Wextra -Werror -shared -static-libgcc</_TestPluginFlags>
+    </PropertyGroup>
+    <Exec Command="where gcc" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_GccMissing" />
+    </Exec>
+    <Message Importance="high" Condition="'$(_GccMissing)' != '0'" Text="gcc is not on the PATH: the C test plugins are not built and their tests skip." />
+    <MakeDir Condition="'$(_GccMissing)' == '0'" Directories="$(_TestPluginVst3)" />
+    <Exec Condition="'$(_GccMissing)' == '0'" Command="gcc $(_TestPluginFlags) -I../../third_party/clap/include -o &quot;$(_TestPlugins)/test-gain.clap&quot; ../plugins/clap_test.c" />
+    <Exec Condition="'$(_GccMissing)' == '0'" Command="gcc $(_TestPluginFlags) -Wno-unused-parameter -I../../third_party/vst3_c_api -o &quot;$(_TestPluginVst3)/test-gain.vst3&quot; ../plugins/vst3_test.c" />
   </Target>
 </Project>
