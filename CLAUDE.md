@@ -1,5 +1,7 @@
 # RiffRind
 
+@.claude/suite.md
+
 Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PLAN.md` first.** It holds every agreed decision, the architecture, the spikes (S1–S6) and the milestones (M0–M13).
 
 ## Non-negotiables
@@ -12,11 +14,9 @@ Digital guitar amp/effects + learning/game app (Rocksmith-like). **Read `docs/PL
 - Never commit Rocksmith decryption keys. Users provide them.
 
 ## CheeseHub (the suite)
-RiffRind follows the CheeseHub standards (`../CheeseHub`, `docs/standards/requirements.md`); its migration checklist is
-`../CheeseHub/work/migrations/riffrind.md`.
-- One change = one branch = one PR into `main` (squash-merged); CI must be green: style (`dotnet format
-  --verify-no-changes --severity warn`), `dotnet cheese doctor --strict`, the tests on Linux and Windows, the publish.
-- A user-visible change adds a fragment: `dotnet cheese changes add --type fixed --summary "..."` (`changes/unreleased/`).
+The suite's rules for working here (git and GitHub, the checks before pushing, CI, releases) are in
+`.claude/suite.md`, imported above; RiffRind's migration checklist is `work/migrations/riffrind.md` in the hub.
+CI also runs the tests on Windows and the publish.
 - Tests: `dotnet test` (xUnit v3 on Microsoft.Testing.Platform), one suite: `dotnet test --project tests/RiffRind.X.Tests`.
 - Packages: `dotnet cheese package -r linux-x64 --version 0.1.0` (AppImage, deb, rpm, tar.gz, Velopack); a publish for a
   RID builds the NativeAOT engine for it (`PublishNativeEngine` in `Directory.Build.targets`). Nightlies and releases
@@ -32,8 +32,7 @@ RiffRind follows the CheeseHub standards (`../CheeseHub`, `docs/standards/requir
 - More realistic models go in beside the classic one as options, with the default unchanged and both measured.
 
 ## Workflow
-- One branch per milestone/spike group (e.g. `m0-spikes`, `m1-passthrough`). The user verifies before merging into `main`.
-- Claude handles commits (DCO sign-off, `git commit -s`). The remote is `github.com/CheeseSolutions/RiffRind`; RiffRind is part of the CheeseHub suite (standards in `../CheeseHub`). Don't push unless asked.
+- The repository is `github.com/CheeseSolutions/RiffRind` (an older clone may still have the Codeberg remote: push to GitHub).
 - Hardware: Rocksmith Real Tone Cable as input, a separate output device. Ask the user to plug in the cable when a hardware test is needed.
 - Spike results go to `docs/spikes/Sx-*.md` with measured numbers. Big decisions get an ADR in `docs/adr/`.
 
