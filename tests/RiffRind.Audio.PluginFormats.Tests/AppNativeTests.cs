@@ -124,6 +124,7 @@ public sealed class AppNativeTests : IDisposable
     {
         EngineCore.SetChain(0, new ChainSpec());
         foreach (var (id, _) in NativePlugins.All().ToList()) NativePlugins.Destroy(id);
-        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+        // Best effort: loaded plugin modules stay loaded for the process, and Windows refuses to delete a loaded DLL.
+        try { Directory.Delete(_dir, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

@@ -7,7 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32)
+#define EXPORT __declspec(dllexport)
+#else
 #define EXPORT __attribute__((visibility("default")))
+#endif
 #define OK Steinberg_kResultOk
 #define FALSE_ Steinberg_kResultFalse
 #define NOT_IMPL Steinberg_kNotImplemented

@@ -26,13 +26,13 @@ jobs:
          { "os": "windows-latest", "rid": "win-x64" }, { "os": "windows-11-arm", "rid": "win-arm64" }]
       timeout-minutes: 45
       # One suite per line with its minimum test count (app-ci.yml), a little under the suite's count. The C test
-      # plugins are built on Linux only (tests/plugins), so PluginFormats' floor counts the tests that run anyway.
+      # plugins are built on both OSes (gcc; MinGW on Windows), so PluginFormats' floor counts them.
       test-suites: |
         RiffRind.Analysis.Tests 120
         RiffRind.AppCore.Tests 100
         RiffRind.Audio.Devices.Tests 45
         RiffRind.Audio.Engine.Tests 38
-        RiffRind.Audio.PluginFormats.Tests 1
+        RiffRind.Audio.PluginFormats.Tests 19
         RiffRind.Body.Tests 14
         RiffRind.Charts.Tests 160
         RiffRind.Detection.Tests 1

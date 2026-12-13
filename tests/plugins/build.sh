@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the C test plugins into $1 (default: ./out). Linux/gcc; used by the native plugin host tests.
+# Builds the C test plugins into $1 (default: ./out). Linux/gcc; used by the native plugin host tests. On Windows the
+# test project runs the same commands with MinGW's gcc (RiffRind.Audio.PluginFormats.Tests.csproj).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/out}"

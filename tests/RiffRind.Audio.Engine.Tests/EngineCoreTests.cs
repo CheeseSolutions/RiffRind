@@ -6,8 +6,6 @@ namespace RiffRind.Audio.Engine.Tests;
 // EngineCore is static: every test touching it lives in this class (xunit runs a class's tests sequentially).
 public unsafe class EngineCoreTests
 {
-    /// <summary>Windows-only failures of the first CI run, not yet investigated on Windows (CheeseHub work/migrations/riffrind.md).</summary>
-    public static bool OnWindows => OperatingSystem.IsWindows();
 
     private const int N = 64;
     private readonly float[] _in = new float[N], _in2 = new float[N], _l = new float[N], _r = new float[N];
@@ -221,7 +219,7 @@ public unsafe class EngineCoreTests
         }
     }
 
-    [Fact(Skip = "Windows: the fade ends at 0.04, not 0.05 (thread timing); to investigate on Windows.", SkipWhen = nameof(OnWindows))]
+    [Fact]
     public void A_chain_switch_dips_to_silence_instead_of_jumping()
     {
         // 0.5 in; the first chain passes it, the second takes 20 dB off: an instant swap would jump by 0.45.
@@ -238,15 +236,29 @@ public unsafe class EngineCoreTests
                 Thread.Sleep(1);
             }
         });
+        // Counted in blocks, not milliseconds: Thread.Sleep(1) lasts about 15.6 ms on Windows, so a fixed wait ran too
+        // few blocks there to finish the fade-in, and its leftover gain spoiled the next test (EngineCore is static).
+        void WaitForSamples(int count)
+        {
+            var deadline = Environment.TickCount64 + 5000;
+            while (true)
+            {
+                lock (output) if (output.Count >= count) return;
+                Assert.True(Environment.TickCount64 < deadline, $"the audio thread produced fewer than {count} samples in 5 s");
+                Thread.Sleep(1);
+            }
+        }
         audio.Start();
         try
         {
-            Thread.Sleep(30);
+            WaitForSamples(2 * N);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Assert.Null(EngineCore.SetChain(0, Spec(("w", "volume", [("volume", -20f)]))));
             Assert.True(clock.ElapsedMilliseconds < 200, $"the switch took {clock.ElapsedMilliseconds} ms");
             Assert.Equal("w", EngineCore.ChainOf(0).IdOf(0)); // SetChain returns once the audio thread has swapped
-            Thread.Sleep(30);
+            int swapped;
+            lock (output) swapped = output.Count;
+            WaitForSamples(swapped + (int)Math.Ceiling(EngineCore.SwitchFadeSeconds * 48000) + 2 * N); // the fade-in, and more
         }
         finally
         {
@@ -406,7 +418,7 @@ public unsafe class EngineCoreTests
         Assert.True(song.Ring.TryWriteAll(samples));
     }
 
-    [Fact(Skip = "Windows: the first sample is 0.41, not 0.5; to investigate on Windows.", SkipWhen = nameof(OnWindows))]
+    [Fact]
     public void Song_is_mixed_after_the_guitar_and_publishes_its_clock()
     {
         var song = EngineCore.CreateSongStream(4096);
