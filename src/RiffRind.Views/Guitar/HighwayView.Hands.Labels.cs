@@ -104,9 +104,9 @@ public sealed partial class HighwayView
     private void FingerLabel(string text, Vector3 from, Vector3 to, float radius, float alpha)
     {
         if (alpha <= 0.02f || !Project(from, out var a, out _) || !Project(to, out var b, out _)) return;
-        _shapes.Capsule(a, b, radius + 1.5f * _textScale, ViewColors.FingerLabelEdge with { W = ViewColors.FingerLabelEdge.W * alpha });
-        _shapes.Capsule(a, b, radius, ViewColors.FingerLabel with { W = ViewColors.FingerLabel.W * alpha });
+        _shapes.Capsule(a, b, radius + 1.5f * _textScale, Colors.FingerLabelEdge with { W = Colors.FingerLabelEdge.W * alpha });
+        _shapes.Capsule(a, b, radius, Colors.FingerLabel with { W = Colors.FingerLabel.W * alpha });
         var middle = (a + b) / 2;
-        _text.AddCentered(text, middle.X, middle.Y + radius * 0.05f, radius * 1.45f, ViewColors.FingerDigit with { W = ViewColors.FingerDigit.W * alpha }, face: 1);
+        _text.AddCentered(text, middle.X, middle.Y + radius * 0.05f, radius * 1.45f, Colors.FingerDigit with { W = Colors.FingerDigit.W * alpha }, face: 1);
     }
 }

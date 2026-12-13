@@ -22,6 +22,9 @@ public sealed record Theme
     /// <summary>The default look; every token's initial value below is its Dark value.</summary>
     public static Theme Dark { get; } = new();
 
+    /// <summary>The suite's palette variant it is based on (a theme file keeps its basis's).</summary>
+    public PaletteVariant Variant { get; init; } = PaletteVariant.Dark;
+
     /// <summary>
     /// The suite's Light palette (CheeseHub D10, 2026-12-13): the gear looks the same as in Dark with a softer shadow,
     /// the amp's panel turns black with cream lettering so it still stands out, and the hint bar is a light strip.
@@ -74,6 +77,7 @@ public sealed record Theme
         var accent = Tokens.Accent(Suite.AccentName, variant);
         return new Theme
         {
+            Variant = variant,
             Background = Suite.Of(p.Background),
             Surface = Suite.Of(p.Surface),
             Control = Suite.Of(p.Raised),

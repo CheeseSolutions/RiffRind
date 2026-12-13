@@ -259,8 +259,8 @@ public sealed partial class HighwayView
         if (alpha <= 0.01f) return;
         var shape = Options.TremoloArm;
         var scale = PickingScale;
-        Vector4 metal = ViewColors.BarArm with { W = ViewColors.BarArm.W * alpha }, tip = ViewColors.BarTip with { W = ViewColors.BarTip.W * alpha },
-            plate = ViewColors.BarPlate with { W = ViewColors.BarPlate.W * alpha };
+        Vector4 metal = Colors.BarArm with { W = Colors.BarArm.W * alpha }, tip = Colors.BarTip with { W = Colors.BarTip.W * alpha },
+            plate = Colors.BarPlate with { W = Colors.BarPlate.W * alpha };
         // The plate: from past the highest string, where the socket is, to past the lowest; a saddle under each string.
         float ahead = _barSocket.X - Mirror * (PlateAhead * scale), behind = _barSocket.X + Mirror * (PlateBehind * scale);
         var deep = Front * (BarPlateDepth * scale);

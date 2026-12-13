@@ -16,13 +16,19 @@ namespace RiffRind.Views.Guitar;
 /// </summary>
 public sealed class TabView : IChartView
 {
-    private static readonly Vector4 White = ViewColors.Text, Dim = ViewColors.Dim, Mark = ViewColors.Mark, BendColor = ViewColors.Bend,
-        Line = new(0.42f, 0.42f, 0.5f, 1);
+    /// <summary>The colours it draws in: the theme's paper (<see cref="ViewPalette"/>).</summary>
+    public ViewPalette Colors { get; set; } = ViewPalette.Stage;
+
+    private Vector4 White => Colors.Text;
+    private Vector4 Dim => Colors.Dim;
+    private Vector4 Mark => Colors.Mark;
+    private Vector4 BendColor => Colors.Bend;
+    private Vector4 Line => Colors.TabLine;
 
     private readonly ShapeBatch _shapes;
     private readonly TextBatch _text;
     private readonly char[] _buffer = new char[64];
-    private readonly Vector4 _bg = new(ViewColors.Background, 1);
+    private Vector4 Paper => new(Colors.Background, 1);
 
     // Layout of the current frame (pixels).
     private int _width, _height, _strings;
@@ -50,7 +56,7 @@ public sealed class TabView : IChartView
 
     public void Draw(RenderTarget target, int width, int height, GuitarChart chart, double time, bool technical)
     {
-        target.Begin(width, height, ViewColors.Background);
+        target.Begin(width, height, Colors.Background);
         if (!ReferenceEquals(_marks?.Chart, chart)) _marks = new TabMarks(chart); // once per chart, not per frame
         Layout(width, height, chart, time, technical);
 
@@ -62,7 +68,7 @@ public sealed class TabView : IChartView
         DrawBar(chart.Part.Bar);
         DrawSections(chart);
         DrawGutter(_marks);
-        _shapes.Line(_axis.NowX, _chordY - _gap * 0.3f, _axis.NowX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, ScrollAxis.NowLine);
+        _shapes.Line(_axis.NowX, _chordY - _gap * 0.3f, _axis.NowX, _technical ? _stemTop + _gap * 2.3f : _staffBottom + _gap * 0.6f, 2, Colors.NowLine);
 
         _shapes.Flush(width, height);
         _text.Flush(width, height);
@@ -114,7 +120,7 @@ public sealed class TabView : IChartView
             if (use.Start > to) break;
             if (use.End < from) continue;
             var past = Past(use.End);
-            var color = Fade(ViewColors.Bar, past);
+            var color = Fade(Colors.Bar, past);
             float Y(double semitones) => baseY - reach * MathF.Tanh((float)semitones / 4);
             // As finely as a pixel or two; a quick dip is a few pixels wide.
             var count = Math.Clamp((int)((X(use.End) - X(use.Start)) / 3), 4, 200);
@@ -154,7 +160,7 @@ public sealed class TabView : IChartView
     {
         for (var s = 0; s < _strings; s++)
         {
-            var c = _technical ? Line : Vector4.Lerp(Line, Options.StringColor(s, _strings), 0.45f);
+            var c = _technical ? Line : Vector4.Lerp(Line, Colors.Ink(Options.StringColor(s, _strings)), 0.45f);
             _shapes.Rect(_left, StringY(s) - 0.75f, _width - _left, 1.5f, c);
         }
         var from = TimeAt(_left);
@@ -192,13 +198,13 @@ public sealed class TabView : IChartView
     /// <summary>The string names on the left, over anything that scrolled past.</summary>
     private void DrawGutter(TabMarks marks)
     {
-        _shapes.Rect(0, 0, _left, _height, _bg);
+        _shapes.Rect(0, 0, _left, _height, Paper);
         _shapes.Rect(_left - 2, _staffTop - _gap * 0.3f, 2, _staffBottom - _staffTop + _gap * 0.6f, Dim);
         var names = marks.StringNames;
         for (var s = 0; s < _strings && s < names.Length; s++)
         {
             var name = names[s];
-            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : Options.StringColor(s, _strings), face: 1);
+            _text.AddCentered(name, _left * 0.5f, StringY(s), _gap * 0.6f, _technical ? Dim : Colors.Ink(Options.StringColor(s, _strings)), face: 1);
         }
     }
 
@@ -291,7 +297,7 @@ public sealed class TabView : IChartView
         var x = X(note.Time);
         var y = StringY(note.String);
         var past = Past(note.Time);
-        var color = _technical ? White : Options.StringColor(note.String, _strings);
+        var color = _technical ? White : Colors.Ink(Options.StringColor(note.String, _strings));
         var end = note.Time + note.Sustain;
         var next = chart.NextOnString[i];
         ref readonly var after = ref next >= 0 ? ref chart.Notes[next] : ref note;
@@ -357,25 +363,25 @@ public sealed class TabView : IChartView
 
         // The number, on a patch of background that cuts the string line.
         if (x + half < _left) return;
-        var patch = _bg;
+        var patch = Paper;
         var labelColor = Fade(note.Has(Technique.Ghost) ? color with { W = 0.75f } : color, past);
         var look = NoteLook.Of(Results, chart, i, _axis.Now);
         if (look.Judged)
         {
-            labelColor = look.State == NoteState.Hit ? ViewColors.Hit : ViewColors.Miss;
+            labelColor = look.State == NoteState.Hit ? Colors.Hit : Colors.Miss;
             // A highlight behind the number as the verdict arrives.
             var ago = (float)look.JudgedAge;
-            if (ago is >= 0 and < 0.4f) patch = Vector4.Lerp((labelColor * 0.45f) with { W = 1 }, _bg, ago / 0.4f);
+            if (ago is >= 0 and < 0.4f) patch = Vector4.Lerp((labelColor * 0.45f) with { W = 1 }, Paper, ago / 0.4f);
         }
         else if (look.Expected)
         {
             // The note to play while the song waits for it: a bright box around it (a wrong attack makes it flare).
             var wrong = look.Wrong;
-            var frame = Vector4.Lerp(new Vector4(1, 1, 1, 0.9f), ViewColors.Wrong, wrong);
+            var frame = Vector4.Lerp(Colors.Strong with { W = 0.9f }, Colors.Wrong, wrong);
             var pad = _gap * (0.12f + 0.1f * wrong);
             _shapes.Rect(x - half - pad, y - _gap * 0.42f - pad, (half + pad) * 2, _gap * 0.84f + 2 * pad, frame);
-            patch = Vector4.Lerp(_bg, (color * 0.5f) with { W = 1 }, 0.6f);
-            labelColor = new Vector4(1, 1, 1, 1);
+            patch = Vector4.Lerp(Paper, (color * 0.5f) with { W = 1 }, 0.6f);
+            labelColor = Colors.Strong;
         }
         _shapes.Rect(x - half, y - _gap * 0.42f, half * 2, _gap * 0.84f, patch);
         _text.AddCentered(label, x, y, _fretPx, labelColor, face: 1);
@@ -384,7 +390,7 @@ public sealed class TabView : IChartView
         if (_technical && Options.Fingers && finger >= 0)
         {
             Span<char> f = [finger == 0 ? 'T' : (char)('0' + finger)];
-            _text.AddCentered(f, x + half + _gap * 0.16f, y + _gap * 0.3f, _gap * 0.4f, Fade(new Vector4(0.55f, 0.75f, 1f, 1), past));
+            _text.AddCentered(f, x + half + _gap * 0.16f, y + _gap * 0.3f, _gap * 0.4f, Fade(Colors.Fingering, past));
         }
     }
 

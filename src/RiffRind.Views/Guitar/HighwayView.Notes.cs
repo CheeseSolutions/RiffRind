@@ -58,15 +58,15 @@ public sealed partial class HighwayView
             var (lowSlope, highSlope) = y0 <= y1 ? (slope0, slope1) : (slope1, slope0);
             // A pane with rounded corners and a fine bright edge around it, tilted with its strings.
             var tilt = (lowSlope + highSlope) / 2;
-            _translucent.Add(center, half, dense ? ViewColors.ChordPaneDense : ViewColors.ChordPane, slopeY: tilt, shape: BoxShape.Soft, surface: Surfaces.Soft(feather: 0.04f, round: ChordRound));
-            _translucent.Add(center, half, ViewColors.ChordEdge, slopeY: tilt, shape: BoxShape.Soft, surface: Surfaces.Soft(feather: 0.03f, round: ChordRound, ring: 0.035f));
+            _translucent.Add(center, half, dense ? Colors.ChordPaneDense : Colors.ChordPane, slopeY: tilt, shape: BoxShape.Soft, surface: Surfaces.Soft(feather: 0.04f, round: ChordRound));
+            _translucent.Add(center, half, Colors.ChordEdge, slopeY: tilt, shape: BoxShape.Soft, surface: Surfaces.Soft(feather: 0.03f, round: ChordRound, ring: 0.035f));
             if (Options.Theory && !chart.ChordRepeats[c] && chord.Time > time && chart.Theory.ChordNames[c] is { Length: > 0 } name
                 && Project(center with { Y = center.Y + half.Y + 0.25f }, out var p, out var scale))
             {
                 var size = Math.Clamp(26 * scale, 10, 40) * _textScale;
                 _text.AddCentered(name, p.X, p.Y, size, new Vector4(1, 1, 1, 1), face: 1, edge: true);
                 if (Options.Numerals && chart.Theory.ChordNumerals[c] is { Length: > 0 } numeral)
-                    _text.Add(numeral, p.X + _text.Font.Width(name, size, 1) / 2 + size * 0.2f, p.Y - size * 0.4f, size * 0.62f, ViewColors.Mark, face: 1);
+                    _text.Add(numeral, p.X + _text.Font.Width(name, size, 1) / 2 + size * 0.2f, p.Y - size * 0.4f, size * 0.62f, Colors.Mark, face: 1);
             }
         }
     }
@@ -91,8 +91,8 @@ public sealed partial class HighwayView
             };
             if (age > keep && (note.Sustain < 0.05 || end < time)) continue;
             var dense = note.Chord >= 0 && note.Chord < chart.Chords.Length && (chart.Chords[note.Chord].Style & ChordStyle.HighDensity) != 0;
-            var color = note.Has(Technique.Mute) ? ViewColors.Muted : StringColor(note.String, strings);
-            if (look.State == NoteState.Miss) color = ViewColors.Missed;
+            var color = note.Has(Technique.Mute) ? Colors.Muted : StringColor(note.String, strings);
+            if (look.State == NoteState.Miss) color = Colors.Missed;
             float x, halfX;
             if (note.Fret == 0)
             {
@@ -114,8 +114,8 @@ public sealed partial class HighwayView
                 var technique = Results is { } r && look.State is not null ? r.Technique[i] : NoteState.Pending;
                 tail = technique switch
                 {
-                    NoteState.Miss => ViewColors.Missed,
-                    NoteState.Hit => Vector4.Lerp(color, ViewColors.Hit, 0.6f),
+                    NoteState.Miss => Colors.Missed,
+                    NoteState.Hit => Vector4.Lerp(color, Colors.Hit, 0.6f),
                     _ => color,
                 };
                 DrawTail(note, x, tail, time, BendSign(chart, i));
@@ -156,7 +156,7 @@ public sealed partial class HighwayView
             if (note.Fret > 0 && note.Time > time)
             {
                 // Its shadow on the lane ties the gem to its fret while it flies, and a faint line of its colour to its string.
-                _translucent.Add(new Vector3(x, -0.0125f, z), new Vector3(halfX * 1.15f, 0.001f, 0.2f), ViewColors.Shadow, shape: BoxShape.FloorSoft, surface: Surfaces.Soft());
+                _translucent.Add(new Vector3(x, -0.0125f, z), new Vector3(halfX * 1.15f, 0.001f, 0.2f), Colors.Shadow, shape: BoxShape.FloorSoft, surface: Surfaces.Soft());
                 _translucent.Add(new Vector3(x, -0.012f, z), new Vector3(halfX, 0.003f, 0.012f), color with { W = 0.3f });
             }
             if (note.Time > time) Labels(note, i, x, y, z, time);
@@ -202,12 +202,12 @@ public sealed partial class HighwayView
                 Gem(x, y + 0.12f * g, z, halfX * (1 - 0.45f * g), 0.085f * (1 - 0.6f * g), Vector4.Lerp(Vector4.One, color, g), slope, glow: 1 - g);
             }
             JudgedLook.Hit(_light, at, halfX, color, k, standing: true, slope);
-            if (Options.Glow) JudgedLook.Pool(_light, new Vector3(x, 0.003f, 0.18f), halfX * 1.8f, 0.5f, ViewColors.Hit with { W = 0.4f * (1 - k) * (1 - k) });
+            if (Options.Glow) JudgedLook.Pool(_light, new Vector3(x, 0.003f, 0.18f), halfX * 1.8f, 0.5f, Colors.Hit with { W = 0.4f * (1 - k) * (1 - k) });
         }
         else
         {
             JudgedLook.Miss(_light, at, halfX, k, standing: true, slope);
-            Gem(x, y - 0.4f * k * k, z + (float)age * Speed, halfX * 0.9f, 0.07f, ViewColors.Missed, slope);
+            Gem(x, y - 0.4f * k * k, z + (float)age * Speed, halfX * 0.9f, 0.07f, Colors.Missed, slope);
         }
     }
 
@@ -241,8 +241,8 @@ public sealed partial class HighwayView
                 Outline(x, y, lineZ + 0.16f, halfX, halfY, 0.05f + 0.25f * phase, 0.02f, color with { W = 0.9f * (1 - phase) * (1 - phase) }, _translucent, 0.2f, slope);
             if (wrong > 0)
             {
-                Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, ViewColors.Wrong with { W = wrong }, _translucent, 0.4f, slope);
-                DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, ViewColors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f, how: Vibration.Now);
+                Outline(x, y, lineZ + 0.17f, halfX, halfY, 0.07f + 0.1f * (1 - wrong), 0.03f, Colors.Wrong with { W = wrong }, _translucent, 0.4f, slope);
+                DrawString(note.String, _strings, 0, 0, 0.045f, 0.045f, Colors.Wrong with { W = 0.8f * wrong }, _translucent, 0.4f, front: 0.002f, how: Vibration.Now);
             }
         }
         if (!Project(new Vector3(x, y + 0.24f, z), out var p, out var scale)) return;
@@ -391,11 +391,11 @@ public sealed partial class HighwayView
                 var t = i / 8f;
                 var u = 1 - t;
                 float qx = u * u * x0 + 2 * u * t * x1 + t * t * x1, qy = u * u * y0 + 2 * u * t * y0 + t * t * y1;
-                _shapes.Line(px0, py0, qx, qy, thick, ViewColors.Bend);
+                _shapes.Line(px0, py0, qx, qy, thick, Colors.Bend);
                 (px0, py0) = (qx, qy);
             }
-            _shapes.Quad(new(x1, y1 - head), new(x1 + head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), ViewColors.Bend);
-            _text.Add(amount, left + icon + gap, y - size * 0.62f, size, ViewColors.Bend, face: 1);
+            _shapes.Quad(new(x1, y1 - head), new(x1 + head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), new(x1 - head * 0.7f, y1 + 0.5f), Colors.Bend);
+            _text.Add(amount, left + icon + gap, y - size * 0.62f, size, Colors.Bend, face: 1);
             y -= row;
         }
         if (note.Has(Technique.Vibrato))
@@ -406,7 +406,7 @@ public sealed partial class HighwayView
             {
                 var t = i / 16f;
                 float wx = left + width * t, wy = y - amp * MathF.Sin(t * MathF.PI * 4);
-                _shapes.Line(prevX, prevY, wx, wy, thick, ViewColors.Mark);
+                _shapes.Line(prevX, prevY, wx, wy, thick, Colors.Mark);
                 (prevX, prevY) = (wx, wy);
             }
             y -= row;
@@ -416,7 +416,7 @@ public sealed partial class HighwayView
             for (var k = -1; k <= 1; k++)
             {
                 var tx = x + k * size * 0.28f;
-                _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, ViewColors.Mark);
+                _shapes.Line(tx - size * 0.14f, y + size * 0.22f, tx + size * 0.14f, y - size * 0.22f, thick, Colors.Mark);
             }
         }
     }

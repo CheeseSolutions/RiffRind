@@ -24,7 +24,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     /// <summary>Neck shown on each side of the framed frets (world units), and how close and how far the camera may go.
     /// The closest still keeps the strings and the labels above the notes clear of the picture's middle.</summary>
     private const float FrameMargin = 0.55f, MinZoom = 0.6f, MaxZoom = 3f;
-    private static readonly Vector3 Background = ViewColors.Background;
+    /// <summary>The colours it draws in: the stage (<see cref="ViewPalette"/>; brighter in High contrast).</summary>
+    public ViewPalette Colors { get; set; } = ViewPalette.Stage;
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>Light: what glows around a thing and what falls from it on others (added to the picture, <see cref="BoxPass.Light"/>).</summary>
@@ -109,7 +110,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     private float StringSlope(int s, int strings, float x) => StringY(s, strings, x + 0.5f) - StringY(s, strings, x - 0.5f);
     /// <summary>The space between two strings at <paramref name="x"/>.</summary>
     private float GapAt(float x) => _shape.Gap(Mirror * x);
-    private Vector4 StringColor(int s, int strings) => Options.StringColor(s, strings);
+    private Vector4 StringColor(int s, int strings) => Colors.Ink(Options.StringColor(s, strings));
 
     /// <summary>Draws <paramref name="chart"/> at chart time <paramref name="time"/> into <paramref name="target"/>.</summary>
     void IChartView.Draw(RenderTarget target, int width, int height, Chart chart, double time) => Draw(target, width, height, (GuitarChart)chart, time);
@@ -119,7 +120,8 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         _width = width;
         _height = height;
         _textScale = height / 720f;
-        target.Begin(width, height, Background);
+        target.Begin(width, height, Colors.Background);
+        _hud.Colors = Colors;
 
         _strings = chart.Strings;
         if (!ReferenceEquals(_barOf, chart))
@@ -195,7 +197,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
     private bool DrawHand(BodyBatch hand, float presence, int height, bool leaveDepth = false)
     {
         if (presence <= 0.004f) return false;
-        hand.Draw(_scene, ViewColors.Hand with { W = ViewColors.Hand.W * presence }, HandBlend, height, Fov, within: HandWithin, trunk: HandTrunk, leaveDepth: leaveDepth);
+        hand.Draw(_scene, Colors.Hand with { W = Colors.Hand.W * presence }, HandBlend, height, Fov, within: HandWithin, trunk: HandTrunk, leaveDepth: leaveDepth);
         return true;
     }
 
@@ -231,7 +233,7 @@ public sealed partial class HighwayView : IChartView, Body.IHandProbe
         // With the ghost hands the camera looks a little further down: room under the strings for the palm and the thumb.
         _lane.Look(_camX, zoom, aspect, Options.Hands ? HandRoom * zoom : 0);
         (_eye, _viewProj) = (_lane.Eye, _lane.ViewProj);
-        _scene = LaneScene.Of(_lane, Length, _width, _height);
+        _scene = LaneScene.Of(_lane, Colors, Length, _width, _height);
     }
 
     /// <summary>Half the picture's width at the strings for a zoom: from the strings' depth in front of the camera.</summary>

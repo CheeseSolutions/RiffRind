@@ -9,7 +9,6 @@ namespace RiffRind.Views;
 internal readonly record struct ScrollAxis(double Now, float NowX, float PixelsPerSecond)
 {
     /// <summary>The playhead's colour.</summary>
-    public static readonly Vector4 NowLine = new(1f, 1f, 1f, 0.8f);
 
     /// <summary>Where the now line goes in a view <paramref name="width"/> wide whose gutter ends at <paramref name="left"/>: a fifth of the way in, clear of the gutter by <paramref name="clear"/>.</summary>
     public static float NowLineX(float width, float left, float clear) => Math.Max(left + clear, width * 0.2f);

@@ -4,7 +4,7 @@ namespace RiffRind.Views;
 
 /// <summary>
 /// What the things in the lane views are made of (<see cref="Surface"/>), named once: a string's steel is the same
-/// steel on every string, a key's lacquer the headstock's. Colours are <see cref="ViewColors"/>'; this is how they
+/// steel on every string, a key's lacquer the headstock's. Colours are <see cref="ViewPalette"/>'s; this is how they
 /// take the light. The instrument is glossy and detailed, the notes are plain and bright: they are what is read.
 /// </summary>
 internal static class Surfaces

@@ -62,6 +62,8 @@ internal sealed class GuitarViewsPanel : IPartViews
             ViewMode.HighwayAndTab => InstrumentUi.StripHeight(pixels.H, _minTab),
             _ => pixels.H,
         };
+        _highway.Colors = ViewPalettes.Stage(ui.Theme.Variant);
+        _tab.Colors = ViewPalettes.Paper(ui.Theme.Variant);
         var highway = new RectF(pixels.X, pixels.Y, pixels.W, pixels.H - tabHeight);
         var tab = new RectF(pixels.X, pixels.Bottom - tabHeight, pixels.W, tabHeight);
         if (highway.H >= 16)

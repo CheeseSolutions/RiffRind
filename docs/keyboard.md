@@ -69,7 +69,7 @@ NoteInput of the seat (AppCore/Keyboard)
 | Play | `KeyEventJudge`, `INoteFeed`, `KeyState` | `Play/Keyboard` |
 | Dsp, Synth | `KeysVoice`; `KeyboardSynth` (a part through the same voice, offline) | `Dsp/Instruments`, `Synth/Keyboard` |
 | Engine | Generated inputs, note sources (ABI 12) | ADR 0023 |
-| Views | `KeyboardView`, `KeyboardViewOptions`; shared with the highway: `NoteLook`, `ViewColors`, `ViewTexts`, `ChartHud`, `LaneCamera` | `Views/Keyboard`, `Views` |
+| Views | `KeyboardView`, `KeyboardViewOptions`; shared with the highway: `NoteLook`, `ViewPalette` (was `ViewColors`), `ViewTexts`, `ChartHud`, `LaneCamera` | `Views/Keyboard`, `Views` |
 | AppCore | `INoteDevice`, `NoteInput`, `NoteInputs`, `KeyboardSupport`, `Gear.Keys` / `Gear.Keyboard`, `ViewSettings.Keyboard`, built-in songs | `AppCore/Keyboard`, `Instruments`, `Settings` |
 | Learn | `KeyboardContext`, `KeyboardChartBuilder` (so lessons can be written; none are) | `Learn/Keyboard` |
 | App | `PcKeyboard`, `KeyboardViewsPanel`, `KeyboardGearSection`, `KeyboardSetupStep`, `KeysFigure`, `KeyboardPalette` (Ui) | `App/Keyboard`, `App/Panels/Keyboard`, `Ui/Keyboard` |

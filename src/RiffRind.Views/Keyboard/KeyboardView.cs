@@ -43,8 +43,11 @@ public sealed partial class KeyboardView : IChartView
     private float Bar => BarHeight * _far;
     /// <summary>How far the camera looks down past the now line, per unit of key length: the keys' near ends stay in the picture.</summary>
     private const float LookDown = 1.05f;
-    private static readonly Vector3 Background = ViewColors.Background;
-    private static readonly Vector4 Floor = ViewColors.KeyLane, BlackLane = ViewColors.BlackKeyLane, OctaveLine = ViewColors.OctaveLine;
+    /// <summary>The colours it draws in: the stage (<see cref="ViewPalette"/>; brighter in High contrast).</summary>
+    public ViewPalette Colors { get; set; } = ViewPalette.Stage;
+    private Vector4 Floor => Colors.KeyLane;
+    private Vector4 BlackLane => Colors.BlackKeyLane;
+    private Vector4 OctaveLine => Colors.OctaveLine;
 
     private readonly BoxBatch _opaque, _translucent;
     /// <summary>Light: what glows around a thing and what falls from it on others (added to the picture, <see cref="BoxPass.Light"/>).</summary>
@@ -99,10 +102,11 @@ public sealed partial class KeyboardView : IChartView
         _width = width;
         _height = height;
         _textScale = height / 720f;
-        target.Begin(width, height, Background);
+        target.Begin(width, height, Colors.Background);
+        _hud.Colors = Colors;
         Prepare(chart);
         Frame((float)width / Math.Max(1, height));
-        _scene = LaneScene.Of(_lane, Length, width, height);
+        _scene = LaneScene.Of(_lane, Colors, Length, width, height);
         _backdrop.Draw(_scene);
 
         _opaque.Clear();
@@ -214,17 +218,17 @@ public sealed partial class KeyboardView : IChartView
                 _opaque.Add(new Vector3(X(pitch) - HalfWidth(pitch), -0.017f, -Length / 2), new Vector3(0.008f, 0.002f, Length / 2), OctaveLine);
             // A hairline between two white keys' lanes (B|C has the octave's line, a black key's lane lies over the others).
             else if (!KeyLayout.IsBlack(pitch) && pitch > _keys.Lowest && !KeyLayout.IsBlack(pitch - 1))
-                _opaque.Add(new Vector3(X(pitch) - HalfWidth(pitch), -0.0185f, -Length / 2), new Vector3(0.004f, 0.002f, Length / 2), ViewColors.KeyLaneLine);
+                _opaque.Add(new Vector3(X(pitch) - HalfWidth(pitch), -0.0185f, -Length / 2), new Vector3(0.004f, 0.002f, Length / 2), Colors.KeyLaneLine);
             // Every other octave a shade lighter: which octave a far note is in shows without counting.
             if (pitch % 12 == 0 && pitch / 12 % 2 == 0 && pitch + 11 <= _keys.Highest + 1)
             {
                 float from = X(pitch) - HalfWidth(pitch), to = X(Math.Min(pitch + 11, _keys.Highest)) + HalfWidth(Math.Min(pitch + 11, _keys.Highest));
-                _opaque.Add(new Vector3((from + to) / 2, -0.0198f, -Length / 2), new Vector3((to - from) / 2, 0.001f, Length / 2), ViewColors.KeyLaneOctave);
+                _opaque.Add(new Vector3((from + to) / 2, -0.0198f, -Length / 2), new Vector3((to - from) / 2, 0.001f, Length / 2), Colors.KeyLaneOctave);
             }
         }
         // (A rail along each edge, as the highway has.)
         foreach (var side in (ReadOnlySpan<float>)[-1, 1])
-            _opaque.Add(new Vector3(side * half, -0.012f, -Length / 2), new Vector3(0.012f, 0.008f, Length / 2), ViewColors.LaneRail, shape: BoxShape.RodZ, surface: Surfaces.Steel);
+            _opaque.Add(new Vector3(side * half, -0.012f, -Length / 2), new Vector3(0.012f, 0.008f, Length / 2), Colors.LaneRail, shape: BoxShape.RodZ, surface: Surfaces.Steel);
     }
 
     private void DrawBeats(Chart chart, double time)
@@ -237,11 +241,11 @@ public sealed partial class KeyboardView : IChartView
             if (b.Time < time) continue;
             var z = Z(b.Time, time);
             var down = b.IsDownbeat;
-            LaneScene.Beat(_opaque, 0, half, -0.014f, z, down);
+            LaneScene.Beat(_opaque, Colors, 0, half, -0.014f, z, down);
             if (down && _lane.Project(new Vector3(-half - 0.3f, 0, z), _width, _height, out var p, out var scale))
             {
                 b.Measure.TryFormat(_buffer, out var n);
-                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(16 * scale, 8, 22) * _textScale, ViewColors.BarNumber);
+                _text.AddCentered(_buffer.AsSpan(0, n), p.X, p.Y, Math.Clamp(16 * scale, 8, 22) * _textScale, Colors.BarNumber);
             }
         }
     }
@@ -272,12 +276,12 @@ public sealed partial class KeyboardView : IChartView
             var (x, half) = (X(pitch), HalfWidth(pitch) * 0.86f);
             var black = KeyLayout.IsBlack(pitch);
             var y = (black ? BlackRise * _unit : 0) + Bar;
-            var color = Options.NoteColor(_hand[i]);
+            var color = Colors.Ink(Options.NoteColor(_hand[i]));
             // A soft note is paler, a hard one full.
             color = Vector4.Lerp(color * new Vector4(0.62f, 0.62f, 0.62f, 1), color, _velocity[i] / (float)NoteEvent.Full);
             var held = Results is { } r && look.State is not null ? r.Technique[i] : NoteState.Pending;
-            if (look.State == NoteState.Miss || held == NoteState.Miss) color = ViewColors.Missed;
-            else if (look.State == NoteState.Hit && age >= 0) color = Vector4.Lerp(color, ViewColors.Hit, 0.55f);
+            if (look.State == NoteState.Miss || held == NoteState.Miss) color = Colors.Missed;
+            else if (look.State == NoteState.Hit && age >= 0) color = Vector4.Lerp(color, Colors.Hit, 0.55f);
 
             if (age >= 0 && end > time && look.State != NoteState.Miss && !look.Expected)
             {
@@ -291,7 +295,7 @@ public sealed partial class KeyboardView : IChartView
                 _soundingHand[pitch] = _hand[i];
                 _wrong[pitch] = Math.Max(_wrong[pitch], look.Wrong);
             }
-            if (look.Judged && look.JudgedAge is >= 0 and < NoteLook.Effect) JudgedEffect(look.State == NoteState.Hit, x, y, half, Options.NoteColor(_hand[i]), (float)(look.JudgedAge / NoteLook.Effect));
+            if (look.Judged && look.JudgedAge is >= 0 and < NoteLook.Effect) JudgedEffect(look.State == NoteState.Hit, x, y, half, Colors.Ink(Options.NoteColor(_hand[i])), (float)(look.JudgedAge / NoteLook.Effect));
             if (hidden) continue;
 
             // The bar from its attack to its end, cut off at the line once it is struck (the note to play waits there whole).
@@ -302,7 +306,7 @@ public sealed partial class KeyboardView : IChartView
             // A bar is a rounded bead of its hand's colour, with its shadow under it on the lane.
             var bead = Surfaces.Note(MathF.Min(half * 0.45f, Bar));
             _opaque.Add(new Vector3(x, y, (near + far) / 2), new Vector3(half, Bar, (near - far) / 2), color, glow: look.Expected ? 0.15f : age >= 0 ? 0.15f : 0, shape: BoxShape.Rounded, surface: bead);
-            _translucent.Add(new Vector3(x, y - Bar - 0.002f, (near + far) / 2), new Vector3(half * 1.3f, 0.001f, (near - far) / 2 + 0.05f * _far), ViewColors.Shadow, shape: BoxShape.FloorSoft,
+            _translucent.Add(new Vector3(x, y - Bar - 0.002f, (near + far) / 2), new Vector3(half * 1.3f, 0.001f, (near - far) / 2 + 0.05f * _far), Colors.Shadow, shape: BoxShape.FloorSoft,
                 surface: Surfaces.Soft(feather: 0.6f));
             // A bright cap where it is struck: the attack reads apart from the bar's length.
             if (age < 0 || look.Expected)
@@ -317,7 +321,7 @@ public sealed partial class KeyboardView : IChartView
             if (Options.FingerNumbers && _hands is { } plan && plan.Fingering.Fingers[i] is > 0 and var finger && (age < 0 || look.Expected) && note.TiedFrom < 0
                 && _lane.Project(new Vector3(x, y + Bar + 0.01f, near - 0.16f * _far), _width, _height, out var at, out var size))
             {
-                _text.AddCentered(FingerDigits[finger], at.X, at.Y, Math.Clamp(_unit * 40 * size, 8, 24) * _textScale, ViewColors.FingerDigit, face: 1);
+                _text.AddCentered(FingerDigits[finger], at.X, at.Y, Math.Clamp(_unit * 40 * size, 8, 24) * _textScale, Colors.FingerDigit, face: 1);
             }
         }
     }
@@ -356,16 +360,16 @@ public sealed partial class KeyboardView : IChartView
             if (_sounding[pitch] > 0)
             {
                 // The key a sounding note wants held: tinted with the note's colour.
-                color = Vector4.Lerp(color, Options.NoteColor(_soundingHand[pitch]), 0.55f);
+                color = Vector4.Lerp(color, Colors.Ink(Options.NoteColor(_soundingHand[pitch])), 0.55f);
                 glow = 0.15f;
             }
             if (_expected[pitch] > 0)
             {
                 // The key the song waits for: lit in the note's colour, pulsing while the song stands still.
                 var lit = _expected[pitch] > 1 ? 0.55f + 0.35f * pulse : 0.6f;
-                color = Vector4.Lerp(color, Options.NoteColor(_soundingHand[pitch]), lit);
+                color = Vector4.Lerp(color, Colors.Ink(Options.NoteColor(_soundingHand[pitch])), lit);
                 glow = 0.3f;
-                _translucent.Add(new Vector3(x, top + 0.004f, -Length / 4), new Vector3(half, 0.003f, Length / 4), Options.NoteColor(_soundingHand[pitch]) with { W = 0.16f }, glow: 0.3f);
+                _translucent.Add(new Vector3(x, top + 0.004f, -Length / 4), new Vector3(half, 0.003f, Length / 4), Colors.Ink(Options.NoteColor(_soundingHand[pitch])) with { W = 0.16f }, glow: 0.3f);
             }
             // Under a ghost finger it goes down with the finger (the player's own key, below, is the player's).
             if (down <= 0 && _ghostDown[pitch] > 0) top -= Travel * _unit * _ghostDown[pitch];
@@ -376,7 +380,7 @@ public sealed partial class KeyboardView : IChartView
                 color = Vector4.Lerp(color, Options.Held, 0.45f + 0.4f * down / NoteEvent.Full);
                 glow = Math.Max(glow, 0.25f);
             }
-            if (_wrong[pitch] > 0) color = Vector4.Lerp(color, ViewColors.Wrong, _wrong[pitch]);
+            if (_wrong[pitch] > 0) color = Vector4.Lerp(color, Colors.Wrong, _wrong[pitch]);
             // A white key is polished and rounded at its edges; a black one lacquered, its front sloping back.
             var round = MathF.Min(0.02f, _unit * 0.07f);
             if (black)
@@ -391,24 +395,24 @@ public sealed partial class KeyboardView : IChartView
             // A black key's shadow on the white keys beside it (the light comes from the right and behind the player).
             if (black)
             {
-                _translucent.Add(new Vector3(x - half * 0.35f, 0.0015f, length / 2 + 0.03f), new Vector3(half * 1.7f, 0.001f, length / 2 + 0.04f), ViewColors.Shadow, shape: BoxShape.FloorSoft,
+                _translucent.Add(new Vector3(x - half * 0.35f, 0.0015f, length / 2 + 0.03f), new Vector3(half * 1.7f, 0.001f, length / 2 + 0.04f), Colors.Shadow, shape: BoxShape.FloorSoft,
                     surface: Surfaces.Soft(feather: 0.7f, round: 0.3f));
             }
             // The light of a sounding or waited-for note on its key.
             if (Options.Glow && (_sounding[pitch] > 0 || _expected[pitch] > 0))
-                JudgedLook.Pool(_light, new Vector3(x, top + 0.002f, length * 0.4f), half * 1.5f, length * 0.5f, Options.NoteColor(_soundingHand[pitch]) with { W = 0.16f });
+                JudgedLook.Pool(_light, new Vector3(x, top + 0.002f, length * 0.4f), half * 1.5f, length * 0.5f, Colors.Ink(Options.NoteColor(_soundingHand[pitch])) with { W = 0.16f });
         }
         // The edge the notes arrive at: a bright rail, the felt behind it; and the keyboard's case under the keys and at their two ends.
         var halfBoard = (float)_keys.Width * _unit / 2;
         float keysLength = WhiteLength * _unit, keysHeight = (WhiteHeight + Travel) * _unit;
-        _opaque.Add(new Vector3(0, 0.012f, -0.012f), new Vector3(halfBoard, 0.012f, 0.012f), ViewColors.HitLine, glow: 0.35f, shape: BoxShape.RodX, surface: Surfaces.Steel);
-        _opaque.Add(new Vector3(0, -0.004f, -0.07f), new Vector3(halfBoard, 0.006f, 0.045f), ViewColors.Felt, surface: Surfaces.Felt);
-        _opaque.Add(new Vector3(0, -keysHeight - 0.02f, keysLength / 2 + 0.01f), new Vector3(halfBoard + 0.04f, 0.02f, keysLength / 2 + 0.03f), ViewColors.KeyCase, surface: Surfaces.Lacquer());
+        _opaque.Add(new Vector3(0, 0.012f, -0.012f), new Vector3(halfBoard, 0.012f, 0.012f), Colors.HitLine, glow: 0.35f, shape: BoxShape.RodX, surface: Surfaces.Steel);
+        _opaque.Add(new Vector3(0, -0.004f, -0.07f), new Vector3(halfBoard, 0.006f, 0.045f), Colors.Felt, surface: Surfaces.Felt);
+        _opaque.Add(new Vector3(0, -keysHeight - 0.02f, keysLength / 2 + 0.01f), new Vector3(halfBoard + 0.04f, 0.02f, keysLength / 2 + 0.03f), Colors.KeyCase, surface: Surfaces.Lacquer());
         var cheek = MathF.Min(0.14f, _unit * 0.45f);
         foreach (var side in (ReadOnlySpan<float>)[-1, 1])
         {
             _opaque.Add(new Vector3(side * (halfBoard + cheek + 0.004f), -keysHeight / 2 + 0.03f * _unit, keysLength / 2 + 0.01f), new Vector3(cheek, keysHeight / 2 + 0.06f * _unit, keysLength / 2 + 0.03f),
-                ViewColors.KeyCase, shape: BoxShape.Rounded, surface: Surfaces.Lacquer(MathF.Min(0.03f, cheek * 0.3f)));
+                Colors.KeyCase, shape: BoxShape.Rounded, surface: Surfaces.Lacquer(MathF.Min(0.03f, cheek * 0.3f)));
         }
     }
 
@@ -427,7 +431,7 @@ public sealed partial class KeyboardView : IChartView
             var top = (black ? BlackRise * _unit : 0) - ((Options.Pressed?.IsDown(pitch) ?? false) ? Travel * _unit : 0);
             if (!_lane.Project(new Vector3(X(pitch), top + 0.002f, length * 0.82f), _width, _height, out var p, out var scale)) continue;
             var px = Math.Clamp(_unit * 34 * scale, 8, 22) * _textScale;
-            var ink = black ? ViewColors.InkOnBlack : ViewColors.InkOnWhite;
+            var ink = black ? Colors.InkOnBlack : Colors.InkOnWhite;
             if (word is { Length: > 0 }) _text.AddCentered(word, p.X, p.Y, px, ink, face: 1);
             else _text.AddCentered(octave, p.X, p.Y, px * 0.85f, ink with { W = 0.7f });
         }

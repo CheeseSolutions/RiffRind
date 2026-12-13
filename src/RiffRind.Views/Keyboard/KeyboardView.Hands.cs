@@ -326,7 +326,7 @@ public sealed partial class KeyboardView : IHandProbe
             var presence = _hand2[h].Presence;
             if (presence <= 0.004f) continue;
             // (Each hand a little of its notes' colour: which is which shows where they cross.)
-            var skin = Vector4.Lerp(ViewColors.Hand, Options.NoteColor(h == 0 ? 1 : 2), HandTint) with { W = ViewColors.Hand.W * presence };
+            var skin = Vector4.Lerp(Colors.Hand, Colors.Ink(Options.NoteColor(h == 0 ? 1 : 2)), HandTint) with { W = Colors.Hand.W * presence };
             _bodies[h].Draw(_scene, skin, HandBlend, height, LaneCamera.Fov, within: HandWithin, trunk: HandTrunk);
         }
     }
@@ -342,7 +342,7 @@ public sealed partial class KeyboardView : IHandProbe
             {
                 var alpha = state.Presses[d] * state.Presence;
                 if (alpha <= 0.05f || !_lane.Project(state.Tips[d] + new Vector3(0, NumberOver * PerMm * _unit, 0), _width, _height, out var p, out var scale)) continue;
-                _text.AddCentered(FingerDigits[d + 1], p.X, p.Y, Math.Clamp(_unit * 44 * scale, 9, 26) * _textScale, ViewColors.FingerLabel with { W = alpha }, face: 1);
+                _text.AddCentered(FingerDigits[d + 1], p.X, p.Y, Math.Clamp(_unit * 44 * scale, 9, 26) * _textScale, Colors.FingerLabel with { W = alpha }, face: 1);
             }
         }
     }
