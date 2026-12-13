@@ -77,7 +77,7 @@ internal static class AppWindow
             ColorScheme.Dark => PaletteVariant.Dark,
             ColorScheme.Light => PaletteVariant.Light,
             ColorScheme.HighContrast => PaletteVariant.HighContrast,
-            _ => Theme.SystemVariant(window.SystemPrefersDark),
+            _ => Theme.SystemVariant(GameWindow.SystemPrefersDark),
         };
         themes.Basis = Theme.For(Variant());
         themes.Update(app.Settings.Machine.Theme, 0);
@@ -127,7 +127,7 @@ internal static class AppWindow
         {
             screens.Push(new ProfilesScreen(shell));
             var seated = app.Settings.Roster.Seats.Count > 0 ? app.Settings.Roster.Seats[0] : null;
-            var lookGear = seated?.Gear ?? app.Settings.Machine.Gears.FirstOrDefault();
+            var lookGear = seated?.Gear ?? (app.Settings.Machine.Gears is [var firstGear, ..] ? firstGear : null);
             screens.Push(Panels.InstrumentUi.LookScreen(lookGear?.Instrument.Kind ?? Music.InstrumentKind.Guitar, shell, (seated?.Profile ?? app.Settings.Profiles[0]).Id, lookGear?.Id));
         }
         if (startScreen == "keyslook")

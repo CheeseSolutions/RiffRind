@@ -118,7 +118,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
         _syncDone = false;
         _syncSeq = Pw.CoreSync(_core, Pw.IdCore, 0);
         var deadline = Environment.TickCount64 + 3000;
-        while (!_syncDone && Environment.TickCount64 < deadline) Pw.ThreadLoopTimedWait(_loop, 1);
+        while (!_syncDone && Environment.TickCount64 < deadline) _ = Pw.ThreadLoopTimedWait(_loop, 1);
     }
 
     public IReadOnlyList<DeviceInfo> ListDevices()
@@ -202,7 +202,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
     private void DestroyFilter()
     {
         if (_filter == 0) return;
-        Pw.FilterDisconnect(_filter);
+        _ = Pw.FilterDisconnect(_filter);
         Pw.FilterDestroy(_filter); // also removes our listener hook
         _filter = 0;
         Volatile.Write(ref _inputCount, 0);
@@ -327,7 +327,7 @@ public sealed unsafe class PipeWireBackend : IAudioBackend
     private void Disconnect()
     {
         if (_loop != 0) Pw.ThreadLoopStop(_loop);
-        if (_core != 0) Pw.CoreDisconnect(_core); // destroys the registry proxy and remaining link proxies
+        if (_core != 0) _ = Pw.CoreDisconnect(_core); // destroys the registry proxy and remaining link proxies
         if (_context != 0) Pw.ContextDestroy(_context);
         if (_loop != 0) Pw.ThreadLoopDestroy(_loop);
         _core = _context = _loop = _registry = 0;

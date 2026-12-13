@@ -31,7 +31,7 @@ internal sealed unsafe class StaThread : IDisposable
             try { done.SetResult(work()); }
             catch (Exception e) { done.SetException(e); }
         });
-        SetEvent(_wake);
+        _ = SetEvent(_wake);
         return done.Task.GetAwaiter().GetResult();
     }
 
@@ -46,11 +46,11 @@ internal sealed unsafe class StaThread : IDisposable
         {
             while (!_stop)
             {
-                MsgWaitForMultipleObjectsEx(1, &wake, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                _ = MsgWaitForMultipleObjectsEx(1, &wake, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
                 while (_queue.TryDequeue(out var work)) work();
                 while (PeekMessageW(msg, 0, 0, 0, PM_REMOVE) != 0)
                 {
-                    TranslateMessage(msg);
+                    _ = TranslateMessage(msg);
                     DispatchMessageW(msg);
                 }
             }
@@ -64,8 +64,8 @@ internal sealed unsafe class StaThread : IDisposable
     public void Dispose()
     {
         _stop = true;
-        SetEvent(_wake);
+        _ = SetEvent(_wake);
         _thread.Join();
-        CloseHandle(_wake);
+        _ = CloseHandle(_wake);
     }
 }

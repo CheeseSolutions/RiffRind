@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Audio.Engine;
 
 namespace RiffRind.Audio.Devices;
@@ -30,6 +31,7 @@ public interface IAudioBackend : IDisposable
 }
 
 /// <summary>A backend's own part of the engine's status (the engine adds timing, levels and counters).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "Plain data a backend fills in place for the engine.")]
 public struct BackendStatus
 {
     public EngineState State;

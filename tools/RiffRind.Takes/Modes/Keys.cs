@@ -41,7 +41,7 @@ internal static class KeysMode
             var (low, high) = part.Range ?? (0, 0);
             int left = part.Notes.Count(n => n.Hand == RiffRind.Songs.Keyboard.KeyHand.Left), right = part.Notes.Count(n => n.Hand == RiffRind.Songs.Keyboard.KeyHand.Right);
             Console.WriteLine($"  {part.Name}: {part.Notes.Count} notes ({left} left, {right} right), {RiffRind.Music.Notes.Name(low)}-{RiffRind.Music.Notes.Name(high)}, " +
-                $"{chart.Groups.Length} groups to judge, {part.PitchChords().Count()} chords, most keys at once {chart.Groups.Max(g => g.Midis.Length)}, key {chart.Theory.Key?.Name(signs: false) ?? "?"}");
+                $"{chart.Groups.Length} groups to judge, {part.PitchChords().Length} chords, most keys at once {chart.Groups.Max(g => g.Midis.Length)}, key {chart.Theory.Key?.Name(signs: false) ?? "?"}");
         }
         if (command.Has("--fingering"))
         {

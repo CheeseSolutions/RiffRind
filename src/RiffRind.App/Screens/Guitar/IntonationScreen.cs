@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.AppCore;
 using RiffRind.Music;
 using RiffRind.Music.Guitar;
@@ -11,6 +12,7 @@ namespace RiffRind.App.Screens.Guitar;
 /// string and then the same string at the 12th fret, which should be exactly an octave higher. Sharp at the 12th
 /// fret: the string is too short, the saddle goes back; flat: forward. It measures by itself as the notes are played.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _check.")]
 internal sealed class IntonationScreen : IScreen
 {
 

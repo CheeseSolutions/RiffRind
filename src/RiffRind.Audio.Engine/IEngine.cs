@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 
 namespace RiffRind.Audio.Engine;
 
@@ -171,6 +173,7 @@ public sealed class EngineNotes : IDisposable
 }
 
 /// <summary>The song stream: disposing it removes it from the engine. Stop whatever writes <see cref="Stream"/> first.</summary>
+[SuppressMessage("Naming", "CA1711", Justification = "The engine side of a SongStream (the ABI's name), not a System.IO.Stream.")]
 public sealed class EngineSongStream : IDisposable
 {
     private readonly IEngineStreams _engine;

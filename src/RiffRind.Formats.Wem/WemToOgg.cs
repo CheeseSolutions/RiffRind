@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 
 namespace RiffRind.Formats.Wem;
 
@@ -520,6 +521,7 @@ internal sealed class BitWriter
 }
 
 /// <summary>Writes each packet on its own Ogg page (stream serial 1).</summary>
+[SuppressMessage("Design", "CA1001", Justification = "A MemoryStream holds no resource to release.")]
 internal sealed class OggWriter
 {
     private readonly MemoryStream _out = new();

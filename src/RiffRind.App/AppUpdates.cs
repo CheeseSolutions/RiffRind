@@ -126,7 +126,7 @@ internal sealed class AppUpdates
         if (!Downloading) Available = null;
     }
 
-    public string ReleasePage(string version) => Options.ReleasePage(version);
+    public static string ReleasePage(string version) => Options.ReleasePage(version);
 
     private void StartDownload(bool restart)
     {

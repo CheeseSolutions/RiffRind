@@ -12,6 +12,9 @@ namespace RiffRind.Formats.Rocksmith;
 /// </summary>
 public static class RocksmithImporter
 {
+    /// <summary>An arrangement's four tone slots in its manifest.</summary>
+    private static readonly string[] ToneKeys = ["Tone_A", "Tone_B", "Tone_C", "Tone_D"];
+
     public static List<Song> Import(string path, RocksmithKeys keys, List<string> warnings)
     {
         using var archive = PsarcArchive.Open(path, keys.Psarc);
@@ -199,7 +202,7 @@ public static class RocksmithImporter
         };
         var tuning = a?["Tuning"] as JsonObject;
         var offsets = tuning is null ? [] : Enumerable.Range(0, 6).Select(i => (int)(Number(tuning[$"string{i}"]) ?? 0)).ToArray();
-        var tones = new[] { "Tone_A", "Tone_B", "Tone_C", "Tone_D" }.Select(t => (string?)a?[t] ?? "").ToArray();
+        var tones = ToneKeys.Select(t => (string?)a?[t] ?? "").ToArray();
         var alternate = Number(props?["represent"]) is 0 || Prop("bonusArr");
         return new RsArrangementInfo(arrangement, role, isBass, alternate, offsets, Number(a?["CentOffset"]) ?? 0,
             (int)(Number(a?["CapoFret"]) ?? 0), tones, (string?)a?["Tone_Base"] ?? "");

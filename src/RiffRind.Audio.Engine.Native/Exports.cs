@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text;
 using RiffRind.Audio.Engine.Core;
+
+[assembly: SuppressMessage("Naming", "CA1707", Justification = "riffrind_engine is the native library's file name, which the loaders on every platform look for.")]
 
 namespace RiffRind.Audio.Engine.Native;
 

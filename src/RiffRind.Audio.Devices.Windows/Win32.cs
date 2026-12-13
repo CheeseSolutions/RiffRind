@@ -53,7 +53,7 @@ internal static unsafe partial class Win32
 
     public static void UnboostThread(nint handle)
     {
-        if (handle != 0) AvRevertMmThreadCharacteristics(handle);
+        if (handle != 0) _ = AvRevertMmThreadCharacteristics(handle);
     }
 
     public static string Hr(int hr) => $"0x{hr:X8}";

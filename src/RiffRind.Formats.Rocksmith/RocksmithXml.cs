@@ -10,6 +10,9 @@ namespace RiffRind.Formats.Rocksmith;
 /// </summary>
 public static class RocksmithXml
 {
+    /// <summary>An arrangement's four tone slots in its XML.</summary>
+    private static readonly string[] ToneElements = ["tonea", "toneb", "tonec", "toned"];
+
     /// <summary>Imports one arrangement file as a song with one track (null for vocals/show lights files).</summary>
     public static Song? Import(string path)
     {
@@ -121,7 +124,7 @@ public static class RocksmithXml
         var sections = Items(root, "sections", "section").Select(e => (Name: e.Attribute("name")?.Value ?? "", Start: F(e, "startTime"))).ToList();
         sng.Sections = [.. sections.Select((s, i) => new SngSection(s.Name, (float)s.Start, (float)(i + 1 < sections.Count ? sections[i + 1].Start : songLength)))];
 
-        var toneNames = new[] { "tonea", "toneb", "tonec", "toned" }.Select(Text).ToArray();
+        var toneNames = ToneElements.Select(Text).ToArray();
         sng.Tones = [.. Items(root, "tones", "tone").Select(e =>
         {
             var id = I(e, "id", -1);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace RiffRind.Render;
@@ -28,6 +29,7 @@ public readonly record struct Corners(float TopLeft, float TopRight, float Botto
 }
 
 /// <summary>One entry of a <see cref="DrawList"/>.</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A draw command is plain data in a reused list, recorded every frame without allocating.")]
 public struct DrawCommand
 {
     public DrawKind Kind;

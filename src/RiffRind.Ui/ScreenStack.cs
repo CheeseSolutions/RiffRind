@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace RiffRind.Ui;
 
 /// <summary>One screen of the app: it draws itself with the <see cref="Gui"/> every frame while it is showing.</summary>
@@ -24,6 +26,7 @@ public interface IScreen
 /// change asked for during a frame takes effect before the next one, so a screen can close itself while it draws.
 /// Each screen gets the focus back it had when it was covered.
 /// </summary>
+[SuppressMessage("Naming", "CA1711", Justification = "It is the stack of open screens; the name says so.")]
 public sealed class ScreenStack
 {
     private readonly List<(IScreen Screen, uint Focus)> _screens = [];

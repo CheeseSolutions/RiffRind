@@ -13,10 +13,10 @@ public sealed class Roster
     private readonly SettingsStore _store;
     private List<(string Id, string Description)>? _inputs; // null: not listed yet, every gear counts as plugged in
     private List<string>? _noteDevices;                      // likewise, for gears that report their notes
-    private IReadOnlyList<Seat> _seats = [];
+    private List<Seat> _seats = [];
     private List<string> _guestIds = []; // the session only: not saved
     private readonly List<string> _order = []; // the players in the order they joined (the session only)
-    private IReadOnlyList<Profile> _guests = [], _playing = [];
+    private List<Profile> _guests = [], _playing = [];
     private bool _frozen;
 
     internal Roster(SettingsStore store) => _store = store;

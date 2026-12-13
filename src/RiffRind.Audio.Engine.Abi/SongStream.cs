@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -26,6 +27,7 @@ public readonly record struct SongClock(long CycleNs, long FramesBefore, int Blo
 /// (<see cref="Mix"/>) or the app while it flushes (<see cref="Flush"/>). The audio thread never waits; if the
 /// app holds the flag for the microseconds a flush takes, the song is silent for that one cycle.
 /// </summary>
+[SuppressMessage("Naming", "CA1711", Justification = "A stream of song audio to the engine, not a System.IO.Stream; the name is the ABI's.")]
 public readonly unsafe struct SongStream
 {
     public const int Magic = 0x31534246; // "FBS1"

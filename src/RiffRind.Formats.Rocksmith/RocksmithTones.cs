@@ -296,8 +296,8 @@ public static class RocksmithTones
         var digits = new string([.. model.SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit)]);
         var kind = bass ? digits.Contains("15", StringComparison.Ordinal) ? 4 : 5
             : model.StartsWith("HG", StringComparison.OrdinalIgnoreCase) || model.Contains("PPC412", StringComparison.OrdinalIgnoreCase) ? 3
-            : digits.StartsWith("4", StringComparison.Ordinal) || model.StartsWith("Marshall19", StringComparison.OrdinalIgnoreCase) ? 2
-            : digits.StartsWith("2", StringComparison.Ordinal) ? 1
+            : digits.StartsWith('4') || model.StartsWith("Marshall19", StringComparison.OrdinalIgnoreCase) ? 2
+            : digits.StartsWith('2') ? 1
             : 0;
         // The microphone: at the cone's middle bright, at its edge or off axis darker; a ribbon is darker than the rest.
         var mic = name.Contains("_Cone", StringComparison.OrdinalIgnoreCase) ? 65f : name.Contains("OffAxis", StringComparison.OrdinalIgnoreCase) ? 30 : 42;

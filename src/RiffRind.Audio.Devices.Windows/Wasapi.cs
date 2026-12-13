@@ -118,7 +118,7 @@ internal static unsafe class Wasapi
             new Span<byte>(pv, 24).Clear();
             if (GetValue(store, &key, pv) < 0) return "";
             try { return *(ushort*)pv == 31 /* VT_LPWSTR */ ? new string(*(char**)(pv + 8)) : ""; }
-            finally { PropVariantClear(pv); }
+            finally { _ = PropVariantClear(pv); }
         }
         finally { Release(store); }
     }

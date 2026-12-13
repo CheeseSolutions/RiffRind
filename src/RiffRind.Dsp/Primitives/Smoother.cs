@@ -1,6 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace RiffRind.Dsp.Primitives;
 
 /// <summary>Linear ramp towards a target, per sample. Audio thread.</summary>
+[SuppressMessage("Design", "CA1051", Justification = "Plain data stepped in place on the audio thread.")]
 public struct Smoother
 {
     public float Value, Target;

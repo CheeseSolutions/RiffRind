@@ -35,7 +35,7 @@ public sealed class WavWriter : IAudioSink
 
     public WavWriter(string path, int channels, int sampleRate)
     {
-        if (channels < 1) throw new ArgumentOutOfRangeException(nameof(channels));
+        ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
         Path = path;
         Channels = channels;
         SampleRate = sampleRate;

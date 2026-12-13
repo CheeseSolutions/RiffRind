@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Charts.Hands;
 using RiffRind.Music.Keyboard;
 using RiffRind.Songs;
@@ -11,6 +12,7 @@ namespace RiffRind.Charts.Keyboard.Hands;
 /// front edge, <see cref="Rise"/> of the key under it over the white keys' tops (a black key stands up),
 /// <see cref="Lift"/> above that key's top.
 /// </summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct KeyFingerPose
 {
     public float Along, Depth, Rise, Lift;
@@ -24,6 +26,7 @@ public struct KeyFingerPose
 
 /// <summary>A hand over the keys at a moment: its five fingers (index 0 the thumb to 4 the little finger) and how
 /// much of it is there (it fades out where it has nothing to play for long).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct KeyHandPose
 {
     public KeyFingerPose Thumb, Index, Middle, Ring, Little;

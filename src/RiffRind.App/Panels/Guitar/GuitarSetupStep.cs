@@ -39,7 +39,7 @@ internal sealed class GuitarSetupStep : ISetupStep
 
     private void Text(Gui ui, string key) => ui.Label(_shell.T(key), TextStyle.Small, dim: true);
 
-    private void Note(Gui ui, string text, Vector4 color)
+    private static void Note(Gui ui, string text, Vector4 color)
     {
         if (text.Length > 0) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), text, color);
     }

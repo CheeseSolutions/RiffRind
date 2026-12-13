@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace RiffRind.Body;
@@ -19,6 +20,7 @@ public readonly record struct DigitBones(float Metacarpal, float Proximal, float
 
 /// <summary>A finger's joint angles (radians): sideways at the knuckle (toward the little finger's side: positive),
 /// then bending toward the palm at the knuckle, the middle joint and the end joint.</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A posture is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct FingerAngles
 {
     public float Spread, Knuckle, Middle, End;
@@ -35,6 +37,7 @@ public struct FingerAngles
 /// <summary>A thumb's joint angles (radians). Its metacarpal turns at the wrist two ways: <see cref="Radial"/>, away
 /// from the index in the palm's plane (0: alongside it), and <see cref="Palmar"/>, out of that plane toward the palm's
 /// side. Its two free bones bend at the <see cref="Knuckle"/> and the <see cref="End"/> joint, toward the fingers.</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A posture is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct ThumbAngles
 {
     public float Radial, Palmar, Knuckle, End;
@@ -50,6 +53,7 @@ public struct ThumbAngles
 
 /// <summary>A whole hand's joint angles: what a hand is doing, whatever it is doing it on. <see cref="Cup"/>: how far
 /// the palm is cupped (0 flat, 1 as far as the ring and little fingers' metacarpals fold toward the palm).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A posture is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct HandPosture
 {
     public FingerAngles Index, Middle, Ring, Little;

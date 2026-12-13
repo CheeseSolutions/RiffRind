@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -59,6 +60,7 @@ public enum BackendKind { PipeWire = 0, Jack = 1, Wasapi = 2, Asio = 3, CoreAudi
 public enum ParamId { InputGainDb = 0, OutputVolumeDb = 1, Mute = 2 }
 
 [Flags]
+[SuppressMessage("Naming", "CA1711", Justification = "The flags word of the native engine ABI, named as the C header names it.")]
 public enum EngineFlags
 {
     None = 0,

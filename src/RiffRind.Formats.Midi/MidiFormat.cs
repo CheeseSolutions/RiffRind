@@ -7,7 +7,7 @@ namespace RiffRind.Formats.Midi;
 public sealed class MidiFormat : ISongFormat
 {
     public bool Accepts(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".mid" or ".midi" && Path.GetFileNameWithoutExtension(path).ToLowerInvariant() != "notes";
+        Path.GetExtension(path).ToLowerInvariant() is ".mid" or ".midi" && !string.Equals(Path.GetFileNameWithoutExtension(path), "notes", StringComparison.OrdinalIgnoreCase);
 
     public List<Song> Import(string path, List<string> warnings) => [MidiImporter.Import(path, warnings)];
 }

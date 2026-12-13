@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using RiffRind.App.Panels;
 using RiffRind.AppCore;
@@ -17,6 +18,7 @@ namespace RiffRind.App.Screens;
 /// pauses (<see cref="PauseScreen"/>). In practice mode a stretch of the song repeats at a chosen speed. Nothing here
 /// allocates per frame.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A screen lets go of what it holds in Leave (IScreen), which disposes _run.")]
 internal sealed class PlayScreen : IScreen
 {
     private const float BarHeight = 52, HeadHeight = 26, LyricsHeight = 34;

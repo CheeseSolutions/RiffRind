@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using RiffRind.Charts.Hands;
 using RiffRind.Music.Guitar;
 using RiffRind.Songs;
@@ -5,6 +6,7 @@ using RiffRind.Songs;
 namespace RiffRind.Charts.Guitar.Hands;
 
 /// <summary>One plucking finger at a moment.</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct PluckFinger
 {
     /// <summary>The string its tip is at (fractional on its way, and while it brushes over several).</summary>
@@ -22,6 +24,7 @@ public struct PluckFinger
 }
 
 /// <summary>The picking hand at a moment (<see cref="Plucking.At"/>).</summary>
+[SuppressMessage("Design", "CA1051", Justification = "A pose is plain data, set in place every frame without allocating; its fields are read and set by ref.")]
 public struct PluckPose
 {
     /// <summary>1: the hand holds a pick and what the pick's fields say goes; 0: it plays with its fingers.</summary>

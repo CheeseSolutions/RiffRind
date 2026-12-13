@@ -63,12 +63,12 @@ internal static class T5
     private static NeckFigure Unlabelled(NeckFigure figure) => figure with { Dots = [.. figure.Dots.Select(d => d.Kind == DotKind.Root ? d : d with { Label = "" })] };
 
     /// <summary>A quiz: play degree X of a scale (any octave); the place in the shape is shown after a miss.</summary>
-    private static QuizStep PlayDegrees(LessonBuilder b, string title, string body, int root, string scaleName, IReadOnlyList<int> scale, ScaleShape shape, int count = 8)
+    private static QuizStep PlayDegrees(LessonBuilder b, string title, string body, int root, string scaleName, int[] scale, ScaleShape shape, int count = 8)
     {
         var c = b.Guitar;
         return b.Quiz("find", title, body, count, (random, i) =>
         {
-            var interval = scale[1 + random.Next(scale.Count - 1)];
+            var interval = scale[1 + random.Next(scale.Length - 1)];
             var at = shape.Notes.First(n => n.Interval == interval);
             return new Question(b.Ask("degree", "Play the {degree} of {root} {scale}.", Arg("degree", ScaleShapes.Degree(interval, scale)), Arg("root", Name(root)), Arg("scale", scaleName)),
                 new PlayNote(c.Pitch(at.String, at.Fret), true, (at.String, at.Fret)), Figure: Unlabelled(ShapeFigure(b, shape, scale)));
@@ -244,7 +244,7 @@ internal static class T5
     // T5.5 ---------------------------------------------------------------------------------------------------------
 
     /// <summary>A scale's notes from its home up an octave, ending on the home's chord: the ending decides where home is.</summary>
-    private static Song HomeRun(LessonBuilder b, int home, bool minor, IReadOnlyList<(int String, int Fret)> notes)
+    private static Song HomeRun(LessonBuilder b, int home, bool minor, List<(int String, int Fret)> notes)
     {
         var chart = b.Guitar.Phrase(90);
         for (var i = 0; i < notes.Count; i++) chart.Note(i, notes[i].String, notes[i].Fret, 1);

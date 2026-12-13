@@ -196,7 +196,7 @@ internal sealed class StudioScreen : IScreen
 
     /// <summary>How high a group of <paramref name="rows"/> rows stands (its title and the rows).</summary>
     private static float GroupHeight(Theme theme, int rows) => GroupTitle + rows * theme.RowHeight;
-    private float RecordNotes(Theme theme) => theme.SmallSize * 1.5f + theme.Gap;
+    private static float RecordNotes(Theme theme) => theme.SmallSize * 1.5f + theme.Gap;
     private const float GroupTitle = 40, KindWidth = 96, LoadWidth = 250;
 
     /// <summary>What a tone is, for its row: built-in, a built-in one that was changed, or the user's own.</summary>

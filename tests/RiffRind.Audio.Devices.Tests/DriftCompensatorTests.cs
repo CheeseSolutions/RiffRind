@@ -8,7 +8,7 @@ public class DriftCompensatorTests(ITestOutputHelper output)
     /// (with timing jitter) and a master callback pulling <paramref name="outBlock"/> frames at exactly 48 kHz.
     /// The input is a sine at <paramref name="freq"/>, so the output can be checked against the ideal one.
     /// </summary>
-    private (DriftCompensator C, double ErrorDb, double MaxFillDeviation) Simulate(double ppm, int inBlock, int outBlock,
+    private static (DriftCompensator C, double ErrorDb, double MaxFillDeviation) Simulate(double ppm, int inBlock, int outBlock,
         double seconds, double freq = 1000, int targetFill = 256, double jitterMs = 0.3)
     {
         var c = new DriftCompensator(48000, 48000, targetFill);
