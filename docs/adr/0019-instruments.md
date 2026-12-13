@@ -1,6 +1,6 @@
 # ADR 0019: Instruments
 
-- Status: accepted (2026-11-30, planned with the user, built on `cleanup-4`; see [cleanup-4.md](../cleanup-4.md)).
+- Status: accepted (2026-11-30, planned with the user, built on `cleanup-4`; see [cleanup-4.md](../../work/milestones/cleanup-4.md)).
 - Context: everything was written for a guitar or bass. The next instrument is most likely a keyboard over MIDI;
   later singing and other MIDI instruments. This ADR says where an instrument's code goes and what the rest of the
   app may know about it. It adds no instrument: there is no keyboard code and no MIDI yet.
@@ -39,7 +39,7 @@ and the lessons written for any instrument, so a guitar assumption that creeps b
 
 - The common types are deliberately small. Anything a second instrument turns out to share (a hand, a fingering,
   articulations beyond `NoteTraits`) is lifted when the second instrument is written, not guessed now.
-- Not everything is behind a seam yet; [cleanup-4.md](../cleanup-4.md) lists what still assumes a guitar.
+- Not everything is behind a seam yet; [cleanup-4.md](../../work/milestones/cleanup-4.md) lists what still assumes a guitar.
 - A keyboard needs engine work this ADR doesn't cover (MIDI input, note events to plugins, a sound source ahead of a
   chain): PLAN §9b.
 - 2026-12-01: the keyboard's first round used these seams as they were ([keyboard.md](../keyboard.md)); the sound

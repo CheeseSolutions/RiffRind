@@ -112,7 +112,7 @@ Left as they are, on purpose:
 
 ## Amendment (2026-11-27, branch `cleanup-2`, package 5)
 
-The engine contract, split by who needs what (`docs/cleanup-2.md` §5):
+The engine contract, split by who needs what (`work/milestones/cleanup-2.md` §5):
 
 - **`Engine.Abi`** holds the vocabulary: blittable structs, the clock, futexes and the shared memory types. `Audio` and `Analysis` reference only it, not the host API. Allocating a plugin bridge is internal to the engine; rings and the song stream keep public `Allocate` because tests stand in for the engine (`SongStream.Mix` stays with the layout it reads).
 - **`IEngine` is the sum of roles:** `IEngineControl`, `IEngineStreams`, `IEngineChains`, `IEnginePluginBridges` and `IEngineNativePlugins`. A consumer takes the role it uses: `SongSession` and `PlayDetection` take streams, `ToneEditor` takes chains, `PluginHost` takes bridges, and `NativeHost` takes native plugins.
@@ -124,7 +124,7 @@ The engine contract, split by who needs what (`docs/cleanup-2.md` §5):
 
 ## Amendment (2026-11-27, branch `cleanup-2`, package 6)
 
-How audio files are composed (`docs/cleanup-2.md` §6):
+How audio files are composed (`work/milestones/cleanup-2.md` §6):
 
 - **`Audio.Sources`** holds `IAudioSource`/`IAudioReader` (moved out of `Dsp`), `IAudioSink` and the decoder registry (`AudioFormat`, `AudioDecoders`). A format depends on it, not on the DSP.
 - **Decoders are composed at the edge, like song formats.** Each format project offers an `AudioFormat`. `Formats.All.StandardFormats` lists the song formats and decoders the app and tools offer. `AppHost` and `SongSession` are given the decoders, so Game no longer references Vorbis/Wem/MP3/AAC.
@@ -134,7 +134,7 @@ How audio files are composed (`docs/cleanup-2.md` §6):
 
 ## Amendment (2026-11-27, branch `cleanup-2`, package 8)
 
-Names and structure (`docs/cleanup-2.md` §8):
+Names and structure (`work/milestones/cleanup-2.md` §8):
 
 - **Principle 5 applied to the UI.** `RiffRind.Ui.Ui` is `Gui` (files `Gui*.cs`).
 - **App.**
@@ -157,7 +157,7 @@ Names and structure (`docs/cleanup-2.md` §8):
 
 ## Amendment (2026-11-29, branch `cleanup-3`)
 
-Where rules live (`docs/cleanup-3.md`):
+Where rules live (`work/milestones/cleanup-3.md`):
 
 - **Music holds every rule about the hand and the theory that more than one place needs.**
   - `FretHand`: a finger per fret, the stretch, barres, the index finger's fret.
@@ -179,7 +179,7 @@ Where rules live (`docs/cleanup-3.md`):
 
 ## Amendment (2026-11-30, branch `cleanup-4`)
 
-Names, structure and instruments ([cleanup-4.md](../cleanup-4.md), [ADR 0019](0019-instruments.md)). **The map above
+Names, structure and instruments ([cleanup-4.md](../../work/milestones/cleanup-4.md), [ADR 0019](0019-instruments.md)). **The map above
 is rewritten with today's names**; the amendments before this one use the names of their time.
 
 | Was | Is |

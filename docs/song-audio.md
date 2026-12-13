@@ -152,7 +152,7 @@ highway. A bar moved by scripted keys got its sync point. Screenshots only: nobo
 
 ## To verify (by ear)
 
-[The shell checklist](shell-checklist.md), section 7.
+[The shell checklist](../work/milestones/shell-checklist.md), section 7.
 
 ## Open
 

@@ -93,10 +93,10 @@
     <Project Path="tools/RiffRind.Sync/RiffRind.Sync.csproj" />
     <Project Path="tools/RiffRind.Takes/RiffRind.Takes.csproj" />
   </Folder>
-  <Folder Name="/spikes/">
-    <Project Path="spikes/S4.Detection/S4.Detection.csproj" />
-    <Project Path="spikes/S6.Latency/S6.Latency.csproj" />
-    <Project Path="spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
+  <Folder Name="/tools/spikes/">
+    <Project Path="tools/spikes/S4.Detection/S4.Detection.csproj" />
+    <Project Path="tools/spikes/S6.Latency/S6.Latency.csproj" />
+    <Project Path="tools/spikes/S7.ToneMatch/S7.ToneMatch.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/RiffRind.SamplePlugins/RiffRind.SamplePlugins.csproj" />

@@ -68,7 +68,7 @@ goes to the player who had the tuner; every player keeps their input's chain.
 - `StringPalette` lives in `Ui` (`Theme.Strings`); the views take it as a property, so `Views` references `Ui`.
 - Screens look texts up in `Strings`; `Theme` is a record, so a variant is `theme with { … }`.
 
-See [A2-render-ui.md](../A2-render-ui.md).
+See [A2-render-ui.md](../../work/milestones/A2-render-ui.md).
 
 ## The shell as built (A3)
 
@@ -79,7 +79,7 @@ See [A2-render-ui.md](../A2-render-ui.md).
 - Views are drawn into render targets and placed in the draw list as images, so the bar and menus draw over them.
 - Settings that restart the audio are applied after they have stood for 0.7 s.
 
-See [A3-shell.md](../A3-shell.md).
+See [A3-shell.md](../../work/milestones/A3-shell.md).
 
 ## Amendment (2026-11-19, P1): no developer window
 
@@ -108,4 +108,4 @@ no unsafe code; there is one UI technology in the repository.
 - `StringPalette` stays in `Ui`, but `Views` no longer references `Ui`.
 - `Ui.Dropdown` (P2) is a popup layer after all: one list drawn over everything in `Ui.End`. "No popup layer" above
   is history.
-- See `docs/cleanup-2.md`.
+- See `work/milestones/cleanup-2.md`.

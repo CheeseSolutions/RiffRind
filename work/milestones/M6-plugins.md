@@ -1,6 +1,6 @@
 # M6: C# plugin API
 
-Write an effect in C#, drop it in a folder, use it live; edit, rebuild, and it reloads without restarting the app. Design: [ADR 0007](adr/0007-plugin-hosting.md).
+Write an effect in C#, drop it in a folder, use it live; edit, rebuild, and it reloads without restarting the app. Design: [ADR 0007](../../docs/adr/0007-plugin-hosting.md).
 
 ## Pieces
 

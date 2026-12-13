@@ -2,7 +2,7 @@
 
 - Status: accepted (2026-12-01, planned with the user: "engine note source"), built on `k1-keyboard`. Measured in
   [S8](../spikes/S8-note-source.md). The keyboard it serves: [keyboard.md](../keyboard.md). Builds on
-  [ADR 0001](0001-isolated-engine.md), [ADR 0005](0005-effect-chains.md) and [ADR 0019](0019-instruments.md).
+  [ADR 0001](0001-isolated-nativeaot-audio-engine.md), [ADR 0005](0005-effect-chains.md) and [ADR 0019](0019-instruments.md).
 - Context: a keyboard reports its notes instead of sending sound. Its sound has to be made somewhere, with the
   latency rule of everything else here, and it should go through the seat's tone like a guitar does, be heard by
   the song tones' Listen, and be recordable. The alternatives were a synthesizer in the app that writes samples

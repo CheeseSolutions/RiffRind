@@ -1,7 +1,7 @@
 // S7: can a song's tone be assembled without the user choosing every block? Two sources are tried, and both together:
 //   - the chart's own description (a Rocksmith arrangement lists its tones' gear; RocksmithTones translates it),
 //   - the recording (Matcher: score-informed features of the song's audio, a chain assembled by trying).
-// usage: dotnet run -c Release --project spikes/S7.ToneMatch -- <command>
+// usage: dotnet run -c Release --project tools/spikes/S7.ToneMatch -- <command>
 //   examples [folder]                 chains we know, hidden from the matcher, at rising complexity; writes WAVs to compare
 //   song <file> [track] [--tone name] [--from s] [--to s] [--out folder]
 //                                     a real song: the chart's tone, the chain by ear, and the chart's tone refined by ear

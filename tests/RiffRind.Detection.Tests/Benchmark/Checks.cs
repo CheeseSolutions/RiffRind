@@ -16,7 +16,7 @@ public sealed record Row(string Player, string Style, string Kind, int Size, int
 /// <summary>
 /// Turns an annotated take into checks and runs them through the game's verifier as the game does (streaming,
 /// anchored on the player's onset within 100 ms, told which chart notes rang just before). The accuracy tests and
-/// `spikes/S4.Detection --study` share it, so a number in the baseline means the same in both.
+/// `tools/spikes/S4.Detection --study` share it, so a number in the baseline means the same in both.
 /// </summary>
 public static class Checks
 {

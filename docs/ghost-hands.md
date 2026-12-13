@@ -600,7 +600,7 @@ on a real neck is a choice per profile (Profiles → Highway look → "Fingers r
 `FretHand.Fits`, the planner (`Enumerate`, `ChartFingers`) and `HandMotion`'s let-go pass ask it. A real hand of a
 size reaches what the classic rule gives at its reference fret on a guitar (small 5th, medium 3rd, large 1st) as a
 span in millimetres, on the instrument's own scale: fewer frets at the nut, more up the neck (capped at two more), a
-bass's 1-2-4 low on its neck. Measurements are in `docs/cleanup-3.md`; `--reach` in Takes' `--fingering` modes.
+bass's 1-2-4 low on its neck. Measurements are in `work/milestones/cleanup-3.md`; `--reach` in Takes' `--fingering` modes.
 The drawn hand still stretches over the guitar's 648 mm neck (`RealNeck`). Not checked in play.
 
 ## Hands 4: an anatomical hand (2026-11-30)

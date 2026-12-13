@@ -1,6 +1,6 @@
 # M6b: CLAP and VST3 hosting
 
-Load CLAP and VST3 effects into the chain, edit them in their own editors, and save them in presets. Design: [ADR 0008](adr/0008-native-plugin-hosting.md).
+Load CLAP and VST3 effects into the chain, edit them in their own editors, and save them in presets. Design: [ADR 0008](../../docs/adr/0008-native-plugin-hosting.md).
 
 ## Using it
 

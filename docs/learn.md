@@ -697,7 +697,7 @@ list and shoot a lesson's exercise (its first Watch step, or step number `<step>
 
 ## 17. Lessons and other instruments (cleanup 4)
 
-From [cleanup-4.md](cleanup-4.md) and [ADR 0019](adr/0019-instruments.md):
+From [cleanup-4.md](../work/milestones/cleanup-4.md) and [ADR 0019](adr/0019-instruments.md):
 
 - A lesson is built for a `LessonContext`: the instrument's word, the instrument its sounds are made on, a
   comfortable pitch, a chart written in pitches (`ChartBuilder`: `Play`, `Chord`, `Scale`, `Backing`, `Drone`).

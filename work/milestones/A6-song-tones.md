@@ -31,7 +31,7 @@ See [the shell checklist](shell-checklist.md).
 ## The chart's own tone (2026-11-28)
 
 Rocksmith charts describe their tones (pedals, amp, cabinet, racks with knob values). `RocksmithTones` translates
-them into our effects (`Track.ToneDefinitions`, see [S7](spikes/S7-tone-matching.md) and [effects-2.md](effects-2.md)).
+them into our effects (`Track.ToneDefinitions`, see [S7](../../docs/spikes/S7-tone-matching.md) and [effects-2.md](../../docs/effects-2.md)).
 What plays for a tone of a song, first match (`SongTones.PlayedFor`):
 
 1. the user's choice: a library tone, "My own tone", or "From the chart" (`SongTones.FromChart` in `machine.json`);

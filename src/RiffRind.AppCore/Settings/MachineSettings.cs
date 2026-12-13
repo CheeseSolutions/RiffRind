@@ -31,7 +31,7 @@ public sealed record AvOffsets
 public sealed record MachineSettings
 {
     /// <summary>
-    /// 5: a gear is what it is, its connection and its setup (docs/cleanup-4.md). Nothing is migrated before the
+    /// 5: a gear is what it is, its connection and its setup (work/milestones/cleanup-4.md). Nothing is migrated before the
     /// first stable release: an older file keeps what still has its shape (devices, folders, offsets) and loses its
     /// gears, which are set up again (a Real Tone Cable's by itself).
     /// </summary>

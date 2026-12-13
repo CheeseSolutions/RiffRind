@@ -1,7 +1,7 @@
 # Effects, second round
 
 Status: **on `effects-tone-match`, measured, not heard by ear** (2026-11-28). Asked for by the user: the pedals
-mainstream rock and metal use that were missing, a Leslie above all. Continues [M4-effects.md](M4-effects.md).
+mainstream rock and metal use that were missing, a Leslie above all. Continues [M4-effects.md](../work/milestones/M4-effects.md).
 
 ## How they were chosen
 

@@ -1,6 +1,6 @@
 # RiffRind — Plan & Milestones
 
-Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) and M2 (tuner) merged 2026-11-16, see [M1-passthrough.md](M1-passthrough.md) and [M2-tuner.md](M2-tuner.md).
+Status: **agreed plan** (2026-11-15). M0 (repo + spikes S1/S2/S6) merged 2026-11-16. M1 (pass-through) and M2 (tuner) merged 2026-11-16, see [M1-passthrough.md](../work/milestones/M1-passthrough.md) and [M2-tuner.md](../work/milestones/M2-tuner.md).
 
 ## 1. Decisions so far
 
@@ -148,16 +148,16 @@ Phase 1 — **guitarist's audio stack**
 | M4 | Effects framework | Graph/chain model, lock-free param changes with smoothing, presets (JSON), built-in effects: gate, compressor, EQ, overdrive/distortion/fuzz (oversampled), chorus, phaser, flanger, delay, reverb, wah, volume/expression | Build a pedalboard in UI, save/load presets, no clicks when tweaking. *Merged 2026-11-16, verified by the user* |
 | M5 | Amp & cab | NAM model loading (.nam), IR loader (WAV), amp/cab blocks, tone presets, CPU meter | Load a TONE3000 capture + IR, sound matches the NAM reference plugin |
 | M5b | Recording | Record the clean DI input, the processed output, or both, **sample-aligned** in one take (WAV, later FLAC). Written by a host thread from engine taps, never on the audio thread. The DI track enables re-amping later: play it back through a different tone chain | Record a take with both tracks, load them in a DAW, they line up to the sample and match what was heard |
-| M6 | Plugin API | `RiffRind.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `docs/M6-plugins.md`* |
-| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset. *Merged 2026-11-16, verified by the user with real plugins: in-engine, no added latency, see ADR 0008 and `docs/M6b-native-plugins.md`* |
+| M6 | Plugin API | `RiffRind.Sdk` NuGet: effect interface, parameter declaration, zero-alloc analyzer (Roslyn), hot reload via collectible ALC, sample plugin + template | Write a plugin, drop it in a folder, use it live, edit + reload without restarting. *Merged 2026-11-16, verified by the user: isolated (+1 buffer, default) or inline per block, see ADR 0007 and `work/milestones/M6-plugins.md`* |
+| M6b | Native plugin hosting | CLAP and VST3 effect hosting (both SDKs MIT), plugin scanning, plugin GUI windows (embedded or floating), state saved in presets. Can be reordered after Phase 2 starts | Load a free CLAP and a VST3 plugin into the chain, save + restore a preset. *Merged 2026-11-16, verified by the user with real plugins: in-engine, no added latency, see ADR 0008 and `work/milestones/M6b-native-plugins.md`* |
 
 Phase 2 — **learning & gameplay** (each one is scoped again in more detail when we get there)
 
 | M | Name | Scope |
 |---|---|---|
-| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `docs/M7-songs.md`* |
-| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16). Merged 2026-11-16, verified by the user, see `docs/M8-renderer.md`* |
-| M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level. *Merged 2026-11-17, verified by the user (live feedback, calibration, a full technique-tour take). String ID and chord-hold tuning moved to later, see `docs/M9-detection.md`. Next: plan the real application (app shell and user flow) in a separate session.* |
+| M7 | Song model & importers | Normalized song model (tracks, tempo map, sections, notes with techniques, chords, fingerings, tunings), importers: PSARC/SNG (+ audio decode), Guitar Pro (alphaTab), MusicXML, RB3 MIDI; song library/scanner. *Merged 2026-11-16, verified by the user (real CDLC with audio, Guitar Pro 4), see ADR 0009 and `work/milestones/M7-songs.md`* |
+| M8 | Renderer & views | Own renderer (from S5), standard notation-free tab view, "technical" tab, 3D highway, left-handed + string-count aware, view settings; audio playback synced to the chart with A/V latency calibration. *Song audio is mixed inside the engine (one clock with the guitar; decided 2026-11-16). Merged 2026-11-16, verified by the user, see `work/milestones/M8-renderer.md`* |
+| M9 | Detection engine | Productionize S4: calibration flow, note/chord/sustain/bend/mute/harmonic verification, string ID as an optional strictness level. *Merged 2026-11-17, verified by the user (live feedback, calibration, a full technique-tour take). String ID and chord-hold tuning moved to later, see `work/milestones/M9-detection.md`. Next: plan the real application (app shell and user flow) in a separate session.* |
 | A1–A7, P1 | App shell | The real application's shell, planned 2026-11-18 ([ADR 0012](adr/0012-app-shell.md)), before M10. See the table below |
 | M10 | Play mode | Scoring, accuracy feedback, streaks, per-section stats, difficulty levels (notes filtered per difficulty). *M9 shows hits/misses (highway bursts, tab colours, streak HUD) but the user finds them "not super outstanding": the hit/miss visuals need a real design pass here.* |
 | M11 | Learning | Exercises (chords, scales, riffs as data, easy to author), riff repeater with time-stretch (Signalsmith) and auto speed-up on accuracy, progression tracking. *Replaced by Learn (planned 2026-11-28 with the user, milestones L1–L6 in [learn.md](learn.md), ADR 0018); the riff repeater and speed-up already came with F1.* |
@@ -168,14 +168,14 @@ Phase 2 — **learning & gameplay** (each one is scoped again in more detail whe
 
 | A | Name | Scope | Verification (by you) |
 |---|---|---|---|
-| A1 | Application layer | `RiffRind.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Merged 2026-11-19, checked by the user, see [A1-app-core.md](A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
-| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `RiffRind.Render`; `RiffRind.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery. *Merged 2026-11-19, checked by the user, see [A2-render-ui.md](A2-render-ui.md)* | The gallery works with keyboard only and with mouse only |
-| A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures. *Merged 2026-11-19, checked by the user, see [A3-shell.md](A3-shell.md)* | Start → pick a song → play → pause → back, without the overlay |
-| A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen. *Merged 2026-11-19, see [A4-guitar-nav.md](A4-guitar-nav.md) and ADR 0013* | The A3 path with the guitar only; few false triggers while noodling |
-| A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders. *Merged 2026-11-19, see [A5-first-run.md](A5-first-run.md)* | From a fresh configuration folder to playing a song |
-| A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine. *Merged 2026-11-19, see [A6-song-tones.md](A6-song-tones.md) and ADR 0014* | A CDLC with tone changes switches without clicks |
-| A7 | Player's screens | Tone (the pedalboard), tuner, recording, guitars, latency and song folders in the app's own UI, so a player never needs the developer tools. Added at the user's request after A6. *Merged 2026-11-19, see [A7-player-screens.md](A7-player-screens.md)* | Everything a player does, without F1 |
-| P1 | Polish | From a shell to a usable app, before M10 (user's decision, 2026-11-19). Started on `p1-polish`: a symbols font (Noto Sans Math, OFL) for arrows, ♭ ♯ and shapes; the developer Pedalboard and Tuner tabs are gone; then the whole developer window (F1) and Dear ImGui, with what only it could do moved into the screens (ADR 0012 amendment, [P1-polish.md](P1-polish.md)). The rest of the list comes from the user's use of the app | The user's list is done |
+| A1 | Application layer | `RiffRind.AppCore` (paths, machine settings and player profiles, engine session, tones, songs); settings split + migration; the dev UI re-hosted on it. *Merged 2026-11-19, checked by the user, see [A1-app-core.md](../work/milestones/A1-app-core.md)* | The dev app behaves as before; old settings are migrated |
+| A2 | Render boundary + UI layer | No Silk.NET or SDL types outside `RiffRind.Render`; `RiffRind.Ui` (immediate mode, focus, nine widgets, theme, string table) with a widget gallery. *Merged 2026-11-19, checked by the user, see [A2-render-ui.md](../work/milestones/A2-render-ui.md)* | The gallery works with keyboard only and with mouse only |
+| A3 | Shell | App loop, screen stack, main menu, song list, play + pause, settings, debug overlay (F1), toasts for failures. *Merged 2026-11-19, checked by the user, see [A3-shell.md](../work/milestones/A3-shell.md)* | Start → pick a song → play → pause → back, without the overlay |
+| A4 | Guitar navigation | Open strings as buttons (highest = confirm, lowest = back, between = up/down, left/right with ≥ 6 strings), hints on screen. *Merged 2026-11-19, see [A4-guitar-nav.md](../work/milestones/A4-guitar-nav.md) and ADR 0013* | The A3 path with the guitar only; few false triggers while noodling |
+| A5 | First run | Setup flow: devices → latency calibration → guitar calibration (skippable) → Rocksmith keys and song folders. *Merged 2026-11-19, see [A5-first-run.md](../work/milestones/A5-first-run.md)* | From a fresh configuration folder to playing a song |
+| A6 | Song tones | Tone names of a chart mapped to presets, switched at the chart's tone changes; click-free chain switch in the engine. *Merged 2026-11-19, see [A6-song-tones.md](../work/milestones/A6-song-tones.md) and ADR 0014* | A CDLC with tone changes switches without clicks |
+| A7 | Player's screens | Tone (the pedalboard), tuner, recording, guitars, latency and song folders in the app's own UI, so a player never needs the developer tools. Added at the user's request after A6. *Merged 2026-11-19, see [A7-player-screens.md](../work/milestones/A7-player-screens.md)* | Everything a player does, without F1 |
+| P1 | Polish | From a shell to a usable app, before M10 (user's decision, 2026-11-19). Started on `p1-polish`: a symbols font (Noto Sans Math, OFL) for arrows, ♭ ♯ and shapes; the developer Pedalboard and Tuner tabs are gone; then the whole developer window (F1) and Dear ImGui, with what only it could do moved into the screens (ADR 0012 amendment, [P1-polish.md](../work/milestones/P1-polish.md)). The rest of the list comes from the user's use of the app | The user's list is done |
 | F1 | User flows | The application restructured around the user's flows ([flows.md](flows.md), [ADR 0016](adr/0016-gears-profiles-seats.md)): gears, profiles, seats, the tone library, split screen, practice (sections + speed), the tuner before songs. Branch `f1-flows`, started 2026-11-19. Takes over M12's split screen and the riff repeater's time-stretch from M11 (our own phase vocoder, not Signalsmith) | The flows of flows.md with one and with two guitars |
 
 Afterwards: M10, then a packaging milestone that includes the Windows verification (§9c).
@@ -215,7 +215,7 @@ riffrind/
   third_party/          CLAP and VST3 C API headers (test plugins), ww2ogg codebooks
   samples/              sample plugins, install-plugin.sh
   templates/            dotnet new riffrind-plugin
-  spikes/               throwaway code, kept for the record
+  tools/spikes/         throwaway spike code, kept for the record (S4.Detection --study is still used)
   tests/                one project per source project; Shared/: the test-only instrument (ADR 0019)
 ```
 
@@ -233,7 +233,7 @@ riffrind/
   fingers and hand shapes (today the chart wins: [fingering.md](fingering.md), section 11). Not scheduled.
 
 - **Other instruments** (asked for with cleanup 4; later singing and other MIDI instruments). Cleanup 4 prepared
-  the code ([cleanup-4.md](cleanup-4.md), [ADR 0019](adr/0019-instruments.md)). **A keyboard's first round is
+  the code ([cleanup-4.md](../work/milestones/cleanup-4.md), [ADR 0019](adr/0019-instruments.md)). **A keyboard's first round is
   built** (2026-12-01, merged, unheard on Claude's side: [keyboard.md](keyboard.md),
   [ADR 0023](adr/0023-note-sources.md), [S8](spikes/S8-note-source.md)): the instrument, its part, a judge of key
   events, a sound in the engine (ABI 12: generated inputs and note sources), the view, a demo song, MIDI files, and
@@ -245,11 +245,11 @@ riffrind/
     the taught scale fingerings, the drawn hand's stretch, Für Elise's left hand off its keys in 17 frames).
   - **Importers** reading what they drop today (piano staves in Guitar Pro and MusicXML are read since the keyboard hands): RB3 `REAL_KEYS`, the sung pitch (Rocksmith vocals).
   - **A vocal part** (lyrics with pitch).
-  - What "still assumes a guitar" is listed in [cleanup-4.md](cleanup-4.md).
+  - What "still assumes a guitar" is listed in [cleanup-4.md](../work/milestones/cleanup-4.md).
 
 ## 9c. Open verification (postponed by the user)
 
-- **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `docs/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
+- **M3 on Windows** (postponed 2026-11-16): WASAPI exclusive and ASIO have only been compiled, unit-tested and (WASAPI, shared mode) run under Wine. Still to do on real Windows hardware: the steps in `work/milestones/M3-cross-platform.md` (pass-through, tuner, cable replug, ASIO), and the M3 exit criterion of 1 h with no drift glitches. Until then treat the Windows backends as unverified.
 
 - **64 frames crackles when a USB full-speed input drives the graph** (found 2026-11-16, also in M3; the user chose 128 frames for now):
   - **Cause:** PipeWire makes the Rocksmith capture the graph driver (priority.driver 2100; HDMI has 696). Its audio arrives in 1 ms USB packets, so at a 1.33 ms quantum the cycle timing jitters by up to about 1 ms (the engine's end offset reaches 886 µs while the work takes 5 µs). Any output that follows it (HDMI, or the Arctis) occasionally underruns its approximately 112-frame headroom and resyncs.

@@ -35,7 +35,7 @@ public sealed record ExpectedGroup(long Id, long Start, long Last, long Next, in
     /// against this group: a ringing note a fret or two away is no "stronger neighbour", and its partials are no
     /// sign of a lower note that this pitch would only be an overtone of. In a quick run the note before always rings.
     /// The game leaves it empty: measured, it buys a point or two of true notes for five or six of rejected wrong
-    /// ones (docs/detection-accuracy.md). Kept for `spikes/S4.Detection --study` (RING=seconds) to try again.
+    /// ones (docs/detection-accuracy.md). Kept for `tools/spikes/S4.Detection --study` (RING=seconds) to try again.
     /// </summary>
     public int[] Ringing { get; init; } = [];
 }
