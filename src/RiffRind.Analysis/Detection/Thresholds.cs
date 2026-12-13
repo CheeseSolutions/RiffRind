@@ -122,10 +122,10 @@ public sealed record DetectionPreset(Thresholds Single, Thresholds Dyad, Thresho
 
     // Lenient's attack (2026-11-20): Rise was -0.3 and Strike 0.5-1, which a note ringing on passed ("re-strikes are
     // not checked"): with them a note that wasn't struck was rejected 23-37 % of the time, now 76-86 %.
-    // Fresh (2026-11-22, `spikes/S4.Detection --study`, the "rings" check): before it a note still ringing from the
+    // Fresh (2026-11-22, `tools/spikes/S4.Detection --study`, the "rings" check): before it a note still ringing from the
     // groups before was accepted at the next attack half the time under every preset (the user's arpeggio: skipped
     // notes passed). Lenient single notes: rings rejected 49 → 70 %, other notes 85 → 90 %, true notes 90.4 → 86.4 %.
-    // Relative / Sub / SubRise (2026-11-20, `spikes/S4.Detection --study`): before them a different note altogether
+    // Relative / Sub / SubRise (2026-11-20, `tools/spikes/S4.Detection --study`): before them a different note altogether
     // was rejected 12-24 % of the time under the lenient rules and an overtone of the played note 4-11 %.
     public static readonly DetectionPreset Lenient = new(
         new Thresholds(Early: 0.06, Late: 0.09, Absolute: -0.2, Margin: -1.7, Rise: 0.5, MinRise: Any, Strike: 2, MinStrike: Any) { Relative = -30, Sub = 0, SubRise = 1, Fresh = -25 },

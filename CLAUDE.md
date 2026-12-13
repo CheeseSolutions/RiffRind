@@ -49,7 +49,7 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
 **The UI face-lift** is merged (`docs/ui-facelift.md`: the Tolex look, rows / tool rows / list tools / page tabs / confirm dialogs, the recorder and the folder browser; seen in stills only, nothing clicked or heard).
 **The keyboard staff** is merged (`docs/keyboard.md` "The staff": sheet music as the keyboard's second view, V steps Lanes / Staff / both, glyphs from Bravura; the user: "looks good"; ties, the source's note values and rests, voices and pedal marks not written yet).
 **The highway's look** is merged (`docs/highway-look.md`: light, materials, rounded gems and keys, verdict effects, "Notes glow"; the user: "Looks good"; leftovers under "Not done"; the GPU's time for a 4K highway with the hands is 33 to 45 ms, measured for the first time and not caused by it).
-**Cleanup 5** is merged (`docs/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`docs/cleanup-5.md` has the trace and the numbers).
+**Cleanup 5** is merged (`work/milestones/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`work/milestones/cleanup-5.md` has the trace and the numbers).
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
 `NeckShape`, `StringForces`), `Songs` (`Song`, `Part`, `GuitarPart`/`GuitarNote`, `KeyboardPart`), `Charts`
@@ -90,4 +90,4 @@ stills; `QUICK=1` skips pictures and hand checks). And by subject:
 heard by ear (effects, synth, Learn sounds, the keyboard's voice); the picking hand, fingerstyle and the classical
 style unseen in play; keyboard: `docs/keyboard.md` and `docs/keyboard-hands.md` §7 (MIDI devices, pedal, lessons, a
 default tone, the PIG dataset was not downloaded); detection in quick passages, dyads and chord notes; the visual
-pass (`docs/P2-ui-pass.md` proposals wait for the user; the face-lift's leftovers: `docs/ui-facelift.md` "Not done"); PLAN §9b and §9c.
+pass (`work/milestones/P2-ui-pass.md` proposals wait for the user; the face-lift's leftovers: `docs/ui-facelift.md` "Not done"); PLAN §9b and §9c.

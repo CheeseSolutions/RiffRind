@@ -2,7 +2,7 @@
 
 - Status: **proposed** (pending the user's verification of M3 on Windows)
 - Date: 2026-11-16
-- Evidence: [M3 notes](../M3-cross-platform.md) (simulation numbers, Wine run)
+- Evidence: [M3 notes](../../work/milestones/M3-cross-platform.md) (simulation numbers, Wine run)
 
 ## Context
 

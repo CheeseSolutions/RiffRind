@@ -6,8 +6,8 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
-    <ProjectReference Include="../../src/RiffRind.Synth/RiffRind.Synth.csproj" />
-    <ProjectReference Include="../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Dsp/RiffRind.Dsp.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Synth/RiffRind.Synth.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Formats.All/RiffRind.Formats.All.csproj" />
   </ItemGroup>
 </Project>

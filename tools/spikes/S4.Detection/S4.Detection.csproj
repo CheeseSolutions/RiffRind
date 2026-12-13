@@ -7,11 +7,11 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The benchmark's checks are the accuracy tests' (so its numbers mean the same there). -->
-    <Compile Include="../../tests/RiffRind.Detection.Tests/Benchmark/*.cs" Link="Benchmark/%(Filename)%(Extension)" />
+    <Compile Include="../../../tests/RiffRind.Detection.Tests/Benchmark/*.cs" Link="Benchmark/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
-    <ProjectReference Include="../../src/RiffRind.Songs/RiffRind.Songs.csproj" />
-    <ProjectReference Include="../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Analysis/RiffRind.Analysis.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Songs/RiffRind.Songs.csproj" />
+    <ProjectReference Include="../../../src/RiffRind.Formats.Wav/RiffRind.Formats.Wav.csproj" />
   </ItemGroup>
 </Project>

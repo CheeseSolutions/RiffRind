@@ -11,8 +11,8 @@
 - **Data:** GuitarSet (Xi et al. 2018, CC BY 4.0, Zenodo 3371780).
   - 360 takes of about 30 s, 6 players, comp (chords) and solo, annotated per string;
   - the **mono pickup mix** (`audio_mono-pickup_mix`, 44.1 kHz), the closest thing to our DI signal;
-  - not in the repo: `spikes/S4.Detection` reads it from `~/.cache/riffrind/datasets/guitarset`.
-- **Tool:** `spikes/S4.Detection` (`dotnet run -c Release -- <root>`), about 50 s for 321,236 checks on the 5900X.
+  - not in the repo: `tools/spikes/S4.Detection` reads it from `~/.cache/riffrind/datasets/guitarset`.
+- **Tool:** `tools/spikes/S4.Detection` (`dotnet run -c Release -- <root>`), about 50 s for 321,236 checks on the 5900X.
 - **Fair test:** thresholds are tuned on players 00–02 and reported on players 03–05.
 
 ### What is checked

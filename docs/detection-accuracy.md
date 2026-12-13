@@ -48,7 +48,7 @@ RIFFRIND_UPDATE_BASELINE=1 dotnet test --project tests/RiffRind.Detection.Tests 
   `detection-baseline.json` with the change: its diff is the change in accuracy, reviewable like code.
 - The floors are not rewritten by that. They say what the game needs (for instance: playing something else is
   rejected at least 85 % of the time for single notes under the lenient rules). Lower one only as a decision.
-- To explore, not to guard: `spikes/S4.Detection --study` prints the same rates for all of GuitarSet with the
+- To explore, not to guard: `tools/spikes/S4.Detection --study` prints the same rates for all of GuitarSet with the
   spread of every feature (`EVERY=4` for every fourth take, `RING=seconds` for the look-back of ringing notes), and
   `tools/RiffRind.Takes` replays the user's own recordings (`--wait`, `--follow`, `--transcribe`, `--levels`).
 

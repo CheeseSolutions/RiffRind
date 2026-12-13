@@ -1,6 +1,6 @@
 # M9: Detection engine
 
-The Play tab now listens. Each charted note, chord and technique is checked against the guitar's DI while the song plays, and the highway and tab show hits and misses. Built on S4's score-informed verification ([S4 report](spikes/S4-detection.md)): the chart says what should sound, and detection only checks whether it did.
+The Play tab now listens. Each charted note, chord and technique is checked against the guitar's DI while the song plays, and the highway and tab show hits and misses. Built on S4's score-informed verification ([S4 report](../../docs/spikes/S4-detection.md)): the chart says what should sound, and detection only checks whether it did.
 
 ## Using it
 
@@ -30,7 +30,7 @@ The Play tab now listens. Each charted note, chord and technique is checked agai
 
 ## Measured
 
-- **GuitarSet, players 03–05, streaming** (`spikes/S4.Detection <dataset> --streaming`):
+- **GuitarSet, players 03–05, streaming** (`tools/spikes/S4.Detection <dataset> --streaming`):
 
   | Strictness | Single notes: hit / ±1 rejected | Chord notes: hit / ±1 rejected |
   |---|---|---|

@@ -1,7 +1,7 @@
 # P2: the first outside user's feedback
 
 Branch `p2-first-user`, 2026-11-22. The first person other than the user played RiffRind; this is what she
-reported and what was done about it. The general look of the app is a separate pass: `docs/P2-ui-pass.md`.
+reported and what was done about it. The general look of the app is a separate pass: `work/milestones/P2-ui-pass.md`.
 
 | She said | Cause | Now |
 |---|---|---|
@@ -22,7 +22,7 @@ Also: the pause menu's rarely used rows (record, detection take, about the song,
 - Practice: pick a stretch on the strip, seek with Left/Right and the slider, change the speed while in it.
 - Let a song end, seek back from the "Song finished" menu.
 - The camera on a chord-heavy rhythm part: it should hardly move. (Since reworked into a planned path that zooms,
-  `docs/M8-renderer.md`; its constants `MaxKept`, `MinSteady`, `NarrowSteady`, `Ready` are the knobs.)
+  `work/milestones/M8-renderer.md`; its constants `MaxKept`, `MinSteady`, `NarrowSteady`, `Ready` are the knobs.)
 - Leave practice, open the same song in Play: it must start at 0:00.
 
 ## Second round (user, 2026-11-25)

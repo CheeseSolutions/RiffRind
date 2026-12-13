@@ -1,6 +1,6 @@
 # P3: a beginner's second round
 
-Branch `p3-beginner-feedback`, 2026-11-26. The same beginner as in P2 (`docs/P2-first-user.md`) played Rock You Like
+Branch `p3-beginner-feedback`, 2026-11-26. The same beginner as in P2 (`work/milestones/P2-first-user.md`) played Rock You Like
 a Hurricane: the lead in practice with "Wait for the right note" (about 80 %), then the rhythm part. Her DI
 recording: `2026-11-26 20-30-47 DI.wav` (not in the repository).
 

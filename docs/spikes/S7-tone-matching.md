@@ -1,6 +1,6 @@
 # S7: assembling a tone by ear
 
-Status: **spike done, not heard by the user** (2026-11-28). Code: `spikes/S7.ToneMatch`. Asked for by the user:
+Status: **spike done, not heard by the user** (2026-11-28). Code: `tools/spikes/S7.ToneMatch`. Asked for by the user:
 can an effect chain that sounds like the song's guitar be built by analysis, kept sane by what is known about
 pedalboards?
 
@@ -104,15 +104,15 @@ the matcher's guitar), `matched, on the target's guitar.wav` (the fairest compar
 A `.json` copied into `~/.local/share/CheeseHub/RiffRind/tones` shows up in the Studio.
 
 ```
-dotnet run -c Release --project spikes/S7.ToneMatch -- examples
-dotnet run -c Release --project spikes/S7.ToneMatch -- song <file> [track] [--tone name] [--from s] [--to s]
-dotnet run -c Release --project spikes/S7.ToneMatch -- gear
+dotnet run -c Release --project tools/spikes/S7.ToneMatch -- examples
+dotnet run -c Release --project tools/spikes/S7.ToneMatch -- song <file> [track] [--tone name] [--from s] [--to s]
+dotnet run -c Release --project tools/spikes/S7.ToneMatch -- gear
 ```
 
 ## Open
 
 - Done (2026-11-28, the user's decision): a song tone nobody chose for, with no library tone of its name, plays the
-  chart's translation; the Song tones screen offers it as "From the chart" ([A6-song-tones.md](../A6-song-tones.md)).
+  chart's translation; the Song tones screen offers it as "From the chart" ([A6-song-tones.md](../../work/milestones/A6-song-tones.md)).
   The translated chains' loudness against the user's own tones hasn't been checked.
 - By ear on a real isolated guitar hasn't been tried (no stems here; the synthesized guitar on both sides flatters
   the result). A DI take replayed through a known chain would be the next test.

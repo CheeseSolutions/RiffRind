@@ -68,7 +68,7 @@ literals became one token each).
    transitions, a "reduce motion" setting, off while stills are taken.
 3. The screens, batch by batch, each with a before/after sheet: main menu and seats; songs, picker, details,
    tones; settings (tabs), profiles, gear, details; studio and the pedalboard relit; tuner, tunings, intonation;
-   learn, reference, lesson chrome, setup, the pause overlay. `docs/P2-ui-pass.md`'s proposals go in here.
+   learn, reference, lesson chrome, setup, the pause overlay. `work/milestones/P2-ui-pass.md`'s proposals go in here.
 4. (Done, see "Closer to the mockup" below: album art.) Open there: covers for archives of several songs
    (songs.psarc gives none: which picture is whose is in the manifests), covers of other formats (a `cover.jpg`
    beside a Guitar Pro file), covers on the details and pause screens.

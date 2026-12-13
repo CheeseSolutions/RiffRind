@@ -101,4 +101,4 @@ Effect behaviour:
 4. Save a preset under your own name, restart the app, and load it again. The chain itself is also restored from settings.
 5. With several inputs, each one has its own chain.
 
-More effects (rotary, tape echo, spring reverb, pitch, built-in amp and cabinet, ...): [effects-2.md](effects-2.md).
+More effects (rotary, tape echo, spring reverb, pitch, built-in amp and cabinet, ...): [effects-2.md](../../docs/effects-2.md).

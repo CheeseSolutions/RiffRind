@@ -7,7 +7,7 @@ Branch `cleanup-4` (2026-11-30, on top of `cleanup-3`), asked for by the user. T
 - **Other instruments.** Everything was written for a guitar or bass. The next instrument is most likely a keyboard
   over MIDI. This is prep work only: no keyboard code, no MIDI.
 
-The decisions are in [ADR 0019](adr/0019-instruments.md); the map of projects in [ADR 0011](adr/0011-project-structure.md)
+The decisions are in [ADR 0019](../../docs/adr/0019-instruments.md); the map of projects in [ADR 0011](../../docs/adr/0011-project-structure.md)
 is rewritten with the new names. There are eight packages, each one commit.
 
 Guitar code is called **Guitar**, bass included (user's decision: precise names instead of a made-up family name).

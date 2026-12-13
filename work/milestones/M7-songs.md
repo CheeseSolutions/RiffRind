@@ -1,6 +1,6 @@
 # M7: Song model and importers
 
-Everything RiffRind can play turns into one `Song` (see [ADR 0009](adr/0009-song-model-and-importers.md)). The Songs tab lists the library and shows what an import produced. Playing songs comes with M8.
+Everything RiffRind can play turns into one `Song` (see [ADR 0009](../../docs/adr/0009-song-model-and-importers.md)). The Songs tab lists the library and shows what an import produced. Playing songs comes with M8.
 
 ## Formats
 
@@ -8,7 +8,7 @@ Everything RiffRind can play turns into one `Song` (see [ADR 0009](adr/0009-song
 |---|---|---|
 | Rocksmith 2014 | `.psarc` (DLC, CDLC, `songs.psarc`) | Needs the user's keys. Lead/rhythm/combo/bass arrangements; vocals and show lights are skipped. Audio: the `.wem`, converted to Ogg Vorbis |
 | Rocksmith XML | `*_lead.xml`, `*_bass.xml`... in a folder | The unencrypted CDLC source format (EOF, DLC Builder). No keys. Audio: an `.ogg` or `.wav` in the same folder (M9 added it) |
-| Guitar Pro | `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` | Via alphaTab. Repeats and tempo changes played out. No audio of its own: the player can add the recording ([song-audio.md](song-audio.md)) |
+| Guitar Pro | `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` | Via alphaTab. Repeats and tempo changes played out. No audio of its own: the player can add the recording ([song-audio.md](../../docs/song-audio.md)) |
 | MusicXML | `.musicxml`, `.mxl`, `.xml` | Via alphaTab. Needs tablature (string and fret per note) |
 | AlphaTex | `.atex`, `.alphatex` | alphaTab's text format, handy for writing test charts |
 | RB3 Pro Guitar/Bass | `notes.mid` in a song folder | Expert chart (22-fret version preferred). `song.ini` gives metadata and tuning, `song.ogg` the audio |

@@ -1,6 +1,6 @@
 # Code qualities to keep
 
-These are the qualities the user wants kept through future work. They were collected from the two global reviews (`docs/cleanup-2.md`, `docs/cleanup-3.md`). Each one names what went wrong before it was written down. ADR 0011 says which project owns what. This page says how to keep it that way.
+These are the qualities the user wants kept through future work. They were collected from the two global reviews (`work/milestones/cleanup-2.md`, `work/milestones/cleanup-3.md`). Each one names what went wrong before it was written down. ADR 0011 says which project owns what. This page says how to keep it that way.
 
 ## 1. One source of truth per rule
 

@@ -1,6 +1,6 @@
 # M8: Renderer and views
 
-Songs play inside the app now. The engine mixes the song's audio with the guitar (one clock), and the Play tab draws the chart in sync: a 3D highway, a tab, a technical tab, or the highway with a tab underneath. A Calibration tab measures how late you hear the audio and see a frame on your own setup. Built on S5's choice: SDL3 + OpenGL 3.3 + our own renderer ([ADR 0010](adr/0010-sdl3-window-and-rendering.md)).
+Songs play inside the app now. The engine mixes the song's audio with the guitar (one clock), and the Play tab draws the chart in sync: a 3D highway, a tab, a technical tab, or the highway with a tab underneath. A Calibration tab measures how late you hear the audio and see a frame on your own setup. Built on S5's choice: SDL3 + OpenGL 3.3 + our own renderer ([ADR 0010](../../docs/adr/0010-sdl3-window-and-rendering.md)).
 
 ## Using it
 
@@ -38,7 +38,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
   - `RenderTarget` (MSAA FBO), `KeyTimes`.
 - **RiffRind.Views:**
   - `ChartData`, built once per track: sorted notes, chord frames, hand positions (`HandAt`: the chart's anchors, or the planned fingering's positions where the format has none, so a Guitar Pro chart's open strings are drawn at the hand like a Rocksmith chart's), rhythm onsets (`Rhythm`: written values quantized on the beat grid, rests, beat groups), next note per string;
-  - `HighwayView`, `TabView` (plain and technical), `ViewPalette` (was `ViewColors`; one per theme since D10), `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `docs/cleanup-2.md`).
+  - `HighwayView`, `TabView` (plain and technical), `ViewPalette` (was `ViewColors`; one per theme since D10), `ViewOptions` (since cleanup 2; the profile's `ViewSettings` is in AppCore, see `work/milestones/cleanup-2.md`).
   - Nothing allocates per frame; draw time is about 1 ms.
 - **RiffRind.Songs.Playback:** `SongPlayer` / `SilentClock` (`IPlaybackClock`), `StereoResampler`, `ClickTrack`.
 - **RiffRind.Analysis.Timing:** `OnsetDetector` (strums, jump over the recent level, works over ringing chords), `TapAligner` (median offset and spread).
@@ -136,7 +136,7 @@ Songs play inside the app now. The engine mixes the song's audio with the guitar
 
 ## Keyboard view
 
-`Views/Keyboard/KeyboardView` (2026-12-01, [keyboard.md](keyboard.md)): the keys across the now line, a bar per note
+`Views/Keyboard/KeyboardView` (2026-12-01, [keyboard.md](../../docs/keyboard.md)): the keys across the now line, a bar per note
 along its key's lane. It shares the highway's camera (`LaneCamera`), verdict timing (`NoteLook`), colours
 (`ViewColors`) and words (`ChartHud`, `ViewTexts`), which moved from `Views/Guitar` to `Views`; the highway's
 pictures are unchanged by the move. Stills: `tools/RiffRind.Shots --only keys`.

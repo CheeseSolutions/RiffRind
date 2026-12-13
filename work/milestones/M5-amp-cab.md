@@ -2,7 +2,7 @@
 
 **Status:** verified by the user on 2026-11-16 with TONE3000 A2 captures (Marshall) and TF MARSH 4x12 IRs: "never heard such good amp sounds IRL". Merged into `main`.
 
-Branch `m5-amp-cab`. It builds on S3 ([spike](spikes/S3-nam-cpu.md), [ADR 0006](adr/0006-engine-isa-x86-64-v3.md)).
+Branch `m5-amp-cab`. It builds on S3 ([spike](../../docs/spikes/S3-nam-cpu.md), [ADR 0006](../../docs/adr/0006-engine-isa-x86-64-v3.md)).
 
 ## What's there
 
