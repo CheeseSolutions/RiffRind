@@ -18,7 +18,7 @@ public interface IWindowFrame
 
 /// <summary>
 /// The window's own frame: minimize, maximize and close at the right end of the header band, the band's empty parts
-/// a handle to move the window by (double-click: maximize), a thin strip at the top for screens without a header
+/// a handle to move the window by (a double-click on it maximizes: the window's part), a thin strip at the top for screens without a header
 /// (its buttons show when the pointer comes near), and an outline round a window that isn't maximized.
 /// </summary>
 public sealed partial class Gui
@@ -127,9 +127,6 @@ public sealed partial class Gui
         regions.SetDrag(ToWindow(band));
         for (var i = 0; i < _frameHoleCount; i++) regions.AddHole(ToWindow(_frameHoles[i]));
         if (_captionBand.W > 0) regions.AddHole(ToWindow(_captionBand with { X = _captionBand.Right - 3 * CaptionWidth, W = 3 * CaptionWidth }));
-
-        // A double-click on the handle maximizes (or restores) the window, where the system leaves it to the app.
-        if (Input.PointerPressed && Input.PressCount == 2 && regions.Drags(_pointer.X * Unit / _pointerScale, _pointer.Y * Unit / _pointerScale)) frame.ToggleMaximize();
 
         if (!frame.Maximized) Draw.Border(Px(Screen), Theme.Border, Line);
     }

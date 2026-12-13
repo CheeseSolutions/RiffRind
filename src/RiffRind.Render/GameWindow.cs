@@ -88,6 +88,41 @@ public sealed unsafe class GameWindow : IDisposable
         if (Maximized) SDL_RestoreWindow(_window);
         else SDL_MaximizeWindow(_window);
     }
+    private const ulong DoubleClickNs = 400_000_000;
+    /// <summary>How long the compositor may hold the pointer for a click (not a move) on the handle.</summary>
+    private const ulong ClickHoldNs = 700_000_000;
+    private bool _toggleMaximize;
+    /// <summary>When the pointer last left the window, when the hit test was last asked and where, when a click on the handle ended.</summary>
+    private ulong _pointerLeftAt, _lastTestAt, _handleClickedAt;
+    private int _lastTestX, _lastTestY;
+
+    /// <summary>
+    /// A double-click on <see cref="Regions"/> maximizes (or restores) the window. A press there starts the
+    /// compositor's move, and the compositor keeps both press and release: the app sees neither. What it does see is
+    /// the pointer leave as the move starts and come back as it ends, the hit test then asked again at the very spot
+    /// it was last asked (it didn't move): that was a click on the handle. For a moment after it the spot is no
+    /// handle, so a second press there reaches the app, and that is the double-click (<see cref="WatchPress"/>).
+    /// Windows does it itself: the band is its caption.
+    /// </summary>
+    private bool ClickedHandleJustNow(int x, int y)
+    {
+        var now = SDL_GetTicksNS();
+        var back = _pointerLeftAt > _lastTestAt && now - _pointerLeftAt < ClickHoldNs && x == _lastTestX && y == _lastTestY;
+        (_lastTestAt, _lastTestX, _lastTestY) = (now, x, y);
+        if (back) _handleClickedAt = now;
+        return _handleClickedAt != 0 && now - _handleClickedAt < DoubleClickNs;
+    }
+
+    /// <summary>The second press of a double-click on the handle (see <see cref="ClickedHandleJustNow"/>).</summary>
+    private void WatchPress(in SDL_MouseButtonEvent b)
+    {
+        var now = SDL_GetTicksNS();
+        var second = _handleClickedAt != 0 && now - _handleClickedAt < DoubleClickNs && Regions.Drags(b.x, b.y);
+        if (!second) return;
+        _handleClickedAt = 0;
+        _toggleMaximize = true;
+    }
+
     /// <summary>As if the window's close button was pressed: <see cref="Pump"/> returns false from now on.</summary>
     public void RequestClose() => CloseRequested = true;
 
@@ -115,7 +150,8 @@ public sealed unsafe class GameWindow : IDisposable
             if (left) return SDL_HitTestResult.SDL_HITTEST_RESIZE_LEFT;
             if (right) return SDL_HitTestResult.SDL_HITTEST_RESIZE_RIGHT;
         }
-        if ((flags & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0 && self.Regions.Drags(x, y)) return SDL_HitTestResult.SDL_HITTEST_DRAGGABLE;
+        if ((flags & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0 && self.Regions.Drags(x, y))
+            return !OperatingSystem.IsWindows() && self.ClickedHandleJustNow(x, y) ? SDL_HitTestResult.SDL_HITTEST_NORMAL : SDL_HitTestResult.SDL_HITTEST_DRAGGABLE;
         return SDL_HitTestResult.SDL_HITTEST_NORMAL;
     }
 
@@ -127,7 +163,14 @@ public sealed unsafe class GameWindow : IDisposable
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_QUIT or SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED) CloseRequested = true;
+            if (Framed && type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) WatchPress(e.button);
+            if (Framed && type == SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE) _pointerLeftAt = SDL_GetTicksNS();
             if (handler is not null) Translate(e, handler);
+        }
+        if (_toggleMaximize)
+        {
+            _toggleMaximize = false;
+            ToggleMaximize();
         }
         return !CloseRequested;
     }
