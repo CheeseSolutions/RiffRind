@@ -32,7 +32,13 @@ internal static class HandCheck
         // --check: the whole part drawn at 30 frames a second (small, nothing written), listing where a pressing
         // finger of the ghost hand was bent out of shape (HighwayView.HandStrain) and by how much at its worst.
         var runs = new List<(double From, double To, float Worst, double At)>();
-        for (var t = 0.0; t < length; t += 1 / 30.0)
+        double Number(string name, double otherwise)
+        {
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
+        }
+        double from = Number("--from", 0), to = Number("--to", length);
+        for (var t = Math.Max(0, from - 1); t < to; t += 1 / 30.0)
         {
             draw(t);
             if (hand.HandStrain < 0.08f) continue;
@@ -72,18 +78,14 @@ internal static class HandCheck
         var (offBar, throughBar, inStrings) = (new List<(double At, float By)>(), new List<(double At, float By)>(), new List<(double At, float By)>());
         var (barHeldFrames, barWorst) = (0, float.NegativeInfinity);
         var (drawing, drawn) = (0.0, 0);
+        // (Each second's frames' time, for the slowest passages.)
+        var perSecond = new Dictionary<int, (double Ms, int Frames, double Worst)>();
         var wasTips = new Vector3[n];
         var wasMoves = new Vector3[n];
         var steady = new int[n];
         double freeTime = 0, freePath = 0;
         var turns = 0;
         var speeds = new List<float>();
-        double Number(string name, double otherwise)
-        {
-            var i = Array.IndexOf(args, name);
-            return i >= 0 && i + 1 < args.Length ? double.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
-        }
-        double from = Number("--from", 0), to = Number("--to", length);
         // The picking hand's fingers (a part played with them): tips that jump, and tips on a string that aren't at it.
         const float TipJump = 0.3f; // (a stroke through a string is half that: 0.19 in the frame it lets go)
         var (pluckFrames, tipJumps, tipOff, tipOffWorst, tipFastest, wasPlucking) = (0, 0, 0, 0f, 0f, false);
@@ -106,7 +108,13 @@ internal static class HandCheck
         {
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
             draw(t);
-            (drawing, drawn) = (drawing + System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds, drawn + 1);
+            var took = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+            (drawing, drawn) = (drawing + took, drawn + 1);
+            if (t >= from)
+            {
+                var second = perSecond.GetValueOrDefault((int)t);
+                perSecond[(int)t] = (second.Ms + took, second.Frames + 1, Math.Max(second.Worst, took));
+            }
             var there = hand.HandPresence > 0.5f;
             if (there && wasThere && t >= from)
             {
@@ -266,7 +274,8 @@ internal static class HandCheck
             Console.WriteLine($"{inStrings.Count} of {barHeldFrames} frames with the hand on the bar and a holding finger more than {BarOffMost} mm in the strings or the body{Worst(inStrings)}");
         }
         Console.WriteLine($"{jerks.Count} frames where the hand jerks");
-        Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine)");
+        Console.WriteLine($"{drawing / Math.Max(1, drawn):0.00} ms to draw a frame (320 x 180, on this machine); the slowest seconds (average, worst frame): "
+            + string.Join(" ", perSecond.OrderByDescending(p => p.Value.Ms / p.Value.Frames).Take(15).Select(p => $"{p.Key}s:{p.Value.Ms / p.Value.Frames:0.0}/{p.Value.Worst:0.0}")));
         Console.WriteLine($"of the jerks {jerkCaught} as the palm is brought up at once, {jerkShift} more in the plan's shifts; of the starts and stops {kickCaught} and {kickShift}; the palm is brought up in {framesCaught} of {framesSeen} frames, a pressing finger can't reach in {framesUnreached} ({kickUnreached} of the starts and stops are within 0.15 s after such a frame)");
         Console.WriteLine($"the moment's own fit moves more than a jerk in {solveLeaps} frames, more than three in {solveBig}; it leaves {costSum / Math.Max(1, framesSeen):0.000} on average");
         Console.WriteLine($"of the starts and stops {kickWithFit} come as the moment's own fit starts or stops (the fingers' own motion), {kickAlone} without: {string.Join(' ', alone.Take(30).Select(a => a.ToString("0.00", CultureInfo.InvariantCulture)))}");

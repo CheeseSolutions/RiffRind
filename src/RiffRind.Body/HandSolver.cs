@@ -175,6 +175,14 @@ public static class HandSolver
     /// is met as nearly as one can: false.
     /// </summary>
     public static bool Touch(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip, out FingerAngles angles,
+        Vector3 approach = default, float press = 0, float flat = 0) =>
+        Touch(hand, f, axes, scale, tip, out angles, out _, approach, press, flat);
+
+    /// <summary>
+    /// <see cref="Touch(HandAnatomy, int, in FingerAxes, float, Vector3, out FingerAngles, Vector3, float, float)"/>, and
+    /// what <see cref="Miss"/> says of the same tip (<paramref name="miss"/>): both from one unloaded finger.
+    /// </summary>
+    public static bool Touch(HandAnatomy hand, int f, in FingerAxes axes, float scale, Vector3 tip, out FingerAngles angles, out float miss,
         Vector3 approach = default, float press = 0, float flat = 0)
     {
         ref readonly var bones = ref hand.Bones(f);
@@ -183,7 +191,8 @@ public static class HandSolver
         float spread = angles.Spread, bend = angles.Middle, knuckle = angles.Knuckle;
         Span<Vector3> joints = stackalloc Vector3[4];
         HandAnatomy.Bend(axes, bones, scale, angles, joints);
-        var reached = Vector3.Distance(joints[3], tip) < 0.02f * (l1 + l2 + l3);
+        miss = Vector3.Distance(joints[3], tip);
+        var reached = miss < 0.02f * (l1 + l2 + l3);
         // (A tip that isn't quite met still comes down the same way where its joints can: a finger a hair short of its
         // string doesn't change its shape for that.)
         if (press <= 0 || approach == default) return reached;
