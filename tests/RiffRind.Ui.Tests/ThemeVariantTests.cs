@@ -30,6 +30,40 @@ public class ThemeVariantTests
     }
 
     [Fact]
+    public void The_system_variant_is_light_only_when_the_desktop_says_light()
+    {
+        Assert.Equal(PaletteVariant.Light, Theme.SystemVariant(prefersDark: false));
+        Assert.Equal(PaletteVariant.Dark, Theme.SystemVariant(prefersDark: true));
+        Assert.Equal(PaletteVariant.Dark, Theme.SystemVariant(prefersDark: null));
+    }
+
+    [Fact]
+    public void A_theme_file_is_read_over_the_chosen_variant()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "riffrind-variant-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var themes = new ThemeLibrary(folder);
+            var name = themes.Export(Theme.Dark, "Mine")!;
+            File.WriteAllText(themes.FileOf(name), """{ "Accent": "#00FF00" }""");
+            themes.Basis = Theme.Light;
+            Assert.True(themes.Update(name, 0));
+            Assert.Equal(Theme.Light.Background, themes.Current.Background);
+            Assert.Equal(new Vector4(0, 1, 0, 1), themes.Current.Accent);
+
+            themes.Basis = Theme.HighContrast;
+            Assert.True(themes.Update(name, 0)); // a new basis shows at once
+            Assert.Equal(Theme.HighContrast.Background, themes.Current.Background);
+            themes.Basis = Theme.HighContrast;
+            Assert.False(themes.Update(name, 0));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Dark_is_the_suite_dark_palette_token_for_token()
     {
         // The initial values and the palette must not drift apart.

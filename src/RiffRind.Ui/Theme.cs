@@ -64,6 +64,9 @@ public sealed record Theme
         _ => Dark,
     };
 
+    /// <summary>The variant that follows the desktop: Light when it prefers light, else Dark (also when it doesn't say).</summary>
+    public static PaletteVariant SystemVariant(bool? prefersDark) => prefersDark == false ? PaletteVariant.Light : PaletteVariant.Dark;
+
     /// <summary>The Dark theme with every token that comes from the suite's palette taken from <paramref name="variant"/>.</summary>
     internal static Theme Suited(PaletteVariant variant)
     {

@@ -1,4 +1,5 @@
 using System.Numerics;
+using CheeseSolutions.Theme;
 using RiffRind.App.Screens;
 using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
@@ -70,7 +71,15 @@ internal static class AppWindow
         var keys = events.Times = new KeyTimes(events, Monotonic.NowNs);
         var art = new AlbumArt(app.Songs, app.Settings.Paths.ArtDirectory, window.Renderer) { Immediate = options.TakesPictures };
         var themes = new ThemeLibrary(app.Settings.Paths.ThemesDirectory);
-        if (options.Variant is { } variant) themes.Basis = Theme.For(variant);
+        // The colours: the start option (screenshots), else the setting; System follows the desktop as it changes.
+        PaletteVariant Variant() => options.Variant ?? app.Settings.Machine.ColorScheme switch
+        {
+            ColorScheme.Dark => PaletteVariant.Dark,
+            ColorScheme.Light => PaletteVariant.Light,
+            ColorScheme.HighContrast => PaletteVariant.HighContrast,
+            _ => Theme.SystemVariant(window.SystemPrefersDark),
+        };
+        themes.Basis = Theme.For(Variant());
         themes.Update(app.Settings.Machine.Theme, 0);
         ui.Theme = themes.Current;
         var updates = new AppUpdates(app.Settings, options.CannedUpdate is { } canned ? AppUpdates.Canned(canned) : null);
@@ -240,6 +249,7 @@ internal static class AppWindow
             foreach (var seat in app.Settings.Roster.Seats)
                 if (seat.Profile.Guitar.ColorBlindStrings) palette = StringPalette.ColorBlind;
             // The theme is live: another one chosen, or its file saved, shows in this frame.
+            themes.Basis = Theme.For(Variant());
             if (themes.Update(app.Settings.Machine.Theme, dt) || !ReferenceEquals(ui.Theme.Strings, palette)) ui.Theme = themes.Current with { Strings = palette };
             updates.Tick();
             if (updates.NoteIsNew && updates.LastNote is { } note)

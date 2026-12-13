@@ -128,6 +128,8 @@ public sealed record MachineSettings
     public float UiScale { get; set; } = 1f;
     /// <summary>The theme's file name in <see cref="AppPaths.ThemesDirectory"/>, without ".json"; empty is the built-in look.</summary>
     public string Theme { get; set; } = "";
+    /// <summary>The colours the built-in look (and a theme file read over it) starts from.</summary>
+    public ColorScheme ColorScheme { get; set; } = ColorScheme.System;
     public bool Fullscreen { get; set; }
     /// <summary>The first-run setup was shown (it also shows itself only while no devices are chosen).</summary>
     public bool SetupDone { get; set; }
@@ -241,6 +243,7 @@ public sealed record MachineSettings
             OutputDevice = OutputDevice ?? "",
             Theme = Theme ?? "",
             RecordMode = Enum.IsDefined(RecordMode) ? RecordMode : RecordMode.Both,
+            ColorScheme = Enum.IsDefined(ColorScheme) ? ColorScheme : ColorScheme.System,
             RecordFolder = RecordFolder ?? "",
             SongFolders = SongFolders?.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct().ToList() ?? [],
             AvOffsets = AvOffsets ?? new(),
