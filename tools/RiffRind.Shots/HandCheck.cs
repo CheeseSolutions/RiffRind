@@ -63,6 +63,11 @@ internal static class HandCheck
         var snaps = new List<(double At, int Joint, float By)>();
         // And pressing fingertips drawn outside their fret's wires: the picture of a wrong note.
         var offFret = new List<(double At, float By)>();
+        // And pressing fingertips that stand on their nails (their last bone past straight into the board toward the
+        // hand's edge) or lean far along the neck: a guitarist presses with the pad, the last bone near upright.
+        const float NailLean = -0.17f, AlongLean = 0.6f;
+        var (onNails, alongFar, leanFrames) = (new List<(double At, int Finger, float By)>(), new List<(double At, int Finger, float By)>(), 0);
+        var (acrossSum, alongSum) = (0.0, 0.0);
         // And fingers that hold the tremolo bar while the hand plays, drawn off it.
         var (offBar, throughBar, inStrings) = (new List<(double At, float By)>(), new List<(double At, float By)>(), new List<(double At, float By)>());
         var (barHeldFrames, barWorst) = (0, float.NegativeInfinity);
@@ -172,6 +177,18 @@ internal static class HandCheck
                 if (args.Contains("--joints")) Console.WriteLine($"  j {t,7:0.000}  index {hand.HandBends[0],5:0.00} {hand.HandBends[1],5:0.00} {hand.HandBends[2],5:0.00} {hand.HandBends[3],5:0.00}  middle {hand.HandBends[5],5:0.00} {hand.HandBends[6],5:0.00}  ring {hand.HandBends[9],5:0.00} {hand.HandBends[10],5:0.00}  palm {hand.HandBends[4 * n],5:0.00} {hand.HandBends[4 * n + 1],5:0.00} {hand.HandBends[4 * n + 2],5:0.00} {hand.HandBends[4 * n + 3],5:0.00}  up {hand.HandCaughtUp:0.00} tip {hand.HandTips[0].X,6:0.00} {hand.HandTips[0].Y,6:0.00} {hand.HandTips[0].Z,6:0.00}");
             }
             if (there && t >= from && hand.HandOffPlace > 0.02f) offFret.Add((t, hand.HandOffPlace));
+            if (there && t >= from && guitar is not null)
+            {
+                var leans = guitar.HandTipLeans.ToArray();
+                for (var f = 0; f < leans.Length; f++)
+                {
+                    if (float.IsNaN(leans[f].X)) continue;
+                    (leanFrames, acrossSum, alongSum) = (leanFrames + 1, acrossSum + leans[f].X, alongSum + MathF.Abs(leans[f].Y));
+                    if (leans[f].X < NailLean) onNails.Add((t, f, -leans[f].X));
+                    if (MathF.Abs(leans[f].Y) > AlongLean) alongFar.Add((t, f, MathF.Abs(leans[f].Y)));
+                }
+                if (args.Contains("--leans")) Console.WriteLine($"  lean {t,7:0.000}  " + string.Join("  ", Enumerable.Range(0, leans.Length).Select(f => float.IsNaN(leans[f].X) ? "    -       " : $"{leans[f].X * 180 / MathF.PI,5:0} {leans[f].Y * 180 / MathF.PI,5:0}")));
+            }
             if (t >= from && guitar?.BarGrip is { } bar)
             {
                 (barHeldFrames, barWorst) = (barHeldFrames + 1, MathF.Max(barWorst, bar.Off));
@@ -231,6 +248,14 @@ internal static class HandCheck
             if (!(there && wasThere)) wasMoving = false;
             (was, wasAcross, wasThere) = (hand.HandKnuckles, hand.HandAcross, there);
             (wasCaught, wasPosition) = (hand.HandCaughtUp, hand.HandPosition);
+        }
+        static string WorstLeans(List<(double At, int Finger, float By)> found) => string.Join(" ", found.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(12)
+            .Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By) * 180 / MathF.PI:0}° finger {g.MaxBy(o => o.By).Finger + 1})"));
+        if (leanFrames > 0)
+        {
+            Console.WriteLine($"pressing fingertips: last bone {acrossSum / leanFrames * 180 / Math.PI:0}° from upright across the strings on average, {alongSum / leanFrames * 180 / Math.PI:0}° along the neck");
+            Console.WriteLine($"{onNails.Count} fingertip frames on the nail (last bone over 10° past upright toward the hand's edge): {WorstLeans(onNails)}");
+            Console.WriteLine($"{alongFar.Count} fingertip frames leaning over {AlongLean * 180 / MathF.PI:0}° along the neck: {WorstLeans(alongFar)}");
         }
         Console.WriteLine($"{offFret.Count} frames with a pressing finger drawn outside its {words.Place}" + (offFret.Count > 0 ? ": " + string.Join(" ", offFret.GroupBy(o => (int)o.At).OrderByDescending(g => g.Max(o => o.By)).Take(40).Select(g => $"{g.Key}s:{g.Count()}({g.Max(o => o.By):0.00})")) : ""));
         if (barHeldFrames > 0)

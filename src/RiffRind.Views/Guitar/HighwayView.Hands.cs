@@ -502,6 +502,12 @@ public sealed partial class HighwayView
     public ReadOnlySpan<Vector3> HandTips => _handTips;
     public ReadOnlySpan<float> HandPresses => _fingerPress;
     private readonly Vector3[] _handTips = new Vector3[4];
+    /// <summary>For Shots --check: how each pressing fingertip's last bone stands on the board (radians from straight
+    /// into it: across the strings, positive leaning away from the hand's edge; along the neck, positive toward the
+    /// body). NaN for a finger that doesn't press or lies across strings. Past straight toward the edge, the finger
+    /// stands on its nail.</summary>
+    public ReadOnlySpan<Vector2> HandTipLeans => _handTipLeans;
+    private readonly Vector2[] _handTipLeans = new Vector2[4];
     /// <summary>The fretting hand's joints as drawn last (per finger: sideways, knuckle, middle, end; radians), then
     /// the palm's turn and its place as drawn, from under its fingers: along the neck, past the edge and toward the player (in units of
     /// <see cref="TurnArm"/>, so that a shift counts like a turn). For tools/RiffRind.Shots --check, which looks for

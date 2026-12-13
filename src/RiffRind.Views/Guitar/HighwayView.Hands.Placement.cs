@@ -19,6 +19,9 @@ public sealed partial class HighwayView
     /// (<see cref="Straight"/> of its length), no pressing one nearer than a curled finger gets
     /// (<see cref="Curled"/>, <see cref="BarreCurl"/> beside a barre), none further to the side than a knuckle
     /// spreads.</item>
+    /// <item><b>On the pad</b>: a pressing fingertip's last bone, as the finger bends to its place
+    /// (<see cref="HandSolver.Touch"/>), doesn't lean past upright toward the hand's edge: past that it stands on its
+    /// nail (an index on the string nearest the palm, curled to the end of its joints).</item>
     /// <item><b>A barre</b>: the barring finger's knuckle is at its fret, and far enough back that the finger lies
     /// straight (what its tip may go past the last string by is taken off first).</item>
     /// <item><b>The neck</b>: the knuckles, the middle of the palm and the wrist stay out of the wood
@@ -34,7 +37,7 @@ public sealed partial class HighwayView
     /// </summary>
     private ref struct FrettingFit : IResiduals
     {
-        public const int Unknowns = 4, Residuals = 4 * 4 + 1 + 6 + 2 + 1 + Unknowns;
+        public const int Unknowns = 4, PerFinger = 5, Residuals = 4 * PerFinger + 1 + 6 + 2 + 1 + Unknowns;
 
         public HandAnatomy Hand;
         public NeckGeometry Neck;
@@ -96,6 +99,8 @@ public sealed partial class HighwayView
             var wrist = knuckles - (across * Hand.Row.X + forward * Hand.Row.Y + Volar * Hand.Row.Z) * Scale;
             var (volar, scale) = (Volar, Scale);
             Vector3 At(Vector3 local) => wrist + (across * local.X + forward * local.Y + volar * local.Z) * scale;
+            var frame = new PalmFrame(wrist, forward, across, volar, scale);
+            Span<Vector3> joints = stackalloc Vector3[4];
             var i = 0;
             for (var f = 0; f < 4; f++)
             {
@@ -107,7 +112,7 @@ public sealed partial class HighwayView
                 var own = f == Barring ? 1 - Whole : 1;
                 // (Comfortably within reach where that can be had; a pressing finger on its string whatever else gives.)
                 // (The finger itself is asked: its joints' ranges say what it reaches, not a rule of thumb.)
-                var miss = Claims[f] * own > 0.01f ? HandSolver.Miss(Hand, f, Hand.Axes(new PalmFrame(wrist, forward, across, volar, scale), f, Cup), scale, Tips[f]) / scale : 0;
+                var miss = Claims[f] * own > 0.01f ? HandSolver.Miss(Hand, f, Hand.Axes(frame, f, Cup), scale, Tips[f]) / scale : 0;
                 r[i++] = own * (Comfort * (0.3f + 0.7f * Claims[f]) * MathF.Max(0, distance - Straight * length) + Claims[f] * MustReach * miss);
                 r[i++] = Claims[f] * (Comfort * MathF.Max(0, float.Lerp(Curled, BarreCurl, Whole) * length - distance) + MathF.Max(0, BarreCurl * length - distance));
                 var aside = MathF.Atan2(Vector3.Dot(to, across), MathF.Max(Vector3.Dot(to, forward), 0.25f * length));
@@ -115,6 +120,17 @@ public sealed partial class HighwayView
                 // (Only a finger whose middle bone lies on the strings too: a small barre is the last bone's pad laid
                 // flat, its end joint giving, with the hand where it is.)
                 r[i++] = Lying[f] > 0 ? Claims[f] * WholeFinger[f] * MathF.Max(0, Lain(f, At(Hand.KnuckleAt(f)), 0) / Scale - MayPass[f]) : 0;
+                // (On its pad: the finger is bent to its place as it will be drawn, and its last bone looked at.)
+                var stands = Claims[f] * own * (1 - Lying[f]);
+                var nail = 0f;
+                if (stands > 0.01f)
+                {
+                    var axes = Hand.Axes(frame, f, Cup);
+                    HandSolver.Touch(Hand, f, axes, scale, Tips[f], out var bent, Arched(Front, Edge), Claims[f]);
+                    HandAnatomy.Bend(axes, bones, scale, bent, joints);
+                    nail = MathF.Max(0, -TipLean(joints[3] - joints[2], Front, Edge));
+                }
+                r[i++] = stands * OnPad * nail * bones.Distal;
             }
             r[i++] = Barring >= 0 ? BarreHolds * Whole * (MiddleEnds[Barring].X - At(Hand.KnuckleAt(Barring)).X) / Scale : 0;
 
@@ -150,13 +166,29 @@ public sealed partial class HighwayView
             Span<float> r = stackalloc float[Residuals];
             Evaluate(x, r);
             var sum = 0f;
-            for (var f = 0; f < 4; f++) sum += r[4 * f] * r[4 * f];
+            for (var f = 0; f < 4; f++) sum += r[PerFinger * f] * r[PerFinger * f];
             return sum;
         }
 
         private readonly float InWood(Vector3 at, float radius) =>
             NeckHolds * MathF.Max(0, Neck.Within(at.Y, at.Z, Mirror * at.X) / Scale + radius + NeckClear);
     }
+
+    /// <summary>A fingertip's last bone a radian past upright toward the hand's edge (on its nail) weighs this much, per
+    /// millimetre of that bone, against a fingertip a millimetre out of reach. [EST]</summary>
+    private const float OnPad = 3f;
+
+    /// <summary>
+    /// The way a pressing fingertip's last bone is wanted to come down (from <paramref name="front"/>, into the board,
+    /// and <paramref name="edge"/>, past the hand's edge of the neck): on its tip, arched, leaning the way the finger
+    /// came. The finger bends toward it as far as its joints allow (<see cref="HandSolver.Touch"/>).
+    /// </summary>
+    private static Vector3 Arched(Vector3 front, Vector3 edge) => Vector3.Normalize(front * 0.8f - edge * 0.6f);
+
+    /// <summary>How a fingertip's last <paramref name="bone"/> (from its end joint to its tip) stands on the board, across
+    /// the strings: radians from straight into it, positive leaning away from the hand's edge (the way the finger came),
+    /// negative past upright toward the edge (on the nail).</summary>
+    private static float TipLean(Vector3 bone, Vector3 front, Vector3 edge) => MathF.Atan2(-Vector3.Dot(bone, edge), Vector3.Dot(bone, front));
 
     /// <summary>How far from its knuckle a fingertip is at most and, pressing, at least (in finger lengths).</summary>
     private const float Straight = 0.9f, Curled = 0.6f;
