@@ -907,6 +907,39 @@ public sealed partial class Gui
         _ => "Esc",
     };
 
+    private float KeyCapWidth(ReadOnlySpan<char> name) => TextWidth(name, TextStyle.Small) + 12;
+
+    /// <summary>A key's cap with its name at <paramref name="x"/>, in the middle of <paramref name="band"/>'s height.</summary>
+    private void KeyCap(float x, RectF band, ReadOnlySpan<char> name, bool lit = false)
+    {
+        var width = KeyCapWidth(name);
+        var height = Math.Min(22, band.H);
+        Draw.Rect(Px(new RectF(x, band.CenterY - height / 2, width, height)), lit ? Theme.ControlActive : Theme.Hairline, 2 * Unit);
+        TextIn(new RectF(x, band.Y, width, band.H), name, Theme.Text, TextStyle.Small, Align.Center);
+    }
+
+    /// <summary>
+    /// Keys and what they do, as the hint bar writes them, ending at <paramref name="band"/>'s right edge: for a
+    /// screen without a hint bar (the picture has the window's whole height). <paramref name="hints"/>: a key's
+    /// name and the string table's key of its deed.
+    /// </summary>
+    public void KeyHints(RectF band, ReadOnlySpan<(string Key, string Text)> hints)
+    {
+        const float gap = 6, apart = 16;
+        var total = 0f;
+        foreach (var (key, text) in hints) total += KeyCapWidth(key) + gap + TextWidth(Strings[text], TextStyle.Small) + apart;
+        var x = band.Right - (total - apart);
+        foreach (var (key, text) in hints)
+        {
+            KeyCap(x, band, key);
+            x += KeyCapWidth(key) + gap;
+            var words = Strings[text];
+            var width = TextWidth(words, TextStyle.Small);
+            TextIn(new RectF(x, band.Y, width + 2, band.H), words, Theme.TextDim, TextStyle.Small);
+            x += width + apart;
+        }
+    }
+
     /// <summary>
     /// The bar at the bottom that says what the controls do here. Confirm and Back entries can be clicked, so a
     /// screen can be left with the mouse alone.
@@ -928,10 +961,9 @@ public sealed partial class Gui
             if (guitar is null || Input.Device != NavDevice.Guitar)
             {
                 var name = KeyName(hint.Action);
-                var nameWidth = TextWidth(name, TextStyle.Small) + 12;
+                var nameWidth = KeyCapWidth(name);
                 hovered = clickable && Input.PointerInside && new RectF(x, bar.Y, nameWidth + 6 + TextWidth(text, TextStyle.Small), bar.H).Contains(_pointer.X, _pointer.Y);
-                Draw.Rect(Px(new RectF(x, bar.CenterY - 11, nameWidth, 22)), hovered ? Theme.ControlActive : Theme.Hairline, 2 * Unit);
-                TextIn(new RectF(x, bar.Y, nameWidth, bar.H), name, Theme.Text, TextStyle.Small, Align.Center);
+                KeyCap(x, bar, name, hovered);
                 x += nameWidth + 6;
             }
             // The strings that do it, in their colours.

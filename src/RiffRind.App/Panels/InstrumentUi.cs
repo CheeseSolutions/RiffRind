@@ -14,7 +14,8 @@ namespace RiffRind.App.Panels;
 internal interface IPartViews : IDisposable
 {
     NoteResults? Results { set; }
-    void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear);
+    /// <summary>Draws the part's views; true when the picture has the score in it (the highway's and the lanes' own words).</summary>
+    bool Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear);
 }
 
 /// <summary>What the Gear screen shows of an instrument's own setup (the guitar: tuning, neck, calibration).</summary>

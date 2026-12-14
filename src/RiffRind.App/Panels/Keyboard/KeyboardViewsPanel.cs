@@ -54,7 +54,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
         set => _view.Results = _staff.Results = value;
     }
 
-    public void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear)
+    public bool Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear)
     {
         _view.Colors = ViewPalettes.Stage(ui.Theme.Variant);
         _staff.Colors = ViewPalettes.Paper(ui.Theme.Variant);
@@ -77,6 +77,7 @@ internal sealed class KeyboardViewsPanel : IPartViews
             _view.Draw(_target, (int)lane.W, (int)lane.H, chart, time);
             ui.Draw.Image(_target.Texture, lane, DrawList.NoTint);
         }
+        return lane.H >= 16;
     }
 
     /// <summary>The player's settings and their gear in the view's terms, when they changed (records are replaced on a change).</summary>

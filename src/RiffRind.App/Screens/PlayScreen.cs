@@ -33,13 +33,18 @@ internal sealed class PlayScreen : IScreen
         public readonly ChartViewsPanel Views = new(shell);
         public readonly PlayDetection Detection = detection;
         public string Name = "", Part = "";
+        /// <summary>The view's picture has the score in it (the highway, the lanes): the bar doesn't say it again.</summary>
+        public bool ScoreInView;
 
         public void Dispose() => Views.Dispose();
     }
 
     private readonly ShellContext _shell;
     private readonly Player[] _players;
-    private readonly string _title, _hint;
+    private readonly string _title;
+    /// <summary>The keys of this screen, as the bar writes them (it has no hint bar: the picture takes the height).</summary>
+    private readonly (string Key, string Text)[] _keys;
+    private string _toneLine = "", _toneOf = "\0";
     /// <summary>The song being played: what happens in it is decided there.</summary>
     private readonly PlayRun _run;
     private readonly Practice? _practice;
@@ -71,8 +76,9 @@ internal sealed class PlayScreen : IScreen
         _forcedOf = new Profile?[_players.Length];
         _forcedShown = new Profile?[_players.Length];
         _title = entry is null ? "" : ShellContext.TitleOf(entry);
-        _hint = shell.T("play.hint")
-            + (practice ? $"   - / +: {shell.T("play.hint.speed")}" : "");
+        _keys = practice
+            ? [("Esc", "play.key.pause"), ("Left / Right", "play.key.step"), ("V", "play.key.view"), ("- / +", "play.hint.speed")]
+            : [("Esc", "play.key.pause"), ("Left / Right", "play.key.step"), ("V", "play.key.view")];
     }
 
     public IReadOnlyList<Player> Players => _players;
@@ -193,7 +199,7 @@ internal sealed class PlayScreen : IScreen
         var app = _shell.App;
         var top = head ? HeadHeight : 0;
         p.Views.Results = p.Detection.Results;
-        p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.Roster.GearOf(p.Index));
+        p.ScoreInView = p.Views.Draw(ui, ui.Px(new RectF(cell.X, cell.Y + top, cell.W, cell.H - top)), part.Chart, time, Shown(p.Index), app.Settings.Roster.GearOf(p.Index));
         if (!head) return;
 
         // Whose view this is: the profile, the part, the tone, the score.
@@ -238,7 +244,7 @@ internal sealed class PlayScreen : IScreen
         var inner = bar.Inset(theme.Padding, 0);
         var third = inner.W / 3;
         var single = _players.Length == 1 ? _players[0] : null;
-        ui.TextIn(new RectF(inner.X, inner.Y + 4, third * 1.4f, 26), _title, theme.Text);
+        ui.TextIn(new RectF(inner.X, inner.Y + 4, third * 1.4f, 26), _title, theme.Text, TextStyle.Emphasis);
         if (_practice is { } practice)
         {
             var now = (practice.From, practice.To, practice.Speed, practice.Loop);
@@ -253,18 +259,23 @@ internal sealed class PlayScreen : IScreen
         }
         else if (single is not null)
         {
-            ui.TextIn(new RectF(inner.X, inner.Y + 28, 150, 18), single.Part, theme.TextDim, TextStyle.Small);
-            // The chart's tone, in the accent colour while a tone of the library plays for it.
+            // The part and, named as one, the chart's tone ("Lead · tone: lead"); the accent colour while a tone
+            // of the library plays for it.
             var tones = _shell.App.SongTones;
-            if (tones.Current().Length > 0)
-                ui.TextIn(new RectF(inner.X + 160, inner.Y + 28, third * 1.4f - 160, 18), tones.Current(), tones.Playing() is null ? theme.TextDim : theme.Accent, TextStyle.Small);
+            var tone = tones.Current();
+            if (!ReferenceEquals(tone, _toneOf))
+            {
+                _toneOf = tone;
+                _toneLine = tone.Length > 0 ? _shell.T("play.part.tone", ("part", single.Part), ("tone", tone)) : single.Part;
+            }
+            ui.TextIn(new RectF(inner.X, inner.Y + 28, third * 1.4f, 18), _toneLine, tone.Length > 0 && tones.Playing() is not null ? theme.Accent : theme.TextDim, TextStyle.Small);
         }
 
         Span<char> text = stackalloc char[64];
         double position = Math.Max(0, session.AudioTime), duration = session.Duration;
         text.TryWrite($"{new ClockTime(position)} / {new ClockTime(duration)}", out var n);
         ui.TextIn(new RectF(inner.Right - 160, inner.Y + 4, 160, 26), text[..n], theme.Text, TextStyle.Body, Align.Right);
-        ui.TextIn(new RectF(inner.Right - 620, inner.Y + 28, 620, 18), _hint, theme.TextDim, TextStyle.Small, Align.Right);
+        ui.KeyHints(new RectF(inner.Right - 620, inner.Y + 27, 620, 18), _keys);
 
         var middle = new RectF(inner.X + third * 1.4f, inner.Y, inner.W - third * 1.4f - 170, 30);
         if (!session.EngineRunning && session.HasAudio)
@@ -275,7 +286,7 @@ internal sealed class PlayScreen : IScreen
         {
             ui.TextIn(middle, _shell.T("practice.waiting"), theme.Warn, TextStyle.Body, Align.Center);
         }
-        else if (single is { Detection.Listening: true })
+        else if (single is { Detection.Listening: true, ScoreInView: false })
         {
             text.TryWrite($"{single.Detection.Hits} / {single.Detection.Judged} {_shell.T("play.hits")}   {_shell.T("play.streak")} {single.Detection.Streak}", out n);
             ui.TextIn(middle, text[..n], theme.Text, TextStyle.Body, Align.Center);

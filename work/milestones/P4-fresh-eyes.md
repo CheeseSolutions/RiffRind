@@ -96,7 +96,7 @@ mouse does, (3) missing imagery and first-run content, (4) engineering words on 
 ## The order of work (each its own branch and pull request)
 
 1. **Bugs and cheap gestures.** Done, see below.
-2. **The play screen's chrome and a result screen.** One HUD (the score once, part and tone named), keys in the
+2. **The play screen's chrome and a result screen.** Done, see below. One HUD (the score once, part and tone named), keys in the
    shared hint bar (`NavHints`), a designed end-of-song result.
 3. **Lessons and setup steps.** A lesson page with a place for a figure on every read step; figures for posture
    lessons (ghost-hand stills are the cheapest source); setup steps as one deed each; the set-up check's results
@@ -142,3 +142,16 @@ mouse does, (3) missing imagery and first-run content, (4) engineering words on 
 (draws) and of the question on leaving the tuning editor. **Not checked** (a still can't show a pointer): the tips
 by eye, the clicks on the play screen, the double-click, the Back button on a real mouse, the pause when another
 window is chosen, the window's size coming back.
+
+## Package 2: the play screen's bar and the song's result (branch `fresh-eyes-2`)
+
+| What | Where |
+|---|---|
+| The score once: the bar says it only when the picture doesn't (a tab or a staff alone) | `IPartViews.Draw` returns whether the picture has it; `PlayScreen.Player.ScoreInView` |
+| Part and tone as one line ("Lead · tone: lead") in place of "Lead" beside "lead" | `play.part.tone` |
+| The keys as caps with their deeds, as the hint bar writes them | `Gui.KeyHints`, `Gui.KeyCap` (the hint bar draws its caps with it too) |
+| A song's end: the share of the notes hit in the grade's colour, a word for it, and tiles (notes, best streak, timing in words, techniques, the best before); "Play again" is the main button | `PauseScreen.Result`, `DrawResult`; `Practice.Grade` is the one rule for a section's mark and a song's result |
+
+Seen in stills: the bar in highway and tab view; the result with made-up numbers (nothing is judged without a
+guitar; the made-up numbers were for the still only and are not in the code). **Not checked:** a real result after a
+played song, the result for two players (one under the other), "MISS" still stands in mid-air (the views' own).

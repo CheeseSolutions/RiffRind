@@ -38,7 +38,10 @@ public sealed class Practice
     public IReadOnlyList<double> Best { get; }
 
     /// <summary>How section <paramref name="k"/> went at best: <see cref="BestGrade.None"/> when it was never played.</summary>
-    public BestGrade GradeOf(int k) => Best[k] switch
+    public BestGrade GradeOf(int k) => Grade(Best[k]);
+
+    /// <summary>What an accuracy (0 to 1) is worth: the one rule for a section's mark and a song's result; below 0: never played.</summary>
+    public static BestGrade Grade(double accuracy) => accuracy switch
     {
         < 0 => BestGrade.None,
         >= SpeedUpAccuracy => BestGrade.Good,
