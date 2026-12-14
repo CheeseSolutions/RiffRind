@@ -27,12 +27,15 @@ fingering. *Formerly Fretbuzz.*
 - **Songs:** imports Guitar Pro 3–7, MusicXML, MIDI, Rock Band 3 Pro Guitar/Bass and Rocksmith 2014 songs (Rocksmith
   decryption keys are yours to provide; none ship with RiffRind).
 - **Play along:** note detection with a wait mode, practice loops and slow-down, scoring, and a recorder.
-- **Learn:** 125 lessons, music theory labels, and ghost hands that animate the fretting and picking hands (and both
+- **Learn:** over 130 lessons, music theory labels, and ghost hands that animate the fretting and picking hands (and both
   hands on a keyboard, with sheet music on a grand staff).
 - **Instruments are data:** 4–8 strings, bass, any tuning, left-handed views.
 
 ## Screenshots
-Not yet.
+| | |
+|---|---|
+| ![The main menu](docs/screenshots/menu.png) | ![A song on the highway, with the ghost hands](docs/screenshots/play.png) |
+| ![The Studio: a tone's pedals](docs/screenshots/studio.png) | ![A lesson with the hands beside its words](docs/screenshots/lesson.png) |
 
 ## Install
 <!-- cheese:install -->
@@ -47,7 +50,9 @@ Nightly builds: the pre-releases on the [releases page](https://github.com/Chees
 <!-- /cheese:install -->
 
 ## Updating
-Not yet: in-app updates come with the first release.
+Settings → Updates says how your copy is updated. An install from Setup.exe or the AppImage updates itself (when you
+quit, or right away if you choose); a Flatpak, deb or rpm is updated by your package manager, and RiffRind tells you
+when there is a new version; a copy run from a folder doesn't update.
 
 ## Development
 You need the .NET 11 SDK and gcc (NativeAOT links the audio engine with it; it also builds the C test plugins). On

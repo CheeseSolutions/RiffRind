@@ -23,9 +23,27 @@
       <li>A low-latency audio engine on PipeWire or JACK, WASAPI or ASIO</li>
       <li>Imports Guitar Pro, MusicXML, MIDI, Rock Band 3 Pro and Rocksmith 2014 songs</li>
       <li>Note detection with a wait mode, practice loops and slow-down, and a recorder</li>
-      <li>125 lessons and ghost hands that show the fingering</li>
+      <li>Over 130 lessons and ghost hands that show the fingering</li>
     </ul>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A song on the highway, with the ghost hands</caption>
+      <image>https://raw.githubusercontent.com/CheeseSolutions/RiffRind/main/docs/screenshots/play.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The main menu</caption>
+      <image>https://raw.githubusercontent.com/CheeseSolutions/RiffRind/main/docs/screenshots/menu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Studio: a tone's pedals</caption>
+      <image>https://raw.githubusercontent.com/CheeseSolutions/RiffRind/main/docs/screenshots/studio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A lesson with the hands beside its words</caption>
+      <image>https://raw.githubusercontent.com/CheeseSolutions/RiffRind/main/docs/screenshots/lesson.png</image>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">io.github.CheeseSolutions.RiffRind.desktop</launchable>
   <url type="homepage">https://github.com/CheeseSolutions/RiffRind</url>
   <url type="bugtracker">https://github.com/CheeseSolutions/RiffRind/issues</url>
