@@ -239,6 +239,16 @@ public sealed partial class Gui
         return i.Activated;
     }
 
+    /// <summary>
+    /// A row that only says something: what it is on the left, how it stands on the right in <paramref name="color"/>
+    /// (none given: the text's). Nothing to focus or press: a result, a measurement.
+    /// </summary>
+    public void InfoRow(ReadOnlySpan<char> label, ReadOnlySpan<char> value, Vector4 color = default)
+    {
+        var area = SettingRow(Reserve(), label, default);
+        TextIn(area, value, color == default ? Theme.Text : color, TextStyle.Body, Align.Right);
+    }
+
     /// <summary>A row that leads to another screen: its name and an arrow. True when it is activated.</summary>
     public bool LinkRow(ReadOnlySpan<char> label)
     {

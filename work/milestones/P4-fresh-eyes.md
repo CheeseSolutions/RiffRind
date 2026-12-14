@@ -155,3 +155,33 @@ window is chosen, the window's size coming back.
 Seen in stills: the bar in highway and tab view; the result with made-up numbers (nothing is judged without a
 guitar; the made-up numbers were for the still only and are not in the code). **Not checked:** a real result after a
 played song, the result for two players (one under the other), "MISS" still stands in mid-air (the views' own).
+
+## Package 3: lessons and setup steps (branch `fresh-eyes-3`)
+
+**Done**
+- **A lesson's page** has the page header every other screen has (the lesson's name, the back button for the
+  pointer, the window's buttons); its own heading line and "Step 2 / 5" are gone, the strip of steps says it.
+- **A picture of the hands for a read step:** `HandsFigure` (`Learn/Model.cs`, made by `LessonBuilder.HandsAt`): the
+  highway with the ghost hands at one moment of a small chart, standing still, drawn by the lesson's own views
+  (`LessonScreen.DrawHands`). The first lesson uses it twice: "Holding the pick" (the picking hand on the open low
+  string) and "The fretting hand" (four fingers down from the 5th fret).
+- **Set-up check:** the strings are a table ("String 1 (E4)" · how it stands), not six lines of "string 1 (E4):  –";
+  its buttons are as wide as their words, "Done" is the primary one once all strings are measured. `Gui.InfoRow` is
+  the row that only says something.
+- **Latency:** two groups, "Measure" (tap with, then the three tests as rows with "Start") and "By hand" (the two
+  sliders, the reset, what is saved as the group's note), instead of three wide numbered buttons.
+- **Your guitar:** a group that says whether this guitar was measured, with the deed beside what it does ("Start" /
+  "Measure again").
+
+**Left out, with the reason**
+- "Sitting with the guitar" and the other posture steps without a hand in them: the ghost hands have no body, so
+  there is no picture to take; they need drawn art (package 7's list).
+- Hands figures for the other technique lessons (hammer-ons, bends, muting, barre: about 200 read steps): each needs
+  its moment chosen and looked at; the mechanism is there, the first lesson shows it.
+- A hands figure for keyboard lessons: there are none for the keyboard yet.
+
+**Checked:** stills of `learn:P1.1:2`, `learn:P1.1:3`, `learn:T2.1:2`, `intonation`, `latency`, `guitar`; build,
+format, tests.
+**Not checked:** nothing clicked; the hands figure on a bass, left-handed, and with the hands switched off in the
+profile (the figure forces them on); the calibration and the latency tests run from their new rows; the set-up
+check's rows with real measurements.

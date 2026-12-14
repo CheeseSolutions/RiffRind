@@ -29,7 +29,6 @@ internal sealed class LessonScreen : IScreen
     private readonly string _title;
     private readonly string[] _titles, _bodies;
     private readonly ChartViewsPanel _views;
-    private string _stepLine = "";
     // Per step: what was worked out for it once.
     private IReadOnlyList<SongLink> _links = [];
     private string[] _linkLines = [], _linkDetails = [];
@@ -89,7 +88,6 @@ internal sealed class LessonScreen : IScreen
         _figurePlaying = false;
         _resultOf = null;
         _result = "";
-        _stepLine = _shell.T("learnui.step", ("n", Step + 1), ("of", _session.Plan.Steps.Count));
         _shell.Ui.Focus = 0;
     }
 
@@ -104,17 +102,17 @@ internal sealed class LessonScreen : IScreen
     public void Draw(Gui ui, bool active)
     {
         var theme = ui.Theme;
+        // The lesson's name in the page's header, as on every screen (with its way back for the pointer).
+        ui.PageHeader(_title);
         var content = ui.Page;
         _session.Update(_shell.Dt);
         Worded();
         // Notes and chords play the lesson or answer the question here, they don't press buttons.
         if (active && (_session.Running || _session.Quiz is { State: not QuizState.Done, Current.Answer: PlayNote or PlayChord })) _shell.InstrumentsBusy = true;
 
-        // The lesson and where in it.
-        var head = new RectF(content.X, content.Y, content.W, 64);
-        ui.TextIn(head with { H = 38 }, _title, theme.Text, TextStyle.Heading);
-        ui.TextIn(head with { H = 38 }, _stepLine, theme.TextDim, TextStyle.Small, Align.Right);
-        DrawSteps(ui, new RectF(head.X, head.Y + 40, head.W, 20));
+        // Where in the lesson: its steps, the current one lit.
+        var head = new RectF(content.X, content.Y, content.W, 24);
+        DrawSteps(ui, new RectF(head.X, head.Y, head.W, 20));
 
         var body = new RectF(content.X, head.Bottom + 8, content.W, content.Bottom - head.Bottom - 8 - FooterHeight - 8);
         var footer = new RectF(content.X, content.Bottom - FooterHeight, content.W, FooterHeight);
@@ -216,11 +214,41 @@ internal sealed class LessonScreen : IScreen
     /// <summary>A figure in the space beside the words, a little above the middle.</summary>
     private void DrawFigure(Gui ui, RectF space, Figure figure, int sounding)
     {
+        if (figure is HandsFigure hands)
+        {
+            DrawHands(ui, space, hands);
+            return;
+        }
         var context = _session.Context;
         var fh = Math.Min(LessonFigures.Height(figure, context, space.W), space.H - 60);
         var place = new RectF(space.X, space.Y + Math.Max(20, (space.H - fh) * 0.35f), space.W, fh);
         LessonFigures.Draw(ui, place, figure, context, ShellContext.PaletteOf(Profile), Profile.View.Guitar.LowStringOnTop, sounding);
     }
+
+    /// <summary>The highway with the ghost hands at the figure's moment, standing still (the views are free: a read step has no exercise running).</summary>
+    private void DrawHands(Gui ui, RectF space, HandsFigure hands)
+    {
+        var settings = _shell.App.Settings;
+        var profile = Profile;
+        if (!ReferenceEquals(hands, _handsOf) || !ReferenceEquals(profile, _handsProfile))
+        {
+            (_handsOf, _handsProfile) = (hands, profile);
+            var part = hands.Song.Parts[0];
+            _handsChart = RiffRind.Charts.ChartFactory.Make(hands.Song, part, Instruments.PlayedBy(settings, _session.Player, part));
+            var view = Lessons.Apply(profile.View, hands.View);
+            _handsShown = profile with { View = view with { Guitar = view.Guitar with { Mode = ViewMode.Highway } } };
+        }
+        var height = Math.Min(space.H - 40, MathF.Round(space.W * HandsAspect));
+        var place = new RectF(space.X, space.Y + 20, space.W, height);
+        _views.Results = null;
+        _views.Draw(ui, ui.Px(place), _handsChart!, hands.At, _handsShown!, settings.Roster.GearOf(_session.Player));
+        ui.Draw.Border(ui.Px(place), ui.Theme.Border, MathF.Max(1, MathF.Round(ui.Unit)), ui.Theme.Radius * ui.Unit);
+    }
+    /// <summary>A hands figure's height as a part of its width.</summary>
+    private const float HandsAspect = 0.6f;
+    private HandsFigure? _handsOf;
+    private Profile? _handsProfile, _handsShown;
+    private RiffRind.Charts.Chart? _handsChart;
 
     // ---- Read --------------------------------------------------------------------------------------------------
 

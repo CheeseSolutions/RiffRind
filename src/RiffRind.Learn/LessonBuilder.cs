@@ -54,6 +54,10 @@ public sealed class LessonBuilder(string lessonId, LessonContext context, IDicti
 
     private TextArg[] With(TextArg[] args) => [.. Common(), .. args];
 
+    /// <summary>The hands as <paramref name="exercise"/> shows them <paramref name="seconds"/> after its first note: a still beside a step's words.</summary>
+    public static HandsFigure HandsAt(Exercise exercise, double seconds = 0) =>
+        new(exercise.Song, exercise.View with { GhostHands = true, HideNotes = false }, exercise.FirstNote + seconds);
+
     public ReadStep Read(string name, string title, string body, Figure? figure = null, params TextArg[] args) =>
         new(T(name + ".title", title, With(args)), T(name + ".body", body, With(args)), figure);
 
