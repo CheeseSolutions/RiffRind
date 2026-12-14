@@ -54,7 +54,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var duration = session.Duration;
         var players = play.Players;
         var first = players[0].Detection;
-        var take = first.CanRecordTake && (first.Listening || first.RecordingTake); // (keys report notes: nothing to record)
+        var take = (shell.App.Settings.Machine.DeveloperTools || first.RecordingTake) && first.CanRecordTake && (first.Listening || first.RecordingTake); // (keys report notes: nothing to record)
         var practice = play.Practice;
         // The song's end shows how it went (not practice: its rounds are marked on the strip).
         var result = _ended && practice is null ? _result ??= Result() : null;

@@ -136,6 +136,8 @@ public sealed record MachineSettings
     public int WindowWidth { get; set; }
     public int WindowHeight { get; set; }
     public bool WindowMaximized { get; set; }
+    /// <summary>Tools for developing the app are offered (Settings, Details): the detection take, a C# plugin's timing and thread.</summary>
+    public bool DeveloperTools { get; set; }
     /// <summary>The first-run setup was shown (it also shows itself only while no devices are chosen).</summary>
     public bool SetupDone { get; set; }
 

@@ -69,7 +69,7 @@ internal sealed class MainMenuScreen(ShellContext shell) : IScreen
         if (now != _statusOf)
         {
             _statusOf = now;
-            _status = engine.IsRunning ? shell.T("menu.audio.on", ("khz", s.SampleRate / 1000), ("frames", s.Frames))
+            _status = engine.IsRunning ? shell.T("menu.audio.on", ("ms", s.Frames * 1000.0 / Math.Max(1, s.SampleRate)))
                 : engine.Error is { } error ? $"{shell.T("menu.audio.failed")}: {error}"
                 : shell.T("menu.audio.off");
         }

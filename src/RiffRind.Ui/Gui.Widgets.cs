@@ -931,14 +931,14 @@ public sealed partial class Gui
     // ---- Hint bar ------------------------------------------------------------------------------------------------
 
     // Words, not arrows: the bundled font has no arrow glyphs.
-    private static string KeyName(NavAction action) => action switch
+    private string KeyName(NavAction action) => Strings[action switch
     {
-        NavAction.Up or NavAction.Down => "Up / Down",
-        NavAction.Left or NavAction.Right => "Left / Right",
-        NavAction.Next or NavAction.Previous => "Tab",
-        NavAction.Confirm => "Enter",
-        _ => "Esc",
-    };
+        NavAction.Up or NavAction.Down => "ui.key.updown",
+        NavAction.Left or NavAction.Right => "ui.key.leftright",
+        NavAction.Next or NavAction.Previous => "ui.key.tab",
+        NavAction.Confirm => "ui.key.enter",
+        _ => "ui.key.esc",
+    }];
 
     private float KeyCapWidth(ReadOnlySpan<char> name) => TextWidth(name, TextStyle.Small) + 12;
 

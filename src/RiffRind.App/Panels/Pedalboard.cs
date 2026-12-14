@@ -19,7 +19,9 @@ internal sealed class Pedalboard
 {
     private const float KnobW = 74, KnobH = 84, SelectorH = 56, Strip = 30, Pad = 10, NameH = 34, SwitchH = 76;
     private const float Jack = 56, PedalGap = 56, RowGap = 44, MinWidth = 164, HeadWidth = 250;
-    private static readonly string[] PluginModes = ["Thread", "Callback"];
+    /// <summary>Where a C# plugin runs, in <see cref="BridgeMode"/>'s order.</summary>
+    private readonly string[] _pluginModes;
+    private bool Developer => _shell.App.Settings.Machine.DeveloperTools;
 
     private enum Kind { Effect, Head, Native, Missing }
 
@@ -56,6 +58,7 @@ internal sealed class Pedalboard
         _shell = shell;
         _edit = edit;
         _onOff = [shell.T("ui.off"), shell.T("ui.on")];
+        _pluginModes = [shell.T("tone.plugin.mode.thread"), shell.T("tone.plugin.mode.callback")];
         _openEditor = $"{shell.T("tone.editor.short")}##editor";
         _closeEditor = $"{shell.T("tone.editor.close.short")}##editor";
         _params = $"{shell.T("tone.params")}##params";
@@ -396,7 +399,7 @@ internal sealed class Pedalboard
 
         var plugin = block.Type == BlockTypes.Plugin ? _edit.PluginOf(block) : null;
         var perRow = Math.Max(1, (int)((r.W - 2 * Pad) / KnobW));
-        var count = p.Selectors.Length + (block.Type == BlockTypes.Plugin ? 1 : 0);
+        var count = p.Selectors.Length + (block.Type == BlockTypes.Plugin && Developer ? 1 : 0);
         var rowW = Math.Min(count, perRow) * KnobW;
         for (var k = 0; k < count; k++)
         {
@@ -406,7 +409,7 @@ internal sealed class Pedalboard
                 // A C# plugin: on its own thread (one buffer later) or in the audio callback.
                 var mode = plugin is null ? 0 : (int)plugin.Mode;
                 ui.BeginDisabled(plugin is null);
-                if (ui.Selector(cell, $"{T("tone.plugin.runs")}##mode", ref mode, PluginModes)) _edit.SetPluginMode(index, (BridgeMode)mode);
+                if (ui.Selector(cell, $"{T("tone.plugin.runs")}##mode", ref mode, _pluginModes)) _edit.SetPluginMode(index, (BridgeMode)mode);
                 ui.EndDisabled();
                 continue;
             }
@@ -453,8 +456,12 @@ internal sealed class Pedalboard
         var line = new RectF(r.X + Pad, y, r.W - 2 * Pad, 20);
         if (instance is null) return y + 3 * 20 + 34;
         Span<char> text = stackalloc char[64];
-        text.TryWrite($"{instance.AverageMicros:0} µs · {instance.MaxMicros:0} max · {instance.Misses} late", out var n);
-        ui.TextIn(line, text[..n], ui.Theme.GearText with { W = 0.7f }, TextStyle.Small, Align.Center);
+        // (A developer's reading, written every frame: the words around the numbers are few enough to stay here.)
+        if (Developer)
+        {
+            text.TryWrite($"{instance.AverageMicros:0} µs · {instance.MaxMicros:0} max · {instance.Misses} late", out var n);
+            ui.TextIn(line, text[..n], ui.Theme.GearText with { W = 0.7f }, TextStyle.Small, Align.Center);
+        }
         if (instance.AllocatedBytes > 0) ui.TextIn(line with { Y = y + 20 }, T("tone.plugin.allocates.short"), theme.Warn, TextStyle.Small, Align.Center);
         if (instance.Fault is { } fault)
         {

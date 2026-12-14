@@ -111,7 +111,7 @@ internal sealed class PlayScreen : IScreen
     {
         // Tones the charts name that have no tone of the library yet: say where to choose them.
         var open = _run.Begin();
-        if (open > 0) _shell.Ui.Toast(_shell.T("play.tones.open", ("n", open)), ToastKind.Info, 6);
+        if (open > 0) _shell.Ui.Toast(_shell.T(Strings.Counted("play.tones.open", open), ("n", open)), ToastKind.Info, 6);
     }
 
     public void Leave()

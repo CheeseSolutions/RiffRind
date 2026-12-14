@@ -1185,6 +1185,10 @@ public class SupportTests
         Assert.Equal("E2: -3 cents, -12.3 dBFS.", Strings.Fill("{expected}: {cents:+0;-0} cents, {db:0.0} dBFS.", args));
         Assert.Equal("-12.26 dB, then E2 and {other}", Strings.Fill("{db} dB, then {expected} and {other}", args)); // an unknown place stays
         Assert.Equal("no places", Strings.Fill("no places", args));
+        // A counted sentence has a key for one and a key for any other number.
+        Assert.Equal("files.one", Strings.Counted("files", 1));
+        Assert.Equal("files.many", Strings.Counted("files", 0));
+        Assert.Equal("files.many", Strings.Counted("files", 7));
         Assert.Equal("open {brace", Strings.Fill("open {brace", args));
     }
 }
