@@ -145,19 +145,20 @@ internal sealed class SongDetailsScreen : IScreen
             Wrapped("", Enum.GetValues<Technique>().Where(x => x is not Technique.None)
                 .Select(x => (Technique: x, Count: t.Notes.Count(n => n.Has(x)))).Where(x => x.Count > 0).Select(x => $"{x.Technique} {x.Count}"));
             if (t.ToneNames.Count > 0) Wrapped($"{T("songdetails.tones")}: ", t.ToneNames);
-            Theory(new ChartTheory(song, t, keys), song);
+            Theory(new ChartTheory(song, t, keys), song.SectionsOf(t));
         }
         _selected = Math.Clamp(_selected, 0, Math.Max(0, _lines.Count - 1));
 
         // Per section the part's chords and the scales of its single-note passages; a section that plays what an
         // earlier one of the same name played isn't listed again.
-        void Theory(ChartTheory theory, Song song)
+        // (The part's own sections where it has them: the theory's lists are per section of the part.)
+        void Theory(ChartTheory theory, IReadOnlyList<Section> sections)
         {
             var seen = new HashSet<string>();
-            for (var i = 0; i < song.Sections.Count; i++)
+            for (var i = 0; i < sections.Count; i++)
             {
-                var section = song.Sections[i];
-                var next = i + 1 < song.Sections.Count ? song.Sections[i + 1].Start : double.MaxValue;
+                var section = sections[i];
+                var next = i + 1 < sections.Count ? sections[i + 1].Start : double.MaxValue;
                 var scales = theory.Phrases.Where(p => p.Start >= section.Start - 1e-6 && p.Start < next).Select(p => p.Name).Distinct().ToList();
                 if (theory.Progressions[i].Length == 0 && scales.Count == 0) continue;
                 var items = theory.Progressions[i].Length > 0 ? [theory.Progressions[i], .. scales] : scales;

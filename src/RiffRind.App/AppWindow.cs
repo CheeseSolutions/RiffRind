@@ -31,7 +31,8 @@ internal static class AppWindow
         {
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
             // While notes are played on the computer's keys, the rows' keys are notes and nobody else's.
-            if (IgnorePointer && e.Kind is InputKind.PointerMove or InputKind.PointerDown or InputKind.PointerUp or InputKind.PointerLeave) return;
+            // (Nor does another window taking the focus pause the song a picture is taken of.)
+            if (IgnorePointer && e.Kind is InputKind.PointerMove or InputKind.PointerDown or InputKind.PointerUp or InputKind.PointerLeave or InputKind.FocusLost) return;
             if (Times is not null && notes.Handle(e, Times.TimeOf(e))) return;
             screens.Handle(e);
         }
@@ -46,13 +47,24 @@ internal static class AppWindow
         "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause", "folder",
     ];
 
+    /// <summary>The smallest the window goes: below it the screens' text is too small to read (they scale with its height).</summary>
+    private const int MinWidth = 800, MinHeight = 450;
+
     /// <summary>The window with the screens, starting on <see cref="StartOptions.Screen"/> (one of <see cref="StartScreens"/>) instead of the main menu.</summary>
     public static void Run(AppHost app, StartOptions options)
     {
         var startScreen = options.Screen;
         if (startScreen is not null && !StartScreens.Contains(startScreen.Split(':')[0]))
             throw new ArgumentException($"--screen {startScreen}: no such screen (one of: {string.Join(", ", StartScreens)})");
-        using var window = new GameWindow(CheeseApp.Name, 1280, 720, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id), framed: true);
+        // The size it was closed at; pictures are taken at the designed size.
+        var kept = app.Settings.Machine;
+        var remembers = !options.TakesPictures;
+        var size = remembers && kept is { WindowWidth: >= MinWidth, WindowHeight: >= MinHeight } ? (W: kept.WindowWidth, H: kept.WindowHeight) : (W: 1280, H: 720);
+        using var window = new GameWindow(CheeseApp.Name, size.W, size.H, options.Vsync, app: (CheeseApp.Name, CheeseApp.Version, CheeseApp.Id), framed: true)
+        {
+            MinimumSize = (MinWidth, MinHeight),
+        };
+        if (remembers && kept.WindowMaximized) window.ToggleMaximize();
         using var font = new Font();
         using var renderer = new DrawListRenderer(window.Renderer, font);
         var ui = new Gui(font) { Frame = new WindowFrame(window, stills: options.Stills is not null) };
@@ -174,6 +186,8 @@ internal static class AppWindow
                 app.Settings.Set(machine = machine with { Fullscreen = !machine.Fullscreen });
             }
             if (machine.Fullscreen != fullscreen) window.Fullscreen = fullscreen = machine.Fullscreen;
+            // (The size to come back to: the one it has while it is neither maximized nor the whole screen.)
+            if (!fullscreen && !window.Maximized) size = window.Size;
             if (openLast && shell.LastSong is { } last)
             {
                 openLast = false;
@@ -275,6 +289,8 @@ internal static class AppWindow
             renderer.Draw(ui.Draw, w, h);
         }, () => shell.Quit || stills is { Done: true }, stills is null ? null : stills.Next);
 
+        if (remembers)
+            app.Settings.Set(app.Settings.Machine with { WindowWidth = size.W, WindowHeight = size.H, WindowMaximized = !fullscreen && window.Maximized });
         // Before the window (and its graphics context) goes away.
         screens.Clear(ui);
         UiAssets.Release(window.Renderer, ui);

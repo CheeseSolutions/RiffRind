@@ -1037,6 +1037,105 @@ public class UiTests
         Assert.Equal(2, index);
         Assert.False(changed);
     }
+
+    [Fact]
+    public void An_icon_buttons_tip_shows_once_the_pointer_has_rested_on_it_and_goes_with_a_press()
+    {
+        var button = new RectF(200, 200, 40, 40);
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            ui.IconButton(button, Icon.Plus, "add", tip: "Add a thing");
+            ui.EndPanel();
+        }
+        Pointer(InputKind.PointerMove, 10, 10);
+        Pointer(InputKind.PointerMove, 220, 220);
+        Frame(Body, dt: 0.1f);
+        Assert.True(_ui.ShownTip.IsEmpty); // not at once
+        for (var i = 0; i < 6; i++) Frame(Body, dt: 0.1f);
+        Assert.Equal("Add a thing", _ui.ShownTip.ToString());
+        // Under the button.
+        var tip = Find("Add a thing");
+        Assert.True(tip.Rect.Y >= button.Bottom);
+
+        Pointer(InputKind.PointerDown, 220, 220);
+        Frame(Body, dt: 0.1f);
+        Pointer(InputKind.PointerUp, 220, 220);
+        for (var i = 0; i < 10; i++) Frame(Body, dt: 0.1f);
+        Assert.True(_ui.ShownTip.IsEmpty); // pressed: nothing left to explain while the pointer stays
+
+        Pointer(InputKind.PointerMove, 10, 10);
+        Frame(Body, dt: 0.1f);
+        Pointer(InputKind.PointerMove, 220, 220);
+        for (var i = 0; i < 7; i++) Frame(Body, dt: 0.1f);
+        Assert.Equal("Add a thing", _ui.ShownTip.ToString()); // it left and came again
+    }
+
+    [Fact]
+    public void A_tip_is_not_shown_to_the_keyboard()
+    {
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            ui.IconButton(new RectF(200, 200, 40, 40), Icon.Plus, "add", tip: "Add a thing");
+            ui.EndPanel();
+        }
+        Pointer(InputKind.PointerMove, 10, 10);
+        Pointer(InputKind.PointerMove, 220, 220);
+        Key(Render.Key.Down); // the keyboard is the device in use now
+        for (var i = 0; i < 10; i++) Frame(Body, dt: 0.1f);
+        Assert.True(_ui.ShownTip.IsEmpty);
+    }
+
+    [Fact]
+    public void The_delete_key_is_the_delete_tool_of_the_list_that_has_the_focus()
+    {
+        var pressed = ListTool.None;
+        var selected = 0;
+        var canDelete = true;
+        void Body(Gui ui)
+        {
+            ui.BeginPanel(Area);
+            var list = ui.Id("things");
+            var range = ui.BeginList("things", 3, ref selected, 200);
+            for (var i = range.First; i < range.End; i++) ui.ListRow(i, out _);
+            ui.EndList();
+            pressed = ui.ListTools(ListTool.Add | ListTool.Delete, ListTool.Add | (canDelete ? ListTool.Delete : 0), list);
+            ui.EndPanel();
+        }
+        Frame(Body);
+        _ui.Focus = _ui.Id("things");
+        Key(Render.Key.Delete);
+        Frame(Body);
+        Assert.Equal(ListTool.Delete, pressed);
+        Frame(Body);
+        Assert.Equal(ListTool.None, pressed); // once per press
+
+        canDelete = false; // (a built-in thing)
+        Key(Render.Key.Delete);
+        Frame(Body);
+        Assert.Equal(ListTool.None, pressed);
+
+        canDelete = true;
+        _ui.Focus = 0; // the focus is elsewhere
+        Key(Render.Key.Delete);
+        Frame(Body);
+        Assert.Equal(ListTool.None, pressed);
+    }
+
+    [Fact]
+    public void A_mouses_back_button_is_back_and_a_lost_focus_is_told_for_one_frame()
+    {
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.PointerDown, Button = PointerButton.X1, X = 5, Y = 5 });
+        _ui.Input.Handle(new InputEvent { Kind = InputKind.FocusLost });
+        bool back = false, lost = false;
+        Frame(ui => (back, lost) = (ui.Back(), ui.Input.FocusLost));
+        Assert.True(back);
+        Assert.True(lost);
+        Frame(ui => (back, lost) = (ui.Back(), ui.Input.FocusLost));
+        Assert.False(back);
+        Assert.False(lost);
+    }
 }
 
 public class SupportTests

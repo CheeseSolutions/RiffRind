@@ -91,6 +91,8 @@ public sealed partial class Gui
             var ink = hovered && close ? Theme.OnAccent : onPanel ? Theme.PanelText : Theme.Text;
             var icon = k == 0 ? Ui.Icon.Minus : k == 2 ? Ui.Icon.X : frame.Maximized ? Ui.Icon.Copy : Ui.Icon.Square;
             Icon(icon, new RectF(button.CenterX - size / 2, button.CenterY - size / 2, size, size), ink);
+            Tip(Id(k == 0 ? "ui.frame.minimize" : k == 1 ? "ui.frame.maximize" : "ui.frame.close"), button,
+                Strings[k == 0 ? "ui.frame.minimize" : k == 2 ? "ui.frame.close" : frame.Maximized ? "ui.frame.restore" : "ui.frame.maximize"]);
             if (hovered && Input.PointerPressed)
             {
                 if (k == 0) frame.Minimize();

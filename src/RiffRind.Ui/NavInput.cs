@@ -46,6 +46,7 @@ public sealed class NavInput : IWindowEvents
     private Vector2 _rawPointer;
     private bool _rawInside, _rawDown, _rawPressed, _rawReleased;
     private float _rawWheel;
+    private bool _rawFocusLost;
 
     /// <summary>The device used last.</summary>
     public NavDevice Device { get; private set; } = NavDevice.Keyboard;
@@ -58,6 +59,8 @@ public sealed class NavInput : IWindowEvents
     /// <summary>The main button went down / up since the last frame.</summary>
     public bool PointerPressed { get; private set; }
     public bool PointerReleased { get; private set; }
+    /// <summary>The window stopped being the one the keyboard types into since the last frame (another window was chosen).</summary>
+    public bool FocusLost { get; private set; }
     /// <summary>Wheel steps since the last frame; positive scrolls up. A widget that scrolls sets it to 0.</summary>
     public float Wheel { get; set; }
     /// <summary>Which press in a row <see cref="PointerPressed"/> was: 1, 2 for a double-click, 3 for a triple-click.</summary>
@@ -100,6 +103,11 @@ public sealed class NavInput : IWindowEvents
                 _lastPressNs = e.TimeNs;
                 _lastPress = _rawPointer;
                 break;
+            case InputKind.PointerDown when e.Button == PointerButton.X1:
+                // A mouse's own Back button, as in a browser or a file manager.
+                _queued[(int)NavAction.Back]++;
+                Device = NavDevice.Pointer;
+                break;
             case InputKind.PointerUp when e.Button == PointerButton.Left:
                 _rawPointer = new Vector2(e.X, e.Y);
                 _rawDown = false;
@@ -111,6 +119,9 @@ public sealed class NavInput : IWindowEvents
                 break;
             case InputKind.PointerLeave:
                 _rawInside = false;
+                break;
+            case InputKind.FocusLost:
+                _rawFocusLost = true;
                 break;
         }
     }
@@ -179,7 +190,8 @@ public sealed class NavInput : IWindowEvents
         PointerReleased = _rawReleased;
         PressCount = _rawPressed ? _rawPresses : 0;
         Wheel = _rawWheel;
-        _rawPressed = _rawReleased = false;
+        FocusLost = _rawFocusLost;
+        _rawPressed = _rawReleased = _rawFocusLost = false;
         _rawWheel = 0;
     }
 

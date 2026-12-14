@@ -131,6 +131,11 @@ public sealed record MachineSettings
     /// <summary>The colours the built-in look (and a theme file read over it) starts from.</summary>
     public ColorScheme ColorScheme { get; set; } = ColorScheme.System;
     public bool Fullscreen { get; set; }
+    /// <summary>The window's size when it was closed last, in the desktop's units, and whether it was maximized (the
+    /// size is then the one it goes back to); 0: never closed yet, the size it is designed at.</summary>
+    public int WindowWidth { get; set; }
+    public int WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
     /// <summary>The first-run setup was shown (it also shows itself only while no devices are chosen).</summary>
     public bool SetupDone { get; set; }
 

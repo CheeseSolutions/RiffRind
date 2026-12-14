@@ -119,6 +119,8 @@ internal sealed class RecorderPanel
         else
         {
             var activated = -1;
+            // (The Delete key on the list is its delete button.)
+            var deleteKey = !recording && ui.Focus == ui.Id("takes") && ui.Input.KeyPressed(Key.Delete, KeyMods.None);
             var range = ui.BeginList("takes", _names.Length, ref _selected, Math.Max(theme.RowHeight * 3, ui.Remaining - theme.RowHeight - theme.Gap));
             for (var i = range.First; i < range.End; i++)
             {
@@ -134,13 +136,13 @@ internal sealed class RecorderPanel
             // Under the list, for the chosen take: listen (Enter on the row does too), around and around, delete.
             ui.BeginRow([ToolSize, RepeatWidth, 0, ToolSize]);
             ui.BeginDisabled(recording);
-            var toggle = ui.IconButton(ui.Reserve(), plays ? Icon.Square : Icon.Play, "listen") || activated >= 0;
+            var toggle = ui.IconButton(ui.Reserve(), plays ? Icon.Square : Icon.Play, "listen", tip: T(plays ? "tip.take.stop" : "tip.take.play")) || activated >= 0;
             ui.EndDisabled();
             var repeat = _takes.Repeat;
             if (ui.Toggle(T("record.repeat"), ref repeat)) _takes.Repeat = repeat;
             ui.Reserve();
             ui.BeginDisabled(recording);
-            if (ui.IconButton(ui.Reserve(), Icon.Trash2, "delete", danger: true))
+            if (ui.IconButton(ui.Reserve(), Icon.Trash2, "delete", danger: true, tip: T("tip.take.delete")) || deleteKey)
             {
                 _shell.Confirm(T("record.delete.ask", ("name", _names[_selected])), T("record.delete.lost"), T("record.delete"), () =>
                 {

@@ -78,7 +78,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
             }
             ui.EndList();
         }
-        switch (ui.ListTools(ListTool.Add | ListTool.Delete, ListTool.Add | (gear is null ? 0 : ListTool.Delete)))
+        switch (ui.ListTools(ListTool.Add | ListTool.Delete, ListTool.Add | (gear is null ? 0 : ListTool.Delete), _listId))
         {
             case ListTool.Add:
                 settings.AddGear("", 0);
@@ -181,7 +181,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         // (Beside the inputs: look for them again, after plugging one in.)
         ui.BeginToolRow(1);
         if (ui.Dropdown(T("settings.input"), ref device, _inputNames)) settings.Set(gear.OnInput(_inputIds[device], 0));
-        if (ui.RowTool(Icon.RefreshCw, "refresh")) App.Engine.RefreshDevices();
+        if (ui.RowTool(Icon.RefreshCw, "refresh", tip: T("tip.devices"))) App.Engine.RefreshDevices();
         ui.EndToolRow();
         if (_channels.Length > 1)
         {

@@ -30,8 +30,8 @@ internal sealed class FolderRow(ShellContext shell, string label, string browseT
         }
         ui.BeginToolRow(reveal ? 2 : 1);
         ui.TextField(label, _text);
-        if (ui.RowTool(Icon.Ellipsis, "browse")) shell.Screens.Push(new FolderScreen(shell, browseTitle, current, folder => _picked = folder));
-        if (reveal && ui.RowTool(Icon.FolderOpen, "reveal") && FileManager.OpenFolder(current) is { } failed) ui.Toast(failed, ToastKind.Error);
+        if (ui.RowTool(Icon.Ellipsis, "browse", tip: shell.T("tip.browse"))) shell.Screens.Push(new FolderScreen(shell, browseTitle, current, folder => _picked = folder));
+        if (reveal && ui.RowTool(Icon.FolderOpen, "reveal", tip: shell.T("tip.reveal")) && FileManager.OpenFolder(current) is { } failed) ui.Toast(failed, ToastKind.Error);
         ui.EndToolRow();
         if (_picked is { } picked)
         {

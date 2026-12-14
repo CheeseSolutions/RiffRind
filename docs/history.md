@@ -163,3 +163,12 @@ it at every key repeat, wait mode at every note waited for). Now a few a frame, 
 its window is whole (about 0.3 s) and the places kept across a step; worst frame after a step 15 ms. Stills ask for
 all at once: the proof is the same (574 stills, hand checks). `Shots --jumps` measures it. Not seen in play on
 Claude's side.
+
+**A fresh-eyes review of the UI** (2026-12-14, `work/milestones/P4-fresh-eyes.md`). The user asked where the UI, the
+UX and the assets should be better, what looks temporary and which usual gestures are missing. Looked at in 42
+stills of every screen and by reading the code; the review lists four bugs, the missing gestures, what looks
+temporary (lessons, the play bar, sync, setup steps, no logo in the app, amp and cab faces, an empty first Songs
+screen, engineering words) and seven packages of work. Package 1 (branch `fresh-eyes-1`): the bugs (song details
+crashed on Hurricane), tips on icon buttons, the mouse's Back button, clicks on the play screen, pause when another
+window is chosen, double-click plays a song, the Delete key in lists, a question before a pedal is removed, the
+window's size remembered. Tested in `UiTests` and seen in two stills; nothing was clicked by hand.

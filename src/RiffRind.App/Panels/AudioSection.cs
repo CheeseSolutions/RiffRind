@@ -229,13 +229,13 @@ internal sealed class AudioSection
         ui.BeginToolRow(2);
         if (ui.Dropdown(_shell.T("settings.output"), ref output, _outputNames)) Later(m with { OutputDevice = _outputIds[output] });
         ui.BeginDisabled(!App.Engine.IsRunning || _test is not null || _testWhenRunning >= 0);
-        if (ui.RowTool(Icon.Volume2, "test"))
+        if (ui.RowTool(Icon.Volume2, "test", tip: _shell.T("tip.sound.test")))
         {
             if (App.Session.Song is not null) ui.Toast(_shell.T("sound.test.song"), ToastKind.Warning);
             else AskForTest();
         }
         ui.EndDisabled();
-        if (ui.RowTool(Icon.RefreshCw, "refresh")) App.Engine.RefreshDevices();
+        if (ui.RowTool(Icon.RefreshCw, "refresh", tip: _shell.T("tip.devices"))) App.Engine.RefreshDevices();
         ui.EndToolRow();
     }
 
