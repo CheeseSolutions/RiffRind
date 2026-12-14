@@ -135,6 +135,9 @@ public sealed partial class Gui
     public bool AcceptsText => _editing != 0 || _textFocused;
     /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>
     public RectF TextArea { get; private set; }
+    /// <summary>The app's logo as a texture; without one the banner has the name alone.</summary>
+    public TextureHandle Logo { get; set; }
+
     /// <summary>The icon atlas as a texture (<see cref="IconAtlas"/>); without one no icon is drawn (tests, tools).</summary>
     public TextureHandle Icons { get; set; }
     /// <summary>Whether things move by themselves (a blinking caret, transitions). Off for stills that are compared, and for who asks for less motion.</summary>

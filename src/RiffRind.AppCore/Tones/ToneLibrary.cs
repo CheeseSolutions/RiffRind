@@ -23,6 +23,9 @@ public sealed class ToneLibrary(string directory)
     /// <summary>Why the last write or delete failed, or null.</summary>
     public Problem? Problem { get; private set; }
 
+    /// <summary>The built-in amp's "Crunch" voice (its place in the effect's list of voices).</summary>
+    private const float CrunchVoice = 3;
+
     public static readonly IReadOnlyList<Tone> Factory =
     [
         new("Clean", Chain(("comp", "compressor", [("threshold", -24), ("ratio", 3), ("makeup", 4)]),
@@ -32,8 +35,9 @@ public sealed class ToneLibrary(string directory)
         new("Lead", Chain(("gate", "gate", [("threshold", -48)]), ("comp", "compressor", [("threshold", -30), ("ratio", 4)]),
             ("dist", "distortion", [("drive", 36), ("tone", 60)]), ("delay", "delay", [("time", 380), ("feedback", 30), ("mix", 25)]),
             ("reverb", "reverb", [("mix", 18)]))),
-        // Pick a model and an IR in the amp and cab blocks (files aren't shipped: TONE3000 captures have their own licenses).
-        new("Amp + cab", Chain(("gate", "gate", [("threshold", -48)]), ("amp", "amp", []), ("cab", "cab", []),
+        // The built-in amp and cabinet, so it sounds as it comes: a captured amp (NAM) or a cabinet's IR is a block to
+        // put in their place (files aren't shipped: TONE3000 captures have their own licenses).
+        new("Amp + cab", Chain(("gate", "gate", [("threshold", -48)]), ("amp", "ampsim", [("voice", CrunchVoice), ("gain", 5.5f)]), ("cab", "cabsim", []),
             ("eq", "eq", []), ("reverb", "reverb", [("mix", 12)]))),
         new("Bass", Chain(("comp", "compressor", [("threshold", -26), ("ratio", 4), ("makeup", 4)]),
             ("eq", "eq", [("lowcut", 35), ("midgain", 2), ("midfreq", 800)]))),

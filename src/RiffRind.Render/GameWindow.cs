@@ -84,6 +84,25 @@ public sealed unsafe class GameWindow : IDisposable
     public bool Maximized => (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0;
     /// <summary>The smallest size the window can be dragged to, in the desktop's units.</summary>
     public (int W, int H) MinimumSize { set => SDL_SetWindowMinimumSize(_window, value.W, value.H); }
+
+    /// <summary>
+    /// The window's icon from an RGBA picture, for where the desktop takes it from the window (X11, Windows, a run
+    /// from the build folder); Wayland takes it from the desktop file and ignores this.
+    /// </summary>
+    public unsafe Picture Icon
+    {
+        set
+        {
+            if (value.Channels != 4) return;
+            fixed (byte* pixels = value.Pixels)
+            {
+                var surface = SDL_CreateSurfaceFrom(value.Width, value.Height, BitConverter.IsLittleEndian ? SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888 : SDL_PixelFormat.SDL_PIXELFORMAT_RGBA8888, (nint)pixels, value.Width * 4);
+                if (surface is null) return;
+                SDL_SetWindowIcon(_window, surface);
+                SDL_DestroySurface(surface);
+            }
+        }
+    }
     public void Minimize() => SDL_MinimizeWindow(_window);
     public void ToggleMaximize()
     {
