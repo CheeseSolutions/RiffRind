@@ -53,13 +53,16 @@ public sealed partial class Gui
     /// <summary>
     /// A knob over 0..1 (<paramref name="value"/>) in <paramref name="rect"/>: its name above, <paramref name="text"/>
     /// (the value as the caller words it) below. Confirm grabs it, then any arrow turns it by
-    /// <paramref name="keyStep"/> until Confirm or Back lets go; the pointer drags it up and down, the wheel turns it.
-    /// <paramref name="arc"/> colours the lit part of the scale. True when it changed.
+    /// <paramref name="keyStep"/> until Confirm or Back lets go; the pointer drags it up and down, the wheel turns it,
+    /// both a quarter as far with Shift held. A double-click sets it back to <paramref name="rest"/> (where it stands
+    /// as it comes; none given: nothing). <paramref name="arc"/> colours the lit part of the scale. True when it changed.
     /// </summary>
     /// <summary>A knob's scale: where it starts (degrees, counter-clockwise from 3 o'clock: 7 o'clock), how far it turns, and its stroke (units).</summary>
     private const float KnobFrom = 225, KnobSweep = 270, KnobScaleGap = 5, KnobScaleWidth = 3;
+    /// <summary>How far the pointer travels (units) to turn a knob from one end to the other.</summary>
+    private const float KnobTravel = 160;
 
-    public bool Knob(RectF rect, ReadOnlySpan<char> label, ref float value, float keyStep, ReadOnlySpan<char> text, Vector4 arc)
+    public bool Knob(RectF rect, ReadOnlySpan<char> label, ref float value, float keyStep, ReadOnlySpan<char> text, Vector4 arc, float rest = float.NaN)
     {
         var id = Id(label);
         var i = Interact(id, rect);
@@ -77,15 +80,23 @@ public sealed partial class Gui
         if (!Disabled)
         {
             ref var state = ref State(id);
+            var share = Input.Fine ? NavInput.FineShare : 1;
             if (i.Hovered && Input.PointerPressed)
             {
+                // (Offset: the value the drag has reached, kept apart from what the caller rounds it to.)
                 state.Offset = value;
                 state.Content = _pointer.Y;
+                if (Input.PressCount == 2 && !float.IsNaN(rest)) state.Offset = next = rest;
             }
-            if (i.Held) next = state.Offset + (state.Content - _pointer.Y) / 160f;
+            else if (i.Held)
+            {
+                state.Offset = Math.Clamp(state.Offset + (state.Content - _pointer.Y) / KnobTravel * share, 0, 1);
+                state.Content = _pointer.Y;
+                next = state.Offset;
+            }
             if (i.Hovered && Input.Wheel != 0)
             {
-                next += Input.Wheel * keyStep;
+                next += Input.Wheel * keyStep * share;
                 Input.Wheel = 0;
             }
         }

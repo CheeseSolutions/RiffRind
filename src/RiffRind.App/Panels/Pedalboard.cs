@@ -73,6 +73,14 @@ internal sealed class Pedalboard
     /// <summary>Draws the board into the rest of the current column (it scrolls when the pedals don't fit).</summary>
     public void Draw(Gui ui)
     {
+        // Ctrl+Z takes the last change to the board back, Ctrl+Y or Ctrl+Shift+Z does it again (a text field has its own).
+        if (!ui.WantsText)
+        {
+            var back = ui.Input.KeyPressed(Key.Z, KeyPress.Command);
+            var again = ui.Input.KeyPressed(Key.Y, KeyPress.Command) || ui.Input.KeyPressed(Key.Z, KeyPress.Command | KeyMods.Shift);
+            if (back) ui.Toast(T(_edit.Undo() ? "tone.undo.done" : "tone.undo.none"), ToastKind.Info, 2);
+            else if (again) ui.Toast(T(_edit.Redo() ? "tone.redo.done" : "tone.redo.none"), ToastKind.Info, 2);
+        }
         var chain = _edit.Chain;
         if (!ReferenceEquals(chain, _chainSeen) || (_retitle += _shell.Dt) > 1) Retitle(chain);
         var theme = ui.Theme;
@@ -316,8 +324,13 @@ internal sealed class Pedalboard
         var remove = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.X, "remove", tip: T("tip.pedal.remove"));
         if (left) { _edit.Move(index, index - 1); return true; }
         if (right) { _edit.Move(index, index + 1); return true; }
-        // (Its settings go with it and a tone is saved as it changes: asked first. The chain is the same until the answer.)
-        if (remove) _shell.Confirm(T("tone.block.remove.ask", ("name", _pedals[index].Title)), T("tone.block.remove.lost"), T("tip.pedal.remove"), () => _edit.Remove(index));
+        // (Not asked first: Ctrl+Z brings it back with its settings, and the words say so.)
+        if (remove)
+        {
+            ui.Toast(T("tone.block.removed", ("name", _pedals[index].Title)), ToastKind.Info, 5);
+            _edit.Remove(index);
+            return true;
+        }
         return false;
     }
 
@@ -391,7 +404,8 @@ internal sealed class Pedalboard
             var t = log ? MathF.Log(value / param.Min) / MathF.Log(param.Max / param.Min) : (value - param.Min) / range;
             var n = Format(value, range, param.Unit, text);
             ui.PushId(p.Knobs[k]);
-            if (ui.Knob(cell, param.Name, ref t, 0.02f, text[..n], arc))
+            var rest = log ? MathF.Log(param.Default / param.Min) / MathF.Log(param.Max / param.Min) : (param.Default - param.Min) / range;
+            if (ui.Knob(cell, param.Name, ref t, 0.02f, text[..n], arc, Math.Clamp(rest, 0, 1)))
                 _edit.SetParam(index, p.Knobs[k], param.Clamp(log ? param.Min * MathF.Pow(param.Max / param.Min, t) : param.Min + t * range));
             ui.PopId();
         }

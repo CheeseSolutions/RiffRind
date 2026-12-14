@@ -42,6 +42,8 @@ public enum InputKind
     /// <summary>The wheel moved by (<see cref="InputEvent.X"/>, <see cref="InputEvent.Y"/>) steps; y &gt; 0 is away from the user.</summary>
     Wheel,
     PointerLeave, FocusGained, FocusLost,
+    /// <summary>A file or folder was dropped on the window: its path is <see cref="InputEvent.Text"/>.</summary>
+    Drop,
 }
 
 /// <summary>One window event. Pointer positions are in the window's logical units (<see cref="GameWindow.Size"/>).</summary>

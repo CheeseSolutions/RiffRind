@@ -76,6 +76,10 @@ internal sealed class SongSyncScreen : IScreen
 
     private SyncScope Scope => (SyncScope)_scope;
 
+    /// <summary>The keys of this screen that no button shows, as caps in the header.</summary>
+    private static readonly (string Key, string Text)[] KeyHints =
+        [("Space", "sync.key.play"), ("PgUp / PgDn", "sync.key.step"), (", / .", "sync.key.nudge"), ("Shift", "sync.key.coarse")];
+
     public void Draw(Gui ui, bool active)
     {
         if (_loading is not null && _loading.Finished(out var song, out var error))
@@ -94,9 +98,10 @@ internal sealed class SongSyncScreen : IScreen
             }
         }
         _shell.InstrumentsBusy = true; // the guitar would play along here, not press buttons
-        var content = ui.Content.Inset(24, 12);
-        ui.BeginPanel(content);
-        ui.Label(_title, TextStyle.Heading);
+        // The page's header, as every screen has it; its free part names the keys.
+        var free = ui.PageHeader(_title);
+        ui.KeyHints(free with { W = Math.Max(0, free.W - ui.Theme.Gap) }, KeyHints);
+        ui.BeginPanel(ui.Page);
         if (_edit is not { } edit)
         {
             if (_error is not null) ui.TextIn(ui.Reserve(ui.Theme.BodySize * 1.5f), $"{T("songs.failed")}: {_error}", ui.Theme.Bad);
@@ -116,7 +121,7 @@ internal sealed class SongSyncScreen : IScreen
         // Under the views: the waveform, a status line, three rows of controls and the help.
         var theme = ui.Theme;
         var line = theme.SmallSize * 1.4f;
-        var below = StripHeight + line + 3 * theme.RowHeight + line * 2 + 6 * theme.Gap;
+        var below = StripHeight + line + 3 * theme.RowHeight + line + 5 * theme.Gap;
         DrawViews(ui, ui.Reserve(Math.Max(60, ui.Remaining - below)));
         DrawStrip(ui, edit, ui.Reserve(StripHeight), bar);
         var status = ui.Reserve(line);
@@ -136,9 +141,9 @@ internal sealed class SongSyncScreen : IScreen
         if (ui.Slider(T("pause.position"), ref at, 0, Math.Max(duration, 0.01f), 0.5f, 2, text[..n])) edit.Seek(at);
         var click = edit.Click;
         if (ui.Toggle(T("sync.click"), ref click)) edit.Click = click;
-        if (ui.Button(T("sync.remove"))) _shell.Confirm(T("sync.remove.ask"), T("sync.remove.lost"), T("sync.remove"), edit.RemoveAudio);
+        if (ui.Button(T("sync.remove"), danger: true)) _shell.Confirm(T("sync.remove.ask"), T("sync.remove.lost"), T("sync.remove"), edit.RemoveAudio);
         ui.EndDisabled();
-        if (ui.Button(T("sync.done"))) leave = true;
+        if (ui.Button(T("sync.done"), primary: true)) leave = true;
         ui.EndRow();
 
         // The sync: listen, what moves, move it.
@@ -182,7 +187,6 @@ internal sealed class SongSyncScreen : IScreen
         ui.EndRow();
         if (edit.Problem is { } problem) ui.TextIn(ui.Reserve(line), _shell.Say(problem), theme.Bad, TextStyle.Small);
         else ui.Label(T("sync.help"), TextStyle.Small, dim: true);
-        ui.Label(T("sync.help.keys"), TextStyle.Small, dim: true);
         ui.EndPanel();
 
         ui.HintBar(Hints);

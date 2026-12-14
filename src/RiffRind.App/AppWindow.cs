@@ -21,6 +21,8 @@ internal static class AppWindow
     private sealed class Events(NavInput screens, Keyboard.PcKeyboard notes) : IWindowEvents
     {
         public bool ToggleFullscreen;
+        /// <summary>The files and folders dropped on the window since they were last taken.</summary>
+        public readonly List<string> Dropped = [];
         /// <summary>When an event happened (<see cref="KeyTimes.TimeOf"/>).</summary>
         public KeyTimes? Times;
         /// <summary>The mouse is nobody's: while pictures are taken for comparison (RIFFRIND_STILLS,
@@ -30,6 +32,7 @@ internal static class AppWindow
         public void Handle(in InputEvent e)
         {
             if (e is { Kind: InputKind.KeyDown, Repeat: false, Key: Key.F11 }) { ToggleFullscreen = true; return; }
+            if (e is { Kind: InputKind.Drop, Text: { } dropped }) { Dropped.Add(dropped); return; }
             // While notes are played on the computer's keys, the rows' keys are notes and nobody else's.
             // (Nor does another window taking the focus pause the song a picture is taken of.)
             if (IgnorePointer && e.Kind is InputKind.PointerMove or InputKind.PointerDown or InputKind.PointerUp or InputKind.PointerLeave or InputKind.FocusLost) return;
@@ -46,6 +49,16 @@ internal static class AppWindow
         "songs", "learn", "reference", "settings", "details", "studio", "tuner", "tunings", "tuningedit", "intonation", "profiles", "gear",
         "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause", "folder",
     ];
+
+    private static string DropWords(DropKind kind) => kind switch
+    {
+        DropKind.SongFolder => "drop.folder",
+        DropKind.Song => "drop.song",
+        DropKind.Known => "drop.known",
+        DropKind.AmpModel => "drop.amp",
+        DropKind.Unknown => "drop.unknown",
+        _ => "drop.failed",
+    };
 
     /// <summary>The smallest the window goes: below it the screens' text is too small to read (they scale with its height).</summary>
     private const int MinWidth = 800, MinHeight = 450;
@@ -181,6 +194,13 @@ internal static class AppWindow
             shell.Update(dt);
             notices.Update();
             var machine = app.Settings.Machine;
+            // What was dropped on the window: taken where it belongs, and said.
+            foreach (var dropped in events.Dropped)
+            {
+                var drop = Drops.Take(app.Settings, app.Songs, app.Paths, dropped, AppPaths.DefaultSongsFolder);
+                ui.Toast(shell.T(DropWords(drop.Kind), ("name", drop.Name)), drop.Kind is DropKind.Unknown or DropKind.Failed ? ToastKind.Warning : ToastKind.Good, 5);
+            }
+            events.Dropped.Clear();
             if (events.ToggleFullscreen)
             {
                 events.ToggleFullscreen = false;
@@ -281,6 +301,7 @@ internal static class AppWindow
                 ui.TextIn(bar, ui.Strings["guitar.asleep"], ui.Theme.TextDim, TextStyle.Small, Align.Right);
             }
             ui.End();
+            window.TextCursor = ui.OverText;
             window.TextInput = ui.AcceptsText; // characters only at a text field
             if (ui.WantsText)
             {

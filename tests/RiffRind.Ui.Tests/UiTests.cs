@@ -1004,7 +1004,9 @@ public class UiTests
             ui.EndPanel();
         }
         Frame(Body);
-        Find("▾"); // the dropdown's arrow
+        // A dropdown shows the chosen one alone (its arrow is an icon), not every option side by side.
+        Find("C");
+        Assert.Throws<Xunit.Sdk.XunitException>(() => Find("D#"));
         Key(Render.Key.Tab, KeyPress.Command);
         Frame(Body);
         Assert.Equal(1, page);

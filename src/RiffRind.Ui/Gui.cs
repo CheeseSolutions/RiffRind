@@ -135,6 +135,9 @@ public sealed partial class Gui
     public bool AcceptsText => _editing != 0 || _textFocused;
     /// <summary>The text field being edited, in pixels: where an input method shows what it composes.</summary>
     public RectF TextArea { get; private set; }
+    /// <summary>The pointer is over a field text is typed into, this frame: the window shows the text cursor there.</summary>
+    public bool OverText { get; private set; }
+
     /// <summary>The app's logo as a texture; without one the banner has the name alone.</summary>
     public TextureHandle Logo { get; set; }
 
@@ -166,6 +169,7 @@ public sealed partial class Gui
         _frameHoleCount = 0;
         _captionBand = default;
         _tipSeen = false;
+        OverText = false;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>

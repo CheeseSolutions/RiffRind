@@ -519,6 +519,7 @@ public sealed partial class Gui
             editing = StartTyping(text, all: true);
         }
         if (i.Focused || editing) _textFocused = true;
+        if (i.Hovered && !Disabled) OverText = true;
 
         // The pointer: a press puts the caret (or selects a word, or all), a drag selects from there.
         var byKey = false;

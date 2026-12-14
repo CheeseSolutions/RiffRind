@@ -236,3 +236,41 @@ pages (this machine has songs and a cable: only the takes' empty place was seen)
 **Checked:** stills of the main menu, Instruments, Settings, Details; build, format, tests, the texts-missing check.
 **Not checked:** the developer switch flipped and the pause menu and a C# pedal looked at with it on and off; the
 "one" sentences seen in the app.
+
+## Package 6: leftovers and larger gestures (branch `fresh-eyes-6`)
+
+**Done**
+- **Undo on the pedalboard:** Ctrl+Z takes the last change to a tone back, Ctrl+Y or Ctrl+Shift+Z does it again
+  (`ToneEditor.Undo` / `Redo`, 64 steps a tone; a knob's whole turn is one step). Removing a pedal no longer asks
+  (package 1's question): it says "… removed. Ctrl+Z brings it back."
+- **Files dropped on the window** (`Drops`, AppCore): a folder becomes a song folder, a song file is copied to the
+  songs folder, a captured amp (`.nam`) to the amp models; anything else is said not to be taken. A WAV is not
+  taken (a cabinet's IR or a song's music: both have their own place to choose a file).
+- **Knobs:** Shift held turns a quarter as far (drag and wheel), a double-click sets the knob back to its default.
+- **Dropdowns:** a drawn arrow (16 units, was a 6-pixel glyph), the chosen value ends at the arrow like every other
+  row's value, and the open list's scrollbar can be grabbed; the wheel no longer springs back to the highlight.
+- **Theme** is a dropdown, not "< RiffRind >".
+- **Song sync** has the page header every screen has, its keys as caps in it, "Save and go back" as the primary
+  button and "Remove the music" as a dangerous one.
+- **Pause / practice:** Start and Restart side by side, the three ways out in one row: the menu fits a 720p window
+  without scrolling.
+- **Scanning songs** shows a progress line under "Scanning 60 / 888".
+- **The text cursor** (I-beam) over text fields.
+
+**Left out, with the reason**
+- The wheel on sliders and closed dropdowns: on a page that scrolls, a wheel over a row would change a setting
+  nobody meant to change. Shift and double-click on sliders: a slider does not know its default (the knobs do, from
+  the effect's description); the settings' defaults would have to be passed row by row.
+- Dragging pedals to reorder, right-click menus, screen transitions with "reduce motion": each is a mechanism of its
+  own in the UI layer (a drag that carries a widget, a second popup kind, a frame that blends two screens) and none
+  can be judged from stills. Not started rather than half done.
+- The pedal's "‹ › Reset ✕" strip, the tuner's readout and strobe, the light variant's banner: looked at again, they
+  need a design decision (where a pedal's tools live; what the tuner shows first), not a fix.
+- A scan that is under way when a folder is dropped does not see the new folder; the next scan does (as with a
+  folder added in Settings).
+- A native (CLAP/VST3) plugin's own parameters are not part of undo: they live in the plugin, not in the chain.
+
+**Checked:** `ToneEditorTests.A_change_is_taken_back_and_done_again`, `DropsTests` (3); stills of Settings (Display),
+Songs while scanning, the sync screen, the pause menu; build, format, tests.
+**Not checked:** everything a hand does here: a real drop, Ctrl+Z on the board with sound, Shift and double-click
+on a knob, the list's scrollbar dragged, the I-beam.
