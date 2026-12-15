@@ -342,6 +342,9 @@ In the order of a session; each line says what should happen.
       details, settings" in one row.
 - [ ] Pause menu → "Record, details, settings": "Record a take for tuning the detection" is gone. Settings → Details
       → "Show developer tools" brings it back.
+- [ ] The dashed outlines of a scale or an arpeggio sit on their strings, at every fret and behind the nut (they hung
+      below them). A note that lands now covers its outline instead of lying behind it. In a scale lesson the degree
+      in the outline gives way to the finger's number.
 
 **Learn**
 - [ ] A lesson has the page header with a back button; the steps' strip is under it.
