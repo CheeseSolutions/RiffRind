@@ -25,6 +25,11 @@ public sealed class Strings
         ["ui.frame.maximize"] = "Maximize",
         ["ui.frame.restore"] = "Restore",
         ["ui.frame.close"] = "Close",
+        ["ui.key.updown"] = "Up / Down",
+        ["ui.key.leftright"] = "Left / Right",
+        ["ui.key.tab"] = "Tab",
+        ["ui.key.enter"] = "Enter",
+        ["ui.key.esc"] = "Esc",
         ["ui.strip.start"] = "Left / Right: start  ·  Select: move the end",
         ["ui.strip.end"] = "Left / Right: end  ·  Select: move the start",
     };
@@ -61,6 +66,12 @@ public sealed class Strings
         }
         return text.ToString();
     }
+
+    /// <summary>
+    /// The key of a sentence that counts something: <paramref name="key"/> with ".one" for exactly one and ".many"
+    /// otherwise, so each number has a sentence of its own instead of "file(s)".
+    /// </summary>
+    public static string Counted(string key, long count) => count == 1 ? key + ".one" : key + ".many";
 
     public string this[string key] => _texts.TryGetValue(key, out var text) ? text : Fallback?.Invoke(key) ?? key;
 

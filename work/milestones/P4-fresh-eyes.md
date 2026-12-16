@@ -209,3 +209,30 @@ check's rows with real measurements.
 without takes; build, format, tests.
 **Not checked:** the window's icon (no still shows it); the demo played; "Amp + cab" heard; the empty Songs and Gear
 pages (this machine has songs and a cable: only the takes' empty place was seen).
+
+## Package 5: words (branch `fresh-eyes-5`)
+
+**Done** (`Texts.cs`, `Strings.cs`; the code's own names, `Gear` and `Seat`, are unchanged)
+- "Seat 1" is "Player 1" (its first row is "Profile"); "Gear" / "a gear" is "Instruments" / "an instrument" on the
+  menu, the page, its questions and every hint that sends there.
+- The main menu says "Audio is on · 2.7 ms buffer" instead of "48 kHz · 128 frames"; Settings says "buffer of 128
+  samples (2.7 ms)" and "Buffer size"; "DSP load" is "Processor load".
+- Counted sentences have one for one and one for many (`Strings.Counted`: "One file could not be imported" /
+  "{n} files …") instead of "(s)": tones of a song, crackles, files that failed.
+- "…" everywhere a sentence waits ("Loading…"), not "..." in some places.
+- **Developer tools are a switch** (Settings → Details → "Show developer tools", off by default,
+  `MachineSettings.DeveloperTools`): the pause menu's "Record a take for tuning the detection", and a C# plugin's
+  timing line and thread selector on its pedal. A plugin that allocates or fails still says so to everyone, in plain
+  words ("Uses memory while playing: may crackle").
+- Words that were written in code are in the tables: the hint bar's key names, a plugin's two ways to run, a lesson's
+  "{n} min".
+- Hints no longer assume a Real Tone Cable where another input works as well.
+
+**Left out, with the reason**
+- The Details page's own lines stay English in code: it is the page to copy into a bug report, read by developers.
+- The tuner's "cents", "Hz" and "(settling)": units, written every frame without allocating.
+- What's New shows the changelog's Markdown as it is: it needs a small Markdown reader, not words.
+
+**Checked:** stills of the main menu, Instruments, Settings, Details; build, format, tests, the texts-missing check.
+**Not checked:** the developer switch flipped and the pause menu and a C# pedal looked at with it on and off; the
+"one" sentences seen in the app.

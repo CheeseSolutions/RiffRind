@@ -23,6 +23,8 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
     // The card's preview of the lesson's song links: for which lesson and player, at which index size.
     private (string Lesson, int Player, int Songs) _previewOf;
     private string[] _preview = [];
+    /// <summary>"12 min" for each length a lesson has, worded once.</summary>
+    private readonly Dictionary<int, string> _minutes = [];
     // The courses' tabs with how far the player is in each: for which player, kind and state of the progress.
     private (string Profile, InstrumentKind Kind, int Version) _tabsOf = ("\0", default, -1);
     private readonly string[] _tabs = new string[Curriculum.Courses.Count];
@@ -134,8 +136,8 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
             var (icon, color) = !offered ? (Icon.Lock, theme.TextDisabled) : done is { Done: true } ? (Icon.Check, theme.Good) : done is { Step: > 0 } ? (Icon.CircleDot, theme.Warn) : (Icon.None, theme.TextDim);
             if (icon != Icon.None) ui.Icon(icon, new RectF(row.X, row.CenterY - StateIcon / 2, StateIcon, StateIcon), color);
             ui.TextIn(new RectF(row.X + StateIcon + 10, row.Y, row.W - StateIcon - 10 - 64, row.H), T(lesson.Title), offered ? theme.Text : theme.TextDisabled);
-            text.TryWrite($"{lesson.Minutes} min", out var n);
-            ui.TextIn(new RectF(row.Right - 60, row.Y, 60, row.H), text[..n], offered ? theme.TextDim : theme.TextDisabled, TextStyle.Small, Align.Right);
+            if (!_minutes.TryGetValue(lesson.Minutes, out var minutes)) _minutes[lesson.Minutes] = minutes = shell.T("learnui.minutes", ("n", lesson.Minutes));
+            ui.TextIn(new RectF(row.Right - 60, row.Y, 60, row.H), minutes, offered ? theme.TextDim : theme.TextDisabled, TextStyle.Small, Align.Right);
         }
         ui.EndList();
         ui.EndPanel();

@@ -70,6 +70,13 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         ui.BeginActions();
         if (ui.Button(shell.T("details.files.open")) && FileManager.OpenFolder(app.Paths.ConfigDirectory) is { } error) ui.Toast(error, ToastKind.Error);
         ui.EndActions();
+
+        ui.Space(8);
+        ui.BeginGroup(shell.T("details.developer"));
+        var tools = app.Settings.Machine.DeveloperTools;
+        if (ui.Toggle(shell.T("details.developer.tools"), ref tools)) app.Settings.Set(app.Settings.Machine with { DeveloperTools = tools });
+        ui.Note(shell.T("details.developer.about"));
+        ui.EndGroup();
         ui.Space(8);
         ui.EndScroll();
         ui.EndPanel();
@@ -98,7 +105,7 @@ internal sealed class DetailsScreen(ShellContext shell) : IScreen
         _songs.Add((library.Scanning ? shell.T("songs.scanning", ("done", done), ("total", total)) : shell.T("songs.count", ("n", shell.Songs.Count)), Tone.Text));
         _songs.Add(_keys ??= Keys());
         var errors = library.Errors;
-        if (errors.Count > 0) _songs.Add((shell.T("details.songs.failed", ("n", errors.Count)), Tone.Warn));
+        if (errors.Count > 0) _songs.Add((shell.T(Strings.Counted("details.songs.failed", errors.Count), ("n", errors.Count)), Tone.Warn));
         // A file that only waits for the keys is not broken.
         foreach (var e in errors.Take(MaxListed)) _songs.Add(($"{Path.GetFileName(e.Path)}: {e.Message}", e.Blocked ? Tone.Dim : Tone.Warn));
         if (errors.Count > MaxListed) _songs.Add(($"... {errors.Count - MaxListed} more", Tone.Dim));
