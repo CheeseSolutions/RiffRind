@@ -48,7 +48,7 @@ internal sealed class GuitarViewsPanel : IPartViews
         set => _highway.Results = _tab.Results = value;
     }
 
-    public void Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
+    public bool Draw(Gui ui, RectF pixels, Chart part, double time, Profile profile, Gear? gear)
     {
         var chart = (GuitarChart)part;
         var neck = gear?.Guitar.Neck ?? Roster.DefaultNeck;
@@ -76,6 +76,7 @@ internal sealed class GuitarViewsPanel : IPartViews
             _tab.Draw(_tabTarget, (int)tab.W, (int)tab.H, chart, time, view.Guitar.Mode == ViewMode.TechnicalTab);
             ui.Draw.Image(_tabTarget.Texture, tab, DrawList.NoTint);
         }
+        return highway.H >= 16;
     }
 
     /// <summary>The player's settings in the views' terms, when they changed (records are replaced on a change).</summary>

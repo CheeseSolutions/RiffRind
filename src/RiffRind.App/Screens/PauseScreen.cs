@@ -56,15 +56,19 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var first = players[0].Detection;
         var take = first.CanRecordTake && (first.Listening || first.RecordingTake); // (keys report notes: nothing to record)
         var practice = play.Practice;
-        var width = practice is null ? 520 : Math.Min(760, ui.Width - 48);
+        // The song's end shows how it went (not practice: its rounds are marked on the strip).
+        var result = _ended && practice is null ? _result ??= Result() : null;
+        if (!_ended) _result = null; // (the player went back into the song: the end comes again)
+        var width = practice is null && result is not { Length: > 1 } ? 520 : Math.Min(760, ui.Width - 48);
         var height = Math.Min(ui.Content.H - 16, 640);
         ui.BeginPanel(new RectF((ui.Width - width) / 2, (ui.Content.H - height) / 2, width, height), frame: true);
         ui.Label(shell.T(_ended ? "pause.ended" : practice is not null ? "practice.title" : "pause.title"), TextStyle.Heading, align: Align.Center);
         Span<char> text = stackalloc char[128];
+        if (result is not null) DrawResult(ui, result);
         foreach (var p in players)
         {
             var d = p.Detection;
-            if (d.Judged == 0) continue;
+            if (d.Judged == 0 || result is not null) continue;
             // The score so far: notes, how early or late on average, techniques.
             var n = 0;
             if (players.Count > 1 && text.TryWrite($"{p.Name}:  ", out var name)) n = name;
@@ -114,7 +118,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             play.ShowNotes();
             resume = !_ended;
         }
-        if (ui.Button(shell.T("pause.restart")))
+        if (ui.Button(shell.T(_ended ? "pause.again" : "pause.restart"), primary: _ended))
         {
             if (session.Loop is { } loop) session.SeekChart(loop.Start - RiffRind.Play.SongSession.LoopLeadIn);
             else session.ToStart();
@@ -153,6 +157,67 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         if (!resume) return;
         clock?.Play();
         shell.Screens.Pop();
+    }
+
+    /// <summary>How one player's song went, worded once when the song ends.</summary>
+    private sealed record PlayerResult(string Name, string Percent, string Word, BestGrade Grade, (string Name, string Value)[] Facts);
+
+    private PlayerResult[]? _result;
+    private const float FactHeight = 54;
+    /// <summary>Notes, streak, timing, techniques, the best before.</summary>
+    private const int MaxFacts = 5;
+
+    /// <summary>Every player who was judged: the share of the notes hit, a word for it (<see cref="Practice.Grade"/>), and the facts under it.</summary>
+    private PlayerResult[] Result()
+    {
+        var app = shell.App;
+        var made = new List<PlayerResult>();
+        foreach (var p in play.Players)
+        {
+            var d = p.Detection;
+            if (d.Judged == 0 || d.Results is not { } r) continue;
+            var grade = Practice.Grade(r.Accuracy);
+            var facts = new List<(string, string)>
+            {
+                (shell.T("pause.result.notes"), shell.T("pause.result.notes.of", ("hits", r.Hits), ("judged", r.Judged))),
+                (shell.T("pause.result.streak"), $"{r.BestStreak}"),
+            };
+            if (!double.IsNaN(d.MeanTiming))
+            {
+                var ms = d.MeanTiming * 1000;
+                facts.Add((shell.T("pause.result.timing"), shell.T(Math.Abs(ms) < OnTimeMs ? "pause.result.ontime" : ms > 0 ? "pause.result.late" : "pause.result.early", ("ms", Math.Abs(ms)))));
+            }
+            if (r.TechniquesJudged > 0) facts.Add((shell.T("pause.techniques"), shell.T("pause.result.notes.of", ("hits", r.TechniquesHit), ("judged", r.TechniquesJudged))));
+            // The best before this time (this one is recorded when the song is left).
+            if (p.Index < app.Settings.Roster.Players.Count && p.Index < app.Session.Parts.Count && app.Session.Entry is { } entry
+                && app.Progress.Of(app.Settings.Roster.Players[p.Index].Id, PartKey.Of(entry, app.Session.Parts[p.Index].Part)) is { Plays: > 0 } before)
+            {
+                facts.Add((shell.T("pause.result.before"), shell.T("pause.result.percent", ("percent", before.Best * 100))));
+            }
+
+            made.Add(new PlayerResult(play.Players.Count > 1 ? p.Name : "", shell.T("pause.result.percent", ("percent", r.Accuracy * 100)),
+                shell.T(grade switch { BestGrade.Good => "pause.result.good", BestGrade.Fair => "pause.result.fair", _ => "pause.result.poor" }), grade, [.. facts]));
+        }
+        return [.. made];
+    }
+    /// <summary>A mean timing closer to the beat than this (ms) is worded as on the beat.</summary>
+    private const double OnTimeMs = 5;
+
+    private static void DrawResult(Gui ui, PlayerResult[] result)
+    {
+        var theme = ui.Theme;
+        Span<float> widths = stackalloc float[MaxFacts];
+        widths.Clear();
+        foreach (var p in result)
+        {
+            if (p.Name.Length > 0) ui.Label(p.Name, TextStyle.Small, dim: true, align: Align.Center);
+            var color = p.Grade switch { BestGrade.Good => theme.Good, BestGrade.Fair => theme.Warn, _ => theme.Text };
+            ui.TextIn(ui.Reserve(theme.TitleSize * 1.5f), p.Percent, color, TextStyle.Title, Align.Center);
+            ui.Label(p.Word, align: Align.Center);
+            ui.BeginRow(widths[..Math.Min(MaxFacts, p.Facts.Length)], FactHeight);
+            foreach (var (name, value) in p.Facts) ui.Fact(name, value);
+            ui.EndRow();
+        }
     }
 
     /// <summary>What is needed now and then: recording, the detection take, about the song, the settings.</summary>

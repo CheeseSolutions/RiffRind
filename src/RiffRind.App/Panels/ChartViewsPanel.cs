@@ -30,8 +30,9 @@ internal sealed class ChartViewsPanel(ShellContext shell, float minStrip = 120) 
     }
 
     /// <summary>Draws <paramref name="chart"/> at <paramref name="time"/> into <paramref name="pixels"/> (window pixels) for
-    /// <paramref name="profile"/> playing <paramref name="gear"/> (null: nobody's gear, the instrument as it comes).</summary>
-    public void Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear) =>
+    /// <paramref name="profile"/> playing <paramref name="gear"/> (null: nobody's gear, the instrument as it comes).
+    /// True when the picture shows the score itself (<see cref="IPartViews.Draw"/>).</summary>
+    public bool Draw(Gui ui, RectF pixels, Chart chart, double time, Profile profile, Gear? gear) =>
         ViewsOf(InstrumentUi.ViewsFor(chart, gear)).Draw(ui, pixels, chart, time, profile, gear);
 
     private IPartViews ViewsOf(InstrumentKind kind)
