@@ -1,6 +1,6 @@
 # P5: playing for real, the pause menu, a song page that teaches
 
-Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. Package 1 is built; 2 to 4 are not.
+Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. Packages 1 and 2 are built; 3 and 4 are not.
 
 What the user said, in short:
 1. Song details is a parameter dump. Sections should be a real list, open practice, and lead to lessons.
@@ -95,6 +95,20 @@ practice mode, the fullest one).
 - Record is a switch with its state, not a button whose words change. The detection take stays, only with the
   developer tools on.
 - Uses `BeginGroup`, `LinkRow` and the icons that exist; new is only a panel with two columns.
+
+**Done (2026-12-16).** `PauseScreen` as sketched, without the icons (a group's rows have none anywhere else) and with
+"Practice from here" naming its section; `Gui.BeginColumn` / `EndColumns`. "About this song" keeps its name until
+package 3 makes it the song page. The panel is as high as what is in it. The strip is marked with how each section
+went so far; with several players it is unmarked, since one strip can't say it for all. Seen in stills at 1280x720,
+with a made-up score: paused, at the end and in practice, all without scrolling. The detection take's row
+(developer tools) fits by its numbers and was not seen.
+
+To check by hand:
+- [ ] The menu with the arrow keys: every row can be reached, Left / Right cross between the two groups.
+- [ ] Record: the switch goes on, the toast comes, off saves the files; leaving and coming back shows it as it is.
+- [ ] Practice: changing the stretch, Repeat, Speed, Position and "Whole song" do what they did.
+- [ ] Two players: both score lines, the strip without marks.
+- [ ] No jump when the menu opens (its height is known from the second frame on).
 
 ## Package 3: the song page
 
