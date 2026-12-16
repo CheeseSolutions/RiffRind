@@ -10,7 +10,7 @@ release (`dotnet cheese changes release`).
 ### Added
 - A song's page: its sections with what each is about and your best, chords in the song's own shapes, progression, scales and techniques; practice or listen to one section from there. It replaces the details list.
 - A song's page leads to the lessons: what the song and each of its sections ask of you, with the lesson for each chord kind, progression, scale and technique, and a tick where you have done them all. A chord opens in the Reference.
-- Mouse and keyboard habits: icon buttons say what they do when the pointer rests on them, a mouse's Back button goes back, a double-click plays a song, the Delete key deletes the chosen gear, profile, tone or take, a click pauses a song and a click on its progress line jumps there, a song pauses when you switch to another window, and the window opens at the size you left it.
+- Mouse and keyboard habits: icon buttons say what they do when the pointer rests on them, a mouse's Back button goes back, a double-click plays a song, the Delete key deletes the chosen instrument, profile, tone or take, a click pauses a song and a click on the progress line jumps there in practice, a song pauses when you switch to another window, and the window opens at the size you left it.
 - Songs setup: browse for another song folder, and choose your Rocksmith key file with a browser (RiffRind copies it into place); the keys note wraps instead of being cut off.
 - The logo on the main menu and as the window's icon, a guitar demo song in the library, and an "Amp + cab" tone that sounds without any file.
 - The result at a song's end shows how each section went and offers the weakest one for practice; pausing when you switch to another window can be turned off (Settings, Display).
