@@ -274,3 +274,106 @@ pages (this machine has songs and a cable: only the takes' empty place was seen)
 Songs while scanning, the sync screen, the pause menu; build, format, tests.
 **Not checked:** everything a hand does here: a real drop, Ctrl+Z on the board with sound, Shift and double-click
 on a knob, the list's scrollbar dragged, the I-beam.
+
+## Package 7: imagery (branch `fresh-eyes-7`)
+
+**Done**
+- **Cover tiles** of songs without a cover take one of six colours by the artist's name (`Gui.Cover`; the strings'
+  palette of the theme), so a library without pictures isn't a column of one grey square.
+- **Screenshots** in `docs/screenshots` (menu, play, studio, lesson), made from the app with the built-in demo as
+  the song, so no cover or title of somebody else's is in them; shown in the README and named in the AppStream
+  metainfo (the software centres fetch them from `main`, so they appear there once this is merged).
+- **README:** "over 130 lessons" (was 125), how each kind of install updates (was "Not yet").
+
+**Left out, with the reason**
+- Amp and cabinet faces, pedal enclosures, a backdrop behind the menu: `docs/ui-assets.md` lists the candidates, all
+  unverified; nothing unverified is downloaded, and the user turned coloured scenery down once before. This needs
+  the user to pick a direction (drawn in code, CC0 textures, or an artist).
+- Pictures for the posture lessons ("Sitting with the guitar"): drawn art, the same decision.
+- Sounds for results and menus: the user has not asked for sounds; Kenney's CC0 set is the candidate.
+- A cover made from the song's own data (a waveform, the key's colour): an idea, not designed.
+
+**Checked:** stills of the Songs list (the demo's tile is tinted) and the four screenshots looked at; build, format,
+tests.
+**Not checked:** the tiles on a library without covers (this one has covers for nearly every song); the README as
+GitHub renders it.
+
+## To check by hand (all packages)
+
+Nothing in the seven packages was clicked, played or heard: the stills were taken with the pointer switched off.
+In the order of a session; each line says what should happen.
+
+**Start-up and the window**
+- [ ] The main menu shows the cheese-pick logo left of "RIFFRIND"; the status reads "Audio is on · 2.7 ms buffer".
+- [ ] The window's icon (taskbar, Alt+Tab) is the logo. On Wayland it comes from the desktop file, so look at a run
+      from the build folder under X11 or at the Windows build if you want the new code path.
+- [ ] Resize the window, quit, start again: it opens at that size. Maximize, quit, start: maximized. It cannot be
+      made smaller than 800×450.
+- [ ] Hover an icon button (the Studio's +, copy, star, bin; the window's buttons) for half a second: a tip names
+      it. Moving the focus with the keys shows no tip.
+- [ ] The mouse's Back button (the thumb button) goes back one screen, as Esc does.
+- [ ] Drop a folder of songs on the window: a message says it is a song folder now, and its songs appear. Drop a
+      single song file: it is copied to `~/Music/RiffRind/Songs`. Drop a `.nam`: it is offered in an amp model's
+      pedal. Drop a `.txt`: a message says it is not taken.
+
+**Who plays, Instruments**
+- [ ] The card reads "PLAYER 1" with rows Profile / Instrument / Tone; the menu's third link reads "INSTRUMENTS".
+- [ ] Instruments: the page, "Add an instrument" and the delete question no longer say "gear".
+
+**Songs**
+- [ ] While songs are read, a thin line under "Scanning n / 888" fills up.
+- [ ] "RiffRind demo" is in the list and plays (it has no audio: the chart runs on a timer).
+- [ ] Double-click a song: it starts. A single click only chooses it.
+- [ ] Type nonsense into the search: "No song matches the search" with its tile and a hint, not one dim line.
+- [ ] Songs without a cover have tiles of different colours (the demo's is one).
+- [ ] Details of "Rock You Like A Hurricane" opens (it crashed before).
+- [ ] Delete on a focused list that has a delete tool (takes, tones, profiles) asks as the bin does.
+
+**Playing**
+- [ ] The bar on top: the title, "Lead · tone: …" under it, the keys as caps on the right; the score is drawn once
+      (on the highway; in the bar only when the view is too small for it).
+- [ ] Click on the picture: the pause menu opens. Click on the thin progress line under the bar: the song jumps
+      there (the line gets thicker under the pointer).
+- [ ] Alt+Tab away while a song plays: it pauses. **Say if this annoys you** with a second monitor (reading a tab
+      beside the game): it is one line to make it a setting or take it out.
+- [ ] Play a song to its end: a result (percent, a word, notes, best streak, timing, techniques, your best before)
+      and "Play again" as the main button. With two players: one result each.
+- [ ] The pause menu fits the window without scrolling: Start beside Restart, then Tones / Tuner / "Record,
+      details, settings" in one row.
+- [ ] Pause menu → "Record, details, settings": "Record a take for tuning the detection" is gone. Settings → Details
+      → "Show developer tools" brings it back.
+
+**Learn**
+- [ ] A lesson has the page header with a back button; the steps' strip is under it.
+- [ ] "Holding the guitar and pick", steps 2 and 3: the ghost hands stand still beside the words (the pick on the
+      low string; four fingers from the 5th fret). Look at them with a bass and left-handed if you have the gear set
+      up: I only saw a right-handed guitar.
+- [ ] As a keyboard player, guitar lessons say "This lesson is for another instrument", not "isn't written yet".
+- [ ] The lesson list still shows "8 min" at the right of each row.
+
+**Studio**
+- [ ] "Amp + cab" sounds as it comes (the built-in amp on Crunch into the 4x12): **listen**, I could not.
+- [ ] Turn a knob, add a pedal, remove one: Ctrl+Z takes each back (a whole turn of a knob is one step), Ctrl+Y does
+      it again. Removing a pedal no longer asks; a message says Ctrl+Z brings it back. Listen that the sound follows
+      an undo.
+- [ ] Hold Shift while dragging a knob or turning the wheel over it: a quarter of the travel. Double-click a knob:
+      back to its default.
+- [ ] Recorder page: the hint bar no longer says "grab a knob"; with no takes, "No takes yet" with its tile.
+- [ ] A C# plugin's pedal shows its timing line and "Runs" selector only with the developer tools on.
+
+**Tuner, setup, settings**
+- [ ] Tuning editor: change a string, press Esc: it asks before throwing the change away.
+- [ ] Set-up check (Tuner → set-up check): the strings are a table; play one open and at the 12th fret and the row
+      reads "+2.0 cents · fine" or which way the saddle goes.
+- [ ] Settings → Audio → "Measure the latency": the three tests are rows with "Start"; each starts its test. "By
+      hand" has the two sliders and "Back to 0 ms".
+- [ ] Instruments → "Calibrate it to this guitar": a row that says "Not measured yet" / "Measured" with "Start" /
+      "Measure again"; the run itself is as before.
+- [ ] Settings → Display → Theme is a dropdown. Open a long dropdown (Output, a tuning): the arrow is a drawn
+      chevron, the value sits at the arrow, the wheel scrolls the list and the bar at its right can be dragged.
+- [ ] The pointer becomes an I-beam over a text field (the search, a name).
+- [ ] Song sync (a song without audio → "Add music", or "Music and sync"): the header with the keys as caps; "Save and go back" is the main button.
+
+**Words** (a read-through, not a test)
+- [ ] Settings → Audio: "Buffer size", "buffer of 128 samples (2.7 ms)"; the Studio's "Processor load".
+- [ ] One crackle reads "One crackle since the audio started."; several read "{n} crackles …".

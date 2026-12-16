@@ -172,3 +172,10 @@ screen, engineering words) and seven packages of work. Package 1 (branch `fresh-
 crashed on Hurricane), tips on icon buttons, the mouse's Back button, clicks on the play screen, pause when another
 window is chosen, double-click plays a song, the Delete key in lists, a question before a pedal is removed, the
 window's size remembered. Tested in `UiTests` and seen in two stills; nothing was clicked by hand.
+Packages 2 to 7 followed as stacked pull requests (#24 to #29, `fresh-eyes-2` … `fresh-eyes-7`): the play bar and a
+result at a song's end; a lesson's page with the ghost hands as a still beside the words, and the setup steps as
+grouped rows; the logo in the app, a guitar demo song, an "Amp + cab" that sounds, one look for empty places; plain
+words ("Player 1", "Instruments", the buffer in milliseconds) and developer tools behind a switch; undo on the
+pedalboard, file drop, finer knobs and dropdowns; cover tiles by artist and screenshots in the README. Each
+package's section in the review says what it left out and why. Nothing was clicked, played or heard: the review
+ends with the list "To check by hand".

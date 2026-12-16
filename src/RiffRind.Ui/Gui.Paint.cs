@@ -78,6 +78,10 @@ public sealed partial class Gui
     /// A song's cover in <paramref name="rect"/>; without <paramref name="art"/> (none, or not there yet) a tile with
     /// the first letters of <paramref name="name"/> (the artist), <paramref name="lit"/> for the chosen song.
     /// </summary>
+    /// <summary>A tile without a cover: how many colours there are, how much of one the tile takes, and its letters.</summary>
+    private const int CoverHues = 6;
+    private const float CoverTint = 0.28f, CoverInk = 0.55f;
+
     public void Cover(RectF rect, TextureHandle art, ReadOnlySpan<char> name, bool lit = false)
     {
         var r = Px(rect);
@@ -88,7 +92,14 @@ public sealed partial class Gui
             Draw.Image(art, r, DrawList.NoTint, radius);
             return;
         }
-        Draw.Gradient(r, lit ? Theme.ControlActive : Theme.ControlHover, Theme.Control, radius);
+        // A tile of the name's own colour (one of the strings' six, by its letters), so a list of songs without
+        // covers isn't a column of the same grey square.
+        var hash = 0u;
+        foreach (var c in name) hash = hash * 31 + char.ToUpperInvariant(c);
+        var hue = Theme.Strings.Color((int)(hash % CoverHues), CoverHues);
+        var top = Vector4.Lerp(lit ? Theme.ControlActive : Theme.ControlHover, hue with { W = 1 }, CoverTint);
+        var bottom = Vector4.Lerp(Theme.Control, hue with { W = 1 }, CoverTint / 2);
+        Draw.Gradient(r, top, bottom, radius);
         Draw.Border(r, Theme.Hairline, Line, radius);
         // Up to two words' first letters.
         Span<char> letters = stackalloc char[2];
@@ -103,7 +114,7 @@ public sealed partial class Gui
         var look = Theme.Look(TextStyle.Heading);
         var px = MathF.Round(r.H * 0.4f);
         var width = Measure(letters[..count], px, look);
-        Set(letters[..count], MathF.Round(r.CenterX - width / 2), TextTop(r.CenterY, px, look), px, lit ? Theme.Accent : Theme.TextDisabled, look);
+        Set(letters[..count], MathF.Round(r.CenterX - width / 2), TextTop(r.CenterY, px, look), px, Vector4.Lerp(Theme.Text, hue with { W = 1 }, lit ? CoverInk / 2 : CoverInk), look);
     }
 
     /// <summary>
