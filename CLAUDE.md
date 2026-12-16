@@ -51,6 +51,8 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
 **The highway's look** is merged (`docs/highway-look.md`: light, materials, rounded gems and keys, verdict effects, "Notes glow"; the user: "Looks good"; leftovers under "Not done"; the GPU's time for a 4K highway with the hands is 33 to 45 ms, measured for the first time and not caused by it).
 **Cleanup 5** is merged (`work/milestones/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`work/milestones/cleanup-5.md` has the trace and the numbers).
 
+**The fresh-eyes review** (`work/milestones/P4-fresh-eyes.md`, 2026-12-14): where the UI, the gestures and the assets fall short, in seven packages; package 1 (bugs, tips, mouse and keyboard habits, the window's size) is done, nothing of it clicked by hand.
+
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
 `NeckShape`, `StringForces`), `Songs` (`Song`, `Part`, `GuitarPart`/`GuitarNote`, `KeyboardPart`), `Charts`
 (`ChartFactory.Make`, `GuitarChart`, `Guitar/Hands`: `FingeringPlanner`, `HandIntent`, `HandMotion`, `Plucking`,

@@ -163,7 +163,8 @@ internal sealed class LearnScreen(ShellContext shell) : IScreen
         ui.Space(6);
         if (!Offered(lesson))
         {
-            ui.Paragraph(shell.T("learnui.later"), TextStyle.Small, dim: true);
+            // (Written, for another kind of instrument: not the same as not written.)
+            ui.Paragraph(shell.T(lesson.Ready ? "learnui.other" : "learnui.later"), TextStyle.Small, dim: true);
             return;
         }
         var of = $"{lesson.Id}|{done?.Best}|{done?.Last}";

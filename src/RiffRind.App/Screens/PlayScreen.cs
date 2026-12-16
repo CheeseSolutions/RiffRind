@@ -22,6 +22,9 @@ namespace RiffRind.App.Screens;
 internal sealed class PlayScreen : IScreen
 {
     private const float BarHeight = 52, HeadHeight = 26, LyricsHeight = 34;
+    /// <summary>How far above the bar's bottom edge a click still means the progress line (units).</summary>
+    private const float SeekReach = 14;
+    private bool _overSeek;
 
     /// <summary>One player's part of the screen.</summary>
     internal sealed class Player(ShellContext shell, int index, PlayDetection detection) : IDisposable
@@ -171,7 +174,14 @@ internal sealed class PlayScreen : IScreen
 
         if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
         if (ui.Input.KeyPressed(Key.Equals)) _run.StepSpeed(1);
-        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || frame.Ended)
+        // The pointer: a click on the bar goes to that place in the song, a click on the views pauses; so does
+        // choosing another window (the song doesn't play on unseen).
+        var seekBand = new RectF(0, BarHeight - SeekReach, ui.Width, SeekReach);
+        _overSeek = ui.Input.Device == NavDevice.Pointer && ui.Pointed(seekBand);
+        var clicked = ui.Input.PointerPressed && ui.Pointed(area);
+        // (In practice the jump stays in the stretch that repeats.)
+        if (_overSeek && ui.Input.PointerPressed && session.Duration > 0) session.Seek(ui.Pointer.X / ui.Width * session.Duration);
+        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || clicked || ui.Input.FocusLost || frame.Ended)
         {
             _run.Pause();
             _shell.Screens.Push(new PauseScreen(_shell, this, frame.Ended));
@@ -275,7 +285,9 @@ internal sealed class PlayScreen : IScreen
         if (recording) ui.TextIn(middle with { W = middle.W - 8 }, _shell.T("play.take"), theme.Bad, TextStyle.Small, Align.Right);
 
         // Progress along the bottom edge of the bar; in practice the stretch that repeats is marked.
-        var line = new RectF(0, BarHeight - 3, ui.Width, 3);
+        // (Thicker under the pointer: it can be clicked to go there.)
+        var thick = _overSeek ? 7 : 3;
+        var line = new RectF(0, BarHeight - thick, ui.Width, thick);
         ui.Draw.Rect(ui.Px(line), theme.Inset);
         if (duration <= 0) return;
         if (session.Loop is { } loop)

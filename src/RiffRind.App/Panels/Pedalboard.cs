@@ -259,7 +259,7 @@ internal sealed class Pedalboard
     private void Insert(Gui ui, int at, float x, float y)
     {
         ui.PushId(at);
-        if (ui.IconButton(new RectF(x - InsertSize / 2, y - InsertSize / 2, InsertSize, InsertSize), Icon.Plus, "insert")) OpenAdd(at);
+        if (ui.IconButton(new RectF(x - InsertSize / 2, y - InsertSize / 2, InsertSize, InsertSize), Icon.Plus, "insert", tip: T("tip.pedal.insert"))) OpenAdd(at);
         ui.PopId();
     }
     private const float InsertSize = 24;
@@ -298,11 +298,11 @@ internal sealed class Pedalboard
         var total = 3 * small + reset + 3 * gap;
         var x = r.X + (r.W - total) / 2;
         ui.BeginDisabled(index == 0);
-        var left = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronLeft, "left");
+        var left = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronLeft, "left", tip: T("tip.pedal.left"));
         ui.EndDisabled();
         x += small + gap;
         ui.BeginDisabled(index == chain.Blocks.Count - 1);
-        var right = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronRight, "right");
+        var right = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.ChevronRight, "right", tip: T("tip.pedal.right"));
         ui.EndDisabled();
         x += small + gap;
         var hasParams = _pedals[index].Info is { Params.Length: > 0 } || _pedals[index].Kind == Kind.Native;
@@ -310,10 +310,11 @@ internal sealed class Pedalboard
         if (ui.Button(new RectF(x, r.Y, reset, r.H), _reset, TextStyle.Small)) _edit.ResetParams(index);
         ui.EndDisabled();
         x += reset + gap;
-        var remove = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.X, "remove");
+        var remove = ui.IconButton(new RectF(x, r.Y, small, r.H), Icon.X, "remove", tip: T("tip.pedal.remove"));
         if (left) { _edit.Move(index, index - 1); return true; }
         if (right) { _edit.Move(index, index + 1); return true; }
-        if (remove) { _edit.Remove(index); return true; }
+        // (Its settings go with it and a tone is saved as it changes: asked first. The chain is the same until the answer.)
+        if (remove) _shell.Confirm(T("tone.block.remove.ask", ("name", _pedals[index].Title)), T("tone.block.remove.lost"), T("tip.pedal.remove"), () => _edit.Remove(index));
         return false;
     }
 

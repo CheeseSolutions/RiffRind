@@ -328,8 +328,8 @@ internal sealed class SetupScreen : IScreen
         // Another folder: typed and added, or found with the folder browser (taken as soon as it is chosen).
         ui.BeginToolRow(2);
         ui.TextField(_shell.T("setup.songs.add"), _folder);
-        var browse = ui.RowTool(Icon.Ellipsis, "browse");
-        var add = ui.RowTool(Icon.Plus, "add");
+        var browse = ui.RowTool(Icon.Ellipsis, "browse", tip: _shell.T("tip.browse"));
+        var add = ui.RowTool(Icon.Plus, "add", tip: _shell.T("tip.folder.add"));
         ui.EndToolRow();
         if (add && _folder.Length > 0) AddFolder(AppPaths.FromTyped(_folder.ToString()));
         if (browse) _shell.Screens.Push(new FolderScreen(_shell, _shell.T("setup.songs.add.browse"), Home, folder => AddFolder(folder)));
@@ -339,9 +339,9 @@ internal sealed class SetupScreen : IScreen
         ui.Space(4);
         ui.BeginToolRow(2);
         ui.TextIn(ui.Reserve(), _keys, _keysFound ? ui.Theme.Text : ui.Theme.Warn);
-        if (ui.RowTool(Icon.Ellipsis, "choose key file"))
+        if (ui.RowTool(Icon.Ellipsis, "choose key file", tip: _shell.T("tip.keys.browse")))
             _shell.Screens.Push(new FolderScreen(_shell, _shell.T("setup.songs.keys.browse"), Home, TakeKeys, files: "*.json", fileIcon: Icon.Lock));
-        if (ui.RowTool(Icon.FolderOpen, "reveal") && FileManager.OpenFolder(Path.GetDirectoryName(RocksmithKeys.DefaultPath)!) is { } failed) ui.Toast(failed, ToastKind.Error);
+        if (ui.RowTool(Icon.FolderOpen, "reveal", tip: _shell.T("tip.reveal")) && FileManager.OpenFolder(Path.GetDirectoryName(RocksmithKeys.DefaultPath)!) is { } failed) ui.Toast(failed, ToastKind.Error);
         ui.EndToolRow();
         if (!_keysFound) ui.Paragraph(_keysWhere, TextStyle.Small, dim: true);
         if (_keysNote.Length > 0) ui.Paragraph(_keysNote, TextStyle.Small);

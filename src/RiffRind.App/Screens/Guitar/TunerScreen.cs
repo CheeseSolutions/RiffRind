@@ -116,10 +116,10 @@ internal sealed class TunerScreen : IScreen
                 settings.Set(gear.WithTuning(_tunings[chosen]));
                 panel.Tuner.LockedString = null;
             }
-            if (ui.RowTool(Icon.Plus, "new")) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
+            if (ui.RowTool(Icon.Plus, "new", tip: T("tip.tuning.new"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: false));
             ui.BeginDisabled(!tuning.IsCustom); // (the built-in ones stay as they are: "new" starts from the chosen one)
-            if (ui.RowTool(Icon.Pencil, "edit")) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
-            if (ui.RowTool(Icon.Trash2, "delete", danger: true))
+            if (ui.RowTool(Icon.Pencil, "edit", tip: T("tip.tuning.edit"))) _shell.Screens.Push(new TuningEditScreen(_shell, seat.Gear.Id, tuning, editing: true));
+            if (ui.RowTool(Icon.Trash2, "delete", danger: true, tip: T("tip.tuning.delete")))
             {
                 var name = tuning.Name;
                 _shell.Confirm(_shell.T("tuner.custom.delete.ask", ("name", name)), T("tuner.custom.delete.lost"), T("tuner.custom.delete.short"), () =>

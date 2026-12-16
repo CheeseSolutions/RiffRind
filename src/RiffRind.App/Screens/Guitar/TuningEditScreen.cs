@@ -25,6 +25,8 @@ internal sealed class TuningEditScreen : IScreen
     private int _instrument;
     private string _nameSeen = "\0";
     private bool _valid, _clash;
+    /// <summary>What the screen opened with (<see cref="Edited"/>): leaving with something else asks first.</summary>
+    private readonly string _start;
 
     public TuningEditScreen(ShellContext shell, string gear, Tuning start, bool editing)
     {
@@ -34,6 +36,7 @@ internal sealed class TuningEditScreen : IScreen
         _original = editing ? start.Name : null;
         _instrument = start.Instrument.Index;
         _strings = [.. start.Strings];
+        _start = Edited();
         _labels = [.. Enumerable.Range(1, 8).Select(k => shell.T("tuner.string.label", ("n", k)))];
         _instruments = shell.InstrumentNames;
     }
@@ -88,6 +91,11 @@ internal sealed class TuningEditScreen : IScreen
             var saved = new CustomTuningData(_nameSeen.Trim(), Instrument.All[_instrument], string.Join(' ', _strings.Select(n => Notes.Name(n))));
             _shell.App.Settings.Set(machine.WithCustomTuning(saved, _original, forGear: _gear)); // the gear it was made for is in it from now on
         }
-        if (save || cancel || (active && ui.Back())) _shell.Screens.Pop();
+        var leave = !save && (cancel || (active && ui.Back()));
+        if (save || (leave && Edited() == _start)) _shell.Screens.Pop();
+        else if (leave) _shell.Confirm(_shell.T("tuner.custom.leave.ask"), _shell.T("tuner.custom.leave.lost"), _shell.T("tuner.custom.leave"), () => _shell.Screens.Pop());
     }
+
+    /// <summary>Everything that can be changed here, as one value to compare.</summary>
+    private string Edited() => $"{_name}|{_instrument}|{string.Join(' ', _strings)}";
 }

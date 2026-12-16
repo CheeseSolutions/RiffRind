@@ -82,6 +82,8 @@ public sealed unsafe class GameWindow : IDisposable
     private GCHandle _self;
 
     public bool Maximized => (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0;
+    /// <summary>The smallest size the window can be dragged to, in the desktop's units.</summary>
+    public (int W, int H) MinimumSize { set => SDL_SetWindowMinimumSize(_window, value.W, value.H); }
     public void Minimize() => SDL_MinimizeWindow(_window);
     public void ToggleMaximize()
     {

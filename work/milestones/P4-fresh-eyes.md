@@ -1,0 +1,144 @@
+# P4: a fresh-eyes review of the UI, the UX and the assets
+
+The user (2026-12-14): "Is the UI/UX good? Do the assets look good? Is there anything looking temporary? No usual
+gestures supported? Basically we should see where assets, UI or UX should be improved."
+
+How it was looked at:
+- **Stills** of the build of 2026-12-13, on a scratch copy of the user's configuration (the app itself with
+  `RIFFRIND_SCREENSHOT`, `--screen` and `RIFFRIND_KEYS`): every menu screen, the first run (an empty
+  configuration), play in highway and tab view, pause, three lesson steps, the light variant.
+- **Code reading** for the gestures and for placeholder assets, texts and empty states: file and line given, not run.
+- Nothing was clicked, played or heard.
+
+## Verdict
+
+The menus hold together: Songs, Learn's three columns, Studio's pedals, Settings, Reference, the highway with
+hands, the tab view and the keyboard staff look finished. What reads as unfinished is (1) the screens the
+face-lift did not reach (play bar, lessons, sync, setup steps, pause), (2) a mouse that does half of what a desktop
+mouse does, (3) missing imagery and first-run content, (4) engineering words on the first screens.
+
+## A. Bugs met on the way
+
+| # | What | Where |
+|---|---|---|
+| A1 | **Song details crashes** on Hurricane (`--screen songdetails`): index out of range, `theory.Progressions[i]` | `src/RiffRind.App/Screens/SongDetailsScreen.cs:162` |
+| A2 | Keyboard players see 141 of 142 lessons locked as "This lesson isn't written yet" (they are guitar lessons, not unwritten) | `LearnScreen.cs:164-167`, `Curriculum.cs` (`For = Guitar`) |
+| A3 | The tuning editor throws edits away on Back without asking | `TuningEditScreen.cs:91` |
+| A4 | Studio's hint bar says "Select / grab a knob" on the Recorder page | `StudioScreen.cs` |
+
+## B. Gestures and conventions missing (code reading)
+
+**The mouse**
+1. The play screen ignores the mouse: no click to pause, no seek on the progress bar, no way out without a key
+   (`PlayScreen.cs:115-179`, `:278-287`).
+2. Only the left button reaches the UI (`NavInput.cs:93`): no right-click menu, no mouse Back button (the window
+   already reports X1/X2, `GameWindow.cs:192`).
+3. Icon buttons have no tooltips although each is given a name (`Gui.Widgets.cs:161`): pedal ‹ › ✕ +, list tools,
+   the star, the window buttons.
+4. Double-clicking a song moves the focus to its panel; it does not play (`SongsScreen.cs:117`).
+5. No file drop on the window (songs, NAM models, IRs); no drag to reorder pedals or profiles.
+6. Knobs and sliders: no fine adjust with Shift, no double-click to reset, no typed value; the wheel does nothing
+   on sliders and closed dropdowns. The open dropdown's scrollbar cannot be grabbed (`Gui.Dropdown.cs:138`).
+7. No cursor shapes (I-beam over text, hand over links).
+
+**The keyboard**
+8. No undo outside text fields; removing or resetting a pedal and removing a player do not ask
+   (`Pedalboard.cs:310-316`, `SeatsPanel.cs:69`).
+9. Delete does not delete the chosen list item, F2 does not rename, no type-to-search in lists (decided: letters
+   are hotkeys), Backspace is Back, no Alt+Enter, no Ctrl+Q, no help overlay (F1), no rebinding.
+
+**The window and the session**
+10. Size and position are not remembered (always 1280×720, `AppWindow.cs:55`); no minimum size; the window icon is
+    not set at run time (`GameWindow.cs:43`), so a tar.gz or `dotnet run` shows a generic icon.
+11. No pause when the window loses focus; Quit and closing the window do not ask, even while recording.
+12. No screen transitions, no "reduce motion" setting (`Gui.Animate` exists), no UI sounds, no gamepad.
+13. Progress of long jobs is a sentence ("Scanning 54 / 888", "Loading..."); `ProgressLine` exists and is not used.
+
+## C. Looks temporary
+
+**Screens the face-lift did not reach (stills)**
+1. **Lessons:** a "read" step is two paragraphs at the top left of an empty black page; posture and technique
+   lessons have no pictures (263 read steps, about 53 figures).
+2. **Play bar:** small grey text, keys as a sentence, the score twice (bar and highway), "Lead" beside "lead",
+   "MISS" in mid-air. A song's end is "Song finished" over one line of numbers: no result screen.
+3. **Song sync:** no header or back button, ten equal grey buttons, keys as a sentence.
+4. **Setup steps:** "Your guitar" is one wide Start button on an empty page; Latency is three wide numbered
+   buttons; the set-up check lists "string 1 (E4): –" six times.
+5. **Pause / practice:** full-width buttons, scrolls at 720p, small sections of the strip have no names.
+6. **Leftovers:** the Theme row is still "< RiffRind >"; dropdown arrows are 6 pixels; dropdown values are centred
+   in some rows and left in others; the pedal's "‹ › Reset ✕" strip floats above it and is cut at the scroll edge;
+   the tuner's readout is above the gauge and its strobe reads as a barcode.
+7. **Light variant:** the cream banner turns black on a white page; it reads as inverted, not designed.
+
+**Assets**
+8. The cheese-pick logo exists (`packaging/icon/`) and is nowhere in the app: the main menu is a word over a
+   half-empty page.
+9. Amps and cabinets are dark boxes with a text "logo" and striped "grille cloth"; amp, cab and their sims share
+   one near-black. CLAP/VST3 plugins are a grey box and a parameter list.
+10. Every song without a cover has the same grey tile with initials.
+11. No screenshots in the README ("Not yet") or the AppStream metainfo; the README's "Updating: Not yet" and "125
+    lessons" are out of date.
+12. No sounds for results or menus; the metronome is a sine blip.
+
+**First run and content**
+13. A guitarist's Songs screen is empty: a sentence and a raw path. A guitar demo chart exists (`DemoChart`) and is
+    not in the library.
+14. The built-in "Amp + cab" tone opens with empty amp and cab slots (no models ship).
+15. Empty states are one dim sentence each; hints assume a Real Tone Cable.
+
+**Words**
+16. On the first screens: "Seat 1", "a gear", "128 frames", "DSP load", "Buffer (frames)".
+17. Developer features offered to everyone: the pause menu's "Record a take for tuning the detection"; C# plugin
+    pedals with µs readings, "Allocates: can click" and Thread / Callback.
+18. "(s)" plurals, "Loading..." beside "Checking…", raw Markdown in What's New, hard-coded English in
+    `DetailsScreen`, `TunerPanel`, key names.
+
+## The order of work (each its own branch and pull request)
+
+1. **Bugs and cheap gestures.** Done, see below.
+2. **The play screen's chrome and a result screen.** One HUD (the score once, part and tone named), keys in the
+   shared hint bar (`NavHints`), a designed end-of-song result.
+3. **Lessons and setup steps.** A lesson page with a place for a figure on every read step; figures for posture
+   lessons (ghost-hand stills are the cheapest source); setup steps as one deed each; the set-up check's results
+   as a table.
+4. **First run.** The guitar demo song in the library; the logo on the main menu; designed empty states with their
+   action; a default amp + cab that sounds (to decide: ship a permissive model and IR, or build the tone from the
+   built-in sims).
+5. **Words.** One pass over `Texts.cs`: "Player 1" for "Seat 1", plain words for frames and DSP load, plural
+   templates, developer features behind Settings → Details.
+6. **Leftovers and larger gestures.** Theme dropdown, dropdown arrow, pedal tools, light variant; then file drop,
+   drag to reorder pedals, undo on the pedalboard, right-click menus, transitions with "reduce motion"; and what
+   package 1 left (below).
+7. **Imagery** (`docs/ui-assets.md` backlog): amp and cab faces, cover tiles with a hue per artist, a backdrop,
+   screenshots for the README and metainfo, result and menu sounds.
+
+## Package 1: what was done (branch `fresh-eyes-1`)
+
+| What | Where |
+|---|---|
+| A1: song details reads the part's own sections, as its theory does | `SongDetailsScreen` |
+| A2: a lesson for another instrument says so (`learnui.other`) | `LearnScreen` |
+| A3: the tuning editor asks before changes are lost | `TuningEditScreen` (`Edited()`) |
+| A4: the Recorder page has the form's hints | `StudioScreen` |
+| Tips: what an icon button does, after the pointer rested on it for half a second; disabled ones too | `Gui.Tip`, `IconButton(tip:)`, `RowTool(tip:)`, list tools, the window's buttons; `tip.*` in `Texts.cs`, `ui.list.*` and `ui.frame.*` in `Strings.cs` |
+| A mouse's Back button is Back | `NavInput` (X1) |
+| Play: a click on the views pauses, a click on the bar's bottom edge goes there (the line is thicker under the pointer), another window taking the focus pauses | `PlayScreen`, `NavInput.FocusLost`, `Gui.Pointed` |
+| A double-click on a song plays it | `SongsScreen` |
+| The Delete key is the delete tool of a focused list (gear, profiles, tones, takes) | `Gui.ListTools(list:)`, `RecorderPanel` |
+| Removing a pedal asks first | `Pedalboard.DrawStrip` |
+| The window comes back at the size it was closed at (and maximized), and goes no smaller than 800×450 | `MachineSettings.WindowWidth/Height/Maximized`, `AppWindow`, `GameWindow.MinimumSize` |
+
+**Left out of package 1, with the reason:**
+- *Wheel, Shift and double-click on sliders and knobs:* a knob or slider doesn't know its default (no caller passes
+  one), and the input layer doesn't keep held modifiers; a wheel on sliders inside a scrolling page would change
+  values while scrolling. Goes to package 6 with the defaults plumbed through.
+- *F2 to rename:* no list has an Edit tool; names are fields beside the list.
+- *Asking before a player is removed from a seat:* nothing is lost (the profile stays; two clicks seat it again).
+- *Asking on quit while recording:* `TakeRecording.Dispose` ends the take when the app closes.
+- *The window icon at run time:* the icon's PNG is made into `obj/` by the suite's build and is not beside the
+  app; on Wayland a window's icon comes from the desktop file anyway. Needs a build step: package 4, with the logo.
+
+**Checked:** `UiTests` (tips, the Delete key, the Back button, lost focus); stills of song details on Hurricane
+(draws) and of the question on leaving the tuning editor. **Not checked** (a still can't show a pointer): the tips
+by eye, the clicks on the play screen, the double-click, the Back button on a real mouse, the pause when another
+window is chosen, the window's size coming back.

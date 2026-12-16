@@ -93,7 +93,7 @@ internal sealed class StudioScreen : IScreen
         if (_page == RecorderPage)
         {
             _recorder.Draw(ui);
-            ui.HintBar(Hints);
+            ui.HintBar(NavHints.Form); // (no knobs on this page)
             if (active && ui.Back()) _shell.Screens.Pop();
             return;
         }
@@ -166,7 +166,7 @@ internal sealed class StudioScreen : IScreen
         // (The star makes it the default: what an instrument without a tone of its own plays.)
         var isDefault = tone is not null && string.Equals(settings.Machine.DefaultTone, tone.Name, StringComparison.OrdinalIgnoreCase);
         switch (ui.ListTools(ListTool.Add | ListTool.Copy | ListTool.Star | ListTool.Delete,
-            ListTool.Add | (tone is null ? 0 : ListTool.Copy) | (tone is null || isDefault ? 0 : ListTool.Star) | (own ? ListTool.Delete : 0)))
+            ListTool.Add | (tone is null ? 0 : ListTool.Copy) | (tone is null || isDefault ? 0 : ListTool.Star) | (own ? ListTool.Delete : 0), _listId))
         {
             case ListTool.Star when tone is not null:
                 settings.Set(settings.Machine with { DefaultTone = tone.Name });

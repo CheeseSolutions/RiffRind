@@ -53,7 +53,7 @@ internal sealed class ProfilesScreen(ShellContext shell) : IScreen
         }
         ui.EndList();
         var can = ListTool.Add | (_selected > 0 ? ListTool.Up : 0) | (_selected < profiles.Count - 1 ? ListTool.Down : 0) | (profiles.Count > 1 ? ListTool.Delete : 0);
-        switch (ui.ListTools(ListTool.Add | ListTool.Up | ListTool.Down | ListTool.Delete, can))
+        switch (ui.ListTools(ListTool.Add | ListTool.Up | ListTool.Down | ListTool.Delete, can, _listId))
         {
             case ListTool.Add:
                 settings.AddProfile();

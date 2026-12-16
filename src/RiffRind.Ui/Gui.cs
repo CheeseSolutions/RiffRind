@@ -162,6 +162,7 @@ public sealed partial class Gui
         _pointerScale = Math.Max(0.05f, pointerScale);
         _frameHoleCount = 0;
         _captionBand = default;
+        _tipSeen = false;
     }
 
     /// <summary>Ends the frame: moves the focus by what's left of the navigation input and draws the toasts.</summary>
@@ -171,6 +172,7 @@ public sealed partial class Gui
         MoveFocus();
         EndFrame();
         DrawPopup();
+        DrawTip();
         DrawToasts();
         if (!Input.PointerDown) _active = 0;
         if (!_editingSeen) _editing = 0;
@@ -284,10 +286,10 @@ public sealed partial class Gui
     }
 
     /// <summary>One of a tool row's icon buttons; <paramref name="name"/> says what it does. True when activated.</summary>
-    public bool RowTool(Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    public bool RowTool(Icon icon, ReadOnlySpan<char> name, bool danger = false, ReadOnlySpan<char> tip = default)
     {
         var cell = Reserve();
-        return IconButton(new RectF(cell.X + RowToolGap, cell.CenterY - RowToolButton / 2, RowToolButton, RowToolButton), icon, name, danger);
+        return IconButton(new RectF(cell.X + RowToolGap, cell.CenterY - RowToolButton / 2, RowToolButton, RowToolButton), icon, name, danger, tip);
     }
 
     public void EndToolRow() => Pop(horizontal: true);
@@ -409,6 +411,11 @@ public sealed partial class Gui
     /// <summary>Whether the pointer is over <paramref name="rect"/> (and inside the scroll area it belongs to).</summary>
     private bool Hit(RectF rect) => Input.PointerInside && rect.Contains(_pointer.X, _pointer.Y) && !OverPopup
         && (_clipDepth == 0 || _clips[_clipDepth - 1].Contains(_pointer.X, _pointer.Y));
+
+    /// <summary>Whether the pointer is over <paramref name="rect"/> (units), with nothing of the UI's over it: for a screen's own areas.</summary>
+    public bool Pointed(RectF rect) => Hit(rect);
+    /// <summary>The pointer in units.</summary>
+    public Vector2 Pointer => _pointer;
 
     private readonly record struct Interaction(bool Focused, bool Hovered, bool Held, bool Activated, bool ByPointer);
 

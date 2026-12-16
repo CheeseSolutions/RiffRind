@@ -114,11 +114,15 @@ internal sealed class SongsScreen : IScreen
             ui.EndList();
         }
         ui.EndPanel();
+        // A double-click plays the song, as Enter on its Play button does; one click (or Enter) goes into its panel.
+        if (ui.Input.PointerPressed) _presses = ui.Input.PressCount;
+        var play = activated >= 0 && ui.Input.Device == NavDevice.Pointer && _presses == 2;
         if (activated >= 0) ui.FocusNext(); // into the song's panel
 
         var selected = _selected >= 0 && _selected < _shown.Count ? _shown[_selected] : null;
         if (!ReferenceEquals(selected, _details) || !ReferenceEquals(seats, _seatsSeen) || !ReferenceEquals(App.Settings.Roster.Players, _playersSeen)) Select(selected, seats);
         Load(selected, active);
+        if (play && selected is not null && !_shell.Opening && _partNames.Length > 0) Open(selected, practice: false);
 
         ui.BeginPanel(new RectF(content.X + listWidth + 24, content.Y, content.W - listWidth - 24, content.H), frame: true);
         ui.BeginFocusGroup();
@@ -242,6 +246,9 @@ internal sealed class SongsScreen : IScreen
         var with = App.Settings.Machine.PlaysFingerstyle(key) ? 1 : 0;
         if (ui.Choice(T("songs.plucking"), ref with, _pluckings)) App.Settings.Set(App.Settings.Machine.WithFingerstyle(key, with == 1));
     }
+
+    /// <summary>Which press in a row the last one was (2: a double-click).</summary>
+    private int _presses;
 
     private void Open(LibraryEntry song, bool practice)
     {

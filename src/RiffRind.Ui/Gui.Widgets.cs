@@ -158,14 +158,18 @@ public sealed partial class Gui
 
     /// <summary>
     /// A button that is its icon: in a row of actions a square, else the place the layout gives. <paramref name="name"/>
-    /// says what it does (its id; what a screen reader or a tooltip would say). True in the frame it is activated.
+    /// is its id; <paramref name="tip"/> says in words what it does, shown when the pointer rests on it
+    /// (<see cref="Tip"/>). True in the frame it is activated.
     /// </summary>
-    public bool IconButton(Icon icon, ReadOnlySpan<char> name, bool danger = false) => IconButton(ReserveAction(Theme.RowHeight, danger), icon, name, danger);
+    public bool IconButton(Icon icon, ReadOnlySpan<char> name, bool danger = false, ReadOnlySpan<char> tip = default) =>
+        IconButton(ReserveAction(Theme.RowHeight, danger), icon, name, danger, tip);
 
     /// <summary>An icon button at <paramref name="rect"/>.</summary>
-    public bool IconButton(RectF rect, Icon icon, ReadOnlySpan<char> name, bool danger = false)
+    public bool IconButton(RectF rect, Icon icon, ReadOnlySpan<char> name, bool danger = false, ReadOnlySpan<char> tip = default)
     {
-        var i = Interact(Id(name), rect);
+        var id = Id(name);
+        var i = Interact(id, rect);
+        Tip(id, rect, tip);
         ControlBox(rect, i);
         var size = MathF.Min(IconButtonGlyph, MathF.Min(rect.W, rect.H) - 8);
         Icon(icon, new RectF(rect.CenterX - size / 2, rect.CenterY - size / 2, size, size), Disabled ? Theme.TextDisabled : danger ? Theme.Bad : Theme.Text);
@@ -177,19 +181,21 @@ public sealed partial class Gui
     /// <summary>
     /// The tools under a list of things the user owns, the same everywhere: add, copy, move up and down, and delete
     /// at the far end. <paramref name="shown"/> are the ones this list has, <paramref name="enabled"/> the ones that
-    /// apply to the chosen row now. Returns the one pressed (<see cref="ListTool.None"/>: none).
+    /// apply to the chosen row now. Returns the one pressed (<see cref="ListTool.None"/>: none). While the list
+    /// they belong to (<paramref name="list"/>, its id) has the focus, the Delete key is the delete tool.
     /// </summary>
-    public ListTool ListTools(ListTool shown, ListTool enabled)
+    public ListTool ListTools(ListTool shown, ListTool enabled, uint list = 0)
     {
         var pressed = ListTool.None;
+        if (list != 0 && _focus == list && !Disabled && (shown & enabled & ListTool.Delete) != 0 && Input.KeyPressed(Key.Delete, KeyMods.None)) pressed = ListTool.Delete;
         BeginActions();
-        Tool(ListTool.Add, Ui.Icon.Plus, "list.add");
-        Tool(ListTool.Copy, Ui.Icon.Copy, "list.copy");
-        Tool(ListTool.Edit, Ui.Icon.Pencil, "list.edit");
-        Tool(ListTool.Up, Ui.Icon.ChevronUp, "list.up");
-        Tool(ListTool.Down, Ui.Icon.ChevronDown, "list.down");
-        Tool(ListTool.Star, Ui.Icon.Star, "list.star");
-        Tool(ListTool.Delete, Ui.Icon.Trash2, "list.delete");
+        Tool(ListTool.Add, Ui.Icon.Plus, "ui.list.add");
+        Tool(ListTool.Copy, Ui.Icon.Copy, "ui.list.copy");
+        Tool(ListTool.Edit, Ui.Icon.Pencil, "ui.list.edit");
+        Tool(ListTool.Up, Ui.Icon.ChevronUp, "ui.list.up");
+        Tool(ListTool.Down, Ui.Icon.ChevronDown, "ui.list.down");
+        Tool(ListTool.Star, Ui.Icon.Star, "ui.list.star");
+        Tool(ListTool.Delete, Ui.Icon.Trash2, "ui.list.delete");
         EndActions();
         return pressed;
 
@@ -197,7 +203,7 @@ public sealed partial class Gui
         {
             if ((shown & tool) == 0) return;
             BeginDisabled((enabled & tool) == 0);
-            if (IconButton(icon, name, danger: tool == ListTool.Delete)) pressed = tool;
+            if (IconButton(icon, name, danger: tool == ListTool.Delete, tip: Strings[name])) pressed = tool;
             EndDisabled();
         }
     }
@@ -840,6 +846,53 @@ public sealed partial class Gui
         for (var i = 0; i < _toasts.Length; i++)
             if (_toasts[i].Left > 0) _toasts[write++] = _toasts[i];
         for (; write < _toasts.Length; write++) _toasts[write] = ("", ToastKind.Info, 0);
+    }
+
+    // ---- Tips ----------------------------------------------------------------------------------------------------
+
+    /// <summary>How long (s) the pointer rests on a thing before its tip shows.</summary>
+    public const float TipDelay = 0.5f;
+    private readonly char[] _tip = new char[96];
+    private int _tipLength;
+    private uint _tipOf;
+    private bool _tipSeen;
+    private float _tipTime;
+    private RectF _tipAt;
+
+    /// <summary>
+    /// Says in words what the thing at <paramref name="rect"/> does: shown beside it once the pointer has rested on
+    /// it for <see cref="TipDelay"/>, gone with a press or when the pointer leaves. For what has no words of its own
+    /// (an icon button); a disabled one has its tip too. Empty <paramref name="text"/>: no tip.
+    /// </summary>
+    public void Tip(uint id, RectF rect, ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty || Input.Device != NavDevice.Pointer || !Hit(rect)) return;
+        if (_tipOf != id) (_tipOf, _tipTime) = (id, 0);
+        if (Input.PointerDown) _tipTime = float.NegativeInfinity; // it was pressed: nothing to explain until the pointer comes again
+        _tipSeen = true;
+        _tipAt = rect;
+        _tipLength = Math.Min(text.Length, _tip.Length);
+        text[.._tipLength].CopyTo(_tip);
+    }
+
+    /// <summary>The tip that is showing ("" when none): for tests.</summary>
+    public ReadOnlySpan<char> ShownTip => _tipSeen && _tipTime >= TipDelay ? _tip.AsSpan(0, _tipLength) : default;
+
+    private void DrawTip()
+    {
+        if (!_tipSeen) { _tipOf = 0; return; }
+        _tipTime += _dt;
+        if (_tipTime < TipDelay) return;
+        var text = _tip.AsSpan(0, _tipLength);
+        const float pad = 10, gap = 6;
+        float w = TextWidth(text, TextStyle.Small) + 2 * pad, h = Theme.SmallSize * 2;
+        // Under the thing, centred on it; over it where there is no room below; never off the window.
+        var x = Math.Clamp(_tipAt.CenterX - w / 2, 4, Math.Max(4, Width - w - 4));
+        var y = _tipAt.Bottom + gap + h <= Height - 4 ? _tipAt.Bottom + gap : _tipAt.Y - gap - h;
+        var box = Px(new RectF(x, y, w, h));
+        Draw.Shadow(box, Theme.Shadow, Theme.Radius * Unit, blur: 10 * Unit, dy: 3 * Unit);
+        Draw.Rect(box, Theme.ControlActive, Theme.Radius * Unit);
+        TextIn(new RectF(x, y, w, h), text, Theme.Text, TextStyle.Small, Align.Center);
     }
 
     // ---- Hint bar ------------------------------------------------------------------------------------------------
