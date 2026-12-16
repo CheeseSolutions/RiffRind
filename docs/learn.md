@@ -206,7 +206,7 @@ Ids: **T** = theory, **P** = playing technique. ~"Try" is the hands-on part; "Li
 | T10.2 | Arpeggios | Triads and sevenths across the neck | Arpeggiate a progression | Arpeggiated sections (`Technique.Arpeggio`, handshapes) |
 | T10.3 | Chord tones | Landing on the 3rd of each chord; targeting | Improvise a target note per chord (judged: the note on the downbeat) | — |
 | T10.4 | One scale or the changes | When a pentatonic covers the song, when to follow the chords | Solo over a backing loop with both | Solos whose scale changes per chord |
-| T10.5 | Reading a whole song | Form (verse/chorus/bridge), key, progressions, scales: the song details explained | Analyse a song from the library with the app's labels hidden, then compare | Any song |
+| T10.5 | Reading a whole song | Form (verse/chorus/bridge), key, progressions, scales: the song page explained | Analyse a song from the library with the app's labels hidden, then compare | Any song |
 
 ### Playing technique
 
@@ -408,8 +408,14 @@ the chorus, in D", "12 pinch harmonics in the bridge". Confirm opens the song in
 section (its pickup run in front), at 80 % speed for a hard one, with the lesson's view forced on (§1). Leaving it
 comes back to the lesson.
 
-The Learn screen also uses the index for the lesson card's preview, and the song details could later list "what
-this song teaches" (the other direction, cheap once the index exists).
+The Learn screen also uses the index for the lesson card's preview.
+
+**The other direction** (built 2026-12-16): the song page lists what a song and its sections ask for, with the lessons.
+A `LinkQuery` names its `Subjects` (a technique, a chord kind, a scale, a progression) apart from its threshold: a lesson
+looks for a good example, a song needs the lesson for one palm mute. `LessonsAbout` reads the queries the other way
+round: the lesson about little else comes first, then the path's order; power chords count as the degrees they stand
+for. `SongLessons` (AppCore) picks the first one not done. A new lesson with links is found from the songs by itself;
+what has none is listed in `SongOutlineTests.What_has_no_lesson_is_known` (slap and pop).
 
 ## 8. How lessons are made
 

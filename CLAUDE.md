@@ -51,12 +51,14 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
 **The highway's look** is merged (`docs/highway-look.md`: light, materials, rounded gems and keys, verdict effects, "Notes glow"; the user: "Looks good"; leftovers under "Not done"; the GPU's time for a 4K highway with the hands is 33 to 45 ms, measured for the first time and not caused by it).
 **Cleanup 5** is merged (`work/milestones/cleanup-5.md` §6 lists what it left open). Hurricane's jerk at 43.4 s is fixed and seen by the user (`work/milestones/cleanup-5.md` has the trace and the numbers).
 
-**The fresh-eyes review** (`work/milestones/P4-fresh-eyes.md`, 2026-12-14): where the UI, the gestures and the assets fall short, in seven packages, all done as stacked pull requests (#23 to #29, each on the one before); what each left out is in its section, and nothing was clicked, played or heard: the list for that is the file's last section, "To check by hand".
+**The fresh-eyes review** (`work/milestones/P4-fresh-eyes.md`, 2026-12-14): where the UI, the gestures and the assets fall short, in seven packages, all merged (#23 to #29); what each left out is in its section. The user went through its list "To check by hand" (2026-12-16: "Almost all good"); "Amp + cab" by ear and a direction for the imagery are still open.
 
 **After the hand check** (`work/milestones/P5-song-page.md`, 2026-12-16): four packages from what the user found. 1 (a run
 has no seeking, the summary by section), 2 (the pause menu in two groups, nothing hidden), 3 (the song page,
-`SongOutline` + `SongPageScreen`) and 4 (from a song to its lessons, `LessonsAbout` + `SongLessons`) are built as
-stacked pull requests (#32 on); seen in stills only, each package's list to check by hand is in the file.
+`SongOutline` + `SongPageScreen`) and 4 (from a song to its lessons, `LessonsAbout` + `SongLessons`) are merged (#32 to
+#35); seen in stills only, each package's list to check by hand is in the file and unchecked.
+
+**Released:** 0.4.0 (2026-12-16) has everything above; what each release holds is in `CHANGELOG.md`.
 
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
 `NeckShape`, `StringForces`), `Songs` (`Song`, `Part`, `GuitarPart`/`GuitarNote`, `KeyboardPart`), `Charts`

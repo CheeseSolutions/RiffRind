@@ -24,7 +24,7 @@ when its licence page was read and its link is recorded here; nothing unverified
 | Pedal enclosures (generic) | the pedalboard | models as above, or code with textures | CC0 or CC-BY | to search |
 | Guitars, a bass, a keyboard (generic shapes) | Gear, profiles, setup | models as above | CC0 or CC-BY | to search; body shapes of real makers are a trade-dress risk |
 | Knobs, switches, jacks | pedals and amps | drawn in code (lines and arcs exist now) | ours | no asset needed |
-| Album art | Songs, song details, pause | the song files themselves (the user's own) | not ours to ship | to build (decoder) |
+| Album art | Songs, song page, pause | the song files themselves (the user's own) | not ours to ship | to build (decoder) |
 | Sounds for the menus (move, select) | navigation | Kenney UI audio | CC0 | to verify; the user has not asked for sounds |
 
 ## What the renderer needs for that look (not built)
