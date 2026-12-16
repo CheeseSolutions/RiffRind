@@ -72,6 +72,7 @@ internal static class AppWindow
         // Lesson texts as their lessons write them (taking Curriculum.English would build every lesson first: ~15 s).
         ui.Strings.Fallback = Learn.Curriculum.Words;
         UiAssets.Load(window.Renderer, ui);
+        if (UiAssets.Logo() is { } logo) window.Icon = logo;
         ui.Clipboard = new WindowClipboard();
         ui.Animate = !options.TakesPictures;
         var screens = new ScreenStack();

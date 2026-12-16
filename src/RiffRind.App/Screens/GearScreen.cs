@@ -62,7 +62,7 @@ internal sealed class GearScreen(ShellContext shell) : IScreen
         var below = theme.RowHeight + theme.Gap;
         if (gears.Count == 0)
         {
-            ui.Label(T("gear.none"), dim: true);
+            ui.Empty(Icon.Plug, T("gear.none"), T("gear.none.how"));
             ui.Space(Math.Max(0, ui.Remaining - below));
             ui.FocusByDefault();
         }

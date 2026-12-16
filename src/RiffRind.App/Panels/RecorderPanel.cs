@@ -114,7 +114,7 @@ internal sealed class RecorderPanel
         ui.EndDisabled();
         if (_names.Length == 0)
         {
-            ui.Paragraph(T("record.takes.none"), dim: true);
+            ui.Empty(Icon.Mic, T("record.takes.none"), T("record.takes.none.how"));
         }
         else
         {

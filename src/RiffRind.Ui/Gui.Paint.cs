@@ -135,6 +135,9 @@ public sealed partial class Gui
     /// The main menu's header: the app's name on the amp's control panel, a strip across the top. As
     /// <see cref="PageHeader"/>: <see cref="Page"/> is below it afterwards; returns the strip's right part.
     /// </summary>
+    /// <summary>The banner's logo: its side as a multiple of the title's type size.</summary>
+    private const float BannerLogo = 1.5f;
+
     public RectF Banner(ReadOnlySpan<char> name)
     {
         var margin = MenuMargin;
@@ -146,9 +149,17 @@ public sealed partial class Gui
         Draw.Rect(r with { Y = r.Bottom - rule, H = rule }, Theme.Bar);
         var px = MathF.Round(Theme.TitleSize * 1.15f * Unit);
         var look = Theme.Look(TextStyle.Title) with { Tracking = Theme.DisplayTracking * 2 };
-        Set(name, MathF.Round(margin * Unit), TextTop(r.CenterY - rule / 2, px, look), px, Theme.PanelText, look);
+        // The logo before the name, as high as the name's capitals and a little more.
+        var nameAt = margin;
+        if (Logo.IsValid)
+        {
+            var side = MathF.Round(Theme.TitleSize * BannerLogo);
+            Draw.Image(Logo, Px(new RectF(margin, (band.H - 3 - side) / 2, side, side)), DrawList.NoTint);
+            nameAt += side + Theme.Gap * 2;
+        }
+        Set(name, MathF.Round(nameAt * Unit), TextTop(r.CenterY - rule / 2, px, look), px, Theme.PanelText, look);
         _headerHeight = band.H;
-        var x = margin + Measure(name, px, look) / Unit + margin;
+        var x = nameAt + Measure(name, px, look) / Unit + margin;
         var free = CaptionButtons(band with { H = band.H - 3 }, onPanel: true);
         // (Its right part ends where the page's body does, or where the window's buttons begin.)
         return new RectF(x, band.Y, Math.Max(0, Math.Min(free, Width - Theme.PageMargin) - x), band.H - 3);

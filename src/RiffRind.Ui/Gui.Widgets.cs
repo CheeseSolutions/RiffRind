@@ -51,6 +51,29 @@ public sealed partial class Gui
         Wrap(text, width, style, line, rect, Disabled ? Theme.TextDisabled : dim ? Theme.TextDim : Theme.Text);
     }
 
+    /// <summary>An empty place's tile and how far its words stand from it.</summary>
+    private const float EmptyTile = 56, EmptyGap = 16;
+
+    /// <summary>
+    /// What stands where a list or a page has nothing yet: an icon on a tile, what is missing as a heading, and how
+    /// to get some in dim words beside it. The deed itself is the screen's own button, named in the words.
+    /// </summary>
+    public void Empty(Icon icon, ReadOnlySpan<char> title, ReadOnlySpan<char> text)
+    {
+        var line = Theme.BodySize * 1.45f;
+        var heading = Theme.HeadingSize * 1.5f;
+        var width = Math.Max(0, Current.Area.W - EmptyTile - EmptyGap);
+        var words = Wrap(text, width, TextStyle.Body, line, default, default);
+        var rect = Reserve(Math.Max(EmptyTile, heading + words) + Theme.Gap);
+        var tile = new RectF(rect.X, rect.Y, EmptyTile, EmptyTile);
+        Draw.Rect(Px(tile), Theme.Control, Theme.Radius * Unit);
+        Draw.Border(Px(tile), Theme.Border, Line, Theme.Radius * Unit);
+        Icon(icon, tile.Inset(14, 14), Theme.TextDim);
+        var x = tile.Right + EmptyGap;
+        TextIn(new RectF(x, rect.Y, width, heading), title, Theme.Text, TextStyle.Heading);
+        Wrap(text, width, TextStyle.Body, line, new RectF(x, rect.Y + heading, width, words), Theme.TextDim);
+    }
+
     /// <summary>How tall <see cref="Paragraph"/> makes <paramref name="text"/> in a column <paramref name="width"/> units wide.</summary>
     public float ParagraphHeight(ReadOnlySpan<char> text, float width, TextStyle style = TextStyle.Body) =>
         Wrap(text, width, style, Theme.Size(style) * 1.45f, default, default);

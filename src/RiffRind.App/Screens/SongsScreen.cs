@@ -358,11 +358,13 @@ internal sealed class SongsScreen : IScreen
         _factParts = entry.Parts.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
     }
 
+    private string? _none;
+
     private void DrawEmpty(Gui ui)
     {
-        if (_shell.Songs.Count > 0) { ui.Label(T("songs.nomatch"), dim: true); return; }
-        ui.Label(T("songs.none"), dim: true);
-        ui.Label(AppPaths.DefaultSongsFolder);
+        ui.Space(ui.Theme.Gap);
+        if (_shell.Songs.Count > 0) ui.Empty(Icon.Search, T("songs.nomatch"), T("songs.nomatch.how"));
+        else ui.Empty(Icon.Music, T("songs.none"), _none ??= T("songs.none.how", ("folder", AppPaths.DefaultSongsFolder)));
     }
 
     private void DrawCount(Gui ui, RectF rect)

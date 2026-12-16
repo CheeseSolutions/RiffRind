@@ -13,6 +13,8 @@ public sealed class GuitarSupport : InstrumentSupport
     public override RiffRind.Learn.LessonContext LessonContext(SettingsStore settings, int player) => Lessons.GuitarContextOf(settings, player);
 
     public override bool ListenedTo => true;
+    /// <summary>The demo of every technique, so the first look at the songs has one to play.</summary>
+    public override void AddSongs(SongLibrary library) => library.AddBuiltIn("guitar-demo", () => Charts.Guitar.DemoChart.Build());
     public override InstrumentKind Kind => InstrumentKind.Guitar;
 
     public override Gear NewGear(Instrument instrument) =>

@@ -185,3 +185,27 @@ format, tests.
 **Not checked:** nothing clicked; the hands figure on a bass, left-handed, and with the hands switched off in the
 profile (the figure forces them on); the calibration and the latency tests run from their new rows; the set-up
 check's rows with real measurements.
+
+## Package 4: the first run (branch `fresh-eyes-4`)
+
+**Done**
+- **The logo** is in the main menu's banner and is the window's icon at run time (`assets/ui/logo.png`, drawn from
+  `packaging/icon/icon.svg` by `scripts/logo.sh`; `GameWindow.Icon`). Wayland takes the icon from the desktop file
+  and ignores the window's, so this shows on X11, on Windows and in a run from the build folder.
+- **A guitar demo song** is in the library ("RiffRind demo", every technique in 86 seconds): `GuitarSupport.AddSongs`,
+  the way the keyboard's demo got there. A guitarist's first Songs screen has something to play.
+- **"Amp + cab" sounds as it comes:** the built-in amp (Crunch) into the built-in cabinet, instead of two empty
+  slots that wait for files which don't ship. (The decision the plan left open: the built-in sims, no file shipped.)
+- **Empty places** have one look (`Gui.Empty`: an icon on a tile, what is missing, how to get some): no songs, no
+  song matches, no instruments, no takes.
+
+**Left out, with the reason**
+- The pedalboard's empty line ("No pedals yet") stays a line: it sits on the board's cable, where a tile would hide
+  the "+" it points at.
+- The hints that assume a Real Tone Cable: package 5 (words).
+- A bass's own demo: the demo is offered by the kind of instrument, and a bass plays what fits its four strings.
+
+**Checked:** stills of the main menu (logo), the Songs screen with the demo, "Amp + cab" in the Studio, the recorder
+without takes; build, format, tests.
+**Not checked:** the window's icon (no still shows it); the demo played; "Amp + cab" heard; the empty Songs and Gear
+pages (this machine has songs and a cable: only the takes' empty place was seen).

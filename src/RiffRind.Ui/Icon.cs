@@ -37,6 +37,9 @@ public static class IconAtlas
 
     public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "assets", "ui", File);
 
+    /// <summary>The app's logo in colour (assets/ui/logo.png, drawn by scripts/logo.sh from the master icon): the main menu's and the window's.</summary>
+    public static string LogoPath => Path.Combine(AppContext.BaseDirectory, "assets", "ui", "logo.png");
+
     /// <summary>How many rows the picture has for all of <see cref="Icon"/>.</summary>
     /// (Worked out once: <see cref="CellOf"/> is called for every icon drawn, and a frame must not allocate.)
     public static int Rows { get; } = (Enum.GetValues<Icon>().Length - 1 + Columns - 1) / Columns;
