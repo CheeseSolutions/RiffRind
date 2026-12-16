@@ -1,6 +1,7 @@
 # P5: playing for real, the pause menu, a song page that teaches
 
-Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. Packages 1 to 3 are built; 4 is not.
+Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. All four packages are
+merged (#32 to #35) and released in 0.4.0; their lists to check by hand are open.
 
 What the user said, in short:
 1. Song details is a parameter dump. Sections should be a real list, open practice, and lead to lessons.

@@ -192,3 +192,6 @@ the chosen one's chords in the song's own shapes, progression, scales and techni
 Package 4: the song page leads to the lessons: what the song and each section ask for (chord kinds, progressions,
 scales, techniques), each with the first lesson about it not done yet, by the lessons' own links read the other way
 round; chords open in the Reference. Seen in stills only.
+**0.4.0 released** (2026-12-16, at the user's request): the fresh-eyes packages (#23 to #29), the scale outlines on their
+strings (#30) and the four packages above (#32 to #35). The user had checked the fresh-eyes packages by hand; the four
+after them went out seen in stills only, and Windows audio is still unverified on a real machine.

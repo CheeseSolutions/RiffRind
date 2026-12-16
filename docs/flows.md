@@ -86,7 +86,7 @@ At the end: the share of notes hit, the facts, the sections coloured by how they
 
 Choosing another window pauses the song (Settings → Display, on by default).
 
-Pause: resume, restart, practice from here, song volume, tones, record, tuner, about the song, leave; the position only
+Pause: resume, restart, practice from here, song volume, tones, record, tuner, the song page, leave; the position only
 where seeking is allowed.
 
 ### Practice mode
@@ -108,6 +108,21 @@ stays inside the stretch; only choosing another stretch moves the song.
 - **Progress**: what each profile played is kept per song part and per section (best, last, how often;
   `progress/<profile>.json`). The song's panel shows the part's best and last; the section list in practice shows
   each section's best, which is where the weak spots are. Techniques are not kept yet.
+
+### The song page
+
+A song from the inside, one part at a time ("Sections, chords, techniques" in the song's panel, and in the pause menu).
+The panel is for choosing and starting a song, the page for looking into one (user's decision, 2026-12-16).
+
+- **Left**: "The whole song", then its sections, each with what it is about and the player's best. From the pause menu
+  the page opens on the section the song is in.
+- **Right**, for the chosen one: the chords in the shapes the song plays, the progression, and **what it asks of you**:
+  its chord kinds, progressions, scales and techniques, each with the first lesson about it that isn't done yet (a tick
+  when all are). For the whole song, what isn't learned comes first.
+- A chord's box opens the Reference on that chord; a scale without a lesson opens it on that scale.
+- **Practice this** opens practice on the section, **Listen** plays it. In a run, both practice and a lesson leave the
+  song; a lesson asks first.
+- Lessons are the first player's, and only for a part of their own kind of instrument.
 
 ## Studio
 

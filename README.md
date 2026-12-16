@@ -27,6 +27,8 @@ fingering. *Formerly Fretbuzz.*
 - **Songs:** imports Guitar Pro 3–7, MusicXML, MIDI, Rock Band 3 Pro Guitar/Bass and Rocksmith 2014 songs (Rocksmith
   decryption keys are yours to provide; none ship with RiffRind).
 - **Play along:** note detection with a wait mode, practice loops and slow-down, scoring, and a recorder.
+- **Songs from the inside:** each song's sections with their chords, progression, scales and techniques, and the lesson
+  for each of them.
 - **Learn:** over 130 lessons, music theory labels, and ghost hands that animate the fretting and picking hands (and both
   hands on a keyboard, with sheet music on a grand staff).
 - **Instruments are data:** 4–8 strings, bass, any tuning, left-handed views.

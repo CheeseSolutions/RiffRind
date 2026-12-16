@@ -25,16 +25,15 @@ the song details. Branch `theory-labels`.
   from a quarter of a second before its first note, and its name under the section heading ("Am arpeggio"). Data:
   `ChartTheory.Arpeggios`/`ArpeggioPositions`/`ArpeggioNames`, from `Game.Arpeggios.Find` (the chart's arpeggio
   handshapes, or runs found in the notes, see docs/ghost-hands.md, last section). Same switch as the scale positions.
-- **Song details** (song list → Details, pause → About this song): the key and where sections leave it, and per
-  part and section its chord progression ("E5 G5 A5 C5 D5 (i5 III5 iv5 VI5 VII5) ×4"; "×4+" when the last round
-  stops early; longer than 12 chords is cut with "…") and the scales played. A section listed already with the
-  same name and content isn't repeated.
+- **The song page** ("Sections, chords, techniques" in the song list and the pause menu; `docs/flows.md`): per part the
+  key, and per section its key, its chord progression ("E5 G5 A5 C5 D5 (i5 III5 iv5 VI5 VII5) ×4"; "×4+" when the last round
+  stops early; longer than 12 chords is cut with "…") and the scales played, with their lessons.
 - **Profiles → Music theory:** Off / Chord names and keys / Names, keys and degrees (default, `ViewSettings.Theory`).
   Off hides the chord names too (they used to be always on).
 
 ## How it is worked out
 
-All of it is computed once per part in `ChartTheory` (`ChartData.Theory`; the details screen builds it alone):
+All of it is computed once per part in `ChartTheory` (`ChartData.Theory`; the song page builds it alone, `SongOutline`):
 `ChordNames`, `ChordNumerals`, `SectionKeys`, `SectionTitles`, `KeyChanges`, `Phrases`, `Progressions`.
 Nothing allocates per frame.
 
@@ -69,7 +68,7 @@ Nothing allocates per frame.
   the key's tonic, + 0.5 for a minor scale in a major key or the other way. At least 4 distinct notes.
 
 `tools/RiffRind.Takes --theory <song file> [--progressions]` lists the song's key, each section's, and every part's chord changes
-as the views show them, its scales (~) and with `--progressions` the details screen's progressions.
+as the views show them, its scales (~) and with `--progressions` the song page's progressions.
 
 ## Checked
 
@@ -83,6 +82,6 @@ Unit tests (`RiffRind.Music.Tests/TheoryTests`, `RiffRind.Game.Tests/SongKeysTes
 
 ## Open
 
-- The player can't correct a key yet (planned: kept in `<chart>.riffrind.json`, set from the song details).
+- The player can't correct a key yet (planned: kept in `<chart>.riffrind.json`, set from the song page).
 - Scale positions: checked by the user (2026-11-26).
 - Checked by the user in the game (2026-11-26): "look ok".
