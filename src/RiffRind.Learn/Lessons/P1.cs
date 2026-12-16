@@ -7,12 +7,20 @@ namespace RiffRind.Learn.Lessons;
 internal static class P1
 {
     private static readonly LessonView Hands = new() { Theory = false, GhostHands = true, FretNumbers = true };
+    /// <summary>When the hands figures of the first lesson are taken, in seconds after the first note (at 70 bpm: on its
+    /// third note; with the fourth finger down).</summary>
+    private const double PickAt = 2 * 60.0 / 70, NeckAt = 3.4 * 60.0 / 70;
 
     public static IReadOnlyList<Step> Holding(LessonBuilder b)
     {
         var chart = b.Guitar.Chart(70);
         for (var beat = 0; beat < 8; beat++) chart.Note(beat, 0, 0, 1, stroke: Stroke.Down);
         var exercise = b.Exercise(chart, Hands);
+        // What the words describe, as the ghost hands show it: the pick in the hand as it strikes, and a hand on the
+        // neck with a finger to a fret.
+        var grip = b.Guitar.Chart(70);
+        for (var k = 0; k < 4; k++) grip.Note(k, 2, 5 + k, 1, finger: k + 1);
+        var onNeck = b.Exercise(grip, Hands);
         return
         [
             b.Read("sit", "Sitting with the {instrument}",
@@ -23,15 +31,17 @@ internal static class P1
                 ? b.Read("pick.bass", "Picking or plucking",
                     "On a bass you can play with a pick or pluck with two fingers, the index and middle finger taking turns. Either works " +
                     "in these lessons.\n\n" +
-                    "With a pick: hold it between the side of your bent index finger and your thumb, only its tip showing.")
+                    "With a pick: hold it between the side of your bent index finger and your thumb, only its tip showing.",
+                    LessonBuilder.HandsAt(exercise, PickAt))
                 : b.Read("pick", "Holding the pick",
                     "Hold the pick between the side of your bent index finger and the pad of your thumb, with only its tip showing.\n\n" +
                     "Grip it just firmly enough that it doesn't turn when it strikes a string. A tight grip tires the hand and makes the " +
-                    "sound hard."),
+                    "sound hard.", LessonBuilder.HandsAt(exercise, PickAt)),
             b.Read("neck", "The fretting hand",
                 "Your other hand's thumb rests behind the neck, about behind your middle finger. That lets the fingers arch over the " +
                 "strings and press with their tips.\n\n" +
-                "Don't squeeze the neck between thumb and fingers: the fingers do the pressing, the thumb only steadies."),
+                "Don't squeeze the neck between thumb and fingers: the fingers do the pressing, the thumb only steadies.",
+                LessonBuilder.HandsAt(onNeck, NeckAt)),
             b.Watch("watch", "Watch the hands",
                 "The ghost hands show the movement: the picking hand strikes the open {low} string on every beat, with a small move " +
                 "from the wrist, not the whole arm.", exercise),

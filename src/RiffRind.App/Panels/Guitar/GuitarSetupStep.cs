@@ -60,7 +60,14 @@ internal sealed class GuitarSetupStep : ISetupStep
                 ui.Space(4);
                 if (!App.Engine.IsRunning) { Note(ui, _shell.T(_alone ? "setup.needsaudio.settings" : "setup.needsaudio"), ui.Theme.Warn); return; }
                 if (_guitar.Seat >= App.Settings.Roster.Seats.Count) { Note(ui, _shell.T("seats.none.how"), ui.Theme.Warn); return; }
-                if (ui.Button(_shell.T("setup.guitar.start")))
+                // How this guitar stands, and the deed beside it.
+                var measured = App.Settings.Roster.GearOf(_guitar.Seat)?.Guitar.Calibration is not null;
+                ui.BeginGroup(_shell.T("setup.guitar.group"));
+                ui.InfoRow(_shell.T("setup.guitar.state"), _shell.T(measured ? "setup.guitar.state.done" : "setup.guitar.state.none"), measured ? ui.Theme.Good : ui.Theme.TextDim);
+                ui.FocusByDefault();
+                var start = ui.ActionRow(_shell.T("setup.guitar.what"), _shell.T(measured ? "setup.guitar.again" : "setup.guitar.start"));
+                ui.EndGroup();
+                if (start)
                 {
                     _pickOf = (-1, GuitarCalibrationStep.Idle);
                     run.Start(_guitarName.ToString());

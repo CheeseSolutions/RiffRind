@@ -260,6 +260,12 @@ public abstract record Figure(Song? Sound)
     public IReadOnlyList<double>? MarkTimes { get; init; }
 }
 
+/// <summary>
+/// The hands at one moment of a chart, as the highway draws them (the ghost hands, forced on whatever the profile
+/// says): what a posture or a grip looks like, beside the words that describe it. <see cref="At"/>: chart seconds.
+/// </summary>
+public sealed record HandsFigure(Song Song, LessonView View, double At) : Figure((Song?)null);
+
 /// <summary>Root: gold. Answer: a quiz's answer, white, so it stands apart from the question's notes.</summary>
 public enum DotKind { Note, Root, Dim, Answer }
 

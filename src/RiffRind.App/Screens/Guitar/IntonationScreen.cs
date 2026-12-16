@@ -20,7 +20,7 @@ internal sealed class IntonationScreen : IScreen
     private readonly IntonationCheck _check;
     private readonly Tuning _tuning;
     private readonly string _title;
-    private readonly string[] _rows, _names;
+    private readonly string[] _rows, _labels, _names;
     private string _prompt = "";
 
     public IntonationScreen(ShellContext shell, int seat)
@@ -31,6 +31,7 @@ internal sealed class IntonationScreen : IScreen
         _tuning = _check.Tuning;
         _title = seat < settings.Roster.Seats.Count ? shell.T("intonation.title.of", ("gear", settings.Roster.Seats[seat].Gear.Name)) : shell.T("intonation.title");
         _rows = new string[_tuning.StringCount];
+        _labels = new string[_tuning.StringCount];
         _names = [.. _tuning.Strings.Select(m => Notes.Name(m, _tuning.PrefersFlats, signs: true))];
         Describe();
     }
@@ -48,9 +49,10 @@ internal sealed class IntonationScreen : IScreen
         {
             var name = StringName(i);
             var verdict = _check.Verdict(i);
-            _rows[i] = double.IsNaN(_check.Open(i)) ? $"{name}:  –"
-                : verdict == Intonation.Unmeasured ? T("intonation.open", ("string", name), ("cents", _check.Open(i)))
-                : $"{name}:  {_check.Offset(i):+0.0;-0.0;0.0} cents  ·  {T(verdict switch { Intonation.Fine => "intonation.fine", Intonation.Sharp => "intonation.sharp", _ => "intonation.flat" })}";
+            _labels[i] = name;
+            _rows[i] = double.IsNaN(_check.Open(i)) ? T("intonation.none")
+                : verdict == Intonation.Unmeasured ? T("intonation.open", ("cents", _check.Open(i)))
+                : T(verdict switch { Intonation.Fine => "intonation.fine", Intonation.Sharp => "intonation.sharp", _ => "intonation.flat" }, ("cents", _check.Offset(i)));
         }
         _prompt = Done ? T("intonation.done") : $"{StringName(_check.String)}: {T(_check.AtTwelfth ? "intonation.play.12" : "intonation.play.open")}";
     }
@@ -70,14 +72,16 @@ internal sealed class IntonationScreen : IScreen
         ui.Space(8);
         DrawGuitar(ui);
         ui.Space(8);
+        // The strings as a table: each with how it stands, the one being measured in the accent's colour.
+        ui.BeginGroup(T("intonation.results"));
         for (var i = _tuning.StringCount - 1; i >= 0; i--)
         {
             var verdict = _check.Verdict(i);
-            ui.TextIn(ui.Reserve(theme.BodySize * 1.6f), _rows[i], i == _check.String ? theme.Accent : verdict == Intonation.Unmeasured ? theme.TextDim : verdict == Intonation.Fine ? theme.Good : theme.Warn);
+            ui.InfoRow(_labels[i], _rows[i], i == _check.String && !Done ? theme.Accent : verdict == Intonation.Unmeasured ? theme.TextDim : verdict == Intonation.Fine ? theme.Good : theme.Warn);
         }
-        ui.Space(8);
+        ui.EndGroup();
         ui.FocusByDefault();
-        ui.BeginRow([0, 0, 0]);
+        ui.BeginActions();
         ui.BeginDisabled(Done);
         if (ui.Button(T("intonation.skip")))
         {
@@ -90,8 +94,8 @@ internal sealed class IntonationScreen : IScreen
             _check.Again();
             Describe();
         }
-        var leave = ui.Button(T("intonation.leave"));
-        ui.EndRow();
+        var leave = ui.Button(T("intonation.leave"), primary: Done);
+        ui.EndActions();
         ui.EndPanel();
         ui.HintBar(NavHints.List);
         if (leave || (active && ui.Back())) _shell.Screens.Pop();

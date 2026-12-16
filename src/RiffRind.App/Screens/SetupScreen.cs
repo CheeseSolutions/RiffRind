@@ -200,12 +200,16 @@ internal sealed class SetupScreen : IScreen
             ui.Space(4);
             if (!Running) { Note(ui, _shell.T(_only is null ? "setup.needsaudio" : "setup.needsaudio.settings"), ui.Theme.Warn); return; }
             var with = App.Settings.Machine.CalibrateWithGuitar && App.Settings.Roster.Seats.Count > 0 ? 0 : 1;
+            // The tests in their order, each a row with its deed; then the numbers by hand.
+            ui.BeginGroup(_shell.T("setup.latency.measure"));
             ui.BeginDisabled(App.Settings.Roster.Seats.Count == 0);
             if (ui.Choice(_shell.T("setup.latency.with"), ref with, _tapWith)) _audio.Now(App.Settings.Machine with { CalibrateWithGuitar = with == 0 });
             ui.EndDisabled();
-            if (ui.Button(_shell.T("setup.latency.audio"))) StartTest(LatencyTest.Audio);
-            if (ui.Button(_shell.T("setup.latency.video"))) StartTest(LatencyTest.Video);
-            if (ui.Button(_shell.T("setup.latency.check"))) StartTest(LatencyTest.Check);
+            var run = _shell.T("setup.latency.run");
+            if (ui.ActionRow(_shell.T("setup.latency.audio"), run)) StartTest(LatencyTest.Audio);
+            if (ui.ActionRow(_shell.T("setup.latency.video"), run)) StartTest(LatencyTest.Video);
+            if (ui.ActionRow(_shell.T("setup.latency.check"), run)) StartTest(LatencyTest.Check);
+            ui.EndGroup();
 
             if (_latency.Result is { } r)
             {
@@ -227,15 +231,17 @@ internal sealed class SetupScreen : IScreen
                 _offsets = _shell.T("setup.latency.now", ("sound", av.AudioMs), ("picture", av.VideoMs))
                     + " · " + _shell.T("setup.latency.reported", ("ms", reported));
             }
-            ui.Label(_offsets, TextStyle.Small, dim: true);
             // By hand, for fine-tuning after the check.
+            ui.BeginGroup(_shell.T("setup.latency.byhand"));
             float audio = av.AudioMs, video = av.VideoMs;
             var edited = ui.Slider(_shell.T("setup.latency.sound.ms"), ref audio, -100, 400, 1, "0", " ms");
             edited |= ui.Slider(_shell.T("setup.latency.picture.ms"), ref video, -100, 300, 1, "0", " ms");
             if (edited) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets { AudioMs = audio, VideoMs = video, MeasuredBy = OffsetSource.ByHand }));
             ui.BeginDisabled(av.AudioMs == 0 && av.VideoMs == 0);
-            if (ui.Button(_shell.T("setup.latency.reset"))) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets()));
+            if (ui.ActionRow(_shell.T("setup.latency.reset.label"), _shell.T("setup.latency.reset"))) _audio.Now(App.Settings.Machine.WithAv(new AvOffsets()));
             ui.EndDisabled();
+            ui.Note(_offsets);
+            ui.EndGroup();
             return;
         }
 
