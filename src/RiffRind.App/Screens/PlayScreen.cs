@@ -43,7 +43,7 @@ internal sealed class PlayScreen : IScreen
     private readonly Player[] _players;
     private readonly string _title;
     /// <summary>The keys of this screen, as the bar writes them (it has no hint bar: the picture takes the height).</summary>
-    private readonly (string Key, string Text)[] _keys;
+    private readonly (string Key, string Text)[] _keys, _keysSeek;
     private string _toneLine = "", _toneOf = "\0";
     /// <summary>The song being played: what happens in it is decided there.</summary>
     private readonly PlayRun _run;
@@ -76,7 +76,8 @@ internal sealed class PlayScreen : IScreen
         _forcedOf = new Profile?[_players.Length];
         _forcedShown = new Profile?[_players.Length];
         _title = entry is null ? "" : ShellContext.TitleOf(entry);
-        _keys = practice
+        _keys = [("Esc", "play.key.pause"), ("V", "play.key.view")];
+        _keysSeek = practice
             ? [("Esc", "play.key.pause"), ("Left / Right", "play.key.step"), ("V", "play.key.view"), ("- / +", "play.hint.speed")]
             : [("Esc", "play.key.pause"), ("Left / Right", "play.key.step"), ("V", "play.key.view")];
     }
@@ -106,6 +107,8 @@ internal sealed class PlayScreen : IScreen
         return _forcedShown[k]!;
     }
     public Practice? Practice => _practice;
+    /// <summary>The song being played.</summary>
+    public PlayRun Run => _run;
 
     public void Enter()
     {
@@ -163,7 +166,7 @@ internal sealed class PlayScreen : IScreen
             return;
         }
         _first = false;
-        // A step back or on; in practice it stays inside the stretch that repeats.
+        // A step back or on, where the run lets the player move (PlayRun.CanSeek); in practice inside the stretch that repeats.
         if (ui.Input.Take(NavAction.Left)) _run.Step(-1);
         if (ui.Input.Take(NavAction.Right)) _run.Step(1);
         if (ui.Input.KeyPressed(Key.V))
@@ -181,13 +184,13 @@ internal sealed class PlayScreen : IScreen
         if (ui.Input.KeyPressed(Key.Minus)) _run.StepSpeed(-1);
         if (ui.Input.KeyPressed(Key.Equals)) _run.StepSpeed(1);
         // The pointer: a click on the bar goes to that place in the song, a click on the views pauses; so does
-        // choosing another window (the song doesn't play on unseen).
+        // choosing another window, unless the settings say otherwise (the song doesn't play on unseen).
         var seekBand = new RectF(0, BarHeight - SeekReach, ui.Width, SeekReach);
-        _overSeek = ui.Input.Device == NavDevice.Pointer && ui.Pointed(seekBand);
+        _overSeek = _run.CanSeek && ui.Input.Device == NavDevice.Pointer && ui.Pointed(seekBand);
         var clicked = ui.Input.PointerPressed && ui.Pointed(area);
         // (In practice the jump stays in the stretch that repeats.)
-        if (_overSeek && ui.Input.PointerPressed && session.Duration > 0) session.Seek(ui.Pointer.X / ui.Width * session.Duration);
-        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || clicked || ui.Input.FocusLost || frame.Ended)
+        if (_overSeek && ui.Input.PointerPressed && session.Duration > 0) _run.Seek(ui.Pointer.X / ui.Width * session.Duration);
+        if (ui.Back() || ui.Input.Take(NavAction.Confirm) || clicked || (ui.Input.FocusLost && app.Settings.Machine.PauseOnFocusLoss) || frame.Ended)
         {
             _run.Pause();
             _shell.Screens.Push(new PauseScreen(_shell, this, frame.Ended));
@@ -275,7 +278,7 @@ internal sealed class PlayScreen : IScreen
         double position = Math.Max(0, session.AudioTime), duration = session.Duration;
         text.TryWrite($"{new ClockTime(position)} / {new ClockTime(duration)}", out var n);
         ui.TextIn(new RectF(inner.Right - 160, inner.Y + 4, 160, 26), text[..n], theme.Text, TextStyle.Body, Align.Right);
-        ui.KeyHints(new RectF(inner.Right - 620, inner.Y + 27, 620, 18), _keys);
+        ui.KeyHints(new RectF(inner.Right - 620, inner.Y + 27, 620, 18), _run.CanSeek ? _keysSeek : _keys);
 
         var middle = new RectF(inner.X + third * 1.4f, inner.Y, inner.W - third * 1.4f - 170, 30);
         if (!session.EngineRunning && session.HasAudio)

@@ -115,56 +115,34 @@ public sealed class ProgressStore(AppPaths paths)
     /// </summary>
     public bool Record(string profileId, string partKey, Song song, NoteResults results, DateTime now)
     {
-        var chart = results.Chart;
-        var notes = chart.Sounds;
-        var state = results.State;
-        int judged = 0, hits = 0;
-        var sections = song.SectionsOf(chart.Part);
-        var sectionJudged = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
-        var sectionHits = sections.Count <= 256 ? stackalloc int[sections.Count] : new int[sections.Count];
-        sectionJudged.Clear();
-        sectionHits.Clear();
-        var at = 0;
-        for (var i = 0; i < notes.Length; i++)
-        {
-            if (state[i] == NoteState.Pending) continue;
-            judged++;
-            var hit = state[i] == NoteState.Hit;
-            if (hit) hits++;
-            while (at < sections.Count - 1 && notes[i].Time >= sections[at].End) at++;
-            if (at < sections.Count && notes[i].Time >= sections[at].Start && notes[i].Time < sections[at].End)
-            {
-                sectionJudged[at]++;
-                if (hit) sectionHits[at]++;
-            }
-        }
-        if (judged < MinNotes) return false;
+        var notes = results.Chart.Sounds;
+        var all = results.Score();
+        if (all.Judged < MinNotes) return false;
 
-        var all = Of(profileId);
-        var part = all.Parts.GetValueOrDefault(partKey) ?? new PartProgress();
+        var profile = Of(profileId);
+        var part = profile.Parts.GetValueOrDefault(partKey) ?? new PartProgress();
         var recorded = false;
-        for (var s = 0; s < sections.Count; s++)
+        foreach (var section in SectionResult.Of(song, results))
         {
-            if (sectionJudged[s] < MinNotes) continue;
-            var accuracy = (double)sectionHits[s] / sectionJudged[s];
-            var key = SectionKey(sections[s]);
+            if (!section.Counts) continue;
+            var accuracy = section.Score.Accuracy;
+            var key = SectionKey(section.Section);
             var before = part.Sections.GetValueOrDefault(key);
             part.Sections[key] = new SectionProgress(Math.Max(before?.Best ?? 0, accuracy), accuracy, (before?.Rounds ?? 0) + 1);
             recorded = true;
         }
-        if (judged >= notes.Length * PlayedShare)
+        if (all.Judged >= notes.Length * PlayedShare)
         {
-            var accuracy = (double)hits / judged;
             part.Plays++;
-            part.Last = accuracy;
-            part.Best = Math.Max(part.Best, accuracy);
+            part.Last = all.Accuracy;
+            part.Best = Math.Max(part.Best, all.Accuracy);
             recorded = true;
         }
         if (!recorded) return false;
         part.LastPlayed = now;
-        all.Parts[partKey] = part;
+        profile.Parts[partKey] = part;
         Version++;
-        Save(profileId, all);
+        Save(profileId, profile);
         return true;
     }
 

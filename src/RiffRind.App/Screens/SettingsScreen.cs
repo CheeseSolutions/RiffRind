@@ -94,6 +94,8 @@ internal sealed class SettingsScreen : IScreen
         if (ui.Choice(T("settings.scale"), ref scale, ScaleNames)) Now(Stored with { UiScale = Scales[scale] });
         var fullscreen = m.Fullscreen;
         if (ui.Toggle(T("settings.fullscreen"), ref fullscreen)) Now(Stored with { Fullscreen = fullscreen });
+        var pause = m.PauseOnFocusLoss;
+        if (ui.Toggle(T("settings.pauseonfocusloss"), ref pause)) Now(Stored with { PauseOnFocusLoss = pause });
         var scheme = (int)m.ColorScheme;
         if (ui.Choice(T("settings.colors"), ref scheme, _schemes)) Now(Stored with { ColorScheme = (ColorScheme)scheme });
         DrawTheme(ui, m);

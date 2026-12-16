@@ -145,6 +145,68 @@ public sealed class AnyInstrumentTests
         Assert.Equal([NoteState.Hit, NoteState.Miss, NoteState.Hit, NoteState.Hit], results.State);
     }
 
+    /// <summary>Says whether a group was hit only a while after it sounded, as listening does, and forgets what it waits for when cleared.</summary>
+    private sealed class SlowJudge : INoteJudge
+    {
+        private readonly List<(int Group, int Size, long At)> _expected = [];
+        public const long DelayNs = 120_000_000;
+        public bool Available => true;
+        public bool Listening => true;
+        public bool Update() => true;
+        public bool Start() => true;
+        public void Stop() { }
+        public void Clear() => _expected.Clear();
+        public bool Places(long atNs) => true;
+        public bool ExpectGroup(Chart chart, int group, long atNs, long nextNs) { _expected.Add((group, 1, atNs)); return true; }
+        public bool ExpectHold(Chart chart, int hold, long atNs) => true;
+        public void Follow(Chart chart, int from, int to) { }
+        public void Dispose() { }
+
+        public bool TryTake(out NoteVerdict verdict)
+        {
+            verdict = default;
+            if (_expected.Count == 0 || Monotonic.NowNs() < _expected[0].At + DelayNs) return false;
+            verdict = new NoteVerdict { Id = _expected[0].Group, Kind = NoteVerdictKind.Attack, Pitch = -1, Hit = true, Attack = -1, Size = 1 };
+            _expected.RemoveAt(0);
+            return true;
+        }
+    }
+
+    [Fact]
+    public void A_run_that_is_paused_and_steps_back_a_little_judges_every_note_once()
+    {
+        // Eight notes in two seconds; the song stands three times, each just after a note whose verdict is still due.
+        var part = Part(start: 0.3);
+        part.Notes.RemoveRange(8, part.Notes.Count - 8);
+        using var session = Open(part.AsSong());
+        using var detection = new PlayDetection(session, new Settings(), new SlowJudge()) { JudgeOnce = true };
+        session.Clock!.Play();
+        double[] pauses = [0.35, 1.1, 1.85];
+        var paused = 0;
+        var until = Environment.TickCount64 + 20_000;
+        while (detection.Judged < 8 && Environment.TickCount64 < until)
+        {
+            detection.Update();
+            if (paused < pauses.Length && session.ChartTime >= pauses[paused])
+            {
+                paused++;
+                session.Clock.Pause();
+                detection.Update();
+                session.SeekChart(session.ChartTime - 0.6);
+                session.Clock.Play();
+            }
+            Thread.Sleep(2);
+        }
+        for (var i = 0; i < 100; i++) { detection.Update(); Thread.Sleep(2); } // (nothing comes a second time)
+        Assert.Equal(3, paused);
+        Assert.Equal((8, 8, 8), (detection.Hits, detection.Judged, detection.Streak));
+        Assert.All(detection.Results!.State, state => Assert.Equal(NoteState.Hit, state));
+
+        detection.StartOver();
+        Assert.Equal(0, detection.Judged);
+        Assert.All(detection.Results!.State, state => Assert.Equal(NoteState.Pending, state));
+    }
+
     [Fact]
     public void It_keeps_its_notes_when_the_song_is_retimed_and_has_no_voice_yet()
     {

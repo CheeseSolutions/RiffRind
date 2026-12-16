@@ -154,7 +154,8 @@ internal sealed class ShellContext
             SongsVersion++;
         }
 
-        if (_loading is null || !_loading.Finished(out var song, out var error)) return;
+        // (Not while a screen is on its way out: the one that played the last song closes it when it leaves.)
+        if (_loading is null || Screens.Changing || !_loading.Finished(out var song, out var error)) return;
         var entry = _loading.Entry;
         _loading = null;
         if (song is null)

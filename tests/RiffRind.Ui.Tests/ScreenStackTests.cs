@@ -51,9 +51,12 @@ public class ScreenStackTests
         Frame();
         Assert.Equal(["enter songs", "draw songs"], _log);
         songs.OnDraw = () => _stack.Pop(); // closes itself while drawing: this frame still completes
+        Assert.False(_stack.Changing);
         Frame();
         Assert.Equal(["draw songs"], _log);
+        Assert.True(_stack.Changing); // it has yet to leave: what it lets go of then isn't to be opened before
         Frame();
+        Assert.False(_stack.Changing);
         Assert.Equal(["leave songs", "draw menu"], _log);
         Assert.Same(menu, _stack.Top);
     }

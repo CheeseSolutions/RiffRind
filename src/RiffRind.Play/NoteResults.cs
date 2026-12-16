@@ -7,6 +7,13 @@ namespace RiffRind.Play;
 
 public enum NoteState : byte { Pending, Hit, Miss }
 
+/// <summary>How many notes of a stretch were judged and how many of them were hit (<see cref="NoteResults.Score"/>).</summary>
+public readonly record struct NoteScore(int Hits, int Judged)
+{
+    /// <summary>Hits out of everything judged, 0–1 (0 before anything was judged).</summary>
+    public double Accuracy => Judged > 0 ? (double)Hits / Judged : 0;
+}
+
 /// <summary>
 /// Detection results per note of a <see cref="Chart"/> (M9), written by the app as verdicts arrive and read by
 /// the views, plus the running score. Effects are timed from <see cref="JudgedAt"/> (verdicts arrive 0.1–0.25 s
@@ -121,6 +128,28 @@ public sealed class NoteResults
 
     /// <summary>Hits out of everything judged, 0–1 (0 before anything was judged).</summary>
     public double Accuracy => Judged > 0 ? (double)Hits / Judged : 0;
+
+    /// <summary>How the notes from <paramref name="from"/> up to <paramref name="to"/> (chart time) went: each note once, as it was judged last.</summary>
+    public NoteScore Score(double from = double.NegativeInfinity, double to = double.PositiveInfinity)
+    {
+        int hits = 0, judged = 0;
+        for (var i = 0; i < State.Length; i++)
+        {
+            if (State[i] == NoteState.Pending || Chart.Sounds[i].Time < from || Chart.Sounds[i].Time >= to) continue;
+            judged++;
+            if (State[i] == NoteState.Hit) hits++;
+        }
+        return new NoteScore(hits, judged);
+    }
+
+    /// <summary>Whether a note of group <paramref name="group"/> has no verdict yet.</summary>
+    public bool Open(int group)
+    {
+        var g = Chart.Groups[group];
+        for (var i = g.First; i < g.First + g.Count; i++)
+            if (Chart.GroupOfNote[i] == group && State[i] == NoteState.Pending) return true;
+        return false;
+    }
 
     /// <summary>Records the verdict on one pitch of a group (every note of the group with that pitch).</summary>
     public void Set(int note, bool hit, double timing, double at)

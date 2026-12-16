@@ -1,6 +1,7 @@
 using RiffRind.Audio.Engine;
 using RiffRind.Learn;
 using RiffRind.Play;
+using RiffRind.Songs;
 
 namespace RiffRind.AppCore;
 
@@ -19,6 +20,9 @@ public sealed class PlayRun : IDisposable
 {
     /// <summary>A step back or on with the arrow keys, in seconds.</summary>
     public const double SeekStep = 5;
+    /// <summary>How far before the place of the pause a run goes on (seconds): time to get ready, and the notes whose
+    /// verdicts the pause cut off come again.</summary>
+    public const double RunUp = 1.5;
 
     private readonly AppHost _app;
     private readonly PlayDetection[] _detections;
@@ -32,7 +36,11 @@ public sealed class PlayRun : IDisposable
         var session = app.Session;
         _detections = new PlayDetection[Math.Clamp(session.Parts.Count, 1, EngineAbi.MaxInputs)];
         for (var k = 0; k < _detections.Length; k++) _detections[k] = app.Detection(k);
-        if (!practice || session.Song is not { } song) return;
+        if (!practice || session.Song is not { } song)
+        {
+            foreach (var detection in _detections) detection.JudgeOnce = true;
+            return;
+        }
         var players = app.Settings.Roster.Players;
         var progress = session.Entry is { } entry && players.Count > 0 && session.Parts.Count > 0
             ? app.Progress.Of(players[0].Id, PartKey.Of(entry, session.Parts[0].Part)) : null;
@@ -50,6 +58,20 @@ public sealed class PlayRun : IDisposable
     public LessonView? Forced { get; private set; }
     /// <summary>How many players have a part to show.</summary>
     public int Count => Math.Min(_detections.Length, _app.Session.Parts.Count);
+    /// <summary>Somebody's playing is judged (an instrument is heard, or was).</summary>
+    public bool Scored
+    {
+        get
+        {
+            foreach (var detection in _detections) if (detection.Listening || detection.Judged > 0) return true;
+            return false;
+        }
+    }
+    /// <summary>
+    /// The player may move around in the song: in practice, and while nobody's playing is judged. A run that is
+    /// judged goes from the top to the end, so its score is about the whole song; to repeat a place there is practice.
+    /// </summary>
+    public bool CanSeek => Practice is not null || !Scored;
     /// <summary>The song waits for a note (practice's wait mode).</summary>
     public bool Holding { get; private set; }
 
@@ -119,8 +141,14 @@ public sealed class PlayRun : IDisposable
         return holding;
     }
 
-    /// <summary>A step back (−1) or on (1); in practice it stays inside the stretch that repeats.</summary>
-    public void Step(int direction) => _app.Session.Seek(_app.Session.AudioTime + direction * SeekStep);
+    /// <summary>A step back (−1) or on (1), where the player may (<see cref="CanSeek"/>); in practice it stays inside the stretch that repeats.</summary>
+    public void Step(int direction) => Seek(_app.Session.AudioTime + direction * SeekStep);
+
+    /// <summary>To an audio time, where the player may (<see cref="CanSeek"/>).</summary>
+    public void Seek(double audioTime)
+    {
+        if (CanSeek) _app.Session.Seek(audioTime);
+    }
 
     /// <summary>Practice a step slower (−1) or faster (1); nothing outside practice.</summary>
     public void StepSpeed(int direction) => Practice?.Step(_app.Session, direction);
@@ -131,6 +159,46 @@ public sealed class PlayRun : IDisposable
         _app.Session.Clock?.Pause();
         _started = false;
     }
+
+    /// <summary>The song goes on after <see cref="Pause"/>: a judged run from <see cref="RunUp"/> before.</summary>
+    public void Resume()
+    {
+        var session = _app.Session;
+        if (!CanSeek) session.SeekChart(session.ChartTime - RunUp);
+        session.Clock?.Play();
+    }
+
+    /// <summary>The song from the top, or the stretch that repeats from its start, with an empty score.</summary>
+    public void Again()
+    {
+        var session = _app.Session;
+        if (session.Loop is { } loop) session.SeekChart(loop.Start - SongSession.LoopLeadIn);
+        else session.ToStart();
+        Practice?.NewRound();
+        foreach (var detection in _detections)
+        {
+            if (Practice is null) detection.StartOver();
+            else detection.ResetScore();
+        }
+        session.Clock?.Play();
+    }
+
+    /// <summary>The sections of the first player's part.</summary>
+    public IReadOnlyList<Section> Sections => _app.Session is { Song: { } song, Parts: { Count: > 0 } parts } ? song.SectionsOf(parts[0].Part) : [];
+
+    /// <summary>Which of <see cref="Sections"/> the song is in (before the first one: that).</summary>
+    public int SectionNow()
+    {
+        var sections = Sections;
+        var time = _app.Session.ChartTime;
+        var now = 0;
+        while (now + 1 < sections.Count && sections[now + 1].Start <= time) now++;
+        return now;
+    }
+
+    /// <summary>How player <paramref name="k"/> did in each of the sections of their part; a section with too few judged notes says nothing.</summary>
+    public IReadOnlyList<SectionResult> SectionResults(int k) =>
+        k < Count && _app.Session.Song is { } song && _detections[k].Results is { } results ? SectionResult.Of(song, results) : [];
 
     /// <summary>
     /// The song is left: takes still being recorded are finished (returned: the files that were saved), what
