@@ -87,6 +87,27 @@ public sealed partial class HighwayView
         }
     }
 
+    /// <summary>How far a finger label covers string <paramref name="s"/> at <paramref name="fret"/> (0–1): a finger of the
+    /// ghost hand lies there, or the chart's note there is held (<see cref="ChartFingerLabels"/>).</summary>
+    private float FingerLabelOn(GuitarChart chart, int s, int fret, double time)
+    {
+        if (!Options.FingerNumbers || fret <= 0) return 0;
+        var on = 0f;
+        for (var f = 0; _handsLaid && f < 4; f++)
+        {
+            if (s < Math.Min(_fingerFirst[f], _fingerLast[f]) || s > Math.Max(_fingerFirst[f], _fingerLast[f])) continue;
+            if (MathF.Abs(_fingerTips[f].X - FretX(fret)) < _fretScale.Width(fret) / 2)
+                on = MathF.Max(on, (float)Easing.Smooth(_fingerPress[f] * 1.5f) * _handPresence);
+        }
+        for (var i = chart.FirstNote(time - RingLookBack); i < chart.Notes.Length; i++)
+        {
+            ref readonly var note = ref chart.Notes[i];
+            if (note.Time > time + PressLead) break;
+            if (note.String == s && note.Fret == fret) on = MathF.Max(on, HeldDown(chart, i, time));
+        }
+        return Math.Clamp(on, 0, 1);
+    }
+
     /// <summary>A finger label's radius in pixels: as big as the space between the strings at the hand allows.</summary>
     private float LabelRadius(int s, int strings, float x)
     {

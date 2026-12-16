@@ -428,36 +428,67 @@ public sealed partial class HighwayView
                 halfX = 0.1f;
             }
             var color = position.Root ? Colors.Mark with { W = 0.95f * fade } : new Vector4(1, 1, 1, 0.7f * fade);
-            var y = StringY(position.String, chart.Strings, x);
-            DashedOutline(x, y, StringSlope(position.String, chart.Strings, x), halfX, 0.078f, color); // no taller than a note: a gap stays between strings
-            // The degree inside the outline, where the note will land.
-            if (Options.ScaleDegrees && position.Degree.Length > 0 && Project(new Vector3(x, y, LineZ(x, y) + 0.16f), out var at, out var scale))
-                _text.AddCentered(position.Degree, at.X, at.Y, Math.Clamp(17 * scale, 11, 28) * _textScale, (position.Root ? Colors.Mark : new Vector4(1, 1, 1, 1)) with { W = fade });
+            var (y, z, slope) = StringAt(position.String, chart.Strings, x);
+            DashedOutline(x, y, z, slope, halfX, 0.078f, color); // no taller than a note: a gap stays between strings
+            // The degree inside the outline, where the note will land; a finger's number takes its place.
+            if (Options.ScaleDegrees && position.Degree.Length > 0 && Project(new Vector3(x, y, z), out var at, out var scale))
+            {
+                _text.AddCentered(position.Degree, at.X, at.Y, Math.Clamp(17 * scale, 11, 28) * _textScale, (position.Root ? Colors.Mark : new Vector4(1, 1, 1, 1)) with { W = fade * (1 - FingerLabelOn(chart, position.String, position.Fret, time)) },
+                    edge: true); // (over its string)
+            }
         }
     }
 
-    /// <summary>A dashed rectangle standing across the strings at the now line, in front of where the notes land.</summary>
-    private void DashedOutline(float x, float y, float slope, float halfX, float halfY, Vector4 color)
+    /// <summary>
+    /// Where string <paramref name="s"/> lies at <paramref name="x"/> when nothing pushes it: its height, its depth and
+    /// its slope. On the neck it is on the board's curve; behind the nut it runs straight to its tuner post.
+    /// </summary>
+    private (float Y, float Z, float Slope) StringAt(int s, int strings, float x)
+    {
+        var along = Mirror * x;
+        if (along >= 0)
+        {
+            var y = StringY(s, strings, x);
+            return (y, LineZ(x, y), StringSlope(s, strings, x));
+        }
+        var row = RowOf(s, strings);
+        var post = Post(row, strings);
+        var nut = _shape.RowY(row, 0);
+        var slope = (nut - post.Y) / -post.X;
+        return (nut + slope * along, _shape.ArchZ(nut, 0), Mirror * slope);
+    }
+
+    /// <summary>
+    /// A dashed rectangle around the string at (x, y, z), in the strings' own surface: every dash lies where the board's
+    /// curve puts it (<see cref="LineZ"/>). Nearer the camera, which looks down on the neck, it would be seen below its
+    /// string. A note that lands covers it.
+    /// </summary>
+    private void DashedOutline(float x, float y, float z, float slope, float halfX, float halfY, Vector4 color)
     {
         const float Line = 0.009f, Dash = 0.05f, Glow = 0.6f;
-        var depth = LineZ(x, y) + 0.16f;
+        var off = z - LineZ(x, y); // (behind the nut the strings leave the curve)
         // Across: dashes with gaps as long, starting and ending on a dash so the corners are drawn.
         var across = Math.Max(2, (int)MathF.Round(halfX * 2 / (Dash * 2))) * 2 - 1;
         var piece = halfX * 2 / across;
-        for (var i = 0; i < across; i += 2)
-        {
-            var cx = x - halfX + piece * (i + 0.5f);
-            var cy = y + slope * (cx - x); // along the string, which tilts as the strings fan out
-            _translucent.Add(new Vector3(cx, cy + halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow, slopeY: slope);
-            _translucent.Add(new Vector3(cx, cy - halfY, depth), new Vector3(piece / 2, Line, Line), color, glow: Glow, slopeY: slope);
-        }
         // Up the sides: a dash at each corner (the middle left open).
         var side = halfY * 0.6f;
-        foreach (var sx in (ReadOnlySpan<float>)[x - halfX, x + halfX])
+        foreach (var edge in (ReadOnlySpan<float>)[-1, 1])
         {
-            var sy = y + slope * (sx - x);
-            _translucent.Add(new Vector3(sx, sy + halfY - side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
-            _translucent.Add(new Vector3(sx, sy - halfY + side / 2, depth), new Vector3(Line, side / 2, Line), color, glow: Glow);
+            for (var i = 0; i < across; i += 2)
+            {
+                var cx = x - halfX + piece * (i + 0.5f);
+                var cy = y + slope * (cx - x) + edge * halfY; // along the string, which tilts as the strings fan out
+                _translucent.Add(new Vector3(cx, cy, LineZ(cx, cy) + off), new Vector3(piece / 2, Line, Line), color, glow: Glow, slopeY: slope);
+            }
+            foreach (var end in (ReadOnlySpan<float>)[-1, 1])
+            {
+                var sx = x + end * halfX;
+                var outer = y + slope * (sx - x) + edge * halfY;
+                var inner = outer - edge * side;
+                float zOuter = LineZ(sx, outer), zInner = LineZ(sx, inner);
+                _translucent.Add(new Vector3(sx, (outer + inner) / 2, (zOuter + zInner) / 2 + off), new Vector3(Line, side / 2, Line), color, glow: Glow,
+                    slopeZ: (zOuter - zInner) / (outer - inner));
+            }
         }
     }
 
