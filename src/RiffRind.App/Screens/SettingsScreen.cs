@@ -110,7 +110,7 @@ internal sealed class SettingsScreen : IScreen
             _themeNames = [T("settings.theme.builtin"), .. themes.Names];
         }
         var theme = m.Theme == ThemeLibrary.BuiltIn ? 0 : Math.Max(0, Array.IndexOf(_themeNames, m.Theme, 1)); // a file that went away shows as the built-in one
-        if (ui.Choice(T("settings.theme"), ref theme, _themeNames)) Now(Stored with { Theme = theme == 0 ? ThemeLibrary.BuiltIn : themes.Names[theme - 1] });
+        if (ui.Dropdown(T("settings.theme"), ref theme, _themeNames)) Now(Stored with { Theme = theme == 0 ? ThemeLibrary.BuiltIn : themes.Names[theme - 1] });
         if (themes.Problems.Count > 0)
             ui.Note(T("settings.theme.problems", ("count", themes.Problems.Count), ("first", themes.Problems[0])));
         if (ui.ActionRow(T("settings.theme.own"), T("settings.theme.export.short")))

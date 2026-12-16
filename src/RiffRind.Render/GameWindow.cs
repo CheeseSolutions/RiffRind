@@ -83,6 +83,23 @@ public sealed unsafe class GameWindow : IDisposable
 
     public bool Maximized => (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_MAXIMIZED) != 0;
     /// <summary>The smallest size the window can be dragged to, in the desktop's units.</summary>
+    private unsafe SDL_Cursor* _textCursor, _arrowCursor;
+    private bool _textCursorShown;
+
+    /// <summary>The pointer as the text cursor (an I-beam) or as the arrow.</summary>
+    public unsafe bool TextCursor
+    {
+        set
+        {
+            if (value == _textCursorShown) return;
+            _textCursorShown = value;
+            if (_textCursor is null) _textCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_TEXT);
+            if (_arrowCursor is null) _arrowCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_DEFAULT);
+            var cursor = value ? _textCursor : _arrowCursor;
+            if (cursor is not null) SDL_SetCursor(cursor);
+        }
+    }
+
     public (int W, int H) MinimumSize { set => SDL_SetWindowMinimumSize(_window, value.W, value.H); }
 
     /// <summary>
@@ -247,6 +264,10 @@ public sealed unsafe class GameWindow : IDisposable
                     handler.Handle(new InputEvent { Kind = InputKind.Text, Char = rune, TimeNs = (long)e.text.timestamp });
                     text = text[used..];
                 }
+                break;
+            case SDL_EventType.SDL_EVENT_DROP_FILE:
+                if (System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)e.drop.data) is { Length: > 0 } dropped)
+                    handler.Handle(new InputEvent { Kind = InputKind.Drop, Text = dropped, TimeNs = (long)e.drop.timestamp });
                 break;
             case SDL_EventType.SDL_EVENT_TEXT_EDITING:
                 handler.Handle(new InputEvent { Kind = InputKind.Composition, Text = e.edit.GetText() ?? "", TimeNs = (long)e.edit.timestamp });

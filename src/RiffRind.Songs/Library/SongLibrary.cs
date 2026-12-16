@@ -118,6 +118,9 @@ public sealed class SongLibrary
         return entry;
     }
 
+    /// <summary>Whether <paramref name="path"/> is a song file of a format the library reads.</summary>
+    public bool Knows(string path) => _formats.FormatOf(path) is not null;
+
     /// <summary>The songs made in code.</summary>
     public IReadOnlyList<LibraryEntry> BuiltIn
     {

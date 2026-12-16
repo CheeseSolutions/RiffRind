@@ -378,5 +378,13 @@ internal sealed class SongsScreen : IScreen
             _count = library.Scanning ? T("songs.scanning", ("done", done), ("total", total)) : T("songs.count", ("n", _shown.Count));
         }
         ui.TextIn(rect, _count, ui.Theme.TextDim, TextStyle.Small);
+        // While the songs are read: how far, as a line under the words.
+        if (library.Scanning && total > 0)
+        {
+            var words = Math.Max(ScanLine, MathF.Ceiling(ui.TextWidth(_count, TextStyle.Small)));
+            ui.ProgressLine(new RectF(rect.X, rect.CenterY, Math.Min(words, rect.W), ui.Theme.SmallSize), (float)done / total);
+        }
     }
+    /// <summary>The least width of the line that shows how far a scan is.</summary>
+    private const float ScanLine = 160;
 }

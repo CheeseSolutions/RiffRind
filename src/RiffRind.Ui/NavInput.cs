@@ -63,6 +63,10 @@ public sealed class NavInput : IWindowEvents
     public bool FocusLost { get; private set; }
     /// <summary>Wheel steps since the last frame; positive scrolls up. A widget that scrolls sets it to 0.</summary>
     public float Wheel { get; set; }
+    /// <summary>Shift is held: a dragged or wheeled value moves a quarter as far, for the last bit of a setting.</summary>
+    public bool Fine { get; private set; }
+    /// <summary>How much of a pointer's move a value takes while <see cref="Fine"/>.</summary>
+    public const float FineShare = 0.25f;
     /// <summary>Which press in a row <see cref="PointerPressed"/> was: 1, 2 for a double-click, 3 for a triple-click.</summary>
     public int PressCount { get; private set; }
     /// <summary>Characters typed since the last frame.</summary>
@@ -76,6 +80,12 @@ public sealed class NavInput : IWindowEvents
     {
         switch (e.Kind)
         {
+            case InputKind.KeyDown when e.Key is Key.LeftShift or Key.RightShift:
+                Fine = true; // (a modifier alone is no key press: the pointer stays the device)
+                break;
+            case InputKind.KeyUp when e.Key is Key.LeftShift or Key.RightShift:
+                Fine = false;
+                break;
             case InputKind.KeyDown:
                 if (_keyCount < _keys.Length) _keys[_keyCount++] = new KeyPress(e.Key, e.Mods, e.Repeat);
                 Device = NavDevice.Keyboard;
@@ -121,6 +131,7 @@ public sealed class NavInput : IWindowEvents
                 _rawInside = false;
                 break;
             case InputKind.FocusLost:
+                Fine = false;
                 _rawFocusLost = true;
                 break;
         }

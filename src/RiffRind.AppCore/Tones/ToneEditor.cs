@@ -20,7 +20,58 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
     private NativeHost Native => tones.Chains.Native;
 
     /// <summary>The tone being edited (a name in the library). It is heard on the inputs that play it.</summary>
-    public string Name { get; set; } = "";
+    public string Name
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            // (What was done to another tone isn't this one's to take back.)
+            _undo.Clear();
+            _redo.Clear();
+            _last = "";
+        }
+    } = "";
+
+    // ---- Undo ----------------------------------------------------------------------------------------------------
+
+    /// <summary>How many steps back are kept for a tone.</summary>
+    public const int UndoSteps = 64;
+    private readonly List<ChainSpec> _undo = [], _redo = [];
+    /// <summary>What the last step changed (a value's block and name), so a knob's whole turn is one step.</summary>
+    private string _last = "";
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>Takes the last change to the chain back (a block added, removed, moved, switched, a value); false: nothing to take back.</summary>
+    public bool Undo() => Step(_undo, _redo);
+
+    /// <summary>Does again what <see cref="Undo"/> took back.</summary>
+    public bool Redo() => Step(_redo, _undo);
+
+    private bool Step(List<ChainSpec> from, List<ChainSpec> to)
+    {
+        if (from.Count == 0 || Name.Length == 0) return false;
+        to.Add(Chain);
+        var chain = from[^1];
+        from.RemoveAt(from.Count - 1);
+        _last = "";
+        // (The whole chain goes to the engine again: a step can be any of the edits.)
+        tones.Store(new Tone(tones.Library.Find(Name)?.Name ?? Name, chain), rebuild: true);
+        return true;
+    }
+
+    /// <summary>Before a change: the chain as it is goes on the steps back, unless the change continues the last one (<paramref name="what"/>).</summary>
+    private void Remember(string what)
+    {
+        if (what.Length > 0 && what == _last) return;
+        _last = what;
+        _redo.Clear();
+        _undo.Add(Chain);
+        if (_undo.Count > UndoSteps) _undo.RemoveAt(0);
+    }
 
     /// <summary>The first input that plays the tone (its plugin instances are the ones shown), or 0.</summary>
     public int Input
@@ -79,10 +130,12 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
     }
 
     private void Replace(ChainSpec chain) => Put(chain, rebuild: true);
-    private void Store(ChainSpec chain) => Put(chain, rebuild: false);
+    private void Store(ChainSpec chain, string what = "") => Put(chain, rebuild: false, what);
 
-    private void Put(ChainSpec chain, bool rebuild)
+    /// <param name="what">A value's own name when the change is one of a run (a knob being turned): the run is one step back.</param>
+    private void Put(ChainSpec chain, bool rebuild, string what = "")
     {
+        if (Name.Length > 0) Remember(what);
         if (Name.Length > 0) tones.Store(new Tone(tones.Library.Find(Name)?.Name ?? Name, chain), rebuild);
     }
 
@@ -103,7 +156,7 @@ public sealed class ToneEditor(ToneService tones, IEngineChains engine, AppPaths
         Send(chain, index, param, value);
         var next = ToneService.Clone(chain);
         next.Blocks[index].Params[info.Params[param].Id] = value;
-        Store(next);
+        Store(next, $"{next.Blocks[index].Id}/{info.Params[param].Id}");
     }
 
     /// <summary>All parameters of a block back to their defaults.</summary>

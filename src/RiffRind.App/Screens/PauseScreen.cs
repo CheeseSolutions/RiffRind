@@ -111,14 +111,18 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             ui.Toggle(shell.T("practice.wait"), ref practice.Wait);
             ui.Space(theme.Gap);
         }
-        ui.FocusByDefault();
-        if (!_ended) resume = ui.Button(_start, primary: true);
         if (play.NotesHidden && ui.Button(shell.T("pause.shownotes")))
         {
             play.ShowNotes();
             resume = !_ended;
         }
-        if (ui.Button(shell.T(_ended ? "pause.again" : "pause.restart"), primary: _ended))
+        // Going on and starting over, side by side: going on is the wide one.
+        ui.BeginRow(_ended ? [0] : [-GoOnShare, -1]);
+        ui.FocusByDefault();
+        if (!_ended) resume |= ui.Button(_start, primary: true);
+        var again = ui.Button(shell.T(_ended ? "pause.again" : "pause.restart"), primary: _ended);
+        ui.EndRow();
+        if (again)
         {
             if (session.Loop is { } loop) session.SeekChart(loop.Start - RiffRind.Play.SongSession.LoopLeadIn);
             else session.ToStart();
@@ -145,9 +149,12 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
                 app.Settings.Set(app.Settings.Machine with { SongVolumeDb = volume });
             }
         }
+        // Where else to go from here, in one row.
+        ui.BeginRow(tones ? [0, 0, 0] : [0, 0]);
         if (tones && ui.Button(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
         if (ui.Button(shell.T("menu.tuner"))) shell.Screens.Push(new TunerScreen(shell));
         if (ui.Button(_more ? _moreHide : _moreShow)) _more = !_more;
+        ui.EndRow();
         if (_more) DrawMore(ui, take);
         if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(2); // this menu and the Play screen
         ui.EndScroll();
@@ -163,6 +170,8 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     private sealed record PlayerResult(string Name, string Percent, string Word, BestGrade Grade, (string Name, string Value)[] Facts);
 
     private PlayerResult[]? _result;
+    /// <summary>How much wider "Resume" is than "Restart" beside it.</summary>
+    private const float GoOnShare = 2;
     private const float FactHeight = 54;
     /// <summary>Notes, streak, timing, techniques, the best before.</summary>
     private const int MaxFacts = 5;

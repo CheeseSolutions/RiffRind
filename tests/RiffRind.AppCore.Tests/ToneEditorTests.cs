@@ -43,6 +43,37 @@ public sealed class ToneEditorTests : IDisposable
     }
 
     [Fact]
+    public void A_change_is_taken_back_and_done_again()
+    {
+        _edit.Add(Effect("overdrive"));
+        _edit.Add(Effect("reverb"));
+        // A knob's turn is many values and one step back.
+        _edit.SetParam(0, 0, 10);
+        _edit.SetParam(0, 0, 20);
+        _edit.SetParam(0, 0, 30);
+        _edit.Remove(1);
+        Assert.Equal(["overdrive"], Types);
+
+        Assert.True(_edit.Undo());
+        Assert.Equal(["overdrive", "reverb"], Types);
+        Assert.True(_edit.Undo());
+        Assert.Empty(_edit.Chain.Blocks[0].Params); // the whole turn
+        Assert.True(_edit.Redo());
+        Assert.Equal(30, _edit.Chain.Blocks[0].Params.Values.Single());
+        Assert.True(_edit.Undo());
+        Assert.True(_edit.Undo());
+        Assert.Equal(["overdrive"], Types);
+        Assert.True(_edit.Undo());
+        Assert.Empty(Types);
+        Assert.False(_edit.Undo());
+
+        // A new change ends what could be done again.
+        _edit.Add(Effect("delay"));
+        Assert.False(_edit.CanRedo);
+        Assert.Equal(["delay"], Types);
+    }
+
+    [Fact]
     public void An_effect_goes_in_where_it_is_put()
     {
         Assert.Equal(0, _edit.Add(Effect("overdrive")));
