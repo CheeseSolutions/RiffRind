@@ -179,6 +179,34 @@ Every row with ">" leads somewhere:
 Done when: for the songs in `tools/prove-songs.txt`, every technique, scale and chord kind found has a lesson or a
 Reference page, and the ones without are listed here.
 
+**Done (2026-12-16).** A `LinkQuery` names its `Subjects`, `LessonsAbout` (Learn) reads them the other way round,
+`SongLessons` (AppCore) says what a section or the whole song asks for. The index and the links from a lesson to the
+songs are unchanged. Differences from the sketch:
+- "What this song asks of you" is the list's first row, "The whole song", where the page opens; in a run it opens on
+  the section the song is in, as before.
+- Of several lessons, the one about little else comes first ("Suspended chords" before "Sixths, add9 and sus"), then
+  the path's order; of those, the first not done.
+- Power chords count as the degrees they stand for, so E5 C5 D5 leads to "Minor keys" (i VI VII).
+- A chord's box opens the Reference on it. Chord kinds and progressions without a lesson have no row.
+- A player of another kind of instrument than the part's gets no lessons from it: a keyboard part shows its scales
+  without links (there are no keyboard lessons).
+- **Without a lesson** (`SongOutlineTests.What_has_no_lesson_is_known` checks every technique, scale and chord kind the
+  app can name, so more than the songs of `tools/prove-songs.txt`, which were not listed one by one): slap and pop
+  have neither a lesson nor a page; locrian and the plain major chord have the Reference.
+- Found on the way: opening a lesson cleared the focus of the page below (Learn's too), so Back landed on the first
+  button; and a lesson set itself up before the song it was opened from had closed. A lesson now starts when its
+  screen is entered.
+
+Seen in stills, with keys pressed and without sound: the whole song and a section, a lesson and back, the Reference
+from a chord, the question in a run and the lesson after it, the keyboard demo. Not heard, not clicked.
+
+To check by hand:
+- [ ] The whole song's list: are these the lessons you would expect? Finish one: the row offers the next lesson about it, or, when all are done, has a tick and stands at the end.
+- [ ] A row → the lesson → Back: the same section, the same row.
+- [ ] In a run: pause → the page → a row → "Open the lesson": the song is left, the lesson sounds (one left at a "Listen" or "Your turn" step too).
+- [ ] A chord box → the Reference on that chord → Back. On a bass part too.
+- [ ] Player 1 on a bass or a keyboard.
+
 ## Order
 
 | # | Package | Why there |

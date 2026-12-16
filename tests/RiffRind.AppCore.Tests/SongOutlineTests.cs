@@ -1,3 +1,5 @@
+using RiffRind.Learn.Index;
+using RiffRind.Music;
 using RiffRind.Songs;
 using RiffRind.Songs.Guitar;
 using RiffRind.Songs.Keyboard;
@@ -68,6 +70,61 @@ public class SongOutlineTests
         Assert.Null(chord.Shape);
         Assert.Empty(section.Techniques);
     }
+
+    [Fact]
+    public void A_section_leads_to_the_lessons_about_it()
+    {
+        var (song, part) = Make();
+        var outline = SongOutline.Of(song, part);
+        var solo = SongLessons.Of(outline.Sections[3], InstrumentKind.Guitar, _ => false);
+        Assert.Equal([(SubjectKind.Scale, "T5.4"), (SubjectKind.Technique, "P8.2")], solo.Select(a => (a.Kind, a.Lesson!.Id)));
+        Assert.Equal(2, solo[1].Count); // one is enough: a lesson itself looks for plenty of them
+        Assert.DoesNotContain(solo, a => a.Done);
+    }
+
+    [Fact]
+    public void The_first_lesson_not_done_is_offered_and_what_is_learned_comes_last()
+    {
+        var (song, part) = Make();
+        var whole = SongOutline.Of(song, part).Whole;
+        var after = SongLessons.Of(whole, InstrumentKind.Guitar, id => id == "T5.4", missingFirst: true);
+        Assert.Equal("T5.8", after.Single(a => a.Kind == SubjectKind.Scale).Lesson!.Id); // the next one about it
+        var all = SongLessons.Of(whole, InstrumentKind.Guitar, id => id is "T5.4" or "T5.8", missingFirst: true);
+        Assert.Equal(("T5.4", true), (all[^1].Lesson!.Id, all[^1].Done));
+        Assert.False(all[0].Done);
+    }
+
+    [Theory]
+    [InlineData(SubjectKind.Chord, "7sus4", "T4.5")]
+    [InlineData(SubjectKind.Chord, "5", "P3.6")]
+    [InlineData(SubjectKind.Progression, "I IV V", "T6.3")]
+    public void The_lesson_about_little_else_comes_first(SubjectKind kind, string name, string lesson) =>
+        Assert.Equal(lesson, LessonsAbout.Of(new Subject(kind, name))[0].Id);
+
+    [Fact]
+    public void A_keyboard_player_is_not_sent_to_guitar_lessons()
+    {
+        var (song, part) = Make();
+        Assert.All(SongLessons.Of(SongOutline.Of(song, part).Whole, InstrumentKind.Keyboard, _ => false), a => Assert.Null(a.Lesson));
+    }
+
+    /// <summary>What a song can show without a lesson about it: a lesson written for one of these takes it off the list.
+    /// (Chords and scales can be looked up in the Reference.)</summary>
+    [Fact]
+    public void What_has_no_lesson_is_known()
+    {
+        string[] Without(SubjectKind kind, IEnumerable<string> names) => [.. names.Where(n => LessonsAbout.Of(new Subject(kind, n)).Count == 0).Order()];
+        Assert.Equal([nameof(Technique.Pop), nameof(Technique.Slap)], Without(SubjectKind.Technique, SongOutline.Told));
+        Assert.Equal(["locrian"], Without(SubjectKind.Scale, Learn.Reference.Scales.Select(s => s.Name)));
+        Assert.Equal([""], Without(SubjectKind.Chord, ChordQuality.All.Select(q => q.Suffix))); // plain major
+    }
+
+    [Theory]
+    [InlineData("i5 VI5 VII5 i5", "i VI VII")] // power chords stand for their degrees
+    [InlineData("I IV V I", "I IV V")]
+    [InlineData("iii vii°", null)]
+    public void A_progression_finds_the_longest_one_with_a_lesson(string numerals, string? found) =>
+        Assert.Equal(found, LessonsAbout.Progression(numerals)?.Degrees);
 
     [Fact]
     public void Only_repeated_names_are_numbered() =>

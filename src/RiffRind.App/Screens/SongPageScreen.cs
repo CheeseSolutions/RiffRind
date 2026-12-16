@@ -1,4 +1,6 @@
 using RiffRind.AppCore;
+using RiffRind.Learn;
+using RiffRind.Learn.Index;
 using RiffRind.Music;
 using RiffRind.Music.Guitar;
 using RiffRind.Render;
@@ -10,9 +12,9 @@ using RiffRind.Ui;
 namespace RiffRind.App.Screens;
 
 /// <summary>
-/// A song from the inside, for one part at a time: on the left its sections, each with what it is about and the
-/// player's best; on the right the chosen one: its chords with the song's own fingering, progression, scales and
-/// techniques, and the ways into it (practice it, listen to it). Opened from the song list (the song is read in the
+/// A song from the inside, for one part at a time: on the left the whole song and its sections, each with what it is
+/// about and the player's best; on the right the chosen one: its chords with the song's own fingering, what it asks of
+/// the player with the lesson for each, and the ways into it (practice it, listen to it). Opened from the song list (the song is read in the
 /// background first) and from the pause menu (the song being played: then there is nothing to listen to, and
 /// practicing leaves the run).
 /// </summary>
@@ -46,7 +48,10 @@ internal sealed class SongPageScreen : IScreen
     private string _tempo = "", _key = "", _tuning = "", _file = "";
 
     /// <summary>A section's words, made once.</summary>
-    private sealed record Row(string Time, string About, string Span, string Pace, string Key, string Scales, (string Name, string Count)[] Techniques);
+    private sealed record Row(string Time, string About, string Span, string Pace, string Key, string[] ChordIds);
+    /// <summary>What a row asks for, worded; made again when a lesson is done.</summary>
+    private sealed record AskRow(SongAsk Ask, string What, string Value);
+    private AskRow[][] _asks = [];
 
     /// <param name="loading">The song being read (<see cref="AppHost.LoadSong"/>).</param>
     /// <param name="parts">The part each player would play, by name (null: what each played last).</param>
@@ -97,7 +102,7 @@ internal sealed class SongPageScreen : IScreen
             DrawSections(ui, outline);
             ui.EndPanel();
             ui.BeginPanel(new RectF(body.X + listWidth + ui.Theme.ColumnGap, body.Y, body.W - listWidth - ui.Theme.ColumnGap, body.H), frame: true);
-            if (outline.Sections.Count > 0) DrawSection(ui, song, outline.Sections[_selected], _rows[_selected]);
+            DrawSection(ui, song, RowOf(outline, _selected), _rows[_selected]);
             ui.EndPanel();
         }
         else
@@ -139,19 +144,21 @@ internal sealed class SongPageScreen : IScreen
         _listening = null;
         if (_part >= song.Parts.Count) return;
         var part = song.Parts[_part];
-        _reading = Task.Run(() => SongOutline.Of(song, part));
+        _reading = Task.Run(() =>
+        {
+            LessonsAbout.Of(default); // (made once, from every lesson: not on the UI's thread either)
+            return SongOutline.Of(song, part);
+        });
     }
 
     private void Word(SongOutline outline)
     {
         var song = _song!;
-        _rows = [.. outline.Sections.Select(s => new Row(
+        _rows = [.. Listed(outline).Select(s => new Row(
             Format.Clock(s.Section.Start), About(s), T("songpage.span", ("from", Format.Clock(s.Section.Start)), ("to", Format.Clock(s.Section.End))),
-            T("songpage.pace.value", ("n", s.AttacksPerSecond)), s.Key?.Name() ?? NoFact, string.Join(", ", s.Scales),
-            [.. s.Techniques.Select(t => (TechniqueName(t.Name), T("songpage.times", ("n", t.Count))))]))];
-        var here = double.IsNaN(_at) ? -1 : outline.Sections.Count(s => s.Section.Start <= _at) - 1;
-        _selected = here >= 0 ? here : Math.Max(0, outline.Sections.ToList().FindIndex(s => s.IsPlayed));
-        _selected = Math.Clamp(_selected, 0, Math.Max(0, _rows.Length - 1));
+            T("songpage.pace.value", ("n", s.AttacksPerSecond)), s.Key?.Name() ?? NoFact, [.. s.Chords.Select(c => "##" + c.Name)]))];
+        // On the whole song; while it is played, on the section it is in.
+        _selected = double.IsNaN(_at) ? 0 : outline.Sections.Count(s => s.Section.Start <= _at);
         double slow = song.Tempos.Count > 0 ? song.Tempos.Min(t => t.Bpm) : 0, fast = song.Tempos.Count > 0 ? song.Tempos.Max(t => t.Bpm) : 0;
         _tempo = fast <= 0 ? NoFact : Math.Round(slow) == Math.Round(fast) ? T("songs.fact.bpm", ("bpm", fast)) : T("songpage.tempo.range", ("slow", slow), ("fast", fast));
         _key = outline.Key?.Name() ?? NoFact;
@@ -162,11 +169,16 @@ internal sealed class SongPageScreen : IScreen
         _progressVersion = -1;
     }
 
+    /// <summary>The list's rows: the whole song, then its sections.</summary>
+    private static IEnumerable<OutlineSection> Listed(SongOutline outline) => outline.Sections.Prepend(outline.Whole);
+    private static OutlineSection RowOf(SongOutline outline, int row) => row == 0 ? outline.Whole : outline.Sections[row - 1];
+    private static bool IsWhole(OutlineSection section) => section.Index < 0;
+
     /// <summary>What a section is about, in the list's one line.</summary>
-    private string About(OutlineSection s) => s.Subject switch
+    private string About(OutlineSection s) => IsWhole(s) ? T("songpage.whole.about") : s.Subject switch
     {
         SectionSubject.Chords => string.Join(" ", s.Chords.Select(c => c.Name)),
-        SectionSubject.Scale => s.Scales[0],
+        SectionSubject.Scale => s.Scales[0].Name,
         SectionSubject.Technique => TechniqueName(s.Techniques[0].Name),
         SectionSubject.Notes => T("songpage.about.notes"),
         _ => T("songpage.about.rest"),
@@ -179,9 +191,18 @@ internal sealed class SongPageScreen : IScreen
         _progressVersion = App.Progress.Version;
         var players = App.Settings.Roster.Players;
         var done = players.Count > 0 ? App.Progress.Of(players[0].Id, PartKey.Of(_entry, outline.Part)) : null;
-        _best = [.. outline.Sections.Select(s => done?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s.Section))?.Best ?? -1)];
+        _best = [.. Listed(outline).Select(s => IsWhole(s) ? done is { Plays: > 0 } ? done.Best : -1 : done?.Sections.GetValueOrDefault(ProgressStore.SectionKey(s.Section))?.Best ?? -1)];
         _grades = [.. _best.Select(Practice.Grade)];
+        // The lessons are the first player's, as everything here: for their kind of instrument, ticked as they did them.
+        var kind = Instruments.Of(App.Settings.Roster.Seats, 0).Kind;
+        var profile = App.Settings.Roster.ProfileOf(0);
+        bool Learned(string id) => App.Progress.Lesson(profile.Id, kind, id) is { Done: true };
+        _asks = [.. Listed(outline).Select(s => SongLessons.Of(s, outline.Part.Instrument.Kind == kind ? kind : null, Learned, missingFirst: IsWhole(s)).Select(Ask).ToArray())];
     }
+
+    private AskRow Ask(SongAsk ask) => new(ask,
+        ask.Kind == SubjectKind.Technique ? T("songpage.ask.technique", ("name", TechniqueName(ask.Words)), ("n", ask.Count)) : ask.Words,
+        ask.Lesson is { } lesson ? lesson.Title.Fill(T(lesson.Title.Key)) : ask.Scale is not null ? T("songpage.lookup") : "");
 
     // ---- Drawing ---------------------------------------------------------------------------------------------------
 
@@ -206,14 +227,17 @@ internal sealed class SongPageScreen : IScreen
         ui.EndRow();
         ui.EndColumn();
         ui.BeginColumn(1, 2);
+        // (Until the sections are there for the first time, keys meant for them would land here.)
+        ui.BeginDisabled(!_focused);
         if (_partNames.Length > 0 && ui.Choice(T("songs.part"), ref _part, _partNames))
         {
             if (_parts.Length > 0) _parts[0] = _entry.Parts[_part].Name;
             if (_song is { } song) Read(song);
         }
+        ui.EndDisabled();
         if (!Running)
         {
-            ui.BeginDisabled(_shell.Opening || _song is null || _partNames.Length == 0);
+            ui.BeginDisabled(!_focused || _shell.Opening || _song is null || _partNames.Length == 0);
             ui.BeginRow([0, 0]);
             if (ui.Button(T(_shell.Opening ? "songs.loading" : "songs.play"), primary: true)) Open(practice: false);
             if (ui.Button(T("songs.practice"))) Open(practice: true);
@@ -235,17 +259,17 @@ internal sealed class SongPageScreen : IScreen
         if (!_focused) ui.Focus = ui.Id("sections");
         _focused = true;
         var before = _selected;
-        var range = ui.BeginList("sections", outline.Sections.Count, ref _selected, Math.Max(SectionRow * 2, ui.Remaining - foot - theme.Gap), SectionRow);
+        var range = ui.BeginList("sections", _rows.Length, ref _selected, Math.Max(SectionRow * 2, ui.Remaining - foot - theme.Gap), SectionRow);
         for (var i = range.First; i < range.End; i++)
         {
-            var section = outline.Sections[i];
+            var section = RowOf(outline, i);
             if (ui.ListRow(i, out var row)) ui.FocusNext(); // into the section's panel
             if (_grades[i] != BestGrade.None)
                 ui.Draw.Rect(ui.Px(new RectF(row.X - GradeWidth * 2, row.Y + 8, GradeWidth, row.H - 16)), ColorOf(ui, _grades[i]), GradeWidth / 2 * ui.Unit);
             var name = new RectF(row.X + 4, row.Y, row.W * NameShare, row.H);
             var ink = section.IsPlayed ? theme.Text : theme.TextDisabled;
-            ui.TextIn(name, section.Name, ink, i == _selected ? TextStyle.Emphasis : TextStyle.Body);
-            ui.TextIn(new RectF(name.Right + theme.Gap, row.Y, TimeWidth, row.H), _rows[i].Time, section.IsPlayed ? theme.TextDim : theme.TextDisabled, TextStyle.Small);
+            ui.TextIn(name, NameOf(section), ink, i == _selected ? TextStyle.Emphasis : TextStyle.Body);
+            if (!IsWhole(section)) ui.TextIn(new RectF(name.Right + theme.Gap, row.Y, TimeWidth, row.H), _rows[i].Time, section.IsPlayed ? theme.TextDim : theme.TextDisabled, TextStyle.Small);
             var about = name.Right + theme.Gap + TimeWidth;
             ui.TextIn(new RectF(about, row.Y, row.Right - about, row.H), _rows[i].About, section.IsPlayed ? theme.TextDim : theme.TextDisabled, TextStyle.Small);
         }
@@ -255,6 +279,7 @@ internal sealed class SongPageScreen : IScreen
     }
 
     private bool _focused;
+    private string NameOf(OutlineSection section) => IsWhole(section) ? T("songpage.whole") : section.Name;
 
     private static System.Numerics.Vector4 ColorOf(Gui ui, BestGrade grade) => grade switch
     {
@@ -268,7 +293,7 @@ internal sealed class SongPageScreen : IScreen
     {
         var theme = ui.Theme;
         var line = ui.Reserve(theme.Size(TextStyle.Heading) * 1.4f);
-        ui.TextIn(line, section.Name, theme.Text, TextStyle.Heading);
+        ui.TextIn(line, NameOf(section), theme.Text, TextStyle.Heading);
         ui.TextIn(line, words.Span, theme.TextDim, TextStyle.Small, Align.Right);
         if (!section.IsPlayed)
         {
@@ -280,6 +305,80 @@ internal sealed class SongPageScreen : IScreen
         ui.Fact(T("songpage.pace"), words.Pace);
         ui.Fact(T("songpage.key"), words.Key);
         ui.EndRow();
+        // (The whole song's ways in are at the top of the page.)
+        if (!IsWhole(section)) DrawWays(ui, song, section);
+        ui.Space(theme.Gap);
+        ui.BeginScroll(IsWhole(section) ? "whole" : "section", ui.Remaining);
+        if (IsWhole(section)) DrawAsks(ui, "songpage.asks.whole");
+        if (section.Chords.Count > 0) DrawChords(ui, section, words);
+        if (section.Chords.Count > 1 && section.Progression.Length > 0)
+        {
+            Heading(ui, "songpage.progression");
+            ui.Paragraph(section.Progression);
+            ui.Space(theme.Gap);
+        }
+        if (!IsWhole(section)) DrawAsks(ui, "songpage.asks");
+        ui.EndScroll();
+    }
+
+    /// <summary>What it asks of the player, each with the lesson for it; a scale without one can be looked up.</summary>
+    private void DrawAsks(Gui ui, string title)
+    {
+        var asks = _asks[_selected];
+        if (asks.Length == 0) return;
+        ui.BeginGroup(T(title));
+        for (var i = 0; i < asks.Length; i++)
+        {
+            var (ask, what, value) = asks[i];
+            ui.PushId(i);
+            if (ask.Lesson is { } lesson)
+            {
+                if (ui.ValueRow(what, value, ticked: ask.Done)) OpenLesson(lesson);
+            }
+            else if (ask.Scale is { } scale && OnGuitar)
+            {
+                if (ui.ValueRow(what, value)) LookUp(new ReferenceScreen(_shell, scale.Root, scale.Kind));
+            }
+            else
+            {
+                ui.InfoRow(what, "");
+            }
+            ui.PopId();
+        }
+        ui.EndGroup();
+        ui.Space(ui.Theme.Gap);
+    }
+
+    /// <summary>The reference shows chords and scales on a guitar's neck.</summary>
+    private bool OnGuitar => _outline is { Part: GuitarPart };
+
+    private void LookUp(ReferenceScreen reference)
+    {
+        _preview.Stop();
+        _listening = null;
+        _shell.Screens.Push(reference);
+    }
+
+    /// <summary>Opens a lesson over this page; a song that is being played is left for it, after asking.</summary>
+    private void OpenLesson(Lesson lesson)
+    {
+        _preview.Stop();
+        _listening = null;
+        if (!Running)
+        {
+            _shell.Screens.Push(new LessonScreen(_shell, lesson, 0));
+            return;
+        }
+        _shell.Confirm(T("songpage.leave", ("lesson", lesson.Title.Fill(T(lesson.Title.Key)))), T("songpage.leave.body"), T("songpage.leave.deed"), () =>
+        {
+            _shell.Screens.Pop(1 + _over);
+            _shell.Screens.Push(new LessonScreen(_shell, lesson, 0));
+        });
+    }
+
+    /// <summary>Practice the section, listen to it.</summary>
+    private void DrawWays(Gui ui, Song song, OutlineSection section)
+    {
         ui.BeginDisabled(_shell.Opening);
         ui.BeginRow(song.Audio is not null && !Running ? [0, 0] : [0]);
         if (ui.Button(T("songpage.practice"), primary: Running)) PracticeOn(section.Index);
@@ -292,34 +391,15 @@ internal sealed class SongPageScreen : IScreen
         }
         ui.EndRow();
         ui.EndDisabled();
-        ui.Space(theme.Gap);
-        ui.BeginScroll("section", ui.Remaining);
-        if (section.Chords.Count > 0) DrawChords(ui, section);
-        if (section.Chords.Count > 1 && section.Progression.Length > 0)
-        {
-            Heading(ui, "songpage.progression");
-            ui.Paragraph(section.Progression);
-            ui.Space(theme.Gap);
-        }
-        if (section.Scales.Count > 0)
-        {
-            Heading(ui, "songpage.scales");
-            ui.Paragraph(words.Scales);
-            ui.Space(theme.Gap);
-        }
-        if (words.Techniques.Length > 0)
-        {
-            ui.BeginGroup(T("songpage.techniques"));
-            foreach (var (name, count) in words.Techniques) ui.InfoRow(name, count);
-            ui.EndGroup();
-        }
-        ui.EndScroll();
     }
 
     private void Heading(Gui ui, string key) => ui.Label(T(key), TextStyle.Heading, dim: true);
 
-    /// <summary>The section's chords as boxes with the shapes the song plays, or their names alone (a keyboard's).</summary>
-    private void DrawChords(Gui ui, OutlineSection section)
+    /// <summary>
+    /// The section's chords as boxes with the shapes the song plays (a press looks the chord up), or their names alone
+    /// (a keyboard's).
+    /// </summary>
+    private void DrawChords(Gui ui, OutlineSection section, Row words)
     {
         Heading(ui, "songpage.chords");
         var theme = ui.Theme;
@@ -332,9 +412,16 @@ internal sealed class SongPageScreen : IScreen
             var width = (row.W - theme.Gap * (ChordsAcross - 1)) / ChordsAcross;
             for (var i = 0; i < ChordsAcross && first + i < section.Chords.Count; i++)
             {
-                var (name, shape) = section.Chords[first + i];
+                var (name, symbol, shape) = section.Chords[first + i];
                 var cell = new RectF(row.X + i * (width + theme.Gap), row.Y, width, height);
-                ui.Draw.Rect(ui.Px(cell), theme.Inset, theme.Radius * ui.Unit);
+                if (symbol is { } chord && OnGuitar)
+                {
+                    if (ui.Button(cell, words.ChordIds[first + i])) LookUp(new ReferenceScreen(_shell, chord));
+                }
+                else
+                {
+                    ui.Draw.Rect(ui.Px(cell), theme.Inset, theme.Radius * ui.Unit);
+                }
                 if (shape is null) ui.TextIn(cell.Inset(6, 0), name, theme.Text, align: Align.Center);
                 else ui.ChordDiagram(cell.Inset(4, 6), name, shape.Frets, shape.Fingers, mirrored);
             }

@@ -51,6 +51,14 @@ internal sealed class ReferenceScreen : IScreen
         _root = page == Page.Keys ? 7 : 0;
     }
 
+    /// <summary>Opened on a chord.</summary>
+    public ReferenceScreen(ShellContext shell, ChordSymbol chord) : this(shell) =>
+        (_root, _kind) = (chord.Root, Math.Max(0, ChordQuality.All.ToList().FindIndex(q => q.Suffix == chord.Quality.Suffix)));
+
+    /// <summary>Opened on a scale: its root (a pitch class) and its kind ("minor pentatonic").</summary>
+    public ReferenceScreen(ShellContext shell, int root, string scale) : this(shell, Page.Scales) =>
+        (_root, _scale) = (root, Math.Max(0, Reference.Scales.ToList().FindIndex(s => s.Name == scale)));
+
     public void Draw(Gui ui, bool active)
     {
         ui.PageHeader(_shell.T("reference.title"));

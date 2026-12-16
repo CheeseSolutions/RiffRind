@@ -25,9 +25,12 @@ internal sealed class LessonScreen : IScreen
     private const int LinksShown = 3;
 
     private readonly ShellContext _shell;
-    private readonly LessonSession _session;
+    private readonly Lesson _lesson;
+    private readonly int _player, _openOn;
+    private readonly int? _quizSeed;
+    private LessonSession _session = null!; // (from Enter on)
     private readonly string _title;
-    private readonly string[] _titles, _bodies;
+    private string[] _titles = [], _bodies = [];
     private readonly ChartViewsPanel _views;
     // Per step: what was worked out for it once.
     private IReadOnlyList<SongLink> _links = [];
@@ -53,11 +56,20 @@ internal sealed class LessonScreen : IScreen
     public LessonScreen(ShellContext shell, Lesson lesson, int player, int step = -1, int? quizSeed = null)
     {
         _shell = shell;
-        _session = new LessonSession(shell.App, lesson, player, step, quizSeed);
+        (_lesson, _player, _openOn, _quizSeed) = (lesson, player, step, quizSeed);
         _title = Say(lesson.Title);
+        _views = new ChartViewsPanel(shell);
+    }
+
+    /// <summary>
+    /// The lesson starts here and not when the screen is made: a screen it takes the place of (a song that is left for
+    /// it) has closed its song by now, and the focus of the screen below is already kept.
+    /// </summary>
+    public void Enter()
+    {
+        _session = new LessonSession(_shell.App, _lesson, _player, _openOn, _quizSeed);
         _titles = [.. _session.Plan.Steps.Select(s => Say(s.Title))];
         _bodies = [.. _session.Plan.Steps.Select(s => Say(s.Body))];
-        _views = new ChartViewsPanel(shell);
         Opened();
     }
 

@@ -235,12 +235,20 @@ public sealed partial class Gui
     /// A setting whose value is chosen somewhere else (a list of its own): the label, the value as it is now and an
     /// arrow. True when it is activated: open that place.
     /// </summary>
-    public bool ValueRow(ReadOnlySpan<char> label, ReadOnlySpan<char> value)
+    /// <param name="ticked">A tick before the value: it is done.</param>
+    public bool ValueRow(ReadOnlySpan<char> label, ReadOnlySpan<char> value, bool ticked = false)
     {
         var rect = Reserve();
         var i = Interact(Id(label), rect);
         var area = SettingRow(rect, label, i);
-        TextIn(area with { W = area.W - RowArrow - 6 }, value, Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Right);
+        var said = area with { W = area.W - RowArrow - 6 };
+        if (ticked)
+        {
+            said = said with { X = said.X + RowArrow + 6, W = said.W - RowArrow - 6 };
+            var width = Math.Min(TextWidth(value), said.W);
+            Icon(Ui.Icon.Check, new RectF(said.Right - width - RowArrow - 6, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.Good);
+        }
+        TextIn(said, value, Disabled ? Theme.TextDisabled : Theme.Text, TextStyle.Body, Align.Right);
         Icon(Ui.Icon.ChevronRight, new RectF(area.Right - RowArrow, area.CenterY - RowArrow / 2, RowArrow, RowArrow), Disabled ? Theme.TextDisabled : Theme.TextDim);
         return i.Activated;
     }

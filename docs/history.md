@@ -189,3 +189,6 @@ Package 2: the pause menu shows everything in two groups ("This song", "Sound an
 top; recording is a switch; practice's settings stand in two columns. Seen in stills only.
 Package 3: the song page in place of the details list: a part's sections with what each is about and the player's best,
 the chosen one's chords in the song's own shapes, progression, scales and techniques, "Practice this" and "Listen".
+Package 4: the song page leads to the lessons: what the song and each section ask for (chord kinds, progressions,
+scales, techniques), each with the first lesson about it not done yet, by the lessons' own links read the other way
+round; chords open in the Reference. Seen in stills only.
