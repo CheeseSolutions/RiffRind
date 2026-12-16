@@ -32,7 +32,8 @@ internal static class Links
     private static LinkQuery Sweeps(LessonBuilder b)
     {
         var q = Find.Counted(b, "fastarpeggios", Count.Arpeggio, 12, "{n} arpeggio notes, fast");
-        return q with { Weight = s => s.NotesPerSecond >= 6 ? q.Weight(s) : 0 };
+        // (Any arpeggio isn't a sweep: a song finds the arpeggio lessons, not this one.)
+        return q with { Weight = s => s.NotesPerSecond >= 6 ? q.Weight(s) : 0, Subjects = [] };
     }
 
     public static Func<LessonBuilder, CheckOutStep>? Of(string id) => id switch
@@ -54,7 +55,7 @@ internal static class Links
         "P2.4" => b => b.CheckOut(Hands, Plain(id), Find.Counted(b, "shifts", Count.Shift, 6, "{n} position shifts")),
         "P3.1" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "emam", "Em", "Am")),
         "P3.2" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "ead", "E", "A", "D")),
-        "P3.3" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "gcd", "G", "C", "D"), Find.Progression(b, "one-four-five", "I IV V")),
+        "P3.3" => b => b.CheckOut(Chords, Plain(id), Find.Chords(b, "gcd", "G", "C", "D"), Find.Progression(b, "one-four-five", "I IV V") with { Subjects = [] }), // (about the chords)
         "P3.4" or "P3.5" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "openstrums", Count.OpenChord, 16, "{n} open chords", chords: true)),
         "P3.9" => b => b.CheckOut(Chords, Plain(id), Find.Counted(b, "arpeggio", Count.Arpeggio, 8, "{n} arpeggiated notes", chords: true)),
         "P4.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "hammers", nameof(Technique.HammerOn), 4, "{n} hammer-ons")),
@@ -71,7 +72,8 @@ internal static class Links
         "P8.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "pinches", nameof(Technique.PinchHarmonic), 2, "{n} pinch harmonics")),
         "P9.1" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "tremolo", nameof(Technique.Tremolo), 2, "{n} tremolo-picked notes")),
         "P9.2" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "gallops", Count.Gallop, 6, "{n} gallops")),
-        "P9.3" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "accents", nameof(Technique.Accent), 8, "{n} accents")),
+        // (The lesson teaches let ring too; it looks for accents alone in the songs.)
+        "P9.3" => b => b.CheckOut(Drill, Plain(id), Find.Counted(b, "accents", nameof(Technique.Accent), 8, "{n} accents") with { Subjects = [new(SubjectKind.Technique, nameof(Technique.Accent)), new(SubjectKind.Technique, nameof(Technique.LetRing))] }),
         // Fret-hand taps are counted with the others (the index has no count of their own).
         "P10.1" or "P10.2" => b => b.CheckOut(View, Plain(id), Find.Counted(b, "taps", nameof(Technique.Tap), 6, "{n} tapped notes")),
         "P10.3" => b => b.CheckOut(View, Plain(id), Sweeps(b)),

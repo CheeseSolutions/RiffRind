@@ -12,6 +12,8 @@ public sealed record LinkQuery(string Id, Func<SectionFacts, double> Weight, Fun
 {
     /// <summary>Techniques that are the query's own subject: not held against a section (<see cref="SectionFacts.Extra"/>).</summary>
     public IReadOnlyCollection<string> Topic { get; init; } = [];
+    /// <summary>What the lesson is about, whatever the amount: how a song finds the lesson (<see cref="LessonsAbout"/>).</summary>
+    public IReadOnlyList<Subject> Subjects { get; init; } = [];
 }
 
 /// <summary>The queries lessons are written with. Their words are shared texts (<c>learn.common.link.*</c>).</summary>
@@ -23,7 +25,7 @@ public static class Find
         var text = b.Shared("link." + id, words);
         return new LinkQuery(id, s => s.CountOf(count) is var n && n >= min ? Math.Min(1, n / (3.0 * min)) : 0,
             s => text with { Args = [Arg("n", s.CountOf(count))] }, chords)
-        { Topic = [count] };
+        { Topic = [count], Subjects = [new(SubjectKind.Technique, count)] };
     }
 
     /// <summary>Chords of a kind (the suffix: "5", "sus4", "dim", …), from <paramref name="min"/> of them.</summary>
@@ -32,7 +34,8 @@ public static class Find
         var text = b.Shared("link." + id, words);
         int Count(SectionFacts s) => suffixes.Sum(x => s.Kinds.GetValueOrDefault(x));
         return new LinkQuery(id, s => Count(s) is var n && n >= min ? Math.Min(1, n / (3.0 * min)) : 0,
-            s => text with { Args = [Arg("n", Count(s))] }, true);
+            s => text with { Args = [Arg("n", Count(s))] }, true)
+        { Subjects = [.. suffixes.Select(x => new Subject(SubjectKind.Chord, x))] };
     }
 
     /// <summary>
@@ -55,16 +58,14 @@ public static class Find
     /// <summary>A progression by degrees ("I IV V"), key-free: the section's chord changes contain it, in any rotation.</summary>
     public static LinkQuery Progression(LessonBuilder b, string id, string numerals)
     {
-        var want = numerals.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var want = LessonsAbout.Split(numerals);
         var text = b.Shared("link.progression", "{numerals} in {key}");
         return new LinkQuery(id, s =>
         {
-            var have = s.Progression.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var times = 0;
-            for (var i = 0; i + want.Length <= have.Length; i++)
-                if (want.Select((w, k) => w == have[i + k]).All(x => x)) times++;
+            var times = LessonsAbout.Times(LessonsAbout.Split(s.Progression), want);
             return times == 0 ? 0 : Math.Min(1, times / 3.0);
-        }, s => text with { Args = [Arg("numerals", string.Join('–', want)), Arg("key", s.Key?.Name() ?? "")] }, true);
+        }, s => text with { Args = [Arg("numerals", string.Join('–', want)), Arg("key", s.Key?.Name() ?? "")] }, true)
+        { Subjects = [new(SubjectKind.Progression, numerals)] };
     }
 
     /// <summary>A scale of a kind ("minor pentatonic") played for <paramref name="seconds"/> or more of the section.</summary>
@@ -73,7 +74,8 @@ public static class Find
         var text = b.Shared("link.scale", "{scale}");
         ScaleUse? Best(SectionFacts s) => s.Scales.Where(x => x.Kind == kind && x.Seconds >= seconds).MaxBy(x => x.Seconds);
         return new LinkQuery(id, s => Best(s) is { } x ? Math.Min(1, x.Seconds / (3 * seconds)) : 0,
-            s => text with { Args = [Arg("scale", Best(s)?.Name ?? kind)] });
+            s => text with { Args = [Arg("scale", Best(s)?.Name ?? kind)] })
+        { Subjects = [new(SubjectKind.Scale, kind)] };
     }
 
     /// <summary>A section counted in <paramref name="beats"/> to the bar.</summary>
