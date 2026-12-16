@@ -185,3 +185,5 @@ good") and named what was left: the song details are a dump, seeking makes the s
 menu hides what would fit. Planned in four packages (`work/milestones/P5-song-page.md`). Package 1: a judged run goes
 from the top to the end, "Practice from here" takes the place of seeking, the summary shows the sections and the
 weakest one; notes a pause cut off are judged, replayed ones no longer count twice.
+Package 2: the pause menu shows everything in two groups ("This song", "Sound and app"), with the song's sections on
+top; recording is a switch; practice's settings stand in two columns. Seen in stills only.

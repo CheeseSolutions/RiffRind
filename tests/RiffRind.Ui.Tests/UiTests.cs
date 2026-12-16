@@ -134,6 +134,39 @@ public class UiTests
     }
 
     [Fact]
+    public void Columns_side_by_side_are_crossed_with_left_and_right_and_go_on_below_the_tallest()
+    {
+        RectF below = default;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.BeginColumn(0, 2);
+            ui.Button("L1");
+            ui.Button("L2");
+            ui.EndColumn();
+            ui.BeginColumn(1, 2);
+            ui.Button("R1");
+            ui.EndColumn();
+            ui.EndColumns();
+            below = ui.Reserve(0);
+            ui.Button("Below");
+            ui.EndPanel();
+        });
+        Screen();
+        Assert.Equal(Area.Y + 2 * (_ui.Theme.RowHeight + _ui.Theme.Gap), below.Y); // under the left one, the taller
+        Assert.Equal(Area.W, below.W);
+        Key(Render.Key.Right);
+        Screen();
+        Assert.Equal(_ui.Id("R1"), _ui.Focus);
+        Key(Render.Key.Down); // nothing under it in its column: the next row down, beside it
+        Screen();
+        Assert.Equal(_ui.Id("L2"), _ui.Focus);
+        Key(Render.Key.Down);
+        Screen();
+        Assert.Equal(_ui.Id("Below"), _ui.Focus);
+    }
+
+    [Fact]
     public void Left_and_right_move_within_a_row_and_down_leaves_it()
     {
         void Screen() => Frame(ui =>

@@ -38,6 +38,8 @@ public sealed partial class Gui
         public int WidthStart, WidthCount, Index, Scroll;
         public RectF View;
         public uint Id;
+        /// <summary>How far down the tallest of the columns side by side reaches so far (<see cref="BeginColumn"/>).</summary>
+        public float ColumnsEnd;
     }
 
     private struct Focusable
@@ -257,6 +259,32 @@ public sealed partial class Gui
     public void EndPanel() => Pop(horizontal: false);
 
     /// <summary>
+    /// Starts column <paramref name="index"/> of <paramref name="count"/> equal ones side by side in the current
+    /// column, each as high as what is put in it. After the last one, <see cref="EndColumns"/> goes on below the tallest.
+    /// </summary>
+    public void BeginColumn(int index, int count)
+    {
+        var l = Current;
+        var width = (l.Area.W - Theme.Gap * (count - 1)) / count;
+        var area = new RectF(l.Area.X + index * (width + Theme.Gap), l.Cursor, width, Math.Max(0, l.Area.Bottom - l.Cursor));
+        Push(new Layout { Area = area, Cursor = area.Y, Gap = l.Gap, Scroll = l.Scroll, View = l.View });
+    }
+
+    public void EndColumn()
+    {
+        var end = Current.Cursor;
+        Pop(horizontal: false);
+        Current.ColumnsEnd = Math.Max(Current.ColumnsEnd, end);
+    }
+
+    public void EndColumns()
+    {
+        ref var l = ref Current;
+        l.Cursor = Math.Max(l.Cursor, l.ColumnsEnd);
+        l.ColumnsEnd = 0;
+    }
+
+    /// <summary>
     /// Starts a row in the current column: the next widgets sit side by side. A positive width is in units; 0 (or a
     /// negative weight) shares what's left. A negative <paramref name="height"/> is the theme's row height.
     /// </summary>
@@ -332,15 +360,18 @@ public sealed partial class Gui
         });
     }
 
-    public void EndScroll()
+    /// <summary>Ends the scrolling column; returns how high its content is (units), for a panel that is only as high as it needs to be.</summary>
+    public float EndScroll()
     {
         var l = Current;
         Pop(horizontal: false);
         ref var state = ref _states[l.Scroll];
         state.Content = Math.Max(0, l.Cursor - l.Gap - l.ContentStart);
         Scroll(ref state, l.View, state.Content, Theme.RowHeight);
-        Scrollbar(Part(l.Id, ScrollbarPart), new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state, state.Content, l.View.H);
+        var content = state.Content;
+        Scrollbar(Part(l.Id, ScrollbarPart), new RectF(l.View.Right - Theme.ScrollbarWidth, l.View.Y, Theme.ScrollbarWidth, l.View.H), ref state, content, l.View.H);
         PopClip();
+        return content;
     }
 
     /// <summary>Takes the next place in the current layout, <paramref name="height"/> units high in a column (negative: a row height).</summary>
