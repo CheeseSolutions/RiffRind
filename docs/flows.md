@@ -76,7 +76,18 @@ Split screen: a view per seat, side by side (two) or in a grid (three, four). On
 title, progress, and under it the lyrics when the song has them (Rocksmith vocals): the line being sung, with what
 was sung of it already in the brighter colour. Per view: part, tone, score.
 
-Pause: resume, restart, position, song volume, tones, record, tuner, about the song, leave.
+**A run goes from the top to the end** (user's decision, 2026-12-16): while anybody's playing is judged there is no
+seeking, by key, on the progress line or in the pause menu (`PlayRun.CanSeek`), so the score is about the whole song.
+To repeat a place there is practice: the pause menu's "Practice from here" opens it on the section the song is in.
+Someone watching without an instrument may seek. Every note is judged once (`PlayDetection.JudgeOnce`): after a pause
+the song goes on 1.5 s before where it stood, so the notes whose verdicts the pause cut off come again.
+
+At the end: the share of notes hit, the facts, the sections coloured by how they went, and "Practice the weakest".
+
+Choosing another window pauses the song (Settings → Display, on by default).
+
+Pause: resume, restart, practice from here, song volume, tones, record, tuner, about the song, leave; the position only
+where seeking is allowed.
 
 ### Practice mode
 

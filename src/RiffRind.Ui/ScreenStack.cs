@@ -35,6 +35,9 @@ public sealed class ScreenStack
     public int Count => _screens.Count;
     public IScreen? Top => _screens.Count > 0 ? _screens[^1].Screen : null;
 
+    /// <summary>Screens were opened or closed in this frame and the change hasn't taken effect yet.</summary>
+    public bool Changing => _pending.Count > 0;
+
     /// <summary>Opens <paramref name="screen"/> over the current one.</summary>
     public void Push(IScreen screen) => _pending.Add((screen, 0));
 

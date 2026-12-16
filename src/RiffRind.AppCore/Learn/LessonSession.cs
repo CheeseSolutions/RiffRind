@@ -13,7 +13,7 @@ public sealed record TryOutcome(bool Judged, int Hits, int Notes, bool Passed, b
 public sealed record QuizOutcome(int Right, int Count, double Score, bool Passed);
 
 /// <summary>Practice opened from a lesson's song link: on a section, at a speed, with the lesson's views.</summary>
-public sealed record PracticeStart(int Section, float Speed, LessonView View);
+public sealed record PracticeStart(int Section, float Speed = Practice.MaxSpeed, LessonView? View = null);
 
 /// <summary>
 /// A lesson being taken (docs/learn.md §1), without a screen: built for the player's instrument, the step it is on,

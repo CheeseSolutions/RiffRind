@@ -179,3 +179,9 @@ words ("Player 1", "Instruments", the buffer in milliseconds) and developer tool
 pedalboard, file drop, finer knobs and dropdowns; cover tiles by artist and screenshots in the README. Each
 package's section in the review says what it left out and why. Nothing was clicked, played or heard: the review
 ends with the list "To check by hand".
+
+**2026-12-16: the hand check, and a run without seeking.** The user went through the fresh-eyes list ("almost all
+good") and named what was left: the song details are a dump, seeking makes the streak and the summary odd, the pause
+menu hides what would fit. Planned in four packages (`work/milestones/P5-song-page.md`). Package 1: a judged run goes
+from the top to the end, "Practice from here" takes the place of seeking, the summary shows the sections and the
+weakest one; notes a pause cut off are judged, replayed ones no longer count twice.

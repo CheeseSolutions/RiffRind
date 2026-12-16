@@ -1,6 +1,7 @@
 using System.Numerics;
 using RiffRind.App.Screens.Guitar;
 using RiffRind.AppCore;
+using RiffRind.Play;
 using RiffRind.Render;
 using RiffRind.Ui;
 
@@ -69,10 +70,22 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         {
             var d = p.Detection;
             if (d.Judged == 0 || result is not null) continue;
-            // The score so far: notes, how early or late on average, techniques.
+            // The score so far: notes, how early or late on average, techniques. A stretch that repeats: this round's
+            // (while the song waits for the notes there are no rounds to speak of, the wrong attacks count).
+            var round = practice is { Loop: true, Wait: false } ? d.Results!.Score(practice.Start, practice.End) : new NoteScore(d.Hits, d.Judged);
+            if (round.Judged == 0) continue;
             var n = 0;
             if (players.Count > 1 && text.TryWrite($"{p.Name}:  ", out var name)) n = name;
-            if (text[n..].TryWrite($"{d.Hits} / {d.Judged} {shell.T("play.hits")} ({100.0 * d.Hits / d.Judged:0} %)", out var more)) n += more;
+            int more;
+            if (practice is { Loop: true, Wait: false })
+            {
+                var words = shell.T("pause.round", ("hits", round.Hits), ("judged", round.Judged), ("percent", round.Accuracy * 100));
+                if (text[n..].TryWrite($"{words}", out more)) n += more;
+            }
+            else if (text[n..].TryWrite($"{round.Hits} / {round.Judged} {shell.T("play.hits")} ({100 * round.Accuracy:0} %)", out more))
+            {
+                n += more;
+            }
             if (!double.IsNaN(d.MeanTiming) && text[n..].TryWrite($"  ·  {d.MeanTiming * 1000:+0;-0} ms", out more)) n += more;
             if (d.Results is { TechniquesJudged: > 0 } r && text[n..].TryWrite($"  ·  {shell.T("pause.techniques")} {r.TechniquesHit} / {r.TechniquesJudged}", out more)) n += more;
             ui.Label(text[..n], TextStyle.Small, dim: true, align: Align.Center);
@@ -101,7 +114,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             if (stretch || loop)
             {
                 practice.Apply(session);
-                if (practice.Loop) session.SeekChart(practice.Start - RiffRind.Play.SongSession.LoopLeadIn);
+                if (practice.Loop) session.SeekChart(practice.Start - SongSession.LoopLeadIn);
                 _ended = false;
             }
             if (ui.Slider(shell.T("practice.speed"), ref practice.Speed, Practice.MinSpeed, Practice.MaxSpeed, Practice.SpeedStep, "0", " %")) practice.Apply(session);
@@ -124,12 +137,16 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         ui.EndRow();
         if (again)
         {
-            if (session.Loop is { } loop) session.SeekChart(loop.Start - RiffRind.Play.SongSession.LoopLeadIn);
-            else session.ToStart();
-            foreach (var p in players) p.Detection.ResetScore();
-            resume = true;
+            play.Run.Again();
+            shell.Screens.Pop();
         }
-        if (clock is not null && duration > 0)
+        // From playing to practicing: the place the song is at, or at its end the section that went worst.
+        if (practice is null && PracticeNext() is { } next && ui.Button(next.Label))
+        {
+            OpenPractice(next.Section);
+            again = true; // (both screens are gone)
+        }
+        if (clock is not null && duration > 0 && play.Run.CanSeek)
         {
             // Anywhere in the song (in practice: in the stretch that repeats): the views behind the menu follow.
             var (from, to) = session.SeekRange;
@@ -137,7 +154,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             text.TryWrite($"{new ClockTime(position)} / {new ClockTime(duration)}", out var n);
             if (ui.Slider(shell.T("pause.position"), ref position, (float)from, (float)to, 1, 5, text[..n]))
             {
-                session.Seek(position);
+                play.Run.Seek(position);
                 _ended = position >= duration - 1; // back from the end there is something to resume again
             }
         }
@@ -160,14 +177,48 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         ui.EndScroll();
         ui.EndPanel();
         ui.HintBar(Hints);
+        if (again) return;
         if (active && !_ended && ui.Back()) resume = true;
         if (!resume) return;
-        clock?.Play();
+        play.Run.Resume();
         shell.Screens.Pop();
     }
 
+    private (int Section, string Label)? _next;
+
+    /// <summary>What to practice from here, worded once: the section the song stands in, at its end the weakest one (null: all went well).</summary>
+    private (int Section, string Label)? PracticeNext()
+    {
+        var sections = play.Run.Sections;
+        if (sections.Count == 0) return null;
+        int section;
+        if (!_ended) section = play.Run.SectionNow();
+        else if (_weakest is { } weakest) section = weakest;
+        else return null;
+        if (_next?.Section != section || _nextEnded != _ended)
+        {
+            _next = (section, shell.T(_ended ? "pause.practice.weakest" : "pause.practice.here", ("section", sections[section].Name), ("time", new ClockTime(sections[section].Start))) + "##practice");
+            _nextEnded = _ended;
+        }
+        return _next;
+    }
+    private bool _nextEnded;
+    /// <summary>At the song's end: the first player's section to practice first.</summary>
+    private int? _weakest;
+
+    /// <summary>Leaves the run and opens the same song and parts for practice on <paramref name="section"/>.</summary>
+    private void OpenPractice(int section)
+    {
+        var session = shell.App.Session;
+        if (session is not { Song: { } song, Entry: { } entry }) return;
+        string?[] parts = [.. session.Parts.Select(p => p.Part.Name)];
+        shell.Screens.Pop(2); // this menu and the Play screen: what was played is kept (PlayRun.End)
+        shell.NextPractice = new PracticeStart(section);
+        shell.Open(entry, parts, practice: true, song);
+    }
+
     /// <summary>How one player's song went, worded once when the song ends.</summary>
-    private sealed record PlayerResult(string Name, string Percent, string Word, BestGrade Grade, (string Name, string Value)[] Facts);
+    private sealed record PlayerResult(string Name, string Percent, string Word, BestGrade Grade, (string Name, string Value)[] Facts, StripBlock[] Sections);
 
     private PlayerResult[]? _result;
     /// <summary>How much wider "Resume" is than "Restart" beside it.</summary>
@@ -181,6 +232,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     {
         var app = shell.App;
         var made = new List<PlayerResult>();
+        _weakest = SectionResult.Weakest(play.Run.SectionResults(0))?.Index;
         foreach (var p in play.Players)
         {
             var d = p.Detection;
@@ -205,12 +257,16 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             }
 
             made.Add(new PlayerResult(play.Players.Count > 1 ? p.Name : "", shell.T("pause.result.percent", ("percent", r.Accuracy * 100)),
-                shell.T(grade switch { BestGrade.Good => "pause.result.good", BestGrade.Fair => "pause.result.fair", _ => "pause.result.poor" }), grade, [.. facts]));
+                shell.T(grade switch { BestGrade.Good => "pause.result.good", BestGrade.Fair => "pause.result.fair", _ => "pause.result.poor" }), grade, [.. facts],
+                [.. play.Run.SectionResults(p.Index).Select(s => new StripBlock(s.Section.Name, (float)s.Section.Start, (float)s.Section.End, MarkOf(s.Grade)))]));
         }
         return [.. made];
     }
     /// <summary>A mean timing closer to the beat than this (ms) is worded as on the beat.</summary>
     private const double OnTimeMs = 5;
+
+    /// <summary>With more players than this their sections are left out: the results fill the panel.</summary>
+    private const int StripsFor = 2;
 
     private static void DrawResult(Gui ui, PlayerResult[] result)
     {
@@ -226,6 +282,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
             ui.BeginRow(widths[..Math.Min(MaxFacts, p.Facts.Length)], FactHeight);
             foreach (var (name, value) in p.Facts) ui.Fact(name, value);
             ui.EndRow();
+            if (result.Length <= StripsFor) ui.SectionBar(p.Sections);
         }
     }
 

@@ -53,6 +53,10 @@ string forces) and keyboard (first round: the computer's keys stand in for a MID
 
 **The fresh-eyes review** (`work/milestones/P4-fresh-eyes.md`, 2026-12-14): where the UI, the gestures and the assets fall short, in seven packages, all done as stacked pull requests (#23 to #29, each on the one before); what each left out is in its section, and nothing was clicked, played or heard: the list for that is the file's last section, "To check by hand".
 
+**After the hand check** (`work/milestones/P5-song-page.md`, 2026-12-16): four packages from what the user found. 1 (a run
+has no seeking, the summary by section) is built; 2 (the pause menu), 3 (a song page) and 4 (links from a song to its
+lessons) are not.
+
 **Where things are** (ADR 0011 has the map): `Music` (pure rules; `Music.Guitar`: `HandReach`, `FretHand`,
 `NeckShape`, `StringForces`), `Songs` (`Song`, `Part`, `GuitarPart`/`GuitarNote`, `KeyboardPart`), `Charts`
 (`ChartFactory.Make`, `GuitarChart`, `Guitar/Hands`: `FingeringPlanner`, `HandIntent`, `HandMotion`, `Plucking`,

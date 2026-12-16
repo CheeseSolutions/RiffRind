@@ -32,8 +32,8 @@ public sealed partial class Gui
         int a = Math.Clamp(Math.Min(from, to), 0, last), b = Math.Clamp(Math.Max(from, to), 0, last);
         int oldA = a, oldB = b;
 
-        float start = blocks[0].Start, length = Math.Max(1e-3f, blocks[^1].End - start);
-        float X(float time) => bar.X + bar.W * Math.Clamp((time - start) / length, 0, 1);
+        var (start, length) = StripSpan(blocks);
+        float X(float time) => StripX(bar, start, length, time);
 
         if (i.Focused)
         {
@@ -64,26 +64,7 @@ public sealed partial class Gui
         var changed = a != oldA || b != oldB;
         if (changed) (from, to) = (a, b);
 
-        // The bar: the sections, those in the stretch lit.
-        Draw.Rect(Px(bar), Theme.Inset, Theme.Radius * Unit);
-        for (var k = 0; k < blocks.Length; k++)
-        {
-            var block = blocks[k];
-            float x0 = X(block.Start), x1 = X(block.End);
-            var cell = new RectF(x0 + 1, bar.Y + 3, Math.Max(1, x1 - x0 - 2), bar.H - 6);
-            var inside = k >= a && k <= b;
-            var fill = inside ? Vector4.Lerp(Theme.Control, Theme.Accent, Disabled ? 0.2f : 0.6f) : Theme.Control;
-            Draw.Rect(Px(cell), fill, 3 * Unit);
-            if (block.Mark != StripMark.None)
-            {
-                var color = block.Mark switch { StripMark.Good => Theme.Good, StripMark.Warn => Theme.Warn, _ => Theme.Bad };
-                Draw.Rect(Px(new RectF(cell.X, cell.Bottom - 4, cell.W, 4)), color, 2 * Unit);
-            }
-            if (cell.W >= TextWidth(block.Name, TextStyle.Small) + 8)
-                TextIn(cell, block.Name, Disabled ? Theme.TextDisabled : inside ? Theme.Text : Theme.TextDim, TextStyle.Small, Align.Center);
-        }
-        if (position >= start && position <= start + length)
-            Draw.Rect(Px(new RectF(X(position) - 1, bar.Y, 2, bar.H)), Theme.Text);
+        DrawStrip(bar, blocks, a, b, position);
         // The two handles at the stretch's edges; the one that moves is the brighter.
         var active = (i.Focused || i.Hovered || i.Held) && !Disabled;
         for (var h = 0; h < 2; h++)
@@ -105,5 +86,41 @@ public sealed partial class Gui
         if (i.Focused && !Disabled)
             TextIn(caption, Strings[handle == 0 ? "ui.strip.start" : "ui.strip.end"], Theme.TextDim, TextStyle.Small, Align.Right);
         return changed;
+    }
+
+    /// <summary>A song as one bar to look at: a block per section with how it went (<see cref="StripBlock.Mark"/>).</summary>
+    /// <param name="position">Where the song is, in the blocks' time; outside every block for none.</param>
+    public void SectionBar(ReadOnlySpan<StripBlock> blocks, float position = float.NaN)
+    {
+        var bar = Reserve(30);
+        if (blocks.Length > 0) DrawStrip(bar, blocks, -1, -1, position);
+    }
+
+    private static (float Start, float Length) StripSpan(ReadOnlySpan<StripBlock> blocks) => (blocks[0].Start, Math.Max(1e-3f, blocks[^1].End - blocks[0].Start));
+    private static float StripX(in RectF bar, float start, float length, float time) => bar.X + bar.W * Math.Clamp((time - start) / length, 0, 1);
+
+    /// <summary>The sections as blocks, those from <paramref name="a"/> to <paramref name="b"/> lit, and the place in the song.</summary>
+    private void DrawStrip(in RectF bar, ReadOnlySpan<StripBlock> blocks, int a, int b, float position)
+    {
+        var (start, length) = StripSpan(blocks);
+        Draw.Rect(Px(bar), Theme.Inset, Theme.Radius * Unit);
+        for (var k = 0; k < blocks.Length; k++)
+        {
+            var block = blocks[k];
+            float x0 = StripX(bar, start, length, block.Start), x1 = StripX(bar, start, length, block.End);
+            var cell = new RectF(x0 + 1, bar.Y + 3, Math.Max(1, x1 - x0 - 2), bar.H - 6);
+            var inside = k >= a && k <= b;
+            var fill = inside ? Vector4.Lerp(Theme.Control, Theme.Accent, Disabled ? 0.2f : 0.6f) : Theme.Control;
+            Draw.Rect(Px(cell), fill, 3 * Unit);
+            if (block.Mark != StripMark.None)
+            {
+                var color = block.Mark switch { StripMark.Good => Theme.Good, StripMark.Warn => Theme.Warn, _ => Theme.Bad };
+                Draw.Rect(Px(new RectF(cell.X, cell.Bottom - 4, cell.W, 4)), color, 2 * Unit);
+            }
+            if (cell.W >= TextWidth(block.Name, TextStyle.Small) + 8)
+                TextIn(cell, block.Name, Disabled ? Theme.TextDisabled : inside ? Theme.Text : Theme.TextDim, TextStyle.Small, Align.Center);
+        }
+        if (position >= start && position <= start + length)
+            Draw.Rect(Px(new RectF(StripX(bar, start, length, position) - 1, bar.Y, 2, bar.H)), Theme.Text);
     }
 }

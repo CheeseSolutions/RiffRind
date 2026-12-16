@@ -92,6 +92,14 @@ public sealed class Practice
         Apply(session);
     }
 
+    /// <summary>The round starts over with an empty score.</summary>
+    public void NewRound()
+    {
+        Array.Clear(_roundHits);
+        Array.Clear(_roundJudged);
+        _lastTime = double.NaN;
+    }
+
     /// <summary>
     /// Every frame while the song plays: when a round of the repeating stretch ends and everyone listening played it
     /// well, the next round is a step faster (with <see cref="SpeedUp"/> on). True when it got faster.
@@ -117,6 +125,27 @@ public sealed class Practice
         if (!SpeedUp || !anyone || !good || Speed >= MaxSpeed) return false;
         Step(session, 1);
         return true;
+    }
+}
+
+/// <summary>How a section of a part went (<paramref name="Index"/>: in <see cref="Song.SectionsOf"/>).</summary>
+public readonly record struct SectionResult(int Index, Section Section, NoteScore Score)
+{
+    /// <summary>Enough of its notes were judged to say something.</summary>
+    public bool Counts => Score.Judged >= ProgressStore.MinNotes;
+    public BestGrade Grade => Practice.Grade(Counts ? Score.Accuracy : -1);
+
+    /// <summary>Every section of the part <paramref name="results"/> are about, in order.</summary>
+    public static SectionResult[] Of(Song song, NoteResults results) =>
+        [.. song.SectionsOf(results.Chart.Part).Select((s, i) => new SectionResult(i, s, results.Score(s.Start, s.End)))];
+
+    /// <summary>The section to practice first: the lowest share of notes hit, unless every section went well (null).</summary>
+    public static SectionResult? Weakest(IReadOnlyList<SectionResult> sections)
+    {
+        SectionResult? weakest = null;
+        foreach (var s in sections)
+            if (s.Counts && s.Grade != BestGrade.Good && (weakest is not { } w || s.Score.Accuracy < w.Score.Accuracy)) weakest = s;
+        return weakest;
     }
 }
 

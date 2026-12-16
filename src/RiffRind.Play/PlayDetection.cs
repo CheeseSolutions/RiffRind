@@ -53,6 +53,12 @@ public sealed class PlayDetection : IDisposable
     /// stops there (<see cref="Holding"/>) until it is played; notes may be played ahead of the song.
     /// </summary>
     public bool WaitForNotes { get; set; }
+    /// <summary>
+    /// A run through the song: every note is judged once. What has its verdict keeps it when the song stands or steps
+    /// back a little; what a pause cut off before its verdict came is judged when the song comes to it again. Off
+    /// (practice): a note is judged anew every time it is played.
+    /// </summary>
+    public bool JudgeOnce { get; set; }
     /// <summary>The song is stopped at a note this player has yet to play. Whoever owns the clock starts it again when nobody holds.</summary>
     public bool Holding => _waiting;
     /// <summary>Seconds of chart time (at full speed) the song plays past a note not played yet before it waits there:
@@ -135,7 +141,7 @@ public sealed class PlayDetection : IDisposable
         {
             var h = holds[_nextHold];
             var at = HeardAt(now, chartTime, h.Time);
-            var judged = h.Time >= chartTime - 0.05 && h.Time >= from && h.Time < to;
+            var judged = h.Time >= chartTime - 0.05 && h.Time >= from && h.Time < to && (!JudgeOnce || Results!.HoldState[_nextHold] == NoteState.Pending);
             if (!(judged ? _judge.ExpectHold(chart, _nextHold, at) : _judge.Places(at))) break;
             _nextHold++;
         }
@@ -145,7 +151,7 @@ public sealed class PlayDetection : IDisposable
             var g = groups[_nextGroup];
             var start = HeardAt(now, chartTime, g.Time);
             var next = _nextGroup + 1 < groups.Length ? HeardAt(now, chartTime, groups[_nextGroup + 1].Time) : long.MaxValue;
-            var judged = g.Time >= chartTime - 0.05 && g.Time >= from && g.Time < to;
+            var judged = g.Time >= chartTime - 0.05 && g.Time >= from && g.Time < to && (!JudgeOnce || Results!.Open(_nextGroup));
             if (!(judged ? _judge.ExpectGroup(chart, _nextGroup, start, next) : _judge.Places(start))) break;
             _nextGroup++;
         }
@@ -263,7 +269,7 @@ public sealed class PlayDetection : IDisposable
         _judge.Clear();
         _following = WaitForNotes;
         _waiting = false;
-        Results?.ResetFrom(chartTime);
+        if (!JudgeOnce) Results?.ResetFrom(chartTime);
         var i = 0;
         while (i < chart.Groups.Length && chart.Groups[i].Time < chartTime) i++;
         _nextGroup = i;
@@ -284,6 +290,14 @@ public sealed class PlayDetection : IDisposable
             _judge.Follow(chart, start, end);
         }
         if (resetScore) ResetScore();
+    }
+
+    /// <summary>The song starts over: no note has a verdict and the score is empty.</summary>
+    public void StartOver()
+    {
+        _judge.Clear(); // (verdicts still on their way are of the run before)
+        Results?.ResetFrom(double.NegativeInfinity);
+        ResetScore();
     }
 
     public void ResetScore()
