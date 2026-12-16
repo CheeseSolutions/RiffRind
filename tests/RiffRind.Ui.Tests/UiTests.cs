@@ -134,6 +134,28 @@ public class UiTests
     }
 
     [Fact]
+    public void A_button_whose_words_change_keeps_the_focus()
+    {
+        var on = false;
+        void Screen() => Frame(ui =>
+        {
+            ui.BeginPanel(Area);
+            ui.Button("First");
+            if (ui.Button(on ? "Stop###listen" : "Listen###listen")) on = !on;
+            ui.EndPanel();
+        });
+        Screen();
+        Key(Render.Key.Down);
+        Screen();
+        Key(Render.Key.Enter);
+        Screen();
+        Screen();
+        Assert.True(on);
+        Assert.Equal(_ui.Id("Stop###listen"), _ui.Focus);
+        Assert.NotEqual(_ui.Id("Stop##listen"), _ui.Id("Listen##listen")); // "##" alone tells apart what reads the same
+    }
+
+    [Fact]
     public void Columns_side_by_side_are_crossed_with_left_and_right_and_go_on_below_the_tallest()
     {
         RectF below = default;

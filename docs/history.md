@@ -187,3 +187,5 @@ from the top to the end, "Practice from here" takes the place of seeking, the su
 weakest one; notes a pause cut off are judged, replayed ones no longer count twice.
 Package 2: the pause menu shows everything in two groups ("This song", "Sound and app"), with the song's sections on
 top; recording is a switch; practice's settings stand in two columns. Seen in stills only.
+Package 3: the song page in place of the details list: a part's sections with what each is about and the player's best,
+the chosen one's chords in the song's own shapes, progression, scales and techniques, "Practice this" and "Listen".

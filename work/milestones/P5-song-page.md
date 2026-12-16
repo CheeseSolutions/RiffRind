@@ -1,6 +1,6 @@
 # P5: playing for real, the pause menu, a song page that teaches
 
-Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. Packages 1 and 2 are built; 3 and 4 are not.
+Plan, 2026-12-16. From the user's hand check of `P4-fresh-eyes.md`. Packages 1 to 3 are built; 4 is not.
 
 What the user said, in short:
 1. Song details is a parameter dump. Sections should be a real list, open practice, and lead to lessons.
@@ -139,6 +139,26 @@ Replaces the details list. It opens from the Songs screen and from the pause men
 - Chords are drawn as boxes with the song's own fingering.
 - The part chooser starts at the part the player plays. A keyboard part shows its chords, scales and key.
 - What the list says now and nobody needs (difficulty levels, chord shapes, file name) goes to a "File" line at the end.
+
+**Done (2026-12-16).** `SongOutline` (AppCore: what each section holds, no words), `SongPageScreen` in place of the
+details screen, `SongPreview` for one section, `ShellContext.Practice` shared with the pause menu. Differences from the
+sketch: the ways in and the part stand at the top right; a section without notes is dim and says "This part rests
+here" instead of being skipped by the arrow keys; difficulty levels and shape counts are gone, the line at the foot has
+the format, the file and the notes.
+- Found on the way: a button whose words change lost the keyboard's focus ("Listen" / "Stop", and the recorder, the
+  plugin editor, the setup steps and the sync screen, whose code believed it didn't). `###` in a label now fixes its id.
+- Seen in stills, with keys pressed: from the song list's last song and from the pause menu (opens on the section the
+  song is in), "Practice this" from both, "Listen" turning into "Stop", a keyboard part. Not heard, not clicked.
+- Until package 4 makes the rows links, the arrow keys can't scroll the right panel (the wheel and the bar do).
+
+To check by hand:
+- [ ] Songs → a song → "Sections, chords, techniques": walk the list, Enter goes into the panel.
+- [ ] Listen: it plays that section from its first note to its end, stops by itself, and on leaving the page.
+- [ ] Practice this, then leave the song: back on the page, the section's best is new.
+- [ ] Another part in the chooser: the page changes, Play and Practice open that part.
+- [ ] In a run: pause → the page → "Practice this": the run is left (and kept), practice opens on the section.
+- [ ] Two players: Player 2 keeps their part.
+- [ ] Chord boxes against what the highway shows, left-handed too.
 
 ## Package 4: from the song to the lesson
 

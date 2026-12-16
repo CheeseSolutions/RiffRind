@@ -95,7 +95,7 @@ dependency were deleted. This replaces the "Dev UI" row above and the F1 half of
 | Engine timing figures, glitch breakdown, plugin scan errors and log, song import errors, full re-import, settings load errors | Settings → Details (`DetailsScreen`, `--screen details`) |
 | "Switch to N frames" after repeated glitches, output meter | The audio rows of Settings and of the setup (`AudioSection`) |
 | Offsets back to 0, the output's reported latency, out-of-tune and low-level warnings after a guitar calibration | The latency and guitar steps (`SetupScreen`) |
-| Song details (tempo, sections, parts, technique counts, tones) | `SongDetailsScreen`: "Details" in the song list, "About this song" in the pause menu (`--screen songdetails`) |
+| Song details (tempo, sections, parts, technique counts) | `SongPageScreen`: "Sections, chords, techniques" in the song list and the pause menu (`--screen songpage`) |
 | Preview playback from the list | Dropped |
 
 Consequences: `IScreen.Hide` is gone (nothing covers the screens any more); `--tab` is gone; the app project needs

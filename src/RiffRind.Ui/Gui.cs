@@ -196,9 +196,13 @@ public sealed partial class Gui
     /// <summary>
     /// The id of a widget labelled <paramref name="label"/> here. Labels must differ within a panel; text after
     /// "##" counts for the id but isn't shown ("Delete##3"), and <see cref="PushId(int)"/> tells repeated groups apart.
+    /// After "###" the id is only what follows: a button whose words change keeps the focus ("Listen###listen",
+    /// "Stop###listen").
     /// </summary>
     public uint Id(ReadOnlySpan<char> label)
     {
+        var own = label.IndexOf("###");
+        if (own >= 0) label = label[own..];
         var hash = _idDepth > 0 ? _ids[_idDepth - 1] : 2166136261u;
         foreach (var c in label) hash = (hash ^ c) * 16777619u;
         return hash == 0 ? 1 : hash;

@@ -52,8 +52,8 @@ internal sealed class SetupScreen : IScreen
         _instrument = InstrumentUi.SetupStep(Instruments.Of(app.Settings.Roster.Seats, seat).Kind, shell, seat, alone: only is not null);
         _stepTitles = ["setup.sound", "setup.latency", _instrument.Title, "setup.songs"];
         _tapWith = [shell.T("setup.latency.guitar"), shell.T("setup.latency.key")];
-        _soundMoreLabel = $"{shell.T("setup.sound.more")}##soundmore";
-        _soundLessLabel = $"{shell.T("setup.sound.less")}##soundmore";
+        _soundMoreLabel = $"{shell.T("setup.sound.more")}###soundmore";
+        _soundLessLabel = $"{shell.T("setup.sound.less")}###soundmore";
         Go(only ?? Step.Sound);
     }
 
@@ -68,8 +68,8 @@ internal sealed class SetupScreen : IScreen
         _step = step;
         _heading = _only is null ? $"{(int)step + 1} / {_stepTitles.Length}  {_shell.T(_stepTitles[(int)step])}" : _shell.T(_stepTitles[(int)step]);
         // The same ids on every step, so the focus stays on Next from step to step.
-        _backLabel = $"{_shell.T(step == Step.Sound ? "setup.leave" : "setup.back")}##back";
-        _nextLabel = $"{_shell.T(_only is not null ? "setup.done" : step == Step.Songs ? "setup.finish" : "setup.next")}##next";
+        _backLabel = $"{_shell.T(step == Step.Sound ? "setup.leave" : "setup.back")}###back";
+        _nextLabel = $"{_shell.T(_only is not null ? "setup.done" : step == Step.Songs ? "setup.finish" : "setup.next")}###next";
     }
 
     public void Leave()

@@ -15,7 +15,7 @@ BUILD=${BUILD:-Debug}
 SCREENS="
 main||
 songs|songs|
-song-details|songdetails|
+song-page|songpage|
 song-tones|songtones|
 sync|sync|
 pause|pause|
