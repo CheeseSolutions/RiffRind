@@ -39,8 +39,8 @@ internal sealed class PluginParamsScreen : IScreen
         var app = shell.App;
         _edit = app.EditTone(tone);
         _block = block;
-        _openEditor = $"{shell.T("tone.editor.open")}##editor";
-        _closeEditor = $"{shell.T("tone.editor.close")}##editor";
+        _openEditor = $"{shell.T("tone.editor.open")}###editor";
+        _closeEditor = $"{shell.T("tone.editor.close")}###editor";
     }
 
     private AppHost App => _shell.App;

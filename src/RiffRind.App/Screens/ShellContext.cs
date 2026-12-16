@@ -111,6 +111,29 @@ internal sealed class ShellContext
         _loading = loaded is null ? App.LoadSong(entry) : SongLoad.Of(entry, loaded);
     }
 
+    /// <summary>Opens <paramref name="song"/> for practice on one section of the first player's part.</summary>
+    public void Practice(LibraryEntry entry, Song song, IReadOnlyList<string?> parts, int section)
+    {
+        if (Opening) return;
+        NextPractice = new PracticeStart(section);
+        Open(entry, parts, practice: true, song);
+    }
+
+    /// <summary>
+    /// A song's parts as a choice shows them: a guitar's with its tuning, another instrument's with what it is. A
+    /// part the file doesn't name is called by what it is played on, numbered where there are several.
+    /// </summary>
+    public string[] PartNames(IReadOnlyList<PartSummary> parts)
+    {
+        var unnamed = parts.Count(t => t.Name.Length == 0);
+        return [.. parts.Select((t, index) =>
+        {
+            var kind = t.Tuning.Length > 0 ? Music.Guitar.TuningPresets.NameOf(t.Instrument, t.Tuning) : Name(t.Instrument);
+            return t.Name.Length > 0 ? T("songs.part.named", ("name", t.Name), ("kind", kind))
+                : unnamed > 1 ? T("songs.part.numbered", ("kind", kind), ("n", index + 1)) : kind;
+        })];
+    }
+
     /// <summary>The song played last, if the library still has it.</summary>
     public LibraryEntry? LastSong
     {

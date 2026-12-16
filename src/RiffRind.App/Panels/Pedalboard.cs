@@ -59,8 +59,8 @@ internal sealed class Pedalboard
         _edit = edit;
         _onOff = [shell.T("ui.off"), shell.T("ui.on")];
         _pluginModes = [shell.T("tone.plugin.mode.thread"), shell.T("tone.plugin.mode.callback")];
-        _openEditor = $"{shell.T("tone.editor.short")}##editor";
-        _closeEditor = $"{shell.T("tone.editor.close.short")}##editor";
+        _openEditor = $"{shell.T("tone.editor.short")}###editor";
+        _closeEditor = $"{shell.T("tone.editor.close.short")}###editor";
         _params = $"{shell.T("tone.params")}##params";
         _rename = $"{shell.T("studio.rename")}##rename";
         _folder = $"{shell.T("tone.folder.short")}##folder";
@@ -128,7 +128,7 @@ internal sealed class Pedalboard
                 : info.Resource != ResourceKind.None ? Kind.Head : Kind.Effect;
             p.Title = _edit.TitleOf(block);
             p.File = info is { Resource: not ResourceKind.None }
-                ? $"{(block.Resource is null ? T(info.Resource == ResourceKind.NamModel ? "tone.model.pick" : "tone.ir.pick") : App.Resources.Name(block.Resource))}  ▾##file"
+                ? $"{(block.Resource is null ? T(info.Resource == ResourceKind.NamModel ? "tone.model.pick" : "tone.ir.pick") : App.Resources.Name(block.Resource))}  ▾###file"
                 : "";
             p.Type = block.Type;
             p.Family = info?.Category;

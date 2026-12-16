@@ -338,7 +338,7 @@ internal sealed class AudioSection
         if (glitches - _glitchesAtWindow >= GlitchesToSuggest && larger is > 0 and <= LargestSuggested && _suggested != larger)
         {
             _suggested = larger;
-            _suggestLabel = _shell.T("settings.glitches.raise", ("frames", larger)) + "##raise";
+            _suggestLabel = _shell.T("settings.glitches.raise", ("frames", larger)) + "###raise";
         }
         if (_suggested > 0 && ui.Button(_suggestLabel))
         {

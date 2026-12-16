@@ -35,7 +35,6 @@ internal sealed class SongsScreen : IScreen
     private LibraryEntry? _details;
     private string[] _partNames = [];
     private readonly int[] _parts = new int[Audio.Engine.EngineAbi.MaxInputs];
-    private readonly string?[] _partsChosen = new string?[Audio.Engine.EngineAbi.MaxInputs];
     private readonly int[] _progressOf = [-1, -1, -1, -1];
     private int _progressVersion;
     private readonly string[] _progress = ["", "", "", ""];
@@ -228,7 +227,11 @@ internal sealed class SongsScreen : IScreen
                 if (_tonesOpen > 0) ui.Note(_tonesLabel);
             }
         }
-        if (ui.LinkRow(T("songs.details"))) _shell.Screens.Push(new SongDetailsScreen(_shell, song, App.LoadSong(song)));
+        if (ui.LinkRow(T("songs.details")))
+        {
+            _preview.Stop(); // (the page listens to sections)
+            _shell.Screens.Push(new SongPageScreen(_shell, song, _song is { } read ? SongLoad.Of(song, read) : App.LoadSong(song), Chosen(song)));
+        }
         ui.EndGroup();
         ui.EndScroll();
     }
@@ -253,10 +256,12 @@ internal sealed class SongsScreen : IScreen
     private void Open(LibraryEntry song, bool practice)
     {
         _preview.Stop();
-        var seats = Math.Max(1, App.Settings.Roster.Players.Count);
-        for (var k = 0; k < seats; k++) _partsChosen[k] = _parts[k] < song.Parts.Count ? song.Parts[_parts[k]].Name : null;
-        _shell.Open(song, new ArraySegment<string?>(_partsChosen, 0, seats).ToArray(), practice, _song);
+        _shell.Open(song, Chosen(song), practice, _song);
     }
+
+    /// <summary>The part each player is set to, by name.</summary>
+    private string?[] Chosen(LibraryEntry song) =>
+        [.. Enumerable.Range(0, Math.Max(1, App.Settings.Roster.Players.Count)).Select(k => _parts[k] < song.Parts.Count ? song.Parts[_parts[k]].Name : null)];
 
     /// <summary>The tracks the seats would play, as chosen now.</summary>
     private List<Part> Tracks(Song song, IReadOnlyList<Seat> seats)
@@ -341,16 +346,7 @@ internal sealed class SongsScreen : IScreen
         _tonesOpen = -1;
         Array.Fill(_progressOf, -1);
         if (entry is null) { _partNames = []; return; }
-        // (A guitar's part with its tuning; another instrument's with what it is.)
-        // (A part the file doesn't name is called by what it is played on, numbered where there are several.)
-        var unnamed = entry.Parts.Count(t => t.Name.Length == 0);
-        string PartName(PartSummary t, int index)
-        {
-            var kind = t.Tuning.Length > 0 ? TuningPresets.NameOf(t.Instrument, t.Tuning) : _shell.Name(t.Instrument);
-            return t.Name.Length > 0 ? _shell.T("songs.part.named", ("name", t.Name), ("kind", kind))
-                : unnamed > 1 ? _shell.T("songs.part.numbered", ("kind", kind), ("n", index + 1)) : kind;
-        }
-        _partNames = [.. entry.Parts.Select(PartName)];
+        _partNames = _shell.PartNames(entry.Parts);
         for (var k = 0; k < _parts.Length; k++) _parts[k] = Math.Max(0, App.DefaultPart(entry, entry.Parts, k));
         _line1 = entry.Album.Length == 0 ? "" : entry.Year > 0 ? $"{entry.Album} ({entry.Year})" : entry.Album;
         _factLength = Format.Clock(entry.Length);

@@ -39,36 +39,37 @@ public sealed class SongFacts
     {
         var facts = new SongFacts { Bpm = song.Tempos.Count > 0 ? song.Tempos[0].Bpm : 0 };
         var keys = SongKeys.Find(song, song.Sections);
-        var beats = song.Beats.Select(b => b.Time).ToArray();
         foreach (var track in song.Parts.OfType<GuitarPart>())
-        {
-            if (track.Notes.Count == 0) continue;
-            var theory = new GuitarTheory(song, track, keys);
-            var sections = song.SectionsOf(track);
-            var part = new PartFacts
-            {
-                Name = track.Name,
-                Role = track.Role,
-                Instrument = track.Instrument,
-                Tuning = [.. track.Tuning],
-                Capo = track.Capo,
-                IsAlternate = track.IsAlternate,
-            };
-            // Sections without notes ("No guitar") are left out; each keeps its index into the part's sections.
-            for (var s = 0; s < sections.Count; s++)
-            {
-                if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section)
-                {
-                    section.KeyChange = keys.Song is { } home && section.Key is { } own && own != home;
-                    section.Capo = track.Capo;
-                    section.Tuning = TuningName(track.Tuning, track.Instrument);
-                    part.Sections.Add(section);
-                }
-            }
-
-            facts.Parts.Add(part);
-        }
+            if (track.Notes.Count > 0) facts.Parts.Add(OfPart(song, track, new GuitarTheory(song, track, keys)));
         return facts;
+    }
+
+    /// <summary>The facts of one part, with its theory.</summary>
+    public static PartFacts OfPart(Song song, GuitarPart track, GuitarTheory theory)
+    {
+        var beats = song.Beats.Select(b => b.Time).ToArray();
+        var sections = song.SectionsOf(track);
+        var part = new PartFacts
+        {
+            Name = track.Name,
+            Role = track.Role,
+            Instrument = track.Instrument,
+            Tuning = [.. track.Tuning],
+            Capo = track.Capo,
+            IsAlternate = track.IsAlternate,
+        };
+        // Sections without notes ("No guitar") are left out; each keeps its index into the part's sections.
+        for (var s = 0; s < sections.Count; s++)
+        {
+            if (Section(song, track, theory, sections[s], s, beats) is { Notes: > 0 } section)
+            {
+                section.KeyChange = theory.Key is { } home && section.Key is { } own && own != home;
+                section.Capo = track.Capo;
+                section.Tuning = TuningName(track.Tuning, track.Instrument);
+                part.Sections.Add(section);
+            }
+        }
+        return part;
     }
 
     private static SectionFacts Section(Song song, GuitarPart track, GuitarTheory theory, Section section, int index, double[] beats)

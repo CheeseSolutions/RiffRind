@@ -42,12 +42,12 @@ internal static class AppWindow
     }
 
     /// <summary>The names <see cref="StartOptions.Screen"/> takes (learn:&lt;lesson&gt;[:&lt;step&gt;] opens a lesson,
-    /// reference:&lt;page&gt; a page). songdetails, songtones, sync, play, practice and pause are of the last song played;
+    /// reference:&lt;page&gt; a page). songpage, songtones, sync, play, practice and pause are of the last song played;
     /// tunings, tuningedit and intonation are of the first seat.</summary>
     public static readonly string[] StartScreens =
     [
         "songs", "learn", "reference", "settings", "details", "studio", "tuner", "tunings", "tuningedit", "intonation", "profiles", "gear",
-        "look", "keyslook", "setup", "latency", "guitar", "folders", "songdetails", "songtones", "sync", "play", "practice", "pause", "folder",
+        "look", "keyslook", "setup", "latency", "guitar", "folders", "songpage", "songtones", "sync", "play", "practice", "pause", "folder",
     ];
 
     private static string DropWords(DropKind kind) => kind switch
@@ -171,7 +171,7 @@ internal static class AppWindow
         var openLast = startScreen is "play" or "practice" or "pause";
         var tonesOfLast = startScreen == "songtones";
         SongLoad? tonesLoad = null;
-        var detailsOfLast = startScreen == "songdetails";
+        var pageOfLast = startScreen == "songpage";
         var syncOfLast = startScreen == "sync";
 
         app.Start();
@@ -215,10 +215,10 @@ internal static class AppWindow
                 shell.Open(last, practice: startScreen is "practice" or "pause");
             }
 
-            if (detailsOfLast && shell.LastSong is { } shown)
+            if (pageOfLast && shell.LastSong is { } shown)
             {
-                detailsOfLast = false;
-                screens.Push(new SongDetailsScreen(shell, shown, app.LoadSong(shown)));
+                pageOfLast = false;
+                screens.Push(new SongPageScreen(shell, shown, app.LoadSong(shown)));
             }
 
             if (tonesOfLast && shell.LastSong is { } toned)

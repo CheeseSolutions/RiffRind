@@ -193,7 +193,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         ui.EndColumn();
         ui.EndColumns();
         ui.BeginActions();
-        if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(2); // this menu and the Play screen
+        if (ui.Button(shell.T("pause.leave"))) shell.Screens.Pop(RunScreens);
         ui.EndActions();
         _needs = MathF.Ceiling(height - view + ui.EndScroll());
         ui.EndPanel();
@@ -218,7 +218,7 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         else return null;
         if (_next?.Section != section || _nextEnded != _ended)
         {
-            _next = (section, shell.T(_ended ? "pause.practice.weakest" : "pause.practice.here", ("section", sections[section].Name), ("time", new ClockTime(sections[section].Start))) + "##practice");
+            _next = (section, shell.T(_ended ? "pause.practice.weakest" : "pause.practice.here", ("section", sections[section].Name), ("time", new ClockTime(sections[section].Start))) + "###practice");
             _nextEnded = _ended;
         }
         return _next;
@@ -233,9 +233,8 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var session = shell.App.Session;
         if (session is not { Song: { } song, Entry: { } entry }) return;
         string?[] parts = [.. session.Parts.Select(p => p.Part.Name)];
-        shell.Screens.Pop(2); // this menu and the Play screen: what was played is kept (PlayRun.End)
-        shell.NextPractice = new PracticeStart(section);
-        shell.Open(entry, parts, practice: true, song);
+        shell.Screens.Pop(RunScreens); // what was played is kept (PlayRun.End)
+        shell.Practice(entry, song, parts, section);
     }
 
     /// <summary>How one player's song went, worded once when the song ends.</summary>
@@ -247,6 +246,8 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
     /// <summary>How much wider "Practice from here", which names its section, is than "Restart".</summary>
     private const float PracticeShare = 2.4f;
     private const float SongLineHeight = 26;
+    /// <summary>The screens a run takes up: this menu and the Play screen.</summary>
+    private const int RunScreens = 2;
     private const float FactHeight = 54;
     /// <summary>Notes, streak, timing, techniques, the best before.</summary>
     private const int MaxFacts = 5;
@@ -332,8 +333,8 @@ internal sealed class PauseScreen(ShellContext shell, PlayScreen play, bool ende
         var session = app.Session;
         ui.BeginGroup(shell.T("songs.group"));
         if (tones && ui.LinkRow(shell.T("pause.tones"))) shell.Screens.Push(new SongTonesScreen(shell));
-        if (session.Song is { } playing && session.Entry is { } entry && ui.LinkRow(shell.T("pause.details")))
-            shell.Screens.Push(new SongDetailsScreen(shell, entry, playing));
+        if (session.Song is { } playing && session.Entry is { } entry && ui.LinkRow(shell.T("songs.details")))
+            shell.Screens.Push(new SongPageScreen(shell, entry, playing, RunScreens));
         // What is played, into files (DI, processed or both: Settings).
         var recording = app.Recording;
         var records = recording.IsRecording;

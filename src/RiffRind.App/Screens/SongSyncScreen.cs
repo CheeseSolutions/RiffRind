@@ -151,7 +151,7 @@ internal sealed class SongSyncScreen : IScreen
         ui.BeginDisabled(!has || edit.Aligning || edit.Reading);
         if (edit.Aligning || edit.Reading)
         {
-            text.TryWrite($"{T(edit.Reading ? "sync.reading" : "sync.auto.running")} {edit.Progress * 100:0} %##auto", out n);
+            text.TryWrite($"{T(edit.Reading ? "sync.reading" : "sync.auto.running")} {edit.Progress * 100:0} %###auto", out n);
             ui.Button(text[..n]);
         }
         else if (ui.Button(T("sync.auto")))
@@ -255,11 +255,11 @@ internal sealed class SongSyncScreen : IScreen
         _scopeOf = _scope;
         _moveLabel = Scope switch
         {
-            SyncScope.Everything => $"{T("sync.move.all")}##move",
-            SyncScope.FromHere => T("sync.move.on", ("bar", bar + 1)) + "##move",
-            _ => T("sync.move", ("bar", bar + 1)) + "##move",
+            SyncScope.Everything => $"{T("sync.move.all")}###move",
+            SyncScope.FromHere => T("sync.move.on", ("bar", bar + 1)) + "###move",
+            _ => T("sync.move", ("bar", bar + 1)) + "###move",
         };
-        _removeLabel = T("sync.point.remove", ("bar", bar + 1)) + "##remove";
+        _removeLabel = T("sync.point.remove", ("bar", bar + 1)) + "###remove";
         _status = T("sync.status", ("bar", bar + 1), ("bars", edit.Bars.Count), ("points", points));
         var semitones = Math.Abs(edit.Semitones);
         _pitch = semitones == 0 ? "" : $"{T("sync.pitch")} {(semitones == 1 ? T("sync.pitch.one") : $"{semitones} {T("sync.pitch.many")}")} {T(edit.Semitones < 0 ? "sync.pitch.lower" : "sync.pitch.higher")}";

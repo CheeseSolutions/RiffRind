@@ -31,8 +31,8 @@ internal sealed class RecorderPanel
         _takes = new TakePlayback(shell.App);
         _folder = new FolderRow(shell, shell.T("record.folder"), shell.T("record.folder.browse"), reveal: true);
         _modes = [shell.T("record.mode.both"), shell.T("record.mode.di"), shell.T("record.mode.processed")];
-        _start = $"{shell.T("record.start.short")}##record"; // (one id for both: the focus stays on it)
-        _stop = $"{shell.T("record.stop")}##record";
+        _start = $"{shell.T("record.start.short")}###record"; // (one id for both: the focus stays on it)
+        _stop = $"{shell.T("record.stop")}###record";
     }
 
     private AppHost App => _shell.App;
