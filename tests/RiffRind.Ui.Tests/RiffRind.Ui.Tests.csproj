@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../Shared/Allocations.cs" Link="Shared/Allocations.cs" />
     <ProjectReference Include="../../src/RiffRind.Ui/RiffRind.Ui.csproj" />
   </ItemGroup>
 </Project>

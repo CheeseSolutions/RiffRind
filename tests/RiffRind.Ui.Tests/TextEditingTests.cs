@@ -390,15 +390,16 @@ public class TextEditingTests
         Type("x");
         Key(Render.Key.C, KeyMods.Ctrl); // (nothing selected: nothing copied, the clipboard's string is the only allocation of copying)
         Screen(text); // the undo steps exist from the first edit on
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 50; i++)
+        RiffRind.Tests.Allocations.AssertNone(() =>
         {
-            Type("ab");
-            Key(Render.Key.Left, KeyMods.Ctrl | KeyMods.Shift);
-            Key(Render.Key.Backspace);
-            Key(Render.Key.Z, KeyMods.Ctrl);
-            Screen(text);
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 50; i++)
+            {
+                Type("ab");
+                Key(Render.Key.Left, KeyMods.Ctrl | KeyMods.Shift);
+                Key(Render.Key.Backspace);
+                Key(Render.Key.Z, KeyMods.Ctrl);
+                Screen(text);
+            }
+        });
     }
 }

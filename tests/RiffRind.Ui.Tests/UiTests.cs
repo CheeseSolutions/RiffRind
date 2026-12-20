@@ -586,14 +586,15 @@ public class UiTests
         }
         _ui.Toast("Warm");
         for (var i = 0; i < 10; i++) Screen(); // buffers grow, code is compiled
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 200; i++)
+        RiffRind.Tests.Allocations.AssertNone(() =>
         {
-            Key(i % 2 == 0 ? Render.Key.Down : Render.Key.Right, repeat: true);
-            Pointer(InputKind.PointerMove, 600 + i, 300);
-            Screen();
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 200; i++)
+            {
+                Key(i % 2 == 0 ? Render.Key.Down : Render.Key.Right, repeat: true);
+                Pointer(InputKind.PointerMove, 600 + i, 300);
+                Screen();
+            }
+        });
     }
 
     [Fact]
