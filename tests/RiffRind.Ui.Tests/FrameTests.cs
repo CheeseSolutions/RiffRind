@@ -108,12 +108,13 @@ public class FrameTests
             _ui.End();
         }
         for (var i = 0; i < 10; i++) Screen(); // buffers grow, code is compiled
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 200; i++)
+        RiffRind.Tests.Allocations.AssertNone(() =>
         {
-            _ui.Input.Handle(new InputEvent { Kind = InputKind.PointerMove, X = 1900 - i, Y = 20 });
-            Screen();
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 200; i++)
+            {
+                _ui.Input.Handle(new InputEvent { Kind = InputKind.PointerMove, X = 1900 - i, Y = 20 });
+                Screen();
+            }
+        });
     }
 }
